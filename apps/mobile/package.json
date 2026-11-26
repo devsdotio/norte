@@ -1,0 +1,14 @@
+{
+  "name": "@sugo/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"Scaffold: npx create-expo-app or expo prebuild — see README\"",
+    "build": "echo \"mobile: configure EAS build\"",
+    "lint": "echo \"mobile: pending expo lint\"",
+    "typecheck": "echo \"mobile: pending tsc\""
+  },
+  "dependencies": {
+    "@sugo/shared": "workspace:*"
+  }
+}

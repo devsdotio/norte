@@ -1,0 +1,14 @@
+{
+  "name": "@sugo/web-admin",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"Scaffold: pnpm create next-app — see README\"",
+    "build": "echo \"web-admin: pending Next.js build\"",
+    "lint": "echo \"web-admin: pending eslint\"",
+    "typecheck": "echo \"web-admin: pending tsc\""
+  },
+  "dependencies": {
+    "@sugo/shared": "workspace:*"
+  }
+}

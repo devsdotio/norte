@@ -1,0 +1,30 @@
+# Dependencies
+node_modules
+.pnpm-store
+
+# Build
+dist
+.next
+.expo
+android
+ios
+web-build
+
+# Env & secrets
+.env
+.env.*
+!.env.example
+
+# Tooling
+.turbo
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea
+*.swp
+
+# EAS
+google-services.json
+GoogleService-Info.plist

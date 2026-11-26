@@ -1,0 +1,38 @@
+# Contributing to Sugo
+
+## Prerequisites
+
+- Node.js 20+ (`nvm use` / see `.nvmrc`)
+- [pnpm](https://pnpm.io/) 9+
+- Supabase CLI (when working on DB/migrations)
+- EAS CLI (when building mobile)
+
+## AI-assisted development
+
+All assistants should follow **`AGENTS.md`**. That keeps Cursor, Claude, and other tools on the same product and architecture facts. If you change decisions, update `docs/DECISIONS.md` in the same PR.
+
+## Git workflow
+
+1. Pull `main` (or agreed default branch).
+2. Branch: `feat/F2.3-cart-checkout` (feature ID + short slug).
+3. Keep PRs small and tied to one feature ID when possible.
+4. Run `pnpm typecheck` and `pnpm lint` before opening PR.
+
+## Code ownership (update with GitHub handles)
+
+| Area | Primary |
+|------|---------|
+| `apps/mobile` | TBD |
+| `apps/web-admin` | TBD |
+| `packages/shared` | **Both** — require mutual review |
+| Supabase migrations / RLS | TBD |
+
+## Environment
+
+Copy `.env.example` files per app when added. Never commit secrets.
+
+## Commits
+
+Prefer conventional commits with feature ID:
+
+`feat(mobile): F1.1 phone OTP screen`

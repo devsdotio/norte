@@ -1,0 +1,4 @@
+# Update @handles when GitHub accounts are known
+/packages/shared/   @sugo-team
+/docs/              @sugo-team
+/AGENTS.md          @sugo-team

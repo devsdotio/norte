@@ -1,0 +1,50 @@
+# Initial project layout — gap analysis
+
+Snapshot after consolidating `details.md` / `features.md` / `suggestions.md`.
+
+## Documentation
+
+| Gap | Severity | Resolution |
+|-----|----------|------------|
+| Duplicate `features.md` and `suggestions.md` | High | Merged into `docs/FEATURES.md`; originals removed |
+| No single agent/human onboarding doc | High | `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` |
+| Decisions implicit in prose | Medium | `docs/DECISIONS.md` ADRs |
+| No compliance / privacy track | High | `docs/COMPLIANCE.md` |
+| No explicit open decisions | Medium | `docs/OPEN_QUESTIONS.md` |
+
+## Engineering
+
+| Gap | Severity | Notes |
+|-----|----------|-------|
+| No codebase / monorepo | High | Turborepo + `packages/shared` scaffolded |
+| No shared domain types | High | Enums in `@sugo/shared` — apps not yet wired |
+| No DB schema / migrations | High | Next: Supabase `supabase/` folder |
+| No RLS design | High | Define with first migration |
+| Dispatch race conditions | High | Spec in `ARCHITECTURE.md`; implement in F5.2 |
+| Offline conflict resolution | Medium | F5.4 needs sync protocol ADR |
+| Financial idempotency | High | Xendit webhooks + ledger before F6.2 prod |
+| Maps cost / provider TBD | Medium | ADR-003 interface only |
+| CI/CD | Medium | Add GitHub Actions when apps build |
+| Observability | Medium | Sentry not configured |
+| i18n | Low | Not in original docs; see OPEN_QUESTIONS |
+
+## Scale (4th District)
+
+| Gap | Severity | Notes |
+|-----|----------|-------|
+| Single-city narrative (Bogo) | Medium | Addressed: zone-based rollout |
+| Realtime at higher driver count | Medium | Throttle + indexes; monitor Supabase limits |
+| Per-municipality LGU/SOS | High | COMPLIANCE before each zone enable |
+| Support & ops staffing | Medium | Not in tech docs |
+
+## Team / AI drift
+
+| Gap | Severity | Resolution |
+|-----|----------|------------|
+| No shared AI context | High | Tool-agnostic `AGENTS.md` + `docs/` |
+| No feature ID workflow | Medium | `FEATURES.md` + branch naming in CONTRIBUTING |
+| No CODEOWNERS | Low | Template added — fill handles |
+
+## MVP realism (2 developers)
+
+Phase 1 feature list is large. Recommend agreeing on a **pilot slice** in `OPEN_QUESTIONS.md` (e.g. Padala + driver onboarding before full Food marketplace).
