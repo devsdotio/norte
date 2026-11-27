@@ -19,7 +19,8 @@ Snapshot after consolidating `details.md` / `features.md` / `suggestions.md`.
 | No codebase / monorepo | High | Turborepo + `packages/shared` scaffolded |
 | No shared domain types | High | Enums in `@sugo/shared` — apps not yet wired |
 | No DB schema / migrations | High | Next: Supabase `supabase/` folder |
-| No RLS design | High | Define with first migration |
+| No RLS design | High | **`docs/DATABASE.md`** — implement with first migration |
+| No DB optimization / scale playbook | High | **`docs/DATABASE.md`** + **`docs/SCALABILITY.md`** (ADR-014, ADR-015) |
 | Dispatch race conditions | High | Spec in `ARCHITECTURE.md`; implement in F5.2 |
 | Offline conflict resolution | Medium | F5.4 needs sync protocol ADR |
 | Financial idempotency | High | Xendit webhooks + ledger before F6.2 prod |
@@ -33,7 +34,7 @@ Snapshot after consolidating `details.md` / `features.md` / `suggestions.md`.
 | Gap | Severity | Notes |
 |-----|----------|-------|
 | Single-city narrative (Bogo) | Medium | Addressed: zone-based rollout |
-| Realtime at higher driver count | Medium | Throttle + indexes; monitor Supabase limits |
+| Realtime at higher driver count | Medium | **`docs/SCALABILITY.md`** tiers; throttle + narrow subscriptions |
 | Per-municipality LGU/SOS | High | COMPLIANCE before each zone enable |
 | Support & ops staffing | Medium | Not in tech docs |
 

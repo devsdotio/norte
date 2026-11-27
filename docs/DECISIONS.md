@@ -85,3 +85,15 @@ All changes to `@sugo/shared` domain/config require Vitest unit tests in the sam
 **Status:** Accepted
 
 Early Bogo: manual GCash proof + admin approval. Sprint 3+: Xendit automation alongside manual fallback.
+
+## ADR-014 — Database design standards
+
+**Status:** Accepted
+
+Postgres schema, money representation, indexes, RLS, and Storage vs DB boundaries are defined in **`docs/DATABASE.md`**. Migrations must follow that doc; breaking schema changes require shared types/tests in the same PR.
+
+## ADR-015 — Scalability growth tiers
+
+**Status:** Accepted
+
+Capacity planning uses traffic **tiers 0–3** in **`docs/SCALABILITY.md`**. Prefer indexes, throttling, and stateless Edge Functions before optional break-glass (Redis, read replicas, dedicated matchers). New break-glass dependencies need a follow-up ADR.

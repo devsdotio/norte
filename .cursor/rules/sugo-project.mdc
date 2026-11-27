@@ -14,3 +14,4 @@ Follow **`AGENTS.md`** and **`docs/`** — they are canonical for product, archi
 - Money: `docs/PAYMENTS.md`; `resolveSettlementMode` in `@sugo/shared`.
 - Customer picks rider; no merchant-menu-first marketplace in Phase 1.
 - Maps: `MapsProvider` until ADR-003; Xendit for prefund paths.
+- DB/migrations: `docs/DATABASE.md`; capacity: `docs/SCALABILITY.md`.

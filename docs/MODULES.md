@@ -32,7 +32,7 @@ Sugo must add **Sakay**, new settlement rules, zones, and partner APIs without r
 1. ADR in `docs/DECISIONS.md` + feature rows in `docs/FEATURES.md`.
 2. Enums + Zod in `packages/shared/src/domain/`.
 3. Unit tests **before** UI.
-4. DB migration + RLS policies namespaced (`pabili_*`, `rides_*` tables or `module` column).
+4. DB migration + RLS per **`docs/DATABASE.md`** (indexes, money types, `zone_id`); verticals via `module`/`kind` column or namespaced tables — not duplicated business columns in JSON only.
 5. Edge Function per use case: `reserve-float`, `complete-errand`, not one mega-handler.
 6. Mobile: `apps/mobile/src/modules/<name>/` — screens, hooks only; import shared types.
 7. Feature flag in `service_zones` or remote config to enable per zone.
@@ -66,5 +66,6 @@ packages/shared/src/
 ## Maintainability
 
 - One concern per Edge Function; shared validation imported from bundled shared package.
-- Postgres: `errands` table with `kind`, `settlement_mode`, `status` (see `ErrandStatus` enum).
+- Postgres: `errands` table with `kind`, `settlement_mode`, `status`, `zone_id` (see `ErrandStatus` enum and `docs/DATABASE.md`).
+- New Realtime-heavy or write-heavy features: read **`docs/SCALABILITY.md`** before shipping.
 - Observability: correlate `errand_id` across logs (Sentry tags later).

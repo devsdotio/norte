@@ -4,7 +4,8 @@ Aligned with `docs/PILOT.md` and `docs/PAYMENTS.md`.
 
 ## Sprint 1 — Foundation & trust
 
-- Supabase + RLS; profiles, riders, `service_zones` (Bogo)
+- Supabase migrations per **`docs/DATABASE.md`**: PostGIS, profiles, `rider_profiles`, `service_zones`, `rider_presence`, `errands` skeleton, RLS, accept-RPC stub
+- Capacity defaults per **`docs/SCALABILITY.md`** (location throttle spec, pooler, no fleet-wide Realtime)
 - F1.1–F1.4: OTP, rider KYC, tiers
 - F6.1 schema: declared float, tier caps (server-enforced stubs)
 

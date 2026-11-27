@@ -11,6 +11,8 @@ Pasabuy + delivery for **Bogo (Phase 1)**. See `docs/PRODUCT.md`, `docs/PAYMENTS
 | Path | Purpose |
 |------|---------|
 | `docs/PHASE1_LOCKED.md` | **Locked pilot parameters** |
+| `docs/DATABASE.md` | **Postgres schema, indexes, RLS, money types** |
+| `docs/SCALABILITY.md` | **Traffic tiers, Realtime, scale path** |
 | `docs/TESTING.md` | Required tests policy |
 | `docs/MODULES.md` | How to add verticals without spaghetti |
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
@@ -23,6 +25,7 @@ Pasabuy + delivery for **Bogo (Phase 1)**. See `docs/PRODUCT.md`, `docs/PAYMENTS
 4. Float vs commission wallet stay separate (ADR-009).
 5. Extend product via `docs/MODULES.md` checklist (enum → schema → test → migration → UI module).
 6. Phase 1: Pabili + Padeliver only; Bogo zone only.
+7. **DB / migrations** follow `docs/DATABASE.md`; capacity-sensitive features follow `docs/SCALABILITY.md`.
 
 ## Commands
 

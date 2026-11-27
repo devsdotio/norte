@@ -55,15 +55,26 @@ packages/
 - MVP: **Bogo City** zone enabled; 4th district = additional rows, not forked apps
 - Fare config per zone where LGU caps differ
 
+## Data layer
+
+- Canonical schema, indexes, RLS, money types, and archival rules: **`docs/DATABASE.md`**
+- Traffic tiers, Realtime, caching, and break-glass scale path: **`docs/SCALABILITY.md`**
+
+Migrations implement table groups defined in `DATABASE.md`; new hot-path queries need indexes (or a PR note explaining deferral).
+
 ## Scalability notes (district-scale)
+
+Quick reference — detail in **`docs/SCALABILITY.md`**.
 
 | Risk | Mitigation |
 |------|------------|
-| Realtime connection limits | Batch driver location updates; consider throttling + Redis later if outgrowing Supabase Realtime |
+| Realtime connection limits | Narrow subscriptions; throttle location; polling fallback (`F5.4`) |
 | Dispatch double-accept | Transactional job assignment (`UPDATE ... WHERE status = 'pending'`) |
-| PostGIS hot paths | Indexes on geography + partial indexes on `online` drivers; match in Edge Function with statement timeout |
-| KYC storage growth | Lifecycle policy; compress images client-side |
+| PostGIS hot paths | GIST + partial `online` indexes; `statement_timeout` on match RPC |
+| DB growth | Append-only events; partition/archive per `DATABASE.md` |
+| KYC storage growth | Storage buckets + lifecycle; compress client-side |
 | Weak networks | Offline outbox pattern; SMS for critical state only |
+| Connection exhaustion | Supavisor pooler; short transactions; no HTTP inside DB txn |
 
 ## Environments
 
