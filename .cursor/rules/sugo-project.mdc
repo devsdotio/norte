@@ -9,6 +9,9 @@ Follow **`AGENTS.md`** and **`docs/`** — they are canonical for product, archi
 
 - Import domain types from `@sugo/shared` only.
 - Tag work with feature IDs from `docs/FEATURES.md`.
-- Phase 1: Food & Padala only; no Sakay/Barkada without `docs/COMPLIANCE.md` gates.
-- Maps: use `MapsProvider` interface until `docs/DECISIONS.md` picks a vendor.
-- Payments: Xendit + server-side ledger.
+- Phase 1: Pabili + Padeliver per `docs/PILOT.md`; no Sakay/Barkada without `docs/COMPLIANCE.md`.
+- Locked pilot: `docs/PHASE1_LOCKED.md` / `PHASE1_BOGO`; tests required for domain edits (`docs/TESTING.md`).
+- Money: `docs/PAYMENTS.md`; `resolveSettlementMode` in `@sugo/shared`.
+- Customer picks rider; no merchant-menu-first marketplace in Phase 1.
+- Maps: `MapsProvider` until ADR-003; Xendit for prefund paths.
+- DB/migrations: `docs/DATABASE.md`; capacity: `docs/SCALABILITY.md`.

@@ -9,14 +9,23 @@
 
 ## AI-assisted development
 
-All assistants should follow **`AGENTS.md`**. That keeps Cursor, Claude, and other tools on the same product and architecture facts. If you change decisions, update `docs/DECISIONS.md` in the same PR.
+Follow **`AGENTS.md`**. Locked product numbers live in **`docs/PHASE1_LOCKED.md`**.
+
+## Definition of Done
+
+1. Feature ID in branch/PR (see `docs/FEATURES.md`).
+2. **`pnpm typecheck`** and **`pnpm test`** pass locally before push (no GitHub Actions).
+3. Domain/payment/float changes include updates to **`@sugo/shared`** tests and, if needed, `PHASE1_LOCKED.md`.
+4. Architecture/product rule changes update `docs/DECISIONS.md`.
+5. Supabase migrations follow **`docs/DATABASE.md`**; scale-sensitive features consult **`docs/SCALABILITY.md`**.
+
+See **`docs/TESTING.md`** for the full testing policy.
 
 ## Git workflow
 
-1. Pull `main` (or agreed default branch).
-2. Branch: `feat/F2.3-cart-checkout` (feature ID + short slug).
+1. Pull `main`.
+2. Branch: `feat/F2.3-rider-confirm`.
 3. Keep PRs small and tied to one feature ID when possible.
-4. Run `pnpm typecheck` and `pnpm lint` before opening PR.
 
 ## Code ownership (update with GitHub handles)
 
@@ -32,7 +41,5 @@ All assistants should follow **`AGENTS.md`**. That keeps Cursor, Claude, and oth
 Copy `.env.example` files per app when added. Never commit secrets.
 
 ## Commits
-
-Prefer conventional commits with feature ID:
 
 `feat(mobile): F1.1 phone OTP screen`

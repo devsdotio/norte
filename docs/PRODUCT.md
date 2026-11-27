@@ -4,44 +4,69 @@
 
 ## Summary
 
-Sugo unifies on-demand commerce, logistics, and passenger transport for **provincial cities and regional hubs**. A **capability-based** model lets bicycles through 4-seater cars onboard with tiered verification and accept jobs matching legal and physical capacity.
+Sugo is a **provincial pasabuy and delivery** platform. Customers describe what they need; **choose a nearby rider**; the rider **confirms**, then **buys and/or picks up** items and delivers. Vehicle **tiers** (bicycle → sedan) control capacity and trust—not a traditional mall-style merchant marketplace at launch.
 
-**Target launch:** Bogo City, Cebu → expand across **4th District, North Cebu** via configurable service zones.
+**Target launch:** Bogo City, Cebu → **4th District, North Cebu** via `service_zones`.
+
+**Phase 1:** Sugo **Pabili** + Sugo **Padeliver** + rider onboarding + payments/float rules.  
+**Phase 2:** Sugo **Sakay** & **Barkada** (transport compliance required).
+
+## Core customer journey
+
+1. **Create request** — text, photos, category (food, grocery, pharmacy, other), estimated budget, pickup hint, drop-off + landmarks.
+2. **Pick a rider** — see online riders (tier, rating, available float for your estimate).
+3. **Rider confirms** — accept or decline; job starts only after confirm.
+4. **Fulfillment** — Pabili: rider purchases (receipt); Padeliver: pickup only.
+5. **Settle** — per mode in [`PAYMENTS.md`](./PAYMENTS.md) (COD with rider float, prefund, or delivery-only).
 
 ## Service verticals
 
-| Vertical | Category | Description |
-|----------|----------|-------------|
-| **Sugo Food & Mart** | Food & groceries | Meals, carinderia, groceries, pharmacy, palengke |
-| **Sugo Padala** | Logistics | Parcels, documents, bulky delivery with size matching |
-| **Sugo Sakay** | Transport (Phase 2) | Single-passenger motorcycle rides |
-| **Sugo Barkada** | Transport (Phase 2) | Group / 4-seater rides |
+| Vertical | Name | What happens |
+|----------|------|----------------|
+| **Pabili** | Sugo Pabili | Rider **buys** for customer (food, groceries, pharmacy, palengke, etc.) |
+| **Padeliver** | Sugo Padeliver | Customer **already paid** seller; rider pickup → deliver (**delivery fee only**) |
+| **Sakay** | Sugo Sakay | Phase 2 — 1-pax motorcycle |
+| **Barkada** | Sugo Barkada | Phase 2 — group / 4-seater |
+
+Optional later: **merchant directory** (suggested stores, no required menu integration).
+
+## Payments snapshot
+
+Three **settlement modes** (detail in `PAYMENTS.md`):
+
+| Mode | Plain language |
+|------|----------------|
+| **Rider fronts (COD)** | Small Pabili: rider pays store, customer reimburses goods + ~₱50–₱60 delivery (+ fees) at door |
+| **Payment-first** | Large/custom: prefund rider (GCash/Xendit) or pay store before rider buys |
+| **Delivery only** | Padeliver: customer pays **delivery fee** on arrival |
+
+**Rider cash on hand:** Each rider declares float; tier **caps** limit exposure; jobs **reserve** float until done.
 
 ## Vehicle tiers
 
-| Tier | Vehicles | Unlocked services (when verified) |
-|------|----------|-----------------------------------|
-| **1 — Micro** | Bicycle, e-bike, e-trike | Food & Mart, light Padala (&lt;5 km, &lt;10 kg) |
-| **2 — Moto** | Scooter, underbone, 100cc+ | Food, Padala, Sakay (with MC taxi accreditation) |
-| **3 — Local utility** | Tricycle, multicab | Bulky Padala, short Barkada |
-| **4 — 4-wheel** | Hatchback, sedan, MPV | Bulk Padala, Barkada (TNVS where required) |
+| Tier | Vehicles | Typical jobs |
+|------|----------|----------------|
+| **1 — Micro** | Bicycle, e-bike, e-trike | Small Pabili, light Padeliver |
+| **2 — Moto** | Scooter, underbone, 100cc+ | Pabili, Padeliver, later Sakay |
+| **3 — Local utility** | Tricycle, multicab | Bulky Pabili/Padeliver |
+| **4 — 4-wheel** | Sedan, MPV | Large Pabili/Padeliver, later Barkada |
 
-**Zero-rejection onboarding:** Tier 2–4 without passenger franchises are approved immediately for **Food & Padala**; passenger services unlock when permits are uploaded.
+**Zero-rejection onboarding:** Approved for **Pabili & Padeliver** without passenger franchises; Sakay/Barkada unlock when permits uploaded (F1.6).
 
 ## Platform mechanics
 
-- Capability-based dispatch (cargo preset / pax count → tier filter)
-- Driver multi-service toggles per shift
-- Hyperlocal wallet, COD with tier-based abono caps, Xendit for cashless (see `DECISIONS.md`)
-- Safety: pre-shift selfie, live GPS share, SOS, mutual ratings
+- **Customer-picked rider** (not dispatch-only); system still filters by distance, tier, cargo size, float.
+- Driver **multi-service toggles** (Pabili / Padeliver / later ride).
+- **Float + settlement mode** enforced server-side before accept.
+- Safety: pre-shift selfie, live share link, SOS, ratings (`COMPLIANCE.md`).
 
 ## Business model
 
-- 10–15% commission per completed transaction
-- Optional merchant promos / featured placement
-- Driver prepaid commission wallet (e.g. ₱200–₱500)
+- **10–15%** commission (pilot: mainly on **delivery fee**).
+- Driver **commission wallet** for platform deductions—separate from pasabuy cash float.
+- Optional later: featured store pins in discovery.
 
-## Brand (implementation)
+## Brand
 
 ### Core palette
 
@@ -57,11 +82,9 @@ Sugo unifies on-demand commerce, logistics, and passenger transport for **provin
 
 | Service | Hex |
 |---------|-----|
-| Food & Mart | `#EF4444` |
-| Padala | `#F59E0B` |
+| Pabili | `#EF4444` |
+| Padeliver | `#F59E0B` |
 | Sakay | `#10B981` |
 | Barkada | `#2563EB` |
 
-Typography: **Plus Jakarta Sans** or **Outfit** (display); **Inter** or Plus Jakarta Sans (UI).
-
-Canonical tokens live in `packages/shared/src/brand/tokens.ts`.
+Typography: **Plus Jakarta Sans** / **Outfit** (display); **Inter** / Plus Jakarta Sans (UI). Tokens: `packages/shared/src/brand/tokens.ts`.

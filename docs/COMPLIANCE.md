@@ -20,7 +20,9 @@ Not legal advice—use with local counsel and LGU requirements.
 
 - [ ] Xendit merchant KYC and webhook security
 - [ ] Ledger audit trail for commissions and driver wallet (F6.3–F6.4)
-- [ ] COD abono limits documented per tier (F6.1)
+- [ ] Rider **float / cash-on-hand** policy documented (`docs/PAYMENTS.md`) and rider agreement
+- [ ] Receipt image retention & privacy (F2.5)
+- [ ] Dispute SOP for COD refusal and prefund mismatch (F6.5, F7.4)
 
 ## Product launch (Bogo pilot)
 

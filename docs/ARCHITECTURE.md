@@ -33,9 +33,11 @@ packages/
 ## Backend
 
 - **Supabase:** Postgres + PostGIS, Auth, Realtime, Storage, Edge Functions
-- PostGIS matching: `ST_DWithin`, tier, service flags, wallet balance checks (F5.2)
+- PostGIS **rider discovery**: `ST_DWithin`, tier, cargo, service toggles, **`available_float ≥ estimate`** for `rider_fronts_cod` (F5.2)
+- **Errand state machine**: request → rider_selected → confirmed → purchasing | picking_up → in_transit → delivered | cancelled
+- **Float reservation** on confirm; release on terminal states (`docs/PAYMENTS.md`)
 - **RLS** on every user-facing table; admin uses elevated roles via service layer in web-admin only
-- Edge Functions: dispatch match, webhooks (Xendit), sensitive workflows
+- Edge Functions: rider eligibility, float reserve/release, Xendit webhooks, sensitive workflows
 
 ## Integrations
 
@@ -53,15 +55,26 @@ packages/
 - MVP: **Bogo City** zone enabled; 4th district = additional rows, not forked apps
 - Fare config per zone where LGU caps differ
 
+## Data layer
+
+- Canonical schema, indexes, RLS, money types, and archival rules: **`docs/DATABASE.md`**
+- Traffic tiers, Realtime, caching, and break-glass scale path: **`docs/SCALABILITY.md`**
+
+Migrations implement table groups defined in `DATABASE.md`; new hot-path queries need indexes (or a PR note explaining deferral).
+
 ## Scalability notes (district-scale)
+
+Quick reference — detail in **`docs/SCALABILITY.md`**.
 
 | Risk | Mitigation |
 |------|------------|
-| Realtime connection limits | Batch driver location updates; consider throttling + Redis later if outgrowing Supabase Realtime |
+| Realtime connection limits | Narrow subscriptions; throttle location; polling fallback (`F5.4`) |
 | Dispatch double-accept | Transactional job assignment (`UPDATE ... WHERE status = 'pending'`) |
-| PostGIS hot paths | Indexes on geography + partial indexes on `online` drivers; match in Edge Function with statement timeout |
-| KYC storage growth | Lifecycle policy; compress images client-side |
+| PostGIS hot paths | GIST + partial `online` indexes; `statement_timeout` on match RPC |
+| DB growth | Append-only events; partition/archive per `DATABASE.md` |
+| KYC storage growth | Storage buckets + lifecycle; compress client-side |
 | Weak networks | Offline outbox pattern; SMS for critical state only |
+| Connection exhaustion | Supavisor pooler; short transactions; no HTTP inside DB txn |
 
 ## Environments
 

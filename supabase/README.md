@@ -1,17 +1,36 @@
 # Supabase
 
-Initialize when ready:
+**Canonical data design:** `docs/DATABASE.md`  
+**Capacity / Realtime:** `docs/SCALABILITY.md`
+
+## Initialize
 
 ```bash
 npx supabase init
 npx supabase start
 ```
 
-Planned:
+## Migrations
 
-- PostGIS extension and driver location / matching functions (F5.2)
-- RLS policies per role (customer, driver, merchant, admin)
-- Storage buckets: `kyc-documents` (private), `proof-of-delivery` (private)
-- Edge Functions: `match-drivers`, `xendit-webhook`
+- Files live in `supabase/migrations/` — one logical change per file.
+- First slices: extensions (PostGIS), `profiles`, `rider_profiles`, `service_zones`, `rider_presence`, `errands`, RLS, then match/accept RPCs.
+- PRs must include RLS + indexes per `docs/DATABASE.md` checklist.
+- Breaking changes: update `docs/DECISIONS.md` if architectural, `@sugo/shared` + tests same PR.
 
-Keep migrations in `supabase/migrations/` and document breaking changes in PRs.
+```bash
+npx supabase db reset   # local only — applies migrations + seed
+npx supabase db diff    # optional — capture dashboard drift back to SQL
+```
+
+## Planned capabilities
+
+- PostGIS rider discovery (`ST_DWithin`, tier, toggles, float) — F5.2
+- Transactional accept/confirm errand + float reserve/release
+- Storage: `kyc-documents`, `proof-of-delivery` (private buckets; paths in DB)
+- Edge Functions (stateless): `match-riders`, `reserve-float`, `xendit-webhook`
+
+Use **Supavisor pooler** for Edge Functions and web-admin server routes (`docs/DATABASE.md`).
+
+## Environments
+
+Separate Supabase projects for local/dev, staging, production (`docs/ARCHITECTURE.md`). Never commit service role keys.
