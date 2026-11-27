@@ -1,0 +1,109 @@
+"use client";
+
+import { approveRiderKyc, rejectRiderKyc } from "@/app/(admin)/kyc/actions";
+import type { KycQueueRow } from "@/lib/admin/kyc";
+import { VehicleTier } from "@sugo/shared";
+import { Check, Loader2, X } from "lucide-react";
+import { useState, useTransition } from "react";
+
+const tierLabel: Record<number, string> = {
+  [VehicleTier.MicroMobility]: "Tier 1 · Micro",
+  [VehicleTier.MotoFleet]: "Tier 2 · Moto",
+  [VehicleTier.LocalUtility]: "Tier 3 · Utility",
+  [VehicleTier.FourWheel]: "Tier 4 · 4-wheel",
+};
+
+export function KycQueueTable({ rows }: { rows: KycQueueRow[] }) {
+  if (rows.length === 0) {
+    return (
+      <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500">
+        No riders in the queue. New signups with a rider profile appear here.
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4 overflow-x-auto rounded-2xl border border-surface-muted">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead className="bg-surface-muted/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <tr>
+            <th className="px-4 py-3">Rider</th>
+            <th className="px-4 py-3">Tier</th>
+            <th className="px-4 py-3">Status</th>
+            <th className="px-4 py-3">Submitted</th>
+            <th className="px-4 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-surface-muted bg-white">
+          {rows.map((row) => (
+            <KycQueueRowActions key={row.profileId} row={row} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function KycQueueRowActions({ row }: { row: KycQueueRow }) {
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const run = (action: "approve" | "reject") => {
+    setError(null);
+    startTransition(async () => {
+      try {
+        if (action === "approve") {
+          await approveRiderKyc(row.profileId);
+        } else {
+          await rejectRiderKyc(row.profileId);
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Action failed");
+      }
+    });
+  };
+
+  const submitted = new Date(row.createdAt).toLocaleString("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
+  return (
+    <tr className="text-brand-navy">
+      <td className="px-4 py-3">
+        <p className="font-semibold">{row.displayName}</p>
+        <p className="text-xs text-slate-500">{row.phone ?? "No phone on profile"}</p>
+        {error && <p className="mt-1 text-xs text-service-pabili">{error}</p>}
+      </td>
+      <td className="px-4 py-3 text-slate-600">{tierLabel[row.vehicleTier] ?? `Tier ${row.vehicleTier}`}</td>
+      <td className="px-4 py-3">
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+          {row.kycStatus}
+        </span>
+      </td>
+      <td className="px-4 py-3 text-slate-600">{submitted}</td>
+      <td className="px-4 py-3">
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => run("reject")}
+            className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+          >
+            {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
+            Reject
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => run("approve")}
+            className="inline-flex items-center gap-1 rounded-xl bg-brand-teal px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+          >
+            {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+            Approve
+          </button>
+        </div>
+      </td>
+    </tr>
+  );
+}

@@ -1,0 +1,17 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { setRiderKycStatus } from "@/lib/admin/kyc";
+import { KycStatus } from "@sugo/shared";
+
+export async function approveRiderKyc(profileId: string) {
+  await setRiderKycStatus(profileId, KycStatus.Approved);
+  revalidatePath("/kyc");
+  revalidatePath("/");
+}
+
+export async function rejectRiderKyc(profileId: string) {
+  await setRiderKycStatus(profileId, KycStatus.Rejected);
+  revalidatePath("/kyc");
+  revalidatePath("/");
+}

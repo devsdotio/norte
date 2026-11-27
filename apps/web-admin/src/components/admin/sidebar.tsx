@@ -9,9 +9,10 @@ import { Package, Plus } from "lucide-react";
 
 type SidebarProps = {
   displayName?: string;
+  kycBadge?: number;
 };
 
-export function Sidebar({ displayName = "Admin" }: SidebarProps) {
+export function Sidebar({ displayName = "Admin", kycBadge }: SidebarProps) {
   const pathname = usePathname();
 
   return (
@@ -30,6 +31,10 @@ export function Sidebar({ displayName = "Admin" }: SidebarProps) {
         {adminNav.map((item) => {
           const active = pathname === item.href;
           const Icon = item.icon;
+          const badge =
+            item.href === "/kyc" && kycBadge != null && kycBadge > 0
+              ? kycBadge
+              : item.badge;
           return (
             <Link
               key={item.href}
@@ -43,14 +48,14 @@ export function Sidebar({ displayName = "Admin" }: SidebarProps) {
             >
               <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />
               <span className="flex-1">{item.label}</span>
-              {item.badge != null && item.badge > 0 && (
+              {badge != null && badge > 0 && (
                 <span
                   className={cn(
                     "min-w-[1.25rem] rounded-full px-1.5 py-0.5 text-center text-[10px] font-bold",
                     active ? "bg-white/20 text-white" : "bg-service-pabili text-white",
                   )}
                 >
-                  {item.badge}
+                  {badge}
                 </span>
               )}
             </Link>
