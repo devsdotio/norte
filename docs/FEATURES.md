@@ -54,7 +54,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
 | F5.1 | Service toggles (Pabili, Padeliver, …) | Rider | 1 | [ ] |
-| F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [ ] |
+| F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [~] |
 | F5.3 | Background GPS & live map | Rider / Customer | 1 | [ ] |
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |
 | F5.5 | In-app chat & quick replies | Customer / Rider | 1 | [ ] |
@@ -63,7 +63,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [~] |
+| F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [x] |
 | F6.2 | Customer prefund (Xendit GCash/Maya/QRPh) | Customer | 1 | [ ] |
 | F6.3 | Rider commission wallet (platform % deductions) | Rider | 1 | [ ] |
 | F6.4 | Earnings & transaction ledger | Rider / Admin | 1 | [ ] |
