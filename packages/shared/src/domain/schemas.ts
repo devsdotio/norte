@@ -102,3 +102,22 @@ export const errandRequestSchema = z.discriminatedUnion("kind", [
 ]);
 
 export type ErrandRequest = z.infer<typeof errandRequestSchema>;
+
+/** Persisted errand row (DB/API); money fields in centavos. */
+export const errandRowSchema = z.object({
+  id: z.string().uuid(),
+  zoneId: z.string().uuid(),
+  customerId: z.string().uuid(),
+  riderId: z.string().uuid().nullable(),
+  kind: requestKindSchema,
+  status: errandStatusSchema,
+  settlementMode: settlementModeSchema,
+  estimatedGoodsCentavos: z.number().int().nonnegative(),
+  reservedFloatCentavos: z.number().int().nonnegative(),
+  deliveryFeeCentavos: z.number().int().nonnegative(),
+  description: z.string().nullable(),
+  dropoffLandmark: z.string(),
+  confirmExpiresAt: z.string().datetime().nullable().optional(),
+});
+
+export type ErrandRow = z.infer<typeof errandRowSchema>;

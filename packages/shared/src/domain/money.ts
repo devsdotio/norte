@@ -16,6 +16,11 @@ export function tierCapCentavos(tier: VehicleTier): number {
 }
 
 /** Mirrors `public.rider_available_float_centavos` in Postgres. */
+/** 110% goods reserve — matches `public.float_reserve_centavos`. */
+export function floatReserveCentavos(estimatedGoodsCentavos: number): number {
+  return Math.ceil((estimatedGoodsCentavos * 11) / 10);
+}
+
 export function availableFloatCentavos(
   declaredCentavos: number,
   reservedCentavos: number,
