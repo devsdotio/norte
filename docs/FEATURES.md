@@ -10,9 +10,9 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F1.1 | Phone OTP & social sign-in | All | 1 | [ ] |
+| F1.1 | Phone OTP & social sign-in | All | 1 | [~] |
 | F1.2 | Unified role & profile (customer / rider) | All | 1 | [~] |
-| F1.3 | Vehicle tier registration (1–4) | Rider | 1 | [ ] |
+| F1.3 | Vehicle tier registration (1–4) | Rider | 1 | [~] |
 | F1.4 | KYC & vehicle document upload | Rider | 1 | [~] |
 | F1.5 | Selfie liveness & pre-shift check | Rider | 1 | [ ] |
 | F1.6 | Tiered approval (Pabili/Padeliver instant; rides when permitted) | Rider / Admin | 1–2 | [ ] |
