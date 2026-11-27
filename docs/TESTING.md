@@ -29,13 +29,15 @@ pnpm --filter @sugo/shared test
 pnpm --filter @sugo/shared test:watch
 ```
 
-## CI
+## Verify before push / PR
 
-GitHub Actions runs on every PR:
+No GitHub Actions workflow — run locally (or re-add `.github/workflows` later if you want):
 
-- `pnpm install`
-- `pnpm typecheck`
-- `pnpm test`
+```bash
+pnpm install
+pnpm typecheck
+pnpm test
+```
 
 ## When adding a module (`docs/MODULES.md`)
 
@@ -47,7 +49,7 @@ GitHub Actions runs on every PR:
 
 | Area | Minimum |
 |------|-----------|
-| `packages/shared` domain + config | **90%** lines (enforced when CI coverage gate enabled) |
+| `packages/shared` domain + config | **90%** lines (target; run coverage locally when changing domain) |
 | Edge Functions critical paths | Happy + one failure path per function |
 
 ## Drift prevention checklist

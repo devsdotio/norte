@@ -78,7 +78,7 @@ Verticals extend via `packages/shared` domain + `apps/*/modules/*` + namespaced 
 
 **Status:** Accepted
 
-All changes to `@sugo/shared` domain/config require Vitest unit tests in the same PR. CI runs `pnpm test`. Policy in `docs/TESTING.md`.
+All changes to `@sugo/shared` domain/config require Vitest unit tests in the same PR. Run `pnpm test` locally before merge (`docs/TESTING.md`).
 
 ## ADR-013 — Prefund rollout (hybrid)
 

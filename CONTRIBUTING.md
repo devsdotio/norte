@@ -14,7 +14,7 @@ Follow **`AGENTS.md`**. Locked product numbers live in **`docs/PHASE1_LOCKED.md`
 ## Definition of Done
 
 1. Feature ID in branch/PR (see `docs/FEATURES.md`).
-2. `pnpm typecheck` and **`pnpm test`** pass.
+2. **`pnpm typecheck`** and **`pnpm test`** pass locally before push (no GitHub Actions).
 3. Domain/payment/float changes include updates to **`@sugo/shared`** tests and, if needed, `PHASE1_LOCKED.md`.
 4. Architecture/product rule changes update `docs/DECISIONS.md`.
 5. Supabase migrations follow **`docs/DATABASE.md`**; scale-sensitive features consult **`docs/SCALABILITY.md`**.

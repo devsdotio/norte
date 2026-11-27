@@ -25,7 +25,7 @@ Snapshot after consolidating `details.md` / `features.md` / `suggestions.md`.
 | Offline conflict resolution | Medium | F5.4 needs sync protocol ADR |
 | Financial idempotency | High | Xendit webhooks + ledger before F6.2 prod |
 | Maps cost / provider TBD | Medium | ADR-003 interface only |
-| CI/CD | Medium | Add GitHub Actions when apps build |
+| CI/CD | Low | Optional — verify locally per `docs/TESTING.md`; GitHub Actions removed by choice |
 | Observability | Medium | Sentry not configured |
 | i18n | Low | Not in original docs; see OPEN_QUESTIONS |
 
