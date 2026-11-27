@@ -30,6 +30,15 @@ export const UserRole = {
 } as const;
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
+/** Rider KYC queue — matches `rider_profiles.kyc_status` */
+export const KycStatus = {
+  Pending: "pending",
+  Approved: "approved",
+  Rejected: "rejected",
+  Resubmit: "resubmit",
+} as const;
+export type KycStatus = (typeof KycStatus)[keyof typeof KycStatus];
+
 export const DevelopmentPhase = {
   Phase1: 1,
   Phase2: 2,

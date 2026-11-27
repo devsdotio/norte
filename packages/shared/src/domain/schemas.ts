@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   ErrandStatus,
+  KycStatus,
   RequestKind,
   ServiceVertical,
   SettlementMode,
@@ -26,6 +27,33 @@ export const serviceZoneSchema = z.object({
 });
 
 export type ServiceZone = z.infer<typeof serviceZoneSchema>;
+
+/** Row shape from API; `deliveryFeeBaseCentavos` in DB maps to optional Php field. */
+export const serviceZoneRowSchema = serviceZoneSchema.extend({
+  deliveryFeeBaseCentavos: z.number().int().nonnegative(),
+});
+
+export type ServiceZoneRow = z.infer<typeof serviceZoneRowSchema>;
+
+export const profileSchema = z.object({
+  id: z.string().uuid(),
+  role: userRoleSchema,
+  displayName: z.string(),
+  phone: z.string().nullable(),
+  locale: z.string(),
+});
+
+export type Profile = z.infer<typeof profileSchema>;
+
+export const riderProfileSchema = z.object({
+  profileId: z.string().uuid(),
+  vehicleTier: vehicleTierSchema,
+  kycStatus: z.nativeEnum(KycStatus),
+  pabiliEnabled: z.boolean(),
+  padeliverEnabled: z.boolean(),
+});
+
+export type RiderProfile = z.infer<typeof riderProfileSchema>;
 
 export const riderFloatSchema = z.object({
   riderId: z.string().uuid(),
