@@ -47,4 +47,4 @@ Snapshot after consolidating `details.md` / `features.md` / `suggestions.md`.
 
 ## MVP realism (2 developers)
 
-Phase 1 feature list is large. Recommend agreeing on a **pilot slice** in `OPEN_QUESTIONS.md` (e.g. Padala + driver onboarding before full Food marketplace).
+**Updated:** Pilot slice defined in `docs/PILOT.md` (Pabili + Padeliver, pasabuy-first). Remaining risk: prefund + float reservation in Sprint 2–3 must be server-enforced early.

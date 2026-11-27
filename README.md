@@ -1,37 +1,28 @@
 # Sugo
 
-Capability-based mobility and logistics for provincial markets — **Bogo City** pilot, expanding across **4th District, North Cebu**.
+**Pasabuy and delivery** for Bogo City (pilot) → **4th District, North Cebu**.
+
+Customers pick a rider → rider confirms → buys and/or picks up → pays per [docs/PAYMENTS.md](./docs/PAYMENTS.md) (COD float, prefund, or delivery-only).
 
 ## Docs
 
 | Document | Description |
 |----------|-------------|
-| [AGENTS.md](./AGENTS.md) | Instructions for humans and AI assistants |
-| [docs/PRODUCT.md](./docs/PRODUCT.md) | Product, tiers, brand |
-| [docs/FEATURES.md](./docs/FEATURES.md) | Feature tracker (F1.1, …) |
-| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Stack and monorepo |
+| [AGENTS.md](./AGENTS.md) | AI + dev instructions |
+| [docs/PRODUCT.md](./docs/PRODUCT.md) | Product & tiers |
+| [docs/PAYMENTS.md](./docs/PAYMENTS.md) | **Cash on hand, settlement modes** |
+| [docs/PILOT.md](./docs/PILOT.md) | Bogo MVP scope |
+| [docs/FEATURES.md](./docs/FEATURES.md) | Feature tracker |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Stack |
 | [docs/DECISIONS.md](./docs/DECISIONS.md) | ADRs |
-| [docs/GAP_ANALYSIS.md](./docs/GAP_ANALYSIS.md) | Initial gaps addressed and remaining |
-| [docs/OPEN_QUESTIONS.md](./docs/OPEN_QUESTIONS.md) | Team discussion backlog |
 
 ## Monorepo
 
 ```bash
-corepack enable
 pnpm install
-pnpm typecheck
-```
-
-```
-apps/mobile      Expo — customer + driver flavors (scaffold pending)
-apps/web-admin   Next.js admin (scaffold pending)
-packages/shared  Shared types, Zod, brand tokens, maps interface
+pnpm --filter @sugo/shared typecheck
 ```
 
 ## Contributing
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md).
-
-## License
-
-See [LICENSE](./LICENSE).
+[CONTRIBUTING.md](./CONTRIBUTING.md)

@@ -33,9 +33,11 @@ packages/
 ## Backend
 
 - **Supabase:** Postgres + PostGIS, Auth, Realtime, Storage, Edge Functions
-- PostGIS matching: `ST_DWithin`, tier, service flags, wallet balance checks (F5.2)
+- PostGIS **rider discovery**: `ST_DWithin`, tier, cargo, service toggles, **`available_float ≥ estimate`** for `rider_fronts_cod` (F5.2)
+- **Errand state machine**: request → rider_selected → confirmed → purchasing | picking_up → in_transit → delivered | cancelled
+- **Float reservation** on confirm; release on terminal states (`docs/PAYMENTS.md`)
 - **RLS** on every user-facing table; admin uses elevated roles via service layer in web-admin only
-- Edge Functions: dispatch match, webhooks (Xendit), sensitive workflows
+- Edge Functions: rider eligibility, float reserve/release, Xendit webhooks, sensitive workflows
 
 ## Integrations
 

@@ -1,53 +1,46 @@
 # Sugo — instructions for humans and coding agents
 
-Read this file first. It is the **tool-agnostic** source of truth for how we build Sugo. Cursor (`.cursor/rules/`), Claude (`CLAUDE.md`), and other assistants should stay aligned with it—do not invent product rules that contradict `docs/`.
+Read this file first. **`docs/`** is canonical—do not contradict it.
 
 ## What we are building
 
-**Sugo** is a capability-based mobility and logistics platform for provincial markets. **Phase 1 MVP:** Sugo Food & Mart and Sugo Padala. **Phase 2:** Sugo Sakay and Sugo Barkada (after LGU/TODA and LTFRB compliance).
+**Sugo** is a **pasabuy + delivery** app for provincial markets (Bogo pilot → 4th District North Cebu).
 
-**Launch geography:** Bogo City, Cebu first; expand across **4th District, North Cebu** via zone configuration—not hardcoded city logic in app code.
+**Core loop:** Customer creates an errand → **picks a rider** → rider **confirms** → rider **buys (Pabili)** and/or **pickup-only (Padeliver)** → payment per **`docs/PAYMENTS.md`**.
+
+**Phase 1:** Sugo **Pabili**, Sugo **Padeliver**, float limits, rider KYC, admin ops.  
+**Phase 2:** Sakay & Barkada (`docs/COMPLIANCE.md`).
 
 ## Repo map
 
 | Path | Purpose |
 |------|---------|
-| `docs/PRODUCT.md` | Vision, tiers, brand, revenue |
-| `docs/FEATURES.md` | Feature IDs (F1.1, F2.1, …) and status |
-| `docs/ARCHITECTURE.md` | Stack, monorepo, integrations |
-| `docs/DECISIONS.md` | Locked ADR-style choices |
-| `docs/ROADMAP.md` | Sprints and phase gates |
-| `docs/COMPLIANCE.md` | Legal, privacy, transport compliance checklist |
-| `apps/mobile` | Expo (React Native) — customer + driver **flavors** in one app |
-| `apps/web-admin` | Next.js admin + merchant operations |
-| `packages/shared` | Types, Zod schemas, constants, fare/maps interfaces |
+| `docs/PRODUCT.md` | Vision, tiers, brand |
+| `docs/PAYMENTS.md` | Settlement modes & rider float (**read for any money logic**) |
+| `docs/PILOT.md` | Bogo MVP scope |
+| `docs/FEATURES.md` | Feature IDs |
+| `docs/ARCHITECTURE.md` | Stack & errand/float backend |
+| `docs/DECISIONS.md` | ADRs |
+| `packages/shared` | Enums, `resolveSettlementMode`, Zod errand schemas |
 
 ## Non-negotiables
 
-1. **Shared types live in `packages/shared`** — mobile and web must import the same enums (vehicle tier, service vertical, order states). Never duplicate domain types in apps.
-2. **Feature IDs** — When implementing or reviewing work, reference `docs/FEATURES.md` IDs in PR titles/commits (e.g. `F3.4: proof of delivery upload`).
-3. **Phase gates** — Do not ship Sakay/Barkada UI or dispatch paths until Phase 2 compliance items in `docs/COMPLIANCE.md` are satisfied.
-4. **Maps** — Use the abstraction in `@sugo/shared` (`MapsProvider`); do not hardcode Google or Mapbox in feature code until an ADR updates `docs/DECISIONS.md`.
-5. **Payments** — Xendit is the target gateway; wallet/ledger logic must be idempotent and server-authoritative (Supabase/Postgres), not client-only.
-6. **Security** — Supabase RLS on all user data; no service role keys in mobile; secrets only in env, never committed.
-7. **Provincial constraints** — Design for weak signal (offline queues), landmark-heavy addresses, and low-end Android devices.
+1. Domain types only in **`@sugo/shared`** (`RequestKind`, `SettlementMode`, float helpers).
+2. **Three settlement modes** — `rider_fronts_cod`, `customer_prefund_rider`, `customer_paid_seller` (Padeliver).
+3. **Float ≠ commission wallet** — separate concepts (ADR-009).
+4. Customer **picks** rider; server filters by distance, tier, **available float**.
+5. Xendit for prefund/cashless paths; ledger server-side.
+6. No Sakay/Barkada in Phase 1 UI.
+7. No full merchant menu marketplace in Phase 1 (optional directory is Phase 2 F2.7).
 
-## Workflow (two developers + AI)
+## Workflow
 
-- **Branch:** `feat/Fx.x-short-name` or `fix/Fx.x-…` tied to feature ID when possible.
-- **Before large changes:** Skim `docs/ARCHITECTURE.md` and relevant ADRs in `docs/DECISIONS.md`.
-- **Conflicts:** If AI suggests a stack or product change, update `docs/DECISIONS.md` first, then code.
-- **Scope:** Prefer the smallest diff that satisfies the feature ID; do not expand Phase 2 scope in Phase 1 PRs.
+- Branch `feat/Fx.x-…` tied to `docs/FEATURES.md`.
+- Payment or product rule changes → update `PAYMENTS.md` or `DECISIONS.md` in the same PR.
 
 ## Commands
 
 ```bash
 pnpm install
-pnpm dev          # all apps via Turborepo (when wired)
 pnpm typecheck
-pnpm lint
 ```
-
-## When unsure
-
-Stop and ask the team. Do not guess fare rules, tier-to-service mapping, or compliance requirements—they are defined in `docs/PRODUCT.md` and `docs/COMPLIANCE.md`.
