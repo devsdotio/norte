@@ -76,4 +76,4 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F7.1 | Live trip share URL | Customer | 1 | [ ] |
 | F7.2 | Emergency SOS | Customer / Rider | 1 | [ ] |
 | F7.3 | Ratings & incident reports | Customer / Rider | 1 | [ ] |
-| F7.4 | Web admin (KYC, float disputes, fare config) | Admin | 1 | [ ] |
+| F7.4 | Web admin (KYC, float disputes, fare config) | Admin | 1 | [~] |
