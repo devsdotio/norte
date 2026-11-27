@@ -8,7 +8,8 @@
 
 ## Test plan
 
-- [ ] `pnpm typecheck` (when applicable)
+- [ ] `pnpm typecheck`
+- [ ] `pnpm test` (required if `packages/shared` or server logic changed)
 - [ ] Manual steps:
 
 ## Docs

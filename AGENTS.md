@@ -1,46 +1,37 @@
 # Sugo — instructions for humans and coding agents
 
-Read this file first. **`docs/`** is canonical—do not contradict it.
+Read this file first. **`docs/`** is canonical.
 
 ## What we are building
 
-**Sugo** is a **pasabuy + delivery** app for provincial markets (Bogo pilot → 4th District North Cebu).
-
-**Core loop:** Customer creates an errand → **picks a rider** → rider **confirms** → rider **buys (Pabili)** and/or **pickup-only (Padeliver)** → payment per **`docs/PAYMENTS.md`**.
-
-**Phase 1:** Sugo **Pabili**, Sugo **Padeliver**, float limits, rider KYC, admin ops.  
-**Phase 2:** Sakay & Barkada (`docs/COMPLIANCE.md`).
+Pasabuy + delivery for **Bogo (Phase 1)**. See `docs/PRODUCT.md`, `docs/PAYMENTS.md`, **`docs/PHASE1_LOCKED.md`** for locked numbers.
 
 ## Repo map
 
 | Path | Purpose |
 |------|---------|
-| `docs/PRODUCT.md` | Vision, tiers, brand |
-| `docs/PAYMENTS.md` | Settlement modes & rider float (**read for any money logic**) |
-| `docs/PILOT.md` | Bogo MVP scope |
-| `docs/FEATURES.md` | Feature IDs |
-| `docs/ARCHITECTURE.md` | Stack & errand/float backend |
-| `docs/DECISIONS.md` | ADRs |
-| `packages/shared` | Enums, `resolveSettlementMode`, Zod errand schemas |
+| `docs/PHASE1_LOCKED.md` | **Locked pilot parameters** |
+| `docs/TESTING.md` | Required tests policy |
+| `docs/MODULES.md` | How to add verticals without spaghetti |
+| `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
 
 ## Non-negotiables
 
-1. Domain types only in **`@sugo/shared`** (`RequestKind`, `SettlementMode`, float helpers).
-2. **Three settlement modes** — `rider_fronts_cod`, `customer_prefund_rider`, `customer_paid_seller` (Padeliver).
-3. **Float ≠ commission wallet** — separate concepts (ADR-009).
-4. Customer **picks** rider; server filters by distance, tier, **available float**.
-5. Xendit for prefund/cashless paths; ledger server-side.
-6. No Sakay/Barkada in Phase 1 UI.
-7. No full merchant menu marketplace in Phase 1 (optional directory is Phase 2 F2.7).
-
-## Workflow
-
-- Branch `feat/Fx.x-…` tied to `docs/FEATURES.md`.
-- Payment or product rule changes → update `PAYMENTS.md` or `DECISIONS.md` in the same PR.
+1. Import domain rules from **`@sugo/shared`** — never duplicate settlement/float logic in apps.
+2. **Tests with domain changes** — update `*.test.ts` in the same PR (ADR-012).
+3. **Configurable pilot** — use `PHASE1_BOGO` / zone DTO, not magic numbers in UI.
+4. Float vs commission wallet stay separate (ADR-009).
+5. Extend product via `docs/MODULES.md` checklist (enum → schema → test → migration → UI module).
+6. Phase 1: Pabili + Padeliver only; Bogo zone only.
 
 ## Commands
 
 ```bash
 pnpm install
 pnpm typecheck
+pnpm test
 ```
+
+## When unsure
+
+Check `PHASE1_LOCKED.md` before inventing fares, caps, or flows.

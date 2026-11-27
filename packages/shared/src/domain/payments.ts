@@ -11,8 +11,20 @@ export const DEFAULT_TIER_CASH_CAP_PHP: Record<VehicleTier, number> = {
 /** Reserve extra headroom when locking rider float on accept */
 export const DEFAULT_FLOAT_RESERVE_MULTIPLIER = 1.1;
 
+/** @deprecated Use PHASE1_BOGO.deliveryFeeBasePhp from config/pilot-bogo.ts */
 export const DEFAULT_BOGO_DELIVERY_FEE_MIN_PHP = 50;
+/** @deprecated Use PHASE1_BOGO.deliveryFeeBasePhp */
 export const DEFAULT_BOGO_DELIVERY_FEE_MAX_PHP = 60;
+
+/** Pilot default — locked in PHASE1_BOGO */
+export const PILOT_PLATFORM_COMMISSION_RATE = 0.12;
+
+export function computePlatformCommissionOnDeliveryPhp(
+  deliveryFeePhp: number,
+  rate = PILOT_PLATFORM_COMMISSION_RATE,
+): number {
+  return Math.round(deliveryFeePhp * rate);
+}
 
 export type SettlementInput = {
   requestKind: RequestKind;
@@ -30,11 +42,15 @@ export function resolveSettlementMode(input: SettlementInput): SettlementMode {
     return SettlementMode.CustomerPaidSeller;
   }
 
-  if (
+  const needsPrefund =
     input.requiresAdvancePayment ||
     input.customerPrefersPrefund ||
-    input.estimatedGoodsPhp > input.riderAvailableFloatPhp
-  ) {
+    !riderMeetsFloatForPabili(
+      input.riderAvailableFloatPhp,
+      input.estimatedGoodsPhp,
+    );
+
+  if (needsPrefund) {
     return SettlementMode.CustomerPrefundRider;
   }
 

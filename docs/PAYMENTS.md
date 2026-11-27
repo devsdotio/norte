@@ -26,7 +26,7 @@ Customer creates an errand → **picks a rider** → rider **confirms** → ride
 
 1. Rider carries physical cash (“cash on hand”).
 2. Rider pays the store.
-3. On delivery, customer pays **actual goods** (per receipt) + **delivery fee** (Bogo pilot often **₱50–₱60** base; see zone fare config) + any shown platform fee, mostly in **cash**.
+3. On delivery, customer pays **actual goods** (per receipt) + **delivery fee** (**₱55** Bogo base — `PHASE1_LOCKED.md`) + platform commission shown separately if needed, mostly in **cash**.
 4. Rider uploads **receipt photo** before marking “purchased” (F2.5).
 
 **Limits:** Rider cannot accept the job if `available_float < reserved_amount` (see Float).
@@ -90,7 +90,7 @@ Separate from the **commission wallet** (platform deductions). Float is **workin
 
 ## Platform revenue
 
-- **10–15%** commission—apply primarily on **delivery fee** at pilot to keep cash settlement simple; document in zone config if later applied to goods.
+- **12%** commission on **delivery fee only** at pilot (`PHASE1_BOGO.commissionRateOnDelivery`).
 - Driver **commission wallet** (prepaid ₱200–₱500) auto-deducts platform share on completed trips (F6.3)—orthogonal to pasabuy float.
 
 ## Ledger (server)

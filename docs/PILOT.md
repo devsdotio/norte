@@ -27,6 +27,6 @@
 
 ## Fare (starting point)
 
-- Delivery fee **₱50–₱60** base in Bogo config + per-km if needed (F3.3 / zone table).
+- Delivery fee **₱55** (locked) — see `docs/PHASE1_LOCKED.md`.
 
 Details: `docs/PAYMENTS.md`.

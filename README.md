@@ -14,13 +14,17 @@ Customers pick a rider → rider confirms → buys and/or picks up → pays per 
 | [docs/PILOT.md](./docs/PILOT.md) | Bogo MVP scope |
 | [docs/FEATURES.md](./docs/FEATURES.md) | Feature tracker |
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | Stack |
+| [docs/PHASE1_LOCKED.md](./docs/PHASE1_LOCKED.md) | Locked Bogo pilot numbers |
+| [docs/TESTING.md](./docs/TESTING.md) | Testing policy |
+| [docs/MODULES.md](./docs/MODULES.md) | Extensibility |
 | [docs/DECISIONS.md](./docs/DECISIONS.md) | ADRs |
 
 ## Monorepo
 
 ```bash
 pnpm install
-pnpm --filter @sugo/shared typecheck
+pnpm typecheck
+pnpm test
 ```
 
 ## Contributing

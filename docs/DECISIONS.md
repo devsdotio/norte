@@ -60,4 +60,28 @@ Three modes per `docs/PAYMENTS.md`:
 2. `customer_prefund_rider` — over float / high-value / advance reservation; Xendit or pay-store path.
 3. `customer_paid_seller` — Padeliver; delivery fee only.
 
-**Float is separate from commission wallet.** Tier caps + reserve on rider accept. Defaults in `@sugo/shared`.
+**Float is separate from commission wallet.** Tier caps + reserve on rider accept. Locked values in `docs/PHASE1_LOCKED.md` and `PHASE1_BOGO` in `@sugo/shared`.
+
+## ADR-010 — Phase 1 pilot parameters locked
+
+**Status:** Accepted
+
+Bogo-only zone, tier caps ₱500–₱5,000, 110% float reserve, ₱55 delivery base, 12% commission on delivery fee only, 5-minute rider confirm window, customer re-picks on decline. See `docs/PHASE1_LOCKED.md`.
+
+## ADR-011 — Modular boundaries
+
+**Status:** Accepted
+
+Verticals extend via `packages/shared` domain + `apps/*/modules/*` + namespaced DB/Edge Functions. See `docs/MODULES.md`. No business rules only in UI.
+
+## ADR-012 — Testing required for domain changes
+
+**Status:** Accepted
+
+All changes to `@sugo/shared` domain/config require Vitest unit tests in the same PR. CI runs `pnpm test`. Policy in `docs/TESTING.md`.
+
+## ADR-013 — Prefund rollout (hybrid)
+
+**Status:** Accepted
+
+Early Bogo: manual GCash proof + admin approval. Sprint 3+: Xendit automation alongside manual fallback.
