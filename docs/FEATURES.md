@@ -63,7 +63,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [ ] |
+| F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [~] |
 | F6.2 | Customer prefund (Xendit GCash/Maya/QRPh) | Customer | 1 | [ ] |
 | F6.3 | Rider commission wallet (platform % deductions) | Rider | 1 | [ ] |
 | F6.4 | Earnings & transaction ledger | Rider / Admin | 1 | [ ] |

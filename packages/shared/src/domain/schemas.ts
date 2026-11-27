@@ -55,6 +55,16 @@ export const riderProfileSchema = z.object({
 
 export type RiderProfile = z.infer<typeof riderProfileSchema>;
 
+export const riderPresenceSchema = z.object({
+  riderId: z.string().uuid(),
+  zoneId: z.string().uuid().nullable(),
+  online: z.boolean(),
+  declaredCashCentavos: z.number().int().nonnegative(),
+  reservedFloatCentavos: z.number().int().nonnegative(),
+});
+
+export type RiderPresence = z.infer<typeof riderPresenceSchema>;
+
 export const riderFloatSchema = z.object({
   riderId: z.string().uuid(),
   declaredCashOnHandPhp: z.number().nonnegative(),
