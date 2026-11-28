@@ -220,7 +220,7 @@ begin
       zone_id = p_zone_id,
       last_location = case
         when p_lng is not null and p_lat is not null then
-          extensions.ST_SetSRID(extensions.ST_MakePoint(p_lng, p_lat), 4326)::geography
+          extensions.ST_SetSRID(extensions.ST_MakePoint(p_lng, p_lat), 4326)::extensions.geography
         else last_location
       end,
       last_location_at = case

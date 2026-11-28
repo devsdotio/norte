@@ -23,7 +23,7 @@ begin
 
   update public.rider_presence
   set
-    last_location = extensions.ST_SetSRID(extensions.ST_MakePoint(p_lng, p_lat), 4326)::geography,
+    last_location = extensions.ST_SetSRID(extensions.ST_MakePoint(p_lng, p_lat), 4326)::extensions.geography,
     last_location_at = now(),
     updated_at = now()
   where rider_id = v_rider_id
