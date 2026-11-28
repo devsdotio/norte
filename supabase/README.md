@@ -63,9 +63,11 @@ select id, public, file_size_limit from storage.buckets where id = 'kyc-document
 
 1. **Authentication → Users** — create email + password user.
 2. Ensure `public.profiles` row exists (signup trigger or `ensure_user_profile`).
-3. Promote (SQL editor / service role only):
+3. Promote (SQL editor — migration `profiles_role_ops_bypass` must be applied):
 
 ```sql
+select public.set_profile_role('<auth-user-uuid>', 'admin');
+-- or:
 update public.profiles set role = 'admin' where id = '<auth-user-uuid>';
 ```
 
