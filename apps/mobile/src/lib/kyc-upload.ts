@@ -9,6 +9,26 @@ import { supabase } from "./supabase";
 
 const BUCKET = "kyc-documents";
 
+/** RN `fetch(uri).blob()` often yields `text/plain`; bucket only allows image/pdf types. */
+export function resolveKycMime(uri: string, reported?: string | null): string {
+  const normalized = reported?.toLowerCase().trim() ?? "";
+  if (
+    normalized &&
+    normalized !== "text/plain" &&
+    normalized !== "application/octet-stream" &&
+    (normalized.startsWith("image/") || normalized === "application/pdf")
+  ) {
+    return normalized === "image/jpg" ? "image/jpeg" : normalized;
+  }
+
+  const path = uri.split("?")[0]?.toLowerCase() ?? "";
+  if (path.endsWith(".png")) return "image/png";
+  if (path.endsWith(".webp")) return "image/webp";
+  if (path.endsWith(".pdf")) return "application/pdf";
+  if (path.endsWith(".heic") || path.endsWith(".heif")) return "image/jpeg";
+  return "image/jpeg";
+}
+
 function extensionForMime(mime: string): string {
   if (mime === "image/png") return "png";
   if (mime === "image/webp") return "webp";
@@ -38,9 +58,10 @@ export async function pickKycImage(): Promise<{ uri: string; mimeType: string } 
   }
 
   const asset = result.assets[0];
+  const uri = asset.uri;
   return {
-    uri: asset.uri,
-    mimeType: asset.mimeType ?? "image/jpeg",
+    uri,
+    mimeType: resolveKycMime(uri, asset.mimeType ?? asset.type),
   };
 }
 
@@ -50,14 +71,15 @@ export async function uploadKycDocument(input: {
   fileUri: string;
   mimeType: string;
 }): Promise<{ error?: string }> {
-  const path = storagePathFor(input.riderId, input.kind, input.mimeType);
+  const mimeType = resolveKycMime(input.fileUri, input.mimeType);
+  const path = storagePathFor(input.riderId, input.kind, mimeType);
 
   const response = await fetch(input.fileUri);
-  const blob = await response.blob();
+  const arrayBuffer = await response.arrayBuffer();
 
-  const { error: storageError } = await supabase.storage.from(BUCKET).upload(path, blob, {
+  const { error: storageError } = await supabase.storage.from(BUCKET).upload(path, arrayBuffer, {
     upsert: true,
-    contentType: input.mimeType,
+    contentType: mimeType,
   });
 
   if (storageError) {
@@ -69,7 +91,7 @@ export async function uploadKycDocument(input: {
       rider_id: input.riderId,
       kind: input.kind,
       storage_path: path,
-      mime_type: input.mimeType,
+      mime_type: mimeType,
     },
     { onConflict: "rider_id,kind" },
   );
