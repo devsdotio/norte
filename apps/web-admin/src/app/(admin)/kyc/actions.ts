@@ -15,3 +15,10 @@ export async function rejectRiderKyc(profileId: string) {
   revalidatePath("/kyc");
   revalidatePath("/");
 }
+
+/** Undo a mistaken reject — rider stays in queue for review. */
+export async function revertRiderKyc(profileId: string) {
+  await setRiderKycStatus(profileId, KycStatus.Pending);
+  revalidatePath("/kyc");
+  revalidatePath("/");
+}

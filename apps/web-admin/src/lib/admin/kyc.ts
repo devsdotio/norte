@@ -34,7 +34,7 @@ export async function fetchKycQueue(): Promise<KycQueueRow[]> {
       profiles ( display_name, phone )
     `,
     )
-    .in("kyc_status", [KycStatus.Pending, KycStatus.Resubmit])
+    .in("kyc_status", [KycStatus.Pending, KycStatus.Resubmit, KycStatus.Rejected])
     .order("created_at", { ascending: true });
 
   if (error) {
@@ -54,10 +54,7 @@ export async function fetchKycQueue(): Promise<KycQueueRow[]> {
   });
 }
 
-export async function setRiderKycStatus(
-  profileId: string,
-  status: typeof KycStatus.Approved | typeof KycStatus.Rejected,
-): Promise<void> {
+export async function setRiderKycStatus(profileId: string, status: KycStatus): Promise<void> {
   const supabase = createServiceClient();
 
   const { error } = await supabase

@@ -24,6 +24,9 @@ export default async function KycPage() {
       <AdminHeader section="Trust" title="KYC queue" />
       <Card>
         <CardTitle className="mb-1">Riders awaiting review</CardTitle>
+        <p className="mb-2 text-xs text-slate-500">
+          Rejected riders stay in this list so you can undo a mistake or approve them later.
+        </p>
         <p className="text-sm text-slate-600">
           Review uploads from rider onboarding (bucket{" "}
           <code className="text-xs">kyc-documents</code>). Previews load via web-admin proxy with correct
