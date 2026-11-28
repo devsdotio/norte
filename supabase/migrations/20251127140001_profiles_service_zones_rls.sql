@@ -34,14 +34,9 @@ create policy profiles_update_own
   for update
   to authenticated
   using ((select auth.uid()) = id)
-  with check (
-    (select auth.uid()) = id
-    and role = (
-      select p.role
-      from public.profiles as p
-      where p.id = (select auth.uid())
-    )
-  );
+  with check ((select auth.uid()) = id);
+
+-- Clients cannot self-promote role; enforced in 20251128110000_profiles_rls_no_recursion.sql
 
 -- ---------------------------------------------------------------------------
 -- service_zones
