@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { adminNav, adminPilotTagline } from "@/config/navigation";
 import { PHASE1_BOGO } from "@sugo/shared";
-import { Package, Plus } from "lucide-react";
+import { LogOut, Package, Plus } from "lucide-react";
+import { signOutAdmin } from "@/app/(admin)/auth-actions";
 
 type SidebarProps = {
   displayName?: string;
@@ -82,6 +83,16 @@ export function Sidebar({ displayName = "Admin", kycBadge }: SidebarProps) {
           <Plus className="h-3.5 w-3.5" />
         </button>
       </div>
+
+      <form action={signOutAdmin} className="mt-4">
+        <button
+          type="submit"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-surface-muted bg-white py-2.5 text-sm font-medium text-slate-600 shadow-soft hover:bg-surface-muted"
+        >
+          <LogOut className="h-4 w-4" />
+          Sign out
+        </button>
+      </form>
     </aside>
   );
 }

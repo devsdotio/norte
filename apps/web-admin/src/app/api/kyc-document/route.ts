@@ -1,3 +1,4 @@
+import { getAdminSession } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 import { KycDocumentKind } from "@sugo/shared";
 import { NextRequest, NextResponse } from "next/server";
@@ -34,6 +35,11 @@ export async function GET(request: NextRequest) {
 
   if (!riderId || !kind || !isKycKind(kind)) {
     return NextResponse.json({ error: "Invalid riderId or kind" }, { status: 400 });
+  }
+
+  const admin = await getAdminSession();
+  if (!admin) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const supabase = createServiceClient();

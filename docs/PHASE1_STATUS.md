@@ -32,11 +32,11 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 
 ## Infrastructure checklist (do first)
 
-- [ ] All `supabase/migrations/*.sql` applied to **hosted** project (not only git)
-- [ ] Storage bucket `kyc-documents` exists and RLS matches migration `20251128100000_*`
+- [x] All `supabase/migrations/*.sql` applied to **hosted** project (8 migrations; verify with `supabase/README.md`)
+- [x] Storage bucket `kyc-documents` exists and RLS matches migration `20251128100000_*`
 - [ ] Mobile `EXPO_PUBLIC_SUPABASE_*` and web-admin `NEXT_PUBLIC_*` + `SUPABASE_SERVICE_ROLE_KEY` set
 - [ ] SMS OTP provider chosen and tested (`docs/OPEN_QUESTIONS.md` #1)
-- [ ] **Web-admin access control** — gate admin routes (e.g. `profiles.role = 'admin'`); service role stays server-only
+- [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; promote first admin via SQL in `supabase/README.md`
 - [ ] Optional: `supabase/seed.sql` dev fixtures (test customer + rider)
 
 ---

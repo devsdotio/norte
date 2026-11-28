@@ -1,3 +1,4 @@
+import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 import {
   KycDocumentKind,
@@ -33,6 +34,7 @@ export function kycDocumentViewUrl(riderId: string, kind: KycDocKind): string {
 export async function fetchKycDocumentsForRiders(
   riderIds: string[],
 ): Promise<Map<string, KycDocumentLink[]>> {
+  await assertAdmin();
   const map = new Map<string, KycDocumentLink[]>();
   if (riderIds.length === 0) return map;
 
