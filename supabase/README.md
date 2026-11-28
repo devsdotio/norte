@@ -5,9 +5,18 @@
 
 ## Initialize
 
+Already initialized. Local stack:
+
 ```bash
-npx supabase init
 npx supabase start
+npx supabase db reset   # applies supabase/migrations/* + seed.sql
+```
+
+Link remote project (one-time):
+
+```bash
+npx supabase link --project-ref <your-ref>
+npx supabase db push    # apply migrations to linked project
 ```
 
 ## Migrations

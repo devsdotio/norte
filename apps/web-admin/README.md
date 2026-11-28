@@ -1,11 +1,24 @@
-# @sugo/web-admin
+# Sugo web-admin
 
-Next.js admin & merchant portal (F7.4).
+Next.js App Router — Bogo pilot ops (KYC, errands, zones).
 
-## Next steps
+## Run
 
-1. Create Next.js App Router app in this directory.
-2. Add shadcn/ui + Tailwind using Sugo tokens from `@sugo/shared`.
-3. Supabase server client for KYC queue and fare config.
+```bash
+# from repo root
+pnpm install
+cp .env apps/web-admin/.env.local   # add NEXT_PUBLIC_* + SUPABASE_SERVICE_ROLE_KEY
+pnpm --filter @sugo/web-admin dev
+```
 
-See `docs/ARCHITECTURE.md`.
+Open [http://localhost:3001](http://localhost:3001).
+
+## Stack
+
+- Tailwind (reference logistics dashboard layout; Sugo brand tokens)
+- `@sugo/shared` for `PHASE1_BOGO`, colors
+- Supabase SSR clients in `src/lib/supabase/` — wire KYC list next
+
+## F7.4
+
+Admin uses **service role on server routes only** per `docs/DATABASE.md`.

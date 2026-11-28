@@ -10,10 +10,10 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F1.1 | Phone OTP & social sign-in | All | 1 | [ ] |
-| F1.2 | Unified role & profile (customer / rider) | All | 1 | [ ] |
-| F1.3 | Vehicle tier registration (1–4) | Rider | 1 | [ ] |
-| F1.4 | KYC & vehicle document upload | Rider | 1 | [ ] |
+| F1.1 | Phone OTP & social sign-in | All | 1 | [~] |
+| F1.2 | Unified role & profile (customer / rider) | All | 1 | [~] |
+| F1.3 | Vehicle tier registration (1–4) | Rider | 1 | [~] |
+| F1.4 | KYC & vehicle document upload | Rider | 1 | [x] |
 | F1.5 | Selfie liveness & pre-shift check | Rider | 1 | [ ] |
 | F1.6 | Tiered approval (Pabili/Padeliver instant; rides when permitted) | Rider / Admin | 1–2 | [ ] |
 
@@ -21,9 +21,9 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F2.1 | Create Pabili request (list, photos, category, estimated budget) | Customer | 1 | [ ] |
-| F2.2 | Pick rider from nearby eligible list (float + tier filter) | Customer | 1 | [ ] |
-| F2.3 | Rider accept / decline with confirm timeout | Rider | 1 | [ ] |
+| F2.1 | Create Pabili request (list, photos, category, estimated budget) | Customer | 1 | [~] |
+| F2.2 | Pick rider from nearby eligible list (float + tier filter) | Customer | 1 | [~] |
+| F2.3 | Rider accept / decline with confirm timeout | Rider | 1 | [~] |
 | F2.4 | Settlement mode selector & eligibility (`PAYMENTS.md`) | Customer / System | 1 | [ ] |
 | F2.5 | Receipt capture & purchased status | Rider | 1 | [ ] |
 | F2.6 | Door settlement (goods actual + delivery fee; COD) | Customer / Rider | 1 | [ ] |
@@ -54,7 +54,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
 | F5.1 | Service toggles (Pabili, Padeliver, …) | Rider | 1 | [ ] |
-| F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [ ] |
+| F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [~] |
 | F5.3 | Background GPS & live map | Rider / Customer | 1 | [ ] |
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |
 | F5.5 | In-app chat & quick replies | Customer / Rider | 1 | [ ] |
@@ -63,7 +63,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [ ] |
+| F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [x] |
 | F6.2 | Customer prefund (Xendit GCash/Maya/QRPh) | Customer | 1 | [ ] |
 | F6.3 | Rider commission wallet (platform % deductions) | Rider | 1 | [ ] |
 | F6.4 | Earnings & transaction ledger | Rider / Admin | 1 | [ ] |
@@ -76,4 +76,4 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F7.1 | Live trip share URL | Customer | 1 | [ ] |
 | F7.2 | Emergency SOS | Customer / Rider | 1 | [ ] |
 | F7.3 | Ratings & incident reports | Customer / Rider | 1 | [ ] |
-| F7.4 | Web admin (KYC, float disputes, fare config) | Admin | 1 | [ ] |
+| F7.4 | Web admin (KYC, float disputes, fare config) | Admin | 1 | [~] |

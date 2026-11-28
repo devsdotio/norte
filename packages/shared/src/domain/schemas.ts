@@ -1,12 +1,14 @@
 import { z } from "zod";
 import {
   ErrandStatus,
+  KycStatus,
   RequestKind,
   ServiceVertical,
   SettlementMode,
   UserRole,
   VehicleTier,
 } from "./enums";
+import { KycDocumentKind } from "./kyc";
 
 export const vehicleTierSchema = z.nativeEnum(VehicleTier);
 export const serviceVerticalSchema = z.nativeEnum(ServiceVertical);
@@ -26,6 +28,55 @@ export const serviceZoneSchema = z.object({
 });
 
 export type ServiceZone = z.infer<typeof serviceZoneSchema>;
+
+/** Row shape from API; `deliveryFeeBaseCentavos` in DB maps to optional Php field. */
+export const serviceZoneRowSchema = serviceZoneSchema.extend({
+  deliveryFeeBaseCentavos: z.number().int().nonnegative(),
+});
+
+export type ServiceZoneRow = z.infer<typeof serviceZoneRowSchema>;
+
+export const profileSchema = z.object({
+  id: z.string().uuid(),
+  role: userRoleSchema,
+  displayName: z.string(),
+  phone: z.string().nullable(),
+  locale: z.string(),
+});
+
+export type Profile = z.infer<typeof profileSchema>;
+
+export const riderProfileSchema = z.object({
+  profileId: z.string().uuid(),
+  vehicleTier: vehicleTierSchema,
+  kycStatus: z.nativeEnum(KycStatus),
+  pabiliEnabled: z.boolean(),
+  padeliverEnabled: z.boolean(),
+});
+
+export type RiderProfile = z.infer<typeof riderProfileSchema>;
+
+export const riderKycDocumentSchema = z.object({
+  id: z.string().uuid(),
+  riderId: z.string().uuid(),
+  kind: z.nativeEnum(KycDocumentKind),
+  storagePath: z.string().min(1),
+  mimeType: z.string().min(1),
+  sha256: z.string().nullable().optional(),
+  uploadedAt: z.string().datetime(),
+});
+
+export type RiderKycDocument = z.infer<typeof riderKycDocumentSchema>;
+
+export const riderPresenceSchema = z.object({
+  riderId: z.string().uuid(),
+  zoneId: z.string().uuid().nullable(),
+  online: z.boolean(),
+  declaredCashCentavos: z.number().int().nonnegative(),
+  reservedFloatCentavos: z.number().int().nonnegative(),
+});
+
+export type RiderPresence = z.infer<typeof riderPresenceSchema>;
 
 export const riderFloatSchema = z.object({
   riderId: z.string().uuid(),
@@ -64,3 +115,22 @@ export const errandRequestSchema = z.discriminatedUnion("kind", [
 ]);
 
 export type ErrandRequest = z.infer<typeof errandRequestSchema>;
+
+/** Persisted errand row (DB/API); money fields in centavos. */
+export const errandRowSchema = z.object({
+  id: z.string().uuid(),
+  zoneId: z.string().uuid(),
+  customerId: z.string().uuid(),
+  riderId: z.string().uuid().nullable(),
+  kind: requestKindSchema,
+  status: errandStatusSchema,
+  settlementMode: settlementModeSchema,
+  estimatedGoodsCentavos: z.number().int().nonnegative(),
+  reservedFloatCentavos: z.number().int().nonnegative(),
+  deliveryFeeCentavos: z.number().int().nonnegative(),
+  description: z.string().nullable(),
+  dropoffLandmark: z.string(),
+  confirmExpiresAt: z.string().datetime().nullable().optional(),
+});
+
+export type ErrandRow = z.infer<typeof errandRowSchema>;

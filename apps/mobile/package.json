@@ -2,13 +2,37 @@
   "name": "@sugo/mobile",
   "version": "0.0.0",
   "private": true,
+  "main": "expo-router/entry",
   "scripts": {
-    "dev": "echo \"Scaffold: npx create-expo-app or expo prebuild — see README\"",
-    "build": "echo \"mobile: configure EAS build\"",
-    "lint": "echo \"mobile: pending expo lint\"",
-    "typecheck": "echo \"mobile: pending tsc\""
+    "dev": "expo start",
+    "dev:customer": "cross-env EXPO_PUBLIC_APP_FLAVOR=customer expo start",
+    "dev:rider": "cross-env EXPO_PUBLIC_APP_FLAVOR=rider expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@sugo/shared": "workspace:*"
+    "@expo/metro-runtime": "~58.0.17",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@sugo/shared": "workspace:*",
+    "@supabase/supabase-js": "^2.47.10",
+    "expo": "~58.1.0",
+    "expo-constants": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.0.33",
+    "expo-status-bar": "~58.0.5",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-screens": "~4.30.1"
+  },
+  "devDependencies": {
+    "@sugo/typescript-config": "workspace:*",
+    "@types/react": "~19.3.0",
+    "cross-env": "^7.0.3",
+    "typescript": "~5.7.2"
   }
 }
