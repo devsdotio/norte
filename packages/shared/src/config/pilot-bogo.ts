@@ -22,6 +22,8 @@ export const PHASE1_BOGO = {
   riderConfirmTimeoutSeconds: 300,
   /** Rider decline → customer re-picks (no auto-dispatch) */
   autoReassignOnDecline: false,
+  /** Foreground GPS refresh while rider is online (seconds). See docs/SCALABILITY.md */
+  riderLocationRefreshSeconds: 60,
 } as const;
 
 export function tierCapForVehicle(tier: VehicleTier): number {

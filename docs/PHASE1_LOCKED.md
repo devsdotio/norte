@@ -37,6 +37,7 @@
 |------|--------|
 | Sign-in | **Phone OTP only** (social deferred) |
 | Pre-shift check | Selfie **photo** + admin spot-check (vendor liveness → Phase 2) |
+| Rider location (F6.1) | GPS **only while online**; ~60s foreground refresh + manual refresh; not shared when offline |
 | UI language | **English**; strings externalized for future Cebuano/Bisaya |
 
 ## Prefund rollout

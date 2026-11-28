@@ -85,7 +85,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F6.1 | Declare float, reserve/release | 🔧 | `rider_presence`, `rider_update_declared_cash`, accept-time reserve; **no rider UI** |
+| F6.1 | Declare float, reserve/release | 🔧 | Mobile home: declare cash, online toggle, foreground GPS + manual refresh (install `expo-location`) |
 | F6.2 | Customer prefund | ⬜ | Manual GCash proof path per Sprint 2–3 lock |
 | F6.3 | Commission wallet | ⬜ | No schema/ledger yet |
 | F6.4 | Ledger / earnings | ⬜ | `ledger_entries` not migrated |
