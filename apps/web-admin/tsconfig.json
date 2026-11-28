@@ -1,11 +1,15 @@
 {
-  "extends": "@sugo/typescript-config/base.json",
+  "extends": "../../packages/typescript-config/base.json",
   "compilerOptions": {
     "lib": ["dom", "dom.iterable", "ES2022"],
     "jsx": "preserve",
     "noEmit": true,
     "plugins": [{ "name": "next" }],
-    "paths": { "@/*": ["./src/*"] },
+    "paths": {
+      "@/*": ["./src/*"],
+      "@sugo/shared": ["../../packages/shared/src/index.ts"],
+      "@sugo/shared/*": ["../../packages/shared/src/*"]
+    },
     "incremental": true,
     "allowJs": true
   },
