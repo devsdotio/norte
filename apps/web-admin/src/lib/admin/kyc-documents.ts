@@ -5,27 +5,29 @@ import {
   type KycDocumentKind as KycDocKind,
 } from "@sugo/shared";
 
-const BUCKET = "kyc-documents";
-const SIGNED_URL_TTL_SECONDS = 3600;
-
 export type KycDocumentLink = {
   kind: KycDocKind;
   label: string;
   mimeType: string;
-  signedUrl: string;
+  /** Same-origin proxy — correct Content-Type for browser preview (F1.4). */
+  viewUrl: string;
   uploadedAt: string;
 };
 
 type DocumentRow = {
   rider_id: string;
   kind: string;
-  storage_path: string;
   mime_type: string;
   uploaded_at: string;
 };
 
 function isKycKind(value: string): value is KycDocKind {
   return (Object.values(KycDocumentKind) as string[]).includes(value);
+}
+
+export function kycDocumentViewUrl(riderId: string, kind: KycDocKind): string {
+  const params = new URLSearchParams({ riderId, kind });
+  return `/api/kyc-document?${params.toString()}`;
 }
 
 export async function fetchKycDocumentsForRiders(
@@ -38,7 +40,7 @@ export async function fetchKycDocumentsForRiders(
 
   const { data, error } = await supabase
     .from("rider_kyc_documents")
-    .select("rider_id, kind, storage_path, mime_type, uploaded_at")
+    .select("rider_id, kind, mime_type, uploaded_at")
     .in("rider_id", riderIds)
     .order("uploaded_at", { ascending: true });
 
@@ -46,36 +48,20 @@ export async function fetchKycDocumentsForRiders(
     throw new Error(error.message);
   }
 
-  const rows = (data ?? []) as DocumentRow[];
-
-  const signed = await Promise.all(
-    rows.map(async (row) => {
-      if (!isKycKind(row.kind)) return null;
-      const { data: urlData, error: urlError } = await supabase.storage
-        .from(BUCKET)
-        .createSignedUrl(row.storage_path, SIGNED_URL_TTL_SECONDS);
-
-      if (urlError || !urlData?.signedUrl) return null;
-
-      const kind = row.kind;
-      return {
-        riderId: row.rider_id,
-        link: {
-          kind,
-          label: kycDocumentKindLabels[kind],
-          mimeType: row.mime_type,
-          signedUrl: urlData.signedUrl,
-          uploadedAt: row.uploaded_at,
-        } satisfies KycDocumentLink,
-      };
-    }),
-  );
-
-  for (const item of signed) {
-    if (!item) continue;
-    const list = map.get(item.riderId) ?? [];
-    list.push(item.link);
-    map.set(item.riderId, list);
+  for (const row of data ?? []) {
+    if (!isKycKind(row.kind)) continue;
+    const kind = row.kind;
+    const riderId = row.rider_id as string;
+    const link: KycDocumentLink = {
+      kind,
+      label: kycDocumentKindLabels[kind],
+      mimeType: row.mime_type as string,
+      viewUrl: kycDocumentViewUrl(riderId, kind),
+      uploadedAt: row.uploaded_at as string,
+    };
+    const list = map.get(riderId) ?? [];
+    list.push(link);
+    map.set(riderId, list);
   }
 
   return map;

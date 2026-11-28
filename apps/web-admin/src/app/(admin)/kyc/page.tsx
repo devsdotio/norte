@@ -25,8 +25,9 @@ export default async function KycPage() {
       <Card>
         <CardTitle className="mb-1">Riders awaiting review</CardTitle>
         <p className="text-sm text-slate-600">
-          Review uploads from rider onboarding (Storage bucket <code className="text-xs">kyc-documents</code>
-          ). Signed links expire after one hour (F1.4).
+          Review uploads from rider onboarding (bucket{" "}
+          <code className="text-xs">kyc-documents</code>). Previews load via web-admin proxy with correct
+          image type (F1.4).
         </p>
         {loadError ? (
           <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{loadError}</div>

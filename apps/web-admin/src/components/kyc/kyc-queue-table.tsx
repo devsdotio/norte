@@ -3,9 +3,8 @@
 import { approveRiderKyc, rejectRiderKyc } from "@/app/(admin)/kyc/actions";
 import type { KycDocumentLink } from "@/lib/admin/kyc-documents";
 import type { KycQueueRow } from "@/lib/admin/kyc";
-import { ExternalLink } from "lucide-react";
 import { VehicleTier } from "@sugo/shared";
-import { Check, Loader2, X } from "lucide-react";
+import { Check, ExternalLink, Loader2, X } from "lucide-react";
 import { useState, useTransition } from "react";
 
 const tierLabel: Record<number, string> = {
@@ -104,20 +103,34 @@ function KycQueueRowActions({
         {documents.length === 0 ? (
           <span className="text-xs text-slate-400">No uploads yet</span>
         ) : (
-          <ul className="flex flex-col gap-1">
-            {documents.map((doc) => (
-              <li key={doc.kind}>
-                <a
-                  href={doc.signedUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-cobalt hover:underline"
-                >
-                  <ExternalLink className="h-3 w-3" />
-                  {doc.label}
-                </a>
-              </li>
-            ))}
+          <ul className="flex flex-col gap-2">
+            {documents.map((doc) => {
+              const isImage =
+                doc.mimeType.startsWith("image/") || doc.mimeType === "text/plain";
+              return (
+                <li key={doc.kind}>
+                  <a
+                    href={doc.viewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-cobalt hover:underline"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    {doc.label}
+                  </a>
+                  {isImage ? (
+                    <a href={doc.viewUrl} target="_blank" rel="noopener noreferrer" className="mt-1 block">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- admin KYC preview via same-origin proxy */}
+                      <img
+                        src={doc.viewUrl}
+                        alt={doc.label}
+                        className="max-h-28 w-auto rounded-lg border border-slate-200 object-contain"
+                      />
+                    </a>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </td>
