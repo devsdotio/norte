@@ -41,6 +41,11 @@ export async function createRiderProfile(input: {
   displayName: string;
   vehicleTier: VehicleTier;
 }): Promise<{ error?: string }> {
+  const { error: ensureError } = await supabase.rpc("ensure_user_profile");
+  if (ensureError) {
+    return { error: ensureError.message };
+  }
+
   const { error: profileError } = await supabase
     .from("profiles")
     .update({ display_name: input.displayName.trim() })
