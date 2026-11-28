@@ -121,7 +121,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 
 - No `supabase/functions/` (Xendit webhook, etc.)
 - No Supabase RPC/RLS integration tests (`docs/TESTING.md`)
-- No CI workflow; verify locally before push
+- CI: `ci.yml` (typecheck + shared tests); branch protection + lint in CI still optional
 - `rider_confirm` **300s timeout** — RPC only; no scheduler wired
 - Web-admin dashboard **mock data** (not `errands` table)
 
