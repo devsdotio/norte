@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import { supabase, supabaseConfigured } from "./supabase";
-import { toE164Philippines } from "./phone";
+import { friendlyPhoneAuthError, toE164Philippines } from "./phone";
 
 type AuthContextValue = {
   session: Session | null;
@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const { error } = await supabase.auth.signInWithOtp({ phone: e164 });
     if (error) {
-      return { e164, error: error.message };
+      return { e164, error: friendlyPhoneAuthError(error.message) };
     }
     return { e164 };
   }, []);
