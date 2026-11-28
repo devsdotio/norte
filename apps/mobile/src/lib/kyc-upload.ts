@@ -3,11 +3,14 @@ import {
   PHASE1_REQUIRED_KYC_DOCUMENTS,
   type KycDocumentKind as KycDocKind,
 } from "@sugo/shared";
+import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 
 import { supabase } from "./supabase";
 
 const BUCKET = "kyc-documents";
+/** Reject uploads smaller than this — empty/failed RN `fetch(file://)` bodies are often tiny. */
+const MIN_BYTES = 512;
 
 /** RN `fetch(uri).blob()` often yields `text/plain`; bucket only allows image/pdf types. */
 export function resolveKycMime(uri: string, reported?: string | null): string {
@@ -39,6 +42,36 @@ function extensionForMime(mime: string): string {
 export function storagePathFor(riderId: string, kind: KycDocKind, mime: string): string {
   const ext = extensionForMime(mime);
   return `${riderId}/${kind}.${ext}`;
+}
+
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+async function readFileAsArrayBuffer(fileUri: string): Promise<ArrayBuffer> {
+  const info = await FileSystem.getInfoAsync(fileUri);
+  if (!info.exists) {
+    throw new Error("Could not read the selected file. Try another photo.");
+  }
+  if ("size" in info && typeof info.size === "number" && info.size > 0 && info.size < MIN_BYTES) {
+    throw new Error("Selected file is empty. Try another photo.");
+  }
+
+  const base64 = await FileSystem.readAsStringAsync(fileUri, { encoding: "base64" });
+  if (!base64 || base64.length < 32) {
+    throw new Error("Could not read image data. Try another photo.");
+  }
+
+  const buffer = base64ToArrayBuffer(base64);
+  if (buffer.byteLength < MIN_BYTES) {
+    throw new Error("Image upload failed — file too small. Pick the photo again.");
+  }
+  return buffer;
 }
 
 export async function pickKycImage(): Promise<{ uri: string; mimeType: string } | null> {
@@ -74,8 +107,12 @@ export async function uploadKycDocument(input: {
   const mimeType = resolveKycMime(input.fileUri, input.mimeType);
   const path = storagePathFor(input.riderId, input.kind, mimeType);
 
-  const response = await fetch(input.fileUri);
-  const arrayBuffer = await response.arrayBuffer();
+  let arrayBuffer: ArrayBuffer;
+  try {
+    arrayBuffer = await readFileAsArrayBuffer(input.fileUri);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Could not read image." };
+  }
 
   const { error: storageError } = await supabase.storage.from(BUCKET).upload(path, arrayBuffer, {
     upsert: true,
