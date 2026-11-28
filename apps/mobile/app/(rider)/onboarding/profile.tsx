@@ -49,7 +49,7 @@ export default function RiderProfileScreen() {
       return;
     }
 
-    router.replace("/(rider)/home");
+    router.replace("/(rider)/onboarding/documents");
   }
 
   return (

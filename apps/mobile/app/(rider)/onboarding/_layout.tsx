@@ -12,6 +12,7 @@ export default function RiderOnboardingLayout() {
     >
       <Stack.Screen name="tier" options={{ title: "Vehicle tier" }} />
       <Stack.Screen name="profile" options={{ title: "Your profile" }} />
+      <Stack.Screen name="documents" options={{ title: "KYC documents" }} />
     </Stack>
   );
 }

@@ -1,7 +1,9 @@
 "use client";
 
 import { approveRiderKyc, rejectRiderKyc } from "@/app/(admin)/kyc/actions";
+import type { KycDocumentLink } from "@/lib/admin/kyc-documents";
 import type { KycQueueRow } from "@/lib/admin/kyc";
+import { ExternalLink } from "lucide-react";
 import { VehicleTier } from "@sugo/shared";
 import { Check, Loader2, X } from "lucide-react";
 import { useState, useTransition } from "react";
@@ -13,7 +15,13 @@ const tierLabel: Record<number, string> = {
   [VehicleTier.FourWheel]: "Tier 4 · 4-wheel",
 };
 
-export function KycQueueTable({ rows }: { rows: KycQueueRow[] }) {
+export function KycQueueTable({
+  rows,
+  documentsByRider,
+}: {
+  rows: KycQueueRow[];
+  documentsByRider: Map<string, KycDocumentLink[]>;
+}) {
   if (rows.length === 0) {
     return (
       <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500">
@@ -30,13 +38,18 @@ export function KycQueueTable({ rows }: { rows: KycQueueRow[] }) {
             <th className="px-4 py-3">Rider</th>
             <th className="px-4 py-3">Tier</th>
             <th className="px-4 py-3">Status</th>
+            <th className="px-4 py-3">Documents</th>
             <th className="px-4 py-3">Submitted</th>
             <th className="px-4 py-3 text-right">Actions</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-surface-muted bg-white">
           {rows.map((row) => (
-            <KycQueueRowActions key={row.profileId} row={row} />
+            <KycQueueRowActions
+              key={row.profileId}
+              row={row}
+              documents={documentsByRider.get(row.profileId) ?? []}
+            />
           ))}
         </tbody>
       </table>
@@ -44,7 +57,13 @@ export function KycQueueTable({ rows }: { rows: KycQueueRow[] }) {
   );
 }
 
-function KycQueueRowActions({ row }: { row: KycQueueRow }) {
+function KycQueueRowActions({
+  row,
+  documents,
+}: {
+  row: KycQueueRow;
+  documents: KycDocumentLink[];
+}) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -80,6 +99,27 @@ function KycQueueRowActions({ row }: { row: KycQueueRow }) {
         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
           {row.kycStatus}
         </span>
+      </td>
+      <td className="px-4 py-3">
+        {documents.length === 0 ? (
+          <span className="text-xs text-slate-400">No uploads yet</span>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {documents.map((doc) => (
+              <li key={doc.kind}>
+                <a
+                  href={doc.signedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-cobalt hover:underline"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  {doc.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
       </td>
       <td className="px-4 py-3 text-slate-600">{submitted}</td>
       <td className="px-4 py-3">

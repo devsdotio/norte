@@ -29,7 +29,7 @@ Phone auth requires Supabase Auth **Phone** provider enabled (and SMS gateway in
 
 ## Rider onboarding (F1.2 / F1.3)
 
-Rider flavor: after OTP, tier + display name → `rider_profiles` insert with `kyc_status = pending` → visible in web-admin **KYC queue**.
+Rider flavor: after OTP, tier + display name → `rider_profiles` insert with `kyc_status = pending` → upload ID + license to `kyc-documents` (F1.4) → visible in web-admin **KYC queue** with signed preview links.
 
 ## EAS
 

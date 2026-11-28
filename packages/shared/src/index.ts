@@ -1,6 +1,7 @@
 export * from "./brand/tokens";
 export * from "./config/pilot-bogo";
 export * from "./domain/enums";
+export * from "./domain/kyc";
 export * from "./domain/errand-transitions";
 export * from "./domain/match";
 export * from "./domain/money";

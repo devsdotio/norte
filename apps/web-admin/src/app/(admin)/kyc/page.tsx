@@ -1,14 +1,17 @@
 import { AdminHeader } from "@/components/admin/header";
 import { KycQueueTable } from "@/components/kyc/kyc-queue-table";
 import { Card, CardTitle } from "@/components/ui/card";
+import { fetchKycDocumentsForRiders } from "@/lib/admin/kyc-documents";
 import { fetchKycQueue } from "@/lib/admin/kyc";
 
 export default async function KycPage() {
   let rows: Awaited<ReturnType<typeof fetchKycQueue>> = [];
+  let documentsByRider: Awaited<ReturnType<typeof fetchKycDocumentsForRiders>> = new Map();
   let loadError: string | null = null;
 
   try {
     rows = await fetchKycQueue();
+    documentsByRider = await fetchKycDocumentsForRiders(rows.map((r) => r.profileId));
   } catch (e) {
     loadError =
       e instanceof Error
@@ -22,13 +25,13 @@ export default async function KycPage() {
       <Card>
         <CardTitle className="mb-1">Riders awaiting review</CardTitle>
         <p className="text-sm text-slate-600">
-          Sprint 1 pilot: admin approves rider profiles so they appear in matching (F1.4, F7.4).
-          Document storage comes next.
+          Review uploads from rider onboarding (Storage bucket <code className="text-xs">kyc-documents</code>
+          ). Signed links expire after one hour (F1.4).
         </p>
         {loadError ? (
           <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{loadError}</div>
         ) : (
-          <KycQueueTable rows={rows} />
+          <KycQueueTable rows={rows} documentsByRider={documentsByRider} />
         )}
       </Card>
     </>
