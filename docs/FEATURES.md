@@ -2,6 +2,8 @@
 
 **Legend:** `[ ]` Planned · `[~]` In Progress · `[x]` Completed
 
+**Done = pilot-usable** (mobile or web-admin), not RPC/migration-only. Detailed checklist: **`docs/PHASE1_STATUS.md`**.
+
 **Phase 1** = Pabili + Padeliver MVP · **Phase 2** = Sakay & Barkada + optional merchant directory
 
 Update status here when features ship. Reference IDs in branches and PRs. Payment rules: `docs/PAYMENTS.md`.
@@ -21,9 +23,9 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F2.1 | Create Pabili request (list, photos, category, estimated budget) | Customer | 1 | [~] |
-| F2.2 | Pick rider from nearby eligible list (float + tier filter) | Customer | 1 | [~] |
-| F2.3 | Rider accept / decline with confirm timeout | Rider | 1 | [~] |
+| F2.1 | Create Pabili request (list, photos, category, estimated budget) | Customer | 1 | [ ] |
+| F2.2 | Pick rider from nearby eligible list (float + tier filter) | Customer | 1 | [ ] |
+| F2.3 | Rider accept / decline with confirm timeout | Rider | 1 | [ ] |
 | F2.4 | Settlement mode selector & eligibility (`PAYMENTS.md`) | Customer / System | 1 | [ ] |
 | F2.5 | Receipt capture & purchased status | Rider | 1 | [ ] |
 | F2.6 | Door settlement (goods actual + delivery fee; COD) | Customer / Rider | 1 | [ ] |
@@ -54,7 +56,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
 | F5.1 | Service toggles (Pabili, Padeliver, …) | Rider | 1 | [ ] |
-| F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [~] |
+| F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [ ] |
 | F5.3 | Background GPS & live map | Rider / Customer | 1 | [ ] |
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |
 | F5.5 | In-app chat & quick replies | Customer / Rider | 1 | [ ] |
@@ -63,7 +65,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [x] |
+| F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [~] |
 | F6.2 | Customer prefund (Xendit GCash/Maya/QRPh) | Customer | 1 | [ ] |
 | F6.3 | Rider commission wallet (platform % deductions) | Rider | 1 | [ ] |
 | F6.4 | Earnings & transaction ledger | Rider / Admin | 1 | [ ] |

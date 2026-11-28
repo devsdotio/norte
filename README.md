@@ -17,6 +17,7 @@ Customers pick a rider → rider confirms → buys and/or picks up → pays per 
 | [docs/DATABASE.md](./docs/DATABASE.md) | **Schema, indexes, RLS, optimization** |
 | [docs/SCALABILITY.md](./docs/SCALABILITY.md) | **Traffic growth & capacity** |
 | [docs/PHASE1_LOCKED.md](./docs/PHASE1_LOCKED.md) | Locked Bogo pilot numbers |
+| [docs/PHASE1_STATUS.md](./docs/PHASE1_STATUS.md) | **What's done / next / gaps** |
 | [docs/TESTING.md](./docs/TESTING.md) | Testing policy |
 | [docs/MODULES.md](./docs/MODULES.md) | Extensibility |
 | [docs/DECISIONS.md](./docs/DECISIONS.md) | ADRs |

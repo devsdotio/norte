@@ -1,0 +1,143 @@
+# Phase 1 (Bogo) — implementation status
+
+**Last updated:** 2026-11-28 · **Branch snapshot:** `staging`
+
+Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.md`. Sprint order: `docs/ROADMAP.md`.
+
+## How to read this doc
+
+| Symbol | Meaning |
+|--------|---------|
+| ✅ | Shipped — usable in app/admin on a configured Supabase project |
+| 🔧 | Backend only — migration/RPC/tests in repo; no product UI yet |
+| ⬜ | Not started |
+| 🚫 | Intentionally deferred per `PHASE1_LOCKED.md` / Phase 2 |
+
+**Rule:** `docs/FEATURES.md` marks **[x]** only when the feature is **pilot-usable**, not when SQL alone exists.
+
+---
+
+## Sprint position
+
+| Sprint | Theme | Repo readiness |
+|--------|--------|----------------|
+| **1** | Foundation & trust | **~70%** — migrations + KYC path; gaps below |
+| **2** | Pabili core loop | **~15%** — RPCs exist; mobile customer flow missing |
+| **3** | Padeliver & prefund | **0%** product |
+| **4** | Safety & launch | **0%** product |
+
+**Current milestone:** Close Sprint 1 ops gaps → start Sprint 2 (rider presence + Pabili UI).
+
+---
+
+## Infrastructure checklist (do first)
+
+- [ ] All `supabase/migrations/*.sql` applied to **hosted** project (not only git)
+- [ ] Storage bucket `kyc-documents` exists and RLS matches migration `20251128100000_*`
+- [ ] Mobile `EXPO_PUBLIC_SUPABASE_*` and web-admin `NEXT_PUBLIC_*` + `SUPABASE_SERVICE_ROLE_KEY` set
+- [ ] SMS OTP provider chosen and tested (`docs/OPEN_QUESTIONS.md` #1)
+- [ ] **Web-admin access control** — gate admin routes (e.g. `profiles.role = 'admin'`); service role stays server-only
+- [ ] Optional: `supabase/seed.sql` dev fixtures (test customer + rider)
+
+---
+
+## Feature matrix (Phase 1)
+
+### 1.1 Authentication, onboarding, KYC
+
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| F1.1 | Phone OTP | 🔧 | Mobile sign-in wired; production SMS + env required |
+| F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding; customer profile minimal |
+| F1.3 | Vehicle tier | ✅ | Rider onboarding tier step |
+| F1.4 | KYC document upload | ✅ | Mobile upload + admin queue approve/reject/revert |
+| F1.5 | Selfie liveness | 🚫 | Phase 1 = photo + admin spot-check (`PHASE1_LOCKED.md`) |
+| F1.6 | Tiered approval | ⬜ | Instant Pabili/Padeliver not enforced in UI |
+
+### 1.2 Sugo Pabili
+
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| F2.1 | Create request | 🔧 | `create_errand` RPC; **no customer UI** |
+| F2.2 | Pick rider | 🔧 | `match_riders_nearby`, `customer_select_rider`; **no UI** |
+| F2.3 | Accept / decline / timeout | 🔧 | `rider_accept/decline_errand`, `customer_expire_rider_confirm`; **no UI/cron** |
+| F2.4 | Settlement mode UI | ⬜ | `resolveSettlementMode` in `@sugo/shared` only |
+| F2.5 | Receipt capture | ⬜ | |
+| F2.6 | Door COD settlement | ⬜ | |
+
+### 1.3 Sugo Padeliver
+
+| ID | Feature | Status |
+|----|---------|--------|
+| F3.1–F3.4 | Full Padeliver E2E | ⬜ |
+
+### 1.5 Matching, tracking, comms
+
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| F5.1 | Service toggles | ⬜ | Columns exist on `rider_profiles`; no UI |
+| F5.2 | PostGIS match | 🔧 | `match_riders_nearby`; needs location + online riders |
+| F5.3 | GPS & live map | ⬜ | Maps ADR-003 open |
+| F5.4 | Offline / SMS fallback | ⬜ | |
+| F5.5 | Chat | ⬜ | |
+
+### 1.6 Payments, float, ledger
+
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| F6.1 | Declare float, reserve/release | 🔧 | `rider_presence`, `rider_update_declared_cash`, accept-time reserve; **no rider UI** |
+| F6.2 | Customer prefund | ⬜ | Manual GCash proof path per Sprint 2–3 lock |
+| F6.3 | Commission wallet | ⬜ | No schema/ledger yet |
+| F6.4 | Ledger / earnings | ⬜ | `ledger_entries` not migrated |
+| F6.5 | Receipt mismatch flow | ⬜ | |
+
+### 1.7 Trust, safety, admin
+
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| F7.1–F7.3 | Share, SOS, ratings | ⬜ | |
+| F7.4 | Web admin | 🔧 | **KYC live**; errands/riders/zones/dashboard mostly stubs |
+
+---
+
+## What is solid today
+
+- [x] Docs + `PHASE1_BOGO` + ADRs
+- [x] `@sugo/shared` domain tests (`pnpm test` — 23 tests)
+- [x] Postgres: zones, profiles, errands lifecycle RPCs, float math, KYC table + bucket migration
+- [x] Mobile: flavors, OTP, rider onboarding + KYC upload
+- [x] Web-admin: KYC queue + document preview proxy
+
+---
+
+## Known lapses (Phase 1)
+
+**Product**
+
+- No end-to-end Pabili or Padeliver trip in mobile
+- Pilot success metrics in `docs/PILOT.md` cannot be measured yet
+
+**Engineering**
+
+- No `supabase/functions/` (Xendit webhook, etc.)
+- No Supabase RPC/RLS integration tests (`docs/TESTING.md`)
+- No CI workflow; verify locally before push
+- `rider_confirm` **300s timeout** — RPC only; no scheduler wired
+- Web-admin dashboard **mock data** (not `errands` table)
+
+**Ops / compliance**
+
+- `docs/COMPLIANCE.md` checklist largely open
+- Sentry, maps vendor, staging ownership open (`OPEN_QUESTIONS.md`)
+
+---
+
+## Next actions (ordered)
+
+1. **Infra checklist** (hosted Supabase + admin auth)
+2. **F6.1 UI** — rider declare cash, go online, publish location (unblocks F5.2/F2.2)
+3. **F2.1–F2.3 UI** — customer Pabili → pick rider → rider accept (happy path)
+4. **F7.4** — errands list from DB; replace dashboard placeholders incrementally
+5. **Sprint 2 completion** — F2.4–F2.6, F5.5 chat (per `ROADMAP.md`)
+
+When a row moves to ✅, update **`docs/FEATURES.md`** in the same PR.
