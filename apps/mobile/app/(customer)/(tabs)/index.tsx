@@ -7,12 +7,18 @@ import {
   resolveSettlementMode,
 } from "@sugo/shared";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 
 import { Button, ErrorText, Field, Screen, Subtitle, Title } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import {
+  fetchErrandReceipt,
+  receiptSignedUrl,
+  type ErrandReceiptRow,
+} from "@/lib/errand-receipts";
+import {
   createPabiliErrand,
+  fetchErrand,
   matchNearbyRiders,
   selectRider,
   type ErrandRow,
@@ -70,6 +76,8 @@ export default function CustomerHomeScreen() {
   const [matching, setMatching] = useState(false);
   const [selectingId, setSelectingId] = useState<string | null>(null);
   const [riderError, setRiderError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
 
   const loadRiders = useCallback(async (errand: ErrandRow) => {
     setMatching(true);
@@ -120,6 +128,41 @@ export default function CustomerHomeScreen() {
     }
   }
 
+  async function onRefreshStatus() {
+    if (!created) return;
+    setRefreshing(true);
+    setRiderError(null);
+    const result = await fetchErrand(created.id);
+    setRefreshing(false);
+    if (result.error) {
+      setRiderError(result.error);
+      return;
+    }
+    if (!result.errand) return;
+    setCreated(result.errand);
+
+    if (
+      result.errand.kind === RequestKind.Pabili &&
+      (result.errand.status === ErrandStatus.InTransit ||
+        result.errand.status === ErrandStatus.Delivered)
+    ) {
+      const receiptResult = await fetchErrandReceipt(result.errand.id);
+      if (!receiptResult.error) {
+        setReceipt(receiptResult.receipt ?? null);
+      }
+    }
+  }
+
+  async function onOpenReceipt() {
+    if (!receipt) return;
+    const result = await receiptSignedUrl(receipt.storagePath);
+    if (result.error || !result.url) {
+      setRiderError(result.error ?? "Could not open the receipt.");
+      return;
+    }
+    await Linking.openURL(result.url);
+  }
+
   async function onCreate() {
     const text = description.trim();
     const landmark = dropoff.trim();
@@ -164,6 +207,7 @@ export default function CustomerHomeScreen() {
       return;
     }
     setCreated(result.errand ?? null);
+    setReceipt(null);
     setDescription("");
     setBudget("");
     setDropoff("");
@@ -202,6 +246,40 @@ export default function CustomerHomeScreen() {
             <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
               Drop-off: {created.dropoffLandmark}
             </Text>
+
+            {receipt ? (
+              <View
+                style={{
+                  marginTop: 12,
+                  borderTopWidth: 1,
+                  borderTopColor: "#334155",
+                  paddingTop: 12,
+                }}
+              >
+                <Text style={{ color: "#E2E8F0", fontSize: 14, fontWeight: "600" }}>
+                  Receipt · ₱{centavosToPhp(receipt.goodsTotalCentavos).toLocaleString("en-PH")}
+                </Text>
+                <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
+                  Pay at the door ₱
+                  {centavosToPhp(
+                    receipt.goodsTotalCentavos + created.deliveryFeeCentavos,
+                  ).toLocaleString("en-PH")}{" "}
+                  (goods + delivery)
+                </Text>
+                <View style={{ marginTop: 8 }}>
+                  <Button label="View receipt photo" variant="ghost" onPress={() => void onOpenReceipt()} />
+                </View>
+              </View>
+            ) : null}
+
+            <View style={{ marginTop: 10 }}>
+              <Button
+                label="Refresh status"
+                variant="ghost"
+                onPress={() => void onRefreshStatus()}
+                loading={refreshing}
+              />
+            </View>
           </View>
         ) : null}
 

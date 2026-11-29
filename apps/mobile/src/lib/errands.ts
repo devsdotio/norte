@@ -146,6 +146,27 @@ export async function createPabiliErrand(input: {
   return { errand: mapErrand(data as ErrandDbRow) };
 }
 
+/** F2.1–F2.5 — reload one errand after the customer or rider acts on it. */
+export async function fetchErrand(
+  errandId: string,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase
+    .from("errands")
+    .select(
+      "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at",
+    )
+    .eq("id", errandId)
+    .maybeSingle();
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Errand not found." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
 /** F2.3 — errands assigned to this rider that still need a confirm/decline. */
 export async function fetchIncomingErrands(
   riderId: string,
