@@ -55,7 +55,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F5.1 | Service toggles (Pabili, Padeliver, …) | Rider | 1 | [ ] |
+| F5.1 | Service toggles (Pabili, Padeliver, …) | Rider | 1 | [~] |
 | F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [ ] |
 | F5.3 | Background GPS & live map | Rider / Customer | 1 | [ ] |
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |

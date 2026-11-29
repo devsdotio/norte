@@ -75,7 +75,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F5.1 | Service toggles | ⬜ | Columns exist; no UI. Direct table writes were revoked — ship `rider_set_service_toggles` RPC with the UI (ADR-016) |
+| F5.1 | Service toggles | 🔧 | `rider_set_service_toggles` RPC (`20251129120000`, ADR-016); no UI yet |
 | F5.2 | PostGIS match | 🔧 | `match_riders_nearby`; needs location + online riders |
 | F5.3 | GPS & live map | ⬜ | Maps ADR-003 open |
 | F5.4 | Offline / SMS fallback | ⬜ | |
