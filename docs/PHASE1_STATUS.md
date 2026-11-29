@@ -96,7 +96,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
 | F7.1–F7.3 | Share, SOS, ratings | ⬜ | |
-| F7.4 | Web admin | 🔧 | **KYC live**; errands/riders/zones/dashboard mostly stubs |
+| F7.4 | Web admin | 🔧 | **KYC live**; **errands list live** (latest 50 from `public.errands`, customer/rider names, money); riders/zones/dashboard still stubs |
 
 ---
 
@@ -126,7 +126,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 - No Supabase RPC/RLS integration tests (`docs/TESTING.md`)
 - CI: `ci.yml` (typecheck + shared tests); branch protection + lint in CI still optional
 - `rider_confirm` **300s timeout** — RPC only; no scheduler wired
-- Web-admin dashboard **mock data** (not `errands` table)
+- Web-admin dashboard **mock data** (not `errands` table); the errands *page* now reads the real table
 
 **Ops / compliance**
 
