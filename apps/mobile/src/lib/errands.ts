@@ -16,6 +16,7 @@ export type ErrandRow = {
   deliveryFeeCentavos: number;
   description: string | null;
   dropoffLandmark: string;
+  pickupHint: string | null;
   confirmExpiresAt: string | null;
 };
 
@@ -28,6 +29,7 @@ type ErrandDbRow = {
   delivery_fee_centavos: number;
   description: string | null;
   dropoff_landmark: string;
+  pickup_hint?: string | null;
   confirm_expires_at: string | null;
 };
 
@@ -41,6 +43,7 @@ function mapErrand(row: ErrandDbRow): ErrandRow {
     deliveryFeeCentavos: row.delivery_fee_centavos,
     description: row.description,
     dropoffLandmark: row.dropoff_landmark,
+    pickupHint: row.pickup_hint ?? null,
     confirmExpiresAt: row.confirm_expires_at,
   };
 }
@@ -139,6 +142,59 @@ export async function createPabiliErrand(input: {
   }
   if (!data) {
     return { error: "Request was not created." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/** F2.3 — errands assigned to this rider that still need a confirm/decline. */
+export async function fetchIncomingErrands(
+  riderId: string,
+): Promise<{ errands?: ErrandRow[]; error?: string }> {
+  const { data, error } = await supabase
+    .from("errands")
+    .select(
+      "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at",
+    )
+    .eq("rider_id", riderId)
+    .eq("status", "awaiting_confirm")
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    return { error: error.message };
+  }
+  return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
+}
+
+/** F2.3 — accept within the confirm window; server reserves float. */
+export async function acceptErrand(
+  errandId: string,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase.rpc("rider_accept_errand", {
+    p_errand_id: errandId,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Errand was not accepted." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/** F2.3 — decline sends the request back to the customer for a re-pick. */
+export async function declineErrand(
+  errandId: string,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase.rpc("rider_decline_errand", {
+    p_errand_id: errandId,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Errand was not declined." };
   }
   return { errand: mapErrand(data as ErrandDbRow) };
 }

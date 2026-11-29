@@ -60,7 +60,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 |----|---------|--------|-------|
 | F2.1 | Create request | 🔧 | `create_errand` RPC + customer home form (description, category, budget, drop-off, store hint); photo attachment and rider pick still missing |
 | F2.2 | Pick rider | 🔧 | Customer home lists nearby riders (distance, tier, float) from `match_riders_nearby` and assigns via `customer_select_rider`; rider names/avatars not exposed yet |
-| F2.3 | Accept / decline / timeout | 🔧 | `rider_accept/decline_errand`, `customer_expire_rider_confirm`; **no UI/cron** |
+| F2.3 | Accept / decline / timeout | 🔧 | Rider **Incoming jobs** screen: accept (reserves float) / decline + 5-min countdown (`rider_accept/decline_errand`); expiry is still manual (`customer_expire_rider_confirm`, no UI/cron) |
 | F2.4 | Settlement mode UI | ⬜ | `resolveSettlementMode` in `@sugo/shared` only |
 | F2.5 | Receipt capture | ⬜ | |
 | F2.6 | Door COD settlement | ⬜ | |

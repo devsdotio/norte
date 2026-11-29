@@ -1,0 +1,171 @@
+import { ErrandStatus, PHASE1_BOGO, centavosToPhp } from "@sugo/shared";
+import { useCallback, useEffect, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
+
+import { Button, ErrorText, Screen, Subtitle, Title } from "@/components/ui";
+import { useAuth } from "@/lib/auth-context";
+import {
+  acceptErrand,
+  declineErrand,
+  fetchIncomingErrands,
+  type ErrandRow,
+} from "@/lib/errands";
+
+function secondsLeft(iso: string | null, nowMs: number): number | null {
+  if (!iso) return null;
+  const at = new Date(iso).getTime();
+  if (Number.isNaN(at)) return null;
+  return Math.max(0, Math.round((at - nowMs) / 1000));
+}
+
+function formatCountdown(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
+}
+
+export default function RiderJobsScreen() {
+  const { user } = useAuth();
+  const [jobs, setJobs] = useState<ErrandRow[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [actingId, setActingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const load = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    setError(null);
+    const result = await fetchIncomingErrands(user.id);
+    setLoading(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setJobs(result.errands ?? []);
+  }, [user]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    const handle = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(handle);
+  }, []);
+
+  async function onAccept(job: ErrandRow) {
+    setActingId(job.id);
+    setError(null);
+    const result = await acceptErrand(job.id);
+    setActingId(null);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setJobs((prev) => (prev ?? []).filter((row) => row.id !== job.id));
+  }
+
+  async function onDecline(job: ErrandRow) {
+    setActingId(job.id);
+    setError(null);
+    const result = await declineErrand(job.id);
+    setActingId(null);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setJobs((prev) => (prev ?? []).filter((row) => row.id !== job.id));
+  }
+
+  return (
+    <Screen>
+      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+        <Title>Incoming jobs</Title>
+        <Subtitle>
+          A customer picked you. Confirm within {PHASE1_BOGO.riderConfirmTimeoutSeconds / 60}{" "}
+          minutes or the request goes back to them.
+        </Subtitle>
+
+        {error ? <ErrorText>{error}</ErrorText> : null}
+
+        {loading && !jobs ? (
+          <Text style={{ color: "#94A3B8", fontSize: 13, marginBottom: 12 }}>Loading…</Text>
+        ) : null}
+
+        {jobs && jobs.length === 0 ? (
+          <Text style={{ color: "#94A3B8", fontSize: 13, marginBottom: 12 }}>
+            No pending jobs. Stay online to appear in customer searches.
+          </Text>
+        ) : null}
+
+        {jobs?.map((job) => {
+          const remaining = secondsLeft(job.confirmExpiresAt, nowMs);
+          const expired = remaining === 0;
+          const acting = actingId === job.id;
+
+          return (
+            <View
+              key={job.id}
+              style={{
+                backgroundColor: "#1E293B",
+                borderRadius: 12,
+                padding: 14,
+                marginBottom: 12,
+              }}
+            >
+              <Text style={{ color: "#E2E8F0", fontSize: 16, fontWeight: "600" }}>
+                {job.description ?? "Pabili request"}
+              </Text>
+              <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 6 }}>
+                Budget ₱{centavosToPhp(job.estimatedGoodsCentavos).toLocaleString("en-PH")} ·
+                delivery ₱{centavosToPhp(job.deliveryFeeCentavos).toLocaleString("en-PH")}
+              </Text>
+              <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
+                Drop-off: {job.dropoffLandmark}
+              </Text>
+              {job.pickupHint ? (
+                <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
+                  Store: {job.pickupHint}
+                </Text>
+              ) : null}
+              <Text
+                style={{
+                  color: expired ? "#FCA5A5" : "#5EEAD4",
+                  fontSize: 14,
+                  marginTop: 8,
+                  fontWeight: "600",
+                }}
+              >
+                {remaining == null
+                  ? job.status
+                  : expired
+                    ? "Confirm window expired"
+                    : `Confirm in ${formatCountdown(remaining)}`}
+              </Text>
+
+              <View style={{ marginTop: 10 }}>
+                <Button
+                  label="Accept job"
+                  onPress={() => void onAccept(job)}
+                  loading={acting}
+                  disabled={expired || actingId != null}
+                />
+              </View>
+              <Button
+                label="Decline"
+                variant="ghost"
+                onPress={() => void onDecline(job)}
+                disabled={expired || actingId != null}
+              />
+            </View>
+          );
+        })}
+
+        {jobs?.some((job) => job.status === ErrandStatus.AwaitingConfirm) ? (
+          <Button label="Refresh" variant="ghost" onPress={() => void load()} loading={loading} />
+        ) : null}
+      </ScrollView>
+    </Screen>
+  );
+}

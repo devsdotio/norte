@@ -5,6 +5,7 @@ import {
   tierCapForVehicle,
   type VehicleTier,
 } from "@sugo/shared";
+import { router, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Switch, Text, View } from "react-native";
 
@@ -197,6 +198,11 @@ export default function RiderHomeScreen() {
         Declare cash, go online, and share location only while online (~
         {PHASE1_BOGO.riderLocationRefreshSeconds}s refresh + manual refresh).
       </Subtitle>
+
+      <View style={{ marginBottom: 20 }}>
+        {/* Typed routes regenerate on `expo start`; cast until .expo types include /jobs. */}
+        <Button label="Incoming jobs" onPress={() => router.push("/jobs" as Href)} />
+      </View>
 
       {error ? <ErrorText>{error}</ErrorText> : null}
 
