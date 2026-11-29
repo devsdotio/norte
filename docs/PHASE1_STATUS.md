@@ -1,6 +1,6 @@
 # Phase 1 (Bogo) — implementation status
 
-**Last updated:** 2026-11-28 · **Branch snapshot:** `staging`
+**Last updated:** 2026-11-29 · **Branch snapshot:** `staging`
 
 Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.md`. Sprint order: `docs/ROADMAP.md`.
 
@@ -75,7 +75,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F5.1 | Service toggles | ⬜ | Columns exist on `rider_profiles`; no UI |
+| F5.1 | Service toggles | ⬜ | Columns exist; no UI. Direct table writes were revoked — ship `rider_set_service_toggles` RPC with the UI (ADR-016) |
 | F5.2 | PostGIS match | 🔧 | `match_riders_nearby`; needs location + online riders |
 | F5.3 | GPS & live map | ⬜ | Maps ADR-003 open |
 | F5.4 | Offline / SMS fallback | ⬜ | |
@@ -107,6 +107,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 - [x] Postgres: zones, profiles, errands lifecycle RPCs, float math, KYC table + bucket migration
 - [x] Mobile: flavors, OTP, rider onboarding + KYC upload
 - [x] Web-admin: KYC queue + document preview proxy
+- [x] **Authorization hardening (2026-11-29)** — client writes removed from `rider_profiles`/`rider_presence`, KYC + tier are ops-managed, replacing an approved document re-queues the rider, internal RPCs revoked from `PUBLIC` (`20251129100000`); one active errand per rider + zone/toggle/double-book checks in `customer_select_rider` (`20251129110000`)
 
 ---
 
