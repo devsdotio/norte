@@ -47,6 +47,71 @@ function mapErrand(row: ErrandDbRow): ErrandRow {
 
 export type PabiliCategory = "food" | "grocery" | "pharmacy" | "other";
 
+export type NearbyRider = {
+  riderId: string;
+  vehicleTier: number;
+  distanceMeters: number;
+  availableFloatCentavos: number;
+};
+
+type NearbyRiderDbRow = {
+  rider_id: string;
+  vehicle_tier: number;
+  distance_meters: number;
+  available_float_centavos: number;
+};
+
+/** F5.2 / F2.2 — eligible riders near the customer, filtered server-side. */
+export async function matchNearbyRiders(input: {
+  lng: number;
+  lat: number;
+  kind: RequestKind;
+  settlementMode: SettlementMode;
+  estimatedGoodsCentavos: number;
+}): Promise<{ riders?: NearbyRider[]; error?: string }> {
+  const { data, error } = await supabase.rpc("match_riders_nearby", {
+    p_zone_slug: PHASE1_BOGO.zoneSlug,
+    p_lng: input.lng,
+    p_lat: input.lat,
+    p_kind: input.kind,
+    p_settlement_mode: input.settlementMode,
+    p_estimated_goods_centavos: input.estimatedGoodsCentavos,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  const rows = (data ?? []) as NearbyRiderDbRow[];
+  return {
+    riders: rows.map((row) => ({
+      riderId: row.rider_id,
+      vehicleTier: row.vehicle_tier,
+      distanceMeters: row.distance_meters,
+      availableFloatCentavos: row.available_float_centavos,
+    })),
+  };
+}
+
+/** F2.2 — customer picks a rider; server sets the 5-minute confirm window. */
+export async function selectRider(
+  errandId: string,
+  riderId: string,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase.rpc("customer_select_rider", {
+    p_errand_id: errandId,
+    p_rider_id: riderId,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Rider was not assigned." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
 /** F2.1 — customer creates a Pabili request. Rider selection is F2.2. */
 export async function createPabiliErrand(input: {
   description: string;

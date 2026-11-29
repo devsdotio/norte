@@ -19,7 +19,7 @@ export async function requestRiderLocationPermission(): Promise<{
   if (status !== Location.PermissionStatus.GRANTED) {
     return {
       granted: false,
-      error: "Location permission is required to go online and appear in the rider list.",
+      error: "Location permission is required to share or find nearby riders.",
     };
   }
   return { granted: true };

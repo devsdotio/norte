@@ -6,12 +6,20 @@ import {
   phpToCentavos,
   resolveSettlementMode,
 } from "@sugo/shared";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
 import { Button, ErrorText, Field, Screen, Subtitle, Title } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
-import { createPabiliErrand, type ErrandRow, type PabiliCategory } from "@/lib/errands";
+import {
+  createPabiliErrand,
+  matchNearbyRiders,
+  selectRider,
+  type ErrandRow,
+  type NearbyRider,
+  type PabiliCategory,
+} from "@/lib/errands";
+import { readRiderGps } from "@/lib/rider-location";
 
 const CATEGORIES: { value: PabiliCategory; label: string }[] = [
   { value: "food", label: "Food" },
@@ -19,6 +27,13 @@ const CATEGORIES: { value: PabiliCategory; label: string }[] = [
   { value: "pharmacy", label: "Pharmacy" },
   { value: "other", label: "Other" },
 ];
+
+const TIER_LABEL: Record<number, string> = {
+  1: "Micro mobility",
+  2: "Moto",
+  3: "Local utility",
+  4: "Four wheel",
+};
 
 function statusLabel(status: ErrandStatus): string {
   switch (status) {
@@ -43,6 +58,59 @@ export default function CustomerHomeScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<ErrandRow | null>(null);
+  const [riders, setRiders] = useState<NearbyRider[] | null>(null);
+  const [matching, setMatching] = useState(false);
+  const [selectingId, setSelectingId] = useState<string | null>(null);
+  const [riderError, setRiderError] = useState<string | null>(null);
+
+  const loadRiders = useCallback(async (errand: ErrandRow) => {
+    setMatching(true);
+    setRiderError(null);
+    setRiders(null);
+
+    const gps = await readRiderGps();
+    if (!gps.coords) {
+      setMatching(false);
+      setRiderError(gps.error ?? "Location unavailable.");
+      return;
+    }
+
+    const result = await matchNearbyRiders({
+      lng: gps.coords.lng,
+      lat: gps.coords.lat,
+      kind: errand.kind,
+      settlementMode: errand.settlementMode,
+      estimatedGoodsCentavos: errand.estimatedGoodsCentavos,
+    });
+    setMatching(false);
+
+    if (result.error) {
+      setRiderError(result.error);
+      return;
+    }
+    setRiders(result.riders ?? []);
+  }, []);
+
+  useEffect(() => {
+    if (!created || created.status !== ErrandStatus.AwaitingRider) return;
+    void loadRiders(created);
+  }, [created, loadRiders]);
+
+  async function onSelectRider(riderId: string) {
+    if (!created) return;
+    setSelectingId(riderId);
+    setRiderError(null);
+    const result = await selectRider(created.id, riderId);
+    setSelectingId(null);
+    if (result.error) {
+      setRiderError(result.error);
+      return;
+    }
+    if (result.errand) {
+      setCreated(result.errand);
+      setRiders(null);
+    }
+  }
 
   async function onCreate() {
     const text = description.trim();
@@ -104,6 +172,7 @@ export default function CustomerHomeScreen() {
         </Subtitle>
 
         {error ? <ErrorText>{error}</ErrorText> : null}
+        {riderError ? <ErrorText>{riderError}</ErrorText> : null}
 
         {created ? (
           <View
@@ -125,6 +194,65 @@ export default function CustomerHomeScreen() {
             <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
               Drop-off: {created.dropoffLandmark}
             </Text>
+          </View>
+        ) : null}
+
+        {created && created.status === ErrandStatus.AwaitingRider ? (
+          <View style={{ marginBottom: 20 }}>
+            <Text style={{ color: "#E2E8F0", fontSize: 16, fontWeight: "600" }}>
+              Nearby riders
+            </Text>
+            <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4, marginBottom: 8 }}>
+              Online, KYC-approved, right service, and enough float for this budget.
+            </Text>
+
+            {matching ? (
+              <Text style={{ color: "#94A3B8", fontSize: 13 }}>Finding riders near you…</Text>
+            ) : null}
+
+            {riders && riders.length === 0 ? (
+              <Text style={{ color: "#94A3B8", fontSize: 13 }}>
+                No eligible riders right now. Try again in a minute.
+              </Text>
+            ) : null}
+
+            {riders?.map((rider) => (
+              <View
+                key={rider.riderId}
+                style={{
+                  backgroundColor: "#1E293B",
+                  borderRadius: 12,
+                  padding: 14,
+                  marginBottom: 10,
+                }}
+              >
+                <Text style={{ color: "#E2E8F0", fontSize: 15, fontWeight: "600" }}>
+                  {TIER_LABEL[rider.vehicleTier] ?? `Tier ${rider.vehicleTier}`} · {
+                    Math.round(rider.distanceMeters)
+                  } m away
+                </Text>
+                <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
+                  Available float ₱
+                  {centavosToPhp(rider.availableFloatCentavos).toLocaleString("en-PH")}
+                </Text>
+                <View style={{ marginTop: 8 }}>
+                  <Button
+                    label="Select this rider"
+                    onPress={() => void onSelectRider(rider.riderId)}
+                    loading={selectingId === rider.riderId}
+                    disabled={selectingId != null}
+                  />
+                </View>
+              </View>
+            ))}
+
+            {!matching ? (
+              <Button
+                label="Refresh nearby riders"
+                variant="ghost"
+                onPress={() => void loadRiders(created)}
+              />
+            ) : null}
           </View>
         ) : null}
 
