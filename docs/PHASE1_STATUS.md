@@ -62,7 +62,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 | F2.2 | Pick rider | 🔧 | Customer home lists nearby riders (distance, tier, float) from `match_riders_nearby` and assigns via `customer_select_rider`; rider names/avatars not exposed yet |
 | F2.3 | Accept / decline / timeout | 🔧 | Rider **Incoming jobs** screen: accept (reserves float) / decline + 5-min countdown (`rider_accept/decline_errand`); expiry is still manual (`customer_expire_rider_confirm`, no UI/cron) |
 | F2.4 | Settlement mode UI | ⬜ | `resolveSettlementMode` in `@sugo/shared` only |
-| F2.5 | Receipt capture | ⬜ | |
+| F2.5 | Receipt capture | 🔧 | Rider **Active jobs**: receipt photo + actual goods total → `rider_submit_receipt` (bucket `errand-receipts`, `20251129130000`) moves purchasing → in_transit; customer-side receipt view still missing |
 | F2.6 | Door COD settlement | ⬜ | |
 
 ### 1.3 Sugo Padeliver
@@ -109,6 +109,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 - [x] Web-admin: KYC queue + document preview proxy
 - [x] Mobile: rider service toggles (Pabili / Padeliver) on rider home (F5.1)
 - [x] Mobile: Pabili happy path — create request → nearby riders → pick → rider accepts; rider advances confirmed → purchasing → in_transit → delivered (`rider_advance_errand`, float released on delivered)
+- [x] Mobile: rider captures the store receipt (photo + actual total) to leave `purchasing` (`rider_submit_receipt`, F2.5)
 - [x] **Authorization hardening (2026-11-29)** — client writes removed from `rider_profiles`/`rider_presence`, KYC + tier are ops-managed, replacing an approved document re-queues the rider, internal RPCs revoked from `PUBLIC` (`20251129100000`); one active errand per rider + zone/toggle/double-book checks in `customer_select_rider` (`20251129110000`)
 
 ---

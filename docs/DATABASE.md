@@ -79,6 +79,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | Table | Purpose |
 |-------|---------|
 | `errand_status_events` | Append-only: `errand_id`, `from_status`, `to_status`, `actor_id`, `at` |
+| `errand_receipts` | One Pabili receipt per errand: photo `storage_path`, `mime_type`, `goods_total_centavos`, submitting rider |
 | `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency |
 | `payment_intents` | Xendit / manual prefund IDs, status, link to errand |
 

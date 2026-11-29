@@ -1,9 +1,20 @@
-import { ErrandStatus, PHASE1_BOGO, centavosToPhp, nextRiderStatus } from "@sugo/shared";
+import {
+  ErrandStatus,
+  PHASE1_BOGO,
+  centavosToPhp,
+  nextRiderStatus,
+  phpToCentavos,
+} from "@sugo/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
-import { Button, ErrorText, Screen, Subtitle, Title } from "@/components/ui";
+import { Button, ErrorText, Field, Screen, Subtitle, Title } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
+import {
+  pickErrandReceiptImage,
+  submitErrandReceipt,
+  type PickedReceiptImage,
+} from "@/lib/errand-receipts";
 import {
   acceptErrand,
   advanceErrand,
@@ -48,6 +59,10 @@ export default function RiderJobsScreen() {
   const [actingId, setActingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [receiptJobId, setReceiptJobId] = useState<string | null>(null);
+  const [receiptAmount, setReceiptAmount] = useState("");
+  const [receiptImage, setReceiptImage] = useState<PickedReceiptImage | null>(null);
+  const [receiptBusy, setReceiptBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -101,6 +116,52 @@ export default function RiderJobsScreen() {
       return;
     }
     setJobs((prev) => (prev ?? []).filter((row) => row.id !== job.id));
+  }
+
+  function receiptFormFor(job: ErrandRow): boolean {
+    return receiptJobId === job.id;
+  }
+
+  async function onPickReceipt(job: ErrandRow) {
+    setError(null);
+    const picked = await pickErrandReceiptImage();
+    if (!picked) {
+      return;
+    }
+    setReceiptJobId(job.id);
+    setReceiptImage(picked);
+  }
+
+  async function onSubmitReceipt(job: ErrandRow) {
+    const totalPhp = Number.parseFloat(receiptAmount.replace(/,/g, ""));
+    if (!Number.isFinite(totalPhp) || totalPhp <= 0) {
+      setError("Enter the total printed on the receipt.");
+      return;
+    }
+    if (!receiptImage) {
+      setError("Attach a photo of the receipt first.");
+      return;
+    }
+
+    setReceiptJobId(job.id);
+    setReceiptBusy(true);
+    setError(null);
+    const result = await submitErrandReceipt({
+      errandId: job.id,
+      fileUri: receiptImage.uri,
+      mimeType: receiptImage.mimeType,
+      goodsTotalCentavos: phpToCentavos(totalPhp),
+    });
+    setReceiptBusy(false);
+
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setReceiptJobId(null);
+    setReceiptAmount("");
+    setReceiptImage(null);
+    await load();
   }
 
   async function onAdvance(job: ErrandRow) {
@@ -232,7 +293,39 @@ export default function RiderJobsScreen() {
                       job.estimatedGoodsCentavos + job.deliveryFeeCentavos,
                     ).toLocaleString("en-PH")}
                   </Text>
-                  {next ? (
+                  {job.kind === "pabili" && job.status === ErrandStatus.Purchasing ? (
+                    <View style={{ marginTop: 10 }}>
+                      <Text style={{ color: "#E2E8F0", fontSize: 14, fontWeight: "600" }}>
+                        Receipt
+                      </Text>
+                      <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
+                        Photograph the store receipt, then head to the customer.
+                      </Text>
+                      <View style={{ marginTop: 8 }}>
+                        <Field
+                          keyboardType="decimal-pad"
+                          value={receiptFormFor(job) ? receiptAmount : ""}
+                          onChangeText={(text) => {
+                            setReceiptJobId(job.id);
+                            setReceiptAmount(text);
+                          }}
+                          placeholder="Actual goods total (PHP)"
+                        />
+                      </View>
+                      <Button
+                        label={receiptImage && receiptFormFor(job) ? "Receipt photo attached" : "Attach receipt photo"}
+                        variant="ghost"
+                        onPress={() => void onPickReceipt(job)}
+                        disabled={receiptBusy || actingId != null}
+                      />
+                      <Button
+                        label="Submit receipt & head to customer"
+                        onPress={() => void onSubmitReceipt(job)}
+                        loading={receiptBusy}
+                        disabled={receiptBusy || actingId != null}
+                      />
+                    </View>
+                  ) : next ? (
                     <View style={{ marginTop: 10 }}>
                       <Button
                         label={ADVANCE_LABEL[next] ?? next}

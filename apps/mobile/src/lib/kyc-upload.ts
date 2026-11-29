@@ -53,7 +53,7 @@ function base64ToArrayBuffer(base64: string): ArrayBuffer {
   return bytes.buffer;
 }
 
-async function readFileAsArrayBuffer(fileUri: string): Promise<ArrayBuffer> {
+export async function readFileAsArrayBuffer(fileUri: string): Promise<ArrayBuffer> {
   const info = await FileSystem.getInfoAsync(fileUri);
   if (!info.exists) {
     throw new Error("Could not read the selected file. Try another photo.");
