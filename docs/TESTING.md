@@ -29,9 +29,27 @@ pnpm --filter @sugo/shared test
 pnpm --filter @sugo/shared test:watch
 ```
 
+## CI (GitHub Actions)
+
+Workflow: **`.github/workflows/ci.yml`** runs on:
+
+- **Push** to `main` or `staging`
+- **Pull requests** (skips when the diff is **markdown-only**, to save free minutes)
+
+Steps: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm test`.
+
+| Plan | Cost |
+|------|------|
+| **Public repo** | Unlimited Linux minutes |
+| **Private repo (GitHub Free)** | 2,000 min/month — this job is typically **&lt;5 min** per run |
+
+**Not in CI yet:** `pnpm lint` (web-admin prompts for ESLint setup; mobile/shared need eslint config). Run lint locally until configured.
+
+Optional on GitHub: **branch protection** → require status check **CI / verify** before merge.
+
 ## Verify before push / PR
 
-No GitHub Actions workflow — run locally (or re-add `.github/workflows` later if you want):
+CI mirrors local verify; run the same commands when iterating:
 
 ```bash
 pnpm install

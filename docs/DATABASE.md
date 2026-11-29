@@ -66,7 +66,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 - `(customer_id, created_at DESC)` — history
 - `(rider_id)` **partial** `WHERE status NOT IN ('delivered','cancelled','disputed')` — active job
 - `(zone_id, status, created_at)` **partial** `WHERE status IN ('awaiting_rider','awaiting_confirm',…)` — ops dashboards
-- Unique partial if needed: one active errand per rider (product rule TBD in ADR)
+- **Unique partial** `(rider_id) WHERE status NOT IN ('delivered','cancelled','disputed')` — one active errand per rider (`errands_one_active_per_rider_idx`)
 
 **Indexes (rider_presence / matching F5.2):**
 
@@ -79,8 +79,10 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | Table | Purpose |
 |-------|---------|
 | `errand_status_events` | Append-only: `errand_id`, `from_status`, `to_status`, `actor_id`, `at` |
+| `errand_receipts` | One Pabili receipt per errand: photo `storage_path`, `mime_type`, `goods_total_centavos`, submitting rider |
 | `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency |
 | `payment_intents` | Xendit / manual prefund IDs, status, link to errand |
+| `errand_settlements` | Door cash record: receipt goods, delivery fee, tip, 12% commission, cash collected, change |
 
 **Ledger idempotency:** `UNIQUE (provider, idempotency_key)` on `ledger_entries` (or `payment_events`). Webhooks must be safe to retry (ADR-004).
 
@@ -113,6 +115,7 @@ Matching (F5.2) reads **current** presence + PostGIS `ST_DWithin`, not full hist
 3. Keep policies **simple** — one policy per command/role where possible; avoid deep subqueries per row.
 4. **Heavy admin reads** (KYC queue, exports): server routes in web-admin with service role + application checks — not wide-open service key in browser.
 5. **Security definer** RPCs for multi-step accept/confirm; grant `EXECUTE` to `authenticated`, validate caller inside function.
+6. **Privileges are part of the policy** (ADR-016): clients hold `SELECT` only on `rider_presence`, `SELECT`/`INSERT` on `rider_profiles`, and never `UPDATE` on trust or money columns. `kyc_status` / `vehicle_tier` are trigger-guarded for ops; internal helpers (`release_errand_float`, `log_errand_status_event`) are revoked from `PUBLIC`.
 
 Test RLS with integration tests (`docs/TESTING.md`).
 

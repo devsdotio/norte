@@ -1,0 +1,45 @@
+# Free-tier CI: typecheck + domain tests (~2–5 min/run on Ubuntu).
+# See docs/TESTING.md — lint is local-only until ESLint is configured in apps.
+
+name: CI
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - ".github/pull_request_template.md"
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test

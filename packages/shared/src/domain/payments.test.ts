@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import { RequestKind, SettlementMode, VehicleTier } from "./enums";
 import {
   DEFAULT_FLOAT_RESERVE_MULTIPLIER,
+  commissionOnDeliveryCentavos,
   computeFloatReservePhp,
   computePlatformCommissionOnDeliveryPhp,
+  doorChangeCentavos,
+  doorSettlementDueCentavos,
   effectiveCashLimitPhp,
   resolveSettlementMode,
   riderMeetsFloatForPabili,
@@ -85,5 +88,40 @@ describe("commission", () => {
     expect(computePlatformCommissionOnDeliveryPhp(PHASE1_BOGO.deliveryFeeBasePhp)).toBe(
       Math.round(55 * 0.12),
     );
+  });
+
+  it("computes commission in centavos", () => {
+    expect(commissionOnDeliveryCentavos(5500)).toBe(660);
+    expect(commissionOnDeliveryCentavos(5500, 0.12)).toBe(660);
+  });
+});
+
+describe("door settlement (F2.6)", () => {
+  it("collects receipt goods plus delivery fee and tip", () => {
+    expect(
+      doorSettlementDueCentavos({
+        goodsCentavos: 42_000,
+        deliveryFeeCentavos: 5_500,
+      }),
+    ).toBe(47_500);
+    expect(
+      doorSettlementDueCentavos({
+        goodsCentavos: 42_000,
+        deliveryFeeCentavos: 5_500,
+        tipCentavos: 2_000,
+      }),
+    ).toBe(49_500);
+  });
+
+  it("charges delivery fee only when goods were prefunded", () => {
+    expect(
+      doorSettlementDueCentavos({ goodsCentavos: 0, deliveryFeeCentavos: 5_500 }),
+    ).toBe(5_500);
+  });
+
+  it("returns change but never a negative amount", () => {
+    expect(doorChangeCentavos(50_000, 47_500)).toBe(2_500);
+    expect(doorChangeCentavos(47_500, 47_500)).toBe(0);
+    expect(doorChangeCentavos(40_000, 47_500)).toBe(0);
   });
 });

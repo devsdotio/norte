@@ -36,7 +36,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   extra: {
     appFlavor: flavor in byFlavor ? flavor : "customer",
   },
-  plugins: ["expo-router"],
+  plugins: [
+    "expo-router",
+    [
+      "expo-location",
+      {
+        locationWhenInUsePermission:
+          "Sugo shares your location only while you are online so customers can pick a nearby rider. Location stops updating when you go offline.",
+      },
+    ],
+  ],
   experiments: {
     typedRoutes: true,
   },

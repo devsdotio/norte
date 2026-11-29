@@ -1,0 +1,128 @@
+import {
+  PHASE1_BOGO,
+  availableFloatCentavos,
+  centavosToPhp,
+  phpToCentavos,
+  type VehicleTier,
+} from "@sugo/shared";
+
+import { supabase } from "./supabase";
+
+export type RiderPresenceRow = {
+  riderId: string;
+  zoneId: string | null;
+  online: boolean;
+  declaredCashCentavos: number;
+  reservedFloatCentavos: number;
+  lastLocationAt: string | null;
+};
+
+type PresenceRpcRow = {
+  rider_id: string;
+  zone_id: string | null;
+  online: boolean;
+  declared_cash_centavos: number;
+  reserved_float_centavos: number;
+  last_location_at: string | null;
+};
+
+function mapPresence(row: PresenceRpcRow): RiderPresenceRow {
+  return {
+    riderId: row.rider_id,
+    zoneId: row.zone_id,
+    online: row.online,
+    declaredCashCentavos: row.declared_cash_centavos,
+    reservedFloatCentavos: row.reserved_float_centavos,
+    lastLocationAt: row.last_location_at,
+  };
+}
+
+export async function fetchBogoZoneId(): Promise<string> {
+  const { data, error } = await supabase
+    .from("service_zones")
+    .select("id")
+    .eq("slug", PHASE1_BOGO.zoneSlug)
+    .eq("enabled", true)
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message ?? "Bogo zone not found");
+  }
+  return data.id as string;
+}
+
+export async function fetchOwnRiderPresence(userId: string): Promise<RiderPresenceRow | null> {
+  const { data, error } = await supabase
+    .from("rider_presence")
+    .select(
+      "rider_id, zone_id, online, declared_cash_centavos, reserved_float_centavos, last_location_at",
+    )
+    .eq("rider_id", userId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (!data) return null;
+  return mapPresence(data as PresenceRpcRow);
+}
+
+export async function declareRiderCashPhp(
+  amountPhp: number,
+): Promise<{ presence?: RiderPresenceRow; error?: string }> {
+  if (!Number.isFinite(amountPhp) || amountPhp < 0) {
+    return { error: "Enter a valid amount." };
+  }
+  const { data, error } = await supabase.rpc("rider_update_declared_cash", {
+    p_declared_centavos: phpToCentavos(amountPhp),
+  });
+  if (error) {
+    return { error: error.message };
+  }
+  return { presence: mapPresence(data as PresenceRpcRow) };
+}
+
+export async function setRiderOnline(input: {
+  online: boolean;
+  zoneId: string;
+  lng?: number;
+  lat?: number;
+}): Promise<{ presence?: RiderPresenceRow; error?: string }> {
+  const { data, error } = await supabase.rpc("rider_set_online", {
+    p_online: input.online,
+    p_zone_id: input.online ? input.zoneId : null,
+    p_lng: input.lng ?? null,
+    p_lat: input.lat ?? null,
+  });
+  if (error) {
+    return { error: error.message };
+  }
+  return { presence: mapPresence(data as PresenceRpcRow) };
+}
+
+export async function pushRiderLocation(
+  lng: number,
+  lat: number,
+): Promise<{ presence?: RiderPresenceRow; error?: string }> {
+  const { data, error } = await supabase.rpc("rider_update_location", {
+    p_lng: lng,
+    p_lat: lat,
+  });
+  if (error) {
+    return { error: error.message };
+  }
+  return { presence: mapPresence(data as PresenceRpcRow) };
+}
+
+export function availableFloatPhp(
+  presence: RiderPresenceRow,
+  vehicleTier: VehicleTier,
+): number {
+  return centavosToPhp(
+    availableFloatCentavos(
+      presence.declaredCashCentavos,
+      presence.reservedFloatCentavos,
+      vehicleTier,
+    ),
+  );
+}

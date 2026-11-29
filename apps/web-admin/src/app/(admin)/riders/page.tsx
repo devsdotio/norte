@@ -1,15 +1,39 @@
 import { AdminHeader } from "@/components/admin/header";
+import { RidersTable } from "@/components/riders/riders-table";
 import { Card, CardTitle } from "@/components/ui/card";
+import { fetchRiders, type RiderListRow } from "@/lib/admin/riders";
 
-export default function RidersPage() {
+export default async function RidersPage() {
+  let rows: RiderListRow[] = [];
+  let loadError: string | null = null;
+
+  try {
+    rows = await fetchRiders();
+  } catch (e) {
+    loadError =
+      e instanceof Error
+        ? e.message
+        : "Could not load riders. Check SUPABASE_SERVICE_ROLE_KEY in .env.local.";
+  }
+
+  const online = rows.filter((row) => row.online).length;
+  const approved = rows.filter((row) => row.kycStatus === "approved").length;
+
   return (
     <>
       <AdminHeader section="Fleet" title="Riders" />
       <Card>
-        <CardTitle>Online riders & float</CardTitle>
-        <p className="mt-2 text-sm text-slate-600">
-          `rider_profiles` + `rider_presence` — tier caps from @sugo/shared.
+        <CardTitle className="mb-1">Riders &amp; float</CardTitle>
+        <p className="mb-2 text-xs text-slate-500">
+          {rows.length} rider profiles · {online} online · {approved} KYC-approved. Available float
+          uses the tier cap from <code>@sugo/shared</code>.
         </p>
+
+        {loadError ? (
+          <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{loadError}</div>
+        ) : (
+          <RidersTable rows={rows} />
+        )}
       </Card>
     </>
   );

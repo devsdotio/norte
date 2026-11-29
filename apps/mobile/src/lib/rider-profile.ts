@@ -6,17 +6,25 @@ export type RiderProfileRow = {
   profileId: string;
   vehicleTier: VehicleTier;
   kycStatus: KycStatus;
+  pabiliEnabled: boolean;
+  padeliverEnabled: boolean;
 };
 
-function mapRow(row: {
+type RiderProfileDbRow = {
   profile_id: string;
   vehicle_tier: number;
   kyc_status: string;
-}): RiderProfileRow {
+  pabili_enabled: boolean;
+  padeliver_enabled: boolean;
+};
+
+function mapRow(row: RiderProfileDbRow): RiderProfileRow {
   return {
     profileId: row.profile_id,
     vehicleTier: row.vehicle_tier as VehicleTier,
     kycStatus: row.kyc_status as KycStatus,
+    pabiliEnabled: row.pabili_enabled,
+    padeliverEnabled: row.padeliver_enabled,
   };
 }
 
@@ -25,7 +33,7 @@ export async function fetchOwnRiderProfile(
 ): Promise<RiderProfileRow | null> {
   const { data, error } = await supabase
     .from("rider_profiles")
-    .select("profile_id, vehicle_tier, kyc_status")
+    .select("profile_id, vehicle_tier, kyc_status, pabili_enabled, padeliver_enabled")
     .eq("profile_id", userId)
     .maybeSingle();
 
@@ -33,7 +41,26 @@ export async function fetchOwnRiderProfile(
     throw new Error(error.message);
   }
   if (!data) return null;
-  return mapRow(data);
+  return mapRow(data as RiderProfileDbRow);
+}
+
+// F5.1 — clients cannot UPDATE rider_profiles, so toggles go through this RPC.
+export async function setRiderServiceToggles(input: {
+  pabiliEnabled: boolean;
+  padeliverEnabled: boolean;
+}): Promise<{ profile?: RiderProfileRow; error?: string }> {
+  const { data, error } = await supabase.rpc("rider_set_service_toggles", {
+    p_pabili_enabled: input.pabiliEnabled,
+    p_padeliver_enabled: input.padeliverEnabled,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Service toggles not saved." };
+  }
+  return { profile: mapRow(data as RiderProfileDbRow) };
 }
 
 export async function createRiderProfile(input: {

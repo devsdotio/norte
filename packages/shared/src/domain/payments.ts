@@ -26,6 +26,34 @@ export function computePlatformCommissionOnDeliveryPhp(
   return Math.round(deliveryFeePhp * rate);
 }
 
+/** F2.6 — platform commission on the delivery fee, in centavos. Mirrors `rider_settle_errand`. */
+export function commissionOnDeliveryCentavos(
+  deliveryFeeCentavos: number,
+  rate = PILOT_PLATFORM_COMMISSION_RATE,
+): number {
+  return Math.round(deliveryFeeCentavos * rate);
+}
+
+/**
+ * F2.6 — cash the customer owes at the door, in centavos.
+ * Goods are only collected for `rider_fronts_cod` Pabili (prefunded goods are already paid).
+ */
+export function doorSettlementDueCentavos(input: {
+  goodsCentavos: number;
+  deliveryFeeCentavos: number;
+  tipCentavos?: number;
+}): number {
+  return input.goodsCentavos + input.deliveryFeeCentavos + (input.tipCentavos ?? 0);
+}
+
+/** F2.6 — change handed back to the customer; never negative. */
+export function doorChangeCentavos(
+  cashCollectedCentavos: number,
+  dueCentavos: number,
+): number {
+  return Math.max(0, cashCollectedCentavos - dueCentavos);
+}
+
 export type SettlementInput = {
   requestKind: RequestKind;
   estimatedGoodsPhp: number;

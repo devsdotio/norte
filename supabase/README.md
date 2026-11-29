@@ -43,3 +43,32 @@ Use **Supavisor pooler** for Edge Functions and web-admin server routes (`docs/D
 ## Environments
 
 Separate Supabase projects for local/dev, staging, production (`docs/ARCHITECTURE.md`). Never commit service role keys.
+
+## Verify hosted project
+
+1. **Migrations** — every file in `supabase/migrations/`, in filename order, in **Database → Migrations**. The `rider_confirm_expiry` migration also schedules a `pg_cron` job (`expire-stale-rider-confirms`, every minute) where pg_cron is available.
+2. **Storage** — private bucket `kyc-documents` (10 MB limit).
+
+```bash
+npx supabase migration list   # when linked
+```
+
+SQL editor:
+
+```sql
+select id, public, file_size_limit from storage.buckets where id = 'kyc-documents';
+```
+
+## First admin user (web-admin)
+
+1. **Authentication → Users** — create email + password user.
+2. Ensure `public.profiles` row exists (signup trigger or `ensure_user_profile`).
+3. Promote (SQL editor — migration `profiles_role_ops_bypass` must be applied):
+
+```sql
+select public.set_profile_role('<auth-user-uuid>', 'admin');
+-- or:
+update public.profiles set role = 'admin' where id = '<auth-user-uuid>';
+```
+
+Sign in at `apps/web-admin` `/login`. Service-role KYC routes require an admin session (`middleware.ts`).

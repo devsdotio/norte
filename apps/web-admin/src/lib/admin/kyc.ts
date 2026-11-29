@@ -1,3 +1,4 @@
+import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 import { KycStatus, type VehicleTier } from "@sugo/shared";
 
@@ -21,6 +22,7 @@ function normalizeProfileJoin(
 }
 
 export async function fetchKycQueue(): Promise<KycQueueRow[]> {
+  await assertAdmin();
   const supabase = createServiceClient();
 
   const { data, error } = await supabase
@@ -55,6 +57,7 @@ export async function fetchKycQueue(): Promise<KycQueueRow[]> {
 }
 
 export async function setRiderKycStatus(profileId: string, status: KycStatus): Promise<void> {
+  await assertAdmin();
   const supabase = createServiceClient();
 
   const { error } = await supabase
@@ -68,6 +71,7 @@ export async function setRiderKycStatus(profileId: string, status: KycStatus): P
 }
 
 export async function countPendingKyc(): Promise<number> {
+  await assertAdmin();
   const supabase = createServiceClient();
 
   const { count, error } = await supabase

@@ -250,7 +250,7 @@ begin
     raise exception 'zone not found';
   end if;
 
-  v_origin := extensions.ST_SetSRID(extensions.ST_MakePoint(p_lng, p_lat), 4326)::geography;
+  v_origin := extensions.ST_SetSRID(extensions.ST_MakePoint(p_lng, p_lat), 4326)::extensions.geography;
   v_needed := case
     when p_kind = 'pabili' and p_settlement_mode = 'rider_fronts_cod' then
       public.float_reserve_centavos(p_estimated_goods_centavos)

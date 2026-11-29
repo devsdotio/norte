@@ -1,61 +1,98 @@
 import { Card, CardTitle } from "@/components/ui/card";
 
-const slices = [
-  { label: "Delivered", pct: 60, color: "#14B8A6" },
-  { label: "In progress", pct: 25, color: "#1D4ED8" },
-  { label: "Awaiting", pct: 10, color: "#F59E0B" },
-  { label: "Cancelled", pct: 5, color: "#94A3B8" },
-];
+const BUCKETS = [
+  {
+    label: "Delivered",
+    color: "#14B8A6",
+    statuses: ["delivered"],
+  },
+  {
+    label: "In progress",
+    color: "#1D4ED8",
+    statuses: ["confirmed", "purchasing", "picking_up", "in_transit"],
+  },
+  {
+    label: "Awaiting",
+    color: "#F59E0B",
+    statuses: ["awaiting_rider", "awaiting_confirm"],
+  },
+  {
+    label: "Cancelled",
+    color: "#94A3B8",
+    statuses: ["cancelled"],
+  },
+  {
+    label: "Disputed",
+    color: "#EF4444",
+    statuses: ["disputed"],
+  },
+] as const;
 
-export function StatusDistribution() {
+export function StatusDistribution({
+  byStatus,
+  total,
+}: {
+  byStatus: Record<string, number>;
+  total: number;
+}) {
+  const slices = BUCKETS.map((bucket) => {
+    const count = bucket.statuses.reduce((sum, status) => sum + (byStatus[status] ?? 0), 0);
+    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+    return { label: bucket.label, color: bucket.color, count, pct };
+  }).filter((slice) => slice.count > 0);
+
+  let offset = 0;
+  const arcs = slices.map((slice) => {
+    const arc = { ...slice, offset };
+    offset += slice.pct;
+    return arc;
+  });
+
   return (
     <Card>
       <CardTitle className="mb-4">Errand status mix</CardTitle>
-      <ServerDonut />
-      <ul className="mt-4 space-y-2">
-        {slices.map((s) => (
-          <li key={s.label} className="flex items-center justify-between text-xs">
-            <span className="flex items-center gap-2 text-slate-600">
-              <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
-              {s.label}
-            </span>
-            <span className="font-semibold text-brand-navy">{s.pct}%</span>
-          </li>
-        ))}
-      </ul>
+      <div className="relative mx-auto h-32 w-32">
+        <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
+          <circle cx="18" cy="18" r="15.9" fill="none" stroke="#E8ECF4" strokeWidth="3" />
+          {arcs.map((arc) => (
+            <circle
+              key={arc.label}
+              cx="18"
+              cy="18"
+              r="15.9"
+              fill="none"
+              pathLength={100}
+              stroke={arc.color}
+              strokeWidth="3"
+              strokeDasharray={`${arc.pct} ${100 - arc.pct}`}
+              strokeDashoffset={-arc.offset}
+            />
+          ))}
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center text-lg font-bold text-brand-navy">
+          {total}
+        </span>
+        <span className="absolute inset-x-0 bottom-2 text-center text-[9px] text-slate-500">
+          last 7 days
+        </span>
+      </div>
+      {slices.length === 0 ? (
+        <p className="mt-4 text-center text-xs text-slate-500">No errands yet.</p>
+      ) : (
+        <ul className="mt-4 space-y-2">
+          {slices.map((slice) => (
+            <li key={slice.label} className="flex items-center justify-between text-xs">
+              <span className="flex items-center gap-2 text-slate-600">
+                <span className="h-2 w-2 rounded-full" style={{ background: slice.color }} />
+                {slice.label}
+              </span>
+              <span className="font-semibold text-brand-navy">
+                {slice.count} · {slice.pct}%
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
-  );
-}
-
-function ServerDonut() {
-  return (
-    <div className="relative mx-auto h-32 w-32">
-      <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
-        <circle cx="18" cy="18" r="15.9" fill="none" stroke="#E8ECF4" strokeWidth="3" />
-        <circle
-          cx="18"
-          cy="18"
-          r="15.9"
-          fill="none"
-          stroke="#14B8A6"
-          strokeWidth="3"
-          strokeDasharray="60 40"
-        />
-        <circle
-          cx="18"
-          cy="18"
-          r="15.9"
-          fill="none"
-          stroke="#1D4ED8"
-          strokeWidth="3"
-          strokeDasharray="25 75"
-          strokeDashoffset="-60"
-        />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-lg font-bold text-brand-navy">
-        142
-      </span>
-      <span className="absolute inset-x-0 bottom-2 text-center text-[9px] text-slate-500">7d total</span>
-    </div>
   );
 }

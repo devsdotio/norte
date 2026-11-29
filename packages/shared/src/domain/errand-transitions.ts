@@ -27,6 +27,27 @@ export function canRiderAdvance(
   return false;
 }
 
+/**
+ * The single status a rider may move to next, or null when nothing is left.
+ * Mirrors the branches allowed by `public.rider_advance_errand`.
+ */
+export function nextRiderStatus(
+  from: ErrandStatus,
+  kind: RequestKind,
+): ErrandStatus | null {
+  switch (from) {
+    case ErrandStatus.Confirmed:
+      return kind === RequestKind.Pabili ? ErrandStatus.Purchasing : ErrandStatus.PickingUp;
+    case ErrandStatus.Purchasing:
+    case ErrandStatus.PickingUp:
+      return ErrandStatus.InTransit;
+    case ErrandStatus.InTransit:
+      return ErrandStatus.Delivered;
+    default:
+      return null;
+  }
+}
+
 export const ACTIVE_CANCELLABLE: readonly ErrandStatus[] = [
   ErrandStatus.Confirmed,
   ErrandStatus.Purchasing,

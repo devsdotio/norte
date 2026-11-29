@@ -18,9 +18,9 @@ export type NavItem = {
 
 export const adminNav: NavItem[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
-  { href: "/errands", label: "Errands", icon: ClipboardList, badge: 2 },
+  { href: "/errands", label: "Errands", icon: ClipboardList },
   { href: "/riders", label: "Riders", icon: Users },
-  { href: "/kyc", label: "KYC queue", icon: ShieldCheck, badge: 1 },
+  { href: "/kyc", label: "KYC queue", icon: ShieldCheck },
   { href: "/zones", label: "Zones & fares", icon: MapPinned },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
