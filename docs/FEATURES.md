@@ -23,7 +23,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F2.1 | Create Pabili request (list, photos, category, estimated budget) | Customer | 1 | [ ] |
+| F2.1 | Create Pabili request (list, photos, category, estimated budget) | Customer | 1 | [~] |
 | F2.2 | Pick rider from nearby eligible list (float + tier filter) | Customer | 1 | [ ] |
 | F2.3 | Rider accept / decline with confirm timeout | Rider | 1 | [ ] |
 | F2.4 | Settlement mode selector & eligibility (`PAYMENTS.md`) | Customer / System | 1 | [ ] |

@@ -58,7 +58,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F2.1 | Create request | 🔧 | `create_errand` RPC; **no customer UI** |
+| F2.1 | Create request | 🔧 | `create_errand` RPC + customer home form (description, category, budget, drop-off, store hint); photo attachment and rider pick still missing |
 | F2.2 | Pick rider | 🔧 | `match_riders_nearby`, `customer_select_rider`; **no UI** |
 | F2.3 | Accept / decline / timeout | 🔧 | `rider_accept/decline_errand`, `customer_expire_rider_confirm`; **no UI/cron** |
 | F2.4 | Settlement mode UI | ⬜ | `resolveSettlementMode` in `@sugo/shared` only |
