@@ -1,4 +1,4 @@
-import { ErrandStatus, PHASE1_BOGO, centavosToPhp } from "@sugo/shared";
+import { ErrandStatus, PHASE1_BOGO, centavosToPhp, nextRiderStatus } from "@sugo/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
@@ -6,7 +6,9 @@ import { Button, ErrorText, Screen, Subtitle, Title } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import {
   acceptErrand,
+  advanceErrand,
   declineErrand,
+  fetchActiveErrands,
   fetchIncomingErrands,
   type ErrandRow,
 } from "@/lib/errands";
@@ -24,9 +26,24 @@ function formatCountdown(seconds: number): string {
   return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
+const ADVANCE_LABEL: Record<string, string> = {
+  purchasing: "Start shopping",
+  picking_up: "Mark picked up",
+  in_transit: "On the way to customer",
+  delivered: "Mark delivered",
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  confirmed: "Confirmed",
+  purchasing: "Shopping",
+  picking_up: "Picking up",
+  in_transit: "In transit",
+};
+
 export default function RiderJobsScreen() {
   const { user } = useAuth();
   const [jobs, setJobs] = useState<ErrandRow[] | null>(null);
+  const [activeJobs, setActiveJobs] = useState<ErrandRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [actingId, setActingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,13 +53,21 @@ export default function RiderJobsScreen() {
     if (!user) return;
     setLoading(true);
     setError(null);
-    const result = await fetchIncomingErrands(user.id);
+    const [incoming, active] = await Promise.all([
+      fetchIncomingErrands(user.id),
+      fetchActiveErrands(user.id),
+    ]);
     setLoading(false);
-    if (result.error) {
-      setError(result.error);
+    if (incoming.error) {
+      setError(incoming.error);
       return;
     }
-    setJobs(result.errands ?? []);
+    if (active.error) {
+      setError(active.error);
+      return;
+    }
+    setJobs(incoming.errands ?? []);
+    setActiveJobs(active.errands ?? []);
   }, [user]);
 
   useEffect(() => {
@@ -76,6 +101,20 @@ export default function RiderJobsScreen() {
       return;
     }
     setJobs((prev) => (prev ?? []).filter((row) => row.id !== job.id));
+  }
+
+  async function onAdvance(job: ErrandRow) {
+    const next = nextRiderStatus(job.status, job.kind);
+    if (!next) return;
+    setActingId(job.id);
+    setError(null);
+    const result = await advanceErrand(job.id, next);
+    setActingId(null);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    await load();
   }
 
   return (
@@ -161,6 +200,53 @@ export default function RiderJobsScreen() {
             </View>
           );
         })}
+
+        {activeJobs.length > 0 ? (
+          <View style={{ marginBottom: 12 }}>
+            <Text
+              style={{ color: "#E2E8F0", fontSize: 16, fontWeight: "600", marginBottom: 8 }}
+            >
+              Active jobs
+            </Text>
+            {activeJobs.map((job) => {
+              const next = nextRiderStatus(job.status, job.kind);
+              return (
+                <View
+                  key={job.id}
+                  style={{
+                    backgroundColor: "#1E293B",
+                    borderRadius: 12,
+                    padding: 14,
+                    marginBottom: 12,
+                  }}
+                >
+                  <Text style={{ color: "#E2E8F0", fontSize: 16, fontWeight: "600" }}>
+                    {job.description ?? "Pabili request"}
+                  </Text>
+                  <Text style={{ color: "#5EEAD4", fontSize: 13, marginTop: 6 }}>
+                    {STATUS_LABEL[job.status] ?? job.status} · drop-off {job.dropoffLandmark}
+                  </Text>
+                  <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
+                    Collect at door: ₱
+                    {centavosToPhp(
+                      job.estimatedGoodsCentavos + job.deliveryFeeCentavos,
+                    ).toLocaleString("en-PH")}
+                  </Text>
+                  {next ? (
+                    <View style={{ marginTop: 10 }}>
+                      <Button
+                        label={ADVANCE_LABEL[next] ?? next}
+                        onPress={() => void onAdvance(job)}
+                        loading={actingId === job.id}
+                        disabled={actingId != null}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
 
         {jobs?.some((job) => job.status === ErrandStatus.AwaitingConfirm) ? (
           <Button label="Refresh" variant="ghost" onPress={() => void load()} loading={loading} />

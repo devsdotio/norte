@@ -43,6 +43,14 @@ function statusLabel(status: ErrandStatus): string {
       return "Waiting for the rider to confirm";
     case ErrandStatus.Confirmed:
       return "Rider confirmed";
+    case ErrandStatus.Purchasing:
+      return "Rider is shopping";
+    case ErrandStatus.PickingUp:
+      return "Rider is picking up";
+    case ErrandStatus.InTransit:
+      return "On the way to you";
+    case ErrandStatus.Delivered:
+      return "Delivered";
     default:
       return status;
   }

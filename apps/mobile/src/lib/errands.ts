@@ -182,6 +182,44 @@ export async function acceptErrand(
   return { errand: mapErrand(data as ErrandDbRow) };
 }
 
+/** Errands this rider is already carrying (confirmed → in_transit). */
+export async function fetchActiveErrands(
+  riderId: string,
+): Promise<{ errands?: ErrandRow[]; error?: string }> {
+  const { data, error } = await supabase
+    .from("errands")
+    .select(
+      "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at",
+    )
+    .eq("rider_id", riderId)
+    .in("status", ["confirmed", "purchasing", "picking_up", "in_transit"])
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    return { error: error.message };
+  }
+  return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
+}
+
+/** F2.5/F2.6 — rider advances the errand; delivering releases reserved float. */
+export async function advanceErrand(
+  errandId: string,
+  toStatus: ErrandStatus,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase.rpc("rider_advance_errand", {
+    p_errand_id: errandId,
+    p_to_status: toStatus,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Errand status was not updated." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
 /** F2.3 — decline sends the request back to the customer for a re-pick. */
 export async function declineErrand(
   errandId: string,

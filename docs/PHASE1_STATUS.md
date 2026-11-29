@@ -108,6 +108,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 - [x] Mobile: flavors, OTP, rider onboarding + KYC upload
 - [x] Web-admin: KYC queue + document preview proxy
 - [x] Mobile: rider service toggles (Pabili / Padeliver) on rider home (F5.1)
+- [x] Mobile: Pabili happy path — create request → nearby riders → pick → rider accepts; rider advances confirmed → purchasing → in_transit → delivered (`rider_advance_errand`, float released on delivered)
 - [x] **Authorization hardening (2026-11-29)** — client writes removed from `rider_profiles`/`rider_presence`, KYC + tier are ops-managed, replacing an approved document re-queues the rider, internal RPCs revoked from `PUBLIC` (`20251129100000`); one active errand per rider + zone/toggle/double-book checks in `customer_select_rider` (`20251129110000`)
 
 ---
