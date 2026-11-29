@@ -82,6 +82,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `errand_receipts` | One Pabili receipt per errand: photo `storage_path`, `mime_type`, `goods_total_centavos`, submitting rider |
 | `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency |
 | `payment_intents` | Xendit / manual prefund IDs, status, link to errand |
+| `errand_settlements` | Door cash record: receipt goods, delivery fee, tip, 12% commission, cash collected, change |
 
 **Ledger idempotency:** `UNIQUE (provider, idempotency_key)` on `ledger_entries` (or `payment_events`). Webhooks must be safe to retry (ADR-004).
 

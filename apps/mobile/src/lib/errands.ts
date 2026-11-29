@@ -222,7 +222,28 @@ export async function fetchActiveErrands(
   return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
 }
 
-/** F2.5/F2.6 — rider advances the errand; delivering releases reserved float. */
+/** F2.6 — rider records the cash collected at the door; this delivers the errand. */
+export async function settleErrand(input: {
+  errandId: string;
+  cashCollectedCentavos: number;
+  tipCentavos: number;
+}): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase.rpc("rider_settle_errand", {
+    p_errand_id: input.errandId,
+    p_cash_collected_centavos: input.cashCollectedCentavos,
+    p_tip_centavos: input.tipCentavos,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Settlement was not recorded." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/** F2.5 — rider advances the errand up to in_transit (delivery goes through settlement). */
 export async function advanceErrand(
   errandId: string,
   toStatus: ErrandStatus,

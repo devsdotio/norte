@@ -28,7 +28,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F2.3 | Rider accept / decline with confirm timeout | Rider | 1 | [~] |
 | F2.4 | Settlement mode selector & eligibility (`PAYMENTS.md`) | Customer / System | 1 | [ ] |
 | F2.5 | Receipt capture & purchased status | Rider | 1 | [x] |
-| F2.6 | Door settlement (goods actual + delivery fee; COD) | Customer / Rider | 1 | [ ] |
+| F2.6 | Door settlement (goods actual + delivery fee; COD) | Customer / Rider | 1 | [x] |
 | F2.7 | Optional store directory (no full menu) | Customer | 2 | [ ] |
 
 ## 1.3 Sugo Padeliver (pickup only)

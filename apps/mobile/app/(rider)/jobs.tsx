@@ -2,6 +2,7 @@ import {
   ErrandStatus,
   PHASE1_BOGO,
   centavosToPhp,
+  doorSettlementDueCentavos,
   nextRiderStatus,
   phpToCentavos,
 } from "@sugo/shared";
@@ -11,6 +12,7 @@ import { ScrollView, Text, View } from "react-native";
 import { Button, ErrorText, Field, Screen, Subtitle, Title } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import {
+  fetchErrandReceipt,
   pickErrandReceiptImage,
   submitErrandReceipt,
   type PickedReceiptImage,
@@ -21,6 +23,7 @@ import {
   declineErrand,
   fetchActiveErrands,
   fetchIncomingErrands,
+  settleErrand,
   type ErrandRow,
 } from "@/lib/errands";
 
@@ -63,6 +66,10 @@ export default function RiderJobsScreen() {
   const [receiptAmount, setReceiptAmount] = useState("");
   const [receiptImage, setReceiptImage] = useState<PickedReceiptImage | null>(null);
   const [receiptBusy, setReceiptBusy] = useState(false);
+  const [receiptTotals, setReceiptTotals] = useState<Record<string, number>>({});
+  const [cashCollected, setCashCollected] = useState("");
+  const [tipAmount, setTipAmount] = useState("");
+  const [settleBusy, setSettleBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -81,8 +88,22 @@ export default function RiderJobsScreen() {
       setError(active.error);
       return;
     }
+    const activeRows = active.errands ?? [];
     setJobs(incoming.errands ?? []);
-    setActiveJobs(active.errands ?? []);
+    setActiveJobs(activeRows);
+
+    const totals: Record<string, number> = {};
+    await Promise.all(
+      activeRows
+        .filter((row) => row.kind === "pabili" && row.status === ErrandStatus.InTransit)
+        .map(async (row) => {
+          const result = await fetchErrandReceipt(row.id);
+          if (result.receipt) {
+            totals[row.id] = result.receipt.goodsTotalCentavos;
+          }
+        }),
+    );
+    setReceiptTotals(totals);
   }, [user]);
 
   useEffect(() => {
@@ -161,6 +182,56 @@ export default function RiderJobsScreen() {
     setReceiptJobId(null);
     setReceiptAmount("");
     setReceiptImage(null);
+    await load();
+  }
+
+  function dueCentavosFor(job: ErrandRow): number {
+    const goods = job.kind === "pabili" ? (receiptTotals[job.id] ?? 0) : 0;
+    const tipPhp = Number.parseFloat(tipAmount.replace(/,/g, ""));
+    const tip = Number.isFinite(tipPhp) && tipPhp > 0 ? phpToCentavos(tipPhp) : 0;
+    return doorSettlementDueCentavos({
+      goodsCentavos: goods,
+      deliveryFeeCentavos: job.deliveryFeeCentavos,
+      tipCentavos: tip,
+    });
+  }
+
+  async function onSettle(job: ErrandRow) {
+    const cashPhp = Number.parseFloat(cashCollected.replace(/,/g, ""));
+    const tipPhp = tipAmount.trim() ? Number.parseFloat(tipAmount.replace(/,/g, "")) : 0;
+
+    if (!Number.isFinite(cashPhp) || cashPhp < 0) {
+      setError("Enter the cash you collected at the door.");
+      return;
+    }
+    if (!Number.isFinite(tipPhp) || tipPhp < 0) {
+      setError("Tip must be zero or more.");
+      return;
+    }
+
+    const due = dueCentavosFor(job);
+    if (phpToCentavos(cashPhp) < due) {
+      setError(
+        `Collect at least ₱${centavosToPhp(due).toLocaleString("en-PH")} before completing.`,
+      );
+      return;
+    }
+
+    setSettleBusy(true);
+    setError(null);
+    const result = await settleErrand({
+      errandId: job.id,
+      cashCollectedCentavos: phpToCentavos(cashPhp),
+      tipCentavos: phpToCentavos(tipPhp),
+    });
+    setSettleBusy(false);
+
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    setCashCollected("");
+    setTipAmount("");
     await load();
   }
 
@@ -271,6 +342,7 @@ export default function RiderJobsScreen() {
             </Text>
             {activeJobs.map((job) => {
               const next = nextRiderStatus(job.status, job.kind);
+              const due = dueCentavosFor(job);
               return (
                 <View
                   key={job.id}
@@ -323,6 +395,45 @@ export default function RiderJobsScreen() {
                         onPress={() => void onSubmitReceipt(job)}
                         loading={receiptBusy}
                         disabled={receiptBusy || actingId != null}
+                      />
+                    </View>
+                  ) : job.status === ErrandStatus.InTransit ? (
+                    <View
+                      style={{
+                        marginTop: 12,
+                        borderTopWidth: 1,
+                        borderTopColor: "#334155",
+                        paddingTop: 12,
+                      }}
+                    >
+                      <Text style={{ color: "#E2E8F0", fontSize: 14, fontWeight: "600" }}>
+                        Cash at the door: ₱{centavosToPhp(due).toLocaleString("en-PH")}
+                      </Text>
+                      <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
+                        {job.kind === "pabili"
+                          ? `Receipt goods ₱${centavosToPhp(receiptTotals[job.id] ?? 0).toLocaleString("en-PH")} + delivery ₱${centavosToPhp(job.deliveryFeeCentavos).toLocaleString("en-PH")}`
+                          : `Delivery ₱${centavosToPhp(job.deliveryFeeCentavos).toLocaleString("en-PH")}`}
+                        {tipAmount.trim() ? " + tip" : ""}
+                      </Text>
+                      <View style={{ marginTop: 8 }}>
+                        <Field
+                          keyboardType="decimal-pad"
+                          value={cashCollected}
+                          onChangeText={setCashCollected}
+                          placeholder="Cash collected (PHP)"
+                        />
+                        <Field
+                          keyboardType="decimal-pad"
+                          value={tipAmount}
+                          onChangeText={setTipAmount}
+                          placeholder="Tip (optional)"
+                        />
+                      </View>
+                      <Button
+                        label="Confirm cash & complete delivery"
+                        onPress={() => void onSettle(job)}
+                        loading={settleBusy}
+                        disabled={settleBusy || actingId != null}
                       />
                     </View>
                   ) : next ? (
