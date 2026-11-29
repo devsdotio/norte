@@ -96,7 +96,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
 | F7.1–F7.3 | Share, SOS, ratings | ⬜ | |
-| F7.4 | Web admin | 🔧 | **KYC live**; **errands list live** (latest 50 from `public.errands`, customer/rider names, money); riders/zones/dashboard still stubs |
+| F7.4 | Web admin | 🔧 | **KYC live**; **errands**, **riders** (tier, KYC, toggles, float), **zones** (`service_zones` fees), and **dashboard** (7-day status mix, fees, commission, fleet/queue, latest errands) all read Supabase; float disputes and fare editing still open |
 
 ---
 
@@ -112,6 +112,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 - [x] Mobile: rider captures the store receipt (photo + actual total) to leave `purchasing`; customer refreshes the errand to see the receipt total, door amount, and photo (`rider_submit_receipt`, F2.5)
 - [x] Cash at the door: rider confirms collected cash (+ tip), settlement row keeps goods / delivery / commission / change (`rider_settle_errand`, F2.6)
 - [x] Stale rider confirms expire automatically every minute (`expire_stale_rider_confirms` + pg_cron), so an unanswered pick no longer blocks the errand
+- [x] Web-admin reads real data everywhere: errands, riders (float from tier caps), zones and fee overrides, and a 7-day dashboard (status mix, delivery fees, commission, fleet/queue)
 - [x] **Authorization hardening (2026-11-29)** — client writes removed from `rider_profiles`/`rider_presence`, KYC + tier are ops-managed, replacing an approved document re-queues the rider, internal RPCs revoked from `PUBLIC` (`20251129100000`); one active errand per rider + zone/toggle/double-book checks in `customer_select_rider` (`20251129110000`)
 
 ---
@@ -129,7 +130,6 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 - No Supabase RPC/RLS integration tests (`docs/TESTING.md`)
 - CI: `ci.yml` (typecheck + shared tests); branch protection + lint in CI still optional
 - Commission is recorded per settlement but not yet deducted from a rider wallet (F6.3) or posted to a ledger (F6.4)
-- Web-admin dashboard **mock data** (not `errands` table); the errands *page* now reads the real table
 
 **Ops / compliance**
 
