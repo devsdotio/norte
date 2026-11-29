@@ -75,7 +75,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F5.1 | Service toggles | 🔧 | `rider_set_service_toggles` RPC (`20251129120000`, ADR-016); no UI yet |
+| F5.1 | Service toggles | ✅ | Rider home switches → `rider_set_service_toggles` (`20251129120000`, ADR-016); shows a warning when both are off |
 | F5.2 | PostGIS match | 🔧 | `match_riders_nearby`; needs location + online riders |
 | F5.3 | GPS & live map | ⬜ | Maps ADR-003 open |
 | F5.4 | Offline / SMS fallback | ⬜ | |
@@ -107,6 +107,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 - [x] Postgres: zones, profiles, errands lifecycle RPCs, float math, KYC table + bucket migration
 - [x] Mobile: flavors, OTP, rider onboarding + KYC upload
 - [x] Web-admin: KYC queue + document preview proxy
+- [x] Mobile: rider service toggles (Pabili / Padeliver) on rider home (F5.1)
 - [x] **Authorization hardening (2026-11-29)** — client writes removed from `rider_profiles`/`rider_presence`, KYC + tier are ops-managed, replacing an approved document re-queues the rider, internal RPCs revoked from `PUBLIC` (`20251129100000`); one active errand per rider + zone/toggle/double-book checks in `customer_select_rider` (`20251129110000`)
 
 ---

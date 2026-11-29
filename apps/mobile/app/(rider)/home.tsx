@@ -20,7 +20,11 @@ import {
   setRiderOnline,
   type RiderPresenceRow,
 } from "@/lib/rider-presence";
-import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
+import {
+  fetchOwnRiderProfile,
+  setRiderServiceToggles,
+  type RiderProfileRow,
+} from "@/lib/rider-profile";
 import { useRiderLocationSync } from "@/lib/use-rider-location-sync";
 
 function formatLocationTime(iso: string | null): string {
@@ -159,6 +163,22 @@ export default function RiderHomeScreen() {
     }
   }
 
+  async function onToggleService(kind: "pabili" | "padeliver", next: boolean) {
+    if (!profile) return;
+    setBusy("services");
+    setError(null);
+    const result = await setRiderServiceToggles({
+      pabiliEnabled: kind === "pabili" ? next : profile.pabiliEnabled,
+      padeliverEnabled: kind === "padeliver" ? next : profile.padeliverEnabled,
+    });
+    setBusy(null);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+    if (result.profile) setProfile(result.profile);
+  }
+
   const kycLabel =
     profile?.kycStatus === KycStatus.Approved
       ? "Approved"
@@ -231,6 +251,50 @@ export default function RiderHomeScreen() {
               onValueChange={(v) => void onToggleOnline(v)}
               disabled={!canGoOnline || busy === "online"}
             />
+          </View>
+
+          <View style={{ marginBottom: 20 }}>
+            <Text style={{ color: "#E2E8F0", fontSize: 16, fontWeight: "600" }}>
+              Services offered
+            </Text>
+            <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4, marginBottom: 8 }}>
+              Matching only sends you jobs for the services you keep on.
+            </Text>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingVertical: 8,
+              }}
+            >
+              <Text style={{ color: "#E2E8F0", fontSize: 16 }}>Pabili (pasabuy)</Text>
+              <Switch
+                value={profile.pabiliEnabled}
+                onValueChange={(v) => void onToggleService("pabili", v)}
+                disabled={busy === "services"}
+              />
+            </View>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingVertical: 8,
+              }}
+            >
+              <Text style={{ color: "#E2E8F0", fontSize: 16 }}>Padeliver (pickup)</Text>
+              <Switch
+                value={profile.padeliverEnabled}
+                onValueChange={(v) => void onToggleService("padeliver", v)}
+                disabled={busy === "services"}
+              />
+            </View>
+            {!profile.pabiliEnabled && !profile.padeliverEnabled ? (
+              <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
+                Both services are off — you will not be matched to any job.
+              </Text>
+            ) : null}
           </View>
 
           <View style={{ marginBottom: 24 }}>
