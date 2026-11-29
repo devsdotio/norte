@@ -60,7 +60,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 |----|---------|--------|-------|
 | F2.1 | Create request | 🔧 | `create_errand` RPC + customer home form (description, category, budget, drop-off, store hint); photo attachment and rider pick still missing |
 | F2.2 | Pick rider | 🔧 | Customer home lists nearby riders (distance, tier, float) from `match_riders_nearby` and assigns via `customer_select_rider`; rider names/avatars not exposed yet |
-| F2.3 | Accept / decline / timeout | 🔧 | Rider **Incoming jobs** screen: accept (reserves float) / decline + 5-min countdown (`rider_accept/decline_errand`); expiry is still manual (`customer_expire_rider_confirm`, no UI/cron) |
+| F2.3 | Accept / decline / timeout | ✅ | Rider **Incoming jobs** screen: accept (reserves float) / decline + 5-min countdown; stale picks are swept every minute by `expire_stale_rider_confirms()` via pg_cron (`20251129150000`), manual RPC still available |
 | F2.4 | Settlement mode UI | ⬜ | `resolveSettlementMode` in `@sugo/shared` only |
 | F2.5 | Receipt capture | ✅ | Rider **Active jobs**: receipt photo + actual goods total → `rider_submit_receipt` (bucket `errand-receipts`, `20251129130000`) moves purchasing → in_transit; customer home shows the total, door amount, and a signed-URL photo link (F6.5 mismatch flow still open) |
 | F2.6 | Door COD settlement | ✅ | Rider **Active jobs**: cash collected + optional tip → `rider_settle_errand` records `errand_settlements` (receipt goods + delivery fee + tip, 12% commission on delivery) and delivers; `rider_advance_errand` no longer accepts `delivered` |
@@ -111,6 +111,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 - [x] Mobile: Pabili happy path — create request → nearby riders → pick → rider accepts; rider advances confirmed → purchasing → in_transit → delivered (`rider_advance_errand`, float released on delivered)
 - [x] Mobile: rider captures the store receipt (photo + actual total) to leave `purchasing`; customer refreshes the errand to see the receipt total, door amount, and photo (`rider_submit_receipt`, F2.5)
 - [x] Cash at the door: rider confirms collected cash (+ tip), settlement row keeps goods / delivery / commission / change (`rider_settle_errand`, F2.6)
+- [x] Stale rider confirms expire automatically every minute (`expire_stale_rider_confirms` + pg_cron), so an unanswered pick no longer blocks the errand
 - [x] **Authorization hardening (2026-11-29)** — client writes removed from `rider_profiles`/`rider_presence`, KYC + tier are ops-managed, replacing an approved document re-queues the rider, internal RPCs revoked from `PUBLIC` (`20251129100000`); one active errand per rider + zone/toggle/double-book checks in `customer_select_rider` (`20251129110000`)
 
 ---
@@ -127,7 +128,6 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 - No `supabase/functions/` (Xendit webhook, etc.)
 - No Supabase RPC/RLS integration tests (`docs/TESTING.md`)
 - CI: `ci.yml` (typecheck + shared tests); branch protection + lint in CI still optional
-- `rider_confirm` **300s timeout** — RPC only; no scheduler wired
 - Commission is recorded per settlement but not yet deducted from a rider wallet (F6.3) or posted to a ledger (F6.4)
 - Web-admin dashboard **mock data** (not `errands` table); the errands *page* now reads the real table
 

@@ -46,7 +46,7 @@ Separate Supabase projects for local/dev, staging, production (`docs/ARCHITECTUR
 
 ## Verify hosted project
 
-1. **Migrations** — eight migrations from `postgis_and_helpers` through `ensure_user_profile` in **Database → Migrations**.
+1. **Migrations** — every file in `supabase/migrations/`, in filename order, in **Database → Migrations**. The `rider_confirm_expiry` migration also schedules a `pg_cron` job (`expire-stale-rider-confirms`, every minute) where pg_cron is available.
 2. **Storage** — private bucket `kyc-documents` (10 MB limit).
 
 ```bash
