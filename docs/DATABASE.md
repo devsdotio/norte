@@ -1,6 +1,6 @@
 # Database design & optimization
 
-**Canonical** for Postgres schema, migrations, indexes, RLS, and what belongs in the DB vs Storage. Implement via `supabase/migrations/`; align Zod/types in `@sugo/shared`.
+**Canonical** for Postgres schema, migrations, indexes, RLS, and what belongs in the DB vs Storage. Implement via `supabase/migrations/`; align Zod/types in `@norte/shared`.
 
 Before authoring migrations, follow Supabase/Postgres performance guidance (indexes, RLS, connection pooling, locking). See also `docs/SCALABILITY.md` for traffic growth tiers.
 
@@ -19,7 +19,7 @@ Before authoring migrations, follow Supabase/Postgres performance guidance (inde
 | PHP amounts (goods, fees, float) | `bigint` **centavos** (×100) or `numeric(12,2)` | **Never** `float`/`real`. Prefer **centavos as `bigint`** for ledger math. |
 | IDs | `uuid` | `gen_random_uuid()`; consider time-ordered UUIDs later if index bloat matters. |
 | Timestamps | `timestamptz` | Always UTC in DB; apps format for PH. |
-| Enums | `text` + `CHECK` or Postgres `enum` | Must match `@sugo/shared` literals (`SettlementMode`, `ErrandStatus`, …). |
+| Enums | `text` + `CHECK` or Postgres `enum` | Must match `@norte/shared` literals (`SettlementMode`, `ErrandStatus`, …). |
 | Geo | `geography(Point, 4326)` | PostGIS; use **geography** for distance in meters (`ST_DWithin`). |
 | Zone boundary | `geography(Polygon, 4326)` | One row per municipality in `service_zones`. |
 
@@ -59,7 +59,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `errands` | Current errand snapshot: `kind`, `status`, `settlement_mode`, parties, estimates, `zone_id`, timestamps |
 | `float_reservations` | Optional explicit reservation rows linked to `errand_id` (if not only denormalized on presence) |
 
-**Errand state:** Use `ErrandStatus` from `@sugo/shared`. Transitions only through `accept_errand`, `confirm_errand`, `advance_errand_status`, etc. — each uses `UPDATE … WHERE id = $1 AND status = $expected` inside a transaction.
+**Errand state:** Use `ErrandStatus` from `@norte/shared`. Transitions only through `accept_errand`, `confirm_errand`, `advance_errand_status`, etc. — each uses `UPDATE … WHERE id = $1 AND status = $expected` inside a transaction.
 
 **Indexes (errands):**
 
@@ -141,7 +141,7 @@ Keep transactions **short** — no external HTTP inside DB transactions (call Xe
 2. Name: `YYYYMMDDHHMMSS_short_description.sql`.
 3. **New tables:** `created_at`, `updated_at` (trigger optional); avoid nullable `updated_at` without trigger.
 4. **Indexes on large tables:** use `CREATE INDEX CONCURRENTLY` in production runbooks (document in PR).
-5. **Breaking changes:** ADR or note in `docs/DECISIONS.md` + update `@sugo/shared` + tests same PR.
+5. **Breaking changes:** ADR or note in `docs/DECISIONS.md` + update `@norte/shared` + tests same PR.
 6. **Seed data:** Bogo zone polygon in a seed migration or `supabase/seed.sql`, not hardcoded only in UI.
 
 PR checklist for DB changes:

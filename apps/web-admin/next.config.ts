@@ -5,11 +5,11 @@ import type { NextConfig } from "next";
 const sharedEntry = path.resolve(process.cwd(), "../../packages/shared/src/index.ts");
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@sugo/shared"],
+  transpilePackages: ["@norte/shared"],
   webpack: (config) => {
     config.resolve.alias = {
       ...config.resolve.alias,
-      "@sugo/shared": sharedEntry,
+      "@norte/shared": sharedEntry,
     };
     return config;
   },

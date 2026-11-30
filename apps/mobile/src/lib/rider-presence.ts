@@ -4,7 +4,7 @@ import {
   centavosToPhp,
   phpToCentavos,
   type VehicleTier,
-} from "@sugo/shared";
+} from "@norte/shared";
 
 import { supabase } from "./supabase";
 

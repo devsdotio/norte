@@ -1,4 +1,4 @@
-import type { ErrandStatus } from "@sugo/shared";
+import type { ErrandStatus } from "@norte/shared";
 
 import { pickKycImage, readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
 import { supabase } from "./supabase";

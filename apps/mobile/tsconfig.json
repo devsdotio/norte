@@ -1,5 +1,5 @@
 {
-  "extends": ["expo/tsconfig.base", "@sugo/typescript-config/base.json"],
+  "extends": ["expo/tsconfig.base", "@norte/typescript-config/base.json"],
   "compilerOptions": {
     "strict": true,
     "jsx": "react-native",

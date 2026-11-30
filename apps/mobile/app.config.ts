@@ -6,18 +6,18 @@ const flavor = (process.env.EXPO_PUBLIC_APP_FLAVOR ?? "customer") as AppFlavor;
 
 const byFlavor = {
   customer: {
-    name: "Sugo",
-    slug: "sugo-customer",
-    scheme: "sugo-customer",
-    iosBundleId: "com.sugo.customer",
-    androidPackage: "com.sugo.customer",
+    name: "Norte",
+    slug: "norte-customer",
+    scheme: "norte-customer",
+    iosBundleId: "com.norte.customer",
+    androidPackage: "com.norte.customer",
   },
   rider: {
-    name: "Sugo Rider",
-    slug: "sugo-rider",
-    scheme: "sugo-rider",
-    iosBundleId: "com.sugo.rider",
-    androidPackage: "com.sugo.rider",
+    name: "Norte Rider",
+    slug: "norte-rider",
+    scheme: "norte-rider",
+    iosBundleId: "com.norte.rider",
+    androidPackage: "com.norte.rider",
   },
 } as const;
 
@@ -42,7 +42,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "expo-location",
       {
         locationWhenInUsePermission:
-          "Sugo shares your location only while you are online so customers can pick a nearby rider. Location stops updating when you go offline.",
+          "Norte shares your location only while you are online so customers can pick a nearby rider. Location stops updating when you go offline.",
       },
     ],
   ],

@@ -1,4 +1,4 @@
-import { centavosToPhp } from "@sugo/shared";
+import { centavosToPhp } from "@norte/shared";
 
 import { AdminHeader } from "@/components/admin/header";
 import { PilotCtaBanner } from "@/components/dashboard/pilot-cta-banner";

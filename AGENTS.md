@@ -1,4 +1,4 @@
-# Sugo — instructions for humans and coding agents
+# Norte — instructions for humans and coding agents
 
 Read this file first. **`docs/`** is canonical.
 
@@ -19,7 +19,7 @@ Pasabuy + delivery for **Bogo (Phase 1)**. See `docs/PRODUCT.md`, `docs/PAYMENTS
 
 ## Non-negotiables
 
-1. Import domain rules from **`@sugo/shared`** — never duplicate settlement/float logic in apps.
+1. Import domain rules from **`@norte/shared`** — never duplicate settlement/float logic in apps.
 2. **Tests with domain changes** — update `*.test.ts` in the same PR (ADR-012).
 3. **Configurable pilot** — use `PHASE1_BOGO` / zone DTO, not magic numbers in UI.
 4. Float vs commission wallet stay separate (ADR-009).

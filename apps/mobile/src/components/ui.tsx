@@ -1,4 +1,4 @@
-import { brandColors } from "@sugo/shared";
+import { brandColors } from "@norte/shared";
 import {
   ActivityIndicator,
   Pressable,

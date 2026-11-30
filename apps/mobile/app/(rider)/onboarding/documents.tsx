@@ -4,7 +4,7 @@ import {
   brandColors,
   kycDocumentKindLabels,
   type KycDocumentKind as KycDocKind,
-} from "@sugo/shared";
+} from "@norte/shared";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";

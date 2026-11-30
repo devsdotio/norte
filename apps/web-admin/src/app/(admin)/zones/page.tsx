@@ -1,4 +1,4 @@
-import { PHASE1_BOGO, centavosToPhp } from "@sugo/shared";
+import { PHASE1_BOGO, centavosToPhp } from "@norte/shared";
 
 import { AdminHeader } from "@/components/admin/header";
 import { Card, CardTitle } from "@/components/ui/card";

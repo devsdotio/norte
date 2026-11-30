@@ -1,6 +1,6 @@
 # Scalability & capacity
 
-How Sugo grows from **Bogo pilot** to **4th District** (and beyond) without rewriting the core loop. This doc complements `docs/ARCHITECTURE.md` (stack) and `docs/DATABASE.md` (data layer).
+How Norte grows from **Bogo pilot** to **4th District** (and beyond) without rewriting the core loop. This doc complements `docs/ARCHITECTURE.md` (stack) and `docs/DATABASE.md` (data layer).
 
 **Principle:** Scale **behavior** first (throttling, indexes, stateless workers), then **vertical** Supabase/Postgres, then **horizontal** add-ons (cache, replicas, dedicated matchers).
 
@@ -19,7 +19,7 @@ Use these as planning brackets — not hard SLAs until instrumentation exists.
 
 ## Horizontal vs vertical
 
-| Layer | Scales how | Sugo approach |
+| Layer | Scales how | Norte approach |
 |-------|------------|---------------|
 | **Mobile / web clients** | Horizontally (users bring devices) | Stateless; config from API + `PHASE1_BOGO` defaults |
 | **Edge Functions** | Horizontal (stateless instances) | One function per use case; no in-memory fleet state |
@@ -57,7 +57,7 @@ Supabase Realtime is convenient but **not** infinite scale.
 | Data | Cache where | TTL | Invalidate |
 |------|-------------|-----|------------|
 | `service_zones` / fare config | Edge Function memory or CDN | 5–15 min | On admin zone update |
-| Static reference (tier caps default) | App bundle via `@sugo/shared` | App release | New release |
+| Static reference (tier caps default) | App bundle via `@norte/shared` | App release | New release |
 | Nearby riders | **Do not** cache long in pilot | — | Stale float is a payment risk |
 | Session / JWT | Client secure storage | Supabase session | Logout |
 

@@ -1,4 +1,4 @@
-# @sugo/mobile
+# @norte/mobile
 
 Expo (React Native) with **customer** and **rider** build flavors (ADR-002). Expo Router route groups: `(customer)`, `(rider)`, shared `(auth)` for F1.1 phone OTP.
 
@@ -21,8 +21,8 @@ pnpm install
 3. Run (pick flavor):
 
 ```bash
-pnpm --filter @sugo/mobile dev:customer
-pnpm --filter @sugo/mobile dev:rider
+pnpm --filter @norte/mobile dev:customer
+pnpm --filter @norte/mobile dev:rider
 ```
 
 ### Phone OTP (F1.1) — fix “Unsupported phone provider”

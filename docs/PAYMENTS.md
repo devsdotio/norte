@@ -1,6 +1,6 @@
 # Payments, rider float & settlement modes
 
-Canonical rules for **how money moves** on Sugo. Code must use `SettlementMode` and float logic from `@sugo/shared`.
+Canonical rules for **how money moves** on Norte. Code must use `SettlementMode` and float logic from `@norte/shared`.
 
 ## Product loop (reminder)
 
@@ -10,8 +10,8 @@ Customer creates an errand → **picks a rider** → rider **confirms** → ride
 
 | Kind | Brand name | Rider buys goods? | Typical settlement |
 |------|------------|-------------------|--------------------|
-| **Pabili** | Sugo Pabili | Yes | Rider fronts cash *or* customer prefunds if over limit |
-| **Padeliver** | Sugo Padeliver | No (pickup only) | Delivery fee only at door |
+| **Pabili** | Norte Pabili | Yes | Rider fronts cash *or* customer prefunds if over limit |
+| **Padeliver** | Norte Padeliver | No (pickup only) | Delivery fee only at door |
 | *(Phase 2)* | Sakay / Barkada | N/A | Transport fare (see `COMPLIANCE.md`) |
 
 **Pabili** covers food, pharmacy, small grocery, palengke lists—anything the rider purchases on behalf of the customer.
@@ -70,7 +70,7 @@ Separate from the **commission wallet** (platform deductions). Float is **workin
 | `reserved_float` | Sum locked for accepted-but-incomplete Pabili jobs. |
 | `available_float` | `effective_limit - reserved_float`. |
 
-**Pilot defaults** (tunable in admin, encoded as defaults in `@sugo/shared`):
+**Pilot defaults** (tunable in admin, encoded as defaults in `@norte/shared`):
 
 | Tier | Default max cap (PHP) |
 |------|------------------------|

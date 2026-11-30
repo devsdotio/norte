@@ -1,6 +1,6 @@
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
-import { KycStatus, type VehicleTier } from "@sugo/shared";
+import { KycStatus, type VehicleTier } from "@norte/shared";
 
 export type KycQueueRow = {
   profileId: string;

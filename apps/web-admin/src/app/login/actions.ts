@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { UserRole } from "@sugo/shared";
+import { UserRole } from "@norte/shared";
 import { redirect } from "next/navigation";
 
 export type LoginState = {

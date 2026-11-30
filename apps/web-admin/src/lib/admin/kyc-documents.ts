@@ -4,7 +4,7 @@ import {
   KycDocumentKind,
   kycDocumentKindLabels,
   type KycDocumentKind as KycDocKind,
-} from "@sugo/shared";
+} from "@norte/shared";
 
 export type KycDocumentLink = {
   kind: KycDocKind;

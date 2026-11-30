@@ -1,10 +1,10 @@
 "use client";
 
 import { approveRiderKyc, rejectRiderKyc, revertRiderKyc } from "@/app/(admin)/kyc/actions";
-import { KycStatus } from "@sugo/shared";
+import { KycStatus } from "@norte/shared";
 import type { KycDocumentLink } from "@/lib/admin/kyc-documents";
 import type { KycQueueRow } from "@/lib/admin/kyc";
-import { VehicleTier } from "@sugo/shared";
+import { VehicleTier } from "@norte/shared";
 import { Check, ExternalLink, Loader2, RotateCcw, X } from "lucide-react";
 import { useState, useTransition } from "react";
 

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Button, Screen, Subtitle, Title } from "@/components/ui";
-import { PHASE1_BOGO, VehicleTier, brandColors, tierCapForVehicle } from "@sugo/shared";
+import { PHASE1_BOGO, VehicleTier, brandColors, tierCapForVehicle } from "@norte/shared";
 
 const TIER_OPTIONS: {
   tier: VehicleTier;

@@ -1,4 +1,4 @@
-import { centavosToPhp } from "@sugo/shared";
+import { centavosToPhp } from "@norte/shared";
 
 import type { RiderListRow } from "@/lib/admin/riders";
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { adminNav, adminPilotTagline } from "@/config/navigation";
-import { PHASE1_BOGO } from "@sugo/shared";
+import { PHASE1_BOGO } from "@norte/shared";
 import { LogOut, Package, Plus } from "lucide-react";
 import { signOutAdmin } from "@/app/(admin)/auth-actions";
 

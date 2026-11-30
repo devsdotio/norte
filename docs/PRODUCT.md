@@ -1,15 +1,15 @@
-# Sugo — product overview
+# Norte — product overview
 
 *Every ride, every errand, one local app.*
 
 ## Summary
 
-Sugo is a **provincial pasabuy and delivery** platform. Customers describe what they need; **choose a nearby rider**; the rider **confirms**, then **buys and/or picks up** items and delivers. Vehicle **tiers** (bicycle → sedan) control capacity and trust—not a traditional mall-style merchant marketplace at launch.
+Norte is a **provincial pasabuy and delivery** platform. Customers describe what they need; **choose a nearby rider**; the rider **confirms**, then **buys and/or picks up** items and delivers. Vehicle **tiers** (bicycle → sedan) control capacity and trust—not a traditional mall-style merchant marketplace at launch.
 
 **Target launch:** Bogo City, Cebu → **4th District, North Cebu** via `service_zones`.
 
-**Phase 1:** Sugo **Pabili** + Sugo **Padeliver** + rider onboarding + payments/float rules.  
-**Phase 2:** Sugo **Sakay** & **Barkada** (transport compliance required).
+**Phase 1:** Norte **Pabili** + Norte **Padeliver** + rider onboarding + payments/float rules.  
+**Phase 2:** Norte **Sakay** & **Barkada** (transport compliance required).
 
 ## Core customer journey
 
@@ -23,10 +23,10 @@ Sugo is a **provincial pasabuy and delivery** platform. Customers describe what 
 
 | Vertical | Name | What happens |
 |----------|------|----------------|
-| **Pabili** | Sugo Pabili | Rider **buys** for customer (food, groceries, pharmacy, palengke, etc.) |
-| **Padeliver** | Sugo Padeliver | Customer **already paid** seller; rider pickup → deliver (**delivery fee only**) |
-| **Sakay** | Sugo Sakay | Phase 2 — 1-pax motorcycle |
-| **Barkada** | Sugo Barkada | Phase 2 — group / 4-seater |
+| **Pabili** | Norte Pabili | Rider **buys** for customer (food, groceries, pharmacy, palengke, etc.) |
+| **Padeliver** | Norte Padeliver | Customer **already paid** seller; rider pickup → deliver (**delivery fee only**) |
+| **Sakay** | Norte Sakay | Phase 2 — 1-pax motorcycle |
+| **Barkada** | Norte Barkada | Phase 2 — group / 4-seater |
 
 Optional later: **merchant directory** (suggested stores, no required menu integration).
 

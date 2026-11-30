@@ -1,5 +1,5 @@
 {
-  "name": "sugo",
+  "name": "norte",
   "private": true,
   "scripts": {
     "build": "turbo run build",

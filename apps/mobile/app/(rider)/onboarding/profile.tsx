@@ -1,4 +1,4 @@
-import { KycStatus, VehicleTier } from "@sugo/shared";
+import { KycStatus, VehicleTier } from "@norte/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Text } from "react-native";

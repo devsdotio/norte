@@ -5,7 +5,7 @@ import {
   doorSettlementDueCentavos,
   nextRiderStatus,
   phpToCentavos,
-} from "@sugo/shared";
+} from "@norte/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 

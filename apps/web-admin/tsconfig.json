@@ -7,8 +7,8 @@
     "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./src/*"],
-      "@sugo/shared": ["../../packages/shared/src/index.ts"],
-      "@sugo/shared/*": ["../../packages/shared/src/*"]
+      "@norte/shared": ["../../packages/shared/src/index.ts"],
+      "@norte/shared/*": ["../../packages/shared/src/*"]
     },
     "incremental": true,
     "allowJs": true

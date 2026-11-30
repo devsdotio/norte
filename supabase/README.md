@@ -24,7 +24,7 @@ npx supabase db push    # apply migrations to linked project
 - Files live in `supabase/migrations/` — one logical change per file.
 - First slices: extensions (PostGIS), `profiles`, `rider_profiles`, `service_zones`, `rider_presence`, `errands`, RLS, then match/accept RPCs.
 - PRs must include RLS + indexes per `docs/DATABASE.md` checklist.
-- Breaking changes: update `docs/DECISIONS.md` if architectural, `@sugo/shared` + tests same PR.
+- Breaking changes: update `docs/DECISIONS.md` if architectural, `@norte/shared` + tests same PR.
 
 ```bash
 npx supabase db reset   # local only — applies migrations + seed

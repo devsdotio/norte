@@ -1,5 +1,5 @@
 -- F2.6 — door settlement: actual goods (receipt) + delivery fee + tip, COD
--- Mirrors `doorSettlementDueCentavos` / `commissionOnDeliveryCentavos` in @sugo/shared.
+-- Mirrors `doorSettlementDueCentavos` / `commissionOnDeliveryCentavos` in @norte/shared.
 
 -- ---------------------------------------------------------------------------
 -- errand_settlements (one per errand, written by RPC only)

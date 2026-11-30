@@ -3,7 +3,7 @@ import {
   type ErrandStatus,
   type RequestKind,
   type SettlementMode,
-} from "@sugo/shared";
+} from "@norte/shared";
 
 import { supabase } from "./supabase";
 

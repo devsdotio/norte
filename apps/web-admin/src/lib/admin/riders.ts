@@ -1,4 +1,4 @@
-import { availableFloatCentavos, type VehicleTier } from "@sugo/shared";
+import { availableFloatCentavos, type VehicleTier } from "@norte/shared";
 
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
