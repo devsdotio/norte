@@ -4,7 +4,7 @@ import { ActivityIndicator, View } from "react-native";
 
 import { useAuth } from "@/lib/auth-context";
 import { fetchOwnRiderProfile } from "@/lib/rider-profile";
-import { brandColors } from "@sugo/shared";
+import { brandColors } from "@norte/shared";
 
 export default function RiderGateScreen() {
   const { user, session, loading: authLoading } = useAuth();

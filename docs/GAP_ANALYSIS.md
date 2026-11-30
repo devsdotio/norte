@@ -17,7 +17,7 @@ Snapshot after consolidating `details.md` / `features.md` / `suggestions.md`.
 | Gap | Severity | Notes |
 |-----|----------|-------|
 | No codebase / monorepo | High | Turborepo + `packages/shared` scaffolded |
-| No shared domain types | High | Enums in `@sugo/shared` — apps not yet wired |
+| No shared domain types | High | Enums in `@norte/shared` — apps not yet wired |
 | No DB schema / migrations | High | Next: Supabase `supabase/` folder |
 | No RLS design | High | **`docs/DATABASE.md`** — implement with first migration |
 | No DB optimization / scale playbook | High | **`docs/DATABASE.md`** + **`docs/SCALABILITY.md`** (ADR-014, ADR-015) |
@@ -25,7 +25,7 @@ Snapshot after consolidating `details.md` / `features.md` / `suggestions.md`.
 | Offline conflict resolution | Medium | F5.4 needs sync protocol ADR |
 | Financial idempotency | High | Xendit webhooks + ledger before F6.2 prod |
 | Maps cost / provider TBD | Medium | ADR-003 interface only |
-| CI/CD | Low | **`.github/workflows/ci.yml`** — typecheck + `@sugo/shared` tests; lint/E2E later |
+| CI/CD | Low | **`.github/workflows/ci.yml`** — typecheck + `@norte/shared` tests; lint/E2E later |
 | Observability | Medium | Sentry not configured |
 | i18n | Low | Not in original docs; see OPEN_QUESTIONS |
 

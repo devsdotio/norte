@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-surface p-6">
       <div className="w-full max-w-md rounded-3xl border border-surface-muted bg-white p-8 shadow-card">
-        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Sugo admin</p>
+        <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Norte admin</p>
         <h1 className="font-display text-2xl font-bold text-brand-navy">Sign in</h1>
         <p className="mt-2 text-sm text-slate-600">
           Bogo pilot ops. Admin accounts use email + password and{" "}

@@ -15,7 +15,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Sugo Admin",
+  title: "Norte Admin",
   description: "Bogo pilot operations — KYC, errands, zones",
 };
 

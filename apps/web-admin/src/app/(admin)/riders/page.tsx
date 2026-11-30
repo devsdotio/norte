@@ -26,7 +26,7 @@ export default async function RidersPage() {
         <CardTitle className="mb-1">Riders &amp; float</CardTitle>
         <p className="mb-2 text-xs text-slate-500">
           {rows.length} rider profiles · {online} online · {approved} KYC-approved. Available float
-          uses the tier cap from <code>@sugo/shared</code>.
+          uses the tier cap from <code>@norte/shared</code>.
         </p>
 
         {loadError ? (

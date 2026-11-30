@@ -3,7 +3,7 @@ import { ActivityIndicator, View } from "react-native";
 
 import { useAuth } from "@/lib/auth-context";
 import { getAppFlavor } from "@/lib/flavor";
-import { brandColors } from "@sugo/shared";
+import { brandColors } from "@norte/shared";
 
 export default function EntryRedirect() {
   const { session, loading, supabaseConfigured } = useAuth();

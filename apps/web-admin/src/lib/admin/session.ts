@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import { UserRole } from "@sugo/shared";
+import { UserRole } from "@norte/shared";
 
 export type AdminSession = {
   userId: string;

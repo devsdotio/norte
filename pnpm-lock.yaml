@@ -23,12 +23,12 @@ importers:
       '@expo/metro-runtime':
         specifier: ~58.0.17
         version: 58.0.17(@expo/log-box@58.0.15)(expo@58.1.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+      '@norte/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
         version: 2.2.0(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))
-      '@sugo/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       '@supabase/supabase-js':
         specifier: ^2.47.10
         version: 2.119.2
@@ -72,7 +72,7 @@ importers:
         specifier: ~4.30.1
         version: 4.30.1(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
     devDependencies:
-      '@sugo/typescript-config':
+      '@norte/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
       '@types/react':
@@ -87,7 +87,7 @@ importers:
 
   apps/web-admin:
     dependencies:
-      '@sugo/shared':
+      '@norte/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       '@supabase/ssr':
@@ -115,7 +115,7 @@ importers:
         specifier: ^2.6.0
         version: 2.6.2
     devDependencies:
-      '@sugo/typescript-config':
+      '@norte/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
       '@types/node':
@@ -152,7 +152,7 @@ importers:
         specifier: ^3.24.1
         version: 3.25.76
     devDependencies:
-      '@sugo/typescript-config':
+      '@norte/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config
       typescript:

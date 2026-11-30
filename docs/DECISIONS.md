@@ -18,7 +18,7 @@ One Expo app (`apps/mobile`) with build flavors for customer vs rider. Shared na
 
 **Status:** Accepted
 
-Feature code depends on `MapsProvider` in `@sugo/shared`. Pick Google, Mapbox, or hybrid after Bogo pilot.
+Feature code depends on `MapsProvider` in `@norte/shared`. Pick Google, Mapbox, or hybrid after Bogo pilot.
 
 ## ADR-004 — Xendit for payments
 
@@ -36,7 +36,7 @@ Launch in Bogo City. Expand 4th District via `service_zones`.
 
 **Status:** Accepted (amended)
 
-Phase 1 ships **Sugo Pabili**, **Sugo Padeliver**, customer-picked riders, float/settlement rules, admin KYC—**not** Sakay/Barkada until `COMPLIANCE.md` passenger gates pass. **No** full merchant marketplace at launch (`docs/PILOT.md`).
+Phase 1 ships **Norte Pabili**, **Norte Padeliver**, customer-picked riders, float/settlement rules, admin KYC—**not** Sakay/Barkada until `COMPLIANCE.md` passenger gates pass. **No** full merchant marketplace at launch (`docs/PILOT.md`).
 
 ## ADR-007 — Tool-agnostic AI context
 
@@ -60,7 +60,7 @@ Three modes per `docs/PAYMENTS.md`:
 2. `customer_prefund_rider` — over float / high-value / advance reservation; Xendit or pay-store path.
 3. `customer_paid_seller` — Padeliver; delivery fee only.
 
-**Float is separate from commission wallet.** Tier caps + reserve on rider accept. Locked values in `docs/PHASE1_LOCKED.md` and `PHASE1_BOGO` in `@sugo/shared`.
+**Float is separate from commission wallet.** Tier caps + reserve on rider accept. Locked values in `docs/PHASE1_LOCKED.md` and `PHASE1_BOGO` in `@norte/shared`.
 
 ## ADR-010 — Phase 1 pilot parameters locked
 
@@ -78,7 +78,7 @@ Verticals extend via `packages/shared` domain + `apps/*/modules/*` + namespaced 
 
 **Status:** Accepted
 
-All changes to `@sugo/shared` domain/config require Vitest unit tests in the same PR. Run `pnpm test` locally before merge (`docs/TESTING.md`).
+All changes to `@norte/shared` domain/config require Vitest unit tests in the same PR. Run `pnpm test` locally before merge (`docs/TESTING.md`).
 
 ## ADR-013 — Prefund rollout (hybrid)
 

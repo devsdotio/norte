@@ -4,7 +4,7 @@ import {
   centavosToPhp,
   tierCapForVehicle,
   type VehicleTier,
-} from "@sugo/shared";
+} from "@norte/shared";
 import { router, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Switch, Text, View } from "react-native";

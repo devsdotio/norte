@@ -1,4 +1,4 @@
-# Contributing to Sugo
+# Contributing to Norte
 
 ## Prerequisites
 
@@ -15,7 +15,7 @@ Follow **`AGENTS.md`**. Locked product numbers live in **`docs/PHASE1_LOCKED.md`
 
 1. Feature ID in branch/PR (see `docs/FEATURES.md`).
 2. **`pnpm typecheck`** and **`pnpm test`** pass locally; PRs also run **GitHub Actions** (`ci.yml` — see `docs/TESTING.md`).
-3. Domain/payment/float changes include updates to **`@sugo/shared`** tests and, if needed, `PHASE1_LOCKED.md`.
+3. Domain/payment/float changes include updates to **`@norte/shared`** tests and, if needed, `PHASE1_LOCKED.md`.
 4. Architecture/product rule changes update `docs/DECISIONS.md`.
 5. Supabase migrations follow **`docs/DATABASE.md`**; scale-sensitive features consult **`docs/SCALABILITY.md`**.
 

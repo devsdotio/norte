@@ -1,6 +1,6 @@
 import { getAdminSession } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
-import { KycDocumentKind } from "@sugo/shared";
+import { KycDocumentKind } from "@norte/shared";
 import { NextRequest, NextResponse } from "next/server";
 
 const BUCKET = "kyc-documents";

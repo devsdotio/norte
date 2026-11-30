@@ -4,7 +4,7 @@ Tests guard **domain rules** and **API contracts** so two devs + AI tools do not
 
 ## Principles
 
-1. **No untested domain logic in `@sugo/shared`** — payment, settlement, fare, validation must have unit tests in the same PR.
+1. **No untested domain logic in `@norte/shared`** — payment, settlement, fare, validation must have unit tests in the same PR.
 2. **Server is authoritative** — mobile tests do not replace Edge Function / RPC tests for float reserve and settlement.
 3. **Tests are part of Definition of Done** — see `CONTRIBUTING.md`.
 4. **Prefer fast unit tests** for rules; integration tests for Supabase RLS and webhooks (policies must match **`docs/DATABASE.md`**).
@@ -25,8 +25,8 @@ Tests guard **domain rules** and **API contracts** so two devs + AI tools do not
 
 ```bash
 pnpm test                 # all packages via Turborepo
-pnpm --filter @sugo/shared test
-pnpm --filter @sugo/shared test:watch
+pnpm --filter @norte/shared test
+pnpm --filter @norte/shared test:watch
 ```
 
 ## CI (GitHub Actions)
@@ -59,7 +59,7 @@ pnpm test
 
 ## When adding a module (`docs/MODULES.md`)
 
-- Export types/schemas from `@sugo/shared` or new `packages/<module>` if large.
+- Export types/schemas from `@norte/shared` or new `packages/<module>` if large.
 - Add `*.test.ts` for every exported pure function.
 - Add at least one fixture errand JSON in tests matching `docs/FEATURES.md` IDs.
 

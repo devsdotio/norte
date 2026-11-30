@@ -1,4 +1,4 @@
-import { PHASE1_BOGO } from "@sugo/shared";
+import { PHASE1_BOGO } from "@norte/shared";
 import { useEffect, useRef } from "react";
 
 import { pushRiderLocation } from "./rider-presence";

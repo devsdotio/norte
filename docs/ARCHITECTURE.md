@@ -21,14 +21,14 @@ packages/
 - Zustand + TanStack Query + React Hook Form + Zod
 - MMKV / Expo SQLite — offline queue (F5.4)
 - `expo-location` + `expo-task-manager` — foreground/background GPS
-- Maps: **provider-agnostic** via `@sugo/shared` (implementation TBD)
+- Maps: **provider-agnostic** via `@norte/shared` (implementation TBD)
 
 **Production builds:** EAS Build/Submit/Update — not Expo Go for GPS/maps.
 
 ## Web admin
 
 - Next.js (App Router) + TypeScript + Tailwind + shadcn/ui (when scaffolded)
-- Same Supabase client patterns; uses `@sugo/shared` types
+- Same Supabase client patterns; uses `@norte/shared` types
 
 ## Backend
 

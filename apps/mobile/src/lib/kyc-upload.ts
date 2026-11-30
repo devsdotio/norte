@@ -2,7 +2,7 @@ import {
   KycDocumentKind,
   PHASE1_REQUIRED_KYC_DOCUMENTS,
   type KycDocumentKind as KycDocKind,
-} from "@sugo/shared";
+} from "@norte/shared";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 

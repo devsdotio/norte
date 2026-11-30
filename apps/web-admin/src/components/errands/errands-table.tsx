@@ -1,5 +1,5 @@
 import type { ErrandListRow } from "@/lib/admin/errands";
-import { centavosToPhp } from "@sugo/shared";
+import { centavosToPhp } from "@norte/shared";
 
 const statusBadgeClass: Record<string, string> = {
   awaiting_rider: "bg-slate-100 text-slate-700",

@@ -54,18 +54,18 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 | F1.5 | Selfie liveness | 🚫 | Phase 1 = photo + admin spot-check (`PHASE1_LOCKED.md`) |
 | F1.6 | Tiered approval | ⬜ | Instant Pabili/Padeliver not enforced in UI |
 
-### 1.2 Sugo Pabili
+### 1.2 Norte Pabili
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
 | F2.1 | Create request | 🔧 | `create_errand` RPC + customer home form (description, category, budget, drop-off, store hint); photo attachment and rider pick still missing |
 | F2.2 | Pick rider | 🔧 | Customer home lists nearby riders (distance, tier, float) from `match_riders_nearby` and assigns via `customer_select_rider`; rider names/avatars not exposed yet |
 | F2.3 | Accept / decline / timeout | ✅ | Rider **Incoming jobs** screen: accept (reserves float) / decline + 5-min countdown; stale picks are swept every minute by `expire_stale_rider_confirms()` via pg_cron (`20251129150000`), manual RPC still available |
-| F2.4 | Settlement mode UI | ⬜ | `resolveSettlementMode` in `@sugo/shared` only |
+| F2.4 | Settlement mode UI | ⬜ | `resolveSettlementMode` in `@norte/shared` only |
 | F2.5 | Receipt capture | ✅ | Rider **Active jobs**: receipt photo + actual goods total → `rider_submit_receipt` (bucket `errand-receipts`, `20251129130000`) moves purchasing → in_transit; customer home shows the total, door amount, and a signed-URL photo link (F6.5 mismatch flow still open) |
 | F2.6 | Door COD settlement | ✅ | Rider **Active jobs**: cash collected + optional tip → `rider_settle_errand` records `errand_settlements` (receipt goods + delivery fee + tip, 12% commission on delivery) and delivers; `rider_advance_errand` no longer accepts `delivered` |
 
-### 1.3 Sugo Padeliver
+### 1.3 Norte Padeliver
 
 | ID | Feature | Status |
 |----|---------|--------|
@@ -103,7 +103,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 ## What is solid today
 
 - [x] Docs + `PHASE1_BOGO` + ADRs
-- [x] `@sugo/shared` domain tests (`pnpm test` — 23 tests)
+- [x] `@norte/shared` domain tests (`pnpm test` — 23 tests)
 - [x] Postgres: zones, profiles, errands lifecycle RPCs, float math, KYC table + bucket migration
 - [x] Mobile: flavors, OTP, rider onboarding + KYC upload
 - [x] Web-admin: KYC queue + document preview proxy

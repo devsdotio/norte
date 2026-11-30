@@ -1,5 +1,5 @@
 {
-  "name": "@sugo/web-admin",
+  "name": "@norte/web-admin",
   "version": "0.0.0",
   "private": true,
   "scripts": {
@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@sugo/shared": "workspace:*",
+    "@norte/shared": "workspace:*",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.10",
     "clsx": "^2.1.1",
@@ -21,7 +21,7 @@
     "tailwind-merge": "^2.6.0"
   },
   "devDependencies": {
-    "@sugo/typescript-config": "workspace:*",
+    "@norte/typescript-config": "workspace:*",
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.1",
     "@types/react-dom": "^19.0.1",

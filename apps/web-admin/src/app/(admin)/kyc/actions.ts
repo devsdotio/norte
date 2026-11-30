@@ -3,7 +3,7 @@
 import { assertAdmin } from "@/lib/admin/session";
 import { revalidatePath } from "next/cache";
 import { setRiderKycStatus } from "@/lib/admin/kyc";
-import { KycStatus } from "@sugo/shared";
+import { KycStatus } from "@norte/shared";
 
 export async function approveRiderKyc(profileId: string) {
   await assertAdmin();

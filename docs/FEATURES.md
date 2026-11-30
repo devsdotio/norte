@@ -19,7 +19,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F1.5 | Selfie liveness & pre-shift check | Rider | 1 | [ ] |
 | F1.6 | Tiered approval (Pabili/Padeliver instant; rides when permitted) | Rider / Admin | 1–2 | [ ] |
 
-## 1.2 Sugo Pabili (pasabuy)
+## 1.2 Norte Pabili (pasabuy)
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
@@ -31,7 +31,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F2.6 | Door settlement (goods actual + delivery fee; COD) | Customer / Rider | 1 | [x] |
 | F2.7 | Optional store directory (no full menu) | Customer | 2 | [ ] |
 
-## 1.3 Sugo Padeliver (pickup only)
+## 1.3 Norte Padeliver (pickup only)
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|

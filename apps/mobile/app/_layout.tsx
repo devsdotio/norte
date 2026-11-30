@@ -2,7 +2,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 
 import { AuthProvider } from "@/lib/auth-context";
-import { brandColors } from "@sugo/shared";
+import { brandColors } from "@norte/shared";
 
 export default function RootLayout() {
   return (

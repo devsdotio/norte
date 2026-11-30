@@ -5,7 +5,7 @@ import {
   centavosToPhp,
   phpToCentavos,
   resolveSettlementMode,
-} from "@sugo/shared";
+} from "@norte/shared";
 import { useCallback, useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 

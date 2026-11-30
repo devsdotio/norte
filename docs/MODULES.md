@@ -1,6 +1,6 @@
 # Modular architecture
 
-Sugo must add **Sakay**, new settlement rules, zones, and partner APIs without rewriting Pabili. Use **layers**, not a single “god” app folder.
+Norte must add **Sakay**, new settlement rules, zones, and partner APIs without rewriting Pabili. Use **layers**, not a single “god” app folder.
 
 ## Layer model
 
@@ -10,7 +10,7 @@ Sugo must add **Sakay**, new settlement rules, zones, and partner APIs without r
 ├─────────────────────────────────────────────────┤
 │  packages/shared — domain, config, Zod, pure fn  │
 ├─────────────────────────────────────────────────┤
-│  packages/<optional> — e.g. @sugo/maps-google   │
+│  packages/<optional> — e.g. @norte/maps-google   │
 ├─────────────────────────────────────────────────┤
 │  Supabase — data, RLS, Edge Functions (use cases)│
 └─────────────────────────────────────────────────┘

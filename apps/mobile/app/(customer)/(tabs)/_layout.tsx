@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { brandColors } from "@sugo/shared";
+import { brandColors } from "@norte/shared";
 
 export default function CustomerTabsLayout() {
   return (

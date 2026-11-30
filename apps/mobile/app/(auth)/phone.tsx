@@ -34,7 +34,7 @@ export default function PhoneScreen() {
 
   return (
     <Screen>
-      <Title>{flavor === "rider" ? "Sugo Rider" : "Sugo"}</Title>
+      <Title>{flavor === "rider" ? "Norte Rider" : "Norte"}</Title>
       <Subtitle>
         {flavor === "rider"
           ? "Sign in with your mobile number to register for Bogo deliveries."

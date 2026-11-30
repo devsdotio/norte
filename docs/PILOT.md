@@ -6,9 +6,9 @@
 
 | Flow | Must work |
 |------|-----------|
-| **Sugo Pabili** | Request → pick rider → rider confirm → buy → receipt → deliver → COD settlement |
+| **Norte Pabili** | Request → pick rider → rider confirm → buy → receipt → deliver → COD settlement |
 | **Settlement** | Auto `rider_fronts_cod` under float; UI path to `customer_prefund_rider` when over cap |
-| **Sugo Padeliver** | Pickup/drop-off; `customer_paid_seller`; delivery fee only |
+| **Norte Padeliver** | Pickup/drop-off; `customer_paid_seller`; delivery fee only |
 | **Rider** | KYC, tier, declare cash on hand, toggles online, accept/decline |
 | **Trust** | Chat, ratings, basic admin KYC queue |
 | **Geo** | Bogo `service_zone` only |

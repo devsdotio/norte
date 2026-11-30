@@ -1,4 +1,4 @@
-import { KycStatus, type VehicleTier } from "@sugo/shared";
+import { KycStatus, type VehicleTier } from "@norte/shared";
 
 import { supabase } from "./supabase";
 
