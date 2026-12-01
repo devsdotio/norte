@@ -22,9 +22,22 @@ web-build
 .DS_Store
 Thumbs.db
 
+*.tsbuildinfo
+
 # IDE
 .idea
 *.swp
+
+# AI tooling — personal overrides stay local; shared config in .claude/ is committed
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Obsidian (vault = docs/) — per-user UI state
+.obsidian/workspace*.json
+.obsidian/cache
+docs/.obsidian/workspace*.json
+docs/.obsidian/cache
+.trash/
 
 # EAS
 google-services.json

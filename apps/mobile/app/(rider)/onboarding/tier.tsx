@@ -72,10 +72,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#1E293B",
   },
   cardActive: {
-    borderColor: brandColors.tropicalTeal,
-    backgroundColor: "#164E63",
+    borderColor: brandColors.voltLime,
   },
   cardTitle: { color: brandColors.white, fontSize: 16, fontWeight: "600" },
   cardHint: { color: "#94A3B8", marginTop: 4 },
-  cap: { color: brandColors.freshMint, marginTop: 8, fontSize: 14 },
+  cap: { color: brandColors.lavenderMist, marginTop: 8, fontSize: 14 },
 });

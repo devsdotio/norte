@@ -29,7 +29,7 @@ const reviewLabel: Record<KycDocumentReviewStatus, string> = {
 
 const reviewColor: Record<KycDocumentReviewStatus, string> = {
   [KycDocumentReviewStatus.Pending]: "#94A3B8",
-  [KycDocumentReviewStatus.Approved]: brandColors.freshMint,
+  [KycDocumentReviewStatus.Approved]: brandColors.lavenderMist,
   [KycDocumentReviewStatus.Rejected]: "#FCA5A5",
 };
 
@@ -86,7 +86,7 @@ export default function RiderReviewScreen() {
     return (
       <Screen>
         <Title>Review</Title>
-        <ActivityIndicator color={brandColors.tropicalTeal} />
+        <ActivityIndicator color={brandColors.voltLime} />
       </Screen>
     );
   }

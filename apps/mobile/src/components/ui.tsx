@@ -67,7 +67,7 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={isPrimary ? brandColors.white : brandColors.royalCobalt} />
+        <ActivityIndicator color={isPrimary ? brandColors.midnightInk : brandColors.voltLime} />
       ) : (
         <Text style={[styles.buttonLabel, !isPrimary && styles.buttonLabelGhost]}>{label}</Text>
       )}
@@ -82,7 +82,7 @@ export function ErrorText({ children }: { children: string }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: brandColors.deepMidnightNavy,
+    backgroundColor: brandColors.midnightInk,
     paddingHorizontal: 24,
     paddingTop: 56,
     paddingBottom: 32,
@@ -117,7 +117,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   buttonPrimary: {
-    backgroundColor: brandColors.royalCobalt,
+    // Blueprint §8.3: primary buttons are Volt Lime with Midnight Ink text.
+    backgroundColor: brandColors.voltLime,
   },
   buttonGhost: {
     backgroundColor: "transparent",
@@ -131,7 +132,7 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   buttonLabel: {
-    color: brandColors.white,
+    color: brandColors.midnightInk,
     fontSize: 17,
     fontWeight: "600",
   },

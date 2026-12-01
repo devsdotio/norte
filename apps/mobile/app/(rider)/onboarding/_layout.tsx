@@ -5,9 +5,9 @@ export default function RiderOnboardingLayout() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: brandColors.deepMidnightNavy },
+        headerStyle: { backgroundColor: brandColors.midnightInk },
         headerTintColor: brandColors.white,
-        contentStyle: { backgroundColor: brandColors.deepMidnightNavy },
+        contentStyle: { backgroundColor: brandColors.midnightInk },
       }}
     >
       <Stack.Screen name="tier" options={{ title: "Vehicle tier" }} />

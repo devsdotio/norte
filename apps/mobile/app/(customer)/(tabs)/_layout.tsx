@@ -5,10 +5,10 @@ export default function CustomerTabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: brandColors.deepMidnightNavy },
+        headerStyle: { backgroundColor: brandColors.midnightInk },
         headerTintColor: brandColors.white,
-        tabBarStyle: { backgroundColor: "#0F172A", borderTopColor: "#1E293B" },
-        tabBarActiveTintColor: brandColors.tropicalTeal,
+        tabBarStyle: { backgroundColor: brandColors.midnightInk, borderTopColor: "#1E293B" },
+        tabBarActiveTintColor: brandColors.voltLime,
         tabBarInactiveTintColor: "#64748B",
       }}
     >

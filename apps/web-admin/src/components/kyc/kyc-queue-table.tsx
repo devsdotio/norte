@@ -95,7 +95,7 @@ function UnitSummary({ vehicle }: { vehicle?: RiderVehicleDetailsRow }) {
 
   return (
     <div className="text-xs text-slate-600">
-      <p className="font-semibold text-brand-navy">{vehicle.plateNumber ?? "No plate"}</p>
+      <p className="font-semibold text-brand-ink">{vehicle.plateNumber ?? "No plate"}</p>
       {description ? <p>{description}</p> : null}
       <p className="mt-1">
         OR {vehicle.orNumber ?? "—"} · CR {vehicle.crNumber ?? "—"}
@@ -134,7 +134,7 @@ function DocumentReviewItem({
   return (
     <li className="rounded-lg border border-slate-200 p-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs font-semibold text-brand-navy">{doc.label}</span>
+        <span className="text-xs font-semibold text-brand-ink">{doc.label}</span>
         <span
           className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${docBadgeClass[doc.reviewStatus]}`}
         >
@@ -146,7 +146,7 @@ function DocumentReviewItem({
         href={doc.viewUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-cobalt hover:underline"
+        className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-blue hover:underline"
       >
         <ExternalLink className="h-3 w-3" />
         Open full size
@@ -181,7 +181,7 @@ function DocumentReviewItem({
               type="button"
               disabled={pending || note.trim().length < 10}
               onClick={() => onReview(KycDocumentReviewStatus.Rejected, note)}
-              className="rounded-lg bg-service-pabili px-2 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+              className="rounded-lg bg-danger px-2 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
             >
               Save rejection
             </button>
@@ -288,7 +288,7 @@ function KycQueueRowActions({
   });
 
   return (
-    <tr className="align-top text-brand-navy">
+    <tr className="align-top text-brand-ink">
       <td className="px-4 py-3">
         <p className="font-semibold">{row.displayName}</p>
         <p className="text-xs text-slate-500">{row.phone ?? "No phone on profile"}</p>
@@ -304,7 +304,7 @@ function KycQueueRowActions({
             </ul>
           </div>
         ) : null}
-        {error && <p className="mt-1 max-w-[220px] text-xs text-service-pabili">{error}</p>}
+        {error && <p className="mt-1 max-w-[220px] text-xs text-danger">{error}</p>}
       </td>
       <td className="px-4 py-3 text-slate-600">
         {tierLabel[row.vehicleTier] ?? `Tier ${row.vehicleTier}`}
@@ -378,7 +378,7 @@ function KycQueueRowActions({
             type="button"
             disabled={pending}
             onClick={() => run("approve")}
-            className="inline-flex items-center gap-1 rounded-xl bg-brand-teal px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-xl bg-brand-lime px-3 py-1.5 text-xs font-semibold text-brand-ink hover:opacity-90 disabled:opacity-50"
           >
             {pending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -1,19 +1,20 @@
+import { brandColors, feedbackColors } from "@norte/shared";
 import { Card, CardTitle } from "@/components/ui/card";
 
 const BUCKETS = [
   {
     label: "Delivered",
-    color: "#14B8A6",
+    color: feedbackColors.success,
     statuses: ["delivered"],
   },
   {
     label: "In progress",
-    color: "#1D4ED8",
+    color: brandColors.electricBlue,
     statuses: ["confirmed", "purchasing", "picking_up", "in_transit"],
   },
   {
     label: "Awaiting",
-    color: "#F59E0B",
+    color: feedbackColors.warning,
     statuses: ["awaiting_rider", "awaiting_confirm"],
   },
   {
@@ -23,7 +24,7 @@ const BUCKETS = [
   },
   {
     label: "Disputed",
-    color: "#EF4444",
+    color: feedbackColors.danger,
     statuses: ["disputed"],
   },
 ] as const;
@@ -53,7 +54,7 @@ export function StatusDistribution({
       <CardTitle className="mb-4">Errand status mix</CardTitle>
       <div className="relative mx-auto h-32 w-32">
         <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
-          <circle cx="18" cy="18" r="15.9" fill="none" stroke="#E8ECF4" strokeWidth="3" />
+          <circle cx="18" cy="18" r="15.9" fill="none" stroke={brandColors.lavenderMist} strokeWidth="3" />
           {arcs.map((arc) => (
             <circle
               key={arc.label}
@@ -69,7 +70,7 @@ export function StatusDistribution({
             />
           ))}
         </svg>
-        <span className="absolute inset-0 flex items-center justify-center text-lg font-bold text-brand-navy">
+        <span className="absolute inset-0 flex items-center justify-center text-lg font-bold text-brand-ink">
           {total}
         </span>
         <span className="absolute inset-x-0 bottom-2 text-center text-[9px] text-slate-500">
@@ -86,7 +87,7 @@ export function StatusDistribution({
                 <span className="h-2 w-2 rounded-full" style={{ background: slice.color }} />
                 {slice.label}
               </span>
-              <span className="font-semibold text-brand-navy">
+              <span className="font-semibold text-brand-ink">
                 {slice.count} · {slice.pct}%
               </span>
             </li>

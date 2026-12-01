@@ -26,7 +26,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
           type="email"
           autoComplete="email"
           required
-          className="w-full rounded-2xl border border-surface-muted bg-white px-3 py-2.5 text-sm shadow-soft outline-none focus:border-brand-cobalt"
+          className="w-full rounded-2xl border border-surface-muted bg-white px-3 py-2.5 text-sm shadow-soft outline-none focus:border-brand-blue"
         />
       </div>
       <div>
@@ -39,7 +39,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
           type="password"
           autoComplete="current-password"
           required
-          className="w-full rounded-2xl border border-surface-muted bg-white px-3 py-2.5 text-sm shadow-soft outline-none focus:border-brand-cobalt"
+          className="w-full rounded-2xl border border-surface-muted bg-white px-3 py-2.5 text-sm shadow-soft outline-none focus:border-brand-blue"
         />
       </div>
       {state.error ? (
@@ -50,7 +50,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-2xl bg-brand-cobalt py-2.5 text-sm font-semibold text-white shadow-soft disabled:opacity-60"
+        className="w-full rounded-2xl bg-brand-blue py-2.5 text-sm font-semibold text-white shadow-soft disabled:opacity-60"
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>
