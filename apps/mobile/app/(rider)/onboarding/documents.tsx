@@ -79,7 +79,6 @@ export default function RiderDocumentsScreen() {
     }
 
     const result = await uploadKycDocument({
-      riderId: user.id,
       kind,
       fileUri: picked.uri,
       mimeType: picked.mimeType,

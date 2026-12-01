@@ -35,17 +35,27 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 `pnpm install --frozen-lockfile` → `pnpm typecheck` (mobile, shared, web-admin) → `pnpm test`
 (**44 tests / 5 files** in `@norte/shared`) all pass on this branch.
 
-Not verified: nothing here is exercised against a hosted Supabase project — RLS, RPCs and Storage
-behaviour are covered by migrations only, not by automated tests (`docs/TESTING.md`). The KYC v2
-migration (`20251201090000`) has **not** been applied to any database or exercised through the app.
+A local stack (`npx supabase start -x logflare,vector`, Docker Desktop) applied all **19**
+migrations cleanly, including `20251201090000` and `20251201120000`. A rider was then driven
+through the full KYC v2 flow over HTTP: six captures through `kyc-upload`, unit details,
+consent, `rider_submit_kyc()`, a rejected selfie + resubmit, and admin approval. Exercised
+along the way: the consent and completeness gates, the vehicle-change → `draft` trigger, the
+re-upload → `draft` + review reset, client storage/table writes rejected (400/403), and the
+stored selfie carrying no EXIF/GPS. The upload function had to move from ImageScript (native
+Node binaries, crashed the edge worker) to Jimp.
+
+Not verified: a hosted Supabase project, the web-admin UI itself (admin review/approval used
+the same service-role updates the app performs), and any device or EAS build.
 
 ---
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **18 files**, head `20251201090000_rider_kyc_v2.sql`
-- [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`), `errand-receipts` (`20251129130000_*`)
+- [x] `supabase/migrations/*.sql` in repo — **19 files**, head `20251201120000_kyc_upload_hardening.sql`
+- [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
+- [ ] `kyc-upload` Edge Function deployed (`npx supabase functions deploy kyc-upload`) — uploads fail without it
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
+- [x] Local stack applies all 19 migrations + seed via `supabase start` (2026-12-01)
 - [ ] All migrations applied to the **hosted** project (`npx supabase migration list`)
 - [ ] `expire-stale-rider-confirms` pg_cron job present (created where pg_cron is available; check `select * from cron.job`)
 - [ ] `apps/mobile/.env` and `apps/web-admin/.env` set (`README.md` → Environment)
@@ -63,7 +73,7 @@ migration (`20251201090000`) has **not** been applied to any database or exercis
 | F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization; needs Phone provider + real SMS vendor |
 | F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding (name, tier) + `ensure_user_profile`; customer profile editing absent |
 | F1.3 | Vehicle tier | ✅ | Rider onboarding tier step; tier drives float caps and matching |
-| F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft`; queue flags license/plate/OR/CR/photo reuse across accounts, including rejected riders (advisory, ADR-017) |
+| F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft`; queue flags license/plate/OR/CR/photo reuse across accounts, including rejected riders (advisory, ADR-017). Uploads go through the `kyc-upload` Edge Function: bytes are sniffed and re-encoded to JPEG (EXIF/GPS stripped), and the bucket rejects client writes (ADR-018) |
 | F1.5 | Selfie liveness | 🔧 | Every KYC image is captured in-app (front lens for the selfie, rear for documents; no gallery uploads) and ops compares the selfie to the license; no automated liveness/spoof detection and no pre-shift recheck |
 | F1.6 | Tiered approval | ⬜ | Every approved rider can take both services; no per-tier Pabili/Padeliver gate in UI or matching |
 
@@ -138,7 +148,8 @@ migration (`20251201090000`) has **not** been applied to any database or exercis
 
 **Engineering**
 
-- No `supabase/functions/` — no Xendit webhook, no Edge Functions at all
+- `supabase/functions/` holds only `kyc-upload` — no Xendit webhook, no match/reserve functions
+- `kyc-upload` has only run against the local stack — it is not deployed to any hosted project, so hosted KYC uploads fail until it is
 - No Supabase RPC/RLS integration tests; `docs/TESTING.md` targets unmet
 - KYC retention has no deactivation flag or purge job — the 12-month policy is documented, not enforced
 - Camera-only capture blocks gallery reuse but is **not** liveness: a photo of a photo can still pass a manual check; face-match stays Phase 2

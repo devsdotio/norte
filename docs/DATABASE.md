@@ -81,7 +81,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 |-------|---------|
 | `errand_status_events` | Append-only: `errand_id`, `from_status`, `to_status`, `actor_id`, `at` |
 | `errand_receipts` | One Pabili receipt per errand: photo `storage_path`, `mime_type`, `goods_total_centavos`, submitting rider |
-| `rider_kyc_documents` | One row per `kind` (`government_id`, `drivers_license_front`, `drivers_license_back`, `vehicle_or`, `vehicle_cr`, `selfie`): `storage_path`, `mime_type`, `sha256` (content fingerprint for cross-account reuse), `review_status`, `review_note`, `reviewed_by`/`reviewed_at`; bucket `kyc-documents` |
+| `rider_kyc_documents` | One row per `kind` (`government_id`, `drivers_license_front`, `drivers_license_back`, `vehicle_or`, `vehicle_cr`, `selfie`): `storage_path`, `mime_type`, `sha256` (content fingerprint for cross-account reuse), `review_status`, `review_note`, `reviewed_by`/`reviewed_at`; bucket `kyc-documents` is written only by the `kyc-upload` Edge Function (JPEG re-encode, no client writes) |
 | `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency |
 | `payment_intents` | Xendit / manual prefund IDs, status, link to errand |
 | `errand_settlements` | Door cash record: receipt goods, delivery fee, tip, 12% commission, cash collected, change |
@@ -177,7 +177,7 @@ PR checklist for DB changes:
 | `errand_status_events` | Keep all | Admin/history slow | Partition by month; move &gt;12mo to archive |
 | `errand_messages` | Keep all | Storage size | Archive with errand |
 | Location samples (if added) | — | Always high volume | Daily partitions + TTL job |
-| KYC / receipts in Storage | Lifecycle rules | Bucket growth | Compress client-side; admin retention policy per `COMPLIANCE.md` |
+| KYC / receipts in Storage | Lifecycle rules | Bucket growth | KYC re-encoded server-side (EXIF/GPS stripped); admin retention policy per `COMPLIANCE.md` |
 
 **Analytics:** Pilot uses SQL in admin. At district scale, replicate to read replica or export to warehouse — **do not** run heavy BI on primary without limits (`docs/SCALABILITY.md`).
 

@@ -23,7 +23,8 @@ Pasabuy + delivery for **Bogo (Phase 1)**. See `docs/PRODUCT.md`, `docs/PAYMENTS
 | `apps/mobile` | Expo RN — customer + rider flavors (ADR-002) |
 | `apps/web-admin` | Next.js admin (port 3001, service role server-only) |
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
-| `supabase/migrations` | Migrations — head `20251201090000_rider_kyc_v2.sql` |
+| `supabase/migrations` | Migrations — head `20251201120000_kyc_upload_hardening.sql` |
+| `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images |
 
 ## Non-negotiables
 

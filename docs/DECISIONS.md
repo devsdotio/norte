@@ -115,3 +115,9 @@ Each document carries its own `review_status`; rejecting one requires a reason t
 The KYC queue also flags reuse across accounts: a license number, plate, OR/CR value or identical photo (SHA-256) already present on another rider — including rejected ones, since a rejected rider can re-register with a new phone. The flag is **advisory**, never a hard constraint, because a unit can legitimately change hands; ops decides before approving.
 
 Unit data lives in `rider_vehicle_details` (plate, OR/CR numbers, make/model/color, license number + expiry; franchise/engine/chassis optional). Tier 1 bicycles are exempt from license/plate/registration requirements. KYC images are retained 12 months after deactivation per `docs/COMPLIANCE.md` — the deactivation flag and purge job are not built yet.
+
+## ADR-018 — KYC uploads are validated and re-encoded server-side
+
+**Status:** Accepted
+
+A rider app uploads identity evidence, but a client-declared MIME type and a client-written row are not proof of anything: a client could store a non-image, keep GPS coordinates in EXIF, or point its row at another rider's object. The `kyc-documents` bucket therefore accepts **no client writes**. The rider app posts the capture to the `kyc-upload` Edge Function, which authenticates the JWT (the rider id and storage path are derived from it, never from the request), rejects anything whose bytes are not JPEG/PNG, decodes and re-encodes the pixels to a bounded JPEG (`≤1600 px` long edge, quality 82) — which drops EXIF, GPS and every other capture metadata field — and computes the SHA-256 on the **stored** bytes. It then writes the object and the `rider_kyc_documents` row with the service role, resetting the document's review and returning the rider to `draft`. `authenticated` has no `INSERT`/`UPDATE` on that table any more, so a row always describes a file the server produced.

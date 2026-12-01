@@ -35,11 +35,25 @@ npx supabase db diff    # optional — capture dashboard drift back to SQL
 
 - ✅ PostGIS rider discovery (`ST_DWithin`, tier, toggles, float) — `match_riders_nearby`, F5.2
 - ✅ Transactional pick/accept/confirm errand + float reserve/release (`customer_select_rider`, `rider_accept_errand`, `release_errand_float`)
-- ✅ Storage: `kyc-documents` (10 MB) and `errand-receipts` — private buckets, paths in DB
+- ✅ Storage: `kyc-documents` (2 MB, JPEG only, written by `kyc-upload`) and `errand-receipts` — private buckets, paths in DB
 - ⬜ `proof-of-delivery` bucket (F3.4)
-- ⬜ Edge Functions (`match-riders`, `reserve-float`, `xendit-webhook`) — none yet; the RPCs do this work today
+- ✅ Edge Function `kyc-upload` — magic-byte check, JPEG re-encode (EXIF/GPS stripped), server-written SHA-256 and review reset
+- ⬜ Edge Functions (`match-riders`, `reserve-float`, `xendit-webhook`) — the RPCs do this work today
 
 Use **Supavisor pooler** for Edge Functions and web-admin server routes (`docs/DATABASE.md`).
+
+## Edge Functions
+
+`kyc-upload` is the only function. It expects JWT verification on and reads the
+platform-injected `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`.
+
+```bash
+npx supabase functions deploy kyc-upload   # linked project
+npx supabase functions serve kyc-upload    # local, after `supabase start`
+```
+
+Since `20251201120000_kyc_upload_hardening.sql` the bucket and table reject client
+writes, so rider KYC uploads fail until this function is deployed.
 
 ## Environments
 
@@ -52,7 +66,7 @@ use email links (recovery/invite) locally; password login needs no redirect.
 ## Verify hosted project
 
 1. **Migrations** — every file in `supabase/migrations/`, in filename order, in **Database → Migrations**. The `rider_confirm_expiry` migration also schedules a `pg_cron` job (`expire-stale-rider-confirms`, every minute) where pg_cron is available.
-2. **Storage** — private bucket `kyc-documents` (10 MB limit).
+2. **Storage** — private bucket `kyc-documents` (2 MB, JPEG only; written by `kyc-upload`).
 
 ```bash
 npx supabase migration list   # when linked

@@ -3,13 +3,11 @@ import {
   type KycDocumentKind as KycDocKind,
   type KycDocumentReviewStatus,
 } from "@norte/shared";
-import * as Crypto from "expo-crypto";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 
-import { supabase } from "./supabase";
+import { supabase, supabaseAnonKey, supabaseConfigured, supabaseUrl } from "./supabase";
 
-const BUCKET = "kyc-documents";
 /** Reject uploads smaller than this — empty/failed RN `fetch(file://)` bodies are often tiny. */
 const MIN_BYTES = 512;
 
@@ -21,7 +19,7 @@ export type RiderKycDocumentRow = {
   uploadedAt: string;
 };
 
-/** RN `fetch(uri).blob()` often yields `text/plain`; bucket only allows image/pdf types. */
+/** RN `fetch(uri).blob()` often yields `text/plain`; send a best-effort hint to the upload function. */
 export function resolveKycMime(uri: string, reported?: string | null): string {
   const normalized = reported?.toLowerCase().trim() ?? "";
   if (
@@ -41,18 +39,6 @@ export function resolveKycMime(uri: string, reported?: string | null): string {
   return "image/jpeg";
 }
 
-function extensionForMime(mime: string): string {
-  if (mime === "image/png") return "png";
-  if (mime === "image/webp") return "webp";
-  if (mime === "application/pdf") return "pdf";
-  return "jpg";
-}
-
-export function storagePathFor(riderId: string, kind: KycDocKind, mime: string): string {
-  const ext = extensionForMime(mime);
-  return `${riderId}/${kind}.${ext}`;
-}
-
 function base64ToArrayBuffer(base64: string): ArrayBuffer {
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
@@ -60,14 +46,6 @@ function base64ToArrayBuffer(base64: string): ArrayBuffer {
     bytes[i] = binary.charCodeAt(i);
   }
   return bytes.buffer;
-}
-
-/** Content fingerprint so ops can spot the same photo on another rider account. */
-export async function sha256Hex(buffer: ArrayBuffer): Promise<string> {
-  const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, buffer);
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
 }
 
 export async function readFileAsArrayBuffer(fileUri: string): Promise<ArrayBuffer> {
@@ -125,48 +103,48 @@ export async function captureKycPhoto(
   };
 }
 
+/**
+ * Uploads go through the `kyc-upload` Edge Function: it validates the real
+ * bytes, re-encodes to a metadata-free JPEG and writes the row with a
+ * server-computed hash. The bucket rejects direct client writes.
+ */
 export async function uploadKycDocument(input: {
-  riderId: string;
   kind: KycDocKind;
   fileUri: string;
   mimeType: string;
 }): Promise<{ error?: string }> {
-  const mimeType = resolveKycMime(input.fileUri, input.mimeType);
-  const path = storagePathFor(input.riderId, input.kind, mimeType);
+  if (!supabaseConfigured) {
+    return { error: "Upload is unavailable: Supabase is not configured." };
+  }
 
-  let arrayBuffer: ArrayBuffer;
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) {
+    return { error: "Session expired — sign in again." };
+  }
+
+  const form = new FormData();
+  form.append("kind", input.kind);
+  form.append("file", {
+    uri: input.fileUri,
+    name: `${input.kind}.jpg`,
+    type: resolveKycMime(input.fileUri, input.mimeType),
+  } as unknown as Blob);
+
+  let response: Response;
   try {
-    arrayBuffer = await readFileAsArrayBuffer(input.fileUri);
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : "Could not read image." };
+    response = await fetch(`${supabaseUrl}/functions/v1/kyc-upload`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, apikey: supabaseAnonKey },
+      body: form,
+    });
+  } catch {
+    return { error: "Upload failed — check your connection and try again." };
   }
 
-  // A hashing failure must not block onboarding: the typed unit fields still
-  // catch reuse even when the photo fingerprint is missing.
-  const sha256 = await sha256Hex(arrayBuffer).catch(() => null);
-
-  const { error: storageError } = await supabase.storage.from(BUCKET).upload(path, arrayBuffer, {
-    upsert: true,
-    contentType: mimeType,
-  });
-
-  if (storageError) {
-    return { error: storageError.message };
-  }
-
-  const { error: rowError } = await supabase.from("rider_kyc_documents").upsert(
-    {
-      rider_id: input.riderId,
-      kind: input.kind,
-      storage_path: path,
-      mime_type: mimeType,
-      sha256,
-    },
-    { onConflict: "rider_id,kind" },
-  );
-
-  if (rowError) {
-    return { error: rowError.message };
+  const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+  if (!response.ok) {
+    return { error: payload?.error ?? `Upload failed (${response.status}).` };
   }
 
   return {};

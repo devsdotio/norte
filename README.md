@@ -63,6 +63,12 @@ npx supabase start
 npx supabase db reset       # migrations + seed.sql
 ```
 
+Deploy the KYC upload function — rider verification uploads fail without it:
+
+```bash
+npx supabase functions deploy kyc-upload
+```
+
 Then confirm the migration list, the `kyc-documents` and `errand-receipts` buckets, the
 `expire-stale-rider-confirms` pg_cron job, and promote the first admin — see
 [`supabase/README.md`](./supabase/README.md).
