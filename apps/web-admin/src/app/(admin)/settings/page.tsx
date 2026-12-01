@@ -8,8 +8,8 @@ export default function SettingsPage() {
       <Card>
         <CardTitle>Environment</CardTitle>
         <p className="mt-2 text-sm text-slate-600">
-          Copy <code>.env.local.example</code> → <code>.env.local</code> with Supabase keys (service
-          role server-only).
+          Copy keys from the root <code>.env.example</code> into <code>apps/web-admin/.env</code>
+          (the service role key stays server-only).
         </p>
       </Card>
     </>

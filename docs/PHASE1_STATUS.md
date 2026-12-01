@@ -1,6 +1,6 @@
 # Phase 1 (Bogo) — implementation status
 
-**Last updated:** 2026-11-29 · **Branch snapshot:** `staging`
+**Last updated:** 2026-12-01 · **Branch snapshot:** `feat/rendyll-phase2`
 
 Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.md`. Sprint order: `docs/ROADMAP.md`.
 
@@ -9,7 +9,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 | Symbol | Meaning |
 |--------|---------|
 | ✅ | Shipped — usable in app/admin on a configured Supabase project |
-| 🔧 | Backend only — migration/RPC/tests in repo; no product UI yet |
+| 🔧 | Backend or partial UI — migration/RPC/hooks in repo; not usable end-to-end |
 | ⬜ | Not started |
 | 🚫 | Intentionally deferred per `PHASE1_LOCKED.md` / Phase 2 |
 
@@ -21,23 +21,35 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 
 | Sprint | Theme | Repo readiness |
 |--------|--------|----------------|
-| **1** | Foundation & trust | **~70%** — migrations + KYC path; gaps below |
-| **2** | Pabili core loop | **~15%** — RPCs exist; mobile customer flow missing |
+| **1** | Foundation & trust | **~85%** — migrations, KYC, admin auth, float schema + UI; SMS vendor and tiered approval open |
+| **2** | Pabili core loop | **~75%** — happy path works in mobile; settlement-mode UI, chat, map, mismatch flow open |
 | **3** | Padeliver & prefund | **0%** product |
 | **4** | Safety & launch | **0%** product |
 
-**Current milestone:** Close Sprint 1 ops gaps → start Sprint 2 (rider presence + Pabili UI).
+**Current milestone:** finish Sprint 2 (F2.4 settlement-mode UI, F6.5 receipt mismatch) **or** open Sprint 3 (Padeliver end-to-end).
 
 ---
 
-## Infrastructure checklist (do first)
+## Verified locally (2026-12-01)
 
-- [x] All `supabase/migrations/*.sql` applied to **hosted** project (8 migrations; verify with `supabase/README.md`)
-- [x] Storage bucket `kyc-documents` exists and RLS matches migration `20251128100000_*`
-- [ ] Mobile `EXPO_PUBLIC_SUPABASE_*` and web-admin `NEXT_PUBLIC_*` + `SUPABASE_SERVICE_ROLE_KEY` set
+`pnpm install --frozen-lockfile` → `pnpm typecheck` (mobile, shared, web-admin) → `pnpm test`
+(**31 tests / 5 files** in `@norte/shared`) all pass on this branch.
+
+Not verified: nothing here is exercised against a hosted Supabase project — RLS, RPCs and Storage
+behaviour are covered by migrations only, not by automated tests (`docs/TESTING.md`).
+
+---
+
+## Infrastructure checklist
+
+- [x] `supabase/migrations/*.sql` in repo — **17 files**, head `20251129150000_rider_confirm_expiry.sql`
+- [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`), `errand-receipts` (`20251129130000_*`)
+- [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
+- [ ] All migrations applied to the **hosted** project (`npx supabase migration list`)
+- [ ] `expire-stale-rider-confirms` pg_cron job present (created where pg_cron is available; check `select * from cron.job`)
+- [ ] `apps/mobile/.env` and `apps/web-admin/.env` set (`README.md` → Environment)
 - [ ] SMS OTP provider chosen and tested (`docs/OPEN_QUESTIONS.md` #1)
-- [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; promote first admin via SQL in `supabase/README.md`
-- [ ] Optional: `supabase/seed.sql` dev fixtures (test customer + rider)
+- [ ] `supabase/seed.sql` dev fixtures (test customer + approved rider) — file exists but is empty
 
 ---
 
@@ -47,73 +59,71 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F1.1 | Phone OTP | 🔧 | Mobile sign-in wired; production SMS + env required |
-| F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding; customer profile minimal |
-| F1.3 | Vehicle tier | ✅ | Rider onboarding tier step |
-| F1.4 | KYC document upload | ✅ | Mobile upload + admin queue approve/reject/revert |
+| F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization; needs Phone provider + real SMS vendor |
+| F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding (name, tier) + `ensure_user_profile`; customer profile editing absent |
+| F1.3 | Vehicle tier | ✅ | Rider onboarding tier step; tier drives float caps and matching |
+| F1.4 | KYC document upload | ✅ | Mobile upload → admin queue approve/reject/revert; re-uploading an approved doc re-queues the rider (ADR-016) |
 | F1.5 | Selfie liveness | 🚫 | Phase 1 = photo + admin spot-check (`PHASE1_LOCKED.md`) |
-| F1.6 | Tiered approval | ⬜ | Instant Pabili/Padeliver not enforced in UI |
+| F1.6 | Tiered approval | ⬜ | Every approved rider can take both services; no per-tier Pabili/Padeliver gate in UI or matching |
 
 ### 1.2 Norte Pabili
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F2.1 | Create request | 🔧 | `create_errand` RPC + customer home form (description, category, budget, drop-off, store hint); photo attachment and rider pick still missing |
-| F2.2 | Pick rider | 🔧 | Customer home lists nearby riders (distance, tier, float) from `match_riders_nearby` and assigns via `customer_select_rider`; rider names/avatars not exposed yet |
-| F2.3 | Accept / decline / timeout | ✅ | Rider **Incoming jobs** screen: accept (reserves float) / decline + 5-min countdown; stale picks are swept every minute by `expire_stale_rider_confirms()` via pg_cron (`20251129150000`), manual RPC still available |
-| F2.4 | Settlement mode UI | ⬜ | `resolveSettlementMode` in `@norte/shared` only |
-| F2.5 | Receipt capture | ✅ | Rider **Active jobs**: receipt photo + actual goods total → `rider_submit_receipt` (bucket `errand-receipts`, `20251129130000`) moves purchasing → in_transit; customer home shows the total, door amount, and a signed-URL photo link (F6.5 mismatch flow still open) |
-| F2.6 | Door COD settlement | ✅ | Rider **Active jobs**: cash collected + optional tip → `rider_settle_errand` records `errand_settlements` (receipt goods + delivery fee + tip, 12% commission on delivery) and delivers; `rider_advance_errand` no longer accepts `delivered` |
+| F2.1 | Create request | 🔧 | `create_errand` RPC + customer home form (description, category, budget, drop-off, store hint). **No photo attachment**; no Padeliver form |
+| F2.2 | Pick rider | 🔧 | Nearby list from `match_riders_nearby` (distance, tier, available float) + `customer_select_rider`; rider name/avatar not exposed |
+| F2.3 | Accept / decline / timeout | ✅ | Rider **Incoming jobs**: accept (reserves float) / decline + 5-min countdown; stale picks swept every minute by `expire_stale_rider_confirms()` via pg_cron, manual RPC still available |
+| F2.4 | Settlement mode UI | ⬜ | `resolveSettlementMode` runs in the customer form with float treated as infinite; no visible choice, no over-float/prefund warning |
+| F2.5 | Receipt capture | ✅ | `rider_submit_receipt` (photo + actual goods total, bucket `errand-receipts`) moves purchasing → in_transit; customer sees total, door amount and a signed-URL photo |
+| F2.6 | Door COD settlement | ✅ | `rider_settle_errand` records `errand_settlements` (receipt goods + delivery fee + tip, 12% commission on delivery, change) and delivers; `rider_advance_errand` cannot deliver |
 
 ### 1.3 Norte Padeliver
 
-| ID | Feature | Status |
-|----|---------|--------|
-| F3.1–F3.4 | Full Padeliver E2E | ⬜ |
+| ID | Feature | Status | Notes |
+|----|---------|--------|-------|
+| F3.1–F3.4 | Full Padeliver E2E | ⬜ | Schema supports it (`kind`, `cargo_size`, `customer_paid_seller` check); no customer, rider or admin flow |
 
 ### 1.5 Matching, tracking, comms
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F5.1 | Service toggles | ✅ | Rider home switches → `rider_set_service_toggles` (`20251129120000`, ADR-016); shows a warning when both are off |
-| F5.2 | PostGIS match | 🔧 | `match_riders_nearby`; needs location + online riders |
-| F5.3 | GPS & live map | ⬜ | Maps ADR-003 open |
-| F5.4 | Offline / SMS fallback | ⬜ | |
-| F5.5 | Chat | ⬜ | |
+| F5.1 | Service toggles | ✅ | Rider home switches → `rider_set_service_toggles` (`20251129120000`, ADR-016); warns when both are off |
+| F5.2 | PostGIS match | 🔧 | `match_riders_nearby` filters zone, distance, KYC, toggles, tier float, settlement mode; no cargo-size filter, no rider identity |
+| F5.3 | GPS & live map | ⬜ | Foreground GPS only: `expo-location`, ~60s refresh while online, manual refresh, `rider_update_location`. No map, no customer-side tracking, no background task |
+| F5.4 | Offline / SMS fallback | ⬜ | No outbox, no MMKV/SQLite wiring despite `ARCHITECTURE.md` |
+| F5.5 | Chat | ⬜ | No table, no UI |
 
 ### 1.6 Payments, float, ledger
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F6.1 | Declare float, reserve/release | 🔧 | Mobile home: declare cash, online toggle, foreground GPS + manual refresh (install `expo-location`) |
-| F6.2 | Customer prefund | ⬜ | Manual GCash proof path per Sprint 2–3 lock |
-| F6.3 | Commission wallet | ⬜ | No schema/ledger yet |
-| F6.4 | Ledger / earnings | ⬜ | `ledger_entries` not migrated |
-| F6.5 | Receipt mismatch flow | ⬜ | |
+| F6.1 | Declare float, reserve/release | ✅ | Rider home: declare cash (tier-capped), go online, available-float display; reserve on accept, release on delivered/cancel |
+| F6.2 | Customer prefund | ⬜ | Manual GCash proof + admin approval per Sprint 2–3 lock; nothing built |
+| F6.3 | Commission wallet | ⬜ | Commission recorded per settlement, but no wallet table and no deduction |
+| F6.4 | Ledger / earnings | ⬜ | `ledger_entries` and `payment_intents` are **not migrated**; no earnings screen |
+| F6.5 | Receipt mismatch flow | ⬜ | Actual > estimate is only recorded at settlement; no approval step, no admin dispute tool |
 
 ### 1.7 Trust, safety, admin
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F7.1–F7.3 | Share, SOS, ratings | ⬜ | |
-| F7.4 | Web admin | 🔧 | **KYC live**; **errands**, **riders** (tier, KYC, toggles, float), **zones** (`service_zones` fees), and **dashboard** (7-day status mix, fees, commission, fleet/queue, latest errands) all read Supabase; float disputes and fare editing still open |
+| F7.1 | Live trip share | ⬜ | |
+| F7.2 | SOS | ⬜ | |
+| F7.3 | Ratings & incidents | ⬜ | |
+| F7.4 | Web admin | 🔧 | **KYC**, **errands**, **riders** (tier, KYC, toggles, float), **zones** (`delivery_fee_base_centavos`) and **dashboard** (7-day status mix, fees, commission, fleet/queue, latest errands) read Supabase. **Settings is a placeholder**; no fare editing, no float disputes, no user management |
 
 ---
 
 ## What is solid today
 
 - [x] Docs + `PHASE1_BOGO` + ADRs
-- [x] `@norte/shared` domain tests (`pnpm test` — 23 tests)
-- [x] Postgres: zones, profiles, errands lifecycle RPCs, float math, KYC table + bucket migration
-- [x] Mobile: flavors, OTP, rider onboarding + KYC upload
-- [x] Web-admin: KYC queue + document preview proxy
-- [x] Mobile: rider service toggles (Pabili / Padeliver) on rider home (F5.1)
-- [x] Mobile: Pabili happy path — create request → nearby riders → pick → rider accepts; rider advances confirmed → purchasing → in_transit → delivered (`rider_advance_errand`, float released on delivered)
-- [x] Mobile: rider captures the store receipt (photo + actual total) to leave `purchasing`; customer refreshes the errand to see the receipt total, door amount, and photo (`rider_submit_receipt`, F2.5)
-- [x] Cash at the door: rider confirms collected cash (+ tip), settlement row keeps goods / delivery / commission / change (`rider_settle_errand`, F2.6)
-- [x] Stale rider confirms expire automatically every minute (`expire_stale_rider_confirms` + pg_cron), so an unanswered pick no longer blocks the errand
-- [x] Web-admin reads real data everywhere: errands, riders (float from tier caps), zones and fee overrides, and a 7-day dashboard (status mix, delivery fees, commission, fleet/queue)
-- [x] **Authorization hardening (2026-11-29)** — client writes removed from `rider_profiles`/`rider_presence`, KYC + tier are ops-managed, replacing an approved document re-queues the rider, internal RPCs revoked from `PUBLIC` (`20251129100000`); one active errand per rider + zone/toggle/double-book checks in `customer_select_rider` (`20251129110000`)
+- [x] `@norte/shared` domain tests — `pnpm test`: **31 tests** (payments, float, money, KYC, schemas, errand transitions)
+- [x] Postgres: zones, profiles, rider trust/float, errand lifecycle with float reserve/release, receipts, settlements, status events
+- [x] Authorization hardening: no client writes for trust/money state; toggles/tier/KYC ops-managed; internal RPCs revoked from `PUBLIC`; one active errand per rider (`20251129100000`, `20251129110000`, ADR-016)
+- [x] Mobile customer: phone OTP → Pabili form → nearby riders → pick → live status → receipt + door amount
+- [x] Mobile rider: OTP → onboarding (name, tier, KYC upload) → declare cash → go online (foreground GPS) → service toggles → incoming jobs (accept/decline + countdown) → receipt capture → cash-at-door settlement
+- [x] Stale rider confirms expire automatically every minute
+- [x] Web-admin: real data on overview, errands, riders, KYC, zones
 
 ---
 
@@ -121,29 +131,34 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 
 **Product**
 
-- No end-to-end Pabili or Padeliver trip in mobile
-- Pilot success metrics in `docs/PILOT.md` cannot be measured yet
+- **Padeliver has no product path** — no customer form, rider flow or POD (F3.1–F3.4)
+- Pabili requests cannot attach photos (F2.1) and the customer cannot choose a settlement mode (F2.4)
+- Pilot success metrics in `docs/PILOT.md` cannot be measured yet (no trip-duration or dispute reporting)
 
 **Engineering**
 
-- No `supabase/functions/` (Xendit webhook, etc.)
-- No Supabase RPC/RLS integration tests (`docs/TESTING.md`)
-- CI: `ci.yml` (typecheck + shared tests); branch protection + lint in CI still optional
-- Commission is recorded per settlement but not yet deducted from a rider wallet (F6.3) or posted to a ledger (F6.4)
+- No `supabase/functions/` — no Xendit webhook, no Edge Functions at all
+- No Supabase RPC/RLS integration tests; `docs/TESTING.md` targets unmet
+- `supabase/seed.sql` is empty, so `db reset` yields no test customer/rider
+- CI (`.github/workflows/ci.yml`) runs typecheck + shared tests only; no lint, no DB tests
+- Commission recorded per settlement but not deducted (F6.3) or posted to a ledger (F6.4)
+- Git remote is still `devsdotio/sugo` after the `norte` rename; `supabase/config.toml` sets `site_url` to port **3000** while web-admin runs on **3001**
+- No `eas.json`, no Sentry, no maps vendor (ADR-003)
 
 **Ops / compliance**
 
 - `docs/COMPLIANCE.md` checklist largely open
-- Sentry, maps vendor, staging ownership open (`OPEN_QUESTIONS.md`)
+- Staging ownership, SMS vendor, Supabase region open (`docs/OPEN_QUESTIONS.md`)
 
 ---
 
 ## Next actions (ordered)
 
-1. **Infra checklist** (hosted Supabase + admin auth)
-2. **F6.1 UI** — rider declare cash, go online, publish location (unblocks F5.2/F2.2)
-3. **F2.1–F2.3 UI** — customer Pabili → pick rider → rider accept (happy path)
-4. **F7.4** — errands list from DB; replace dashboard placeholders incrementally
-5. **Sprint 2 completion** — F2.4–F2.6, F5.5 chat (per `ROADMAP.md`)
+1. **Infra checklist** — apply all 17 migrations to the hosted project, confirm both Storage buckets + the pg_cron job, seed a test customer and an approved rider.
+2. **Finish Sprint 2** — F2.4 settlement-mode selector (+ server eligibility) and F6.5 receipt-mismatch approval; show rider names in the picker.
+3. **Sprint 3** — F3.1–F3.4 Padeliver end-to-end (`customer_paid_seller`, delivery fee only).
+4. **Money plumbing before Xendit work** — `ledger_entries` + `payment_intents` migrations (F6.3/F6.4), then the F6.2 manual GCash proof path.
+5. **Testing debt** — RLS/RPC integration tests for float reserve/release and rider-pick races; add lint to CI.
+6. **Polish** — F5.5 chat, F5.3 map/customer tracking, F7.1–F7.3 safety, real admin settings/fare editing.
 
 When a row moves to ✅, update **`docs/FEATURES.md`** in the same PR.

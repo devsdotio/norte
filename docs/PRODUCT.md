@@ -36,7 +36,7 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 
 | Mode | Plain language |
 |------|----------------|
-| **Rider fronts (COD)** | Small Pabili: rider pays store, customer reimburses goods + ~₱50–₱60 delivery (+ fees) at door |
+| **Rider fronts (COD)** | Small Pabili: rider pays store, customer reimburses goods + ₱55 flat delivery (+ tip) at door |
 | **Payment-first** | Large/custom: prefund rider (GCash/Xendit) or pay store before rider buys |
 | **Delivery only** | Padeliver: customer pays **delivery fee** on arrival |
 
@@ -62,7 +62,7 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 
 ## Business model
 
-- **10–15%** commission (pilot: mainly on **delivery fee**).
+- **12%** commission on the **delivery fee** at pilot (10–15% target when zones vary).
 - Driver **commission wallet** for platform deductions—separate from pasabuy cash float.
 - Optional later: featured store pins in discovery.
 
