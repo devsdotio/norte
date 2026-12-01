@@ -3,6 +3,7 @@ import {
   type KycDocumentKind as KycDocKind,
   type KycDocumentReviewStatus,
 } from "@norte/shared";
+import * as Crypto from "expo-crypto";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 
@@ -59,6 +60,14 @@ function base64ToArrayBuffer(base64: string): ArrayBuffer {
     bytes[i] = binary.charCodeAt(i);
   }
   return bytes.buffer;
+}
+
+/** Content fingerprint so ops can spot the same photo on another rider account. */
+export async function sha256Hex(buffer: ArrayBuffer): Promise<string> {
+  const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, buffer);
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 export async function readFileAsArrayBuffer(fileUri: string): Promise<ArrayBuffer> {
@@ -132,6 +141,10 @@ export async function uploadKycDocument(input: {
     return { error: e instanceof Error ? e.message : "Could not read image." };
   }
 
+  // A hashing failure must not block onboarding: the typed unit fields still
+  // catch reuse even when the photo fingerprint is missing.
+  const sha256 = await sha256Hex(arrayBuffer).catch(() => null);
+
   const { error: storageError } = await supabase.storage.from(BUCKET).upload(path, arrayBuffer, {
     upsert: true,
     contentType: mimeType,
@@ -147,6 +160,7 @@ export async function uploadKycDocument(input: {
       kind: input.kind,
       storage_path: path,
       mime_type: mimeType,
+      sha256,
     },
     { onConflict: "rider_id,kind" },
   );

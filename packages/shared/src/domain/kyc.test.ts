@@ -9,6 +9,7 @@ import {
   isLicenseExpired,
   missingKycKinds,
   missingVehicleFields,
+  normalizeKycMatchKey,
   requiredKycKindsForTier,
   requiredVehicleFieldsForTier,
 } from "./kyc";
@@ -92,6 +93,20 @@ describe("missingVehicleFields", () => {
       franchiseNumber: null,
     });
     expect(missing).toEqual(["orNumber"]);
+  });
+});
+
+describe("normalizeKycMatchKey", () => {
+  it("ignores case, spacing and punctuation", () => {
+    expect(normalizeKycMatchKey("gab 1234")).toBe("GAB1234");
+    expect(normalizeKycMatchKey("GAB-1234")).toBe("GAB1234");
+    expect(normalizeKycMatchKey(" N01-23-456789 ")).toBe("N0123456789");
+  });
+
+  it("ignores empty and junk values", () => {
+    expect(normalizeKycMatchKey(null)).toBeNull();
+    expect(normalizeKycMatchKey("  ")).toBeNull();
+    expect(normalizeKycMatchKey("12")).toBeNull();
   });
 });
 

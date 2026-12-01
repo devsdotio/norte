@@ -141,6 +141,15 @@ export function missingVehicleFields(
   return required.filter((field) => !hasValue(details[field]));
 }
 
+/**
+ * Normalizes a plate, OR/CR or license number for cross-account comparison:
+ * case- and punctuation-insensitive, short junk values ignored.
+ */
+export function normalizeKycMatchKey(value: string | null | undefined): string | null {
+  const normalized = (value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return normalized.length >= 4 ? normalized : null;
+}
+
 /** `licenseExpiry` is a plain `YYYY-MM-DD` string from the form / DB `date`. */
 export function isLicenseExpired(licenseExpiry: string, today = new Date()): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(licenseExpiry.trim());

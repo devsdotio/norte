@@ -33,7 +33,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 ## Verified locally (2026-12-01)
 
 `pnpm install --frozen-lockfile` → `pnpm typecheck` (mobile, shared, web-admin) → `pnpm test`
-(**42 tests / 5 files** in `@norte/shared`) all pass on this branch.
+(**44 tests / 5 files** in `@norte/shared`) all pass on this branch.
 
 Not verified: nothing here is exercised against a hosted Supabase project — RLS, RPCs and Storage
 behaviour are covered by migrations only, not by automated tests (`docs/TESTING.md`). The KYC v2
@@ -63,7 +63,7 @@ migration (`20251201090000`) has **not** been applied to any database or exercis
 | F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization; needs Phone provider + real SMS vendor |
 | F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding (name, tier) + `ensure_user_profile`; customer profile editing absent |
 | F1.3 | Vehicle tier | ✅ | Rider onboarding tier step; tier drives float caps and matching |
-| F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft` (ADR-017) |
+| F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft`; queue flags license/plate/OR/CR/photo reuse across accounts, including rejected riders (advisory, ADR-017) |
 | F1.5 | Selfie liveness | 🔧 | Every KYC image is captured in-app (front lens for the selfie, rear for documents; no gallery uploads) and ops compares the selfie to the license; no automated liveness/spoof detection and no pre-shift recheck |
 | F1.6 | Tiered approval | ⬜ | Every approved rider can take both services; no per-tier Pabili/Padeliver gate in UI or matching |
 
@@ -118,13 +118,13 @@ migration (`20251201090000`) has **not** been applied to any database or exercis
 ## What is solid today
 
 - [x] Docs + `PHASE1_BOGO` + ADRs
-- [x] `@norte/shared` domain tests — `pnpm test`: **42 tests** (payments, float, money, KYC tiers/unit fields, schemas, errand transitions)
+- [x] `@norte/shared` domain tests — `pnpm test`: **44 tests** (payments, float, money, KYC tiers/unit fields/reuse keys, schemas, errand transitions)
 - [x] Postgres: zones, profiles, rider trust/float, errand lifecycle with float reserve/release, receipts, settlements, status events
 - [x] Authorization hardening: no client writes for trust/money state; toggles/tier/KYC ops-managed; internal RPCs revoked from `PUBLIC`; one active errand per rider (`20251129100000`, `20251129110000`, ADR-016)
 - [x] Mobile customer: phone OTP → Pabili form → nearby riders → pick → live status → receipt + door amount
 - [x] Mobile rider: OTP → onboarding (name, tier, six KYC documents with consent, unit details, submit-for-review) → declare cash → go online (foreground GPS) → service toggles → incoming jobs (accept/decline + countdown) → receipt capture → cash-at-door settlement
 - [x] Stale rider confirms expire automatically every minute
-- [x] Web-admin: real data on overview, errands, riders, zones; KYC queue with per-document approve/reject + reasons and unit details
+- [x] Web-admin: real data on overview, errands, riders, zones; KYC queue with per-document approve/reject + reasons, unit details and duplicate-account flags
 
 ---
 

@@ -81,7 +81,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 |-------|---------|
 | `errand_status_events` | Append-only: `errand_id`, `from_status`, `to_status`, `actor_id`, `at` |
 | `errand_receipts` | One Pabili receipt per errand: photo `storage_path`, `mime_type`, `goods_total_centavos`, submitting rider |
-| `rider_kyc_documents` | One row per `kind` (`government_id`, `drivers_license_front`, `drivers_license_back`, `vehicle_or`, `vehicle_cr`, `selfie`): `storage_path`, `mime_type`, `review_status`, `review_note`, `reviewed_by`/`reviewed_at`; bucket `kyc-documents` |
+| `rider_kyc_documents` | One row per `kind` (`government_id`, `drivers_license_front`, `drivers_license_back`, `vehicle_or`, `vehicle_cr`, `selfie`): `storage_path`, `mime_type`, `sha256` (content fingerprint for cross-account reuse), `review_status`, `review_note`, `reviewed_by`/`reviewed_at`; bucket `kyc-documents` |
 | `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency |
 | `payment_intents` | Xendit / manual prefund IDs, status, link to errand |
 | `errand_settlements` | Door cash record: receipt goods, delivery fee, tip, 12% commission, cash collected, change |

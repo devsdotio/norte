@@ -2,23 +2,27 @@ import { AdminHeader } from "@/components/admin/header";
 import { KycQueueTable } from "@/components/kyc/kyc-queue-table";
 import { Card, CardTitle } from "@/components/ui/card";
 import { fetchKycDocumentsForRiders, fetchRiderVehicleDetails } from "@/lib/admin/kyc-documents";
+import { fetchKycReuseFlags } from "@/lib/admin/kyc-duplicates";
 import { fetchKycQueue } from "@/lib/admin/kyc";
 
 export default async function KycPage() {
   let rows: Awaited<ReturnType<typeof fetchKycQueue>> = [];
   let documentsByRider: Awaited<ReturnType<typeof fetchKycDocumentsForRiders>> = new Map();
   let vehicleByRider: Awaited<ReturnType<typeof fetchRiderVehicleDetails>> = new Map();
+  let reuseByRider: Awaited<ReturnType<typeof fetchKycReuseFlags>> = new Map();
   let loadError: string | null = null;
 
   try {
     rows = await fetchKycQueue();
     const riderIds = rows.map((row) => row.profileId);
-    const [documents, vehicles] = await Promise.all([
+    const [documents, vehicles, reuse] = await Promise.all([
       fetchKycDocumentsForRiders(riderIds),
       fetchRiderVehicleDetails(riderIds),
+      fetchKycReuseFlags(riderIds),
     ]);
     documentsByRider = documents;
     vehicleByRider = vehicles;
+    reuseByRider = reuse;
   } catch (e) {
     loadError =
       e instanceof Error
@@ -38,7 +42,8 @@ export default async function KycPage() {
           Review each document (license front/back, OR, CR, government ID) and the unit details
           against what the rider typed. The verification selfie is taken in-app and must be
           compared to the license before you approve. A rider can only be approved once every
-          required document is approved.
+          required document is approved. Duplicate flags compare the license number, plate, OR/CR
+          and photo fingerprint against every other rider account, including rejected ones.
         </p>
         {loadError ? (
           <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{loadError}</div>
@@ -47,6 +52,7 @@ export default async function KycPage() {
             rows={rows}
             documentsByRider={documentsByRider}
             vehicleByRider={vehicleByRider}
+            reuseByRider={reuseByRider}
           />
         )}
       </Card>

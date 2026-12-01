@@ -7,6 +7,7 @@ import {
   reviewKycDocumentAction,
 } from "@/app/(admin)/kyc/actions";
 import type { KycDocumentLink, RiderVehicleDetailsRow } from "@/lib/admin/kyc-documents";
+import type { KycReuseFlag } from "@/lib/admin/kyc-duplicates";
 import type { KycQueueRow } from "@/lib/admin/kyc";
 import {
   KycDocumentReviewStatus,
@@ -40,10 +41,12 @@ export function KycQueueTable({
   rows,
   documentsByRider,
   vehicleByRider,
+  reuseByRider,
 }: {
   rows: KycQueueRow[];
   documentsByRider: Map<string, KycDocumentLink[]>;
   vehicleByRider: Map<string, RiderVehicleDetailsRow>;
+  reuseByRider: Map<string, KycReuseFlag[]>;
 }) {
   if (rows.length === 0) {
     return (
@@ -74,6 +77,7 @@ export function KycQueueTable({
               row={row}
               documents={documentsByRider.get(row.profileId) ?? []}
               vehicle={vehicleByRider.get(row.profileId)}
+              reuse={reuseByRider.get(row.profileId) ?? []}
             />
           ))}
         </tbody>
@@ -224,10 +228,12 @@ function KycQueueRowActions({
   row,
   documents,
   vehicle,
+  reuse,
 }: {
   row: KycQueueRow;
   documents: KycDocumentLink[];
   vehicle?: RiderVehicleDetailsRow;
+  reuse: KycReuseFlag[];
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -286,6 +292,18 @@ function KycQueueRowActions({
       <td className="px-4 py-3">
         <p className="font-semibold">{row.displayName}</p>
         <p className="text-xs text-slate-500">{row.phone ?? "No phone on profile"}</p>
+        {reuse.length > 0 ? (
+          <div className="mt-2 max-w-[240px] rounded-lg border border-red-200 bg-red-50 p-2 text-[11px] leading-4 text-red-800">
+            <p className="font-semibold">Possible duplicate account</p>
+            <ul className="mt-1 space-y-0.5">
+              {reuse.map((flag) => (
+                <li key={`${flag.field}-${flag.otherRiderId}`}>
+                  {flag.label} matches {flag.otherRiderName} ({flag.otherRiderStatus})
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {error && <p className="mt-1 max-w-[220px] text-xs text-service-pabili">{error}</p>}
       </td>
       <td className="px-4 py-3 text-slate-600">
