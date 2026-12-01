@@ -35,6 +35,21 @@ function formatLocationTime(iso: string | null): string {
   return d.toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
 }
 
+function kycLabelFor(status: KycStatus | undefined): string {
+  switch (status) {
+    case KycStatus.Approved:
+      return "Approved";
+    case KycStatus.Pending:
+      return "Submitted — pending admin review";
+    case KycStatus.Resubmit:
+      return "Documents need a fix";
+    case KycStatus.Rejected:
+      return "Rejected — check the review screen";
+    default:
+      return "Not submitted yet";
+  }
+}
+
 export default function RiderHomeScreen() {
   const { user, signOut } = useAuth();
   const [profile, setProfile] = useState<RiderProfileRow | null>(null);
@@ -116,7 +131,9 @@ export default function RiderHomeScreen() {
       setPresence(result.presence);
       const acc = gps.coords.accuracyMeters;
       setLocationNote(
-        acc != null ? `Updated (±${Math.round(acc)} m). Auto refresh every ${PHASE1_BOGO.riderLocationRefreshSeconds}s while online.` : "Location updated.",
+        acc != null
+          ? `Updated (±${Math.round(acc)} m). Auto refresh every ${PHASE1_BOGO.riderLocationRefreshSeconds}s while online.`
+          : "Location updated.",
       );
     }
   }
@@ -180,16 +197,8 @@ export default function RiderHomeScreen() {
     if (result.profile) setProfile(result.profile);
   }
 
-  const kycLabel =
-    profile?.kycStatus === KycStatus.Approved
-      ? "Approved"
-      : profile?.kycStatus === KycStatus.Pending
-        ? "Pending admin review"
-        : (profile?.kycStatus ?? KycStatus.Pending);
-
   const tier = profile?.vehicleTier as VehicleTier | undefined;
-  const available =
-    presence && tier != null ? availableFloatPhp(presence, tier) : null;
+  const available = presence && tier != null ? availableFloatPhp(presence, tier) : null;
 
   return (
     <Screen>
@@ -208,7 +217,16 @@ export default function RiderHomeScreen() {
 
       <View style={{ marginBottom: 16 }}>
         <Text style={{ color: "#94A3B8" }}>KYC</Text>
-        <Text style={{ color: "#E2E8F0", fontSize: 16 }}>{kycLabel}</Text>
+        <Text style={{ color: "#E2E8F0", fontSize: 16 }}>{kycLabelFor(profile?.kycStatus)}</Text>
+        {profile && !kycApproved ? (
+          <View style={{ marginTop: 8 }}>
+            <Button
+              label="Finish verification"
+              variant="ghost"
+              onPress={() => router.push("/onboarding/review" as Href)}
+            />
+          </View>
+        ) : null}
       </View>
 
       {profile && tier != null ? (

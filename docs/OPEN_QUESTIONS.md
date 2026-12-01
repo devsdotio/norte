@@ -4,7 +4,7 @@ Locked pilot answers moved to **`docs/PHASE1_LOCKED.md`** and ADRs in **`docs/DE
 
 ## Infrastructure
 
-1. **SMS OTP** — Semaphore vs Twilio (delivery in Bogo)?
+1. **SMS OTP** — Semaphore vs Twilio (delivery in Bogo)? Dev uses Supabase test phone numbers + a fixed OTP; no vendor is wired yet.
 2. **Maps** — ADR-003; pick after Sprint 1 scaffold?
 3. **Supabase region** — Singapore vs ap-southeast nearest?
 4. **Staging** — Who owns shared Supabase staging + test devices?
@@ -18,4 +18,4 @@ Locked pilot answers moved to **`docs/PHASE1_LOCKED.md`** and ADRs in **`docs/DE
 
 7. Per-km fee outside Bogo proper (`deliveryFeePerKmPhp` currently `0`).
 8. Bisaya UI — which screens first after English MVP?
-9. Vendor liveness SDK (F1.5 Phase 2).
+9. Vendor liveness / face-match SDK (F1.5 Phase 2). Phase 1 ships an in-app camera selfie that ops compares to the license by eye — no automated score or spoof detection.

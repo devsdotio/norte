@@ -16,7 +16,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F1.2 | Unified role & profile (customer / rider) | All | 1 | [~] |
 | F1.3 | Vehicle tier registration (1–4) | Rider | 1 | [~] |
 | F1.4 | KYC & vehicle document upload | Rider | 1 | [x] |
-| F1.5 | Selfie liveness & pre-shift check | Rider | 1 | [ ] |
+| F1.5 | Selfie liveness & pre-shift check | Rider | 1 | [~] |
 | F1.6 | Tiered approval (Pabili/Padeliver instant; rides when permitted) | Rider / Admin | 1–2 | [ ] |
 
 ## 1.2 Norte Pabili (pasabuy)
@@ -37,7 +37,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 |----|---------|------|-------|--------|
 | F3.1 | Map pin, landmarks, pickup & drop-off | Customer | 1 | [ ] |
 | F3.2 | Cargo size presets → tier filter | Customer | 1 | [ ] |
-| F3.3 | Delivery fee estimate (zone base ~₱50–₱60 + distance) | Customer | 1 | [ ] |
+| F3.3 | Delivery fee estimate (zone base ₱55 + distance) | Customer | 1 | [ ] |
 | F3.4 | Seller paid proof (screenshot/notes) + POD | Customer / Rider | 1 | [ ] |
 | F3.5 | Multi-stop Padeliver | Customer | 2 | [ ] |
 
@@ -56,7 +56,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
 | F5.1 | Service toggles (Pabili, Padeliver, …) | Rider | 1 | [x] |
-| F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [ ] |
+| F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [~] |
 | F5.3 | Background GPS & live map | Rider / Customer | 1 | [ ] |
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |
 | F5.5 | In-app chat & quick replies | Customer / Rider | 1 | [ ] |
@@ -65,7 +65,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [~] |
+| F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [x] |
 | F6.2 | Customer prefund (Xendit GCash/Maya/QRPh) | Customer | 1 | [ ] |
 | F6.3 | Rider commission wallet (platform % deductions) | Rider | 1 | [ ] |
 | F6.4 | Earnings & transaction ledger | Rider / Admin | 1 | [ ] |

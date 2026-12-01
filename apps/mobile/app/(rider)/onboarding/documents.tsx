@@ -1,34 +1,42 @@
 import {
+  KYC_CONSENT_VERSION,
   KycDocumentKind,
-  PHASE1_REQUIRED_KYC_DOCUMENTS,
+  VehicleTier,
   brandColors,
+  kycDocumentKindHints,
   kycDocumentKindLabels,
+  missingKycKinds,
+  requiredKycKindsForTier,
   type KycDocumentKind as KycDocKind,
 } from "@norte/shared";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Button, ErrorText, Screen, Subtitle, Title } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
-import {
-  fetchUploadedKycKinds,
-  hasRequiredKycDocuments,
-  pickKycImage,
-  uploadKycDocument,
-} from "@/lib/kyc-upload";
+import { captureKycPhoto, fetchKycDocuments, uploadKycDocument } from "@/lib/kyc-upload";
+import { acceptKycConsent } from "@/lib/rider-vehicle";
+import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
 
 export default function RiderDocumentsScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const [profile, setProfile] = useState<RiderProfileRow | null>(null);
   const [uploaded, setUploaded] = useState<KycDocKind[]>([]);
   const [busyKind, setBusyKind] = useState<KycDocKind | null>(null);
+  const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     if (!user) return;
-    const kinds = await fetchUploadedKycKinds(user.id);
-    setUploaded(kinds);
+    const [nextProfile, docs] = await Promise.all([
+      fetchOwnRiderProfile(user.id),
+      fetchKycDocuments(user.id),
+    ]);
+    setProfile(nextProfile);
+    setUploaded(docs.map((doc) => doc.kind));
+    setConsent(nextProfile?.kycConsentAt != null);
   }, [user]);
 
   useEffect(() => {
@@ -37,21 +45,40 @@ export default function RiderDocumentsScreen() {
     });
   }, [refresh]);
 
+  const tier = (profile?.vehicleTier ?? VehicleTier.MotoFleet) as VehicleTier;
+  const required = requiredKycKindsForTier(tier);
+  const missing = missingKycKinds(tier, uploaded);
+
   async function onPick(kind: KycDocKind) {
     if (!user) {
       setError("Session expired — sign in again.");
       return;
     }
+    if (!consent) {
+      setError("Tick the consent box first — we cannot store ID photos without it.");
+      return;
+    }
+
     setError(null);
-    const picked = await pickKycImage();
+    const picked = await captureKycPhoto(kind);
+
     if (!picked) {
-      setError("Photo access denied or no image selected.");
+      setError("Camera permission denied or capture cancelled. Every photo must be taken now, in the app.");
       return;
     }
 
     setBusyKind(kind);
+
+    if (!profile?.kycConsentAt) {
+      const consentResult = await acceptKycConsent();
+      if (consentResult.error) {
+        setBusyKind(null);
+        setError(consentResult.error);
+        return;
+      }
+    }
+
     const result = await uploadKycDocument({
-      riderId: user.id,
       kind,
       fileUri: picked.uri,
       mimeType: picked.mimeType,
@@ -65,20 +92,29 @@ export default function RiderDocumentsScreen() {
     await refresh();
   }
 
-  const complete = hasRequiredKycDocuments(uploaded);
+  const canContinue = missing.length === 0 && consent;
+
+  function onContinue() {
+    if (tier === VehicleTier.MicroMobility) {
+      router.replace("/(rider)/onboarding/review" as Href);
+      return;
+    }
+    router.replace("/(rider)/onboarding/vehicle" as Href);
+  }
 
   return (
     <Screen>
-      <Title>KYC documents</Title>
+      <Title>Verification documents</Title>
       <Subtitle>
-        Upload clear photos of your ID and license. Ops reviews these in web-admin before you can take
-        jobs (F1.4).
+        Customers only see verified riders, so ops checks every document against your unit. Every
+        photo is taken with the camera inside the app — gallery uploads are blocked for all of them.
       </Subtitle>
 
       <View style={styles.list}>
-        {PHASE1_REQUIRED_KYC_DOCUMENTS.map((kind) => {
+        {required.map((kind) => {
           const done = uploaded.includes(kind);
           const loading = busyKind === kind;
+          const isSelfie = kind === KycDocumentKind.Selfie;
           return (
             <Pressable
               key={kind}
@@ -88,35 +124,49 @@ export default function RiderDocumentsScreen() {
               style={[styles.card, done && styles.cardDone]}
             >
               <Text style={styles.cardTitle}>{kycDocumentKindLabels[kind]}</Text>
+              <Text style={styles.cardHint}>{kycDocumentKindHints[kind]}</Text>
               <Text style={styles.cardStatus}>
-                {loading ? "Uploading…" : done ? "Uploaded · tap to replace" : "Tap to choose photo"}
+                {loading
+                  ? "Uploading…"
+                  : done
+                    ? isSelfie
+                      ? "Selfie captured · tap to retake"
+                      : "Captured · tap to retake"
+                    : isSelfie
+                      ? "Tap to take selfie"
+                      : "Tap to take photo"}
               </Text>
             </Pressable>
           );
         })}
-
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => onPick(KycDocumentKind.VehicleRegistration)}
-          disabled={busyKind === KycDocumentKind.VehicleRegistration}
-          style={styles.card}
-        >
-          <Text style={styles.cardTitle}>{kycDocumentKindLabels[KycDocumentKind.VehicleRegistration]}</Text>
-          <Text style={styles.cardHint}>Optional for pilot</Text>
-          <Text style={styles.cardStatus}>
-            {uploaded.includes(KycDocumentKind.VehicleRegistration)
-              ? "Uploaded · tap to replace"
-              : "Tap to add"}
-          </Text>
-        </Pressable>
       </View>
+
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: consent }}
+        onPress={() => setConsent((value) => !value)}
+        style={styles.consentRow}
+      >
+        <View style={[styles.checkbox, consent && styles.checkboxOn]}>
+          {consent ? <Text style={styles.checkboxMark}>✓</Text> : null}
+        </View>
+        <Text style={styles.consentText}>
+          I agree that Norte may collect my government ID, driver&apos;s license, OR/CR and a
+          selfie, compare my selfie to my license, and keep these images for 12 months after my
+          account is deactivated, to verify me and resolve disputes. (Consent v{KYC_CONSENT_VERSION})
+        </Text>
+      </Pressable>
 
       {error ? <ErrorText>{error}</ErrorText> : null}
 
       <Button
-        label={complete ? "Continue to rider home" : "Upload required docs first"}
-        onPress={() => router.replace("/(rider)/home")}
-        disabled={!complete}
+        label={
+          missing.length === 0
+            ? "Continue"
+            : `Still needed: ${missing.length} document${missing.length === 1 ? "" : "s"}`
+        }
+        onPress={onContinue}
+        disabled={!canContinue}
       />
     </Screen>
   );
@@ -135,6 +185,20 @@ const styles = StyleSheet.create({
     borderColor: brandColors.tropicalTeal,
   },
   cardTitle: { color: brandColors.white, fontSize: 16, fontWeight: "600" },
-  cardHint: { color: "#64748B", fontSize: 12, marginTop: 4 },
-  cardStatus: { color: "#94A3B8", marginTop: 8, fontSize: 14 },
+  cardHint: { color: "#94A3B8", fontSize: 12, marginTop: 4 },
+  cardStatus: { color: "#E2E8F0", marginTop: 8, fontSize: 14 },
+  consentRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, marginBottom: 12 },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "#64748B",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 1,
+  },
+  checkboxOn: { backgroundColor: brandColors.tropicalTeal, borderColor: brandColors.tropicalTeal },
+  checkboxMark: { color: brandColors.deepMidnightNavy, fontWeight: "700", fontSize: 14 },
+  consentText: { color: "#94A3B8", fontSize: 12, lineHeight: 17, flex: 1 },
 });

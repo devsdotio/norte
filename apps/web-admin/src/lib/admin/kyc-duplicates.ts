@@ -1,0 +1,198 @@
+import { assertAdmin } from "@/lib/admin/session";
+import { createServiceClient } from "@/lib/supabase/server";
+import { normalizeKycMatchKey } from "@norte/shared";
+
+export type KycReuseField =
+  | "license_number"
+  | "plate_number"
+  | "or_number"
+  | "cr_number"
+  | "photo";
+
+export type KycReuseFlag = {
+  field: KycReuseField;
+  /** What matched, e.g. "License number". */
+  label: string;
+  otherRiderId: string;
+  otherRiderName: string;
+  /** The other account's KYC status — a `rejected` match is the one to look at. */
+  otherRiderStatus: string;
+};
+
+type VehicleRow = {
+  rider_id: string;
+  plate_number: string | null;
+  or_number: string | null;
+  cr_number: string | null;
+  license_number: string | null;
+};
+
+type DocumentRow = {
+  rider_id: string;
+  sha256: string | null;
+};
+
+type VehicleField = "license_number" | "plate_number" | "or_number" | "cr_number";
+
+const VEHICLE_FIELDS: readonly { field: VehicleField; label: string }[] = [
+  { field: "license_number", label: "License number" },
+  { field: "plate_number", label: "Plate number" },
+  { field: "or_number", label: "OR number" },
+  { field: "cr_number", label: "CR number" },
+] as const;
+
+type Match = {
+  riderId: string;
+  field: KycReuseField;
+  label: string;
+  otherRiderId: string;
+};
+
+/**
+ * Cross-account KYC reuse for the riders in the queue.
+ *
+ * Compares license number, plate, OR and CR against *every* rider account
+ * (including rejected and approved ones — a rejected rider re-registering with
+ * a new phone is the case this exists for), plus photo fingerprints. Advisory
+ * only: a unit can legitimately change hands, so ops decides.
+ *
+ * The pilot tables are small, so this reads all unit rows and hashes rather
+ * than issuing a query per value.
+ */
+export async function fetchKycReuseFlags(
+  riderIds: string[],
+): Promise<Map<string, KycReuseFlag[]>> {
+  await assertAdmin();
+  const result = new Map<string, KycReuseFlag[]>();
+  if (riderIds.length === 0) return result;
+
+  const supabase = createServiceClient();
+
+  const [vehicleResponse, documentResponse] = await Promise.all([
+    supabase
+      .from("rider_vehicle_details")
+      .select("rider_id, plate_number, or_number, cr_number, license_number"),
+    supabase.from("rider_kyc_documents").select("rider_id, sha256").not("sha256", "is", null),
+  ]);
+
+  if (vehicleResponse.error) {
+    throw new Error(vehicleResponse.error.message);
+  }
+  if (documentResponse.error) {
+    throw new Error(documentResponse.error.message);
+  }
+
+  const vehicleRows = (vehicleResponse.data ?? []) as VehicleRow[];
+  const documentRows = (documentResponse.data ?? []) as DocumentRow[];
+
+  const ridersByValue = new Map<string, string[]>();
+  for (const row of vehicleRows) {
+    for (const { field } of VEHICLE_FIELDS) {
+      const key = normalizeKycMatchKey(row[field]);
+      if (!key) continue;
+      const indexKey = `${field}:${key}`;
+      const riders = ridersByValue.get(indexKey) ?? [];
+      if (!riders.includes(row.rider_id)) riders.push(row.rider_id);
+      ridersByValue.set(indexKey, riders);
+    }
+  }
+
+  const ridersByHash = new Map<string, string[]>();
+  for (const row of documentRows) {
+    if (!row.sha256) continue;
+    const riders = ridersByHash.get(row.sha256) ?? [];
+    if (!riders.includes(row.rider_id)) riders.push(row.rider_id);
+    ridersByHash.set(row.sha256, riders);
+  }
+
+  const vehicleByRider = new Map(vehicleRows.map((row) => [row.rider_id, row]));
+  const hashesByRider = new Map<string, string[]>();
+  for (const row of documentRows) {
+    if (!row.sha256) continue;
+    const hashes = hashesByRider.get(row.rider_id) ?? [];
+    hashes.push(row.sha256);
+    hashesByRider.set(row.rider_id, hashes);
+  }
+
+  const matches: Match[] = [];
+  for (const riderId of riderIds) {
+    const vehicle = vehicleByRider.get(riderId);
+    if (vehicle) {
+      for (const { field, label } of VEHICLE_FIELDS) {
+        const key = normalizeKycMatchKey(vehicle[field]);
+        if (!key) continue;
+        for (const otherRiderId of ridersByValue.get(`${field}:${key}`) ?? []) {
+          if (otherRiderId !== riderId) {
+            matches.push({ riderId, field, label, otherRiderId });
+          }
+        }
+      }
+    }
+
+    for (const hash of hashesByRider.get(riderId) ?? []) {
+      for (const otherRiderId of ridersByHash.get(hash) ?? []) {
+        if (otherRiderId !== riderId) {
+          matches.push({
+            riderId,
+            field: "photo",
+            label: "Identical photo",
+            otherRiderId,
+          });
+        }
+      }
+    }
+  }
+
+  if (matches.length === 0) return result;
+
+  const otherRiderIds = [...new Set(matches.map((match) => match.otherRiderId))];
+  const { data: profiles, error: profileError } = await supabase
+    .from("rider_profiles")
+    .select("profile_id, kyc_status, profiles ( display_name )")
+    .in("profile_id", otherRiderIds);
+
+  if (profileError) {
+    throw new Error(profileError.message);
+  }
+
+  type ProfileJoin = { display_name: string } | { display_name: string }[] | null;
+  const profileById = new Map<string, { name: string; status: string }>();
+  for (const row of profiles ?? []) {
+    const join = row.profiles as ProfileJoin;
+    const profile = Array.isArray(join) ? join[0] : join;
+    profileById.set(row.profile_id as string, {
+      name: profile?.display_name?.trim() || "Unnamed rider",
+      status: row.kyc_status as string,
+    });
+  }
+
+  const seen = new Set<string>();
+  for (const match of matches) {
+    const dedupeKey = `${match.riderId}:${match.field}:${match.otherRiderId}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    const other = profileById.get(match.otherRiderId);
+    const flags = result.get(match.riderId) ?? [];
+    flags.push({
+      field: match.field,
+      label: match.label,
+      otherRiderId: match.otherRiderId,
+      otherRiderName: other?.name ?? "Unknown rider",
+      otherRiderStatus: other?.status ?? "unknown",
+    });
+    result.set(match.riderId, flags);
+  }
+
+  // Rejected/resubmit matches are the strongest signal, so show them first.
+  const statusRank = (status: string) =>
+    status === "rejected" || status === "resubmit" ? 0 : 1;
+  for (const [riderId, flags] of result) {
+    result.set(
+      riderId,
+      flags.sort((a, b) => statusRank(a.otherRiderStatus) - statusRank(b.otherRiderStatus)),
+    );
+  }
+
+  return result;
+}

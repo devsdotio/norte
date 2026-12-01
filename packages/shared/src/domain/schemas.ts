@@ -8,7 +8,7 @@ import {
   UserRole,
   VehicleTier,
 } from "./enums";
-import { KycDocumentKind } from "./kyc";
+import { KycDocumentKind, KycDocumentReviewStatus } from "./kyc";
 
 export const vehicleTierSchema = z.nativeEnum(VehicleTier);
 export const serviceVerticalSchema = z.nativeEnum(ServiceVertical);
@@ -63,7 +63,10 @@ export const riderKycDocumentSchema = z.object({
   storagePath: z.string().min(1),
   mimeType: z.string().min(1),
   sha256: z.string().nullable().optional(),
+  reviewStatus: z.nativeEnum(KycDocumentReviewStatus),
+  reviewNote: z.string().nullable().optional(),
   uploadedAt: z.string().datetime(),
+  reviewedAt: z.string().datetime().nullable().optional(),
 });
 
 export type RiderKycDocument = z.infer<typeof riderKycDocumentSchema>;

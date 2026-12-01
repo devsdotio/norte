@@ -45,8 +45,9 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | Table | Purpose |
 |-------|---------|
 | `profiles` | 1:1 with `auth.users`; role, display name, phone, locale |
-| `rider_profiles` | Tier, KYC status, service toggles, commission wallet balance (ledger-derived) |
-| `service_zones` | Polygon, slug, enabled, phase, optional fee overrides |
+| `rider_profiles` | Tier, KYC status (`draft` → `pending` → `approved` / `rejected` / `resubmit`), service toggles, `kyc_submitted_at`, KYC consent (`kyc_consent_at`, `kyc_consent_version`); commission wallet balance is planned, not migrated |
+| `rider_vehicle_details` | 1:1 unit data read off the license + OR/CR: plate, OR/CR numbers, make/model/color, franchise, engine/chassis, license number + expiry |
+| `service_zones` | Polygon, slug, `enabled`, `phase`, `delivery_fee_base_centavos` (per-zone fee override) |
 | `zone_fare_config` | Optional normalized fare rows if zones outgrow one JSON column |
 
 **Indexes:** `service_zones(slug)` unique; GIST on zone polygon.
@@ -80,6 +81,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 |-------|---------|
 | `errand_status_events` | Append-only: `errand_id`, `from_status`, `to_status`, `actor_id`, `at` |
 | `errand_receipts` | One Pabili receipt per errand: photo `storage_path`, `mime_type`, `goods_total_centavos`, submitting rider |
+| `rider_kyc_documents` | One row per `kind` (`government_id`, `drivers_license_front`, `drivers_license_back`, `vehicle_or`, `vehicle_cr`, `selfie`): `storage_path`, `mime_type`, `sha256` (content fingerprint for cross-account reuse), `review_status`, `review_note`, `reviewed_by`/`reviewed_at`; bucket `kyc-documents` is written only by the `kyc-upload` Edge Function (JPEG re-encode, no client writes) |
 | `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency |
 | `payment_intents` | Xendit / manual prefund IDs, status, link to errand |
 | `errand_settlements` | Door cash record: receipt goods, delivery fee, tip, 12% commission, cash collected, change |
@@ -95,6 +97,21 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `errand_messages` | Trip-scoped chat; varchar body, `created_at` |
 
 Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips to cold storage when volume warrants (see lifecycle).
+
+## Implementation status (migrations)
+
+Migrations live in `supabase/migrations/`; head is `20251201090000_rider_kyc_v2.sql` (18 files).
+
+| Group | Tables migrated | Migration(s) |
+|-------|-----------------|--------------|
+| Identity & config | `profiles`, `service_zones`, `rider_profiles` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards) |
+| Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000` |
+| Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000` |
+| Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details` | `20251128100000`, `20251201090000` |
+| **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages` | — |
+| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` (only `service_zones.delivery_fee_base_centavos` exists) | — |
+
+Every table added above needs its group, RLS policies and access-path indexes in the same migration.
 
 ## Location data strategy
 
@@ -115,7 +132,7 @@ Matching (F5.2) reads **current** presence + PostGIS `ST_DWithin`, not full hist
 3. Keep policies **simple** — one policy per command/role where possible; avoid deep subqueries per row.
 4. **Heavy admin reads** (KYC queue, exports): server routes in web-admin with service role + application checks — not wide-open service key in browser.
 5. **Security definer** RPCs for multi-step accept/confirm; grant `EXECUTE` to `authenticated`, validate caller inside function.
-6. **Privileges are part of the policy** (ADR-016): clients hold `SELECT` only on `rider_presence`, `SELECT`/`INSERT` on `rider_profiles`, and never `UPDATE` on trust or money columns. `kyc_status` / `vehicle_tier` are trigger-guarded for ops; internal helpers (`release_errand_float`, `log_errand_status_event`) are revoked from `PUBLIC`.
+6. **Privileges are part of the policy** (ADR-016): clients hold `SELECT` only on `rider_presence`, `SELECT`/`INSERT` on `rider_profiles`, and never `UPDATE` on trust or money columns. `kyc_status` / `vehicle_tier` are trigger-guarded for ops; `rider_kyc_documents` review columns are ops-only (a client upsert resets them to `pending` and parks the rider back in `draft`); internal helpers (`release_errand_float`, `log_errand_status_event`) are revoked from `PUBLIC`.
 
 Test RLS with integration tests (`docs/TESTING.md`).
 
@@ -160,7 +177,7 @@ PR checklist for DB changes:
 | `errand_status_events` | Keep all | Admin/history slow | Partition by month; move &gt;12mo to archive |
 | `errand_messages` | Keep all | Storage size | Archive with errand |
 | Location samples (if added) | — | Always high volume | Daily partitions + TTL job |
-| KYC / receipts in Storage | Lifecycle rules | Bucket growth | Compress client-side; admin retention policy per `COMPLIANCE.md` |
+| KYC / receipts in Storage | Lifecycle rules | Bucket growth | KYC re-encoded server-side (EXIF/GPS stripped); admin retention policy per `COMPLIANCE.md` |
 
 **Analytics:** Pilot uses SQL in admin. At district scale, replicate to read replica or export to warehouse — **do not** run heavy BI on primary without limits (`docs/SCALABILITY.md`).
 
