@@ -8,7 +8,7 @@
 
 ## Test plan
 
-- [ ] `pnpm typecheck` (when applicable)
+- [ ] `pnpm typecheck` and `pnpm test` (or wait for **CI / verify** on this PR)
 - [ ] Manual steps:
 
 ## Docs

@@ -1,29 +1,21 @@
-# Open questions (team discussion)
+# Open questions
 
-Update as decisions land → move to `DECISIONS.md`.
-
-## Product & MVP
-
-1. **Social sign-in (F1.1)** — Required for pilot or phone-only first?
-2. **Merchant app** — Merchant queue in web-only vs in mobile flavor?
-3. **Liveness (F1.5)** — Build in-house vs vendor (cost, offline)?
-4. **Phase 1 cut** — Which F2.x/F3.x items are strictly required for Bogo soft launch?
+Locked pilot answers moved to **`docs/PHASE1_LOCKED.md`** and ADRs in **`docs/DECISIONS.md`**.
 
 ## Infrastructure
 
-5. **SMS OTP** — Semaphore vs Twilio (delivery in Bogo)?
-6. **Maps** — Pilot with one provider vs hybrid (see ADR-003)?
-7. **Supabase region** — Closest to PH for latency?
-8. **Staging** — Who owns Supabase staging project and test phones?
+1. **SMS OTP** — Semaphore vs Twilio (delivery in Bogo)? Dev uses Supabase test phone numbers + a fixed OTP; no vendor is wired yet.
+2. **Maps** — ADR-003; pick after Sprint 1 scaffold?
+3. **Supabase region** — Singapore vs ap-southeast nearest?
+4. **Staging** — Who owns shared Supabase staging + test devices?
 
-## Team & process
+## Team & ops
 
-9. **CODEOWNERS** — GitHub handles for mobile vs admin vs DB?
-10. **On-call** — Who responds to dispatch/payment failures during pilot?
-11. **Bisaya/Cebuano** — UI language scope for v1?
+5. **CODEOWNERS** — GitHub `@handles` for mobile / admin / DB?
+6. **On-call** — Who handles payment/float incidents during pilot?
 
-## Growth (4th District)
+## Post-pilot tuning (not blocking Sprint 1)
 
-12. **Zone boundaries** — Official GIS from LGU vs drawn polygons?
-13. **Cross-municipality trips** — Allowed in v1 or Bogo-only polygon?
-14. **Support channel** — Facebook Messenger, hotline, in-app only?
+7. Per-km fee outside Bogo proper (`deliveryFeePerKmPhp` currently `0`).
+8. Bisaya UI — which screens first after English MVP?
+9. Vendor liveness / face-match SDK (F1.5 Phase 2). Phase 1 ships an in-app camera selfie that ops compares to the license by eye — no automated score or spoof detection.

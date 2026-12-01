@@ -1,27 +1,36 @@
 # Implementation roadmap
 
-## Sprint 1 — Foundation & auth
+Aligned with `docs/PILOT.md` and `docs/PAYMENTS.md`. Live status: **`docs/PHASE1_STATUS.md`**.
 
-- Monorepo, Expo + NativeWind scaffold, Supabase project
-- F1.1–F1.4: OTP, profiles, tier + KYC upload
-- RLS skeleton, storage buckets for KYC
+## Sprint 1 — Foundation & trust
 
-## Sprint 2 — Delivery & dispatch
+- ✅ Supabase migrations per **`docs/DATABASE.md`**: PostGIS, profiles, `rider_profiles`, `service_zones`, `rider_presence`, `errands`, RLS, pick/accept/decline RPCs
+- ✅ Capacity defaults per **`docs/SCALABILITY.md`** (location throttle, no fleet-wide Realtime)
+- ✅ F1.1–F1.4: OTP screens, tier registration, per-document KYC (license front/back, OR/CR, gov ID), unit details (real SMS vendor still open)
+- 🔧 F1.5: in-app camera selfie + ops face comparison (no automated liveness until Phase 2)
+- ✅ F6.1 schema + RPCs: declared float, tier caps, reserve/release
+- ⬜ F1.6 tiered approval
 
-- F5.1–F5.3, F3.1–F3.4: Padala E2E, PostGIS match Edge Function, driver toggles, GPS
-- Maps provider adapter (stub or first impl)
+## Sprint 2 — Pabili core loop
 
-## Sprint 3 — Commerce & payments
+- ✅ F2.1–F2.3: request, pick rider, confirm (photo attachment still missing)
+- ✅ F2.5–F2.6: receipt + COD completion
+- ✅ F5.1 toggles, F5.2 match RPC + customer picker
+- ⬜ F2.4 settlement-mode UI
+- ⬜ F5.3 live map, F5.5 chat
+- ⬜ F6.5 receipt mismatch
 
-- F2.1–F2.4, F6.1–F3: Food feeds, cart, merchant queue
-- Xendit sandbox, commission wallet ledger
+## Sprint 3 — Padeliver & prefund
 
-## Sprint 4 — Safety & Phase 1 launch
+- ⬜ F3.1–F3.4: Padeliver E2E, delivery-fee-only settlement
+- ⬜ F6.2 Xendit prefund path for over-float Pabili (manual GCash proof first, ADR-013)
+- ⬜ F6.3–F6.4 commission wallet + ledger (`ledger_entries`, `payment_intents`)
 
-- F7.1–F7.3, F5.4–F5.5, F7.4 essentials
-- Bogo field test (weak signal), EAS production builds
+## Sprint 4 — Safety & Bogo launch
+
+- ⬜ F7.1–F7.4, F5.4, F6.5 disputes
+- ⬜ Field test weak signal; EAS production builds
 
 ## Phase 2
 
-- F4.x passenger modules after `COMPLIANCE.md` passenger section complete
-- Multi-municipality zones in 4th District
+- F4.x passenger; F2.7 optional store directory; multi-municipality zones

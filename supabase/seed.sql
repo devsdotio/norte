@@ -1,0 +1,2 @@
+-- Local `supabase db reset` seed — Bogo zone is also in migration 20251127140001.
+-- Add dev fixtures here (test users via auth, sample riders) when needed.

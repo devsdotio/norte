@@ -1,0 +1,158 @@
+import type { ErrandStatus } from "@norte/shared";
+import * as ImagePicker from "expo-image-picker";
+
+import { readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
+import { supabase } from "./supabase";
+
+const BUCKET = "errand-receipts";
+
+export type ErrandReceiptRow = {
+  id: string;
+  errandId: string;
+  storagePath: string;
+  mimeType: string;
+  goodsTotalCentavos: number;
+  createdAt: string;
+};
+
+type ErrandReceiptDbRow = {
+  id: string;
+  errand_id: string;
+  storage_path: string;
+  mime_type: string;
+  goods_total_centavos: number;
+  created_at: string;
+};
+
+export type PickedReceiptImage = { uri: string; mimeType: string };
+
+function extensionForMime(mime: string): string {
+  if (mime === "image/png") return "png";
+  if (mime === "image/webp") return "webp";
+  return "jpg";
+}
+
+function receiptPath(errandId: string, mime: string): string {
+  const suffix = Math.random().toString(36).slice(2, 10);
+  return `${errandId}/${Date.now()}-${suffix}.${extensionForMime(mime)}`;
+}
+
+/**
+ * F2.5 — pick the photo of the store receipt.
+ *
+ * Receipts are not identity evidence, so the gallery is allowed here. KYC
+ * images are camera-only (`captureKycPhoto` in `./kyc-upload`).
+ */
+export async function pickErrandReceiptImage(): Promise<PickedReceiptImage | null> {
+  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!permission.granted) {
+    return null;
+  }
+
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ["images"],
+    quality: 0.85,
+    allowsEditing: false,
+  });
+
+  if (result.canceled || !result.assets[0]) {
+    return null;
+  }
+
+  const asset = result.assets[0];
+  return {
+    uri: asset.uri,
+    mimeType: resolveKycMime(asset.uri, asset.mimeType ?? asset.type),
+  };
+}
+
+/**
+ * F2.5 — upload the receipt photo, then record the real goods total.
+ * The RPC moves the errand purchasing → in_transit.
+ */
+export async function submitErrandReceipt(input: {
+  errandId: string;
+  fileUri: string;
+  mimeType: string;
+  goodsTotalCentavos: number;
+}): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string }> {
+  const mimeType = resolveKycMime(input.fileUri, input.mimeType);
+  const path = receiptPath(input.errandId, mimeType);
+
+  let arrayBuffer: ArrayBuffer;
+  try {
+    arrayBuffer = await readFileAsArrayBuffer(input.fileUri);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Could not read the receipt photo." };
+  }
+
+  const { error: storageError } = await supabase.storage.from(BUCKET).upload(path, arrayBuffer, {
+    upsert: false,
+    contentType: mimeType,
+  });
+
+  if (storageError) {
+    return { error: storageError.message };
+  }
+
+  const { data, error } = await supabase.rpc("rider_submit_receipt", {
+    p_errand_id: input.errandId,
+    p_storage_path: path,
+    p_mime_type: mimeType,
+    p_goods_total_centavos: input.goodsTotalCentavos,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Receipt was not recorded." };
+  }
+
+  const row = data as { id: string; status: string };
+  return { errand: { id: row.id, status: row.status as ErrandStatus } };
+}
+
+/** F2.5 — the receipt recorded for an errand, if the rider already submitted one. */
+export async function fetchErrandReceipt(
+  errandId: string,
+): Promise<{ receipt?: ErrandReceiptRow | null; error?: string }> {
+  const { data, error } = await supabase
+    .from("errand_receipts")
+    .select("id, errand_id, storage_path, mime_type, goods_total_centavos, created_at")
+    .eq("errand_id", errandId)
+    .maybeSingle();
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { receipt: null };
+  }
+
+  const row = data as ErrandReceiptDbRow;
+  return {
+    receipt: {
+      id: row.id,
+      errandId: row.errand_id,
+      storagePath: row.storage_path,
+      mimeType: row.mime_type,
+      goodsTotalCentavos: row.goods_total_centavos,
+      createdAt: row.created_at,
+    },
+  };
+}
+
+/** F2.5 — short-lived link so the customer can view the receipt photo. */
+export async function receiptSignedUrl(
+  storagePath: string,
+): Promise<{ url?: string; error?: string }> {
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(storagePath, 60 * 60);
+
+  if (error) {
+    return { error: error.message };
+  }
+  return { url: data?.signedUrl };
+}

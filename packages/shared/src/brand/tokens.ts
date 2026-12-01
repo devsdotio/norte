@@ -9,8 +9,8 @@ export const brandColors = {
 } as const;
 
 export const serviceColors = {
-  foodMart: "#EF4444",
-  padala: "#F59E0B",
+  pabili: "#EF4444",
+  padeliver: "#F59E0B",
   sakay: "#10B981",
   barkada: "#2563EB",
 } as const;

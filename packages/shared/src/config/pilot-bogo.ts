@@ -1,0 +1,33 @@
+import { VehicleTier } from "../domain/enums";
+import {
+  DEFAULT_FLOAT_RESERVE_MULTIPLIER,
+  DEFAULT_TIER_CASH_CAP_PHP,
+} from "../domain/payments";
+
+/**
+ * Locked Phase 1 (Bogo) parameters — change only via PR + `docs/PHASE1_LOCKED.md`.
+ */
+export const PHASE1_BOGO = {
+  zoneSlug: "bogo-city",
+  /** Flat delivery fee within Bogo city proper (PHP) */
+  deliveryFeeBasePhp: 55,
+  /** Per-km add-on outside city proper core (0 = not used in pilot v1) */
+  deliveryFeePerKmPhp: 0,
+  floatReserveMultiplier: DEFAULT_FLOAT_RESERVE_MULTIPLIER,
+  tierCashCapPhp: { ...DEFAULT_TIER_CASH_CAP_PHP },
+  /** Platform commission on delivery fee only during pilot */
+  commissionRateOnDelivery: 0.12,
+  commissionWalletMinBalancePhp: 200,
+  /** Rider must confirm within this window after customer selects */
+  riderConfirmTimeoutSeconds: 300,
+  /** Rider decline → customer re-picks (no auto-dispatch) */
+  autoReassignOnDecline: false,
+  /** Foreground GPS refresh while rider is online (seconds). See docs/SCALABILITY.md */
+  riderLocationRefreshSeconds: 60,
+  /** KYC images kept after a rider is deactivated (docs/COMPLIANCE.md). */
+  kycRetentionMonthsAfterDeactivation: 12,
+} as const;
+
+export function tierCapForVehicle(tier: VehicleTier): number {
+  return PHASE1_BOGO.tierCashCapPhp[tier];
+}

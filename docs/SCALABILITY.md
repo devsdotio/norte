@@ -1,0 +1,134 @@
+# Scalability & capacity
+
+How Norte grows from **Bogo pilot** to **4th District** (and beyond) without rewriting the core loop. This doc complements `docs/ARCHITECTURE.md` (stack) and `docs/DATABASE.md` (data layer).
+
+**Principle:** Scale **behavior** first (throttling, indexes, stateless workers), then **vertical** Supabase/Postgres, then **horizontal** add-ons (cache, replicas, dedicated matchers).
+
+## Traffic tiers
+
+Use these as planning brackets — not hard SLAs until instrumentation exists.
+
+| Tier | Rough signal | Infra posture | Product scope |
+|------|----------------|---------------|---------------|
+| **0 — Pilot** | &lt;500 completed trips/mo, &lt;50 concurrent online riders | Default Supabase; single region; no cache | Bogo only (`docs/PILOT.md`) |
+| **1 — City** | 5k trips/mo, hundreds of peak concurrent clients | Pooler required; index review; Sentry + DB metrics | Bogo stable + maybe 1–2 zones |
+| **2 — District** | 50k+ trips/mo, thousands of Realtime topics | Read replica for admin/reporting; strict location throttle; consider geo cache | Multi-municipality `service_zones` |
+| **3 — Break-glass** | Realtime or match p95 SLO breached | Redis (or similar) for rider geo; optional dedicated match service; partition archival | Phase 2 verticals only after compliance |
+
+**Upgrade trigger:** Move up a tier when **any** of: match RPC p95 &gt; 500ms, DB CPU sustained &gt; 70%, Realtime connection limit warnings, or connection pool saturation — for **7 days**.
+
+## Horizontal vs vertical
+
+| Layer | Scales how | Norte approach |
+|-------|------------|---------------|
+| **Mobile / web clients** | Horizontally (users bring devices) | Stateless; config from API + `PHASE1_BOGO` defaults |
+| **Edge Functions** | Horizontal (stateless instances) | One function per use case; no in-memory fleet state |
+| **Next.js admin** | Horizontal (serverless/Node replicas) | Server routes + pooler; no session DB in app server |
+| **Postgres (Supabase)** | Vertical first (CPU/RAM/disk) | Indexes, short transactions, partial indexes, archival |
+| **Postgres reads** | Horizontal via **replicas** | Admin analytics / exports off primary |
+| **Realtime** | Connection & message limits | Minimize channels; throttle writes |
+| **Storage** | Horizontal (object store) | CDN not required pilot; lifecycle rules on buckets |
+
+There is **no** custom Kubernetes requirement for Phase 1–2 if the above rules are followed.
+
+## Hot paths & budgets
+
+| Path | Target (Tier 0–1) | Techniques |
+|------|-------------------|------------|
+| **Nearby riders (F5.2)** | p95 &lt; 300ms | PostGIS `ST_DWithin`, partial index `online`, limit 20 results, `statement_timeout` on RPC |
+| **Accept / confirm errand** | p95 &lt; 200ms | Single transaction; conditional `UPDATE`; no external I/O in txn |
+| **List my errands** | p95 &lt; 150ms | Index `(customer_id, created_at DESC)`; paginate 20 |
+| **Rider location on map** | Smooth UX, low DB load | Throttle updates; presence row only (see `DATABASE.md`) |
+| **Xendit webhook** | Idempotent, fast 200 | Unique idempotency key; async status reconcile |
+
+## Realtime strategy
+
+Supabase Realtime is convenient but **not** infinite scale.
+
+1. **Subscribe narrowly** — customer: active errand channel only; rider: own presence + active errand.
+2. **Do not** broadcast all rider locations to all customers.
+3. **Throttle** location patches server-side if clients misbehave (rate limit RPC).
+4. **Fallback:** polling presence every 10s on weak networks (`F5.4`) instead of permanent Realtime.
+
+**Tier 2+:** If connection count approaches plan limits, prefer **polling + REST** for non-critical screens and reserve Realtime for in-trip tracking only.
+
+## Caching
+
+| Data | Cache where | TTL | Invalidate |
+|------|-------------|-----|------------|
+| `service_zones` / fare config | Edge Function memory or CDN | 5–15 min | On admin zone update |
+| Static reference (tier caps default) | App bundle via `@norte/shared` | App release | New release |
+| Nearby riders | **Do not** cache long in pilot | — | Stale float is a payment risk |
+| Session / JWT | Client secure storage | Supabase session | Logout |
+
+**Tier 3:** Short-TTL **geo cache** (Redis) for rider positions **read-only** for discovery — must still reconcile float from Postgres on accept.
+
+## Rate limiting & abuse
+
+Implement progressively:
+
+| Endpoint / action | Pilot limit |
+|-------------------|-------------|
+| Create errand | e.g. 10 / hour / customer |
+| OTP / sign-in | Supabase Auth defaults + provider limits |
+| Location update RPC | e.g. 4 / minute / rider min |
+| Admin export | Auth + audit log |
+
+Use Edge Function or Supabase **database** rate counters for critical paths; avoid trusting client only.
+
+## Multi-zone scale
+
+- **One codebase**, **many `service_zones` rows** (ADR-005).
+- Every errand carries `zone_id` — queries and indexes are zone-scoped where ops dashboards need it.
+- Enable new municipalities via **config + compliance** (`COMPLIANCE.md`), not new deployments.
+- LGU-specific SOS numbers and fare caps as zone metadata columns.
+
+## Observability (required before Tier 1)
+
+| Signal | Tool |
+|--------|------|
+| App errors | Sentry (mobile + web) |
+| Edge Function failures | Supabase logs + Sentry |
+| DB slow queries | Supabase query performance / `pg_stat_statements` |
+| Pool wait time | Supabase dashboard |
+| Business SLO | `errand_id`-tagged logs on confirm → delivered duration |
+
+Define alerts on error rate and match latency before expanding zones.
+
+## Break-glass options (Tier 3)
+
+Only after evidence from metrics — not speculative rewrite.
+
+1. **Redis (or Upstash)** — ephemeral rider locations for map/discovery; Postgres remains source of truth for accept.
+2. **Read replica** — admin KYC queue, earnings reports, CSV export.
+3. **Dedicated match worker** — if PostGIS on primary is CPU-bound; still one assignment transaction in Postgres.
+4. **Partition / archive** — `errand_status_events`, old `errands` per `DATABASE.md`.
+5. **Queue** — `pgmq` or external queue for webhook retries and notification fan-out if Edge timeouts increase.
+
+Each break-glass item needs an **ADR** in `docs/DECISIONS.md`.
+
+## What we are not building early
+
+- Multi-region active-active Postgres
+- Custom sharding by customer
+- Event-sourced everything
+- Microservices per vertical (Pabili service, Padeliver service) — use **modules + Edge Functions** instead
+
+## Checklist: “ready for more users”
+
+Before marketing push or new municipality:
+
+- [ ] `docs/DATABASE.md` indexes exist for hot paths
+- [ ] RLS integration tests for customer / rider / admin paths
+- [ ] Location throttle shipped in mobile
+- [ ] Pooler used from Edge and server routes
+- [ ] Sentry + slow-query monitoring on
+- [ ] Rate limits on errand create and location RPC
+- [ ] Runbook for payment/float incidents (`OPEN_QUESTIONS.md` on-call)
+
+## Related docs
+
+- `docs/DATABASE.md` — schema, indexes, lifecycle
+- `docs/ARCHITECTURE.md` — stack summary
+- `docs/MODULES.md` — adding capacity-sensitive features
+- `docs/PAYMENTS.md` — float correctness under load

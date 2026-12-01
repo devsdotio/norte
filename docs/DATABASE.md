@@ -1,0 +1,202 @@
+# Database design & optimization
+
+**Canonical** for Postgres schema, migrations, indexes, RLS, and what belongs in the DB vs Storage. Implement via `supabase/migrations/`; align Zod/types in `@norte/shared`.
+
+Before authoring migrations, follow Supabase/Postgres performance guidance (indexes, RLS, connection pooling, locking). See also `docs/SCALABILITY.md` for traffic growth tiers.
+
+## Design goals
+
+1. **Server-authoritative** — errand status, float reserve/release, settlement, and ledger writes happen in **transactions** (RPC or Edge Function), not from client `UPDATE` alone.
+2. **Queryable over convenient** — columns you filter or join on (status, `zone_id`, `kind`, money) are real columns, not buried in untyped JSON.
+3. **Small hot rows** — active-trip tables stay narrow; large blobs and histories are split or archived.
+4. **Zone-ready** — every operational row is attributable to a `service_zone` (or null only during migration).
+5. **RLS by default** — no user-facing table without policies; admin bypass only in server-side web-admin.
+
+## Money & types
+
+| Data | Postgres type | Notes |
+|------|---------------|--------|
+| PHP amounts (goods, fees, float) | `bigint` **centavos** (×100) or `numeric(12,2)` | **Never** `float`/`real`. Prefer **centavos as `bigint`** for ledger math. |
+| IDs | `uuid` | `gen_random_uuid()`; consider time-ordered UUIDs later if index bloat matters. |
+| Timestamps | `timestamptz` | Always UTC in DB; apps format for PH. |
+| Enums | `text` + `CHECK` or Postgres `enum` | Must match `@norte/shared` literals (`SettlementMode`, `ErrandStatus`, …). |
+| Geo | `geography(Point, 4326)` | PostGIS; use **geography** for distance in meters (`ST_DWithin`). |
+| Zone boundary | `geography(Polygon, 4326)` | One row per municipality in `service_zones`. |
+
+Domain defaults for caps and fees remain in `PHASE1_BOGO`; **per-zone overrides** live in `service_zones` / `zone_fare_config` rows, not duplicated in rider rows.
+
+## What lives where
+
+| Store | Use for | Do **not** use for |
+|-------|---------|-------------------|
+| **Postgres** | Errands, status, float, ledger, profiles, presence, chat metadata, audit events | Full image bytes, long chat transcripts at high volume without archival plan |
+| **Supabase Storage** | KYC scans, receipt photos, POD images, prefund screenshots | Primary search/filter fields (store path + content hash in DB) |
+| **Client (MMKV/SQLite)** | Offline outbox, draft forms, cached zone list | Source of truth for money or errand status |
+| **Edge / CDN** | Static assets | Dynamic errand state |
+
+**Rule:** DB rows hold `storage_path`, `mime_type`, optional `sha256`, and `uploaded_at` — not base64.
+
+## Table groups (Phase 1 target)
+
+Names are normative for first migrations; extend via `docs/MODULES.md` checklist.
+
+### 1. Identity & config (low churn)
+
+| Table | Purpose |
+|-------|---------|
+| `profiles` | 1:1 with `auth.users`; role, display name, phone, locale |
+| `rider_profiles` | Tier, KYC status (`draft` → `pending` → `approved` / `rejected` / `resubmit`), service toggles, `kyc_submitted_at`, KYC consent (`kyc_consent_at`, `kyc_consent_version`); commission wallet balance is planned, not migrated |
+| `rider_vehicle_details` | 1:1 unit data read off the license + OR/CR: plate, OR/CR numbers, make/model/color, franchise, engine/chassis, license number + expiry |
+| `service_zones` | Polygon, slug, `enabled`, `phase`, `delivery_fee_base_centavos` (per-zone fee override) |
+| `zone_fare_config` | Optional normalized fare rows if zones outgrow one JSON column |
+
+**Indexes:** `service_zones(slug)` unique; GIST on zone polygon.
+
+### 2. Operational hot path (high read/write)
+
+| Table | Purpose |
+|-------|---------|
+| `rider_presence` | One row per rider: `online`, `last_location`, `declared_cash_centavos`, `reserved_float_centavos`, `updated_at` |
+| `errands` | Current errand snapshot: `kind`, `status`, `settlement_mode`, parties, estimates, `zone_id`, timestamps |
+| `float_reservations` | Optional explicit reservation rows linked to `errand_id` (if not only denormalized on presence) |
+
+**Errand state:** Use `ErrandStatus` from `@norte/shared`. Transitions only through `accept_errand`, `confirm_errand`, `advance_errand_status`, etc. — each uses `UPDATE … WHERE id = $1 AND status = $expected` inside a transaction.
+
+**Indexes (errands):**
+
+- `(customer_id, created_at DESC)` — history
+- `(rider_id)` **partial** `WHERE status NOT IN ('delivered','cancelled','disputed')` — active job
+- `(zone_id, status, created_at)` **partial** `WHERE status IN ('awaiting_rider','awaiting_confirm',…)` — ops dashboards
+- **Unique partial** `(rider_id) WHERE status NOT IN ('delivered','cancelled','disputed')` — one active errand per rider (`errands_one_active_per_rider_idx`)
+
+**Indexes (rider_presence / matching F5.2):**
+
+- GIST on `last_location`
+- **Partial** btree: `(zone_id, online)` `WHERE online = true`
+- Composite eligibility filters (tier, toggles) as btree columns — avoid function-heavy indexes until needed
+
+### 3. Audit & money (append-mostly)
+
+| Table | Purpose |
+|-------|---------|
+| `errand_status_events` | Append-only: `errand_id`, `from_status`, `to_status`, `actor_id`, `at` |
+| `errand_receipts` | One Pabili receipt per errand: photo `storage_path`, `mime_type`, `goods_total_centavos`, submitting rider |
+| `rider_kyc_documents` | One row per `kind` (`government_id`, `drivers_license_front`, `drivers_license_back`, `vehicle_or`, `vehicle_cr`, `selfie`): `storage_path`, `mime_type`, `sha256` (content fingerprint for cross-account reuse), `review_status`, `review_note`, `reviewed_by`/`reviewed_at`; bucket `kyc-documents` is written only by the `kyc-upload` Edge Function (JPEG re-encode, no client writes) |
+| `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency |
+| `payment_intents` | Xendit / manual prefund IDs, status, link to errand |
+| `errand_settlements` | Door cash record: receipt goods, delivery fee, tip, 12% commission, cash collected, change |
+
+**Ledger idempotency:** `UNIQUE (provider, idempotency_key)` on `ledger_entries` (or `payment_events`). Webhooks must be safe to retry (ADR-004).
+
+**Indexes:** `(errand_id, created_at)` on events; `(rider_id, created_at)` on ledger for earnings views.
+
+### 4. Messaging (Phase 1 lean)
+
+| Table | Purpose |
+|-------|---------|
+| `errand_messages` | Trip-scoped chat; varchar body, `created_at` |
+
+Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips to cold storage when volume warrants (see lifecycle).
+
+## Implementation status (migrations)
+
+Migrations live in `supabase/migrations/`; head is `20251201090000_rider_kyc_v2.sql` (18 files).
+
+| Group | Tables migrated | Migration(s) |
+|-------|-----------------|--------------|
+| Identity & config | `profiles`, `service_zones`, `rider_profiles` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards) |
+| Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000` |
+| Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000` |
+| Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details` | `20251128100000`, `20251201090000` |
+| **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages` | — |
+| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` (only `service_zones.delivery_fee_base_centavos` exists) | — |
+
+Every table added above needs its group, RLS policies and access-path indexes in the same migration.
+
+## Location data strategy
+
+GPS is the highest-volume write path. **Do not** persist every ping forever in Phase 1.
+
+| Mode | Behavior |
+|------|----------|
+| **MVP** | Update `rider_presence.last_location` only; throttle client to **15–30s** on active trip, **60s** when online idle |
+| **Customer map** | Subscribe to **one** Realtime channel per active errand (rider presence row), not global fleet |
+| **Later** | Optional `rider_location_samples` with **partition by day** and **7–30 day retention** for disputes |
+
+Matching (F5.2) reads **current** presence + PostGIS `ST_DWithin`, not full history.
+
+## RLS performance
+
+1. Enable RLS on every application table.
+2. Prefer `auth.uid()` wrapped as `(select auth.uid())` in policies (Supabase planner cache).
+3. Keep policies **simple** — one policy per command/role where possible; avoid deep subqueries per row.
+4. **Heavy admin reads** (KYC queue, exports): server routes in web-admin with service role + application checks — not wide-open service key in browser.
+5. **Security definer** RPCs for multi-step accept/confirm; grant `EXECUTE` to `authenticated`, validate caller inside function.
+6. **Privileges are part of the policy** (ADR-016): clients hold `SELECT` only on `rider_presence`, `SELECT`/`INSERT` on `rider_profiles`, and never `UPDATE` on trust or money columns. `kyc_status` / `vehicle_tier` are trigger-guarded for ops; `rider_kyc_documents` review columns are ops-only (a client upsert resets them to `pending` and parks the rider back in `draft`); internal helpers (`release_errand_float`, `log_errand_status_event`) are revoked from `PUBLIC`.
+
+Test RLS with integration tests (`docs/TESTING.md`).
+
+## Transactions & locking
+
+| Operation | Pattern |
+|-----------|---------|
+| Rider accept / confirm | Single transaction: lock errand row → verify status → reserve float → update presence → insert event |
+| Complete / cancel | Release float in **same** transaction as terminal status |
+| Double accept | Prevented by conditional `UPDATE` row count = 0 → return conflict to client |
+
+Keep transactions **short** — no external HTTP inside DB transactions (call Xendit after commit, reconcile via webhook).
+
+## Connection pooling
+
+- Clients use **Supabase pooler** (Supavisor) in **transaction** mode for Edge Functions and serverless web-admin routes.
+- Mobile uses direct **session** mode only if required for prepared statements; otherwise pooler + anon key.
+- Cap concurrent Edge Function DB connections; batch reads where possible.
+
+## Migration policy
+
+1. **One logical change per migration file** — easier rollback narrative.
+2. Name: `YYYYMMDDHHMMSS_short_description.sql`.
+3. **New tables:** `created_at`, `updated_at` (trigger optional); avoid nullable `updated_at` without trigger.
+4. **Indexes on large tables:** use `CREATE INDEX CONCURRENTLY` in production runbooks (document in PR).
+5. **Breaking changes:** ADR or note in `docs/DECISIONS.md` + update `@norte/shared` + tests same PR.
+6. **Seed data:** Bogo zone polygon in a seed migration or `supabase/seed.sql`, not hardcoded only in UI.
+
+PR checklist for DB changes:
+
+- [ ] Matches this doc’s table group and naming
+- [ ] RLS policies included
+- [ ] Indexes for listed access paths (or explicit “not needed yet” in PR)
+- [ ] No secrets in SQL
+- [ ] `EXPLAIN (ANALYZE, BUFFERS)` noted in PR for new hot-path queries
+
+## Data lifecycle & growth
+
+| Dataset | Pilot | Scale trigger | Action |
+|---------|-------|---------------|--------|
+| `errands` (terminal) | Keep in primary | &gt; ~500k rows or slow history APIs | Partial indexes still; optional **archive** table or monthly partition on `created_at` |
+| `errand_status_events` | Keep all | Admin/history slow | Partition by month; move &gt;12mo to archive |
+| `errand_messages` | Keep all | Storage size | Archive with errand |
+| Location samples (if added) | — | Always high volume | Daily partitions + TTL job |
+| KYC / receipts in Storage | Lifecycle rules | Bucket growth | KYC re-encoded server-side (EXIF/GPS stripped); admin retention policy per `COMPLIANCE.md` |
+
+**Analytics:** Pilot uses SQL in admin. At district scale, replicate to read replica or export to warehouse — **do not** run heavy BI on primary without limits (`docs/SCALABILITY.md`).
+
+## Anti-patterns (reject in review)
+
+- Storing images or PDFs in `bytea` on hot tables
+- Client-side-only float or status updates without RPC
+- `JSONB` payload as the only place for `status` or money fields
+- Missing `zone_id` on new operational tables
+- N+1 Realtime subscriptions per screen
+- Unbounded `SELECT *` on `errand_messages` without pagination
+- Global sequences for public IDs (use UUID; optional short `public_code` with unique index)
+
+## Related docs
+
+| Doc | Topic |
+|-----|--------|
+| `docs/PAYMENTS.md` | Float, settlement, ledger semantics |
+| `docs/ARCHITECTURE.md` | Stack overview |
+| `docs/SCALABILITY.md` | Traffic tiers, Realtime, break-glass scale |
+| `docs/MODULES.md` | Adding verticals / new tables |
+| `supabase/README.md` | CLI workflow |

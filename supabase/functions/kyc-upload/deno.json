@@ -1,0 +1,7 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "jsr:@supabase/supabase-js@2",
+    "jimp": "npm:jimp@1.6.0"
+  },
+  "nodeModulesDir": "none"
+}

@@ -1,0 +1,280 @@
+import {
+  PHASE1_BOGO,
+  type ErrandStatus,
+  type RequestKind,
+  type SettlementMode,
+} from "@norte/shared";
+
+import { supabase } from "./supabase";
+
+export type ErrandRow = {
+  id: string;
+  kind: RequestKind;
+  status: ErrandStatus;
+  settlementMode: SettlementMode;
+  estimatedGoodsCentavos: number;
+  deliveryFeeCentavos: number;
+  description: string | null;
+  dropoffLandmark: string;
+  pickupHint: string | null;
+  confirmExpiresAt: string | null;
+};
+
+type ErrandDbRow = {
+  id: string;
+  kind: string;
+  status: string;
+  settlement_mode: string;
+  estimated_goods_centavos: number;
+  delivery_fee_centavos: number;
+  description: string | null;
+  dropoff_landmark: string;
+  pickup_hint?: string | null;
+  confirm_expires_at: string | null;
+};
+
+function mapErrand(row: ErrandDbRow): ErrandRow {
+  return {
+    id: row.id,
+    kind: row.kind as RequestKind,
+    status: row.status as ErrandStatus,
+    settlementMode: row.settlement_mode as SettlementMode,
+    estimatedGoodsCentavos: row.estimated_goods_centavos,
+    deliveryFeeCentavos: row.delivery_fee_centavos,
+    description: row.description,
+    dropoffLandmark: row.dropoff_landmark,
+    pickupHint: row.pickup_hint ?? null,
+    confirmExpiresAt: row.confirm_expires_at,
+  };
+}
+
+export type PabiliCategory = "food" | "grocery" | "pharmacy" | "other";
+
+export type NearbyRider = {
+  riderId: string;
+  vehicleTier: number;
+  distanceMeters: number;
+  availableFloatCentavos: number;
+};
+
+type NearbyRiderDbRow = {
+  rider_id: string;
+  vehicle_tier: number;
+  distance_meters: number;
+  available_float_centavos: number;
+};
+
+/** F5.2 / F2.2 — eligible riders near the customer, filtered server-side. */
+export async function matchNearbyRiders(input: {
+  lng: number;
+  lat: number;
+  kind: RequestKind;
+  settlementMode: SettlementMode;
+  estimatedGoodsCentavos: number;
+}): Promise<{ riders?: NearbyRider[]; error?: string }> {
+  const { data, error } = await supabase.rpc("match_riders_nearby", {
+    p_zone_slug: PHASE1_BOGO.zoneSlug,
+    p_lng: input.lng,
+    p_lat: input.lat,
+    p_kind: input.kind,
+    p_settlement_mode: input.settlementMode,
+    p_estimated_goods_centavos: input.estimatedGoodsCentavos,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  const rows = (data ?? []) as NearbyRiderDbRow[];
+  return {
+    riders: rows.map((row) => ({
+      riderId: row.rider_id,
+      vehicleTier: row.vehicle_tier,
+      distanceMeters: row.distance_meters,
+      availableFloatCentavos: row.available_float_centavos,
+    })),
+  };
+}
+
+/** F2.2 — customer picks a rider; server sets the 5-minute confirm window. */
+export async function selectRider(
+  errandId: string,
+  riderId: string,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase.rpc("customer_select_rider", {
+    p_errand_id: errandId,
+    p_rider_id: riderId,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Rider was not assigned." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/** F2.1 — customer creates a Pabili request. Rider selection is F2.2. */
+export async function createPabiliErrand(input: {
+  description: string;
+  category: PabiliCategory;
+  estimatedGoodsCentavos: number;
+  dropoffLandmark: string;
+  pickupHint?: string;
+  settlementMode: SettlementMode;
+}): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase.rpc("create_errand", {
+    p_zone_slug: PHASE1_BOGO.zoneSlug,
+    p_kind: "pabili",
+    p_settlement_mode: input.settlementMode,
+    p_estimated_goods_centavos: input.estimatedGoodsCentavos,
+    p_dropoff_landmark: input.dropoffLandmark,
+    p_description: input.description,
+    p_category: input.category,
+    p_pickup_hint: input.pickupHint ?? null,
+    p_cargo_size: null,
+    p_requires_advance_payment: false,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Request was not created." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/** F2.1–F2.5 — reload one errand after the customer or rider acts on it. */
+export async function fetchErrand(
+  errandId: string,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase
+    .from("errands")
+    .select(
+      "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at",
+    )
+    .eq("id", errandId)
+    .maybeSingle();
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Errand not found." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/** F2.3 — errands assigned to this rider that still need a confirm/decline. */
+export async function fetchIncomingErrands(
+  riderId: string,
+): Promise<{ errands?: ErrandRow[]; error?: string }> {
+  const { data, error } = await supabase
+    .from("errands")
+    .select(
+      "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at",
+    )
+    .eq("rider_id", riderId)
+    .eq("status", "awaiting_confirm")
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    return { error: error.message };
+  }
+  return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
+}
+
+/** F2.3 — accept within the confirm window; server reserves float. */
+export async function acceptErrand(
+  errandId: string,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase.rpc("rider_accept_errand", {
+    p_errand_id: errandId,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Errand was not accepted." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/** Errands this rider is already carrying (confirmed → in_transit). */
+export async function fetchActiveErrands(
+  riderId: string,
+): Promise<{ errands?: ErrandRow[]; error?: string }> {
+  const { data, error } = await supabase
+    .from("errands")
+    .select(
+      "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at",
+    )
+    .eq("rider_id", riderId)
+    .in("status", ["confirmed", "purchasing", "picking_up", "in_transit"])
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    return { error: error.message };
+  }
+  return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
+}
+
+/** F2.6 — rider records the cash collected at the door; this delivers the errand. */
+export async function settleErrand(input: {
+  errandId: string;
+  cashCollectedCentavos: number;
+  tipCentavos: number;
+}): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase.rpc("rider_settle_errand", {
+    p_errand_id: input.errandId,
+    p_cash_collected_centavos: input.cashCollectedCentavos,
+    p_tip_centavos: input.tipCentavos,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Settlement was not recorded." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/** F2.5 — rider advances the errand up to in_transit (delivery goes through settlement). */
+export async function advanceErrand(
+  errandId: string,
+  toStatus: ErrandStatus,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase.rpc("rider_advance_errand", {
+    p_errand_id: errandId,
+    p_to_status: toStatus,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Errand status was not updated." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/** F2.3 — decline sends the request back to the customer for a re-pick. */
+export async function declineErrand(
+  errandId: string,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const { data, error } = await supabase.rpc("rider_decline_errand", {
+    p_errand_id: errandId,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  if (!data) {
+    return { error: "Errand was not declined." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}

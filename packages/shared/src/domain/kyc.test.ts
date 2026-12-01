@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { PHASE1_BOGO } from "../config/pilot-bogo";
+import { VehicleTier } from "./enums";
+import {
+  KYC_REJECTION_NOTE_MIN_CHARS,
+  KycDocumentKind,
+  KycDocumentReviewStatus,
+  PHASE1_KYC_DOCUMENTS,
+  isLicenseExpired,
+  missingKycKinds,
+  missingVehicleFields,
+  normalizeKycMatchKey,
+  requiredKycKindsForTier,
+  requiredVehicleFieldsForTier,
+} from "./kyc";
+import { riderKycDocumentSchema } from "./schemas";
+
+describe("requiredKycKindsForTier", () => {
+  it("asks motorised tiers for license sides, OR/CR and a selfie", () => {
+    const kinds = requiredKycKindsForTier(VehicleTier.MotoFleet);
+    expect(kinds).toContain(KycDocumentKind.DriversLicenseFront);
+    expect(kinds).toContain(KycDocumentKind.DriversLicenseBack);
+    expect(kinds).toContain(KycDocumentKind.VehicleOr);
+    expect(kinds).toContain(KycDocumentKind.VehicleCr);
+    expect(kinds).toContain(KycDocumentKind.Selfie);
+    expect(kinds.length).toBe(PHASE1_KYC_DOCUMENTS.length);
+    expect(kinds).toEqual(requiredKycKindsForTier(VehicleTier.LocalUtility));
+    expect(kinds).toEqual(requiredKycKindsForTier(VehicleTier.FourWheel));
+  });
+
+  it("only asks bicycles for identity checks", () => {
+    expect(requiredKycKindsForTier(VehicleTier.MicroMobility)).toEqual([
+      KycDocumentKind.GovernmentId,
+      KycDocumentKind.Selfie,
+    ]);
+  });
+});
+
+describe("missingKycKinds", () => {
+  it("lists what is still missing for the tier", () => {
+    expect(
+      missingKycKinds(VehicleTier.MotoFleet, [
+        KycDocumentKind.GovernmentId,
+        KycDocumentKind.Selfie,
+      ]),
+    ).toEqual([
+      KycDocumentKind.DriversLicenseFront,
+      KycDocumentKind.DriversLicenseBack,
+      KycDocumentKind.VehicleOr,
+      KycDocumentKind.VehicleCr,
+    ]);
+  });
+
+  it("is empty once every required document exists", () => {
+    expect(missingKycKinds(VehicleTier.MicroMobility, PHASE1_KYC_DOCUMENTS)).toEqual([]);
+  });
+});
+
+describe("requiredVehicleFieldsForTier", () => {
+  it("requires plate, OR/CR, unit description and license for motorised tiers", () => {
+    const fields = requiredVehicleFieldsForTier(VehicleTier.MotoFleet);
+    expect(fields).toContain("plateNumber");
+    expect(fields).toContain("orNumber");
+    expect(fields).toContain("crNumber");
+    expect(fields).toContain("licenseNumber");
+    expect(fields).toContain("licenseExpiry");
+    expect(fields).not.toContain("engineNumber");
+    expect(fields).not.toContain("franchiseNumber");
+  });
+
+  it("requires nothing for a bicycle", () => {
+    expect(requiredVehicleFieldsForTier(VehicleTier.MicroMobility)).toEqual([]);
+  });
+});
+
+describe("missingVehicleFields", () => {
+  it("reports every field when no details were saved", () => {
+    expect(missingVehicleFields(VehicleTier.MotoFleet, null).length).toBe(
+      requiredVehicleFieldsForTier(VehicleTier.MotoFleet).length,
+    );
+  });
+
+  it("ignores whitespace and optional extras", () => {
+    const missing = missingVehicleFields(VehicleTier.MotoFleet, {
+      plateNumber: "GAB 1234",
+      orNumber: "  ",
+      crNumber: "CR-1",
+      make: "Honda",
+      model: "Click 125",
+      color: "Black",
+      licenseNumber: "N01-23-456789",
+      licenseExpiry: "2030-04-01",
+      franchiseNumber: null,
+    });
+    expect(missing).toEqual(["orNumber"]);
+  });
+});
+
+describe("normalizeKycMatchKey", () => {
+  it("ignores case, spacing and punctuation", () => {
+    expect(normalizeKycMatchKey("gab 1234")).toBe("GAB1234");
+    expect(normalizeKycMatchKey("GAB-1234")).toBe("GAB1234");
+    expect(normalizeKycMatchKey(" N01-23-456789 ")).toBe("N0123456789");
+  });
+
+  it("ignores empty and junk values", () => {
+    expect(normalizeKycMatchKey(null)).toBeNull();
+    expect(normalizeKycMatchKey("  ")).toBeNull();
+    expect(normalizeKycMatchKey("12")).toBeNull();
+  });
+});
+
+describe("isLicenseExpired", () => {
+  it("compares the expiry date to today", () => {
+    const today = new Date("2026-12-01T00:00:00.000Z");
+    expect(isLicenseExpired("2026-11-30", today)).toBe(true);
+    expect(isLicenseExpired("2026-12-01", today)).toBe(false);
+    expect(isLicenseExpired("2030-01-01", today)).toBe(false);
+  });
+
+  it("treats an unparseable date as not expired (server still validates)", () => {
+    expect(isLicenseExpired("not-a-date")).toBe(false);
+  });
+});
+
+describe("pilot KYC constants", () => {
+  it("keeps images for 12 months after deactivation", () => {
+    expect(PHASE1_BOGO.kycRetentionMonthsAfterDeactivation).toBe(12);
+  });
+
+  it("requires a usable rejection reason", () => {
+    expect(KYC_REJECTION_NOTE_MIN_CHARS).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe("riderKycDocumentSchema", () => {
+  it("accepts a reviewed selfie row", () => {
+    const result = riderKycDocumentSchema.safeParse({
+      id: "550e8400-e29b-41d4-a716-446655440002",
+      riderId: "550e8400-e29b-41d4-a716-446655440001",
+      kind: KycDocumentKind.Selfie,
+      storagePath: "550e8400-e29b-41d4-a716-446655440001/selfie.jpg",
+      mimeType: "image/jpeg",
+      reviewStatus: KycDocumentReviewStatus.Pending,
+      reviewNote: null,
+      uploadedAt: "2026-11-28T00:00:00.000Z",
+    });
+    expect(result.success).toBe(true);
+  });
+});
