@@ -5,8 +5,8 @@ Not legal advice—use with local counsel and LGU requirements.
 ## Data privacy (Philippines)
 
 - [ ] NPC registration / privacy policy (RA 10173)
-- [ ] Consent flows for location, KYC images, and marketing
-- [ ] Data retention policy for KYC and trip logs
+- [~] Consent flows — KYC image + selfie consent recorded in-app (`rider_profiles.kyc_consent_at`, version `KYC_CONSENT_VERSION`); location consent is the OS permission prompt; marketing consent absent
+- [~] Data retention policy for KYC and trip logs — **KYC images: 12 months after rider deactivation** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`); no deactivation flag or purge job yet, trip-log retention still open
 - [ ] Breach response contact
 
 ## Transport & LGU (Phase 2 gates)

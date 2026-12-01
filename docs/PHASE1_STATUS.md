@@ -21,7 +21,7 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 
 | Sprint | Theme | Repo readiness |
 |--------|--------|----------------|
-| **1** | Foundation & trust | **~85%** — migrations, KYC, admin auth, float schema + UI; SMS vendor and tiered approval open |
+| **1** | Foundation & trust | **~90%** — migrations, KYC v2 (per-document review, unit details, in-app selfie), admin auth, float schema + UI; SMS vendor, automated liveness and tiered approval open |
 | **2** | Pabili core loop | **~75%** — happy path works in mobile; settlement-mode UI, chat, map, mismatch flow open |
 | **3** | Padeliver & prefund | **0%** product |
 | **4** | Safety & launch | **0%** product |
@@ -33,16 +33,17 @@ Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.m
 ## Verified locally (2026-12-01)
 
 `pnpm install --frozen-lockfile` → `pnpm typecheck` (mobile, shared, web-admin) → `pnpm test`
-(**31 tests / 5 files** in `@norte/shared`) all pass on this branch.
+(**42 tests / 5 files** in `@norte/shared`) all pass on this branch.
 
 Not verified: nothing here is exercised against a hosted Supabase project — RLS, RPCs and Storage
-behaviour are covered by migrations only, not by automated tests (`docs/TESTING.md`).
+behaviour are covered by migrations only, not by automated tests (`docs/TESTING.md`). The KYC v2
+migration (`20251201090000`) has **not** been applied to any database or exercised through the app.
 
 ---
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **17 files**, head `20251129150000_rider_confirm_expiry.sql`
+- [x] `supabase/migrations/*.sql` in repo — **18 files**, head `20251201090000_rider_kyc_v2.sql`
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`), `errand-receipts` (`20251129130000_*`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
 - [ ] All migrations applied to the **hosted** project (`npx supabase migration list`)
@@ -62,8 +63,8 @@ behaviour are covered by migrations only, not by automated tests (`docs/TESTING.
 | F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization; needs Phone provider + real SMS vendor |
 | F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding (name, tier) + `ensure_user_profile`; customer profile editing absent |
 | F1.3 | Vehicle tier | ✅ | Rider onboarding tier step; tier drives float caps and matching |
-| F1.4 | KYC document upload | ✅ | Mobile upload → admin queue approve/reject/revert; re-uploading an approved doc re-queues the rider (ADR-016) |
-| F1.5 | Selfie liveness | 🚫 | Phase 1 = photo + admin spot-check (`PHASE1_LOCKED.md`) |
+| F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft` (ADR-017) |
+| F1.5 | Selfie liveness | 🔧 | Every KYC image is captured in-app (front lens for the selfie, rear for documents; no gallery uploads) and ops compares the selfie to the license; no automated liveness/spoof detection and no pre-shift recheck |
 | F1.6 | Tiered approval | ⬜ | Every approved rider can take both services; no per-tier Pabili/Padeliver gate in UI or matching |
 
 ### 1.2 Norte Pabili
@@ -117,13 +118,13 @@ behaviour are covered by migrations only, not by automated tests (`docs/TESTING.
 ## What is solid today
 
 - [x] Docs + `PHASE1_BOGO` + ADRs
-- [x] `@norte/shared` domain tests — `pnpm test`: **31 tests** (payments, float, money, KYC, schemas, errand transitions)
+- [x] `@norte/shared` domain tests — `pnpm test`: **42 tests** (payments, float, money, KYC tiers/unit fields, schemas, errand transitions)
 - [x] Postgres: zones, profiles, rider trust/float, errand lifecycle with float reserve/release, receipts, settlements, status events
 - [x] Authorization hardening: no client writes for trust/money state; toggles/tier/KYC ops-managed; internal RPCs revoked from `PUBLIC`; one active errand per rider (`20251129100000`, `20251129110000`, ADR-016)
 - [x] Mobile customer: phone OTP → Pabili form → nearby riders → pick → live status → receipt + door amount
-- [x] Mobile rider: OTP → onboarding (name, tier, KYC upload) → declare cash → go online (foreground GPS) → service toggles → incoming jobs (accept/decline + countdown) → receipt capture → cash-at-door settlement
+- [x] Mobile rider: OTP → onboarding (name, tier, six KYC documents with consent, unit details, submit-for-review) → declare cash → go online (foreground GPS) → service toggles → incoming jobs (accept/decline + countdown) → receipt capture → cash-at-door settlement
 - [x] Stale rider confirms expire automatically every minute
-- [x] Web-admin: real data on overview, errands, riders, KYC, zones
+- [x] Web-admin: real data on overview, errands, riders, zones; KYC queue with per-document approve/reject + reasons and unit details
 
 ---
 
@@ -139,6 +140,8 @@ behaviour are covered by migrations only, not by automated tests (`docs/TESTING.
 
 - No `supabase/functions/` — no Xendit webhook, no Edge Functions at all
 - No Supabase RPC/RLS integration tests; `docs/TESTING.md` targets unmet
+- KYC retention has no deactivation flag or purge job — the 12-month policy is documented, not enforced
+- Camera-only capture blocks gallery reuse but is **not** liveness: a photo of a photo can still pass a manual check; face-match stays Phase 2
 - `supabase/seed.sql` is empty, so `db reset` yields no test customer/rider
 - CI (`.github/workflows/ci.yml`) runs typecheck + shared tests only; no lint, no DB tests
 - Commission recorded per settlement but not deducted (F6.3) or posted to a ledger (F6.4)
@@ -154,7 +157,7 @@ behaviour are covered by migrations only, not by automated tests (`docs/TESTING.
 
 ## Next actions (ordered)
 
-1. **Infra checklist** — apply all 17 migrations to the hosted project, confirm both Storage buckets + the pg_cron job, seed a test customer and an approved rider.
+1. **Infra checklist** — apply all 18 migrations to the hosted project, confirm both Storage buckets + the pg_cron job, seed a test customer and an approved rider.
 2. **Finish Sprint 2** — F2.4 settlement-mode selector (+ server eligibility) and F6.5 receipt-mismatch approval; show rider names in the picker.
 3. **Sprint 3** — F3.1–F3.4 Padeliver end-to-end (`customer_paid_seller`, delivery fee only).
 4. **Money plumbing before Xendit work** — `ledger_entries` + `payment_intents` migrations (F6.3/F6.4), then the F6.2 manual GCash proof path.

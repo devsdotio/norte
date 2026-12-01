@@ -103,3 +103,13 @@ Capacity planning uses traffic **tiers 0–3** in **`docs/SCALABILITY.md`**. Pre
 **Status:** Accepted
 
 Clients may not mutate trust or float state through table writes. `rider_profiles` accepts `INSERT` (onboarding) and `SELECT`; `rider_presence` is `SELECT`-only; `kyc_status` and `vehicle_tier` change only from the service role / SQL editor (trigger-guarded). Replacing an approved KYC document re-enters review, and a rider may hold at most one active errand (unique partial index). Every trust/money mutation goes through a `SECURITY DEFINER` RPC that validates the caller, and internal helpers are revoked from `PUBLIC`. New rider-controlled fields (e.g. F5.1 service toggles) ship with their own RPC, never a direct `UPDATE`.
+
+## ADR-017 — KYC v2: per-document review, in-app selfie, draft submit gate
+
+**Status:** Accepted
+
+Rider verification (F1.4/F1.5) collects a government ID, **both sides of the driver's license**, the vehicle **OR and CR**, and a **verification selfie**. Every KYC image (ID, license sides, OR/CR and selfie) is captured through the in-app camera only — gallery uploads are blocked — and ops compares the selfie to the license front by eye; automated liveness / face-match stays Phase 2 (vendor decision in `OPEN_QUESTIONS.md`). Errand receipt photos may still come from the gallery; they are not identity evidence.
+
+Each document carries its own `review_status`; rejecting one requires a reason the rider can read, and approval of the rider is blocked until every tier-required document is approved and the unit details are complete. Riders start in `draft` and only enter the admin queue through `rider_submit_kyc()`, which validates documents, unit details, license expiry and consent server-side (mirrored by `isKycSubmissionComplete()` in `@norte/shared`). Replacing a document resets its review and returns the rider to `draft`.
+
+Unit data lives in `rider_vehicle_details` (plate, OR/CR numbers, make/model/color, license number + expiry; franchise/engine/chassis optional). Tier 1 bicycles are exempt from license/plate/registration requirements. KYC images are retained 12 months after deactivation per `docs/COMPLIANCE.md` — the deactivation flag and purge job are not built yet.

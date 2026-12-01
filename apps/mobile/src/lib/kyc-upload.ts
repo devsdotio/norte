@@ -1,7 +1,7 @@
 import {
   KycDocumentKind,
-  PHASE1_REQUIRED_KYC_DOCUMENTS,
   type KycDocumentKind as KycDocKind,
+  type KycDocumentReviewStatus,
 } from "@norte/shared";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
@@ -11,6 +11,14 @@ import { supabase } from "./supabase";
 const BUCKET = "kyc-documents";
 /** Reject uploads smaller than this — empty/failed RN `fetch(file://)` bodies are often tiny. */
 const MIN_BYTES = 512;
+
+export type RiderKycDocumentRow = {
+  kind: KycDocKind;
+  mimeType: string;
+  reviewStatus: KycDocumentReviewStatus;
+  reviewNote: string | null;
+  uploadedAt: string;
+};
 
 /** RN `fetch(uri).blob()` often yields `text/plain`; bucket only allows image/pdf types. */
 export function resolveKycMime(uri: string, reported?: string | null): string {
@@ -74,14 +82,25 @@ export async function readFileAsArrayBuffer(fileUri: string): Promise<ArrayBuffe
   return buffer;
 }
 
-export async function pickKycImage(): Promise<{ uri: string; mimeType: string } | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+/**
+ * Every KYC image is captured inside the app (F1.4/F1.5): the camera opens
+ * directly with no library option, so evidence can never come from the gallery.
+ * Documents use the rear lens; the selfie uses the front lens.
+ */
+export async function captureKycPhoto(
+  kind: KycDocKind,
+): Promise<{ uri: string; mimeType: string } | null> {
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
     return null;
   }
 
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const result = await ImagePicker.launchCameraAsync({
     mediaTypes: ["images"],
+    cameraType:
+      kind === KycDocumentKind.Selfie
+        ? ImagePicker.CameraType.front
+        : ImagePicker.CameraType.back,
     quality: 0.85,
     allowsEditing: false,
   });
@@ -91,10 +110,9 @@ export async function pickKycImage(): Promise<{ uri: string; mimeType: string } 
   }
 
   const asset = result.assets[0];
-  const uri = asset.uri;
   return {
-    uri,
-    mimeType: resolveKycMime(uri, asset.mimeType ?? asset.type),
+    uri: asset.uri,
+    mimeType: resolveKycMime(asset.uri, asset.mimeType ?? asset.type),
   };
 }
 
@@ -140,23 +158,33 @@ export async function uploadKycDocument(input: {
   return {};
 }
 
-export async function fetchUploadedKycKinds(riderId: string): Promise<KycDocKind[]> {
+function isKycKind(value: string): value is KycDocKind {
+  return (Object.values(KycDocumentKind) as string[]).includes(value);
+}
+
+export async function fetchKycDocuments(riderId: string): Promise<RiderKycDocumentRow[]> {
   const { data, error } = await supabase
     .from("rider_kyc_documents")
-    .select("kind")
-    .eq("rider_id", riderId);
+    .select("kind, mime_type, review_status, review_note, uploaded_at")
+    .eq("rider_id", riderId)
+    .order("uploaded_at", { ascending: true });
 
   if (error) {
     throw new Error(error.message);
   }
 
   return (data ?? [])
-    .map((row) => row.kind as KycDocKind)
-    .filter((k): k is KycDocKind =>
-      (Object.values(KycDocumentKind) as string[]).includes(k),
-    );
+    .filter((row) => isKycKind(row.kind as string))
+    .map((row) => ({
+      kind: row.kind as KycDocKind,
+      mimeType: (row.mime_type as string) ?? "image/jpeg",
+      reviewStatus: (row.review_status as KycDocumentReviewStatus) ?? "pending",
+      reviewNote: (row.review_note as string | null) ?? null,
+      uploadedAt: row.uploaded_at as string,
+    }));
 }
 
-export function hasRequiredKycDocuments(uploaded: readonly KycDocKind[]): boolean {
-  return PHASE1_REQUIRED_KYC_DOCUMENTS.every((kind) => uploaded.includes(kind));
+export async function fetchUploadedKycKinds(riderId: string): Promise<KycDocKind[]> {
+  const docs = await fetchKycDocuments(riderId);
+  return docs.map((doc) => doc.kind);
 }

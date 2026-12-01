@@ -32,6 +32,8 @@ export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
 /** Rider KYC queue — matches `rider_profiles.kyc_status` */
 export const KycStatus = {
+  /** Docs/unit details not submitted yet; hidden from the admin queue. */
+  Draft: "draft",
   Pending: "pending",
   Approved: "approved",
   Rejected: "rejected",

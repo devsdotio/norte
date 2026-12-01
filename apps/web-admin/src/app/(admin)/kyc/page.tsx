@@ -1,22 +1,29 @@
 import { AdminHeader } from "@/components/admin/header";
 import { KycQueueTable } from "@/components/kyc/kyc-queue-table";
 import { Card, CardTitle } from "@/components/ui/card";
-import { fetchKycDocumentsForRiders } from "@/lib/admin/kyc-documents";
+import { fetchKycDocumentsForRiders, fetchRiderVehicleDetails } from "@/lib/admin/kyc-documents";
 import { fetchKycQueue } from "@/lib/admin/kyc";
 
 export default async function KycPage() {
   let rows: Awaited<ReturnType<typeof fetchKycQueue>> = [];
   let documentsByRider: Awaited<ReturnType<typeof fetchKycDocumentsForRiders>> = new Map();
+  let vehicleByRider: Awaited<ReturnType<typeof fetchRiderVehicleDetails>> = new Map();
   let loadError: string | null = null;
 
   try {
     rows = await fetchKycQueue();
-    documentsByRider = await fetchKycDocumentsForRiders(rows.map((r) => r.profileId));
+    const riderIds = rows.map((row) => row.profileId);
+    const [documents, vehicles] = await Promise.all([
+      fetchKycDocumentsForRiders(riderIds),
+      fetchRiderVehicleDetails(riderIds),
+    ]);
+    documentsByRider = documents;
+    vehicleByRider = vehicles;
   } catch (e) {
     loadError =
       e instanceof Error
         ? e.message
-        : "Could not load queue. Check SUPABASE_SERVICE_ROLE_KEY in .env.local.";
+        : "Could not load queue. Check SUPABASE_SERVICE_ROLE_KEY in apps/web-admin/.env.";
   }
 
   return (
@@ -28,14 +35,19 @@ export default async function KycPage() {
           Rejected riders stay in this list so you can undo a mistake or approve them later.
         </p>
         <p className="text-sm text-slate-600">
-          Review uploads from rider onboarding (bucket{" "}
-          <code className="text-xs">kyc-documents</code>). Previews load via web-admin proxy with correct
-          image type (F1.4).
+          Review each document (license front/back, OR, CR, government ID) and the unit details
+          against what the rider typed. The verification selfie is taken in-app and must be
+          compared to the license before you approve. A rider can only be approved once every
+          required document is approved.
         </p>
         {loadError ? (
           <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{loadError}</div>
         ) : (
-          <KycQueueTable rows={rows} documentsByRider={documentsByRider} />
+          <KycQueueTable
+            rows={rows}
+            documentsByRider={documentsByRider}
+            vehicleByRider={vehicleByRider}
+          />
         )}
       </Card>
     </>

@@ -45,6 +45,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
           "Norte shares your location only while you are online so customers can pick a nearby rider. Location stops updating when you go offline.",
       },
     ],
+    [
+      "expo-image-picker",
+      {
+        cameraPermission:
+          "Norte opens the camera so you can photograph your ID, license, OR/CR and take your verification selfie inside the app. Gallery uploads are not accepted.",
+      },
+    ],
   ],
   experiments: {
     typedRoutes: true,

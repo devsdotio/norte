@@ -6,7 +6,8 @@ Aligned with `docs/PILOT.md` and `docs/PAYMENTS.md`. Live status: **`docs/PHASE1
 
 - ✅ Supabase migrations per **`docs/DATABASE.md`**: PostGIS, profiles, `rider_profiles`, `service_zones`, `rider_presence`, `errands`, RLS, pick/accept/decline RPCs
 - ✅ Capacity defaults per **`docs/SCALABILITY.md`** (location throttle, no fleet-wide Realtime)
-- ✅ F1.1–F1.4: OTP screens, rider KYC, tiers (real SMS vendor still open)
+- ✅ F1.1–F1.4: OTP screens, tier registration, per-document KYC (license front/back, OR/CR, gov ID), unit details (real SMS vendor still open)
+- 🔧 F1.5: in-app camera selfie + ops face comparison (no automated liveness until Phase 2)
 - ✅ F6.1 schema + RPCs: declared float, tier caps, reserve/release
 - ⬜ F1.6 tiered approval
 

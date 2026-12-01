@@ -24,6 +24,8 @@ export const PHASE1_BOGO = {
   autoReassignOnDecline: false,
   /** Foreground GPS refresh while rider is online (seconds). See docs/SCALABILITY.md */
   riderLocationRefreshSeconds: 60,
+  /** KYC images kept after a rider is deactivated (docs/COMPLIANCE.md). */
+  kycRetentionMonthsAfterDeactivation: 12,
 } as const;
 
 export function tierCapForVehicle(tier: VehicleTier): number {

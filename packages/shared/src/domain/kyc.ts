@@ -1,20 +1,153 @@
-/** Rider KYC uploads — bucket `kyc-documents`; rows in `rider_kyc_documents`. */
+import { VehicleTier } from "./enums";
+
+/** Rider KYC uploads — private bucket `kyc-documents`; rows in `rider_kyc_documents`. */
 export const KycDocumentKind = {
   GovernmentId: "government_id",
-  DriversLicense: "drivers_license",
-  VehicleRegistration: "vehicle_registration",
+  DriversLicenseFront: "drivers_license_front",
+  DriversLicenseBack: "drivers_license_back",
+  VehicleOr: "vehicle_or",
+  VehicleCr: "vehicle_cr",
+  Selfie: "selfie",
 } as const;
 
 export type KycDocumentKind = (typeof KycDocumentKind)[keyof typeof KycDocumentKind];
 
-/** Minimum docs for Phase 1 Bogo pilot review. */
-export const PHASE1_REQUIRED_KYC_DOCUMENTS: readonly KycDocumentKind[] = [
+/** Ops review state per document (`rider_kyc_documents.review_status`). */
+export const KycDocumentReviewStatus = {
+  Pending: "pending",
+  Approved: "approved",
+  Rejected: "rejected",
+} as const;
+
+export type KycDocumentReviewStatus =
+  (typeof KycDocumentReviewStatus)[keyof typeof KycDocumentReviewStatus];
+
+/** Stored on `rider_profiles.kyc_consent_version`; bump when the consent text changes. */
+export const KYC_CONSENT_VERSION = "2026-12-01";
+
+/** Rejections must tell the rider what to fix. Keep in sync with the DB check. */
+export const KYC_REJECTION_NOTE_MIN_CHARS = 10;
+
+/** Phase 1 uploads — all six are required for motorised tiers (2–4). */
+export const PHASE1_KYC_DOCUMENTS: readonly KycDocumentKind[] = [
   KycDocumentKind.GovernmentId,
-  KycDocumentKind.DriversLicense,
+  KycDocumentKind.DriversLicenseFront,
+  KycDocumentKind.DriversLicenseBack,
+  KycDocumentKind.VehicleOr,
+  KycDocumentKind.VehicleCr,
+  KycDocumentKind.Selfie,
 ] as const;
 
+/**
+ * Tier 1 is a bicycle / e-bike: there is no driver's license, plate or
+ * registration for the unit, so only identity checks apply.
+ */
+export function requiredKycKindsForTier(tier: VehicleTier): readonly KycDocumentKind[] {
+  if (tier === VehicleTier.MicroMobility) {
+    return [KycDocumentKind.GovernmentId, KycDocumentKind.Selfie];
+  }
+  return PHASE1_KYC_DOCUMENTS;
+}
+
 export const kycDocumentKindLabels: Record<KycDocumentKind, string> = {
-  [KycDocumentKind.GovernmentId]: "Valid government ID",
-  [KycDocumentKind.DriversLicense]: "Driver's license",
-  [KycDocumentKind.VehicleRegistration]: "Vehicle OR / CR",
+  [KycDocumentKind.GovernmentId]: "Government ID",
+  [KycDocumentKind.DriversLicenseFront]: "Driver's license — front",
+  [KycDocumentKind.DriversLicenseBack]: "Driver's license — back",
+  [KycDocumentKind.VehicleOr]: "Vehicle OR",
+  [KycDocumentKind.VehicleCr]: "Vehicle CR",
+  [KycDocumentKind.Selfie]: "Verification selfie",
 };
+
+export const kycDocumentKindHints: Record<KycDocumentKind, string> = {
+  [KycDocumentKind.GovernmentId]: "Any valid ID with your photo — PhilID, passport, UMID.",
+  [KycDocumentKind.DriversLicenseFront]: "Photo side with your name, license number and expiry.",
+  [KycDocumentKind.DriversLicenseBack]: "Back side showing conditions and signature.",
+  [KycDocumentKind.VehicleOr]: "Latest official receipt for this unit, number readable.",
+  [KycDocumentKind.VehicleCr]: "Certificate of registration showing plate, engine and chassis.",
+  [KycDocumentKind.Selfie]:
+    "Look straight at the front camera in good light; we compare it to your license.",
+};
+
+/** Structured unit details — read straight off the license and OR/CR. */
+export type VehicleDetailField =
+  | "plateNumber"
+  | "orNumber"
+  | "crNumber"
+  | "make"
+  | "model"
+  | "color"
+  | "franchiseNumber"
+  | "engineNumber"
+  | "chassisNumber"
+  | "licenseNumber"
+  | "licenseExpiry";
+
+export const kycVehicleFieldLabels: Record<VehicleDetailField, string> = {
+  plateNumber: "Plate number",
+  orNumber: "OR number",
+  crNumber: "CR number",
+  make: "Make (e.g. Honda)",
+  model: "Model (e.g. Click 125)",
+  color: "Color",
+  franchiseNumber: "LTFRB / TODA franchise or body no.",
+  engineNumber: "Engine number",
+  chassisNumber: "Chassis number",
+  licenseNumber: "Driver's license number",
+  licenseExpiry: "License expiry (YYYY-MM-DD)",
+};
+
+/** Optional extras: collected when available, never block submission. */
+export const OPTIONAL_VEHICLE_FIELDS: readonly VehicleDetailField[] = [
+  "franchiseNumber",
+  "engineNumber",
+  "chassisNumber",
+] as const;
+
+export function requiredVehicleFieldsForTier(tier: VehicleTier): readonly VehicleDetailField[] {
+  if (tier === VehicleTier.MicroMobility) return [];
+  return [
+    "plateNumber",
+    "orNumber",
+    "crNumber",
+    "make",
+    "model",
+    "color",
+    "licenseNumber",
+    "licenseExpiry",
+  ] as const;
+}
+
+export type VehicleDetailsInput = Partial<
+  Record<VehicleDetailField, string | null | undefined>
+>;
+
+function hasValue(value: string | null | undefined): boolean {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+export function missingKycKinds(
+  tier: VehicleTier,
+  uploadedKinds: readonly KycDocumentKind[],
+): KycDocumentKind[] {
+  return requiredKycKindsForTier(tier).filter((kind) => !uploadedKinds.includes(kind));
+}
+
+export function missingVehicleFields(
+  tier: VehicleTier,
+  details: VehicleDetailsInput | null | undefined,
+): VehicleDetailField[] {
+  const required = requiredVehicleFieldsForTier(tier);
+  if (!details) return [...required];
+  return required.filter((field) => !hasValue(details[field]));
+}
+
+/** `licenseExpiry` is a plain `YYYY-MM-DD` string from the form / DB `date`. */
+export function isLicenseExpired(licenseExpiry: string, today = new Date()): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(licenseExpiry.trim());
+  if (!match) return false;
+  const expiry = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  const current = new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
+  );
+  return expiry.getTime() < current.getTime();
+}

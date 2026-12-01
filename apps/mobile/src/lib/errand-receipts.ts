@@ -1,6 +1,7 @@
 import type { ErrandStatus } from "@norte/shared";
+import * as ImagePicker from "expo-image-picker";
 
-import { pickKycImage, readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
+import { readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
 import { supabase } from "./supabase";
 
 const BUCKET = "errand-receipts";
@@ -36,9 +37,33 @@ function receiptPath(errandId: string, mime: string): string {
   return `${errandId}/${Date.now()}-${suffix}.${extensionForMime(mime)}`;
 }
 
-/** F2.5 — pick the photo of the store receipt. */
+/**
+ * F2.5 — pick the photo of the store receipt.
+ *
+ * Receipts are not identity evidence, so the gallery is allowed here. KYC
+ * images are camera-only (`captureKycPhoto` in `./kyc-upload`).
+ */
 export async function pickErrandReceiptImage(): Promise<PickedReceiptImage | null> {
-  return pickKycImage();
+  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!permission.granted) {
+    return null;
+  }
+
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ["images"],
+    quality: 0.85,
+    allowsEditing: false,
+  });
+
+  if (result.canceled || !result.assets[0]) {
+    return null;
+  }
+
+  const asset = result.assets[0];
+  return {
+    uri: asset.uri,
+    mimeType: resolveKycMime(asset.uri, asset.mimeType ?? asset.type),
+  };
 }
 
 /**
