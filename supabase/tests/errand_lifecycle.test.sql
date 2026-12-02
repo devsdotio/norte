@@ -192,5 +192,9 @@ select ok(
   'offline rider is not listed');
 
 reset role;
+select is(
+  (select count(*)::int from cron.job where jobname = 'expire-stale-rider-confirms' and schedule = '* * * * *' and active),
+  1, 'the stale-pick sweep runs every minute');
+
 select * from finish();
 rollback;

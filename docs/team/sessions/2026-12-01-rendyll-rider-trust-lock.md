@@ -45,7 +45,7 @@ Audit the rider flow, then close the trust holes and enforce one rider account p
 - Project `NorteExpress` (`lwyyudnjzzbkcdeueupz`) is linked. Its first 11 migrations had dashboard version numbers (`20261127…`); `supabase migration repair` relabelled them to the repo's numbers (names matched one-to-one, schema unchanged), then `db push` applied the other 9. `migration list` now matches the repo exactly.
 - `kyc-upload` deployed. Cold start answers within the hosted limits; anonymous calls to internal RPCs and tables are refused.
 - Existing hosted riders that were pending/approved are now `resubmit` and must add their ID details.
-- Not done: pg_cron is not enabled on hosted, so stale picks do not expire automatically. A real photo upload on hosted has not been tried.
+- pg_cron enabled by Rendyll; `20251202100000_schedule_confirm_expiry.sql` schedules the sweep (applied to hosted). Not done: a real photo upload on hosted has not been tried.
 
 ## For Dev B
 - Apply `20251202090000_rider_trust_lock.sql`, deploy `kyc-upload`, then use the new app builds — in that order.

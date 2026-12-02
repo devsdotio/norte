@@ -21,7 +21,7 @@
 <!-- Claim by moving a line into your own block. Strike through (~~) instead of deleting. -->
 0. Rider flow (ADR-022), in order: ~~F1.8 trust lock~~ → KYC experience (remark history, admin rider page, suspend UI, OTP resend, **F1.7 clearances**) → F1.9 profile + edit requests → live operations (Realtime, hide busy/stale riders) → push alerts
 1. ~~Run `node setup/claude-code/install.mjs`~~ (done 2026-12-01, Rendyll) — **commit `.claude/` + `.mcp.json` + `.github/`**; Dev B just pulls. Both: set `SUPABASE_PROJECT_REF`, review ADR-019/020/021
-2. Infra: ~~apply migrations to hosted, deploy `kyc-upload`~~ (done 2026-12-02, Rendyll) · enable pg_cron on hosted + schedule `expire-stale-rider-confirms` · fill `supabase/seed.sql`
+2. Infra: ~~apply migrations to hosted, deploy `kyc-upload`~~ (done 2026-12-02, Rendyll) · fill `supabase/seed.sql`
 3. F2.4 settlement-mode selector + server eligibility
 4. F6.5 receipt-mismatch approval
 5. F2.2 show rider name/avatar in picker

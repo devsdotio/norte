@@ -56,7 +56,7 @@ Don't read every doc for every task. Load what the task touches:
 | `apps/mobile` | Expo RN — customer + rider flavors (ADR-002) |
 | `apps/web-admin` | Next.js admin (port 3001, service role server-only) |
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
-| `supabase/migrations` | Migrations — head `20251202090000_rider_trust_lock.sql` (20 files) |
+| `supabase/migrations` | Migrations — head `20251202100000_schedule_confirm_expiry.sql` (21 files) |
 | `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images |
 | `.claude/` | Claude Code skills, subagents, hooks, permissions |
 
