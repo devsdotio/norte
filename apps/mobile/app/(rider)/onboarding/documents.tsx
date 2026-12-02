@@ -2,6 +2,8 @@ import {
   KYC_CONSENT_VERSION,
   KycDocumentKind,
   KycDocumentReviewStatus,
+  governmentIdTypeLabels,
+  type GovernmentIdType,
   VehicleTier,
   brandColors,
   kycDocumentKindHints,
@@ -18,6 +20,7 @@ import { Button, ErrorText, Screen, Subtitle, Title } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { captureKycPhoto, fetchKycDocuments, uploadKycDocument } from "@/lib/kyc-upload";
 import { acceptKycConsent } from "@/lib/rider-vehicle";
+import { fetchRiderIdentity } from "@/lib/rider-identity";
 import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
 
 export default function RiderDocumentsScreen() {
@@ -28,13 +31,17 @@ export default function RiderDocumentsScreen() {
   const [busyKind, setBusyKind] = useState<KycDocKind | null>(null);
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The ID photo must be the card chosen on the details screen.
+  const [idType, setIdType] = useState<GovernmentIdType | null>(null);
 
   const refresh = useCallback(async () => {
     if (!user) return;
-    const [nextProfile, docs] = await Promise.all([
+    const [nextProfile, docs, identity] = await Promise.all([
       fetchOwnRiderProfile(user.id),
       fetchKycDocuments(user.id),
+      fetchRiderIdentity(user.id),
     ]);
+    setIdType(identity?.governmentIdType ?? null);
     setProfile(nextProfile);
     // A rejected photo counts as missing until it is retaken.
     setUploaded(
@@ -130,7 +137,11 @@ export default function RiderDocumentsScreen() {
               style={[styles.card, done && styles.cardDone]}
             >
               <Text style={styles.cardTitle}>{kycDocumentKindLabels[kind]}</Text>
-              <Text style={styles.cardHint}>{kycDocumentKindHints[kind]}</Text>
+              <Text style={styles.cardHint}>
+                {kind === KycDocumentKind.GovernmentId && idType
+                  ? `Your ${governmentIdTypeLabels[idType]} — the same card whose number you typed. Whole card in frame, number readable.`
+                  : kycDocumentKindHints[kind]}
+              </Text>
               <Text style={styles.cardStatus}>
                 {loading
                   ? "Uploading…"

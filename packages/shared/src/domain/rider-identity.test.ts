@@ -6,6 +6,7 @@ import {
   ageInYears,
   canEditKyc,
   canWorkAsRider,
+  governmentIdNumberHints,
   governmentIdTypeLabels,
   isGovernmentIdType,
   validateRiderIdentity,
@@ -80,6 +81,18 @@ describe("government ID types", () => {
       expect(isGovernmentIdType(type)).toBe(true);
     }
     expect(isGovernmentIdType("library_card")).toBe(false);
+  });
+
+  it("explains which number to type for every type, with an example that passes", () => {
+    for (const type of Object.values(GovernmentIdType)) {
+      const hint = governmentIdNumberHints[type];
+      expect(hint.label.length).toBeGreaterThan(0);
+      expect(hint.where.length).toBeGreaterThan(0);
+      expect(
+        validateRiderIdentity({ ...valid, governmentIdType: type, governmentIdNumber: hint.example }, today)
+          .governmentIdNumber,
+      ).toBeUndefined();
+    }
   });
 });
 

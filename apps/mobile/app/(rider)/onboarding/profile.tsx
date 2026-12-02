@@ -2,6 +2,7 @@ import {
   GovernmentIdType,
   VehicleTier,
   canEditKyc,
+  governmentIdNumberHints,
   governmentIdTypeLabels,
   validateRiderIdentity,
   type RiderIdentityErrors,
@@ -9,6 +10,7 @@ import {
 } from "@norte/shared";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
+import { Text } from "react-native";
 
 import { Button, Choice, ErrorText, Field, Screen, Subtitle, Title } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
@@ -145,15 +147,32 @@ export default function RiderProfileScreen() {
         maxLength={10}
         error={errors.birthdate}
       />
+      <Text style={{ color: "#E2E8F0", fontSize: 16, fontWeight: "600", marginTop: 8 }}>
+        Your government ID
+      </Text>
+      <Text style={{ color: "#94A3B8", fontSize: 13, lineHeight: 18, marginTop: 4, marginBottom: 12 }}>
+        Pick the one ID you will photograph next. Its number must match the photo — it is how we
+        make sure each person has only one rider account.
+      </Text>
       <Choice
-        label="Government ID you will photograph"
+        label="Which ID? (pick one)"
         options={ID_OPTIONS}
         value={values.governmentIdType}
         onChange={(v) => set("governmentIdType", v)}
         error={errors.governmentIdType}
       />
       <Field
-        label="ID number"
+        label={
+          values.governmentIdType
+            ? governmentIdNumberHints[values.governmentIdType].label
+            : "ID number (pick an ID first)"
+        }
+        placeholder={
+          values.governmentIdType
+            ? `e.g. ${governmentIdNumberHints[values.governmentIdType].example}`
+            : undefined
+        }
+        editable={values.governmentIdType != null}
         value={values.governmentIdNumber}
         onChangeText={(v) => set("governmentIdNumber", v)}
         autoCapitalize="characters"
@@ -161,6 +180,11 @@ export default function RiderProfileScreen() {
         maxLength={60}
         error={errors.governmentIdNumber}
       />
+      {values.governmentIdType && !errors.governmentIdNumber ? (
+        <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: -6, marginBottom: 12 }}>
+          {governmentIdNumberHints[values.governmentIdType].where}
+        </Text>
+      ) : null}
 
       {error ? <ErrorText>{error}</ErrorText> : null}
 

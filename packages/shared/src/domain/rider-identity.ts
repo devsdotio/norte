@@ -31,6 +31,52 @@ export const governmentIdTypeLabels: Record<GovernmentIdType, string> = {
   [GovernmentIdType.Prc]: "PRC ID",
 };
 
+/**
+ * What the "ID number" is for each card, so the rider types the right one.
+ * The number must match the card in the government ID photo; it is what makes
+ * a second account by the same person impossible (ADR-022).
+ */
+export const governmentIdNumberHints: Record<
+  GovernmentIdType,
+  { label: string; example: string; where: string }
+> = {
+  [GovernmentIdType.PhilSys]: {
+    label: "PhilSys Card Number (PCN)",
+    example: "1234-5678-9012-3456",
+    where: "16 digits on the front of the card, or the PCN on your ePhilID",
+  },
+  [GovernmentIdType.DriversLicense]: {
+    label: "License number",
+    example: "N01-23-456789",
+    where: "Top of the card, next to your name",
+  },
+  [GovernmentIdType.Passport]: {
+    label: "Passport number",
+    example: "P1234567A",
+    where: "Upper right of the photo page",
+  },
+  [GovernmentIdType.Umid]: {
+    label: "Common Reference Number (CRN)",
+    example: "0111-1234567-8",
+    where: "12 digits on the front, labelled CRN",
+  },
+  [GovernmentIdType.Voters]: {
+    label: "Voter's ID number (VIN)",
+    example: "1234-5678A-B123CDE45678-9",
+    where: "Below your photo",
+  },
+  [GovernmentIdType.Postal]: {
+    label: "Postal Reference Number (PRN)",
+    example: "ABCD1234567890",
+    where: "Front of the card, labelled PRN",
+  },
+  [GovernmentIdType.Prc]: {
+    label: "PRC registration number",
+    example: "0123456",
+    where: "7 digits on the front, labelled Registration No.",
+  },
+};
+
 export function isGovernmentIdType(value: string): value is GovernmentIdType {
   return (Object.values(GovernmentIdType) as string[]).includes(value);
 }
