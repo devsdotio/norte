@@ -307,11 +307,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: brandColors.sunsetCoral,
     transform: [{ rotate: "-6deg" }],
-    shadowColor: brandColors.graphiteNavy,
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 8,
+    // Soft 3D: lit top rim, warm shade on the lower curve, wide faint drop.
+    boxShadow:
+      "inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -5px 12px rgba(150, 45, 18, 0.18), 0 18px 34px -18px rgba(18, 20, 31, 0.45)",
   },
   wordmark: {
     fontSize: 26,
@@ -347,13 +345,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 28,
     backgroundColor: brandColors.graphiteNavy,
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    shadowColor: brandColors.graphiteNavy,
-    shadowOpacity: 0.5,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: -8 },
-    elevation: 12,
+    borderTopLeftRadius: 36,
+    borderTopRightRadius: 36,
+    // Rounded lip: a faint highlight along the top edge and a soft upward shade.
+    boxShadow:
+      "inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 14px 24px -18px rgba(255, 255, 255, 0.08), 0 -12px 30px -18px rgba(18, 20, 31, 0.35)",
   },
   tracker: {
     flexDirection: "row",

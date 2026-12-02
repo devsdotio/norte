@@ -133,22 +133,21 @@ const styles = StyleSheet.create({
     flex: 1,
     aspectRatio: 0.82,
     maxHeight: 64,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: graphiteColors.border,
     backgroundColor: graphiteColors.raised,
     alignItems: "center",
     justifyContent: "center",
+    // Recessed like the other fields on the sheet.
+    boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.04)",
   },
   cellFilled: {
     borderColor: graphiteColors.textMuted,
   },
   cellActive: {
     borderColor: brandColors.sunsetCoral,
-    shadowColor: brandColors.sunsetCoral,
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 0 },
+    boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.35), 0 0 0 3px rgba(255, 122, 89, 0.18)",
   },
   cellError: {
     borderColor: graphiteColors.danger,

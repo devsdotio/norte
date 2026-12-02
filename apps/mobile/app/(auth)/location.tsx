@@ -405,11 +405,13 @@ const styles = StyleSheet.create({
     minHeight: 72,
     padding: 14,
     marginBottom: 20,
-    borderRadius: 18,
+    borderRadius: 22,
     borderWidth: 1,
     borderStyle: "dashed",
     borderColor: graphiteColors.border,
     backgroundColor: graphiteColors.raised,
+    boxShadow:
+      "inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -6px 14px rgba(0, 0, 0, 0.25), 0 10px 22px -16px rgba(0, 0, 0, 0.6)",
   },
   pinContent: {
     flex: 1,
@@ -464,8 +466,11 @@ const styles = StyleSheet.create({
   preview: {
     marginBottom: 20,
     padding: 18,
-    borderRadius: 20,
+    borderRadius: 24,
     backgroundColor: brandColors.white,
+    // Soft 3D card: lit top rim, gentle shade on the lower curve, diffuse drop.
+    boxShadow:
+      "inset 0 1px 1px rgba(255, 255, 255, 1), inset 0 -6px 14px rgba(18, 20, 31, 0.06), 0 18px 34px -18px rgba(0, 0, 0, 0.6)",
   },
   previewHead: {
     flexDirection: "row",

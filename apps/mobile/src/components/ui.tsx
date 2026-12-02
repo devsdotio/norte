@@ -295,10 +295,12 @@ const styles = StyleSheet.create({
     backgroundColor: graphiteColors.raised,
     alignItems: "center",
     justifyContent: "center",
+    boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -4px 10px rgba(0, 0, 0, 0.28), 0 8px 18px -12px rgba(0, 0, 0, 0.5)",
   },
   chipSelected: {
     backgroundColor: brandColors.sunsetCoral,
     borderColor: brandColors.sunsetCoral,
+    boxShadow: "inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -4px 10px rgba(150, 45, 18, 0.18), 0 12px 24px -14px rgba(255, 122, 89, 0.55)",
   },
   chipText: {
     fontSize: 15,
@@ -312,11 +314,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "stretch",
     marginBottom: 12,
-    borderRadius: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: graphiteColors.border,
     backgroundColor: graphiteColors.raised,
     overflow: "hidden",
+    // Soft 3D: fields sit slightly recessed into the sheet.
+    boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.04)",
   },
   prefix: {
     justifyContent: "center",
@@ -337,7 +341,8 @@ const styles = StyleSheet.create({
     backgroundColor: graphiteColors.raised,
     borderWidth: 1,
     borderColor: graphiteColors.border,
-    borderRadius: 16,
+    borderRadius: 18,
+    boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.04)",
     paddingHorizontal: 16,
     paddingVertical: 16,
     fontFamily: font.regular,
@@ -351,13 +356,13 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     borderRadius: 0,
     backgroundColor: "transparent",
+    boxShadow: "none",
+    // The row draws the focus ring; drop the browser's own outline (web only).
+    outlineWidth: 0,
   },
   focused: {
     borderColor: brandColors.sunsetCoral,
-    shadowColor: brandColors.sunsetCoral,
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 0 },
+    boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.35), 0 0 0 3px rgba(255, 122, 89, 0.18)",
   },
   buttonWrap: {
     marginTop: 8,
@@ -372,23 +377,19 @@ const styles = StyleSheet.create({
   },
   buttonPrimary: {
     backgroundColor: brandColors.sunsetCoral,
-    shadowColor: brandColors.sunsetCoral,
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
+    boxShadow: "inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -4px 10px rgba(150, 45, 18, 0.18), 0 12px 24px -14px rgba(255, 122, 89, 0.55)",
   },
   buttonGhost: {
-    backgroundColor: "transparent",
+    backgroundColor: graphiteColors.raised,
     borderWidth: 1,
     borderColor: graphiteColors.border,
+    boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -4px 10px rgba(0, 0, 0, 0.28), 0 8px 18px -12px rgba(0, 0, 0, 0.5)",
   },
   buttonDisabled: {
     backgroundColor: graphiteColors.raised,
     borderWidth: 1,
     borderColor: graphiteColors.border,
-    shadowOpacity: 0,
-    elevation: 0,
+    boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.04)",
   },
   buttonLabel: {
     color: brandColors.graphiteNavy,
