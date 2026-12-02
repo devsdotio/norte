@@ -3,12 +3,13 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { AuthShell } from "@/components/auth-shell";
+import { AuthShell, authStepsFor } from "@/components/auth-shell";
 import { OtpField } from "@/components/otp-field";
 import { Button, ErrorText } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { maskPhoneE164 } from "@/lib/phone";
 import { getAppFlavor } from "@/lib/flavor";
+import { font, Icon } from "@/components/kit";
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;
@@ -47,7 +48,8 @@ export default function VerifyScreen() {
       setCode("");
       return;
     }
-    router.replace(isRider ? "/(rider)/gate" : "/(customer)/(tabs)");
+    // Customers go through the entry gate, which sends new ones to the location step.
+    router.replace(isRider ? "/(rider)/gate" : "/");
   }
 
   function onChangeCode(value: string) {
@@ -76,10 +78,12 @@ export default function VerifyScreen() {
 
   return (
     <AuthShell
-      tag={isRider ? "Norte Rider" : "Pabili · Padeliver"}
-      headline={"Almost\nthere."}
+      tag={isRider ? "Take Pabili and Padeliver jobs in Bogo City." : "Pabili and Padeliver in Bogo City."}
+      headline={"Check your\nmessages."}
+      heroIcon="chatbubble-ellipses"
+      steps={authStepsFor(getAppFlavor())}
       step={1}
-      title="Enter OTP"
+      title="Enter the code"
       subtitle={`We sent a ${CODE_LENGTH}-digit code to ${phone ? maskPhoneE164(phone) : "your phone"}.`}
     >
       <OtpField value={code} onChangeText={onChangeCode} length={CODE_LENGTH} autoFocus />
@@ -91,7 +95,8 @@ export default function VerifyScreen() {
       ) : null}
 
       <Button
-        label="Verify & continue"
+        label="Verify code"
+        icon="checkmark"
         onPress={() => verify(code)}
         loading={loading}
         disabled={code.length < CODE_LENGTH}
@@ -106,6 +111,11 @@ export default function VerifyScreen() {
           hitSlop={8}
           style={styles.link}
         >
+          <Icon
+            name="refresh"
+            size={16}
+            color={canResend ? brandColors.sunsetCoral : graphiteColors.textMuted}
+          />
           <Text style={[styles.linkText, !canResend && styles.linkTextMuted]}>
             {resending
               ? "Sending…"
@@ -120,6 +130,7 @@ export default function VerifyScreen() {
           hitSlop={8}
           style={styles.link}
         >
+          <Icon name="create-outline" size={16} color={brandColors.sunsetCoral} />
           <Text style={styles.linkText}>Change number</Text>
         </Pressable>
       </View>
@@ -140,11 +151,13 @@ const styles = StyleSheet.create({
   },
   link: {
     minHeight: 44,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   linkText: {
     fontSize: 15,
-    fontWeight: "600",
+    fontFamily: font.semibold,
     color: brandColors.sunsetCoral,
   },
   linkTextMuted: {

@@ -442,3 +442,39 @@ export async function settleErrand(input: {
   if (input.cashCollectedCentavos < due) return { error: `Collect at least ${peso(due)} before completing.` };
   return { errand: update(errand.id, { status: ErrandStatus.Delivered }) };
 }
+
+// ---------------------------------------------------------------------------
+// Customer places (ADR-019)
+// ---------------------------------------------------------------------------
+
+let protoPlace: import("@/lib/customer-address").CustomerAddress | null = null;
+
+export async function fetchDefaultCustomerAddress(): Promise<
+  import("@/lib/customer-address").CustomerAddress | null
+> {
+  await protoDelay(200);
+  return protoPlace;
+}
+
+/** Prototype GPS is always the Bogo plaza, so every point is in the zone. */
+export async function customerZoneAt(): Promise<string | null> {
+  await protoDelay(250);
+  return PHASE1_BOGO.zoneSlug;
+}
+
+export async function saveCustomerAddress(input: {
+  barangay: string;
+  landmark: string;
+  label: import("@norte/shared").PlaceLabel;
+  coords?: { lng: number; lat: number };
+}): Promise<{ address?: import("@/lib/customer-address").CustomerAddress; error?: string }> {
+  await protoDelay(500);
+  protoPlace = {
+    id: nextId("place"),
+    label: input.label,
+    barangay: input.barangay,
+    landmark: input.landmark,
+    hasPin: !!input.coords,
+  };
+  return { address: protoPlace };
+}

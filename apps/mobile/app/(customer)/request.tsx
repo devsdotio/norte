@@ -1,6 +1,7 @@
 import {
   ErrandStatus,
   RequestKind,
+  formatPlace,
   phpToCentavos,
   resolveSettlementMode,
 } from "@norte/shared";
@@ -11,6 +12,7 @@ import { Linking } from "react-native";
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
 import { usePabiliList } from "@/features/stores/pabili-list";
 import { useAuth } from "@/lib/auth-context";
+import { useCustomerPlace } from "@/lib/customer-place-context";
 import {
   fetchErrandReceipt,
   receiptSignedUrl,
@@ -36,7 +38,9 @@ export default function PabiliRequestScreen() {
   const [description, setDescription] = useState(() => (fromList ? list.describe() : ""));
   const [category, setCategory] = useState<PabiliCategory>(() => list.store?.category ?? "grocery");
   const [budget, setBudget] = useState(() => (fromList ? String(list.approxTotalPhp) : ""));
-  const [dropoff, setDropoff] = useState("");
+  const { place } = useCustomerPlace();
+  const savedDropoff = place ? formatPlace(place) : "";
+  const [dropoff, setDropoff] = useState(savedDropoff);
   const [pickupHint, setPickupHint] = useState(() =>
     fromList ? (list.store?.name ?? "") : (params.store ?? ""),
   );
@@ -182,7 +186,7 @@ export default function PabiliRequestScreen() {
     setReceipt(null);
     setDescription("");
     setBudget("");
-    setDropoff("");
+    setDropoff(savedDropoff);
     setPickupHint("");
   }
 

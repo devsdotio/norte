@@ -15,6 +15,7 @@ import {
   TOUCH,
   color,
   depth,
+  font,
   space,
   type,
   usePressDepth,
@@ -239,7 +240,7 @@ const styles = StyleSheet.create({
   },
   logoText: {
     fontSize: 36,
-    fontWeight: "800",
+    fontFamily: font.extrabold,
     color: color.graphite,
   },
   identity: {

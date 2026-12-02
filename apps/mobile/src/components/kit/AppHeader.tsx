@@ -4,12 +4,18 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "./Icon";
 import { usePulse } from "./motion";
-import { TOUCH, color, depth, radius, space, type } from "./theme";
+import { TOUCH, color, depth, font, radius, space, type } from "./theme";
 
 type AppHeaderProps = {
   title: string;
   /** Small line above the title, e.g. a location or role. */
   eyebrow?: string;
+  /** Icon before the eyebrow, e.g. "location" for a delivery place. */
+  eyebrowIcon?: React.ComponentProps<typeof Icon>["name"];
+  /** Makes the eyebrow + title tappable (shows a chevron), e.g. to change the place. */
+  onTitlePress?: () => void;
+  /** Spoken label for the tappable title. */
+  titleActionLabel?: string;
   /** Element on the right of the title row, e.g. <HeaderBadge>. */
   right?: React.ReactNode;
   onBack?: () => void;
@@ -18,7 +24,16 @@ type AppHeaderProps = {
 };
 
 /** Graphite Navy block with rounded bottom corners. */
-export function AppHeader({ title, eyebrow, right, onBack, children }: AppHeaderProps) {
+export function AppHeader({
+  title,
+  eyebrow,
+  eyebrowIcon,
+  onTitlePress,
+  titleActionLabel,
+  right,
+  onBack,
+  children,
+}: AppHeaderProps) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -38,12 +53,30 @@ export function AppHeader({ title, eyebrow, right, onBack, children }: AppHeader
       ) : null}
 
       <View style={styles.titleRow}>
-        <View style={styles.titleCol}>
-          {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
-          <Text accessibilityRole="header" style={styles.title} numberOfLines={2}>
-            {title}
-          </Text>
-        </View>
+        <Pressable
+          style={({ pressed }) => [styles.titleCol, pressed && styles.pressed]}
+          onPress={onTitlePress}
+          disabled={!onTitlePress}
+          accessibilityRole={onTitlePress ? "button" : undefined}
+          accessibilityLabel={onTitlePress ? (titleActionLabel ?? `${eyebrow ?? ""} ${title}`) : undefined}
+        >
+          {eyebrow ? (
+            <View style={styles.eyebrowRow}>
+              {eyebrowIcon ? <Icon name={eyebrowIcon} size={14} color={color.coral} /> : null}
+              <Text style={styles.eyebrow}>{eyebrow}</Text>
+            </View>
+          ) : null}
+          <View style={styles.titleLine}>
+            <Text accessibilityRole="header" style={styles.title} numberOfLines={2}>
+              {title}
+            </Text>
+            {onTitlePress ? (
+              <View style={styles.titleChevron}>
+                <Icon name="chevron-down" size={18} color={color.white} />
+              </View>
+            ) : null}
+          </View>
+        </Pressable>
         {right}
       </View>
 
@@ -154,13 +187,32 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  eyebrowRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    marginBottom: space.xs,
+  },
   eyebrow: {
     ...type.caption,
     color: color.onGraphiteMuted,
-    marginBottom: space.xs,
+  },
+  titleLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+  },
+  titleChevron: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.graphiteRaised,
   },
   title: {
     ...type.display,
+    flexShrink: 1,
     color: color.white,
   },
   children: {
@@ -178,7 +230,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     ...type.label,
-    fontWeight: "800",
+    fontFamily: font.extrabold,
     color: color.graphite,
   },
   pressed: {

@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { TOUCH, color, radius, space, type } from "@/components/kit";
+import { TOUCH, color, font, radius, space, type } from "@/components/kit";
 
 type OnlineToggleProps = {
   online: boolean;
@@ -60,6 +60,6 @@ const styles = StyleSheet.create({
   },
   text: {
     ...type.label,
-    fontWeight: "800",
+    fontFamily: font.extrabold,
   },
 });

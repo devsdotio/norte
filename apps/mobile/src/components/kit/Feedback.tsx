@@ -4,7 +4,7 @@ import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-nativ
 
 import { Icon, type IconName } from "./Icon";
 import { EASE_OUT, useReducedMotion, usePulse } from "./motion";
-import { color, depth, radius, space, type } from "./theme";
+import { color, depth, font, radius, space, type } from "./theme";
 
 /* ---------- StatusPill ---------- */
 
@@ -96,7 +96,7 @@ export function StepProgress({ steps, current, tone = "dark" }: StepProgressProp
               i === 0 && { textAlign: "left" },
               i === steps.length - 1 && { textAlign: "right" },
               { color: dark ? color.onGraphiteMuted : color.textMuted },
-              i === current && { color: dark ? color.coral : color.text, fontWeight: "700" },
+              i === current && { color: dark ? color.coral : color.text, fontFamily: font.bold },
             ]}
           >
             {step}
@@ -258,7 +258,7 @@ const styles = StyleSheet.create({
   },
   pillText: {
     ...type.caption,
-    fontWeight: "700",
+    fontFamily: font.bold,
   },
   track: {
     height: 10,
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
   summaryValue: {
     ...type.body,
     fontSize: 15,
-    fontWeight: "600",
+    fontFamily: font.semibold,
   },
   summaryStrong: {
     ...type.section,

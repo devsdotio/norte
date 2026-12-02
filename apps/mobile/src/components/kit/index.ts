@@ -23,4 +23,4 @@ export { ListRow } from "./ListRow";
 export { Section } from "./Section";
 export { TextField } from "./TextField";
 export { FadeIn, useReducedMotion, usePressDepth, usePulse } from "./motion";
-export { TOUCH, color, depth, radius, shadow, space, type } from "./theme";
+export { TOUCH, color, depth, font, radius, shadow, space, type } from "./theme";

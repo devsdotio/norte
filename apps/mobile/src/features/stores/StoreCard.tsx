@@ -1,7 +1,7 @@
 import { PHASE1_BOGO } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
-import { Card, Icon, StatusPill, color, space, type } from "@/components/kit";
+import { Card, Icon, StatusPill, color, font, space, type } from "@/components/kit";
 
 import type { Store } from "./data";
 import { StoreBanner } from "./StoreBanner";
@@ -64,7 +64,7 @@ const styles = StyleSheet.create({
   },
   metaStrong: {
     ...type.caption,
-    fontWeight: "700",
+    fontFamily: font.bold,
     color: color.text,
   },
   metaText: {

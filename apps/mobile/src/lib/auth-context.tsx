@@ -13,7 +13,7 @@ import { PROTO_USER_ID } from "@/prototype/backend";
 import { PROTOTYPE_MODE, protoDelay } from "@/prototype/mode";
 
 import { supabase, supabaseConfigured } from "./supabase";
-import { friendlyPhoneAuthError, toE164Philippines } from "./phone";
+import { friendlyOtpVerifyError, friendlyPhoneAuthError, toE164Philippines } from "./phone";
 
 /** A local, never-sent session for prototype mode. */
 function prototypeSession(e164: string): Session {
@@ -109,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       type: "sms",
     });
     if (error) {
-      return { error: error.message };
+      return { error: friendlyOtpVerifyError(error.message) };
     }
     return {};
   }, []);

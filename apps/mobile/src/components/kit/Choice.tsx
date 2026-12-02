@@ -4,7 +4,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
 import { useReducedMotion, usePressDepth } from "./motion";
-import { TOUCH, color, depth, radius, space, type } from "./theme";
+import { TOUCH, color, depth, font, radius, space, type } from "./theme";
 
 /** 0 → 1 spring that follows `on`; used for lift and pop-in. */
 function useSelectSpring(on: boolean) {
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   },
   optionMeta: {
     ...type.caption,
-    fontWeight: "700",
+    fontFamily: font.bold,
     color: color.text,
     marginTop: space.xs,
   },

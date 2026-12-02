@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 
-import { AuthShell } from "@/components/auth-shell";
+import { AuthShell, authStepsFor } from "@/components/auth-shell";
 import { Button, ErrorText, Field } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { getAppFlavor } from "@/lib/flavor";
@@ -36,20 +36,25 @@ export default function PhoneScreen() {
 
   return (
     <AuthShell
-      tag={isRider ? "Norte Rider" : "Pabili · Padeliver"}
+      tag={isRider ? "Take Pabili and Padeliver jobs in Bogo City." : "Pabili and Padeliver in Bogo City."}
       headline={isRider ? "Ride with us,\nearn in Bogo." : "Every errand,\none local app."}
+      steps={authStepsFor(getAppFlavor())}
       step={0}
       title="Sign in"
       subtitle={
         isRider
           ? "Enter your mobile number to sign in or register as a rider."
-          : "Enter your mobile number. We'll text you a code to sign in."
+          : "Enter your mobile number and we'll text you a code. New here? The same code creates your account."
       }
-      footnote="We'll send a one-time code by SMS. Your number is only used to sign you in and to reach you during an errand."
+      heroIcon={isRider ? "bicycle" : "basket"}
+      footnote="Your number is only used to sign you in and to reach you during an errand."
+      footnoteIcon="lock-closed-outline"
     >
       {missingConfig ? (
         <ErrorText>
-          Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in apps/mobile/.env
+          {__DEV__
+            ? "Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in apps/mobile/.env"
+            : "Sign-in isn't available right now. Try again later."}
         </ErrorText>
       ) : null}
 
@@ -69,7 +74,8 @@ export default function PhoneScreen() {
       {error ? <ErrorText>{error}</ErrorText> : null}
 
       <Button
-        label="Send verification code"
+        label="Send code"
+        icon="arrow-forward"
         onPress={onSend}
         loading={loading}
         disabled={missingConfig || digits.length < 10}

@@ -1,6 +1,6 @@
 import { Animated, Pressable, ScrollView, StyleSheet, Text } from "react-native";
 
-import { Icon, color, depth, space, type, usePressDepth, type IconName } from "@/components/kit";
+import { Icon, color, depth, font, space, type, usePressDepth, type IconName } from "@/components/kit";
 
 type Category = { value: string; label: string; icon: IconName };
 
@@ -83,11 +83,11 @@ const styles = StyleSheet.create({
   },
   label: {
     ...type.caption,
-    fontWeight: "600",
+    fontFamily: font.semibold,
     color: color.text,
   },
   labelOn: {
     color: color.text,
-    fontWeight: "800",
+    fontFamily: font.extrabold,
   },
 });

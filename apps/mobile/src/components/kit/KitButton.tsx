@@ -2,7 +2,7 @@ import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from "
 
 import { Icon, type IconName } from "./Icon";
 import { usePressDepth } from "./motion";
-import { color, depth, radius, space, type } from "./theme";
+import { color, depth, font, radius, space, type } from "./theme";
 
 type Variant = "primary" | "accent" | "outline" | "quiet";
 
@@ -112,12 +112,12 @@ const styles = StyleSheet.create({
   label: {
     ...type.label,
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: font.bold,
   },
   trailing: {
     ...type.label,
     fontSize: 16,
-    fontWeight: "500",
+    fontFamily: font.medium,
     opacity: 0.75,
   },
 });

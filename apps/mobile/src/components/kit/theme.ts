@@ -35,14 +35,27 @@ export const radius = {
   pill: 999,
 } as const;
 
+/**
+ * Figtree, the brand typeface, loaded in app/_layout.tsx. Each weight is its
+ * own family: set `fontFamily` from here and never `fontWeight` (Android
+ * ignores or fakes weights on custom fonts).
+ */
+export const font = {
+  regular: "Figtree_400Regular",
+  medium: "Figtree_500Medium",
+  semibold: "Figtree_600SemiBold",
+  bold: "Figtree_700Bold",
+  extrabold: "Figtree_800ExtraBold",
+} as const;
+
 export const type = {
-  display: { fontSize: 30, lineHeight: 34, fontWeight: "800", letterSpacing: -0.8 },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: "700", letterSpacing: -0.4 },
-  section: { fontSize: 18, lineHeight: 24, fontWeight: "700", letterSpacing: -0.2 },
-  body: { fontSize: 16, lineHeight: 22, fontWeight: "500" },
-  label: { fontSize: 15, lineHeight: 20, fontWeight: "600" },
-  caption: { fontSize: 13, lineHeight: 18, fontWeight: "500" },
-  micro: { fontSize: 11, lineHeight: 14, fontWeight: "700", letterSpacing: 0.6 },
+  display: { fontSize: 30, lineHeight: 34, fontFamily: font.extrabold, letterSpacing: -0.8 },
+  title: { fontSize: 22, lineHeight: 28, fontFamily: font.bold, letterSpacing: -0.4 },
+  section: { fontSize: 18, lineHeight: 24, fontFamily: font.bold, letterSpacing: -0.2 },
+  body: { fontSize: 16, lineHeight: 22, fontFamily: font.medium },
+  label: { fontSize: 15, lineHeight: 20, fontFamily: font.semibold },
+  caption: { fontSize: 13, lineHeight: 18, fontFamily: font.medium },
+  micro: { fontSize: 11, lineHeight: 14, fontFamily: font.bold, letterSpacing: 0.6 },
 } as const;
 
 /** Minimum touch target (iOS HIG 44pt). */

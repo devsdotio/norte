@@ -47,6 +47,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `profiles` | 1:1 with `auth.users`; role, display name, phone, locale |
 | `rider_profiles` | Tier, KYC status (`draft` → `pending` → `approved` / `rejected` / `resubmit`), service toggles, `kyc_submitted_at`, KYC consent (`kyc_consent_at`, `kyc_consent_version`); commission wallet balance is planned, not migrated |
 | `rider_vehicle_details` | 1:1 unit data read off the license + OR/CR: plate, OR/CR numbers, make/model/color, franchise, engine/chassis, license number + expiry |
+| `customer_addresses` | A customer's saved places (ADR-019): label (`home`/`work`/`other`), barangay, landmark, optional in-zone point, derived `zone_id`, one `is_default` per user. Written only by `save_customer_address` |
 | `service_zones` | Polygon, slug, `enabled`, `phase`, `delivery_fee_base_centavos` (per-zone fee override) |
 | `zone_fare_config` | Optional normalized fare rows if zones outgrow one JSON column |
 
@@ -100,11 +101,11 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251201090000_rider_kyc_v2.sql` (18 files).
+Migrations live in `supabase/migrations/`; head is `20251202090000_customer_addresses.sql` (21 files).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
-| Identity & config | `profiles`, `service_zones`, `rider_profiles` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards) |
+| Identity & config | `profiles`, `service_zones`, `rider_profiles`, `customer_addresses` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards), `20251202090000` (customer places) |
 | Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000` |
 | Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000` |
 | Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details` | `20251128100000`, `20251201090000` |

@@ -7,6 +7,7 @@ import {
   Easing,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,35 +15,58 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const AUTH_STEPS = ["Phone", "Code"] as const;
+import type { AppFlavor } from "@/lib/flavor";
+
+import { Icon, type IconName } from "./kit/Icon";
+import { font } from "./kit/theme";
+
+/** Sign-up steps: customers finish by saving a place (ADR-019); riders go on to registration. */
+export function authStepsFor(flavor: AppFlavor): readonly string[] {
+  return flavor === "customer" ? ["Phone", "Code", "Location"] : ["Phone", "Code"];
+}
 
 type AuthShellProps = {
-  /** Small pill above the headline, e.g. the app flavor. */
+  /** Short line under the headline, e.g. what the app does. */
   tag: string;
   /** Hero headline; use "\n" to break lines. */
   headline: string;
-  /** 0 = phone, 1 = code. */
-  step: 0 | 1;
+  /** Step labels for the tracker (see authStepsFor). Omit to hide the tracker. */
+  steps?: readonly string[];
+  /** Index into `steps`. */
+  step?: number;
+  /** Shorter hero, for long forms. */
+  compact?: boolean;
+  /** Illustration on the right of the headline (decorative). */
+  heroIcon?: IconName;
+  /** Text button at the top right of the hero, e.g. Cancel. */
+  heroAction?: { label: string; onPress: () => void };
   title: string;
   subtitle: React.ReactNode;
   children: React.ReactNode;
   /** Small print under the form. */
   footnote?: string;
+  /** Icon before the small print. */
+  footnoteIcon?: IconName;
 };
 
 /**
- * Auth layout: a clean Electric Blue hero (wordmark, tag, headline) over a
+ * Auth layout: a clean Electric Blue hero (wordmark, headline, tag) over a
  * Graphite Navy sheet that holds the step tracker, title and form.
  * Content rises in on mount unless the OS asks for reduced motion.
  */
 export function AuthShell({
   tag,
   headline,
-  step,
+  steps,
+  step = 0,
+  compact,
+  heroIcon,
+  heroAction,
   title,
   subtitle,
   children,
   footnote,
+  footnoteIcon,
 }: AuthShellProps) {
   const insets = useSafeAreaInsets();
   const heroIn = useRef(new Animated.Value(0)).current;
@@ -85,55 +109,86 @@ export function AuthShell({
         keyboardShouldPersistTaps="handled"
         bounces={false}
       >
-        <View style={[styles.hero, { paddingTop: insets.top + 20, minHeight: insets.top + 300 }]}>
-          <Animated.View style={[styles.wordmarkRow, { top: insets.top + 20 }, rise(heroIn, 8)]}>
-            <Text style={styles.wordmark} accessibilityRole="header">
-              norte
-            </Text>
-            <View style={styles.wordmarkDot} />
-          </Animated.View>
-          <Animated.View style={rise(heroIn, 16)}>
-            <View style={styles.tag}>
-              <View style={styles.tagDot} />
-              <Text style={styles.tagText}>{tag}</Text>
+        <View
+          style={[
+            styles.hero,
+            compact && styles.heroCompact,
+            { paddingTop: insets.top + 20, minHeight: insets.top + (compact ? 236 : 300) },
+          ]}
+        >
+          <Animated.View style={[styles.topRow, rise(heroIn, 8)]}>
+            <View style={styles.wordmarkRow}>
+              <Text style={styles.wordmark} accessibilityRole="header">
+                norte
+              </Text>
+              <View style={styles.wordmarkDot} />
             </View>
-            <Text style={styles.headline}>{headline}</Text>
+            {heroAction ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={heroAction.onPress}
+                hitSlop={8}
+                style={({ pressed }) => [styles.heroAction, pressed && styles.heroActionPressed]}
+              >
+                <Text style={styles.heroActionText}>{heroAction.label}</Text>
+              </Pressable>
+            ) : null}
+          </Animated.View>
+          <Animated.View style={[styles.heroBody, rise(heroIn, 16)]}>
+            <View style={styles.heroText}>
+              <Text style={styles.headline}>{headline}</Text>
+              <Text style={styles.tag}>{tag}</Text>
+            </View>
+            {heroIcon ? (
+              <View style={styles.heroArt} importantForAccessibility="no-hide-descendants">
+                <View style={styles.heroDisc}>
+                  <Icon name={heroIcon} size={40} color={brandColors.graphiteNavy} />
+                </View>
+              </View>
+            ) : null}
           </Animated.View>
         </View>
 
         <Animated.View
           style={[styles.sheet, { paddingBottom: insets.bottom + 28 }, rise(sheetIn, 40)]}
         >
-          <View style={styles.handle} />
-          <StepTracker step={step} />
+          {steps ? <StepTracker steps={steps} step={step} /> : null}
           <Text accessibilityRole="header" style={styles.title}>
             {title}
           </Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
           {children}
-          {footnote ? <Text style={styles.footnote}>{footnote}</Text> : null}
+          {footnote ? (
+            <View style={styles.footnoteRow}>
+              {footnoteIcon ? (
+                <Icon name={footnoteIcon} size={16} color={graphiteColors.textMuted} />
+              ) : null}
+              <Text style={styles.footnote}>{footnote}</Text>
+            </View>
+          ) : null}
         </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-function StepTracker({ step }: { step: 0 | 1 }) {
+function StepTracker({ steps, step }: { steps: readonly string[]; step: number }) {
   return (
     <View
       style={styles.tracker}
       accessible
-      accessibilityLabel={`Step ${step + 1} of ${AUTH_STEPS.length}: ${AUTH_STEPS[step]}`}
+      accessibilityLabel={`Step ${step + 1} of ${steps.length}: ${steps[step]}`}
     >
-      {AUTH_STEPS.map((label, i) => {
+      {steps.map((label, i) => {
         const done = i < step;
         const current = i === step;
         return (
           <View key={label} style={styles.trackerItem}>
             <View style={[styles.trackerBar, (done || current) && styles.trackerBarOn]} />
-            <Text style={[styles.trackerLabel, current && styles.trackerLabelOn]}>
-              {`0${i + 1}  ${label}`}
-            </Text>
+            <View style={styles.trackerLabelRow}>
+              {done ? <Icon name="checkmark" size={14} color={brandColors.sunsetCoral} /> : null}
+              <Text style={[styles.trackerLabel, current && styles.trackerLabelOn]}>{label}</Text>
+            </View>
           </View>
         );
       })}
@@ -151,21 +206,70 @@ const styles = StyleSheet.create({
     backgroundColor: brandColors.electricBlue,
   },
   hero: {
-    justifyContent: "flex-end",
+    justifyContent: "space-between",
     backgroundColor: brandColors.electricBlue,
     paddingHorizontal: 24,
     paddingBottom: 60,
     overflow: "hidden",
   },
+  heroCompact: {
+    paddingBottom: 52,
+  },
+  // In flow (not absolute) so a long headline grows the hero instead of covering the wordmark.
+  topRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   wordmarkRow: {
-    position: "absolute",
-    left: 24,
     flexDirection: "row",
     alignItems: "flex-end",
   },
+  heroAction: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    justifyContent: "center",
+    borderRadius: 999,
+    backgroundColor: "rgba(18, 20, 31, 0.22)",
+  },
+  heroActionPressed: {
+    backgroundColor: "rgba(18, 20, 31, 0.36)",
+  },
+  heroActionText: {
+    fontFamily: font.semibold,
+    fontSize: 15,
+    color: brandColors.white,
+  },
+  heroBody: {
+    marginTop: 28,
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 16,
+  },
+  heroText: {
+    flex: 1,
+  },
+  heroArt: {
+    paddingBottom: 4,
+  },
+  // Same coral disc as the Home promo art, so the mark reads as Norte's.
+  heroDisc: {
+    width: 84,
+    height: 84,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: brandColors.sunsetCoral,
+    transform: [{ rotate: "-6deg" }],
+    shadowColor: brandColors.graphiteNavy,
+    shadowOpacity: 0.35,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
+  },
   wordmark: {
     fontSize: 26,
-    fontWeight: "800",
+    fontFamily: font.extrabold,
     letterSpacing: -1,
     color: brandColors.white,
   },
@@ -178,36 +282,16 @@ const styles = StyleSheet.create({
     marginBottom: 7,
   },
   tag: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: "rgba(18, 20, 31, 0.28)",
-    borderWidth: 1,
-    borderColor: "rgba(218, 217, 251, 0.25)",
-  },
-  tagDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: brandColors.sunsetCoral,
-  },
-  tagText: {
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-    color: brandColors.white,
+    marginTop: 12,
+    fontSize: 16,
+    lineHeight: 22,
+    fontFamily: font.medium,
+    color: brandColors.lavenderMist,
   },
   headline: {
-    marginTop: 14,
     fontSize: 38,
     lineHeight: 42,
-    fontWeight: "800",
-    fontStyle: "italic",
+    fontFamily: font.extrabold,
     letterSpacing: -1.2,
     color: brandColors.white,
   },
@@ -215,7 +299,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     marginTop: -32,
     paddingHorizontal: 24,
-    paddingTop: 12,
+    paddingTop: 28,
     backgroundColor: brandColors.graphiteNavy,
     borderTopLeftRadius: 32,
     borderTopRightRadius: 32,
@@ -224,14 +308,6 @@ const styles = StyleSheet.create({
     shadowRadius: 24,
     shadowOffset: { width: 0, height: -8 },
     elevation: 12,
-  },
-  handle: {
-    alignSelf: "center",
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: graphiteColors.border,
-    marginBottom: 24,
   },
   tracker: {
     flexDirection: "row",
@@ -249,11 +325,15 @@ const styles = StyleSheet.create({
   trackerBarOn: {
     backgroundColor: brandColors.sunsetCoral,
   },
-  trackerLabel: {
+  trackerLabelRow: {
     marginTop: 8,
-    fontSize: 12,
-    fontWeight: "600",
-    letterSpacing: 0.4,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  trackerLabel: {
+    fontSize: 13,
+    fontFamily: font.semibold,
     color: graphiteColors.textMuted,
   },
   trackerLabelOn: {
@@ -261,22 +341,29 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: "700",
+    fontFamily: font.bold,
     letterSpacing: -0.5,
     color: brandColors.white,
     marginBottom: 8,
   },
   subtitle: {
+    fontFamily: font.regular,
     fontSize: 16,
     lineHeight: 22,
     color: graphiteColors.textSubtle,
     marginBottom: 24,
   },
-  footnote: {
+  footnoteRow: {
     marginTop: 20,
-    fontSize: 12,
-    lineHeight: 17,
-    textAlign: "center",
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  footnote: {
+    flex: 1,
+    fontFamily: font.regular,
+    fontSize: 14,
+    lineHeight: 20,
     color: graphiteColors.textMuted,
   },
 });

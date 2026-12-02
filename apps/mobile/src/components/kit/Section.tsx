@@ -2,7 +2,7 @@ import type React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon } from "./Icon";
-import { TOUCH, color, space, type } from "./theme";
+import { TOUCH, color, font, space, type } from "./theme";
 
 type SectionProps = {
   title: string;
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
   },
   actionText: {
     ...type.caption,
-    fontWeight: "600",
+    fontFamily: font.semibold,
     color: color.text,
   },
 });

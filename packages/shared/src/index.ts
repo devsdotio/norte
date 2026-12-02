@@ -6,5 +6,6 @@ export * from "./domain/errand-transitions";
 export * from "./domain/match";
 export * from "./domain/money";
 export * from "./domain/payments";
+export * from "./domain/places";
 export * from "./domain/schemas";
 export * from "./integrations/maps";

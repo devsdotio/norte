@@ -1,6 +1,7 @@
 import { brandColors, graphiteColors } from "@norte/shared";
 import { useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { font } from "./kit/theme";
 
 type OtpFieldProps = {
   value: string;
@@ -90,7 +91,7 @@ const styles = StyleSheet.create({
   },
   cellText: {
     fontSize: 24,
-    fontWeight: "700",
+    fontFamily: font.bold,
     color: brandColors.white,
   },
   caret: {

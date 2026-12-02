@@ -1,6 +1,6 @@
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Card, Icon, TOUCH, color, depth, radius, space, type, usePressDepth } from "@/components/kit";
+import { Card, Icon, TOUCH, color, depth, font, radius, space, type, usePressDepth } from "@/components/kit";
 import { peso } from "@/features/shared/money";
 
 import type { StorePick } from "./data";
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
   },
   price: {
     ...type.label,
-    fontWeight: "800",
+    fontFamily: font.extrabold,
     color: color.text,
   },
   stepper: {

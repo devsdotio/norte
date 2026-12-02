@@ -88,4 +88,4 @@ Primary actions are Sunset Coral with **Graphite Navy text** (white on coral fai
 | Sakay | `#10B981` |
 | Barkada | `#2563EB` |
 
-Typography: **Plus Jakarta Sans** / **Outfit** (display); **Inter** / Plus Jakarta Sans (UI). Tokens: `packages/shared/src/brand/tokens.ts`.
+Typography: **Figtree** (400–800) is the brand typeface (chosen 2026-12-02). The mobile app loads it in `apps/mobile/app/_layout.tsx` and sets it only through `font` in `apps/mobile/src/components/kit/theme.ts` — one family per weight, never `fontWeight`. Web admin still uses Plus Jakarta Sans (display) / Inter (UI) until it is revised. Tokens: `packages/shared/src/brand/tokens.ts`.

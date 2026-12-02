@@ -2,7 +2,7 @@ import { useState } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { color, radius, space, type } from "./theme";
+import { color, font, radius, space, type } from "./theme";
 
 type TextFieldProps = TextInputProps & {
   label?: string;
@@ -70,7 +70,7 @@ export function TextField({
 const styles = StyleSheet.create({
   label: {
     ...type.caption,
-    fontWeight: "600",
+    fontFamily: font.semibold,
     color: color.textMuted,
     marginBottom: space.sm,
   },
@@ -100,12 +100,13 @@ const styles = StyleSheet.create({
   },
   prefix: {
     ...type.body,
-    fontWeight: "700",
+    fontFamily: font.bold,
     color: color.text,
   },
   input: {
     flex: 1,
     minWidth: 0,
+    fontFamily: font.regular,
     fontSize: 16,
     color: color.text,
     paddingVertical: space.md,

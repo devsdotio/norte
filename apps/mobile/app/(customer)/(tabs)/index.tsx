@@ -16,6 +16,7 @@ import {
   TextField,
   color,
   depth,
+  font,
   radius,
   space,
   type,
@@ -25,10 +26,12 @@ import { CategoryCircles } from "@/features/stores/CategoryCircles";
 import { STORE_CATEGORIES, storesFor } from "@/features/stores/data";
 import { usePabiliList } from "@/features/stores/pabili-list";
 import { StoreCard } from "@/features/stores/StoreCard";
+import { useCustomerPlace } from "@/lib/customer-place-context";
 
 /** Customer Home: delivery promo, search, categories and nearby stores. */
 export default function CustomerHomeScreen() {
   const list = usePabiliList();
+  const { place } = useCustomerPlace();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
 
@@ -44,7 +47,15 @@ export default function CustomerHomeScreen() {
   return (
     <AppScreen
       header={
-        <AppHeader eyebrow="Delivering to" title="Bogo City">
+        <AppHeader
+          eyebrow={place ? "Delivering to" : "Set your drop-off"}
+          eyebrowIcon="location"
+          title={place ? `Brgy. ${place.barangay}` : "Bogo City"}
+          onTitlePress={() => router.push("/(auth)/location?edit=1" as Href)}
+          titleActionLabel={
+            place ? `Delivering to Barangay ${place.barangay}. Change your place` : "Add your place"
+          }
+        >
           <View style={styles.promo}>
             <View style={styles.promoText}>
               <View style={styles.promoRow}>
@@ -141,13 +152,13 @@ const styles = StyleSheet.create({
   promoBig: {
     fontSize: 46,
     lineHeight: 50,
-    fontWeight: "800",
+    fontFamily: font.extrabold,
     letterSpacing: -1.5,
     color: color.coral,
   },
   promoTag: {
     ...type.label,
-    fontWeight: "800",
+    fontFamily: font.extrabold,
     lineHeight: 18,
     color: color.white,
   },
