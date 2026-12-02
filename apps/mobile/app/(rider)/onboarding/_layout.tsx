@@ -1,13 +1,13 @@
 import { Stack } from "expo-router";
-import { brandColors } from "@norte/shared";
+
+import { color } from "@/components/kit";
 
 export default function RiderOnboardingLayout() {
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: brandColors.deepMidnightNavy },
-        headerTintColor: brandColors.white,
-        contentStyle: { backgroundColor: brandColors.deepMidnightNavy },
+        headerShown: false,
+        contentStyle: { backgroundColor: color.background },
       }}
     >
       <Stack.Screen name="tier" options={{ title: "Vehicle tier" }} />

@@ -10,7 +10,7 @@ export function AdminHeader({ section, title }: AdminHeaderProps) {
     <header className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
       <div>
         <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{section}</p>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-brand-navy">{title}</h1>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-brand-graphite">{title}</h1>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2 rounded-2xl border border-surface-muted bg-white px-3 py-2 text-sm text-slate-600 shadow-soft">

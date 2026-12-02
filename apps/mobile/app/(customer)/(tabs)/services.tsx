@@ -1,0 +1,116 @@
+import { router } from "expo-router";
+import { StyleSheet, Text, View } from "react-native";
+
+import {
+  AppHeader,
+  AppScreen,
+  Card,
+  Icon,
+  Section,
+  StatusPill,
+  color,
+  radius,
+  space,
+  type,
+  type IconName,
+} from "@/components/kit";
+
+type Service = {
+  key: string;
+  name: string;
+  blurb: string;
+  icon: IconName;
+  /** Where the card goes; none = not available yet. */
+  onPress?: () => void;
+  badge?: string;
+};
+
+const SERVICES: Service[] = [
+  {
+    key: "pabili",
+    name: "Pabili",
+    blurb: "We buy it for you",
+    icon: "basket-outline",
+    onPress: () => router.navigate("/"),
+  },
+  { key: "padeliver", name: "Padeliver", blurb: "Pick up & deliver", icon: "cube-outline", badge: "Soon" },
+  { key: "sakay", name: "Sakay", blurb: "Motorcycle ride", icon: "bicycle", badge: "Phase 2" },
+  { key: "barkada", name: "Barkada", blurb: "Group ride", icon: "people-outline", badge: "Phase 2" },
+];
+
+/** Services hub (center tab): every Norte vertical, available or upcoming. */
+export default function ServicesScreen() {
+  return (
+    <AppScreen header={<AppHeader eyebrow="Norte · Bogo City" title="Services" />}>
+      <Section key="all" title="What can we do for you?">
+        <View style={styles.grid}>
+          {SERVICES.map((s) => (
+            <View key={s.key} style={styles.cell}>
+              <Card
+                onPress={s.onPress}
+                accessibilityLabel={`${s.name}, ${s.blurb}${s.badge ? `, ${s.badge}` : ""}`}
+                style={[styles.card, !s.onPress && styles.cardMuted]}
+              >
+                <View style={[styles.iconTile, s.onPress && styles.iconTileLive]}>
+                  <Icon name={s.icon} size={26} color={color.graphite} />
+                </View>
+                <Text style={styles.name}>{s.name}</Text>
+                <Text style={styles.blurb}>{s.blurb}</Text>
+                <View style={styles.badgeRow}>
+                  {s.badge ? (
+                    <StatusPill tone="muted" label={s.badge} />
+                  ) : (
+                    <StatusPill tone="coral" icon="arrow-forward" label="Order" />
+                  )}
+                </View>
+              </Card>
+            </View>
+          ))}
+        </View>
+      </Section>
+    </AppScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginHorizontal: -space.xs - 2,
+  },
+  cell: {
+    width: "50%",
+    padding: space.xs + 2,
+  },
+  card: {
+    minHeight: 176,
+    gap: space.xs,
+  },
+  cardMuted: {
+    opacity: 0.85,
+  },
+  iconTile: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.muted,
+    marginBottom: space.sm,
+  },
+  iconTileLive: {
+    backgroundColor: color.coralSoft,
+  },
+  name: {
+    ...type.section,
+    color: color.text,
+  },
+  blurb: {
+    ...type.caption,
+    color: color.textMuted,
+  },
+  badgeRow: {
+    marginTop: "auto",
+    paddingTop: space.md,
+  },
+});

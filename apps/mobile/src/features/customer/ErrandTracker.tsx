@@ -1,0 +1,129 @@
+import { centavosToPhp } from "@norte/shared";
+import { StyleSheet, Text, View } from "react-native";
+
+import {
+  Card,
+  Icon,
+  KitButton,
+  StepProgress,
+  SummaryRow,
+  color,
+  space,
+  type,
+} from "@/components/kit";
+import type { ErrandReceiptRow } from "@/lib/errand-receipts";
+import type { ErrandRow } from "@/lib/errands";
+
+import { TRACK_STEPS, peso, statusLabel, trackStepFor } from "./catalog";
+
+type ErrandTrackerProps = {
+  errand: ErrandRow;
+  receipt: ErrandReceiptRow | null;
+  refreshing: boolean;
+  onRefresh: () => void;
+  onOpenReceipt: () => void;
+};
+
+/** Dark status card for the customer's current errand (the inspo's "Delivery Status"). */
+export function ErrandTracker({ errand, receipt, refreshing, onRefresh, onOpenReceipt }: ErrandTrackerProps) {
+  const goods = receipt ? receipt.goodsTotalCentavos : errand.estimatedGoodsCentavos;
+  const dueAtDoor = goods + errand.deliveryFeeCentavos;
+
+  return (
+    <View style={{ gap: space.md }}>
+      <Card tone="dark" style={styles.tracker}>
+        <Text style={styles.kicker}>Errand status</Text>
+        <Text accessibilityLiveRegion="polite" style={styles.status}>
+          {statusLabel(errand.status)}
+        </Text>
+        <View style={styles.meta}>
+          <Icon name="location-outline" size={14} color={color.onGraphiteMuted} />
+          <Text style={styles.metaText} numberOfLines={1}>
+            {errand.dropoffLandmark}
+          </Text>
+        </View>
+        <View style={{ marginTop: space.xl }}>
+          <StepProgress steps={TRACK_STEPS} current={trackStepFor(errand.status)} />
+        </View>
+      </Card>
+
+      <Card>
+        <Text style={styles.item} numberOfLines={2}>
+          {errand.description ?? "Pabili"}
+        </Text>
+        <View style={styles.divider} />
+        <SummaryRow
+          label={receipt ? "Goods (receipt)" : "Estimated goods"}
+          value={peso(centavosToPhp(goods))}
+        />
+        <SummaryRow label="Delivery" value={peso(centavosToPhp(errand.deliveryFeeCentavos))} />
+        <SummaryRow
+          strong
+          label={receipt ? "Pay at the door" : "Estimated total"}
+          value={peso(centavosToPhp(dueAtDoor))}
+        />
+
+        <View style={styles.actions}>
+          {receipt ? (
+            <KitButton
+              flex
+              variant="outline"
+              icon="receipt-outline"
+              label="Receipt"
+              onPress={onOpenReceipt}
+            />
+          ) : null}
+          <KitButton
+            flex
+            variant="outline"
+            icon="refresh"
+            label="Refresh"
+            onPress={onRefresh}
+            loading={refreshing}
+          />
+        </View>
+      </Card>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tracker: {
+    padding: space.xl,
+  },
+  kicker: {
+    ...type.caption,
+    color: color.onGraphiteMuted,
+  },
+  status: {
+    ...type.title,
+    fontStyle: "italic",
+    color: color.white,
+    marginTop: space.xs,
+  },
+  meta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    marginTop: space.sm,
+  },
+  metaText: {
+    ...type.caption,
+    color: color.onGraphite,
+    flex: 1,
+  },
+  item: {
+    ...type.label,
+    color: color.text,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: color.border,
+    marginVertical: space.md,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: space.sm,
+    marginTop: space.md,
+  },
+});

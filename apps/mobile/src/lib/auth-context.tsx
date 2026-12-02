@@ -9,8 +9,29 @@ import {
   type ReactNode,
 } from "react";
 
+import { PROTO_USER_ID } from "@/prototype/backend";
+import { PROTOTYPE_MODE, protoDelay } from "@/prototype/mode";
+
 import { supabase, supabaseConfigured } from "./supabase";
 import { friendlyPhoneAuthError, toE164Philippines } from "./phone";
+
+/** A local, never-sent session for prototype mode. */
+function prototypeSession(e164: string): Session {
+  return {
+    access_token: "prototype",
+    refresh_token: "prototype",
+    expires_in: 3600,
+    token_type: "bearer",
+    user: {
+      id: PROTO_USER_ID,
+      phone: e164.replace(/^\+/, ""),
+      app_metadata: {},
+      user_metadata: {},
+      aud: "authenticated",
+      created_at: new Date().toISOString(),
+    },
+  } as Session;
+}
 
 type AuthContextValue = {
   session: Session | null;
@@ -32,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!supabaseConfigured) {
+    if (PROTOTYPE_MODE || !supabaseConfigured) {
       setLoading(false);
       return;
     }
@@ -56,6 +77,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!e164) {
       return { e164: "", error: "Enter a valid Philippine mobile number." };
     }
+    if (PROTOTYPE_MODE) {
+      // No SMS is sent; the number still has to be a valid PH mobile.
+      await protoDelay(600);
+      return { e164 };
+    }
     const { error } = await supabase.auth.signInWithOtp({ phone: e164 });
     if (error) {
       return { e164, error: friendlyPhoneAuthError(error.message) };
@@ -67,6 +93,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const trimmed = token.replace(/\D/g, "");
     if (trimmed.length < 4) {
       return { error: "Enter the code from your SMS." };
+    }
+    if (PROTOTYPE_MODE) {
+      // Any 6 digits are accepted; nothing is checked against a server.
+      await protoDelay(600);
+      if (trimmed.length !== 6) {
+        return { error: "Enter all 6 digits of the code." };
+      }
+      setSession(prototypeSession(e164Phone));
+      return {};
     }
     const { error } = await supabase.auth.verifyOtp({
       phone: e164Phone,
@@ -80,6 +115,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    if (PROTOTYPE_MODE) {
+      setSession(null);
+      return;
+    }
     await supabase.auth.signOut();
   }, []);
 
@@ -88,7 +127,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       user: session?.user ?? null,
       loading,
-      supabaseConfigured,
+      supabaseConfigured: PROTOTYPE_MODE || supabaseConfigured,
       sendPhoneOtp,
       verifyPhoneOtp,
       signOut,

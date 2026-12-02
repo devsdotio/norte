@@ -10,16 +10,19 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: brandColors.deepMidnightNavy },
+          // Every route draws its own header (AppHeader / auth hero).
+          headerShown: false,
+          headerStyle: { backgroundColor: brandColors.graphiteNavy },
           headerTintColor: brandColors.white,
           headerShadowVisible: false,
-          contentStyle: { backgroundColor: brandColors.deepMidnightNavy },
+          contentStyle: { backgroundColor: brandColors.graphiteNavy },
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(customer)" options={{ headerShown: false }} />
         <Stack.Screen name="(rider)" options={{ headerShown: false }} />
+        <Stack.Screen name="prototype" options={{ headerShown: false }} />
       </Stack>
     </AuthProvider>
   );

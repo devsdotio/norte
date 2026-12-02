@@ -2,16 +2,33 @@ import {
   KycDocumentReviewStatus,
   KycStatus,
   VehicleTier,
-  brandColors,
   kycDocumentKindLabels,
+  kycVehicleFieldLabels,
   missingKycKinds,
   missingVehicleFields,
 } from "@norte/shared";
 import { useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
-import { Button, ErrorText, Screen, Subtitle, Title } from "@/components/ui";
+import {
+  AppHeader,
+  AppScreen,
+  BottomBar,
+  Card,
+  EmptyState,
+  KitButton,
+  ListRow,
+  Notice,
+  Section,
+  StatusPill,
+  StepProgress,
+  SummaryRow,
+  color,
+  space,
+  type,
+} from "@/components/kit";
+import { ONBOARDING_STEPS } from "@/features/rider/OnboardingHeader";
 import { useAuth } from "@/lib/auth-context";
 import { fetchKycDocuments, type RiderKycDocumentRow } from "@/lib/kyc-upload";
 import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
@@ -21,30 +38,42 @@ import {
   type RiderVehicleDetails,
 } from "@/lib/rider-vehicle";
 
-const reviewLabel: Record<KycDocumentReviewStatus, string> = {
-  [KycDocumentReviewStatus.Pending]: "Waiting for review",
-  [KycDocumentReviewStatus.Approved]: "Approved",
-  [KycDocumentReviewStatus.Rejected]: "Needs a fix",
+const REVIEW_PILL: Record<
+  KycDocumentReviewStatus,
+  { label: string; tone: "muted" | "graphite" | "danger" }
+> = {
+  [KycDocumentReviewStatus.Pending]: { label: "In review", tone: "muted" },
+  [KycDocumentReviewStatus.Approved]: { label: "Approved", tone: "graphite" },
+  [KycDocumentReviewStatus.Rejected]: { label: "Needs a fix", tone: "danger" },
 };
 
-const reviewColor: Record<KycDocumentReviewStatus, string> = {
-  [KycDocumentReviewStatus.Pending]: "#94A3B8",
-  [KycDocumentReviewStatus.Approved]: brandColors.freshMint,
-  [KycDocumentReviewStatus.Rejected]: "#FCA5A5",
-};
+function statusTitle(status: KycStatus | undefined): string {
+  switch (status) {
+    case KycStatus.Approved:
+      return "You're verified";
+    case KycStatus.Pending:
+      return "Under review";
+    case KycStatus.Resubmit:
+      return "A few fixes needed";
+    case KycStatus.Rejected:
+      return "Application rejected";
+    default:
+      return "Review & submit";
+  }
+}
 
 function statusCopy(status: KycStatus | undefined): string {
   switch (status) {
     case KycStatus.Approved:
-      return "Approved. You can go online and take jobs.";
+      return "You can go online and take jobs.";
     case KycStatus.Pending:
-      return "Submitted. Ops is checking your documents and unit details.";
+      return "Ops is checking your documents and unit details. We'll update this screen when they're done.";
     case KycStatus.Resubmit:
-      return "Some items need a fix. Replace the highlighted document, then submit again.";
+      return "Replace the documents marked below, then submit again.";
     case KycStatus.Rejected:
-      return "This application was rejected. Read the reasons below, fix them, and submit again — or contact support.";
+      return "Read the reasons below, fix them and submit again — or contact support.";
     default:
-      return "Not submitted yet. Finish your documents and unit details, then submit for review.";
+      return "Check everything below, then submit for review.";
   }
 }
 
@@ -55,6 +84,7 @@ export default function RiderReviewScreen() {
   const [docs, setDocs] = useState<RiderKycDocumentRow[]>([]);
   const [vehicle, setVehicle] = useState<RiderVehicleDetails | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,13 +112,12 @@ export default function RiderReviewScreen() {
       .finally(() => setLoading(false));
   }, [user, refresh]);
 
-  if (loading) {
-    return (
-      <Screen>
-        <Title>Review</Title>
-        <ActivityIndicator color={brandColors.tropicalTeal} />
-      </Screen>
-    );
+  async function onPullRefresh() {
+    setRefreshing(true);
+    await refresh().catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : "Could not refresh your application.");
+    });
+    setRefreshing(false);
   }
 
   const tier = (profile?.vehicleTier ?? VehicleTier.MotoFleet) as VehicleTier;
@@ -99,12 +128,10 @@ export default function RiderReviewScreen() {
   const missing = missingKycKinds(tier, usableKinds);
   const missingFields = missingVehicleFields(tier, vehicle);
   const hasConsent = profile?.kycConsentAt != null;
+  const approved = status === KycStatus.Approved;
+  const pending = status === KycStatus.Pending;
   const canSubmit =
-    missing.length === 0 &&
-    missingFields.length === 0 &&
-    hasConsent &&
-    status !== KycStatus.Pending &&
-    status !== KycStatus.Approved;
+    missing.length === 0 && missingFields.length === 0 && hasConsent && !pending && !approved;
 
   async function onSubmit() {
     setError(null);
@@ -119,117 +146,136 @@ export default function RiderReviewScreen() {
     await refresh();
   }
 
-  return (
-    <Screen>
-      <Title>Review & submit</Title>
-      <Subtitle>{statusCopy(status)}</Subtitle>
+  const goHome = () => router.replace("/(rider)/home" as Href);
 
-      {status === KycStatus.Approved ? (
-        <Button
-          label="Go to rider home"
-          onPress={() => router.replace("/(rider)/home" as Href)}
-        />
+  const header = (
+    <AppHeader
+      eyebrow={`Rider registration · Step ${ONBOARDING_STEPS.length} of ${ONBOARDING_STEPS.length}`}
+      title={loading ? "Review & submit" : statusTitle(status)}
+    >
+      <StepProgress steps={ONBOARDING_STEPS} current={ONBOARDING_STEPS.length - 1} />
+      {!loading ? <Text style={styles.headerCopy}>{statusCopy(status)}</Text> : null}
+    </AppHeader>
+  );
+
+  if (loading) {
+    return (
+      <AppScreen header={header}>
+        <Card>
+          <EmptyState icon="document-text-outline" loading title="Loading your application…" />
+        </Card>
+      </AppScreen>
+    );
+  }
+
+  return (
+    <AppScreen
+      header={header}
+      refreshing={refreshing}
+      onRefresh={() => void onPullRefresh()}
+      bottomBar={
+        <BottomBar>
+          {approved ? (
+            <KitButton label="Go to rider home" icon="arrow-forward" onPress={goHome} />
+          ) : pending ? (
+            // Pull-to-refresh is easy to miss (and absent on web): offer an explicit check.
+            <KitButton
+              label="Check review status"
+              icon="refresh"
+              onPress={() => void onPullRefresh()}
+              loading={refreshing}
+            />
+          ) : (
+            <KitButton
+              label={canSubmit ? "Submit for review" : "Complete every item first"}
+              icon={canSubmit ? "paper-plane-outline" : undefined}
+              onPress={() => void onSubmit()}
+              loading={submitting}
+              disabled={!canSubmit}
+            />
+          )}
+        </BottomBar>
+      }
+    >
+      {error ? <Notice>{error}</Notice> : null}
+      {!hasConsent ? (
+        <Notice>Consent is missing — retake any document so we can record it.</Notice>
       ) : null}
 
-      <View style={styles.block}>
-        <Text style={styles.blockTitle}>Documents</Text>
-        {docs.length === 0 ? (
-          <Text style={styles.muted}>No documents uploaded yet.</Text>
-        ) : (
-          docs.map((doc) => (
-            <View key={doc.kind} style={styles.row}>
-              <Text style={styles.rowLabel}>{kycDocumentKindLabels[doc.kind]}</Text>
-              <Text style={[styles.rowValue, { color: reviewColor[doc.reviewStatus] }]}>
-                {reviewLabel[doc.reviewStatus]}
-              </Text>
-              {doc.reviewNote ? (
-                <Text style={styles.rejectNote}>{doc.reviewNote}</Text>
-              ) : null}
-            </View>
-          ))
-        )}
+      <Section
+        title="Documents"
+        action={{ label: "Update", onPress: () => router.replace("/(rider)/onboarding/documents" as Href) }}
+      >
+        <Card flush>
+          {docs.length === 0 ? (
+            <EmptyState icon="camera-outline" title="No documents yet" body="Capture your documents to continue." />
+          ) : (
+            docs.map((doc, i) => {
+              const pill = REVIEW_PILL[doc.reviewStatus];
+              return (
+                <ListRow
+                  key={doc.kind}
+                  label={kycDocumentKindLabels[doc.kind]}
+                  detail={doc.reviewNote ?? undefined}
+                  danger={doc.reviewStatus === KycDocumentReviewStatus.Rejected}
+                  divider={i < docs.length - 1}
+                  right={<StatusPill tone={pill.tone} label={pill.label} />}
+                />
+              );
+            })
+          )}
+        </Card>
         {missing.length > 0 ? (
-          <Text style={styles.warn}>
-            Missing: {missing.map((kind) => kycDocumentKindLabels[kind]).join(", ")}
-          </Text>
+          <View style={{ marginTop: space.md }}>
+            <Notice>{`Missing: ${missing.map((kind) => kycDocumentKindLabels[kind]).join(", ")}`}</Notice>
+          </View>
         ) : null}
-        <View style={{ marginTop: 8 }}>
-          <Button
-            label="Update documents"
-            variant="ghost"
-            onPress={() => router.replace("/(rider)/onboarding/documents" as Href)}
-          />
-        </View>
-      </View>
+      </Section>
 
       {tier !== VehicleTier.MicroMobility ? (
-        <View style={styles.block}>
-          <Text style={styles.blockTitle}>Unit</Text>
-          {vehicle?.plateNumber ? (
-            <Text style={styles.muted}>
-              {[vehicle.make, vehicle.model, vehicle.color].filter(Boolean).join(" · ")}
-              {"\n"}Plate {vehicle.plateNumber} · OR {vehicle.orNumber ?? "—"} · CR{" "}
-              {vehicle.crNumber ?? "—"}
-              {"\n"}License {vehicle.licenseNumber ?? "—"} · exp {vehicle.licenseExpiry ?? "—"}
-            </Text>
-          ) : (
-            <Text style={styles.warn}>No unit details saved yet.</Text>
-          )}
+        <Section
+          title="Unit"
+          action={{ label: "Update", onPress: () => router.replace("/(rider)/onboarding/vehicle" as Href) }}
+        >
+          <Card>
+            {vehicle?.plateNumber ? (
+              <>
+                <Text style={styles.unitTitle}>
+                  {[vehicle.make, vehicle.model, vehicle.color].filter(Boolean).join(" · ") || "Your unit"}
+                </Text>
+                <SummaryRow label="Plate" value={vehicle.plateNumber} />
+                <SummaryRow label="OR / CR" value={`${vehicle.orNumber ?? "—"} / ${vehicle.crNumber ?? "—"}`} />
+                <SummaryRow label="License" value={vehicle.licenseNumber ?? "—"} />
+                <SummaryRow label="Expires" value={vehicle.licenseExpiry ?? "—"} />
+              </>
+            ) : (
+              <EmptyState icon="car-outline" title="No unit details yet" body="Add your plate, OR/CR and license." />
+            )}
+          </Card>
           {missingFields.length > 0 ? (
-            <Text style={styles.warn}>Missing: {missingFields.join(", ")}</Text>
+            <View style={{ marginTop: space.md }}>
+              <Notice>{`Missing: ${missingFields.map((f) => kycVehicleFieldLabels[f]).join(", ")}`}</Notice>
+            </View>
           ) : null}
-          <View style={{ marginTop: 8 }}>
-            <Button
-              label="Update unit details"
-              variant="ghost"
-              onPress={() => router.replace("/(rider)/onboarding/vehicle" as Href)}
-            />
-          </View>
-        </View>
+        </Section>
       ) : null}
 
-      {!hasConsent ? (
-        <Text style={styles.warn}>
-          Consent is missing — upload a document again so we can record it.
-        </Text>
-      ) : null}
-
-      {error ? <ErrorText>{error}</ErrorText> : null}
-
-      {status !== KycStatus.Approved ? (
-        <Button
-          label={
-            status === KycStatus.Pending
-              ? "Waiting for ops review"
-              : canSubmit
-                ? "Submit for review"
-                : "Complete every item first"
-          }
-          onPress={() => void onSubmit()}
-          loading={submitting}
-          disabled={!canSubmit}
-        />
-      ) : null}
-
-      <Button label="Back to home" variant="ghost" onPress={() => router.replace("/(rider)/home" as Href)} />
-    </Screen>
+      <KitButton variant="quiet" icon="home-outline" label="Back to home" onPress={goHome} />
+    </AppScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  block: {
-    borderWidth: 1,
-    borderColor: "#334155",
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 14,
-    backgroundColor: "#1E293B",
+  headerCopy: {
+    ...type.caption,
+    fontSize: 14,
+    lineHeight: 20,
+    color: color.onGraphite,
+    marginTop: space.lg,
   },
-  blockTitle: { color: brandColors.white, fontSize: 16, fontWeight: "600", marginBottom: 8 },
-  row: { marginBottom: 8 },
-  rowLabel: { color: "#E2E8F0", fontSize: 14 },
-  rowValue: { fontSize: 13, marginTop: 2 },
-  rejectNote: { color: "#FCA5A5", fontSize: 12, marginTop: 2 },
-  muted: { color: "#94A3B8", fontSize: 13, lineHeight: 19 },
-  warn: { color: "#FCD34D", fontSize: 12, marginTop: 6 },
+  unitTitle: {
+    ...type.label,
+    color: color.text,
+    marginBottom: space.xs,
+  },
 });

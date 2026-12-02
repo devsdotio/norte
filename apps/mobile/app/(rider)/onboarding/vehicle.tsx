@@ -8,9 +8,21 @@ import {
 } from "@norte/shared";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { Text } from "react-native";
+import { View } from "react-native";
 
-import { Button, ErrorText, Field, Screen, Subtitle, Title } from "@/components/ui";
+import {
+  AppScreen,
+  BottomBar,
+  Card,
+  EmptyState,
+  KitButton,
+  Notice,
+  Section,
+  TextField,
+  space,
+  type IconName,
+} from "@/components/kit";
+import { OnboardingHeader } from "@/features/rider/OnboardingHeader";
 import { useAuth } from "@/lib/auth-context";
 import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
 import {
@@ -31,6 +43,18 @@ const EMPTY_VALUES: Record<VehicleDetailField, string> = {
   chassisNumber: "",
   licenseNumber: "",
   licenseExpiry: "",
+};
+
+const FIELD_ICON: Partial<Record<VehicleDetailField, IconName>> = {
+  plateNumber: "pricetag-outline",
+  licenseNumber: "card-outline",
+  licenseExpiry: "calendar-outline",
+  color: "color-palette-outline",
+};
+
+const PLACEHOLDER: Partial<Record<VehicleDetailField, string>> = {
+  licenseExpiry: "YYYY-MM-DD",
+  plateNumber: "ABC 1234",
 };
 
 function isClearableDate(value: string): boolean {
@@ -87,7 +111,6 @@ export default function RiderVehicleScreen() {
 
   const tier = (profile?.vehicleTier ?? VehicleTier.MotoFleet) as VehicleTier;
   const requiredFields = requiredVehicleFieldsForTier(tier);
-  const fields = [...requiredFields, ...OPTIONAL_VEHICLE_FIELDS];
 
   function setField(field: VehicleDetailField, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -102,11 +125,11 @@ export default function RiderVehicleScreen() {
     const expiry = values.licenseExpiry.trim();
     if (requiredFields.includes("licenseExpiry")) {
       if (!isClearableDate(expiry)) {
-        setError("License expiry must be YYYY-MM-DD (as printed on the card).");
+        setError("License expiry must be YYYY-MM-DD, as printed on the card.");
         return;
       }
       if (isLicenseExpired(expiry)) {
-        setError("That driver's license is already expired — renew it before applying.");
+        setError("That driver's license has expired — renew it before applying.");
         return;
       }
     }
@@ -140,61 +163,90 @@ export default function RiderVehicleScreen() {
     router.replace("/(rider)/onboarding/review" as Href);
   }
 
+  const goReview = () => router.replace("/(rider)/onboarding/review" as Href);
+  const header = (
+    <OnboardingHeader
+      step="Unit"
+      title="Your unit"
+      onBack={router.canGoBack() ? () => router.back() : undefined}
+    />
+  );
+
   if (loading) {
     return (
-      <Screen>
-        <Title>Your unit</Title>
-        <Subtitle>Loading unit details…</Subtitle>
-      </Screen>
+      <AppScreen header={header}>
+        <Card>
+          <EmptyState icon="car-outline" loading title="Loading unit details…" />
+        </Card>
+      </AppScreen>
     );
   }
 
   if (requiredFields.length === 0) {
     return (
-      <Screen>
-        <Title>Your unit</Title>
-        <Subtitle>
-          Tier 1 is a bicycle or e-bike, so there is no plate, OR/CR or driver&apos;s license to
-          record. Your government ID and selfie are all ops needs.
-        </Subtitle>
-
-        {error ? <ErrorText>{error}</ErrorText> : null}
-
-        <Button
-          label="Continue"
-          onPress={() => router.replace("/(rider)/onboarding/review" as Href)}
-        />
-      </Screen>
+      <AppScreen
+        header={header}
+        bottomBar={
+          <BottomBar>
+            <KitButton label="Continue" icon="arrow-forward" onPress={goReview} />
+          </BottomBar>
+        }
+      >
+        {error ? <Notice>{error}</Notice> : null}
+        <Card>
+          <EmptyState
+            icon="bicycle"
+            title="Nothing to add for Tier 1"
+            body="A bicycle or e-bike has no plate, OR/CR or driver's license. Your government ID and selfie are all ops needs."
+          />
+        </Card>
+      </AppScreen>
     );
   }
 
+  const renderField = (field: VehicleDetailField) => (
+    <TextField
+      key={field}
+      label={kycVehicleFieldLabels[field]}
+      icon={FIELD_ICON[field]}
+      value={values[field]}
+      onChangeText={(value) => setField(field, value)}
+      placeholder={PLACEHOLDER[field] ?? kycVehicleFieldLabels[field]}
+      autoCapitalize={field === "plateNumber" || field === "licenseNumber" ? "characters" : "words"}
+      keyboardType={field === "licenseExpiry" ? "numbers-and-punctuation" : "default"}
+    />
+  );
+
   return (
-    <Screen>
-      <Title>Your unit</Title>
-      <Subtitle>
-        Copy these exactly from your license and OR/CR. Ops compares them with the photos, and
-        customers see your plate and unit when you accept a job.
-      </Subtitle>
+    <AppScreen
+      header={header}
+      bottomBar={
+        <BottomBar>
+          <KitButton
+            label="Save and continue"
+            icon="arrow-forward"
+            onPress={() => void onSave()}
+            loading={saving}
+          />
+        </BottomBar>
+      }
+    >
+      {error ? <Notice>{error}</Notice> : null}
 
-      {fields.map((field) => (
-        <Field
-          key={field}
-          value={values[field]}
-          onChangeText={(value) => setField(field, value)}
-          placeholder={kycVehicleFieldLabels[field]}
-          autoCapitalize={field === "plateNumber" || field === "licenseNumber" ? "characters" : "words"}
-          keyboardType={field === "licenseExpiry" ? "numbers-and-punctuation" : "default"}
-        />
-      ))}
+      <Section
+        title="Required"
+        hint="Copy these exactly from your license and OR/CR — ops compares them with your photos."
+      >
+        <Card>
+          <View style={{ gap: space.lg }}>{requiredFields.map(renderField)}</View>
+        </Card>
+      </Section>
 
-      <Text style={{ color: "#64748B", fontSize: 12, marginBottom: 8 }}>
-        Franchise, engine and chassis numbers are optional — add them when they are printed on
-        your documents.
-      </Text>
-
-      {error ? <ErrorText>{error}</ErrorText> : null}
-
-      <Button label="Save and continue" onPress={() => void onSave()} loading={saving} />
-    </Screen>
+      <Section title="Optional" hint="Add these when they're printed on your documents.">
+        <Card>
+          <View style={{ gap: space.lg }}>{OPTIONAL_VEHICLE_FIELDS.map(renderField)}</View>
+        </Card>
+      </Section>
+    </AppScreen>
   );
 }

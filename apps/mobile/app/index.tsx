@@ -22,10 +22,10 @@ export default function EntryRedirect() {
           flex: 1,
           justifyContent: "center",
           alignItems: "center",
-          backgroundColor: brandColors.deepMidnightNavy,
+          backgroundColor: brandColors.graphiteNavy,
         }}
       >
-        <ActivityIndicator size="large" color={brandColors.tropicalTeal} />
+        <ActivityIndicator size="large" color={brandColors.sunsetCoral} />
       </View>
     );
   }

@@ -3,7 +3,7 @@ import { Bike } from "lucide-react";
 
 export function PilotCtaBanner() {
   return (
-    <div className="flex flex-col items-start justify-between gap-4 rounded-3xl bg-gradient-to-r from-brand-cobalt to-brand-teal p-6 text-white shadow-card lg:flex-row lg:items-center">
+    <div className="flex flex-col items-start justify-between gap-4 rounded-3xl bg-gradient-to-r from-brand-graphite to-brand-blue p-6 text-white shadow-card lg:flex-row lg:items-center">
       <div className="flex items-start gap-4">
         <div className="rounded-2xl bg-white/15 p-3">
           <Bike className="h-8 w-8" />
@@ -17,7 +17,7 @@ export function PilotCtaBanner() {
       </div>
       <Link
         href="/kyc"
-        className="shrink-0 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-brand-cobalt"
+        className="shrink-0 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-brand-blue"
       >
         Open KYC queue →
       </Link>

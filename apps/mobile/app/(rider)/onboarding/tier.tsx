@@ -1,19 +1,17 @@
+import { VehicleTier, tierCapForVehicle } from "@norte/shared";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
 
-import { Button, Screen, Subtitle, Title } from "@/components/ui";
-import { PHASE1_BOGO, VehicleTier, brandColors, tierCapForVehicle } from "@norte/shared";
+import { AppScreen, BottomBar, KitButton, OptionCard, Section, space } from "@/components/kit";
+import { OnboardingHeader } from "@/features/rider/OnboardingHeader";
+import { TIER } from "@/features/shared/tiers";
 
-const TIER_OPTIONS: {
-  tier: VehicleTier;
-  label: string;
-  hint: string;
-}[] = [
-  { tier: VehicleTier.MicroMobility, label: "Tier 1 · Micro", hint: "Bicycle / e-bike" },
-  { tier: VehicleTier.MotoFleet, label: "Tier 2 · Motorcycle", hint: "Default moto fleet" },
-  { tier: VehicleTier.LocalUtility, label: "Tier 3 · Utility", hint: "Tricycle / multicab" },
-  { tier: VehicleTier.FourWheel, label: "Tier 4 · Four-wheel", hint: "Sedan / SUV" },
+const TIER_OPTIONS: { tier: VehicleTier; title: string; detail: string }[] = [
+  { tier: VehicleTier.MicroMobility, title: "Tier 1 · Micro", detail: "Bicycle or e-bike" },
+  { tier: VehicleTier.MotoFleet, title: "Tier 2 · Motorcycle", detail: "Scooter or underbone" },
+  { tier: VehicleTier.LocalUtility, title: "Tier 3 · Utility", detail: "Tricycle or multicab" },
+  { tier: VehicleTier.FourWheel, title: "Tier 4 · Four-wheel", detail: "Sedan, SUV or MPV" },
 ];
 
 export default function RiderTierScreen() {
@@ -21,61 +19,47 @@ export default function RiderTierScreen() {
   const [selected, setSelected] = useState<VehicleTier>(VehicleTier.MotoFleet);
 
   return (
-    <Screen>
-      <Title>Rider registration</Title>
-      <Subtitle>
-        Choose your vehicle tier for {PHASE1_BOGO.zoneSlug}. KYC review is required before you can go
-        online (F1.3 / F1.4).
-      </Subtitle>
-
-      <View style={styles.list}>
-        {TIER_OPTIONS.map((opt) => {
-          const active = selected === opt.tier;
-          return (
-            <Pressable
+    <AppScreen
+      header={
+        <OnboardingHeader
+          step="Vehicle"
+          title="What do you ride?"
+          onBack={router.canGoBack() ? () => router.back() : undefined}
+        />
+      }
+      bottomBar={
+        <BottomBar>
+          <KitButton
+            label="Continue"
+            icon="arrow-forward"
+            onPress={() =>
+              router.push({
+                pathname: "/(rider)/onboarding/profile",
+                params: { tier: String(selected) },
+              })
+            }
+          />
+        </BottomBar>
+      }
+    >
+      <Section
+        title="Vehicle tier"
+        hint="Your tier sets the jobs you can take and how much cash you can front."
+      >
+        <View accessibilityRole="radiogroup" style={{ gap: space.md }}>
+          {TIER_OPTIONS.map((opt) => (
+            <OptionCard
               key={opt.tier}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: active }}
+              icon={TIER[opt.tier]?.icon ?? "bicycle"}
+              title={opt.title}
+              detail={opt.detail}
+              meta={`Front up to ₱${tierCapForVehicle(opt.tier).toLocaleString("en-PH")}`}
+              selected={selected === opt.tier}
               onPress={() => setSelected(opt.tier)}
-              style={[styles.card, active && styles.cardActive]}
-            >
-              <Text style={styles.cardTitle}>{opt.label}</Text>
-              <Text style={styles.cardHint}>{opt.hint}</Text>
-              <Text style={styles.cap}>
-                Float cap ₱{tierCapForVehicle(opt.tier).toLocaleString("en-PH")}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <Button
-        label="Continue"
-        onPress={() =>
-          router.push({
-            pathname: "/(rider)/onboarding/profile",
-            params: { tier: String(selected) },
-          })
-        }
-      />
-    </Screen>
+            />
+          ))}
+        </View>
+      </Section>
+    </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  list: { gap: 10, marginBottom: 8 },
-  card: {
-    borderWidth: 1,
-    borderColor: "#334155",
-    borderRadius: 12,
-    padding: 14,
-    backgroundColor: "#1E293B",
-  },
-  cardActive: {
-    borderColor: brandColors.tropicalTeal,
-    backgroundColor: "#164E63",
-  },
-  cardTitle: { color: brandColors.white, fontSize: 16, fontWeight: "600" },
-  cardHint: { color: "#94A3B8", marginTop: 4 },
-  cap: { color: brandColors.freshMint, marginTop: 8, fontSize: 14 },
-});

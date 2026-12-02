@@ -1,9 +1,19 @@
-import { KycStatus, VehicleTier } from "@norte/shared";
+import { VehicleTier } from "@norte/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { Text } from "react-native";
 
-import { Button, ErrorText, Field, Screen, Subtitle, Title } from "@/components/ui";
+import {
+  AppScreen,
+  BottomBar,
+  Card,
+  KitButton,
+  ListRow,
+  Notice,
+  Section,
+  TextField,
+} from "@/components/kit";
+import { OnboardingHeader } from "@/features/rider/OnboardingHeader";
+import { TIER } from "@/features/shared/tiers";
 import { useAuth } from "@/lib/auth-context";
 import { createRiderProfile } from "@/lib/rider-profile";
 
@@ -31,7 +41,7 @@ export default function RiderProfileScreen() {
     }
     const name = displayName.trim();
     if (name.length < 2) {
-      setError("Enter your name as shown to customers.");
+      setError("Enter your full name as it appears on your ID.");
       return;
     }
 
@@ -52,31 +62,58 @@ export default function RiderProfileScreen() {
     router.replace("/(rider)/onboarding/documents");
   }
 
+  const tierInfo = TIER[tier];
+
   return (
-    <Screen>
-      <Title>Almost there</Title>
-      <Subtitle>
-        We&apos;ll create your rider profile with KYC status &quot;{KycStatus.Pending}&quot; so ops
-        can review you in web-admin.
-      </Subtitle>
+    <AppScreen
+      header={
+        <OnboardingHeader
+          step="Profile"
+          title="Your name"
+          onBack={router.canGoBack() ? () => router.back() : undefined}
+        />
+      }
+      bottomBar={
+        <BottomBar>
+          <KitButton
+            label="Continue to documents"
+            icon="arrow-forward"
+            onPress={() => void onSubmit()}
+            loading={loading}
+            disabled={displayName.trim().length < 2}
+          />
+        </BottomBar>
+      }
+    >
+      {error ? <Notice>{error}</Notice> : null}
 
-      <Field
-        value={displayName}
-        onChangeText={setDisplayName}
-        placeholder="Display name"
-        autoComplete="name"
-        textContentType="name"
-      />
-      <Text style={{ color: "#94A3B8", marginBottom: 12 }}>Vehicle tier: {tier}</Text>
+      <Section title="Full name" hint="Ops matches this to your government ID.">
+        <TextField
+          icon="person-outline"
+          value={displayName}
+          onChangeText={setDisplayName}
+          placeholder="e.g. Juan Dela Cruz"
+          accessibilityLabel="Full name"
+          autoComplete="name"
+          textContentType="name"
+          autoCapitalize="words"
+          returnKeyType="done"
+          onSubmitEditing={() => void onSubmit()}
+        />
+      </Section>
 
-      {error ? <ErrorText>{error}</ErrorText> : null}
-
-      <Button
-        label="Submit for KYC review"
-        onPress={onSubmit}
-        loading={loading}
-        disabled={displayName.trim().length < 2}
-      />
-    </Screen>
+      <Section title="Vehicle">
+        <Card flush>
+          <ListRow
+            icon={tierInfo?.icon ?? "bicycle"}
+            iconTone="coral"
+            label={`Tier ${tier} · ${tierInfo?.label ?? "Vehicle"}`}
+            detail="Change it on the previous step"
+            divider={false}
+            onPress={router.canGoBack() ? () => router.back() : undefined}
+          />
+        </Card>
+      </Section>
+    </AppScreen>
   );
 }

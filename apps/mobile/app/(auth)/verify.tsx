@@ -1,62 +1,153 @@
+import { brandColors, graphiteColors } from "@norte/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Button, ErrorText, Field, Screen, Subtitle, Title } from "@/components/ui";
+import { AuthShell } from "@/components/auth-shell";
+import { OtpField } from "@/components/otp-field";
+import { Button, ErrorText } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { maskPhoneE164 } from "@/lib/phone";
 import { getAppFlavor } from "@/lib/flavor";
 
+const CODE_LENGTH = 6;
+const RESEND_SECONDS = 30;
+
 export default function VerifyScreen() {
   const router = useRouter();
   const { phone } = useLocalSearchParams<{ phone: string }>();
-  const { verifyPhoneOtp } = useAuth();
-  const flavor = getAppFlavor();
+  const { sendPhoneOtp, verifyPhoneOtp } = useAuth();
+  const isRider = getAppFlavor() === "rider";
 
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
 
-  async function onVerify() {
+  useEffect(() => {
+    if (secondsLeft <= 0) return;
+    const id = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [secondsLeft]);
+
+  async function verify(value: string) {
     if (!phone) {
       setError("Missing phone — go back and request a new code.");
       return;
     }
     setError(null);
+    setNotice(null);
     setLoading(true);
-    const result = await verifyPhoneOtp(phone, code);
+    const result = await verifyPhoneOtp(phone, value);
     setLoading(false);
+    if (result.error) {
+      setError(result.error);
+      setCode("");
+      return;
+    }
+    router.replace(isRider ? "/(rider)/gate" : "/(customer)/(tabs)");
+  }
+
+  function onChangeCode(value: string) {
+    setCode(value);
+    if (error) setError(null);
+    if (value.length === CODE_LENGTH && !loading) void verify(value);
+  }
+
+  async function onResend() {
+    if (!phone || secondsLeft > 0 || resending) return;
+    setError(null);
+    setNotice(null);
+    setResending(true);
+    const result = await sendPhoneOtp(phone);
+    setResending(false);
     if (result.error) {
       setError(result.error);
       return;
     }
-    router.replace(flavor === "rider" ? "/(rider)/gate" : "/(customer)/(tabs)");
+    setCode("");
+    setNotice("New code sent.");
+    setSecondsLeft(RESEND_SECONDS);
   }
 
-  return (
-    <Screen>
-      <Title>Enter OTP</Title>
-      <Subtitle>
-        We sent a code to {phone ? maskPhoneE164(phone) : "your phone"}. Supabase phone auth (F1.1).
-      </Subtitle>
+  const canResend = secondsLeft <= 0 && !resending;
 
-      <Field
-        value={code}
-        onChangeText={setCode}
-        placeholder="6-digit code"
-        keyboardType="number-pad"
-        maxLength={8}
-        autoComplete="sms-otp"
-      />
+  return (
+    <AuthShell
+      tag={isRider ? "Norte Rider" : "Pabili · Padeliver"}
+      headline={"Almost\nthere."}
+      step={1}
+      title="Enter OTP"
+      subtitle={`We sent a ${CODE_LENGTH}-digit code to ${phone ? maskPhoneE164(phone) : "your phone"}.`}
+    >
+      <OtpField value={code} onChangeText={onChangeCode} length={CODE_LENGTH} autoFocus />
       {error ? <ErrorText>{error}</ErrorText> : null}
+      {notice ? (
+        <Text accessibilityLiveRegion="polite" style={styles.notice}>
+          {notice}
+        </Text>
+      ) : null}
 
       <Button
         label="Verify & continue"
-        onPress={onVerify}
+        onPress={() => verify(code)}
         loading={loading}
-        disabled={code.trim().length < 4}
+        disabled={code.length < CODE_LENGTH}
       />
 
-      <Button label="Back" variant="ghost" onPress={() => router.back()} />
-    </Screen>
+      <View style={styles.row}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canResend }}
+          onPress={onResend}
+          disabled={!canResend}
+          hitSlop={8}
+          style={styles.link}
+        >
+          <Text style={[styles.linkText, !canResend && styles.linkTextMuted]}>
+            {resending
+              ? "Sending…"
+              : secondsLeft > 0
+                ? `Resend code in 0:${String(secondsLeft).padStart(2, "0")}`
+                : "Resend code"}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.back()}
+          hitSlop={8}
+          style={styles.link}
+        >
+          <Text style={styles.linkText}>Change number</Text>
+        </Pressable>
+      </View>
+    </AuthShell>
   );
 }
+
+const styles = StyleSheet.create({
+  notice: {
+    color: graphiteColors.textSubtle,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 16,
+  },
+  link: {
+    minHeight: 44,
+    justifyContent: "center",
+  },
+  linkText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: brandColors.sunsetCoral,
+  },
+  linkTextMuted: {
+    color: graphiteColors.textMuted,
+  },
+});
