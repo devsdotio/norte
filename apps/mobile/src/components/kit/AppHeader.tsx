@@ -67,7 +67,7 @@ export function AppHeader({
             </View>
           ) : null}
           <View style={styles.titleLine}>
-            <Text accessibilityRole="header" style={styles.title} numberOfLines={2}>
+            <Text accessibilityRole="header" style={styles.title} numberOfLines={2} maxFontSizeMultiplier={1.4}>
               {title}
             </Text>
             {onTitlePress ? (

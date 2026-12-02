@@ -8,15 +8,16 @@ import {
 } from "@norte/shared";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { AuthShell, authStepsFor } from "@/components/auth-shell";
-import { font, Icon, type IconName } from "@/components/kit";
+import { FadeIn, font, Icon, type IconName } from "@/components/kit";
 import { Button, ChoiceChip, ErrorText, Field, FieldLabel, SelectField } from "@/components/ui";
 import { BarangayPicker } from "@/features/customer/BarangayPicker";
 import { customerZoneAt, saveCustomerAddress } from "@/lib/customer-address";
 import { useCustomerPlace } from "@/lib/customer-place-context";
 import { getAppFlavor } from "@/lib/flavor";
+import { haptics } from "@/lib/haptics";
 import { readRiderGps } from "@/lib/rider-location";
 
 const LABELS: Record<PlaceLabel, { text: string; icon: IconName }> = {
@@ -30,7 +31,9 @@ type Pin =
   | { state: "reading" }
   | { state: "set"; coords: { lng: number; lat: number } }
   | { state: "outside" }
-  | { state: "failed"; message: string };
+  | { state: "failed"; message: string }
+  /** Location permission was refused: the fix is in Settings, not a retry. */
+  | { state: "denied" };
 
 /**
  * Customer place (ADR-023). Sign-up step 3 by default; `?edit=1` opens it from
@@ -62,18 +65,29 @@ export default function LocationScreen() {
     setPin({ state: "reading" });
     const gps = await readRiderGps();
     if (!gps.coords) {
-      setPin({
-        state: "failed",
-        message: "Location is off, so there's no pin. Your barangay and landmark are enough.",
-      });
+      haptics.warning();
+      setPin(
+        gps.error && /permission/i.test(gps.error)
+          ? { state: "denied" }
+          : {
+              state: "failed",
+              message: "We couldn't find you just now. Your barangay and landmark are enough.",
+            },
+      );
       return;
     }
     const coords = { lng: gps.coords.lng, lat: gps.coords.lat };
     const zone = await customerZoneAt(coords);
     if (zone.error) {
-      setPin({ state: "failed", message: "We couldn't check that spot. You can save without a pin." });
+      haptics.warning();
+      setPin({
+        state: "failed",
+        message: "We couldn't check that spot. You can save without a pin.",
+      });
       return;
     }
+    if (zone.zoneSlug) haptics.success();
+    else haptics.warning();
     setPin(zone.zoneSlug ? { state: "set", coords } : { state: "outside" });
   }
 
@@ -97,9 +111,11 @@ export default function LocationScreen() {
     });
     setSaving(false);
     if (result.error || !result.address) {
+      haptics.error();
       setError(result.error ?? "Couldn't save your place. Try again.");
       return;
     }
+    haptics.success();
     setPlace(result.address);
     leave();
   }
@@ -117,7 +133,7 @@ export default function LocationScreen() {
     <AuthShell
       compact
       heroIcon="location"
-      heroAction={editing ? { label: "Cancel", onPress: leave } : undefined}
+      heroBack={editing ? { label: "Home", onPress: leave } : undefined}
       tag={editing ? "Riders use this for every errand." : "Pabili and Padeliver in Bogo City."}
       headline={editing && place ? "Change your\nplace" : "Where do\nwe deliver?"}
       steps={editing ? undefined : authStepsFor("customer")}
@@ -163,15 +179,23 @@ export default function LocationScreen() {
         ))}
       </View>
 
-      <PinCard pin={pin} losesOldPin={losesOldPin} onPress={() => void onUseLocation()} />
+      <PinCard
+        pin={pin}
+        losesOldPin={losesOldPin}
+        onPress={() =>
+          pin.state === "denied" ? void Linking.openSettings() : void onUseLocation()
+        }
+      />
 
       {ready ? (
-        <RiderPreview
-          landmark={cleanLandmark}
-          barangay={barangay}
-          label={LABELS[label]}
-          pinned={pin.state === "set"}
-        />
+        <FadeIn distance={10}>
+          <RiderPreview
+            landmark={cleanLandmark}
+            barangay={barangay}
+            label={LABELS[label]}
+            pinned={pin.state === "set"}
+          />
+        </FadeIn>
       ) : null}
 
       {error ? <ErrorText>{error}</ErrorText> : null}
@@ -186,7 +210,12 @@ export default function LocationScreen() {
 
       {editing ? null : (
         <View style={styles.skipRow}>
-          <Pressable accessibilityRole="button" onPress={() => void onSkip()} hitSlop={8} style={styles.skip}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void onSkip()}
+            hitSlop={8}
+            style={styles.skip}
+          >
             <Text style={styles.skipText}>Skip for now</Text>
           </Pressable>
           <Text style={styles.skipNote}>You'll add a drop-off on your first errand instead.</Text>
@@ -217,9 +246,21 @@ function PinCard({
   losesOldPin: boolean;
   onPress: () => void;
 }) {
-  const view: { icon: IconName; tone: "idle" | "ok" | "warn"; title: string; note: string; action?: string } =
+  const view: {
+    icon: IconName;
+    tone: "idle" | "ok" | "warn";
+    title: string;
+    note: string;
+    action?: string;
+  } =
     pin.state === "set"
-      ? { icon: "checkmark-circle", tone: "ok", title: "Pin added", note: "We'll keep it with your place.", action: "Update" }
+      ? {
+          icon: "checkmark-circle",
+          tone: "ok",
+          title: "Pin added",
+          note: "We'll keep it with your place.",
+          action: "Update",
+        }
       : pin.state === "outside"
         ? {
             icon: "navigate-circle-outline",
@@ -229,18 +270,36 @@ function PinCard({
             action: "Try again",
           }
         : pin.state === "failed"
-          ? { icon: "alert-circle-outline", tone: "warn", title: "No pin", note: pin.message, action: "Try again" }
-          : {
-              icon: "locate",
-              tone: "idle",
-              title: pin.state === "reading" ? "Finding you…" : "Pin my current location",
-              note: losesOldPin
-                ? "Optional. Saving without a new pin removes your old one."
-                : "Optional. Use it if you're at this place now.",
-            };
+          ? {
+              icon: "alert-circle-outline",
+              tone: "warn",
+              title: "No pin",
+              note: pin.message,
+              action: "Try again",
+            }
+          : pin.state === "denied"
+            ? {
+                icon: "settings-outline",
+                tone: "warn",
+                title: "Location is off for Norte",
+                note: "Turn it on in Settings to add a pin. Your barangay and landmark are enough without it.",
+                action: "Settings",
+              }
+            : {
+                icon: "locate",
+                tone: "idle",
+                title: pin.state === "reading" ? "Finding you…" : "Pin my current location",
+                note: losesOldPin
+                  ? "Optional. Saving without a new pin removes your old one."
+                  : "Optional. Use it if you're at this place now.",
+              };
 
   const iconColor =
-    view.tone === "ok" ? brandColors.graphiteNavy : view.tone === "warn" ? brandColors.sunsetCoral : brandColors.white;
+    view.tone === "ok"
+      ? brandColors.graphiteNavy
+      : view.tone === "warn"
+        ? brandColors.sunsetCoral
+        : brandColors.white;
 
   return (
     <Pressable
@@ -249,22 +308,34 @@ function PinCard({
       accessibilityState={{ busy: pin.state === "reading" }}
       disabled={pin.state === "reading"}
       onPress={onPress}
-      style={({ pressed }) => [styles.pinCard, view.tone === "ok" && styles.pinCardOk, pressed && styles.pinCardPressed]}
+      style={({ pressed }) => [
+        styles.pinCard,
+        view.tone === "ok" && styles.pinCardOk,
+        pressed && styles.pinCardPressed,
+      ]}
     >
-      <View style={[styles.pinDisc, view.tone === "ok" && styles.pinDiscOk, view.tone === "warn" && styles.pinDiscWarn]}>
-        {pin.state === "reading" ? (
-          <ActivityIndicator color={brandColors.white} />
-        ) : (
-          <Icon name={view.icon} size={22} color={iconColor} />
-        )}
-      </View>
-      <View style={styles.pinText}>
-        <Text style={styles.pinTitle}>{view.title}</Text>
-        <Text accessibilityLiveRegion="polite" style={styles.pinNote}>
-          {view.note}
-        </Text>
-      </View>
-      {view.action ? <Text style={styles.pinAction}>{view.action}</Text> : null}
+      <FadeIn key={pin.state} distance={4} style={styles.pinContent}>
+        <View
+          style={[
+            styles.pinDisc,
+            view.tone === "ok" && styles.pinDiscOk,
+            view.tone === "warn" && styles.pinDiscWarn,
+          ]}
+        >
+          {pin.state === "reading" ? (
+            <ActivityIndicator color={brandColors.white} />
+          ) : (
+            <Icon name={view.icon} size={22} color={iconColor} />
+          )}
+        </View>
+        <View style={styles.pinText}>
+          <Text style={styles.pinTitle}>{view.title}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.pinNote}>
+            {view.note}
+          </Text>
+        </View>
+        {view.action ? <Text style={styles.pinAction}>{view.action}</Text> : null}
+      </FadeIn>
     </Pressable>
   );
 }
@@ -339,6 +410,12 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     borderColor: graphiteColors.border,
     backgroundColor: graphiteColors.raised,
+  },
+  pinContent: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
   },
   pinCardOk: {
     borderStyle: "solid",

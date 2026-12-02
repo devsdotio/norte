@@ -24,7 +24,8 @@ const CENTER_SIZE = 60;
 
 /**
  * White bottom bar with rounded top corners and a raised coral action in
- * the middle. Active tabs show a filled icon and a small coral dot.
+ * the middle. Every tab has an icon and a short label (iOS); the active tab
+ * shows a filled icon and a darker label that springs up slightly.
  * Use as `<Tabs tabBar={(props) => <FloatingTabBar {...props} items={…} center="…" />}>`.
  */
 export function FloatingTabBar({ state, emitter, navigateToTab, insets, items, center }: FloatingTabBarProps) {
@@ -84,8 +85,18 @@ function Tab({ item, focused, onPress }: TabProps) {
       hitSlop={4}
     >
       <Animated.View style={[styles.tabInner, press.style]}>
-        <Icon name={focused ? item.iconActive : item.icon} size={24} color={focused ? color.text : color.textSubtle} />
-        <Animated.View style={[styles.dot, { opacity: on, transform: [{ scale: on }] }]} />
+        <Animated.View
+          style={{ transform: [{ translateY: on.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) }] }}
+        >
+          <Icon name={focused ? item.iconActive : item.icon} size={24} color={focused ? color.text : color.textSubtle} />
+        </Animated.View>
+        <Text
+          style={[styles.tabLabel, focused && styles.tabLabelOn]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+        >
+          {item.label}
+        </Text>
       </Animated.View>
     </Pressable>
   );
@@ -122,7 +133,11 @@ function CenterTab({ item, focused, onPress }: TabProps) {
           <Icon name={focused ? item.iconActive : item.icon} size={26} color={color.graphite} />
         </View>
       </Animated.View>
-      <Text style={[styles.centerLabel, focused && { color: color.text }]} numberOfLines={1}>
+      <Text
+        style={[styles.centerLabel, focused && { color: color.text }]}
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.3}
+      >
         {item.label}
       </Text>
     </Pressable>
@@ -148,13 +163,14 @@ const styles = StyleSheet.create({
   },
   tabInner: {
     alignItems: "center",
-    gap: 6,
+    gap: 3,
   },
-  dot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: color.coral,
+  tabLabel: {
+    ...type.micro,
+    color: color.textSubtle,
+  },
+  tabLabelOn: {
+    color: color.text,
   },
   centerSlot: {
     flex: 1,

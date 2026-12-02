@@ -9,6 +9,7 @@ import { Button, ErrorText } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { maskPhoneE164 } from "@/lib/phone";
 import { getAppFlavor } from "@/lib/flavor";
+import { haptics } from "@/lib/haptics";
 import { font, Icon } from "@/components/kit";
 
 const CODE_LENGTH = 6;
@@ -44,10 +45,12 @@ export default function VerifyScreen() {
     const result = await verifyPhoneOtp(phone, value);
     setLoading(false);
     if (result.error) {
+      haptics.error();
       setError(result.error);
       setCode("");
       return;
     }
+    haptics.success();
     // Customers go through the entry gate, which sends new ones to the location step.
     router.replace(isRider ? "/(rider)/gate" : "/");
   }
@@ -86,7 +89,13 @@ export default function VerifyScreen() {
       title="Enter the code"
       subtitle={`We sent a ${CODE_LENGTH}-digit code to ${phone ? maskPhoneE164(phone) : "your phone"}.`}
     >
-      <OtpField value={code} onChangeText={onChangeCode} length={CODE_LENGTH} autoFocus />
+      <OtpField
+        value={code}
+        onChangeText={onChangeCode}
+        length={CODE_LENGTH}
+        autoFocus
+        error={!!error}
+      />
       {error ? <ErrorText>{error}</ErrorText> : null}
       {notice ? (
         <Text accessibilityLiveRegion="polite" style={styles.notice}>

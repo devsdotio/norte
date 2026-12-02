@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { AppFlavor } from "@/lib/flavor";
 
 import { Icon, type IconName } from "./kit/Icon";
+import { EASE_OUT, useReducedMotion } from "./kit/motion";
 import { font } from "./kit/theme";
 
 /** Sign-up steps: customers finish by saving a place (ADR-023); riders go on to registration. */
@@ -38,8 +39,11 @@ type AuthShellProps = {
   compact?: boolean;
   /** Illustration on the right of the headline (decorative). */
   heroIcon?: IconName;
-  /** Text button at the top right of the hero, e.g. Cancel. */
-  heroAction?: { label: string; onPress: () => void };
+  /**
+   * Back button at the top left (iOS: pushed screens go back from the top
+   * left), labelled with where it goes, e.g. "Home". Replaces the wordmark.
+   */
+  heroBack?: { label: string; onPress: () => void };
   title: string;
   subtitle: React.ReactNode;
   children: React.ReactNode;
@@ -61,7 +65,7 @@ export function AuthShell({
   step = 0,
   compact,
   heroIcon,
-  heroAction,
+  heroBack,
   title,
   subtitle,
   children,
@@ -117,27 +121,36 @@ export function AuthShell({
           ]}
         >
           <Animated.View style={[styles.topRow, rise(heroIn, 8)]}>
-            <View style={styles.wordmarkRow}>
-              <Text style={styles.wordmark} accessibilityRole="header">
-                norte
-              </Text>
-              <View style={styles.wordmarkDot} />
-            </View>
-            {heroAction ? (
+            {heroBack ? (
               <Pressable
                 accessibilityRole="button"
-                onPress={heroAction.onPress}
+                accessibilityLabel={`Back to ${heroBack.label}`}
+                onPress={heroBack.onPress}
                 hitSlop={8}
-                style={({ pressed }) => [styles.heroAction, pressed && styles.heroActionPressed]}
+                style={({ pressed }) => [styles.heroBack, pressed && styles.heroBackPressed]}
               >
-                <Text style={styles.heroActionText}>{heroAction.label}</Text>
+                <Icon name="chevron-back" size={22} color={brandColors.white} />
+                <Text style={styles.heroBackText} maxFontSizeMultiplier={1.4}>
+                  {heroBack.label}
+                </Text>
               </Pressable>
-            ) : null}
+            ) : (
+              <View style={styles.wordmarkRow}>
+                <Text style={styles.wordmark} accessibilityRole="header" maxFontSizeMultiplier={1.2}>
+                  norte
+                </Text>
+                <View style={styles.wordmarkDot} />
+              </View>
+            )}
           </Animated.View>
           <Animated.View style={[styles.heroBody, rise(heroIn, 16)]}>
             <View style={styles.heroText}>
-              <Text style={styles.headline}>{headline}</Text>
-              <Text style={styles.tag}>{tag}</Text>
+              <Text style={styles.headline} maxFontSizeMultiplier={1.3} accessibilityRole="header">
+                {headline}
+              </Text>
+              <Text style={styles.tag} maxFontSizeMultiplier={1.6}>
+                {tag}
+              </Text>
             </View>
             {heroIcon ? (
               <View style={styles.heroArt} importantForAccessibility="no-hide-descendants">
@@ -153,7 +166,7 @@ export function AuthShell({
           style={[styles.sheet, { paddingBottom: insets.bottom + 28 }, rise(sheetIn, 40)]}
         >
           {steps ? <StepTracker steps={steps} step={step} /> : null}
-          <Text accessibilityRole="header" style={styles.title}>
+          <Text accessibilityRole="header" style={styles.title} maxFontSizeMultiplier={1.6}>
             {title}
           </Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
@@ -173,6 +186,26 @@ export function AuthShell({
 }
 
 function StepTracker({ steps, step }: { steps: readonly string[]; step: number }) {
+  const reduce = useReducedMotion();
+  // The current step's bar fills from the left as the screen arrives.
+  const fill = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduce) {
+      fill.setValue(1);
+      return;
+    }
+    fill.setValue(0);
+    const anim = Animated.timing(fill, {
+      toValue: 1,
+      duration: 700,
+      delay: 280,
+      easing: EASE_OUT,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [fill, reduce, step]);
+
   return (
     <View
       style={styles.tracker}
@@ -184,10 +217,23 @@ function StepTracker({ steps, step }: { steps: readonly string[]; step: number }
         const current = i === step;
         return (
           <View key={label} style={styles.trackerItem}>
-            <View style={[styles.trackerBar, (done || current) && styles.trackerBarOn]} />
+            <View style={styles.trackerBar}>
+              {done ? <View style={[StyleSheet.absoluteFill, styles.trackerBarOn]} /> : null}
+              {current ? (
+                <Animated.View
+                  style={[
+                    StyleSheet.absoluteFill,
+                    styles.trackerBarOn,
+                    { transformOrigin: "left", transform: [{ scaleX: fill }] },
+                  ]}
+                />
+              ) : null}
+            </View>
             <View style={styles.trackerLabelRow}>
               {done ? <Icon name="checkmark" size={14} color={brandColors.sunsetCoral} /> : null}
-              <Text style={[styles.trackerLabel, current && styles.trackerLabelOn]}>{label}</Text>
+              <Text style={[styles.trackerLabel, current && styles.trackerLabelOn]} maxFontSizeMultiplier={1.4}>
+                {label}
+              </Text>
             </View>
           </View>
         );
@@ -225,19 +271,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
   },
-  heroAction: {
+  heroBack: {
+    flexDirection: "row",
+    alignItems: "center",
     minHeight: 44,
-    paddingHorizontal: 14,
-    justifyContent: "center",
-    borderRadius: 999,
-    backgroundColor: "rgba(18, 20, 31, 0.22)",
+    marginLeft: -8,
+    paddingRight: 12,
   },
-  heroActionPressed: {
-    backgroundColor: "rgba(18, 20, 31, 0.36)",
+  heroBackPressed: {
+    opacity: 0.6,
   },
-  heroActionText: {
-    fontFamily: font.semibold,
-    fontSize: 15,
+  heroBackText: {
+    fontFamily: font.regular,
+    fontSize: 17,
     color: brandColors.white,
   },
   heroBody: {
@@ -320,9 +366,11 @@ const styles = StyleSheet.create({
   trackerBar: {
     height: 4,
     borderRadius: 2,
+    overflow: "hidden",
     backgroundColor: graphiteColors.raised,
   },
   trackerBarOn: {
+    borderRadius: 2,
     backgroundColor: brandColors.sunsetCoral,
   },
   trackerLabelRow: {

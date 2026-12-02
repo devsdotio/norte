@@ -1,6 +1,6 @@
 import { brandColors, graphiteColors, searchBarangays } from "@norte/shared";
 import { useMemo, useState } from "react";
-import { FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { font, Icon } from "@/components/kit";
@@ -13,7 +13,11 @@ type BarangayPickerProps = {
   onClose: () => void;
 };
 
-/** Full-screen list of Bogo City barangays with a filter, on graphite. */
+/**
+ * Bogo City barangays with a filter, on graphite. Presented as an iOS page
+ * sheet (swipe down to dismiss) with Cancel at the top left, the way a
+ * focused pick-one task is shown on iPhone; full screen elsewhere.
+ */
 export function BarangayPicker({ visible, selected, onSelect, onClose }: BarangayPickerProps) {
   const [query, setQuery] = useState("");
   const results = useMemo(() => searchBarangays(query), [query]);
@@ -24,15 +28,22 @@ export function BarangayPicker({ visible, selected, onSelect, onClose }: Baranga
   }
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={close}>
-      <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={close}
+    >
+      <SafeAreaView style={styles.root} edges={Platform.OS === "ios" ? ["bottom"] : ["top", "bottom"]}>
+        {Platform.OS === "ios" ? <View style={styles.grabber} /> : null}
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.title}>
+          <Pressable accessibilityRole="button" onPress={close} hitSlop={8} style={styles.close}>
+            <Text style={styles.closeText}>Cancel</Text>
+          </Pressable>
+          <Text accessibilityRole="header" style={styles.title} numberOfLines={1}>
             Your barangay
           </Text>
-          <Pressable accessibilityRole="button" onPress={close} hitSlop={8} style={styles.close}>
-            <Text style={styles.closeText}>Close</Text>
-          </Pressable>
+          <View style={styles.close} />
         </View>
         <View style={styles.search}>
           <Field
@@ -86,21 +97,32 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: brandColors.graphiteNavy,
   },
+  grabber: {
+    alignSelf: "center",
+    width: 36,
+    height: 5,
+    borderRadius: 2.5,
+    marginTop: 6,
+    backgroundColor: graphiteColors.border,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
   },
   title: {
-    fontSize: 22,
-    fontFamily: font.bold,
-    letterSpacing: -0.4,
+    flex: 1,
+    textAlign: "center",
+    fontSize: 17,
+    fontFamily: font.semibold,
+    letterSpacing: -0.2,
     color: brandColors.white,
   },
   close: {
+    minWidth: 64,
     minHeight: 44,
     justifyContent: "center",
   },

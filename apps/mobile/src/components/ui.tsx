@@ -12,6 +12,7 @@ import {
 } from "react-native";
 
 import { Icon, type IconName } from "./kit/Icon";
+import { FadeIn } from "./kit/motion";
 import { font } from "./kit/theme";
 
 /*
@@ -154,11 +155,14 @@ export function Button({
   );
 }
 
+/** Error under a field; eases in so the change is noticed, keyed by its text. */
 export function ErrorText({ children }: { children: string }) {
   return (
-    <Text accessibilityRole="alert" style={styles.error}>
-      {children}
-    </Text>
+    <FadeIn key={children} distance={4}>
+      <Text accessibilityRole="alert" style={styles.error}>
+        {children}
+      </Text>
+    </FadeIn>
   );
 }
 

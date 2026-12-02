@@ -5,6 +5,7 @@ import { AuthShell, authStepsFor } from "@/components/auth-shell";
 import { Button, ErrorText, Field } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { getAppFlavor } from "@/lib/flavor";
+import { haptics } from "@/lib/haptics";
 
 export default function PhoneScreen() {
   const router = useRouter();
@@ -22,6 +23,7 @@ export default function PhoneScreen() {
     const result = await sendPhoneOtp(phone);
     setLoading(false);
     if (result.error) {
+      haptics.error();
       setError(result.error);
       return;
     }
