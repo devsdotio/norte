@@ -36,14 +36,14 @@ export default async function KycPage() {
       <Card>
         <CardTitle className="mb-1">Riders awaiting review</CardTitle>
         <p className="mb-2 text-xs text-slate-500">
-          Rejected riders stay in this list so you can undo a mistake or approve them later.
+          Rejected riders stay in this list so you can undo a mistake. Undo the reject before approving.
         </p>
         <p className="text-sm text-slate-600">
           Review each document (license front/back, OR, CR, government ID) and the unit details
           against what the rider typed. The verification selfie is taken in-app and must be
           compared to the license before you approve. A rider can only be approved once every
-          required document is approved. Duplicate flags compare the license number, plate, OR/CR
-          and photo fingerprint against every other rider account, including rejected ones.
+          required document is approved. A government ID, license or plate already held by another
+          rider is blocked when the rider submits; the flags below are extra hints to check.
         </p>
         {loadError ? (
           <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{loadError}</div>

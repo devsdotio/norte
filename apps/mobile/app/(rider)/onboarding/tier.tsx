@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Button, Screen, Subtitle, Title } from "@/components/ui";
-import { PHASE1_BOGO, VehicleTier, brandColors, tierCapForVehicle } from "@norte/shared";
+import { VehicleTier, brandColors, tierCapForVehicle } from "@norte/shared";
 
 const TIER_OPTIONS: {
   tier: VehicleTier;
@@ -24,8 +24,7 @@ export default function RiderTierScreen() {
     <Screen>
       <Title>Rider registration</Title>
       <Subtitle>
-        Choose your vehicle tier for {PHASE1_BOGO.zoneSlug}. KYC review is required before you can go
-        online (F1.3 / F1.4).
+        Choose the vehicle you will use. We review your documents before you can go online.
       </Subtitle>
 
       <View style={styles.list}>

@@ -217,7 +217,7 @@ export default function CustomerHomeScreen() {
   }
 
   return (
-    <Screen>
+    <Screen scroll={false}>
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <Title>Pabili request</Title>
         <Subtitle>

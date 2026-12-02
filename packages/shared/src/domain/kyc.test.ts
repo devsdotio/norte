@@ -6,7 +6,10 @@ import {
   KycDocumentKind,
   KycDocumentReviewStatus,
   PHASE1_KYC_DOCUMENTS,
+  KYC_PHOTO_MAX_EDGE_PX,
+  KYC_UPLOAD_MAX_SOURCE_EDGE_PX,
   isLicenseExpired,
+  kycPhotoResize,
   missingKycKinds,
   missingVehicleFields,
   normalizeKycMatchKey,
@@ -103,6 +106,15 @@ describe("normalizeKycMatchKey", () => {
     expect(normalizeKycMatchKey(" N01-23-456789 ")).toBe("N0123456789");
   });
 
+  it("treats O/0 and I/1 as the same character", () => {
+    expect(normalizeKycMatchKey("NOI-23")).toBe(normalizeKycMatchKey("N01-23"));
+  });
+
+  it("gives no key for look-alike letters", () => {
+    expect(normalizeKycMatchKey("\u042277-23-456789")).toBeNull();
+    expect(normalizeKycMatchKey("\uFF11234567")).toBeNull();
+  });
+
   it("ignores empty and junk values", () => {
     expect(normalizeKycMatchKey(null)).toBeNull();
     expect(normalizeKycMatchKey("  ")).toBeNull();
@@ -120,6 +132,27 @@ describe("isLicenseExpired", () => {
 
   it("treats an unparseable date as not expired (server still validates)", () => {
     expect(isLicenseExpired("not-a-date")).toBe(false);
+  });
+});
+
+describe("kycPhotoResize", () => {
+  it("shrinks a 12 MP photo along its long edge", () => {
+    expect(kycPhotoResize(4000, 3000)).toEqual({ width: KYC_PHOTO_MAX_EDGE_PX });
+    expect(kycPhotoResize(3000, 4000)).toEqual({ height: KYC_PHOTO_MAX_EDGE_PX });
+  });
+
+  it("leaves small photos alone", () => {
+    expect(kycPhotoResize(1280, 960)).toBeNull();
+    expect(kycPhotoResize(800, 600)).toBeNull();
+  });
+
+  it("ignores unknown sizes (the server still checks)", () => {
+    expect(kycPhotoResize(0, 0)).toBeNull();
+    expect(kycPhotoResize(Number.NaN, 100)).toBeNull();
+  });
+
+  it("always produces something the server accepts", () => {
+    expect(KYC_PHOTO_MAX_EDGE_PX).toBeLessThanOrEqual(KYC_UPLOAD_MAX_SOURCE_EDGE_PX);
   });
 });
 

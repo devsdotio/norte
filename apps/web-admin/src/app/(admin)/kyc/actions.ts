@@ -1,42 +1,60 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { approveRiderKycFor, reviewKycDocument, setRiderKycStatus } from "@/lib/admin/kyc";
-import {
-  KycDocumentReviewStatus,
-  KycStatus,
-  type KycDocumentKind,
-} from "@norte/shared";
+import { releaseRiderClaims, reviewKycDocument, setRiderStatus } from "@/lib/admin/kyc";
+import { KycStatus, type KycDocumentKind } from "@norte/shared";
 
-function revalidateKycViews() {
-  revalidatePath("/kyc");
-  revalidatePath("/");
-  revalidatePath("/riders");
+/** Returned, not thrown: production server actions hide thrown messages. */
+export type KycActionResult = { error?: string };
+
+async function run(action: () => Promise<void>): Promise<KycActionResult> {
+  try {
+    await action();
+    return {};
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Action failed" };
+  } finally {
+    revalidatePath("/kyc");
+    revalidatePath("/");
+    revalidatePath("/riders");
+  }
 }
 
 // Every call below authenticates through the KYC library (`assertAdmin`).
-export async function approveRiderKyc(profileId: string) {
-  await approveRiderKycFor(profileId);
-  revalidateKycViews();
+// `submittedAt` is the submission on screen; a newer one makes the action fail.
+export async function approveRiderKyc(
+  profileId: string,
+  submittedAt: string | null,
+): Promise<KycActionResult> {
+  return run(() => setRiderStatus(profileId, KycStatus.Approved, { submittedAt }));
 }
 
-export async function rejectRiderKyc(profileId: string) {
-  await setRiderKycStatus(profileId, KycStatus.Rejected);
-  revalidateKycViews();
+export async function rejectRiderKyc(
+  profileId: string,
+  submittedAt: string | null,
+  note: string,
+): Promise<KycActionResult> {
+  return run(() => setRiderStatus(profileId, KycStatus.Rejected, { submittedAt, note }));
 }
 
 /** Undo a mistaken reject — rider stays in queue for review. */
-export async function revertRiderKyc(profileId: string) {
-  await setRiderKycStatus(profileId, KycStatus.Pending);
-  revalidateKycViews();
+export async function revertRiderKyc(
+  profileId: string,
+  submittedAt: string | null,
+): Promise<KycActionResult> {
+  return run(() => setRiderStatus(profileId, KycStatus.Pending, { submittedAt }));
+}
+
+export async function releaseRiderClaimsAction(profileId: string): Promise<KycActionResult> {
+  return run(() => releaseRiderClaims(profileId));
 }
 
 export async function reviewKycDocumentAction(input: {
   riderId: string;
   kind: KycDocumentKind;
-  status: KycDocumentReviewStatus;
+  approve: boolean;
   note?: string | null;
-}) {
-  await reviewKycDocument(input);
-  revalidateKycViews();
+  submittedAt: string | null;
+}): Promise<KycActionResult> {
+  return run(() => reviewKycDocument(input));
 }

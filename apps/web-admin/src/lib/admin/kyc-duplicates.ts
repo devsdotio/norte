@@ -7,6 +7,8 @@ export type KycReuseField =
   | "plate_number"
   | "or_number"
   | "cr_number"
+  | "government_id"
+  | "person"
   | "photo";
 
 export type KycReuseFlag = {
@@ -32,6 +34,14 @@ type DocumentRow = {
   sha256: string | null;
 };
 
+type IdentityRow = {
+  rider_id: string;
+  first_name: string;
+  last_name: string;
+  birthdate: string;
+  government_id_number: string;
+};
+
 type VehicleField = "license_number" | "plate_number" | "or_number" | "cr_number";
 
 const VEHICLE_FIELDS: readonly { field: VehicleField; label: string }[] = [
@@ -53,8 +63,9 @@ type Match = {
  *
  * Compares license number, plate, OR and CR against *every* rider account
  * (including rejected and approved ones — a rejected rider re-registering with
- * a new phone is the case this exists for), plus photo fingerprints. Advisory
- * only: a unit can legitimately change hands, so ops decides.
+ * a new phone is the case this exists for), plus photo fingerprints and the same
+ * legal name + birthdate. Advisory: exact ID, license and plate reuse is already
+ * blocked at submit (F1.8); these flags catch what a hard rule cannot.
  *
  * The pilot tables are small, so this reads all unit rows and hashes rather
  * than issuing a query per value.
@@ -68,12 +79,19 @@ export async function fetchKycReuseFlags(
 
   const supabase = createServiceClient();
 
-  const [vehicleResponse, documentResponse] = await Promise.all([
+  const [vehicleResponse, documentResponse, identityResponse] = await Promise.all([
     supabase
       .from("rider_vehicle_details")
       .select("rider_id, plate_number, or_number, cr_number, license_number"),
     supabase.from("rider_kyc_documents").select("rider_id, sha256").not("sha256", "is", null),
+    supabase
+      .from("rider_identities")
+      .select("rider_id, first_name, last_name, birthdate, government_id_number"),
   ]);
+
+  if (identityResponse.error) {
+    throw new Error(identityResponse.error.message);
+  }
 
   if (vehicleResponse.error) {
     throw new Error(vehicleResponse.error.message);
@@ -105,6 +123,23 @@ export async function fetchKycReuseFlags(
     ridersByHash.set(row.sha256, riders);
   }
 
+  // Government ID and license numbers share one namespace, like the DB claim.
+  const identityRows = (identityResponse.data ?? []) as IdentityRow[];
+  const identityByRider = new Map(identityRows.map((row) => [row.rider_id, row]));
+  const ridersByPerson = new Map<string, string[]>();
+  const addRider = (map: Map<string, string[]>, key: string, riderId: string) => {
+    const riders = map.get(key) ?? [];
+    if (!riders.includes(riderId)) riders.push(riderId);
+    map.set(key, riders);
+  };
+  const personKey = (row: IdentityRow) =>
+    [row.first_name, row.last_name, row.birthdate].map((v) => v.trim().toLowerCase()).join("|");
+  for (const row of identityRows) {
+    addRider(ridersByPerson, personKey(row), row.rider_id);
+    const key = normalizeKycMatchKey(row.government_id_number);
+    if (key) addRider(ridersByValue, `license_number:${key}`, row.rider_id);
+  }
+
   const vehicleByRider = new Map(vehicleRows.map((row) => [row.rider_id, row]));
   const hashesByRider = new Map<string, string[]>();
   for (const row of documentRows) {
@@ -125,6 +160,26 @@ export async function fetchKycReuseFlags(
           if (otherRiderId !== riderId) {
             matches.push({ riderId, field, label, otherRiderId });
           }
+        }
+      }
+    }
+
+    const identity = identityByRider.get(riderId);
+    if (identity) {
+      const key = normalizeKycMatchKey(identity.government_id_number);
+      for (const otherRiderId of key ? (ridersByValue.get(`license_number:${key}`) ?? []) : []) {
+        if (otherRiderId !== riderId) {
+          matches.push({
+            riderId,
+            field: "government_id",
+            label: "Government ID number",
+            otherRiderId,
+          });
+        }
+      }
+      for (const otherRiderId of ridersByPerson.get(personKey(identity)) ?? []) {
+        if (otherRiderId !== riderId) {
+          matches.push({ riderId, field: "person", label: "Same name and birthdate", otherRiderId });
         }
       }
     }
@@ -186,7 +241,7 @@ export async function fetchKycReuseFlags(
 
   // Rejected/resubmit matches are the strongest signal, so show them first.
   const statusRank = (status: string) =>
-    status === "rejected" || status === "resubmit" ? 0 : 1;
+    status === "suspended" || status === "rejected" || status === "resubmit" ? 0 : 1;
   for (const [riderId, flags] of result) {
     result.set(
       riderId,

@@ -45,6 +45,8 @@ function kycLabelFor(status: KycStatus | undefined): string {
       return "Documents need a fix";
     case KycStatus.Rejected:
       return "Rejected — check the review screen";
+    case KycStatus.Suspended:
+      return "Suspended — contact Norte support";
     default:
       return "Not submitted yet";
   }
@@ -179,6 +181,21 @@ export default function RiderHomeScreen() {
       setPresence(result.presence);
       setLocationNote("Offline — location no longer updates.");
     }
+  }
+
+  async function onSignOut() {
+    setError(null);
+    if (online) {
+      // Otherwise customers keep seeing a rider whose app is signed out.
+      setBusy("signout");
+      const result = await setRiderOnline({ online: false, zoneId: "" });
+      setBusy(null);
+      if (result.error) {
+        setError(`Could not go offline: ${result.error}`);
+        return;
+      }
+    }
+    await signOut();
   }
 
   async function onToggleService(kind: "pabili" | "padeliver", next: boolean) {
@@ -341,7 +358,12 @@ export default function RiderHomeScreen() {
         </>
       ) : null}
 
-      <Button label="Sign out" variant="ghost" onPress={() => void signOut()} />
+      <Button
+        label="Sign out"
+        variant="ghost"
+        onPress={() => void onSignOut()}
+        loading={busy === "signout"}
+      />
     </Screen>
   );
 }

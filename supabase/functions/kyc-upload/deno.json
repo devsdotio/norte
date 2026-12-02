@@ -1,7 +1,10 @@
 {
   "imports": {
     "@supabase/supabase-js": "jsr:@supabase/supabase-js@2",
-    "jimp": "npm:jimp@1.6.0"
+    "@jimp/core": "npm:@jimp/core@1.6.0",
+    "@jimp/js-jpeg": "npm:@jimp/js-jpeg@1.6.0",
+    "@jimp/js-png": "npm:@jimp/js-png@1.6.0",
+    "@jimp/plugin-resize": "npm:@jimp/plugin-resize@1.6.0"
   },
   "nodeModulesDir": "none"
 }

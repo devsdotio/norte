@@ -10,6 +10,17 @@ Tests guard **domain rules** and **API contracts** so two devs + AI tools do not
 4. **Prefer fast unit tests** for rules; integration tests for Supabase RLS and webhooks (policies must match **`docs/DATABASE.md`**).
 5. **Migrations** that add hot-path queries: document `EXPLAIN` or deferral in PR per `DATABASE.md` checklist.
 
+## Never break what works
+
+Existing tests are the record of what already works. When you change anything:
+
+1. **Run every suite first**, so you know it was green before you started.
+2. **Add tests for the new behaviour**, in the existing file for that area or a new one.
+3. **Edit an existing test only when the behaviour it checks was deliberately changed**, and log it in `docs/team/TEST_CHANGES.md`. A red test means the code is wrong until shown otherwise; never loosen, skip or delete one to get a green build.
+4. **Run every suite again** before handing off.
+
+`scripts/check-tests.mjs` enforces point 3 in CI by test title. It cannot see an assertion loosened under the same title, so reviewers check that in the diff.
+
 ## Pyramid (by package)
 
 | Layer | Tool (target) | What |
@@ -17,7 +28,7 @@ Tests guard **domain rules** and **API contracts** so two devs + AI tools do not
 | Domain | **Vitest** (`packages/shared`) | `resolveSettlementMode`, float, Zod schemas, `PHASE1_BOGO` |
 | Edge Functions | Vitest + Supabase local | float reserve/release, idempotent Xendit webhook, accept errand race |
 | Database / RLS | Supabase local + SQL tests | customer/rider/admin row access; match RPC smoke |
-| Mobile | Jest/Vitest + RNTL (when scaffolded) | hooks, form validation wired to shared Zod |
+| Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod |
 | Web admin | Vitest + Playwright (later) | KYC queue smoke |
 | E2E | Detox / Maestro (post-MVP) | Pabili happy path on staging |
 
@@ -27,6 +38,9 @@ Tests guard **domain rules** and **API contracts** so two devs + AI tools do not
 pnpm test                 # all packages via Turborepo
 pnpm --filter @norte/shared test
 pnpm --filter @norte/shared test:watch
+pnpm check:tests          # no existing test was removed, renamed or skipped
+npx supabase test db      # SQL tests in supabase/tests (local stack, rolled back)
+pnpm test:e2e             # rider flow over HTTP — FRESH local stack only, it creates users
 ```
 
 ## CI (GitHub Actions)
@@ -36,7 +50,7 @@ Workflow: **`.github/workflows/ci.yml`** runs on:
 - **Push** to `main` or `staging`
 - **Pull requests** (skips when the diff is **markdown-only**, to save free minutes)
 
-Steps: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm test`.
+Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs`.
 
 | Plan | Cost |
 |------|------|

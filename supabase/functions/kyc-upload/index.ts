@@ -2,7 +2,14 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 // Pure-JS codecs: ImageScript's main entry loads native Node binaries that the
 // edge runtime cannot require, so it crashes the worker on import.
 import { Buffer } from "node:buffer";
-import { Jimp } from "npm:jimp@1.6.0";
+import { createJimp } from "npm:@jimp/core@1.6.0";
+import jpeg from "npm:@jimp/js-jpeg@1.6.0";
+import png from "npm:@jimp/js-png@1.6.0";
+import { methods as resize } from "npm:@jimp/plugin-resize@1.6.0";
+
+// Only the parts used here: the full `jimp` bundle spends most of a cold start
+// (hosted limit: 2 s CPU, 256 MB) loading formats and plugins we never call.
+const Jimp = createJimp({ formats: [jpeg, png], plugins: [resize] });
 
 /**
  * KYC upload endpoint (F1.4).
@@ -12,15 +19,21 @@ import { Jimp } from "npm:jimp@1.6.0";
  *   1. authenticates the JWT (no caller-supplied rider id or path),
  *   2. sniffs the real bytes — a declared content type is ignored,
  *   3. decodes and re-encodes to JPEG, which strips EXIF/GPS and bounds size,
- *   4. stores the object (service role) and upserts the metadata row with a
- *      server-computed SHA-256 for cross-account duplicate detection.
+ *   4. stores a new object (service role) and records it through
+ *      kyc_record_upload(), which refuses riders who are under review, approved
+ *      or suspended (F1.8) and keeps the server-computed SHA-256.
  */
 
 const BUCKET = "kyc-documents";
-const MAX_INPUT_BYTES = 10 * 1024 * 1024;
-/** Header-declared size cap, checked before decode (decompression-bomb guard). */
-const MAX_SOURCE_EDGE_PX = 12000;
-const MAX_SOURCE_PIXELS = 32_000_000;
+/** The app sends JPEGs of at most 1280 px (KYC_PHOTO_MAX_EDGE_PX); this is slack. */
+const MAX_INPUT_BYTES = 4 * 1024 * 1024;
+/**
+ * Checked from the header before decoding. Hosted limits are 256 MB and 2 s CPU;
+ * a full 12 MP photo needs about 355 MB to decode, so it is refused up front.
+ * Keep in step with KYC_UPLOAD_MAX_SOURCE_EDGE_PX in @norte/shared.
+ */
+const MAX_SOURCE_EDGE_PX = 1600;
+const MAX_SOURCE_PIXELS = 1600 * 1200;
 const MIN_EDGE_PX = 320;
 const MAX_EDGE_PX = 1600;
 const JPEG_QUALITY = 82;
@@ -33,6 +46,9 @@ const KINDS = new Set([
   "vehicle_cr",
   "selfie",
 ]);
+
+/** Mirrors canEditKyc() in @norte/shared. */
+const EDITABLE_STATUSES = new Set(["draft", "resubmit", "rejected"]);
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -128,6 +144,26 @@ Deno.serve(async (request) => {
   }
   const userId = userData.user.id;
 
+  const service = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  // Fail before decoding a large image; kyc_record_upload is the real gate.
+  const { data: rider } = await service
+    .from("rider_profiles")
+    .select("kyc_status")
+    .eq("profile_id", userId)
+    .maybeSingle();
+  if (!rider) {
+    return json({ error: "Start your rider registration first." }, 409);
+  }
+  if (!EDITABLE_STATUSES.has(rider.kyc_status)) {
+    return json(
+      { error: "Your documents are locked while they are under review or after approval." },
+      409,
+    );
+  }
+
   let form: FormData;
   try {
     form = await request.formData();
@@ -148,7 +184,7 @@ Deno.serve(async (request) => {
     return json({ error: "The photo is empty. Retake it." }, 400);
   }
   if (file.size > MAX_INPUT_BYTES) {
-    return json({ error: "Photo is larger than 10 MB." }, 413);
+    return json({ error: "Photo is too large. Update the Norte Rider app and retake it." }, 413);
   }
 
   const input = new Uint8Array(await file.arrayBuffer());
@@ -157,12 +193,15 @@ Deno.serve(async (request) => {
   }
 
   const sourceSize = readImageSize(input);
+  // No readable size means no safe way to bound the decode.
+  if (!sourceSize) {
+    return json({ error: "That image could not be read. Retake the photo." }, 415);
+  }
   if (
-    sourceSize &&
-    (Math.max(sourceSize.width, sourceSize.height) > MAX_SOURCE_EDGE_PX ||
-      sourceSize.width * sourceSize.height > MAX_SOURCE_PIXELS)
+    Math.max(sourceSize.width, sourceSize.height) > MAX_SOURCE_EDGE_PX ||
+    sourceSize.width * sourceSize.height > MAX_SOURCE_PIXELS
   ) {
-    return json({ error: "Photo resolution is too large. Retake it at a normal zoom." }, 413);
+    return json({ error: "Photo is too large. Update the Norte Rider app and retake it." }, 413);
   }
 
   let image;
@@ -188,60 +227,39 @@ Deno.serve(async (request) => {
     await image.getBuffer("image/jpeg", { quality: JPEG_QUALITY }),
   );
   const sha256 = await sha256Hex(encoded);
-  const storagePath = `${userId}/${kind}.jpg`;
-
-  const service = createClient(supabaseUrl, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-
-  // A previous upload at another extension (.png, legacy paths) is orphaned by
-  // the canonical .jpg name; remove it so the bucket does not accumulate copies.
-  const { data: existing } = await service
-    .from("rider_kyc_documents")
-    .select("storage_path")
-    .eq("rider_id", userId)
-    .eq("kind", kind)
-    .maybeSingle();
-
-  if (existing?.storage_path && existing.storage_path !== storagePath) {
-    await service.storage.from(BUCKET).remove([existing.storage_path]);
-  }
+  // A new object per capture: an upload can never overwrite evidence in place.
+  const storagePath = `${userId}/${kind}/${crypto.randomUUID()}.jpg`;
 
   const { error: uploadError } = await service.storage
     .from(BUCKET)
-    .upload(storagePath, encoded, { upsert: true, contentType: "image/jpeg" });
+    .upload(storagePath, encoded, { upsert: false, contentType: "image/jpeg" });
 
   if (uploadError) {
-    return json({ error: uploadError.message }, 502);
+    return json({ error: "Could not store the photo. Try again." }, 502);
   }
 
-  // Service-role writes skip the table's review guard, so reset it explicitly:
-  // a replaced document always restarts review and leaves the rider in draft.
-  const { error: rowError } = await service.from("rider_kyc_documents").upsert(
-    {
-      rider_id: userId,
-      kind,
-      storage_path: storagePath,
-      mime_type: "image/jpeg",
-      sha256,
-      review_status: "pending",
-      review_note: null,
-      reviewed_by: null,
-      reviewed_at: null,
-      uploaded_at: new Date().toISOString(),
-    },
-    { onConflict: "rider_id,kind" },
-  );
+  // Re-checks the rider's status under a row lock and swaps the row atomically.
+  const { data: previousPath, error: recordError } = await service.rpc("kyc_record_upload", {
+    p_rider_id: userId,
+    p_kind: kind,
+    p_storage_path: storagePath,
+    p_sha256: sha256,
+  });
 
-  if (rowError) {
-    return json({ error: rowError.message }, 502);
+  if (recordError) {
+    // A SQLSTATE means Postgres rolled back. Without one (timeout, dropped
+    // connection) the row may already point at this object, so keep it.
+    if (/^[0-9A-Z]{5}$/.test(recordError.code ?? "")) {
+      await service.storage.from(BUCKET).remove([storagePath]);
+    }
+    return recordError.code === "42501"
+      ? json({ error: recordError.message }, 409)
+      : json({ error: "Could not save the photo. Try again." }, 502);
   }
 
-  await service
-    .from("rider_profiles")
-    .update({ kyc_status: "draft", updated_at: new Date().toISOString() })
-    .eq("profile_id", userId)
-    .neq("kyc_status", "draft");
+  if (typeof previousPath === "string" && previousPath !== storagePath) {
+    await service.storage.from(BUCKET).remove([previousPath]);
+  }
 
   return json({ ok: true, kind, sha256, bytes: encoded.length });
 });

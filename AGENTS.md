@@ -56,7 +56,7 @@ Don't read every doc for every task. Load what the task touches:
 | `apps/mobile` | Expo RN — customer + rider flavors (ADR-002) |
 | `apps/web-admin` | Next.js admin (port 3001, service role server-only) |
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
-| `supabase/migrations` | Migrations — head `20251201120000_kyc_upload_hardening.sql` (19 files) |
+| `supabase/migrations` | Migrations — head `20251202090000_rider_trust_lock.sql` (20 files) |
 | `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images |
 | `.claude/` | Claude Code skills, subagents, hooks, permissions |
 
@@ -70,7 +70,8 @@ Don't read every doc for every task. Load what the task touches:
 6. Phase 1: Pabili + Padeliver only; Bogo zone only.
 7. **DB / migrations** follow `docs/DATABASE.md`; capacity-sensitive features follow `docs/SCALABILITY.md`.
 8. Trust and money state change only through `SECURITY DEFINER` RPCs, never client table writes (ADR-016).
-9. **Claim before you build:** put your feature ID on `docs/team/WORKBOARD.md` before starting, so the other dev doesn't duplicate it.
+9. **Never break what works:** add tests for new behaviour; edit an existing test only when its behaviour was deliberately changed, and log it in `docs/team/TEST_CHANGES.md` (`docs/TESTING.md`).
+10. **Claim before you build:** put your feature ID on `docs/team/WORKBOARD.md` before starting, so the other dev doesn't duplicate it.
 
 ## Commands
 
@@ -78,6 +79,8 @@ Don't read every doc for every task. Load what the task touches:
 pnpm install
 pnpm typecheck
 pnpm test
+pnpm check:tests                          # existing tests still in place
+npx supabase test db                      # SQL tests (local stack)
 
 pnpm --filter @norte/web-admin dev        # admin → http://localhost:3001
 pnpm --filter @norte/mobile dev:customer  # customer flavor

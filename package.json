@@ -7,7 +7,11 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "format": "prettier --write \"**/*.{ts,tsx,md,json}\""
+    "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
+    "test:scripts": "node --test scripts/check-tests.test.mjs",
+    "test:db": "supabase test db",
+    "test:e2e": "node scripts/e2e/rider-flow.mjs",
+    "check:tests": "node scripts/check-tests.mjs"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

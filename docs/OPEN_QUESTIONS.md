@@ -4,7 +4,7 @@ Locked pilot answers moved to **`docs/PHASE1_LOCKED.md`** and ADRs in **`docs/DE
 
 ## Infrastructure
 
-1. **SMS OTP** — Semaphore vs Twilio (delivery in Bogo)? Dev uses Supabase test phone numbers + a fixed OTP; no vendor is wired yet.
+1. **SMS OTP** — Semaphore chosen (2026-12-01), not wired yet. Dev uses Supabase test phone numbers + a fixed OTP; no vendor is wired yet.
 2. **Maps** — ADR-003; pick after Sprint 1 scaffold?
 3. **Supabase region** — Singapore vs ap-southeast nearest?
 4. **Staging** — Who owns shared Supabase staging + test devices?
