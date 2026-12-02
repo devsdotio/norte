@@ -38,6 +38,8 @@ export const KycStatus = {
   Approved: "approved",
   Rejected: "rejected",
   Resubmit: "resubmit",
+  /** Blocked by ops: cannot edit, resubmit, go online or accept errands. */
+  Suspended: "suspended",
 } as const;
 export type KycStatus = (typeof KycStatus)[keyof typeof KycStatus];
 

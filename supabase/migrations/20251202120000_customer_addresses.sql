@@ -1,4 +1,4 @@
--- F1.2 / ADR-019 — customer saved places (barangay + landmark, optional in-zone point)
+-- F1.2 / ADR-023 — customer saved places (barangay + landmark, optional in-zone point)
 
 create table public.customer_addresses (
   id uuid primary key default gen_random_uuid(),
@@ -45,8 +45,10 @@ create policy customer_addresses_delete_own
   to authenticated
   using ((select auth.uid()) = user_id);
 
--- Writes only through save_customer_address (zone_id is derived server-side).
-revoke insert, update on public.customer_addresses from anon, authenticated;
+-- Tables start closed since 20251202090000: grant explicitly. Writes only
+-- through save_customer_address (zone_id is derived server-side).
+revoke all on table public.customer_addresses from anon, authenticated;
+grant select, delete on table public.customer_addresses to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- customer_zone_at: which enabled zone covers a point (null = none)
@@ -72,12 +74,12 @@ as $$
   limit 1;
 $$;
 
-revoke execute on function public.customer_zone_at(double precision, double precision) from public;
+revoke execute on function public.customer_zone_at(double precision, double precision) from public, anon;
 grant execute on function public.customer_zone_at(double precision, double precision) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- save_customer_address: insert a place and make it the default
--- A point outside every enabled zone is dropped, not rejected (ADR-019).
+-- A point outside every enabled zone is dropped, not rejected (ADR-023).
 -- ---------------------------------------------------------------------------
 create or replace function public.save_customer_address(
   p_barangay text,
@@ -132,5 +134,5 @@ begin
 end;
 $$;
 
-revoke execute on function public.save_customer_address(text, text, text, double precision, double precision) from public;
+revoke execute on function public.save_customer_address(text, text, text, double precision, double precision) from public, anon;
 grant execute on function public.save_customer_address(text, text, text, double precision, double precision) to authenticated;

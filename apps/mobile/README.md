@@ -46,7 +46,7 @@ That error means **Phone auth is off** on the Supabase project your `EXPO_PUBLIC
 
 ## Rider onboarding (F1.2 / F1.3)
 
-Rider flavor: after OTP, tier + display name → `rider_profiles` insert with `kyc_status = pending` → upload ID + license to `kyc-documents` (F1.4) → visible in web-admin **KYC queue** with signed preview links.
+Rider flavor: after OTP, display name + tier → `rider_profiles` insert with `kyc_status = draft` → unit details (tiers 2–4) → six in-app camera captures (gov ID, license front/back, OR, CR, selfie; tier 1 = ID + selfie) posted to the `kyc-upload` Edge Function → consent → `rider_submit_kyc()` moves the rider to `pending` → web-admin **KYC queue** reviews each document (ADR-017/018). Deploy `kyc-upload` first or uploads fail.
 
 ## EAS
 

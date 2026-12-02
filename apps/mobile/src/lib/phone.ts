@@ -18,13 +18,17 @@ export function toE164Philippines(input: string): string | null {
   return null;
 }
 
+/** React Native sets __DEV__; under Node (Vitest) fall back to NODE_ENV. */
+const IS_DEV =
+  typeof __DEV__ !== "undefined" ? __DEV__ : process.env.NODE_ENV !== "production";
+
 const RATE_LIMITED = /rate limit|too many|over_sms_send_rate_limit|security purposes/i;
 const RATE_LIMITED_TEXT = "Too many codes requested. Wait a minute, then try again.";
 
 /** Maps Supabase Auth send-code errors to plain text (F1.1). Setup hints show in dev builds only. */
 export function friendlyPhoneAuthError(message: string): string {
   if (RATE_LIMITED.test(message)) return RATE_LIMITED_TEXT;
-  if (!__DEV__) return "We couldn't send a code right now. Try again in a few minutes.";
+  if (!IS_DEV) return "We couldn't send a code right now. Try again in a few minutes.";
   if (/unsupported phone provider|phone_provider_disabled/i.test(message)) {
     return [
       "Phone sign-in is not enabled on your Supabase project.",

@@ -31,7 +31,7 @@ export function AdminHeader({ section, title }: AdminHeaderProps) {
           aria-label="Notifications"
         >
           <Bell className="h-[18px] w-[18px] text-slate-600" />
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-service-pabili text-[10px] font-bold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-danger text-[10px] font-bold text-white">
             3
           </span>
         </button>

@@ -53,7 +53,7 @@ export function Sidebar({ displayName = "Admin", kycBadge }: SidebarProps) {
                 <span
                   className={cn(
                     "min-w-[1.25rem] rounded-full px-1.5 py-0.5 text-center text-[10px] font-bold",
-                    active ? "bg-white/20 text-white" : "bg-service-pabili text-white",
+                    active ? "bg-white/20 text-white" : "bg-danger text-white",
                   )}
                 >
                   {badge}

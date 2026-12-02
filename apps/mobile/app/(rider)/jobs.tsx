@@ -96,7 +96,7 @@ export default function RiderJobsScreen() {
       setError(result.error);
       return;
     }
-    setJobs((prev) => (prev ?? []).filter((row) => row.id !== job.id));
+    // Reload: the accepted job moves to the active list.
     await load();
   }
 

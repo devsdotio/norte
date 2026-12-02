@@ -1,20 +1,20 @@
-import { brandColors } from "@norte/shared";
+import { brandColors, feedbackColors } from "@norte/shared";
 import { Card, CardTitle } from "@/components/ui/card";
 
 const BUCKETS = [
   {
     label: "Delivered",
-    color: brandColors.electricBlue,
+    color: feedbackColors.success,
     statuses: ["delivered"],
   },
   {
     label: "In progress",
-    color: brandColors.graphiteNavy,
+    color: brandColors.electricBlue,
     statuses: ["confirmed", "purchasing", "picking_up", "in_transit"],
   },
   {
     label: "Awaiting",
-    color: "#F59E0B",
+    color: feedbackColors.warning,
     statuses: ["awaiting_rider", "awaiting_confirm"],
   },
   {
@@ -24,7 +24,7 @@ const BUCKETS = [
   },
   {
     label: "Disputed",
-    color: "#EF4444",
+    color: feedbackColors.danger,
     statuses: ["disputed"],
   },
 ] as const;

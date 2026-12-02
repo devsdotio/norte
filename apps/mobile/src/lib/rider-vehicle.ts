@@ -77,23 +77,19 @@ export async function saveRiderVehicleDetails(
   input: RiderVehicleDetails,
 ): Promise<{ error?: string }> {
   if (PROTOTYPE_MODE) return proto.saveRiderVehicleDetails(input);
-  const { error } = await supabase.from("rider_vehicle_details").upsert(
-    {
-      rider_id: input.riderId,
-      plate_number: clean(input.plateNumber)?.toUpperCase() ?? null,
-      or_number: clean(input.orNumber),
-      cr_number: clean(input.crNumber),
-      make: clean(input.make),
-      model: clean(input.model),
-      color: clean(input.color),
-      franchise_number: clean(input.franchiseNumber),
-      engine_number: clean(input.engineNumber),
-      chassis_number: clean(input.chassisNumber),
-      license_number: clean(input.licenseNumber)?.toUpperCase() ?? null,
-      license_expiry: clean(input.licenseExpiry),
-    },
-    { onConflict: "rider_id" },
-  );
+  const { error } = await supabase.rpc("rider_save_vehicle", {
+    p_plate_number: clean(input.plateNumber),
+    p_or_number: clean(input.orNumber),
+    p_cr_number: clean(input.crNumber),
+    p_make: clean(input.make),
+    p_model: clean(input.model),
+    p_color: clean(input.color),
+    p_franchise_number: clean(input.franchiseNumber),
+    p_engine_number: clean(input.engineNumber),
+    p_chassis_number: clean(input.chassisNumber),
+    p_license_number: clean(input.licenseNumber),
+    p_license_expiry: clean(input.licenseExpiry),
+  });
 
   if (error) {
     return { error: error.message };

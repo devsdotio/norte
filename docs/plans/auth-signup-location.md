@@ -1,6 +1,6 @@
 # Plan: auth revision + customer location at sign-up
 
-**Status:** In progress — decisions recorded in ADR-019. Not canonical; `docs/` files win.
+**Status:** In progress — decisions recorded in ADR-023. Not canonical; `docs/` files win.
 **Progress (2026-12-02):** T0–T3 and T5–T9 written; T4 done except the typeface. T10: typecheck + shared tests
 green, customer flow checked in Expo web (prototype mode). Not yet run: migration on a local DB, real
 device, TalkBack, rider flavor screens, lint (no ESLint config in `apps/mobile`).

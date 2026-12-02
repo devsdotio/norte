@@ -7,6 +7,7 @@ const kycBadgeClass: Record<string, string> = {
   pending: "bg-amber-100 text-amber-800",
   resubmit: "bg-amber-100 text-amber-800",
   rejected: "bg-red-100 text-red-800",
+  suspended: "bg-red-100 text-red-800",
 };
 
 const tierLabel: Record<number, string> = {

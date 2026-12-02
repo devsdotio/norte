@@ -2,6 +2,9 @@
 
 *Every ride, every errand, one local app.*
 
+> The concept PDF called the delivery verticals "Food & Mart" and "Padala" and described a merchant marketplace.
+> Phase 1 keeps **Pabili / Padeliver** and the pasabuy model (ADR-019). See `BLUEPRINT_ALIGNMENT.md`.
+
 ## Summary
 
 Norte is a **provincial pasabuy and delivery** platform. Customers describe what they need; **choose a nearby rider**; the rider **confirms**, then **buys and/or picks up** items and delivers. Vehicle **tiers** (bicycle → sedan) control capacity and trust—not a traditional mall-style merchant marketplace at launch.
@@ -47,8 +50,8 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 | Tier | Vehicles | Typical jobs |
 |------|----------|----------------|
 | **1 — Micro** | Bicycle, e-bike, e-trike | Small Pabili, light Padeliver |
-| **2 — Moto** | Scooter, underbone, 100cc+ | Pabili, Padeliver, later Sakay |
-| **3 — Local utility** | Tricycle, multicab | Bulky Pabili/Padeliver |
+| **2 — Moto** | Scooter, underbone, pantra (100cc+) | Pabili, Padeliver, later Sakay |
+| **3 — Local utility** | Tricycle, BaoBao, multicab | Bulky Pabili/Padeliver |
 | **4 — 4-wheel** | Sedan, MPV | Large Pabili/Padeliver, later Barkada |
 
 **Zero-rejection onboarding:** Approved for **Pabili & Padeliver** without passenger franchises; Sakay/Barkada unlock when permits uploaded (F1.6).
@@ -68,16 +71,21 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 
 ## Brand
 
+Palette: ADR-024 (keeps the Sunset Coral palette over the blueprint's Volt Lime / Midnight Ink in ADR-020;
+Figtree from ADR-020 stays). Tokens: `packages/shared/src/brand/tokens.ts` — apps import from there; web-admin
+keeps the palette as CSS variables in `apps/web-admin/src/app/globals.css`, exposed to Tailwind as `brand-blue`,
+`brand-coral`, `brand-graphite`, `brand-lavender` and `surface-*`.
+
 ### Core palette
 
-| Role | Name | Hex |
-|------|------|-----|
-| Signature 1 | Electric Blue | `#3760F8` |
-| Signature 2 | Sunset Coral | `#FF7A59` |
-| Dark surface | Graphite Navy | `#12141F` |
-| Light surface | Lavender Mist | `#DAD9FB` |
+| Role | Name | Hex | Use |
+|------|------|-----|-----|
+| Signature 1 | Electric Blue | `#3760F8` | Headers, hero surfaces, tracking bars |
+| Signature 2 | Sunset Coral | `#FF7A59` | Primary buttons, accents, active states — **always with Graphite Navy text** (white on coral fails WCAG AA) |
+| Dark surface | Graphite Navy | `#12141F` | Text, mobile dark surfaces, header blocks; neutrals on it are `graphiteColors` |
+| Light surface | Lavender Mist | `#DAD9FB` | Backgrounds, cards, dividers |
 
-Primary actions are Sunset Coral with **Graphite Navy text** (white on coral fails WCAG AA contrast). Mobile screens use Graphite Navy surfaces; neutrals on them come from `graphiteColors` in the tokens file. Web admin keeps the palette as CSS variables in `apps/web-admin/src/app/globals.css`, exposed to Tailwind as `brand-blue`, `brand-coral`, `brand-graphite`, `brand-lavender` and `surface-*`.
+Functional colors (errors, warnings) are separate from the brand: `feedbackColors` / Tailwind `danger`.
 
 ### Service accents
 
@@ -88,4 +96,14 @@ Primary actions are Sunset Coral with **Graphite Navy text** (white on coral fai
 | Sakay | `#10B981` |
 | Barkada | `#2563EB` |
 
-Typography: **Figtree** (400–800) is the brand typeface (chosen 2026-12-02). The mobile app loads it in `apps/mobile/app/_layout.tsx` and sets it only through `font` in `apps/mobile/src/components/kit/theme.ts` — one family per weight, never `fontWeight`. Web admin still uses Plus Jakarta Sans (display) / Inter (UI) until it is revised. Tokens: `packages/shared/src/brand/tokens.ts`.
+### Typography
+
+**Figtree** everywhere — ExtraBold (800) for wordmark/display at −0.03em tracking; Regular/Medium/SemiBold for UI.
+Web-admin loads it via `next/font`. Mobile loads it with `expo-font` in `apps/mobile/app/_layout.tsx` and sets it only
+through `font` in `apps/mobile/src/components/kit/theme.ts` — one family per weight, never `fontWeight`.
+
+### Logo & usage
+
+Winged-circle emblem (three stacked layers: Volt Lime + Lavender Mist wing sweeps over an Electric Blue base).
+App icon: full-color emblem centered on a Midnight Ink squircle, no wordmark. 1-color black/white versions for
+receipts, uniforms, box stencils. **Final assets pending** — placeholder Expo icons in `apps/mobile/assets`.

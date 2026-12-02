@@ -12,6 +12,8 @@ type TextFieldProps = TextInputProps & {
   /** "dark" = for use inside the graphite header (the inspo's search bar). */
   tone?: "light" | "dark";
   hint?: string;
+  /** Validation message; replaces the hint and turns the border red. */
+  error?: string;
 };
 
 export function TextField({
@@ -20,6 +22,7 @@ export function TextField({
   prefix,
   tone = "light",
   hint,
+  error,
   multiline,
   onFocus,
   onBlur,
@@ -38,6 +41,7 @@ export function TextField({
           dark ? styles.boxDark : styles.boxLight,
           multiline && styles.boxMultiline,
           focused && styles.boxFocused,
+          error ? styles.boxError : null,
         ]}
       >
         {icon ? (
@@ -62,7 +66,13 @@ export function TextField({
           style={[styles.input, dark && { color: color.white }, multiline && styles.inputMultiline, style]}
         />
       </View>
-      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      ) : hint ? (
+        <Text style={styles.hint}>{hint}</Text>
+      ) : null}
     </View>
   );
 }
@@ -114,6 +124,14 @@ const styles = StyleSheet.create({
   inputMultiline: {
     minHeight: 72,
     paddingTop: 0,
+  },
+  boxError: {
+    borderColor: color.danger,
+  },
+  error: {
+    ...type.caption,
+    color: color.danger,
+    marginTop: space.xs,
   },
   hint: {
     ...type.caption,

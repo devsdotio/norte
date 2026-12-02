@@ -10,6 +10,8 @@ export function kycLabelFor(status: KycStatus | undefined): string {
       return "Some documents need a fix";
     case KycStatus.Rejected:
       return "Verification was rejected";
+    case KycStatus.Suspended:
+      return "Suspended — contact Norte support";
     default:
       return "Verification not submitted yet";
   }

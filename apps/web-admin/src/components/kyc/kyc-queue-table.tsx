@@ -3,6 +3,7 @@
 import {
   approveRiderKyc,
   rejectRiderKyc,
+  releaseRiderClaimsAction,
   revertRiderKyc,
   reviewKycDocumentAction,
 } from "@/app/(admin)/kyc/actions";
@@ -10,6 +11,7 @@ import type { KycDocumentLink, RiderVehicleDetailsRow } from "@/lib/admin/kyc-do
 import type { KycReuseFlag } from "@/lib/admin/kyc-duplicates";
 import type { KycQueueRow } from "@/lib/admin/kyc";
 import {
+  KYC_REJECTION_NOTE_MIN_CHARS,
   KycDocumentReviewStatus,
   KycStatus,
   VehicleTier,
@@ -113,6 +115,7 @@ function UnitSummary({ vehicle }: { vehicle?: RiderVehicleDetailsRow }) {
 function DocumentReviewItem({
   doc,
   pending,
+  readOnly,
   rejecting,
   note,
   onNote,
@@ -122,6 +125,7 @@ function DocumentReviewItem({
 }: {
   doc: KycDocumentLink;
   pending: boolean;
+  readOnly: boolean;
   rejecting: boolean;
   note: string;
   onNote: (value: string) => void;
@@ -167,7 +171,7 @@ function DocumentReviewItem({
         <p className="mt-1 text-[11px] text-red-700">Reason: {doc.reviewNote}</p>
       ) : null}
 
-      {rejecting ? (
+      {readOnly ? null : rejecting ? (
         <div className="mt-2">
           <textarea
             value={note}
@@ -179,9 +183,9 @@ function DocumentReviewItem({
           <div className="mt-1 flex gap-1">
             <button
               type="button"
-              disabled={pending || note.trim().length < 10}
+              disabled={pending || note.trim().length < KYC_REJECTION_NOTE_MIN_CHARS}
               onClick={() => onReview(KycDocumentReviewStatus.Rejected, note)}
-              className="rounded-lg bg-service-pabili px-2 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+              className="rounded-lg bg-danger px-2 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
             >
               Save rejection
             </button>
@@ -239,45 +243,47 @@ function KycQueueRowActions({
   const [error, setError] = useState<string | null>(null);
   const [rejectingKind, setRejectingKind] = useState<KycDocumentKind | null>(null);
   const [note, setNote] = useState("");
+  const [rejectingRider, setRejectingRider] = useState(false);
+  const [riderNote, setRiderNote] = useState("");
 
   const isRejected = row.kycStatus === KycStatus.Rejected;
 
-  const run = (action: "approve" | "reject" | "revert") => {
+  const run = (action: "approve" | "reject" | "revert" | "release") => {
     setError(null);
     startTransition(async () => {
-      try {
-        if (action === "approve") {
-          await approveRiderKyc(row.profileId);
-        } else if (action === "revert") {
-          await revertRiderKyc(row.profileId);
-        } else {
-          await rejectRiderKyc(row.profileId);
-        }
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Action failed");
+      const result =
+        action === "approve"
+          ? await approveRiderKyc(row.profileId, row.submittedAt)
+          : action === "revert"
+            ? await revertRiderKyc(row.profileId, row.submittedAt)
+            : action === "release"
+              ? await releaseRiderClaimsAction(row.profileId)
+              : await rejectRiderKyc(row.profileId, row.submittedAt, riderNote);
+      if (result.error) {
+        setError(result.error);
+        return;
       }
+      setRejectingRider(false);
+      setRiderNote("");
     });
   };
 
-  const runDocumentReview = (
-    kind: KycDocumentKind,
-    status: KycDocumentReviewStatus,
-    reason?: string,
-  ) => {
+  const runDocumentReview = (doc: KycDocumentLink, approve: boolean, reason?: string) => {
     setError(null);
     startTransition(async () => {
-      try {
-        await reviewKycDocumentAction({
-          riderId: row.profileId,
-          kind,
-          status,
-          note: reason ?? null,
-        });
-        setRejectingKind(null);
-        setNote("");
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Review failed");
+      const result = await reviewKycDocumentAction({
+        riderId: row.profileId,
+        kind: doc.kind,
+        approve,
+        note: reason ?? null,
+        submittedAt: row.submittedAt,
+      });
+      if (result.error) {
+        setError(result.error);
+        return;
       }
+      setRejectingKind(null);
+      setNote("");
     });
   };
 
@@ -292,6 +298,22 @@ function KycQueueRowActions({
       <td className="px-4 py-3">
         <p className="font-semibold">{row.displayName}</p>
         <p className="text-xs text-slate-500">{row.phone ?? "No phone on profile"}</p>
+        {row.identity ? (
+          <div className="mt-2 text-xs text-slate-600">
+            <p>{row.identity.legalName}</p>
+            <p>Born {row.identity.birthdate}</p>
+            <p>
+              {row.identity.idTypeLabel}: <span className="font-semibold">{row.identity.idNumber}</span>
+            </p>
+          </div>
+        ) : (
+          <p className="mt-2 max-w-[220px] text-xs text-danger">
+            No personal details. Reject with a reason so the rider can add them.
+          </p>
+        )}
+        {row.statusNote ? (
+          <p className="mt-2 max-w-[220px] text-xs text-red-700">Reason: {row.statusNote}</p>
+        ) : null}
         {reuse.length > 0 ? (
           <div className="mt-2 max-w-[240px] rounded-lg border border-red-200 bg-red-50 p-2 text-[11px] leading-4 text-red-800">
             <p className="font-semibold">Possible duplicate account</p>
@@ -304,7 +326,7 @@ function KycQueueRowActions({
             </ul>
           </div>
         ) : null}
-        {error && <p className="mt-1 max-w-[220px] text-xs text-service-pabili">{error}</p>}
+        {error && <p className="mt-1 max-w-[220px] text-xs text-danger">{error}</p>}
       </td>
       <td className="px-4 py-3 text-slate-600">
         {tierLabel[row.vehicleTier] ?? `Tier ${row.vehicleTier}`}
@@ -329,6 +351,7 @@ function KycQueueRowActions({
                 key={doc.kind}
                 doc={doc}
                 pending={pending}
+                readOnly={isRejected}
                 rejecting={rejectingKind === doc.kind}
                 note={note}
                 onNote={setNote}
@@ -340,7 +363,9 @@ function KycQueueRowActions({
                   setRejectingKind(null);
                   setNote("");
                 }}
-                onReview={(status, reason) => runDocumentReview(doc.kind, status, reason)}
+                onReview={(status, reason) =>
+                  runDocumentReview(doc, status === KycDocumentReviewStatus.Approved, reason)
+                }
               />
             ))}
           </ul>
@@ -349,6 +374,46 @@ function KycQueueRowActions({
       <td className="px-4 py-3 text-slate-600">{submitted}</td>
       <td className="px-4 py-3">
         <div className="flex flex-wrap justify-end gap-2">
+          {rejectingRider ? (
+            <div className="w-56">
+              <textarea
+                value={riderNote}
+                onChange={(event) => setRiderNote(event.target.value)}
+                placeholder={`Why is this rider rejected? (min ${KYC_REJECTION_NOTE_MIN_CHARS} characters)`}
+                aria-label="Reason for rejecting this rider"
+                rows={3}
+                className="w-full rounded-lg border border-slate-300 p-2 text-xs"
+              />
+              <div className="mt-1 flex justify-end gap-1">
+                <button
+                  type="button"
+                  disabled={pending || riderNote.trim().length < KYC_REJECTION_NOTE_MIN_CHARS}
+                  onClick={() => run("reject")}
+                  className="rounded-lg bg-danger px-2 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                >
+                  Reject rider
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRejectingRider(false)}
+                  className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : null}
+          {isRejected ? (
+            <button
+              type="button"
+              disabled={pending}
+              title="Frees this application's ID, license and plate numbers so their real owner can register."
+              onClick={() => run("release")}
+              className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            >
+              Release ID numbers
+            </button>
+          ) : null}
           {isRejected ? (
             <button
               type="button"
@@ -363,17 +428,18 @@ function KycQueueRowActions({
               )}
               Undo reject
             </button>
-          ) : (
+          ) : rejectingRider ? null : (
             <button
               type="button"
               disabled={pending}
-              onClick={() => run("reject")}
+              onClick={() => setRejectingRider(true)}
               className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
             >
               {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
               Reject
             </button>
           )}
+          {isRejected ? null : (
           <button
             type="button"
             disabled={pending}
@@ -387,6 +453,7 @@ function KycQueueRowActions({
             )}
             Approve rider
           </button>
+          )}
         </div>
       </td>
     </tr>

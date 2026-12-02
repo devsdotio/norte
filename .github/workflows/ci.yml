@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # check-tests compares with the base branch
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -41,5 +43,35 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Existing tests still in place
+        run: |
+          node --test scripts/check-tests.test.mjs
+          node scripts/check-tests.mjs "${{ github.event.pull_request.base.sha || github.event.before }}"
+
       - name: Test
         run: pnpm test
+
+  # Migrations apply from zero, then supabase/tests/*.sql and the HTTP flow.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.118.0
+
+      - name: Start local Supabase
+        run: supabase start -x logflare,vector,studio,mailpit,imgproxy,supavisor,realtime,postgres-meta
+
+      - name: SQL tests
+        run: supabase test db
+
+      - name: Rider flow end to end
+        run: node scripts/e2e/rider-flow.mjs
+        env:
+          SUPABASE_CLI: supabase

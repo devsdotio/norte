@@ -20,7 +20,7 @@ import type { AppFlavor } from "@/lib/flavor";
 import { Icon, type IconName } from "./kit/Icon";
 import { font } from "./kit/theme";
 
-/** Sign-up steps: customers finish by saving a place (ADR-019); riders go on to registration. */
+/** Sign-up steps: customers finish by saving a place (ADR-023); riders go on to registration. */
 export function authStepsFor(flavor: AppFlavor): readonly string[] {
   return flavor === "customer" ? ["Phone", "Code", "Location"] : ["Phone", "Code"];
 }

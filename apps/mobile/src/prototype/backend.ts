@@ -14,12 +14,15 @@ import {
   KycStatus,
   PHASE1_BOGO,
   RequestKind,
+  canEditKyc,
   doorSettlementDueCentavos,
   isLicenseExpired,
   missingKycKinds,
   missingVehicleFields,
   tierCapForVehicle,
+  validateRiderIdentity,
   type KycDocumentKind,
+  type RiderIdentityInput,
   type SettlementMode,
   type VehicleTier,
 } from "@norte/shared";
@@ -52,6 +55,7 @@ const CUSTOMER_TIMELINE: { at: number; status: ErrandStatus }[] = [
 
 type Store = {
   profile: RiderProfileRow | null;
+  identity: RiderIdentityInput | null;
   displayName: string | null;
   presence: RiderPresenceRow | null;
   docs: RiderKycDocumentRow[];
@@ -65,6 +69,7 @@ type Store = {
 
 const store: Store = {
   profile: null,
+  identity: null,
   displayName: null,
   presence: null,
   docs: [],
@@ -105,23 +110,43 @@ export async function fetchOwnRiderProfile(): Promise<RiderProfileRow | null> {
   return store.profile;
 }
 
-export async function createRiderProfile(input: {
-  displayName: string;
-  vehicleTier: VehicleTier;
-}): Promise<{ error?: string }> {
+/** Mirrors rider_register (F1.8): creates the draft, or changes the tier while it is editable. */
+export async function registerRider(vehicleTier: VehicleTier): Promise<{ error?: string }> {
   await protoDelay();
-  if (input.displayName.trim().length < 2) return { error: "Enter your full name as it appears on your ID." };
-  store.displayName = input.displayName.trim();
+  if (store.profile && !canEditKyc(store.profile.kycStatus)) {
+    return { error: "Your application is locked while it is under review." };
+  }
   store.profile = {
     profileId: PROTO_USER_ID,
-    vehicleTier: input.vehicleTier,
-    kycStatus: KycStatus.Draft,
-    pabiliEnabled: true,
-    padeliverEnabled: true,
-    kycSubmittedAt: null,
+    vehicleTier,
+    kycStatus: store.profile?.kycStatus ?? KycStatus.Draft,
+    pabiliEnabled: store.profile?.pabiliEnabled ?? true,
+    padeliverEnabled: store.profile?.padeliverEnabled ?? true,
+    kycSubmittedAt: store.profile?.kycSubmittedAt ?? null,
     kycConsentAt: store.profile?.kycConsentAt ?? null,
     kycConsentVersion: store.profile?.kycConsentVersion ?? null,
+    kycStatusNote: store.profile?.kycStatusNote ?? null,
   };
+  return {};
+}
+
+export async function fetchRiderIdentity(): Promise<RiderIdentityInput | null> {
+  await protoDelay(200);
+  return store.identity;
+}
+
+/** Mirrors rider_save_identity: validated, and locked once submitted. */
+export async function saveRiderIdentity(input: RiderIdentityInput): Promise<{ error?: string }> {
+  await protoDelay();
+  if (!store.profile) return { error: "Choose your vehicle tier first." };
+  if (!canEditKyc(store.profile.kycStatus)) {
+    return { error: "Your application is locked while it is under review." };
+  }
+  const errors = validateRiderIdentity(input);
+  const first = Object.values(errors)[0];
+  if (first) return { error: first };
+  store.identity = { ...input };
+  store.displayName = [input.firstName, input.lastName].join(" ").trim();
   return {};
 }
 
@@ -190,6 +215,7 @@ export async function submitRiderKyc(): Promise<{ error?: string }> {
   await protoDelay(600);
   const p = store.profile;
   if (!p) return { error: "Finish your profile first." };
+  if (!store.identity) return { error: "Add your name and ID number first." };
   if (!p.kycConsentAt) return { error: "Consent is missing — retake a document so we can record it." };
   const usable = store.docs.filter((d) => d.reviewStatus !== KycDocumentReviewStatus.Rejected).map((d) => d.kind);
   if (missingKycKinds(p.vehicleTier, usable).length > 0) return { error: "Some documents are still missing." };
@@ -444,7 +470,7 @@ export async function settleErrand(input: {
 }
 
 // ---------------------------------------------------------------------------
-// Customer places (ADR-019)
+// Customer places (ADR-023)
 // ---------------------------------------------------------------------------
 
 let protoPlace: import("@/lib/customer-address").CustomerAddress | null = null;

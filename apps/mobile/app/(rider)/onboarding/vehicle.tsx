@@ -197,7 +197,7 @@ export default function RiderVehicleScreen() {
           <EmptyState
             icon="bicycle"
             title="Nothing to add for Tier 1"
-            body="A bicycle or e-bike has no plate, OR/CR or driver's license. Your government ID and selfie are all ops needs."
+            body="A bicycle or e-bike has no plate, OR/CR or driver's license. Your personal details, government ID and selfie are all ops needs."
           />
         </Card>
       </AppScreen>

@@ -9,7 +9,7 @@ export function PilotCtaBanner() {
           <Bike className="h-8 w-8" />
         </div>
         <div>
-          <p className="font-display text-lg font-bold">Run the Bogo pilot from one place</p>
+          <p className="font-display text-lg font-extrabold tracking-[-0.03em]">Run the Bogo pilot from one place</p>
           <p className="mt-1 max-w-xl text-sm text-white/85">
             Approve riders, watch live errands, and resolve float disputes — wired to Supabase next.
           </p>

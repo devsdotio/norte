@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-01 · **Branch snapshot:** `feat/rendyll-phase2`
 
-Canonical feature IDs: `docs/FEATURES.md`. Locked numbers: `docs/PHASE1_LOCKED.md`. Sprint order: `docs/ROADMAP.md`.
+Canonical feature IDs: `docs/FEATURES.md`. Who is working on what right now: `docs/team/WORKBOARD.md`. Concept-PDF differences: `docs/BLUEPRINT_ALIGNMENT.md`. Locked numbers: `docs/PHASE1_LOCKED.md`. Sprint order: `docs/ROADMAP.md`.
 
 ## How to read this doc
 
@@ -51,7 +51,7 @@ the same service-role updates the app performs), and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **19 files**, head `20251201120000_kyc_upload_hardening.sql`
+- [x] `supabase/migrations/*.sql` in repo — **20 files**, head `20251202090000_rider_trust_lock.sql`
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [ ] `kyc-upload` Edge Function deployed (`npx supabase functions deploy kyc-upload`) — uploads fail without it
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
@@ -71,11 +71,14 @@ the same service-role updates the app performs), and any device or EAS build.
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
 | F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization; needs Phone provider + real SMS vendor |
-| F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding (name, tier) + `ensure_user_profile`. Customers set a saved place (barangay + landmark, optional in-zone GPS point) as sign-up step 3 — `customer_addresses` + `save_customer_address` (ADR-019); skippable. Customer name/profile editing absent |
+| F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding (name, tier) + `ensure_user_profile`. Customers set a saved place (barangay + landmark, optional in-zone GPS point) as sign-up step 3 — `customer_addresses` + `save_customer_address` (ADR-023); skippable. Customer name/profile editing absent |
 | F1.3 | Vehicle tier | ✅ | Rider onboarding tier step; tier drives float caps and matching |
 | F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft`; queue flags license/plate/OR/CR/photo reuse across accounts, including rejected riders (advisory, ADR-017). Uploads go through the `kyc-upload` Edge Function: bytes are sniffed and re-encoded to JPEG (EXIF/GPS stripped), and the bucket rejects client writes (ADR-018) |
 | F1.5 | Selfie liveness | 🔧 | Every KYC image is captured in-app (front lens for the selfie, rear for documents; no gallery uploads) and ops compares the selfie to the license; no automated liveness/spoof detection and no pre-shift recheck |
 | F1.6 | Tiered approval | ⬜ | Every approved rider can take both services; no per-tier Pabili/Padeliver gate in UI or matching |
+| F1.7 | Extra clearances | ⬜ | Scheduled for slice 2 of the rider flow (decided 2026-12-01). Planned (ADR-021): Barangay Clearance + vehicle photos for tier 1, NBI/Police Clearance for tiers 2–4. No enum, migration or UI yet |
+| F1.8 | One account per person, trust lock | 🔧 | `20251202090000`: government ID / license / plate claimed at submit (`rider_unique_claims`), server KYC gate on online/cash/accept, rider writes via RPC only, locked while pending/approved/suspended, ops transitions via `admin_*` RPCs with a stored remark history (`rider_kyc_events`). Rider identity screen and admin reject-with-reason are built; suspend/reinstate and remark history have no UI yet; not on hosted Supabase |
+| F1.9 | Rider profile & edit requests | ⬜ | ADR-022. Submitting an edit request takes the rider offline until ops decides |
 
 ### 1.2 Norte Pabili
 
@@ -150,7 +153,8 @@ the same service-role updates the app performs), and any device or EAS build.
 
 - `supabase/functions/` holds only `kyc-upload` — no Xendit webhook, no match/reserve functions
 - `kyc-upload` has only run against the local stack — it is not deployed to any hosted project, so hosted KYC uploads fail until it is
-- No Supabase RPC/RLS integration tests; `docs/TESTING.md` targets unmet
+- KYC photos are shrunk to 1280 px on the phone so `kyc-upload` fits hosted Edge Function limits (ADR-018); not yet tested on a device or hosted
+- SQL tests (`supabase/tests/`, 173 assertions) cover KYC, the trust lock and the Pabili lifecycle; Padeliver and concurrent picks are not covered
 - KYC retention has no deactivation flag or purge job — the 12-month policy is documented, not enforced
 - Camera-only capture blocks gallery reuse but is **not** liveness: a photo of a photo can still pass a manual check; face-match stays Phase 2
 - `supabase/seed.sql` is empty, so `db reset` yields no test customer/rider
@@ -158,6 +162,7 @@ the same service-role updates the app performs), and any device or EAS build.
 - Commission recorded per settlement but not deducted (F6.3) or posted to a ledger (F6.4)
 - Git remote is still `devsdotio/sugo` after the `norte` rename; `supabase/config.toml` sets `site_url` to port **3000** while web-admin runs on **3001**
 - No `eas.json`, no Sentry, no maps vendor (ADR-003)
+- Brand switched to the blueprint palette (ADR-020) in tokens, web-admin (with Figtree) and mobile; mobile still renders the system font and some hard-coded slate grays; logo assets pending
 
 **Ops / compliance**
 
@@ -168,7 +173,7 @@ the same service-role updates the app performs), and any device or EAS build.
 
 ## Next actions (ordered)
 
-1. **Infra checklist** — apply all 18 migrations to the hosted project, confirm both Storage buckets + the pg_cron job, seed a test customer and an approved rider.
+1. **Infra checklist** — apply all 19 migrations to the hosted project, confirm both Storage buckets + the pg_cron job, seed a test customer and an approved rider.
 2. **Finish Sprint 2** — F2.4 settlement-mode selector (+ server eligibility) and F6.5 receipt-mismatch approval; show rider names in the picker.
 3. **Sprint 3** — F3.1–F3.4 Padeliver end-to-end (`customer_paid_seller`, delivery fee only).
 4. **Money plumbing before Xendit work** — `ledger_entries` + `payment_intents` migrations (F6.3/F6.4), then the F6.2 manual GCash proof path.

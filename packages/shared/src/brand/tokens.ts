@@ -1,17 +1,27 @@
 /**
- * Canonical brand colors — keep in sync with docs/PRODUCT.md (Brand) and
- * apps/web-admin/src/app/globals.css.
+ * Canonical Norte brand tokens (ADR-024: the Sunset Coral palette, kept over the
+ * blueprint's Volt Lime / Midnight Ink in ADR-020). Keep in sync with
+ * docs/PRODUCT.md (Brand) and apps/web-admin/src/app/globals.css.
+ * Apps import these; never hard-code brand hexes in UI.
  */
 export const brandColors = {
-  /** Signature 1 */
+  /** Signature 1 — headers, hero surfaces, tracking bars */
   electricBlue: "#3760F8",
-  /** Signature 2 — pair with graphiteNavy text (white on coral fails AA). */
+  /** Signature 2 — primary buttons, accents, active states. Pair with graphiteNavy text (white on coral fails AA). */
   sunsetCoral: "#FF7A59",
-  /** Dark surface */
+  /** Dark surface — text on light, app surfaces, header blocks */
   graphiteNavy: "#12141F",
   /** Light surface */
   lavenderMist: "#DAD9FB",
   white: "#FFFFFF",
+} as const;
+
+/** Text color to use on top of each brand color. */
+export const onBrandColor = {
+  electricBlue: brandColors.white,
+  sunsetCoral: brandColors.graphiteNavy,
+  graphiteNavy: brandColors.white,
+  lavenderMist: brandColors.graphiteNavy,
 } as const;
 
 /**
@@ -61,4 +71,19 @@ export const serviceColors = {
   padeliver: "#F59E0B",
   sakay: "#10B981",
   barkada: "#2563EB",
+} as const;
+
+/** Functional colors — not brand; use for errors/warnings/success only. */
+export const feedbackColors = {
+  danger: "#DC2626",
+  warning: "#F59E0B",
+  success: "#16A34A",
+} as const;
+
+/** Figtree everywhere: ExtraBold (800) display; 400/500/600 for UI. */
+export const brandTypography = {
+  fontFamily: "Figtree",
+  displayWeight: "800",
+  displayLetterSpacingEm: -0.03,
+  uiWeights: ["400", "500", "600"],
 } as const;

@@ -159,6 +159,21 @@ export default function RiderHomeScreen() {
     }
   }
 
+  async function onSignOut() {
+    setError(null);
+    if (online) {
+      // Otherwise customers keep seeing a rider whose app is signed out.
+      setBusy("signout");
+      const result = await setRiderOnline({ online: false, zoneId: "" });
+      setBusy(null);
+      if (result.error) {
+        setError(`Could not go offline: ${result.error}`);
+        return;
+      }
+    }
+    await signOut();
+  }
+
   async function onToggleService(kind: "pabili" | "padeliver", next: boolean) {
     if (!profile) return;
     setBusy("services");
@@ -210,7 +225,7 @@ export default function RiderHomeScreen() {
       onRefreshLocation={() => void refreshLocationNow()}
       onOpenJobs={() => router.push("/jobs" as Href)}
       onOpenReview={() => router.push("/onboarding/review" as Href)}
-      account={{ phone: user?.phone, fallback: user?.id, onSignOut: () => void signOut() }}
+      account={{ phone: user?.phone, fallback: user?.id, onSignOut: () => void onSignOut() }}
     />
   );
 }

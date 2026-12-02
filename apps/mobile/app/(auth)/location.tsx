@@ -33,7 +33,7 @@ type Pin =
   | { state: "failed"; message: string };
 
 /**
- * Customer place (ADR-019). Sign-up step 3 by default; `?edit=1` opens it from
+ * Customer place (ADR-023). Sign-up step 3 by default; `?edit=1` opens it from
  * Home to change the saved place (no tracker, no skip, Cancel goes back).
  */
 export default function LocationScreen() {

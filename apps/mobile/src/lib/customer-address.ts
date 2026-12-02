@@ -6,7 +6,7 @@ import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 import { supabase } from "./supabase";
 
-/** A customer's saved place (ADR-019). */
+/** A customer's saved place (ADR-023). */
 export type CustomerAddress = {
   id: string;
   label: PlaceLabel;

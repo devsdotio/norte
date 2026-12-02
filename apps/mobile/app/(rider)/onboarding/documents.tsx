@@ -1,6 +1,9 @@
 import {
   KYC_CONSENT_VERSION,
   KycDocumentKind,
+  KycDocumentReviewStatus,
+  governmentIdTypeLabels,
+  type GovernmentIdType,
   VehicleTier,
   kycDocumentKindHints,
   kycDocumentKindLabels,
@@ -28,6 +31,7 @@ import {
 import { OnboardingHeader } from "@/features/rider/OnboardingHeader";
 import { useAuth } from "@/lib/auth-context";
 import { captureKycPhoto, fetchKycDocuments, uploadKycDocument } from "@/lib/kyc-upload";
+import { fetchRiderIdentity } from "@/lib/rider-identity";
 import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
 import { acceptKycConsent } from "@/lib/rider-vehicle";
 
@@ -48,15 +52,24 @@ export default function RiderDocumentsScreen() {
   const [busyKind, setBusyKind] = useState<KycDocKind | null>(null);
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The ID photo must be the card chosen on the details screen.
+  const [idType, setIdType] = useState<GovernmentIdType | null>(null);
 
   const refresh = useCallback(async () => {
     if (!user) return;
-    const [nextProfile, docs] = await Promise.all([
+    const [nextProfile, docs, identity] = await Promise.all([
       fetchOwnRiderProfile(user.id),
       fetchKycDocuments(user.id),
+      fetchRiderIdentity(user.id),
     ]);
+    setIdType(identity?.governmentIdType ?? null);
     setProfile(nextProfile);
-    setUploaded(docs.map((doc) => doc.kind));
+    // A rejected photo counts as missing until it is retaken.
+    setUploaded(
+      docs
+        .filter((doc) => doc.reviewStatus !== KycDocumentReviewStatus.Rejected)
+        .map((doc) => doc.kind),
+    );
     setConsent(nextProfile?.kycConsentAt != null);
   }, [user]);
 
@@ -173,7 +186,11 @@ export default function RiderDocumentsScreen() {
                 icon={done ? "checkmark-circle" : DOC_ICON[kind]}
                 iconTone="coral"
                 label={kycDocumentKindLabels[kind]}
-                detail={kycDocumentKindHints[kind]}
+                detail={
+                  kind === KycDocumentKind.GovernmentId && idType
+                    ? `Your ${governmentIdTypeLabels[idType]} — the same card whose number you typed. Whole card in frame, number readable.`
+                    : kycDocumentKindHints[kind]
+                }
                 divider={i < required.length - 1}
                 disabled={loading || busyKind != null}
                 onPress={() => void onPick(kind)}

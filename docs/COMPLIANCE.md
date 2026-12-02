@@ -10,6 +10,12 @@ Not legal advice—use with local counsel and LGU requirements.
 - [~] Data retention policy for KYC and trip logs — **KYC images: 12 months after rider deactivation** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`); no deactivation flag or purge job yet, trip-log retention still open
 - [ ] Breach response contact
 
+## Rider background checks (Phase 1, F1.7 — planned)
+
+- [ ] Barangay Clearance for tier 1 riders
+- [ ] NBI or Police Clearance for tiers 2–4
+- [ ] Clearance validity window agreed (e.g. issued within 6 months) and recorded in `PHASE1_LOCKED.md`
+
 ## Transport & LGU (Phase 2 gates)
 
 - [ ] MC taxi / TODA permits workflow (F1.6)

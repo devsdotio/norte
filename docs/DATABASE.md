@@ -45,9 +45,9 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | Table | Purpose |
 |-------|---------|
 | `profiles` | 1:1 with `auth.users`; role, display name, phone, locale |
-| `rider_profiles` | Tier, KYC status (`draft` → `pending` → `approved` / `rejected` / `resubmit`), service toggles, `kyc_submitted_at`, KYC consent (`kyc_consent_at`, `kyc_consent_version`); commission wallet balance is planned, not migrated |
+| `rider_profiles` | Tier, KYC status (`draft` → `pending` → `approved` / `rejected` / `resubmit` / `suspended`), service toggles, `kyc_submitted_at`, KYC consent (`kyc_consent_at`, `kyc_consent_version`); commission wallet balance is planned, not migrated |
 | `rider_vehicle_details` | 1:1 unit data read off the license + OR/CR: plate, OR/CR numbers, make/model/color, franchise, engine/chassis, license number + expiry |
-| `customer_addresses` | A customer's saved places (ADR-019): label (`home`/`work`/`other`), barangay, landmark, optional in-zone point, derived `zone_id`, one `is_default` per user. Written only by `save_customer_address` |
+| `customer_addresses` | A customer's saved places (ADR-023): label (`home`/`work`/`other`), barangay, landmark, optional in-zone point, derived `zone_id`, one `is_default` per user. Written only by `save_customer_address` |
 | `service_zones` | Polygon, slug, `enabled`, `phase`, `delivery_fee_base_centavos` (per-zone fee override) |
 | `zone_fare_config` | Optional normalized fare rows if zones outgrow one JSON column |
 
@@ -101,14 +101,14 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251202090000_customer_addresses.sql` (21 files).
+Migrations live in `supabase/migrations/`; head is `20251202120000_customer_addresses.sql` (21 files).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
-| Identity & config | `profiles`, `service_zones`, `rider_profiles`, `customer_addresses` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards), `20251202090000` (customer places) |
+| Identity & config | `profiles`, `service_zones`, `rider_profiles`, `customer_addresses` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards), `20251202120000` (customer places) |
 | Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000` |
 | Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000` |
-| Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details` | `20251128100000`, `20251201090000` |
+| Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000` |
 | **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages` | — |
 | Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` (only `service_zones.delivery_fee_base_centavos` exists) | — |
 
@@ -133,7 +133,7 @@ Matching (F5.2) reads **current** presence + PostGIS `ST_DWithin`, not full hist
 3. Keep policies **simple** — one policy per command/role where possible; avoid deep subqueries per row.
 4. **Heavy admin reads** (KYC queue, exports): server routes in web-admin with service role + application checks — not wide-open service key in browser.
 5. **Security definer** RPCs for multi-step accept/confirm; grant `EXECUTE` to `authenticated`, validate caller inside function.
-6. **Privileges are part of the policy** (ADR-016): clients hold `SELECT` only on `rider_presence`, `SELECT`/`INSERT` on `rider_profiles`, and never `UPDATE` on trust or money columns. `kyc_status` / `vehicle_tier` are trigger-guarded for ops; `rider_kyc_documents` review columns are ops-only (a client upsert resets them to `pending` and parks the rider back in `draft`); internal helpers (`release_errand_float`, `log_errand_status_event`) are revoked from `PUBLIC`.
+6. **Privileges are part of the policy** (ADR-016): clients hold `SELECT` only on every rider/errand table; the one client `UPDATE` is `profiles (display_name, locale)`. Since `20251202090000` default privileges give `anon`/`authenticated` nothing on new tables and functions: **every migration must `grant` explicitly**, and must revoke from `public, anon, authenticated` for internals — revoking `PUBLIC` alone does not remove Supabase's direct grants.
 
 Test RLS with integration tests (`docs/TESTING.md`).
 

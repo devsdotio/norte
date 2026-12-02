@@ -1,5 +1,5 @@
 /**
- * Customer saved places (ADR-019): a barangay plus a landmark, the way
+ * Customer saved places (ADR-023): a barangay plus a landmark, the way
  * Bogo addresses are actually given. GPS points are optional and only
  * kept when the server finds them inside an enabled service zone.
  */

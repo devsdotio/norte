@@ -120,10 +120,54 @@ Unit data lives in `rider_vehicle_details` (plate, OR/CR numbers, make/model/col
 
 **Status:** Accepted
 
-A rider app uploads identity evidence, but a client-declared MIME type and a client-written row are not proof of anything: a client could store a non-image, keep GPS coordinates in EXIF, or point its row at another rider's object. The `kyc-documents` bucket therefore accepts **no client writes**. The rider app posts the capture to the `kyc-upload` Edge Function, which authenticates the JWT (the rider id and storage path are derived from it, never from the request), rejects anything whose bytes are not JPEG/PNG, decodes and re-encodes the pixels to a bounded JPEG (`≤1600 px` long edge, quality 82) — which drops EXIF, GPS and every other capture metadata field — and computes the SHA-256 on the **stored** bytes. It then writes the object and the `rider_kyc_documents` row with the service role, resetting the document's review and returning the rider to `draft`. `authenticated` has no `INSERT`/`UPDATE` on that table any more, so a row always describes a file the server produced.
+A rider app uploads identity evidence, but a client-declared MIME type and a client-written row are not proof of anything: a client could store a non-image, keep GPS coordinates in EXIF, or point its row at another rider's object. The `kyc-documents` bucket therefore accepts **no client writes**. The rider app posts the capture to the `kyc-upload` Edge Function, which authenticates the JWT (the rider id and storage path are derived from it, never from the request), rejects anything whose bytes are not JPEG/PNG, decodes and re-encodes the pixels to a bounded JPEG (`≤1600 px` long edge, quality 82). **Amended 2026-12-02:** a full 12 MP photo needs ~355 MB and over 2 s CPU to decode, past the hosted limits (256 MB, 2 s), so the app shrinks every capture to **1280 px** (`KYC_PHOTO_MAX_EDGE_PX`, `expo-image-manipulator`) and the function refuses anything above 1600 × 1200 from the header, before decoding. It loads only the Jimp formats and plugin it uses — which drops EXIF, GPS and every other capture metadata field — and computes the SHA-256 on the **stored** bytes. It then writes the object and the `rider_kyc_documents` row with the service role, resetting the document's review and returning the rider to `draft`. `authenticated` has no `INSERT`/`UPDATE` on that table any more, so a row always describes a file the server produced.
 
-## ADR-019 — Customer places: landmark-first, saved at sign-up
+## ADR-019 — Concept blueprint reconciled: pasabuy-first, Pabili/Padeliver names kept
+
+**Status:** Accepted (2026-12-01)
+
+The concept PDF describes Phase 1 as a Food & Mart **merchant marketplace** (store discovery, menus, cart, merchant order queue, promos) with **system dispatch**, under the names *Norte Food & Mart* and *Norte Padala*. Phase 1 stays **pasabuy-first with customer-picked riders** (ADR-006/008) and keeps the names **Norte Pabili** and **Norte Padeliver** — the errand state machine, float reservation, settlement and receipts are built around that model. Marketplace features become **Phase 2** under new IDs **F8.x** in `FEATURES.md`, so existing F2.x branches, tests and docs keep their meaning. The PDF's locked-value differences (commission basis, gateway, liveness, background GPS, social sign-in) resolve to the repo values already in `PHASE1_LOCKED.md`. Full row-by-row record: `docs/BLUEPRINT_ALIGNMENT.md`.
+
+## ADR-020 — Brand identity from the concept blueprint
+
+**Status:** Accepted (2026-12-01)
+
+Adopt the blueprint palette — Electric Blue `#3760F8`, Volt Lime `#D2FC5A`, Midnight Ink `#17161C`, Lavender Mist `#DAD9FB` — its service accents (Pabili = Lime, Padeliver = Blue, Sakay = Lavender, Barkada = Ink) and **Figtree** as the only typeface. Volt Lime always carries Midnight Ink text. Error/alert colors are functional (`feedbackColors`, Tailwind `danger`), not service accents. `@norte/shared` `brandColors` is the single source; web-admin Tailwind mirrors it. Replaces the Royal Cobalt / Teal / Plus Jakarta Sans set.
+
+## ADR-021 — Additional rider clearances planned for Phase 1 (F1.7)
+
+**Status:** Accepted (2026-12-01) — not built
+
+Extends ADR-017. Per the blueprint's tier table, Phase 1 KYC will also collect a **Barangay Clearance** and **vehicle inspection photos** for Tier 1, and an **NBI or Police Clearance** for Tiers 2–4. Tracked as **F1.7**. Implementation follows `docs/MODULES.md`: new `KycDocumentKind` values + `requiredKycKindsForTier()` + tests → migration (enum/check + submit-gate) → `kyc-upload` accepts the kinds → rider capture screens → admin queue labels. Clearances may be photographed from paper, so they use the same in-app camera rule. Until F1.7 ships, the six documents in ADR-017 remain the gate.
+
+## ADR-022 — One rider account per person, locked after submission
+
+**Status:** Accepted (2026-12-01) — slice 1 (F1.8) built; F1.9 not built. Supersedes the "advisory only" duplicate rule in ADR-017.
+
+A rider account is one person: one phone, one government ID number, one license number, one plate. `rider_submit_kyc()` claims the normalised values in `rider_unique_claims` (primary key = the rule), so a second account fails at submit. Claims are taken at submit, not while typing, so a draft cannot squat on someone's number. Government ID and license numbers share one namespace. Rejecting frees the plate but keeps the person's numbers; ops can release them when they belonged to someone else. Same name + birthdate and identical photos stay **advisory** flags, because namesakes exist. A person holding two different IDs can still try two accounts; those flags and the selfie check are the defence.
+
+**Editing.** Riders edit in `draft`, `resubmit` and `rejected` only. Under review, approved and suspended are locked, including documents. After approval changes go through edit requests (F1.9); a rider with an open request **cannot work** until ops decides, and cannot open one mid-errand.
+
+**Statuses.** `rejected` carries a reason and may be resubmitted; `suspended` blocks everything. Leaving `approved` forces the rider offline. Suspending returns an unanswered pick to the customer; a confirmed errand stays with the rider to finish, because they may hold the customer's goods. Every remark is appended to `rider_kyc_events`.
+
+**One login, two apps.** A phone number is one person: the same login may use the customer and rider apps. Rider data hangs off `rider_profiles`, so being a rider is an extension of the account rather than a role switch. A rider still cannot take their own errand.
+
+**Busy from the pick.** A rider counts as busy from the moment a customer picks them, through the 5-minute confirm window, not only after they confirm. Otherwise two customers wait on one rider and one of them always loses.
+
+**Limits.** Deleting an auth user frees their numbers, so ops suspends instead of deleting. Riders from before this migration go to `resubmit` to add an ID number (test riders only).
+
+**Deploy order.** Migration, then `kyc-upload`, then the apps. Hosted auth must have phone confirmations on.
+
+**Scope.** One vehicle per rider for now. Deferred: multi-vehicle with per-vehicle verification, SMS vendor (Semaphore, when wired; test OTP until then), push alerts.
+
+## ADR-023 — Customer places: landmark-first, saved at sign-up
 
 **Status:** Accepted
 
 Bogo addresses are given as a **barangay plus a landmark**, not a street and number, so a customer's place is stored that way. New customers set one at the end of sign-up (Phone → Code → Location); they may skip it and enter a drop-off on their first errand. Places live in `customer_addresses`, not on `profiles`, because Padeliver drop-offs (F3.1) need more than one place later. GPS is optional: "use my current location" stores a point only when it falls inside an enabled `service_zones` polygon. A point outside every zone is not saved (the customer may be signing up away from home); barangay + landmark are saved without a pin. Writes go through `save_customer_address` (SECURITY DEFINER) so `zone_id` is always derived server-side (ADR-016); clients may read and delete their own rows. A draggable map pin waits for the maps provider choice (ADR-003, F3.1).
+
+## ADR-024 — Keep the Sunset Coral palette
+
+**Status:** Accepted on `xyp-frontend` (2026-12-02) — supersedes the palette part of ADR-020; **Dev A (Rendyll) to confirm before merging to staging**.
+
+The redesigned mobile and admin UI is built on Electric Blue `#3760F8`, **Sunset Coral `#FF7A59`**, **Graphite Navy `#12141F`** and Lavender Mist `#DAD9FB`, and that palette stays. ADR-020's Volt Lime / Midnight Ink and its service accents are not adopted. Coral always carries Graphite Navy text. **Figtree** as the only typeface (ADR-020) still applies. `@norte/shared` keeps `onBrandColor`, `feedbackColors` and `brandTypography`, re-pointed at this palette; logo and app-icon colours follow once final assets exist.

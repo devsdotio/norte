@@ -2,10 +2,13 @@ import {
   KycDocumentReviewStatus,
   KycStatus,
   VehicleTier,
+  canEditKyc,
   kycDocumentKindLabels,
   kycVehicleFieldLabels,
   missingKycKinds,
+  governmentIdTypeLabels,
   missingVehicleFields,
+  type RiderIdentityInput,
 } from "@norte/shared";
 import { useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -31,6 +34,7 @@ import {
 import { ONBOARDING_STEPS } from "@/features/rider/OnboardingHeader";
 import { useAuth } from "@/lib/auth-context";
 import { fetchKycDocuments, type RiderKycDocumentRow } from "@/lib/kyc-upload";
+import { fetchRiderIdentity } from "@/lib/rider-identity";
 import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
 import {
   fetchRiderVehicleDetails,
@@ -57,6 +61,8 @@ function statusTitle(status: KycStatus | undefined): string {
       return "A few fixes needed";
     case KycStatus.Rejected:
       return "Application rejected";
+    case KycStatus.Suspended:
+      return "Account suspended";
     default:
       return "Review & submit";
   }
@@ -71,7 +77,9 @@ function statusCopy(status: KycStatus | undefined): string {
     case KycStatus.Resubmit:
       return "Replace the documents marked below, then submit again.";
     case KycStatus.Rejected:
-      return "Read the reasons below, fix them and submit again — or contact support.";
+      return "This application was rejected. Read the reason below, fix it, and submit again.";
+    case KycStatus.Suspended:
+      return "Your rider account is suspended. Contact Norte support.";
     default:
       return "Check everything below, then submit for review.";
   }
@@ -83,6 +91,7 @@ export default function RiderReviewScreen() {
   const [profile, setProfile] = useState<RiderProfileRow | null>(null);
   const [docs, setDocs] = useState<RiderKycDocumentRow[]>([]);
   const [vehicle, setVehicle] = useState<RiderVehicleDetails | null>(null);
+  const [identity, setIdentity] = useState<RiderIdentityInput | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -90,14 +99,16 @@ export default function RiderReviewScreen() {
 
   const refresh = useCallback(async () => {
     if (!user) return;
-    const [nextProfile, nextDocs, nextVehicle] = await Promise.all([
+    const [nextProfile, nextDocs, nextVehicle, nextIdentity] = await Promise.all([
       fetchOwnRiderProfile(user.id),
       fetchKycDocuments(user.id),
       fetchRiderVehicleDetails(user.id),
+      fetchRiderIdentity(user.id),
     ]);
     setProfile(nextProfile);
     setDocs(nextDocs);
     setVehicle(nextVehicle);
+    setIdentity(nextIdentity);
   }, [user]);
 
   useEffect(() => {
@@ -130,8 +141,13 @@ export default function RiderReviewScreen() {
   const hasConsent = profile?.kycConsentAt != null;
   const approved = status === KycStatus.Approved;
   const pending = status === KycStatus.Pending;
+  const editable = status != null && canEditKyc(status);
   const canSubmit =
-    missing.length === 0 && missingFields.length === 0 && hasConsent && !pending && !approved;
+    missing.length === 0 &&
+    missingFields.length === 0 &&
+    hasConsent &&
+    identity != null &&
+    editable;
 
   async function onSubmit() {
     setError(null);
@@ -175,7 +191,7 @@ export default function RiderReviewScreen() {
       onRefresh={() => void onPullRefresh()}
       bottomBar={
         <BottomBar>
-          {approved ? (
+          {approved || (!editable && !pending) ? (
             <KitButton label="Go to rider home" icon="arrow-forward" onPress={goHome} />
           ) : pending ? (
             // Pull-to-refresh is easy to miss (and absent on web): offer an explicit check.
@@ -198,13 +214,59 @@ export default function RiderReviewScreen() {
       }
     >
       {error ? <Notice>{error}</Notice> : null}
-      {!hasConsent ? (
+      {editable && !hasConsent ? (
         <Notice>Consent is missing — retake any document so we can record it.</Notice>
       ) : null}
 
+      {profile?.kycStatusNote ? (
+        <Section title="Reason from ops">
+          <Notice>{profile.kycStatusNote}</Notice>
+        </Section>
+      ) : null}
+
+      <Section
+        title="Your details"
+        action={
+          editable
+            ? { label: "Update", onPress: () => router.replace("/(rider)/onboarding/profile" as Href) }
+            : undefined
+        }
+      >
+        <Card>
+          {identity ? (
+            <>
+              <Text style={styles.unitTitle}>
+                {[identity.firstName, identity.middleName, identity.lastName].filter(Boolean).join(" ")}
+              </Text>
+              <SummaryRow label="Born" value={identity.birthdate} />
+              <SummaryRow
+                label={identity.governmentIdType ? governmentIdTypeLabels[identity.governmentIdType] : "ID"}
+                value={identity.governmentIdNumber}
+              />
+            </>
+          ) : (
+            <EmptyState icon="person-outline" title="No details yet" body="Add your name, birthdate and ID number." />
+          )}
+        </Card>
+        {editable ? (
+          <View style={{ marginTop: space.sm }}>
+            <KitButton
+              variant="quiet"
+              icon="bicycle-outline"
+              label="Change vehicle type"
+              onPress={() => router.replace("/(rider)/onboarding/tier" as Href)}
+            />
+          </View>
+        ) : null}
+      </Section>
+
       <Section
         title="Documents"
-        action={{ label: "Update", onPress: () => router.replace("/(rider)/onboarding/documents" as Href) }}
+        action={
+          editable
+            ? { label: "Update", onPress: () => router.replace("/(rider)/onboarding/documents" as Href) }
+            : undefined
+        }
       >
         <Card flush>
           {docs.length === 0 ? (
@@ -235,7 +297,11 @@ export default function RiderReviewScreen() {
       {tier !== VehicleTier.MicroMobility ? (
         <Section
           title="Unit"
-          action={{ label: "Update", onPress: () => router.replace("/(rider)/onboarding/vehicle" as Href) }}
+          action={
+            editable
+              ? { label: "Update", onPress: () => router.replace("/(rider)/onboarding/vehicle" as Href) }
+              : undefined
+          }
         >
           <Card>
             {vehicle?.plateNumber ? (
