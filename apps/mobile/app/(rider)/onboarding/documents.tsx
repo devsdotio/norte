@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#1E293B",
   },
   cardDone: {
-    borderColor: brandColors.tropicalTeal,
+    borderColor: brandColors.voltLime,
   },
   cardTitle: { color: brandColors.white, fontSize: 16, fontWeight: "600" },
   cardHint: { color: "#94A3B8", fontSize: 12, marginTop: 4 },
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 1,
   },
-  checkboxOn: { backgroundColor: brandColors.tropicalTeal, borderColor: brandColors.tropicalTeal },
-  checkboxMark: { color: brandColors.deepMidnightNavy, fontWeight: "700", fontSize: 14 },
+  checkboxOn: { backgroundColor: brandColors.voltLime, borderColor: brandColors.voltLime },
+  checkboxMark: { color: brandColors.midnightInk, fontWeight: "700", fontSize: 14 },
   consentText: { color: "#94A3B8", fontSize: 12, lineHeight: 17, flex: 1 },
 });

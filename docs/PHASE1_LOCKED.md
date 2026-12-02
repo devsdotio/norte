@@ -37,7 +37,7 @@
 |------|--------|
 | Sign-in | **Phone OTP only** (social deferred) |
 | Rider verification (F1.4/F1.5) | **Every KYC image** (ID, license front/back, OR/CR, selfie) is captured in-app with the camera — gallery uploads are blocked. Ops compares the selfie to the license front; vendor liveness / face-match → Phase 2 |
-| Rider KYC documents (F1.4) | Gov ID, license **front + back**, vehicle **OR + CR**, selfie. Tiers 2–4 also type plate, OR/CR numbers, make/model/color and license number + expiry; tier 1 (bicycle/e-bike) needs ID + selfie only |
+| Rider KYC documents (F1.4) | Gov ID, license **front + back**, vehicle **OR + CR**, selfie. Tiers 2–4 also type plate, OR/CR numbers, make/model/color and license number + expiry; tier 1 (bicycle/e-bike) needs ID + selfie only. **Planned (F1.7, ADR-021):** + Barangay Clearance and vehicle photos for tier 1, + NBI/Police Clearance for tiers 2–4 |
 | KYC retention | Images kept **12 months after deactivation** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`) |
 | Rider location (F6.1) | GPS **only while online**; ~60s foreground refresh + manual refresh; not shared when offline |
 | UI language | **English**; strings externalized for future Cebuano/Bisaya |

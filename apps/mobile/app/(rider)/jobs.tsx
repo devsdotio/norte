@@ -1,6 +1,7 @@
 import {
   ErrandStatus,
   PHASE1_BOGO,
+  brandColors,
   centavosToPhp,
   doorSettlementDueCentavos,
   nextRiderStatus,
@@ -302,7 +303,7 @@ export default function RiderJobsScreen() {
               ) : null}
               <Text
                 style={{
-                  color: expired ? "#FCA5A5" : "#5EEAD4",
+                  color: expired ? "#FCA5A5" : brandColors.lavenderMist,
                   fontSize: 14,
                   marginTop: 8,
                   fontWeight: "600",
@@ -356,7 +357,7 @@ export default function RiderJobsScreen() {
                   <Text style={{ color: "#E2E8F0", fontSize: 16, fontWeight: "600" }}>
                     {job.description ?? "Pabili request"}
                   </Text>
-                  <Text style={{ color: "#5EEAD4", fontSize: 13, marginTop: 6 }}>
+                  <Text style={{ color: brandColors.lavenderMist, fontSize: 13, marginTop: 6 }}>
                     {STATUS_LABEL[job.status] ?? job.status} · drop-off {job.dropoffLandmark}
                   </Text>
                   <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>

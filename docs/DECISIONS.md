@@ -121,3 +121,22 @@ Unit data lives in `rider_vehicle_details` (plate, OR/CR numbers, make/model/col
 **Status:** Accepted
 
 A rider app uploads identity evidence, but a client-declared MIME type and a client-written row are not proof of anything: a client could store a non-image, keep GPS coordinates in EXIF, or point its row at another rider's object. The `kyc-documents` bucket therefore accepts **no client writes**. The rider app posts the capture to the `kyc-upload` Edge Function, which authenticates the JWT (the rider id and storage path are derived from it, never from the request), rejects anything whose bytes are not JPEG/PNG, decodes and re-encodes the pixels to a bounded JPEG (`≤1600 px` long edge, quality 82) — which drops EXIF, GPS and every other capture metadata field — and computes the SHA-256 on the **stored** bytes. It then writes the object and the `rider_kyc_documents` row with the service role, resetting the document's review and returning the rider to `draft`. `authenticated` has no `INSERT`/`UPDATE` on that table any more, so a row always describes a file the server produced.
+
+## ADR-019 — Concept blueprint reconciled: pasabuy-first, Pabili/Padeliver names kept
+
+**Status:** Accepted (2026-12-01)
+
+The concept PDF describes Phase 1 as a Food & Mart **merchant marketplace** (store discovery, menus, cart, merchant order queue, promos) with **system dispatch**, under the names *Norte Food & Mart* and *Norte Padala*. Phase 1 stays **pasabuy-first with customer-picked riders** (ADR-006/008) and keeps the names **Norte Pabili** and **Norte Padeliver** — the errand state machine, float reservation, settlement and receipts are built around that model. Marketplace features become **Phase 2** under new IDs **F8.x** in `FEATURES.md`, so existing F2.x branches, tests and docs keep their meaning. The PDF's locked-value differences (commission basis, gateway, liveness, background GPS, social sign-in) resolve to the repo values already in `PHASE1_LOCKED.md`. Full row-by-row record: `docs/BLUEPRINT_ALIGNMENT.md`.
+
+## ADR-020 — Brand identity from the concept blueprint
+
+**Status:** Accepted (2026-12-01)
+
+Adopt the blueprint palette — Electric Blue `#3760F8`, Volt Lime `#D2FC5A`, Midnight Ink `#17161C`, Lavender Mist `#DAD9FB` — its service accents (Pabili = Lime, Padeliver = Blue, Sakay = Lavender, Barkada = Ink) and **Figtree** as the only typeface. Volt Lime always carries Midnight Ink text. Error/alert colors are functional (`feedbackColors`, Tailwind `danger`), not service accents. `@norte/shared` `brandColors` is the single source; web-admin Tailwind mirrors it. Replaces the Royal Cobalt / Teal / Plus Jakarta Sans set.
+
+## ADR-021 — Additional rider clearances planned for Phase 1 (F1.7)
+
+**Status:** Accepted (2026-12-01) — not built
+
+Extends ADR-017. Per the blueprint's tier table, Phase 1 KYC will also collect a **Barangay Clearance** and **vehicle inspection photos** for Tier 1, and an **NBI or Police Clearance** for Tiers 2–4. Tracked as **F1.7**. Implementation follows `docs/MODULES.md`: new `KycDocumentKind` values + `requiredKycKindsForTier()` + tests → migration (enum/check + submit-gate) → `kyc-upload` accepts the kinds → rider capture screens → admin queue labels. Clearances may be photographed from paper, so they use the same in-app camera rule. Until F1.7 ships, the six documents in ADR-017 remain the gate.
+

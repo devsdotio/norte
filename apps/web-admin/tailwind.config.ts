@@ -5,21 +5,25 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Brand palette — blueprint §8.3; source of truth: packages/shared/src/brand/tokens.ts
         brand: {
-          cobalt: "#1D4ED8",
-          teal: "#14B8A6",
-          mint: "#5EEAD4",
-          navy: "#0F172A",
-          charcoal: "#18181B",
+          blue: "#3760F8", // Electric Blue
+          lime: "#D2FC5A", // Volt Lime — always with text-brand-ink
+          ink: "#17161C", // Midnight Ink
+          lavender: "#DAD9FB", // Lavender Mist
         },
         service: {
-          pabili: "#EF4444",
-          padeliver: "#F59E0B",
+          pabili: "#D2FC5A",
+          padeliver: "#3760F8",
+          sakay: "#DAD9FB",
+          barkada: "#17161C",
         },
+        // Functional (not brand): errors, destructive actions, alert badges
+        danger: "#DC2626",
         surface: {
-          DEFAULT: "#F4F6FA",
+          DEFAULT: "#F5F5FD", // light tint of Lavender Mist
           card: "#FFFFFF",
-          muted: "#E8ECF4",
+          muted: "#DAD9FB", // Lavender Mist — dividers, borders
         },
       },
       borderRadius: {
@@ -27,12 +31,12 @@ const config: Config = {
         "3xl": "1.25rem",
       },
       boxShadow: {
-        card: "0 4px 24px -4px rgba(15, 23, 42, 0.08)",
-        soft: "0 2px 12px -2px rgba(15, 23, 42, 0.06)",
+        card: "0 4px 24px -4px rgba(23, 22, 28, 0.08)",
+        soft: "0 2px 12px -2px rgba(23, 22, 28, 0.06)",
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "var(--font-sans)", "sans-serif"],
+        display: ["var(--font-sans)", "system-ui", "sans-serif"], // Figtree; use font-extrabold tracking-[-0.03em] for headings
       },
     },
   },

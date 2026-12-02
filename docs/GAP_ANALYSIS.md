@@ -1,5 +1,8 @@
 # Initial project layout — gap analysis
 
+> **Archived snapshot** from project setup (before any code existed). Most rows are resolved.
+> Current gaps live in `docs/PHASE1_STATUS.md` → "Known lapses"; concept-PDF gaps in `docs/BLUEPRINT_ALIGNMENT.md`.
+
 Snapshot after consolidating `details.md` / `features.md` / `suggestions.md`.
 
 ## Documentation

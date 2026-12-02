@@ -7,5 +7,5 @@
 }
 
 body {
-  @apply bg-surface text-brand-charcoal antialiased;
+  @apply bg-surface text-brand-ink antialiased;
 }

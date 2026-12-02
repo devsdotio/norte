@@ -11,6 +11,10 @@
 
 Follow **`AGENTS.md`**. Locked product numbers live in **`docs/PHASE1_LOCKED.md`**.
 
+Two-developer coordination (claim on `docs/team/WORKBOARD.md`, one session log per session,
+`/handoff` before stopping): **`docs/team/README.md`**. Claude Code skills, subagents, MCP and
+Obsidian setup: **`docs/AI_WORKFLOW.md`**.
+
 ## Definition of Done
 
 1. Feature ID in branch/PR (see `docs/FEATURES.md`).
@@ -24,7 +28,7 @@ See **`docs/TESTING.md`** for the full testing policy.
 ## Git workflow
 
 1. Pull `main`.
-2. Branch: `feat/F2.3-rider-confirm`.
+2. Claim the feature ID on `docs/team/WORKBOARD.md`, then branch: `feat/F2.3-rider-confirm`.
 3. Keep PRs small and tied to one feature ID when possible.
 
 ## Code ownership (update with GitHub handles)

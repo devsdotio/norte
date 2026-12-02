@@ -10,10 +10,10 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: brandColors.deepMidnightNavy },
+          headerStyle: { backgroundColor: brandColors.midnightInk },
           headerTintColor: brandColors.white,
           headerShadowVisible: false,
-          contentStyle: { backgroundColor: brandColors.deepMidnightNavy },
+          contentStyle: { backgroundColor: brandColors.midnightInk },
         }}
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
