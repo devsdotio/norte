@@ -49,6 +49,8 @@ export type RiderHomeViewProps = {
   onCashInput: (v: string) => void;
   lastLocationAt: string | null;
   locationNote: string | null;
+  /** Confirmation after cash on hand is saved. */
+  cashNote: string | null;
   error: string | null;
   refreshing: boolean;
   onRefresh: () => void;
@@ -64,6 +66,16 @@ export type RiderHomeViewProps = {
 /** Rider home, layout only. The screen in app/(rider)/home owns the data. */
 export function RiderHomeView(p: RiderHomeViewProps) {
   const r = p.rider;
+  // Check the amount as it's typed, not after saving (error prevention).
+  const cashText = p.cashInput.replace(/,/g, "").trim();
+  const cashAmount = Number.parseFloat(cashText);
+  const cashInvalid = cashText !== "" && (!Number.isFinite(cashAmount) || cashAmount < 0);
+  const overCap = p.capPhp != null && Number.isFinite(cashAmount) && cashAmount > p.capPhp;
+  const cashError = cashInvalid
+    ? "Enter an amount in pesos."
+    : overCap && p.capPhp != null
+      ? `Your tier caps cash on hand at ${peso(p.capPhp)}.`
+      : undefined;
 
   return (
     <AppScreen
@@ -71,8 +83,10 @@ export function RiderHomeView(p: RiderHomeViewProps) {
       onRefresh={p.onRefresh}
       header={
         <AppHeader
-          eyebrow={r ? `Norte Rider · Tier ${r.tier}` : "Norte Rider"}
-          title={p.online ? "You're online" : "You're offline"}
+          eyebrow={r ? `Tier ${r.tier} rider` : "Rider"}
+          title={
+            p.online ? "You're online" : r && !r.kycApproved ? "Not verified yet" : "You're offline"
+          }
           right={
             r ? (
               <OnlineToggle
@@ -125,15 +139,24 @@ export function RiderHomeView(p: RiderHomeViewProps) {
               onChangeText={p.onCashInput}
               placeholder={`Up to ${p.capPhp?.toLocaleString("en-PH") ?? ""}`}
               accessibilityLabel="Cash on hand in pesos"
-              hint={p.capPhp != null ? `Your tier caps this at ${peso(p.capPhp)}.` : undefined}
+              editable={r.kycApproved}
+              error={cashError}
+              hint={
+                !r.kycApproved
+                  ? "You can set this once you're verified."
+                  : p.capPhp != null
+                    ? `Your tier caps this at ${peso(p.capPhp)}.`
+                    : undefined
+              }
             />
             <KitButton
               variant="outline"
               label="Save cash on hand"
               onPress={p.onSaveCash}
               loading={p.busy === "cash"}
-              disabled={!r.kycApproved}
+              disabled={!r.kycApproved || cashText === "" || !!cashError}
             />
+            {p.cashNote ? <Notice tone="info">{p.cashNote}</Notice> : null}
           </Card>
         </Section>
       ) : null}

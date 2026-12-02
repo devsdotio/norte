@@ -1,18 +1,35 @@
 import { brandColors, graphiteColors } from "@norte/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { AuthShell, authStepsFor } from "@/components/auth-shell";
+import { AuthShell, STEP_COMPLETE_MS, authStepsFor } from "@/components/auth-shell";
 import { OtpField } from "@/components/otp-field";
 import { Button, ErrorText } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { maskPhoneE164 } from "@/lib/phone";
 import { getAppFlavor } from "@/lib/flavor";
+import { fetchDefaultCustomerAddress, hasSkippedPlace } from "@/lib/customer-address";
 import { haptics } from "@/lib/haptics";
 import { font, Icon } from "@/components/kit";
 
 const CODE_LENGTH = 6;
+
+/** New customers (no saved place, not skipped) go to Location; others go Home. */
+async function nextCustomerStep(
+  userId: string | undefined,
+): Promise<"/(auth)/location" | "/(customer)/(tabs)"> {
+  try {
+    const [{ address }, skipped] = await Promise.all([
+      fetchDefaultCustomerAddress(),
+      userId ? hasSkippedPlace(userId) : Promise.resolve(false),
+    ]);
+    return address || skipped ? "/(customer)/(tabs)" : "/(auth)/location";
+  } catch {
+    // If the check fails, offer the step; it can still be skipped.
+    return "/(auth)/location";
+  }
+}
 const RESEND_SECONDS = 30;
 
 export default function VerifyScreen() {
@@ -25,6 +42,7 @@ export default function VerifyScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [completing, setCompleting] = useState(false);
   const [resending, setResending] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
 
@@ -35,6 +53,9 @@ export default function VerifyScreen() {
   }, [secondsLeft]);
 
   async function verify(value: string) {
+    // One verification at a time: the 6th digit auto-verifies, and a tap on
+    // "Verify code" meanwhile used to start a second one (and a second finish).
+    if (completing || loading) return;
     if (!phone) {
       setError("Missing phone — go back and request a new code.");
       return;
@@ -51,8 +72,17 @@ export default function VerifyScreen() {
       return;
     }
     haptics.success();
-    // Customers go through the entry gate, which sends new ones to the location step.
-    router.replace(isRider ? "/(rider)/gate" : "/");
+    // Location starts without a keyboard; close it while the step completes.
+    Keyboard.dismiss();
+    setCompleting(true);
+    // Work out the next step during the completion animation, then go there
+    // directly. (Going via "/" left the sign-in screens and flashed the
+    // entry spinner before redirecting: the "page refresh" between steps.)
+    const [next] = await Promise.all([
+      isRider ? Promise.resolve("/(rider)/gate" as const) : nextCustomerStep(result.userId),
+      new Promise((resolve) => setTimeout(resolve, STEP_COMPLETE_MS)),
+    ]);
+    router.replace(next);
   }
 
   function onChangeCode(value: string) {
@@ -81,19 +111,20 @@ export default function VerifyScreen() {
 
   return (
     <AuthShell
+      completing={completing}
+      progress={code.length / CODE_LENGTH}
       tag={isRider ? "Take Pabili and Padeliver jobs in Bogo City." : "Pabili and Padeliver in Bogo City."}
       headline={"Check your\nmessages."}
-      heroIcon="chatbubble-ellipses"
+      heroArt="sms"
       steps={authStepsFor(getAppFlavor())}
       step={1}
       title="Enter the code"
-      subtitle={`We sent a ${CODE_LENGTH}-digit code to ${phone ? maskPhoneE164(phone) : "your phone"}.`}
+      subtitle={`We sent a ${CODE_LENGTH}-digit code to ${phone ? maskPhoneE164(phone) : "your phone"}. Tap the boxes to enter it.`}
     >
       <OtpField
         value={code}
         onChangeText={onChangeCode}
         length={CODE_LENGTH}
-        autoFocus
         error={!!error}
       />
       {error ? <ErrorText>{error}</ErrorText> : null}

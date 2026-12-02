@@ -1,6 +1,6 @@
 import { Animated, Pressable, ScrollView, StyleSheet, Text } from "react-native";
 
-import { Icon, color, depth, font, space, type, usePressDepth, type IconName } from "@/components/kit";
+import { Icon, color, depth, sheen, font, space, type, usePressDepth, type IconName } from "@/components/kit";
 
 type Category = { value: string; label: string; icon: IconName };
 
@@ -47,7 +47,7 @@ function Circle({ category, selected, onPress }: { category: Category; selected:
       style={styles.item}
     >
       <Animated.View style={[styles.circle, selected && styles.circleOn, press.style]}>
-        <Icon name={category.icon} size={26} color={selected ? color.coral : color.text} />
+        <Icon name={category.icon} size={26} color={selected ? color.white : color.text} />
       </Animated.View>
       <Text style={[styles.label, selected && styles.labelOn]}>{category.label}</Text>
     </Pressable>
@@ -75,11 +75,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.border,
     boxShadow: depth.card,
+    backgroundImage: sheen.light,
   },
   circleOn: {
-    backgroundColor: color.graphite,
-    borderColor: color.graphite,
-    boxShadow: depth.buttonPrimary,
+    backgroundColor: color.blue,
+    borderColor: color.blue,
+    boxShadow: depth.buttonBlue,
+    backgroundImage: sheen.blue,
   },
   label: {
     ...type.caption,

@@ -1,25 +1,28 @@
 import { brandColors, graphiteColors } from "@norte/shared";
 import type React from "react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Animated,
-  Easing,
+  Keyboard,
   KeyboardAvoidingView,
+  LayoutAnimation,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { AppFlavor } from "@/lib/flavor";
 
+import { HeroArtifact, type HeroArtifactKind } from "./hero-artifacts";
 import { Icon, type IconName } from "./kit/Icon";
-import { EASE_OUT, useReducedMotion } from "./kit/motion";
-import { font } from "./kit/theme";
+import { useReducedMotion } from "./kit/motion";
+import { depth, font, sheen } from "./kit/theme";
 
 /** Sign-up steps: customers finish by saving a place (ADR-023); riders go on to registration. */
 export function authStepsFor(flavor: AppFlavor): readonly string[] {
@@ -37,8 +40,8 @@ type AuthShellProps = {
   step?: number;
   /** Shorter hero, for long forms. */
   compact?: boolean;
-  /** Illustration on the right of the headline (decorative). */
-  heroIcon?: IconName;
+  /** The step's real object (Pabili list, SMS, landmark note), drawn in the hero. */
+  heroArt?: HeroArtifactKind;
   /**
    * Back button at the top left (iOS: pushed screens go back from the top
    * left), labelled with where it goes, e.g. "Home". Replaces the wordmark.
@@ -51,7 +54,36 @@ type AuthShellProps = {
   footnote?: string;
   /** Icon before the small print. */
   footnoteIcon?: IconName;
+  /**
+   * The screen's main action, pinned to the bottom (thumb reach) while the
+   * form scrolls above it. Sits above the home indicator and the keyboard.
+   */
+  footer?: React.ReactNode;
+  /**
+   * Set just before leaving a step after it succeeded: the tracker plays the
+   * current step's completion. Never set it on skip.
+   */
+  completing?: boolean;
+  /**
+   * How far the person is through the current step's form (0..1), e.g. digits
+   * typed / digits needed. Fills the current step's line as they type.
+   */
+  progress?: number;
 };
+
+/** Pause long enough for the completion animation before navigating. */
+export const STEP_COMPLETE_MS = 600;
+
+/*
+ * Steps are separate routes, so each one mounts its own shell. When a shell
+ * mounts while another is still mounted (push) or right after one unmounted
+ * (replace), the person is moving between steps: the hero and sheet must stay
+ * put and only the step's content changes, instead of the whole page
+ * re-entering like a refresh.
+ */
+let mountedShells = 0;
+let lastShellUnmount = 0;
+const CONTINUE_WINDOW_MS = 2500;
 
 /**
  * Auth layout: a clean Electric Blue hero (wordmark, headline, tag) over a
@@ -64,19 +96,55 @@ export function AuthShell({
   steps,
   step = 0,
   compact,
-  heroIcon,
+  heroArt,
   heroBack,
   title,
   subtitle,
   children,
   footnote,
   footnoteIcon,
+  footer,
+  completing,
+  progress = 0,
 }: AuthShellProps) {
   const insets = useSafeAreaInsets();
-  const heroIn = useRef(new Animated.Value(0)).current;
-  const sheetIn = useRef(new Animated.Value(0)).current;
+  const reduce = useReducedMotion();
+  const keyboardOpen = useKeyboardOpen(reduce);
+  const { height: windowHeight } = useWindowDimensions();
+  // Decided once, at mount: arriving from another sign-in step?
+  const continuing = useRef(
+    mountedShells > 0 || Date.now() - lastShellUnmount < CONTINUE_WINDOW_MS,
+  ).current;
+  const heroIn = useRef(new Animated.Value(continuing ? 1 : 0)).current;
+  const sheetIn = useRef(new Animated.Value(continuing ? 1 : 0)).current;
+  // Only the step's own content (hero text, sheet body) moves between steps.
+  const contentIn = useRef(new Animated.Value(continuing && !reduce ? 0 : 1)).current;
 
   useEffect(() => {
+    mountedShells += 1;
+    return () => {
+      mountedShells -= 1;
+      lastShellUnmount = Date.now();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!continuing) return;
+    if (reduce) {
+      contentIn.setValue(1);
+      return;
+    }
+    Animated.spring(contentIn, {
+      toValue: 1,
+      useNativeDriver: true,
+      stiffness: 260,
+      damping: 24,
+      mass: 1,
+    }).start();
+  }, [continuing, reduce, contentIn]);
+
+  useEffect(() => {
+    if (continuing) return;
     let cancelled = false;
 
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
@@ -86,27 +154,43 @@ export function AuthShell({
         sheetIn.setValue(1);
         return;
       }
-      const ease = Easing.out(Easing.cubic);
-      Animated.stagger(120, [
-        Animated.timing(heroIn, { toValue: 1, duration: 520, easing: ease, useNativeDriver: true }),
-        Animated.timing(sheetIn, { toValue: 1, duration: 560, easing: ease, useNativeDriver: true }),
+      // Springs: the hero settles, then the sheet rises with a soft overshoot.
+      Animated.stagger(110, [
+        Animated.spring(heroIn, {
+          toValue: 1,
+          useNativeDriver: true,
+          stiffness: 170,
+          damping: 22,
+          mass: 1,
+        }),
+        Animated.spring(sheetIn, {
+          toValue: 1,
+          useNativeDriver: true,
+          stiffness: 150,
+          damping: 17,
+          mass: 1,
+        }),
       ]).start();
     });
 
     return () => {
       cancelled = true;
     };
-  }, [heroIn, sheetIn]);
+  }, [continuing, heroIn, sheetIn]);
+
+  // Hero content shows when both the first-visit entrance and the step-change
+  // fade are done; multiplying keeps either animation from overriding the other.
+  const heroContentIn = useRef(Animated.multiply(heroIn, contentIn) as unknown as Animated.Value).current;
 
   const rise = (v: Animated.Value, distance: number) => ({
-    opacity: v,
+    opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: "clamp" }),
     transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] }) }],
   });
 
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
         contentContainerStyle={styles.scroll}
@@ -117,7 +201,11 @@ export function AuthShell({
           style={[
             styles.hero,
             compact && styles.heroCompact,
-            { paddingTop: insets.top + 20, minHeight: insets.top + (compact ? 236 : 300) },
+            keyboardOpen && styles.heroKeyboard,
+            {
+              paddingTop: insets.top + (keyboardOpen ? 12 : 20),
+              minHeight: insets.top + (keyboardOpen ? 72 : compact ? 236 : 300),
+            },
           ]}
         >
           <Animated.View style={[styles.topRow, rise(heroIn, 8)]}>
@@ -136,36 +224,59 @@ export function AuthShell({
               </Pressable>
             ) : (
               <View style={styles.wordmarkRow}>
-                <Text style={styles.wordmark} accessibilityRole="header" maxFontSizeMultiplier={1.2}>
+                <Text
+                  style={styles.wordmark}
+                  accessibilityRole="header"
+                  maxFontSizeMultiplier={1.2}
+                >
                   norte
                 </Text>
                 <View style={styles.wordmarkDot} />
               </View>
             )}
           </Animated.View>
-          <Animated.View style={[styles.heroBody, rise(heroIn, 16)]}>
-            <View style={styles.heroText}>
-              <Text style={styles.headline} maxFontSizeMultiplier={1.3} accessibilityRole="header">
-                {headline}
-              </Text>
-              <Text style={styles.tag} maxFontSizeMultiplier={1.6}>
-                {tag}
-              </Text>
-            </View>
-            {heroIcon ? (
-              <View style={styles.heroArt} importantForAccessibility="no-hide-descendants">
-                <View style={styles.heroDisc}>
-                  <Icon name={heroIcon} size={40} color={brandColors.graphiteNavy} />
-                </View>
+          {/* The step's object sits in the hero's free space; dropped on short screens. */}
+          {heroArt && !keyboardOpen && windowHeight >= 720 ? (
+            <Animated.View style={[styles.heroArtifact, rise(heroContentIn, 12)]}>
+              <HeroArtifact kind={heroArt} />
+            </Animated.View>
+          ) : null}
+          {/* With the keyboard up, the hero keeps only its top row so the form stays in view. */}
+          {keyboardOpen ? null : (
+            <Animated.View style={[styles.heroBody, rise(heroContentIn, 14)]}>
+              <View style={styles.heroText}>
+                <Text
+                  style={styles.headline}
+                  maxFontSizeMultiplier={1.3}
+                  accessibilityRole="header"
+                >
+                  {headline}
+                </Text>
+                <Text style={styles.tag} maxFontSizeMultiplier={1.6}>
+                  {tag}
+                </Text>
               </View>
-            ) : null}
-          </Animated.View>
+            </Animated.View>
+          )}
         </View>
 
         <Animated.View
-          style={[styles.sheet, { paddingBottom: insets.bottom + 28 }, rise(sheetIn, 40)]}
+          style={[
+            styles.sheet,
+            { paddingBottom: footer ? 20 : insets.bottom + 28 },
+            rise(sheetIn, 40),
+          ]}
         >
-          {steps ? <StepTracker steps={steps} step={step} /> : null}
+          {steps ? (
+            <StepTracker
+              steps={steps}
+              step={step}
+              completing={!!completing}
+              progress={progress}
+              reduce={reduce}
+            />
+          ) : null}
+          <Animated.View style={rise(contentIn, 10)}>
           <Text accessibilityRole="header" style={styles.title} maxFontSizeMultiplier={1.6}>
             {title}
           </Text>
@@ -179,65 +290,238 @@ export function AuthShell({
               <Text style={styles.footnote}>{footnote}</Text>
             </View>
           ) : null}
+          </Animated.View>
         </Animated.View>
       </ScrollView>
+      {footer ? (
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
+          {footer}
+        </View>
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
 
-function StepTracker({ steps, step }: { steps: readonly string[]; step: number }) {
-  const reduce = useReducedMotion();
-  // The current step's bar fills from the left as the screen arrives.
-  const fill = useRef(new Animated.Value(0)).current;
+/**
+ * True while the software keyboard is up. On a change the layout eases to its
+ * new shape over the keyboard's own duration (instant with Reduce Motion).
+ */
+function useKeyboardOpen(reduce: boolean): boolean {
+  const [open, setOpen] = useState(() => Keyboard.isVisible());
   useEffect(() => {
+    const ios = Platform.OS === "ios";
+    const ease = (duration?: number) => {
+      // iOS only: Android reports the keyboard after it is already up, so a
+      // layout animation there runs late and re-lays the whole screen per frame.
+      if (reduce || !ios) return;
+      // Spring the hero's collapse/expand alongside the keyboard.
+      LayoutAnimation.configureNext({
+        duration: duration && duration > 0 ? duration + 120 : 380,
+        update: { type: LayoutAnimation.Types.spring, springDamping: 0.82 },
+        create: {
+          type: LayoutAnimation.Types.easeInEaseOut,
+          property: LayoutAnimation.Properties.opacity,
+        },
+        delete: {
+          type: LayoutAnimation.Types.easeInEaseOut,
+          property: LayoutAnimation.Properties.opacity,
+        },
+      });
+    };
+    const show = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", (e) => {
+      ease(e.duration);
+      setOpen(true);
+    });
+    const hide = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", (e) => {
+      ease(e.duration);
+      setOpen(false);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [reduce]);
+  return open;
+}
+
+/**
+ * Typing can fill the current step's line most of the way, never all of it:
+ * only a real success (`completing`) fills it to the end and checks the node.
+ */
+const TYPING_MAX = 0.92;
+
+type SegmentState = "done" | "current" | "completing" | "upcoming";
+
+/**
+ * Stepper: each step is a numbered node sitting on the line, followed by the
+ * line to the next step. The current step's line fills orange as the person
+ * fills in the form; finishing a step springs its line full and turns its
+ * node into a check. A step is never shown complete before it really is.
+ */
+function StepTracker({
+  steps,
+  step,
+  completing,
+  progress,
+  reduce,
+}: {
+  steps: readonly string[];
+  step: number;
+  completing: boolean;
+  progress: number;
+  reduce: boolean;
+}) {
+  const pct = Math.round(Math.min(Math.max(progress, 0), 1) * 100);
+  const label = `Step ${step + 1} of ${steps.length}: ${steps[step]}${
+    completing ? ", done" : pct > 0 ? `, ${pct}% filled in` : ""
+  }`;
+  return (
+    <View style={styles.tracker} accessible accessibilityLabel={label}>
+      {steps.map((name, i) => {
+        // Finished steps arrive already complete: their completion played on the
+        // screen being left, and replaying it here made the bar flicker.
+        const state: SegmentState =
+          i < step
+            ? "done"
+            : i === step
+                ? completing
+                  ? "completing"
+                  : "current"
+                : "upcoming";
+        return (
+          <Segment
+            key={name}
+            index={i}
+            name={name}
+            state={state}
+            progress={i === step ? progress : 0}
+            reduce={reduce}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+function Segment({
+  index,
+  name,
+  state,
+  progress,
+  reduce,
+}: {
+  index: number;
+  name: string;
+  state: SegmentState;
+  progress: number;
+  reduce: boolean;
+}) {
+  const complete = state === "done" || state === "completing";
+  const typed = Math.min(Math.max(progress, 0), 1) * TYPING_MAX;
+  // fill: 0..1 width of the line; check: 0..1 pop of the node's check; ring: current node pulse.
+  const fill = useRef(
+    new Animated.Value(state === "done" ? 1 : 0),
+  ).current;
+  const check = useRef(new Animated.Value(state === "done" ? 1 : 0)).current;
+
+  // Completion: the line springs to the end and the node pops into a check.
+  useEffect(() => {
+    if (state !== "completing") return undefined;
     if (reduce) {
       fill.setValue(1);
-      return;
+      check.setValue(1);
+      return undefined;
     }
-    fill.setValue(0);
-    const anim = Animated.timing(fill, {
-      toValue: 1,
-      duration: 700,
-      delay: 280,
-      easing: EASE_OUT,
+    const anim = Animated.sequence([
+      Animated.stagger(140, [
+        Animated.spring(fill, {
+          toValue: 1,
+          useNativeDriver: true,
+          stiffness: 240,
+          damping: 20,
+          mass: 1,
+        }),
+        Animated.spring(check, {
+          toValue: 1,
+          useNativeDriver: true,
+          stiffness: 340,
+          damping: 13,
+          mass: 0.8,
+        }),
+      ]),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [state, reduce, fill, check]);
+
+  // Current step: the line follows what has been typed, with a spring.
+  useEffect(() => {
+    if (state !== "current") return undefined;
+    if (reduce) {
+      fill.setValue(typed);
+      return undefined;
+    }
+    const anim = Animated.spring(fill, {
+      toValue: typed,
       useNativeDriver: true,
+      stiffness: 200,
+      damping: 18,
+      mass: 1,
     });
     anim.start();
     return () => anim.stop();
-  }, [fill, reduce, step]);
+  }, [state, typed, reduce, fill]);
 
+
+  const current = state === "current";
+  const active = current || state === "completing";
   return (
-    <View
-      style={styles.tracker}
-      accessible
-      accessibilityLabel={`Step ${step + 1} of ${steps.length}: ${steps[step]}`}
-    >
-      {steps.map((label, i) => {
-        const done = i < step;
-        const current = i === step;
-        return (
-          <View key={label} style={styles.trackerItem}>
-            <View style={styles.trackerBar}>
-              {done ? <View style={[StyleSheet.absoluteFill, styles.trackerBarOn]} /> : null}
-              {current ? (
-                <Animated.View
-                  style={[
-                    StyleSheet.absoluteFill,
-                    styles.trackerBarOn,
-                    { transformOrigin: "left", transform: [{ scaleX: fill }] },
-                  ]}
-                />
-              ) : null}
-            </View>
-            <View style={styles.trackerLabelRow}>
-              {done ? <Icon name="checkmark" size={14} color={brandColors.sunsetCoral} /> : null}
-              <Text style={[styles.trackerLabel, current && styles.trackerLabelOn]} maxFontSizeMultiplier={1.4}>
-                {label}
-              </Text>
-            </View>
-          </View>
-        );
-      })}
+    <View style={styles.segment}>
+      <View style={styles.segmentRow}>
+        <View style={[styles.node, active && styles.nodeCurrent, complete && styles.nodeDoneBase]}>
+          {complete ? (
+            <Animated.View
+              style={[
+                styles.nodeCheck,
+                {
+                  opacity: check,
+                  transform: [
+                    { scale: check.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) },
+                  ],
+                },
+              ]}
+            >
+              <Icon name="checkmark" size={14} color={brandColors.graphiteNavy} />
+            </Animated.View>
+          ) : null}
+          <Text
+            style={[
+              styles.nodeNumber,
+              active && styles.nodeNumberCurrent,
+              complete && styles.nodeNumberHidden,
+            ]}
+            maxFontSizeMultiplier={1.2}
+          >
+            {index + 1}
+          </Text>
+        </View>
+        <View style={styles.line}>
+          <Animated.View
+            style={[
+              StyleSheet.absoluteFill,
+              styles.lineFill,
+              { transformOrigin: "left", transform: [{ scaleX: fill }] },
+            ]}
+          />
+        </View>
+      </View>
+      <Text
+        style={[styles.trackerLabel, active && styles.trackerLabelOn]}
+        maxFontSizeMultiplier={1.4}
+        numberOfLines={1}
+      >
+        {name}
+      </Text>
     </View>
   );
 }
@@ -251,7 +535,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     backgroundColor: brandColors.electricBlue,
   },
+  // The hero takes whatever height the sheet doesn't need, so the sheet hugs
+  // its content at the bottom instead of leaving an empty band below it.
   hero: {
+    flexGrow: 1,
     justifyContent: "space-between",
     backgroundColor: brandColors.electricBlue,
     paddingHorizontal: 24,
@@ -260,6 +547,9 @@ const styles = StyleSheet.create({
   },
   heroCompact: {
     paddingBottom: 52,
+  },
+  heroKeyboard: {
+    paddingBottom: 44,
   },
   // In flow (not absolute) so a long headline grows the hero instead of covering the wordmark.
   topRow: {
@@ -295,21 +585,10 @@ const styles = StyleSheet.create({
   heroText: {
     flex: 1,
   },
-  heroArt: {
-    paddingBottom: 4,
-  },
-  // Same coral disc as the Home promo art, so the mark reads as Norte's.
-  heroDisc: {
-    width: 84,
-    height: 84,
-    borderRadius: 26,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: brandColors.sunsetCoral,
-    transform: [{ rotate: "-6deg" }],
-    // Soft 3D: lit top rim, warm shade on the lower curve, wide faint drop.
-    boxShadow:
-      "inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -5px 12px rgba(150, 45, 18, 0.18), 0 18px 34px -18px rgba(18, 20, 31, 0.45)",
+  heroArtifact: {
+    alignSelf: "flex-end",
+    marginTop: 20,
+    marginRight: 4,
   },
   wordmark: {
     fontSize: 26,
@@ -330,7 +609,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
     fontFamily: font.medium,
-    color: brandColors.lavenderMist,
+    // White, not Lavender Mist: lavender on Electric Blue is ~3.6:1, under AA.
+    color: brandColors.white,
   },
   headline: {
     fontSize: 38,
@@ -339,43 +619,96 @@ const styles = StyleSheet.create({
     letterSpacing: -1.2,
     color: brandColors.white,
   },
+  footer: {
+    paddingHorizontal: 24,
+    paddingTop: 4,
+    backgroundColor: brandColors.graphiteNavy,
+    // Lit top lip so the form reads as scrolling underneath the bar.
+    boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 -14px 20px -14px rgba(0, 0, 0, 0.55)",
+  },
   sheet: {
-    flexGrow: 1,
     marginTop: -32,
     paddingHorizontal: 24,
     paddingTop: 28,
     backgroundColor: brandColors.graphiteNavy,
     borderTopLeftRadius: 36,
     borderTopRightRadius: 36,
-    // Rounded lip: a faint highlight along the top edge and a soft upward shade.
+    // Lit rounded lip along the top edge; almost no shadow.
     boxShadow:
-      "inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 14px 24px -18px rgba(255, 255, 255, 0.08), 0 -12px 30px -18px rgba(18, 20, 31, 0.35)",
+      "inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 18px 26px -20px rgba(255, 255, 255, 0.1), 0 -4px 12px -10px rgba(18, 20, 31, 0.2)",
+    backgroundImage: sheen.dark,
   },
   tracker: {
     flexDirection: "row",
-    gap: 8,
     marginBottom: 24,
   },
-  trackerItem: {
+  segment: {
     flex: 1,
+    minWidth: 0,
   },
-  trackerBar: {
-    height: 4,
-    borderRadius: 2,
-    overflow: "hidden",
-    backgroundColor: graphiteColors.raised,
-  },
-  trackerBarOn: {
-    borderRadius: 2,
-    backgroundColor: brandColors.sunsetCoral,
-  },
-  trackerLabelRow: {
-    marginTop: 8,
+  segmentRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+  },
+  // The numbered node sits on the line.
+  node: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: graphiteColors.raised,
+    borderWidth: 1.5,
+    borderColor: graphiteColors.border,
+    boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.45)",
+  },
+  nodeCurrent: {
+    borderColor: brandColors.sunsetCoral,
+  },
+  nodeDoneBase: {
+    borderColor: brandColors.sunsetCoral,
+  },
+  nodeCheck: {
+    position: "absolute",
+    top: -1.5,
+    left: -1.5,
+    right: -1.5,
+    bottom: -1.5,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: brandColors.sunsetCoral,
+    backgroundImage: sheen.coral,
+    boxShadow: depth.coralGlow,
+  },
+  nodeNumber: {
+    fontSize: 12,
+    fontFamily: font.bold,
+    color: graphiteColors.textMuted,
+  },
+  nodeNumberCurrent: {
+    color: brandColors.white,
+  },
+  nodeNumberHidden: {
+    opacity: 0,
+  },
+  // The line from this node to the next; recessed like the fields.
+  line: {
+    flex: 1,
+    height: 5,
+    marginHorizontal: 6,
+    borderRadius: 3,
+    overflow: "hidden",
+    backgroundColor: graphiteColors.raised,
+    boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.45)",
+  },
+  lineFill: {
+    borderRadius: 3,
+    backgroundColor: brandColors.sunsetCoral,
+    backgroundImage: sheen.coral,
   },
   trackerLabel: {
+    marginTop: 8,
     fontSize: 13,
     fontFamily: font.semibold,
     color: graphiteColors.textMuted,

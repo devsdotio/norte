@@ -4,7 +4,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
 import { useReducedMotion, usePressDepth } from "./motion";
-import { color, depth, radius, space, type } from "./theme";
+import { color, depth, sheen, radius, space, type } from "./theme";
 
 export type TabItem = {
   label: string;
@@ -28,7 +28,14 @@ const CENTER_SIZE = 60;
  * shows a filled icon and a darker label that springs up slightly.
  * Use as `<Tabs tabBar={(props) => <FloatingTabBar {...props} items={…} center="…" />}>`.
  */
-export function FloatingTabBar({ state, emitter, navigateToTab, insets, items, center }: FloatingTabBarProps) {
+export function FloatingTabBar({
+  state,
+  emitter,
+  navigateToTab,
+  insets,
+  items,
+  center,
+}: FloatingTabBarProps) {
   const routes = state.routes.filter((r) => items[r.name]);
 
   function press(routeKey: string, focused: boolean) {
@@ -37,7 +44,10 @@ export function FloatingTabBar({ state, emitter, navigateToTab, insets, items, c
   }
 
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.md) }]} accessibilityRole="tablist">
+    <View
+      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.md) }]}
+      accessibilityRole="tablist"
+    >
       {routes.map((route) => {
         const item = items[route.name];
         if (!item) return null;
@@ -61,7 +71,12 @@ function useFocusSpring(focused: boolean) {
       v.setValue(focused ? 1 : 0);
       return;
     }
-    Animated.spring(v, { toValue: focused ? 1 : 0, useNativeDriver: true, speed: 18, bounciness: 10 }).start();
+    Animated.spring(v, {
+      toValue: focused ? 1 : 0,
+      useNativeDriver: true,
+      speed: 18,
+      bounciness: 10,
+    }).start();
   }, [focused, reduce, v]);
   return v;
 }
@@ -86,9 +101,17 @@ function Tab({ item, focused, onPress }: TabProps) {
     >
       <Animated.View style={[styles.tabInner, press.style]}>
         <Animated.View
-          style={{ transform: [{ translateY: on.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) }] }}
+          style={{
+            transform: [
+              { translateY: on.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) },
+            ],
+          }}
         >
-          <Icon name={focused ? item.iconActive : item.icon} size={24} color={focused ? color.text : color.textSubtle} />
+          <Icon
+            name={focused ? item.iconActive : item.icon}
+            size={24}
+            color={focused ? color.text : color.textSubtle}
+          />
         </Animated.View>
         <Text
           style={[styles.tabLabel, focused && styles.tabLabelOn]}
@@ -133,18 +156,13 @@ function CenterTab({ item, focused, onPress }: TabProps) {
           <Icon name={focused ? item.iconActive : item.icon} size={26} color={color.graphite} />
         </View>
       </Animated.View>
-      <Text
-        style={[styles.centerLabel, focused && { color: color.text }]}
-        numberOfLines={1}
-        maxFontSizeMultiplier={1.3}
-      >
-        {item.label}
-      </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  // Docked to the bottom edge, top corners rounded; soft 3D from its edge
+  // (lit top lip, faint rim) and a top-lit sheen, with almost no shadow.
   bar: {
     flexDirection: "row",
     alignItems: "flex-end",
@@ -154,6 +172,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     boxShadow: depth.tabBar,
+    backgroundImage: sheen.light,
   },
   tab: {
     flex: 1,
@@ -167,7 +186,8 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     ...type.micro,
-    color: color.textSubtle,
+    // textMuted (~5.9:1 on white); textSubtle was ~3.4:1, too faint at 11pt.
+    color: color.textMuted,
   },
   tabLabelOn: {
     color: color.text,
@@ -190,10 +210,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: color.coral,
     boxShadow: depth.buttonAccent,
-  },
-  centerLabel: {
-    ...type.micro,
-    marginTop: 2,
-    color: color.textMuted,
+    backgroundImage: sheen.coral,
   },
 });

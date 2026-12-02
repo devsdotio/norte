@@ -42,6 +42,7 @@ export default function RiderPrototype() {
       onCashInput={setCashInput}
       lastLocationAt={lastLocationAt}
       locationNote={note}
+      cashNote={null}
       error={null}
       refreshing={refreshing}
       onRefresh={() => {

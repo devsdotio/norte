@@ -14,7 +14,16 @@ export default function CustomerLayout() {
 
   return (
     <PabiliListProvider>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.background } }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: color.background },
+          // One native iOS-style push on both platforms; swipe back from anywhere on iOS.
+          animation: "ios_from_right",
+          gestureEnabled: true,
+          fullScreenGestureEnabled: true,
+        }}
+      >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="request" />
         <Stack.Screen name="store/[id]" />

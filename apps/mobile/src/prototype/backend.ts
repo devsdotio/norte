@@ -11,6 +11,7 @@ import {
   ErrandStatus,
   KYC_CONSENT_VERSION,
   KycDocumentReviewStatus,
+  KycEventType,
   KycStatus,
   PHASE1_BOGO,
   RequestKind,
@@ -32,6 +33,7 @@ import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
 import type { RiderKycDocumentRow } from "@/lib/kyc-upload";
 import type { RiderPresenceRow } from "@/lib/rider-presence";
 import type { RiderProfileRow } from "@/lib/rider-profile";
+import type { RiderKycEvent } from "@/lib/rider-events";
 import type { RiderVehicleDetails } from "@/lib/rider-vehicle";
 
 import { protoDelay } from "./mode";
@@ -56,6 +58,8 @@ const CUSTOMER_TIMELINE: { at: number; status: ErrandStatus }[] = [
 type Store = {
   profile: RiderProfileRow | null;
   identity: RiderIdentityInput | null;
+  /** Remark history, newest last (mirrors rider_kyc_events). */
+  events: RiderKycEvent[];
   displayName: string | null;
   presence: RiderPresenceRow | null;
   docs: RiderKycDocumentRow[];
@@ -70,6 +74,7 @@ type Store = {
 const store: Store = {
   profile: null,
   identity: null,
+  events: [],
   displayName: null,
   presence: null,
   docs: [],
@@ -102,6 +107,24 @@ function runOpsReview() {
   if (Date.now() - new Date(p.kycSubmittedAt).getTime() < OPS_REVIEW_MS) return;
   store.profile = { ...p, kycStatus: KycStatus.Approved };
   store.docs = store.docs.map((d) => ({ ...d, reviewStatus: KycDocumentReviewStatus.Approved }));
+  for (const doc of store.docs) logEvent(KycEventType.DocumentApproved, { documentKind: doc.kind });
+  logEvent(KycEventType.Approved);
+}
+
+function logEvent(event: KycEventType, extra: { documentKind?: string; note?: string } = {}) {
+  store.events.push({
+    id: nextId("event"),
+    event,
+    documentKind: extra.documentKind ?? null,
+    note: extra.note ?? null,
+    createdAt: nowIso(),
+  });
+}
+
+export async function fetchRiderKycEvents(): Promise<RiderKycEvent[]> {
+  await protoDelay(200);
+  runOpsReview();
+  return [...store.events].reverse();
 }
 
 export async function fetchOwnRiderProfile(): Promise<RiderProfileRow | null> {
@@ -221,6 +244,7 @@ export async function submitRiderKyc(): Promise<{ error?: string }> {
   if (missingKycKinds(p.vehicleTier, usable).length > 0) return { error: "Some documents are still missing." };
   if (missingVehicleFields(p.vehicleTier, store.vehicle).length > 0) return { error: "Some unit details are still missing." };
   store.profile = { ...p, kycStatus: KycStatus.Pending, kycSubmittedAt: nowIso() };
+  logEvent(KycEventType.Submitted);
   return {};
 }
 

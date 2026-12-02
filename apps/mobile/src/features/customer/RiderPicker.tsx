@@ -10,6 +10,8 @@ import {
   radius,
   space,
   type,
+  depth,
+  sheen,
 } from "@/components/kit";
 import type { NearbyRider } from "@/lib/errands";
 
@@ -106,6 +108,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.coralSoft,
+    boxShadow: depth.chip,
+    backgroundImage: sheen.light,
   },
   info: {
     flex: 1,

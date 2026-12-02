@@ -48,11 +48,13 @@ type FadeInProps = {
   delay?: number;
   /** px the item rises from. */
   distance?: number;
+  /** ms the entrance takes. */
+  duration?: number;
   style?: StyleProp<ViewStyle>;
 };
 
 /** Fades and rises its children in once, on mount. */
-export function FadeIn({ children, delay = 0, distance = 14, style }: FadeInProps) {
+export function FadeIn({ children, delay = 0, distance = 14, duration = 560, style }: FadeInProps) {
   const reduce = useReducedMotion();
   const progress = useRef(new Animated.Value(reduceMotionCache ? 1 : 0)).current;
 
@@ -63,14 +65,14 @@ export function FadeIn({ children, delay = 0, distance = 14, style }: FadeInProp
     }
     const anim = Animated.timing(progress, {
       toValue: 1,
-      duration: 560,
+      duration,
       delay,
       easing: EASE_OUT,
       useNativeDriver: true,
     });
     anim.start();
     return () => anim.stop();
-  }, [reduce, delay, progress]);
+  }, [reduce, delay, duration, progress]);
 
   return (
     <Animated.View

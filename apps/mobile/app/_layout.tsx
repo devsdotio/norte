@@ -38,6 +38,8 @@ export default function RootLayout() {
             headerTintColor: brandColors.white,
             headerShadowVisible: false,
             contentStyle: { backgroundColor: brandColors.graphiteNavy },
+            // Between whole areas (sign-in → Home) a short fade, not a slide.
+            animation: "fade",
           }}
         >
           <Stack.Screen name="index" options={{ headerShown: false }} />

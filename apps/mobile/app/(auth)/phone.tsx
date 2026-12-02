@@ -1,7 +1,8 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { Keyboard } from "react-native";
 
-import { AuthShell, authStepsFor } from "@/components/auth-shell";
+import { AuthShell, STEP_COMPLETE_MS, authStepsFor } from "@/components/auth-shell";
 import { Button, ErrorText, Field } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { getAppFlavor } from "@/lib/flavor";
@@ -16,8 +17,18 @@ export default function PhoneScreen() {
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  // Stay completed until this screen is left (resetting first made the node
+  // pop, revert, then complete again on the next screen). Reset only when the
+  // person comes back here, e.g. via "Change number".
+  useFocusEffect(
+    useCallback(() => {
+      setCompleting(false);
+    }, []),
+  );
 
   async function onSend() {
+    if (completing || loading) return;
     setError(null);
     setLoading(true);
     const result = await sendPhoneOtp(phone);
@@ -27,6 +38,11 @@ export default function PhoneScreen() {
       setError(result.error);
       return;
     }
+    // Close the keyboard while the step completes, so the next step opens
+    // without it (the code screen waits for a tap on the digit boxes).
+    Keyboard.dismiss();
+    setCompleting(true);
+    await new Promise((resolve) => setTimeout(resolve, STEP_COMPLETE_MS));
     router.push({
       pathname: "/(auth)/verify",
       params: { phone: result.e164 },
@@ -38,6 +54,9 @@ export default function PhoneScreen() {
 
   return (
     <AuthShell
+      completing={completing}
+      // A PH mobile is 10 digits after +63 (11 when typed with a leading 0).
+      progress={digits.length / (digits.startsWith("0") ? 11 : 10)}
       tag={isRider ? "Take Pabili and Padeliver jobs in Bogo City." : "Pabili and Padeliver in Bogo City."}
       headline={isRider ? "Ride with us,\nearn in Bogo." : "Every errand,\none local app."}
       steps={authStepsFor(getAppFlavor())}
@@ -48,7 +67,7 @@ export default function PhoneScreen() {
           ? "Enter your mobile number to sign in or register as a rider."
           : "Enter your mobile number and we'll text you a code. New here? The same code creates your account."
       }
-      heroIcon={isRider ? "bicycle" : "basket"}
+      heroArt="list"
       footnote="Your number is only used to sign you in and to reach you during an errand."
       footnoteIcon="lock-closed-outline"
     >

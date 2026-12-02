@@ -14,7 +14,7 @@
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
 <!-- Only Dev B edits this block. -->
-- _(nothing claimed)_
+- F1.8 UI · `xyp-frontend` · done locally · web-admin Riders: suspend (reason) / reinstate + remark history; mobile review screen: rider's own history; shared `kyc-events` labels + tests
 
 ## Up next (shared, ordered)
 

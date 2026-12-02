@@ -10,6 +10,8 @@ import { useCallback, useEffect, useState } from "react";
 
 import { RiderJobsView } from "@/features/rider/RiderJobsView";
 import { useAuth } from "@/lib/auth-context";
+import { confirmAction } from "@/lib/confirm";
+import { haptics } from "@/lib/haptics";
 import {
   fetchErrandReceipt,
   pickErrandReceiptImage,
@@ -93,14 +95,24 @@ export default function RiderJobsScreen() {
     const result = await acceptErrand(job.id);
     setActingId(null);
     if (result.error) {
+      haptics.error();
       setError(result.error);
       return;
     }
+    haptics.success();
     // Reload: the accepted job moves to the active list.
     await load();
   }
 
   async function onDecline(job: ErrandRow) {
+    // Declining hands the request back to the customer and can't be undone.
+    const sure = await confirmAction({
+      title: "Decline this request?",
+      message: "It goes back to the customer to pick another rider. You can't undo this.",
+      confirmLabel: "Decline",
+      destructive: true,
+    });
+    if (!sure) return;
     setActingId(job.id);
     setError(null);
     const result = await declineErrand(job.id);
@@ -197,9 +209,11 @@ export default function RiderJobsScreen() {
     setSettleBusy(false);
 
     if (result.error) {
+      haptics.error();
       setError(result.error);
       return;
     }
+    haptics.success();
     setCashCollected("");
     setTipAmount("");
     await load();

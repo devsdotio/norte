@@ -2,7 +2,7 @@ import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from "
 
 import { Icon, type IconName } from "./Icon";
 import { usePressDepth } from "./motion";
-import { color, depth, font, radius, space, type } from "./theme";
+import { color, depth, sheen, font, radius, space, type } from "./theme";
 
 type Variant = "primary" | "accent" | "outline" | "quiet";
 
@@ -85,16 +85,19 @@ const styles = StyleSheet.create({
   primary: {
     backgroundColor: color.graphite,
     boxShadow: depth.buttonPrimary,
+    backgroundImage: sheen.dark,
   },
   accent: {
     backgroundColor: color.coral,
     boxShadow: depth.buttonAccent,
+    backgroundImage: sheen.coral,
   },
   outline: {
     backgroundColor: color.card,
     borderWidth: 1,
     borderColor: color.border,
     boxShadow: depth.buttonOutline,
+    backgroundImage: sheen.light,
   },
   quiet: {
     backgroundColor: "transparent",

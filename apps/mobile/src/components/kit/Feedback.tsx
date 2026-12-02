@@ -3,15 +3,23 @@ import { useEffect, useRef } from "react";
 import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { EASE_OUT, useReducedMotion, usePulse } from "./motion";
-import { color, depth, font, radius, space, type } from "./theme";
+import { useReducedMotion } from "./motion";
+import { color, depth, sheen, font, radius, space, type } from "./theme";
 
 /* ---------- StatusPill ---------- */
 
-type PillTone = "coral" | "graphite" | "muted" | "danger";
+type PillTone = "coral" | "blue" | "graphite" | "muted" | "danger";
 
 /** Small tag ("Promocode Confirmed"). */
-export function StatusPill({ label, tone = "coral", icon }: { label: string; tone?: PillTone; icon?: IconName }) {
+export function StatusPill({
+  label,
+  tone = "coral",
+  icon,
+}: {
+  label: string;
+  tone?: PillTone;
+  icon?: IconName;
+}) {
   const t = PILL[tone];
   return (
     <View style={[styles.pill, { backgroundColor: t.bg }]}>
@@ -23,6 +31,7 @@ export function StatusPill({ label, tone = "coral", icon }: { label: string; ton
 
 const PILL: Record<PillTone, { bg: string; fg: string }> = {
   coral: { bg: color.coral, fg: color.graphite },
+  blue: { bg: color.blue, fg: color.white },
   graphite: { bg: color.graphite, fg: color.white },
   muted: { bg: color.muted, fg: color.textMuted },
   danger: { bg: color.dangerSoft, fg: color.danger },
@@ -34,75 +43,148 @@ type StepProgressProps = {
   steps: readonly string[];
   /** Index of the current step. */
   current: number;
-  /** "dark" for use inside a graphite card. */
-  tone?: "light" | "dark";
+  /** "dark" inside a graphite block, "blue" on an Electric Blue header, "light" on cards. */
+  tone?: "light" | "dark" | "blue";
 };
 
-/** Horizontal tracker ("Order placed → Headed to pickup → On the way"). */
+type StepTone = NonNullable<StepProgressProps["tone"]>;
+
+/** Track, rings and text per surface (all from the palette; text kept at AA). */
+const STEP_COLORS: Record<
+  StepTone,
+  { track: string; ring: string; num: string; numOn: string; label: string; labelOn: string }
+> = {
+  dark: {
+    track: color.graphiteRaised,
+    ring: color.graphiteBorder,
+    num: color.onGraphiteMuted,
+    numOn: color.white,
+    label: color.onGraphiteMuted,
+    labelOn: color.white,
+  },
+  blue: {
+    track: "rgba(18, 20, 31, 0.28)",
+    ring: "rgba(255, 255, 255, 0.55)",
+    num: color.white,
+    numOn: color.white,
+    label: color.white,
+    labelOn: color.white,
+  },
+  light: {
+    track: color.muted,
+    ring: color.border,
+    num: color.textSubtle,
+    numOn: color.text,
+    label: color.textMuted,
+    labelOn: color.text,
+  },
+};
+
+/**
+ * Stepper, same language as sign-in: each step is a numbered node on the
+ * line; finished steps show a check and a full line, the current node is
+ * ringed. The line into the current step springs full when it is reached.
+ */
 export function StepProgress({ steps, current, tone = "dark" }: StepProgressProps) {
-  const dark = tone === "dark";
-  const pct = steps.length > 1 ? (current / (steps.length - 1)) * 100 : 100;
-  const reduce = useReducedMotion();
-  const fill = useRef(new Animated.Value(0)).current;
-
-  // Sweep the coral fill to the current step (width can't use the native driver).
-  useEffect(() => {
-    if (reduce) {
-      fill.setValue(pct);
-      return;
-    }
-    const anim = Animated.timing(fill, {
-      toValue: pct,
-      duration: 900,
-      delay: 150,
-      easing: EASE_OUT,
-      useNativeDriver: false,
-    });
-    anim.start();
-    return () => anim.stop();
-  }, [pct, reduce, fill]);
-
   return (
     <View
+      style={styles.stepper}
       accessible
       accessibilityLabel={`Step ${current + 1} of ${steps.length}: ${steps[current]}`}
     >
-      <View style={[styles.track, { backgroundColor: dark ? color.graphiteRaised : color.muted }]}>
-        <Animated.View
-          style={[
-            styles.fill,
-            { width: fill.interpolate({ inputRange: [0, 100], outputRange: ["0%", "100%"] }) },
-          ]}
+      {steps.map((name, i) => (
+        <StepNode
+          key={name}
+          index={i}
+          name={name}
+          last={i === steps.length - 1}
+          state={i < current ? "done" : i === current ? "current" : "upcoming"}
+          tone={tone}
         />
-        {steps.map((step, i) => (
-          <View
-            key={step}
-            style={[
-              styles.node,
-              { left: `${steps.length > 1 ? (i / (steps.length - 1)) * 100 : 0}%` },
-              { borderColor: dark ? color.graphite : color.card },
-              i <= current ? styles.nodeOn : { backgroundColor: dark ? color.graphiteBorder : color.border },
-            ]}
-          />
-        ))}
+      ))}
+    </View>
+  );
+}
+
+function StepNode({
+  index,
+  name,
+  last,
+  state,
+  tone,
+}: {
+  index: number;
+  name: string;
+  last: boolean;
+  state: "done" | "current" | "upcoming";
+  tone: StepTone;
+}) {
+  const c = STEP_COLORS[tone];
+  const reduce = useReducedMotion();
+  const done = state === "done";
+  const fill = useRef(new Animated.Value(done ? 1 : 0)).current;
+  useEffect(() => {
+    const to = done ? 1 : 0;
+    if (reduce) {
+      fill.setValue(to);
+      return;
+    }
+    const anim = Animated.spring(fill, {
+      toValue: to,
+      useNativeDriver: true,
+      stiffness: 220,
+      damping: 22,
+      mass: 1,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [done, reduce, fill]);
+
+  const track = c.track;
+  const ring = state === "upcoming" ? c.ring : color.coral;
+  return (
+    <View style={[styles.stepCol, last && styles.stepColLast]}>
+      <View style={styles.stepRow}>
+        <View style={[styles.stepNode, { backgroundColor: track, borderColor: ring }]}>
+          {done ? (
+            <View style={styles.stepNodeDone}>
+              <Icon name="checkmark" size={13} color={color.graphite} />
+            </View>
+          ) : (
+            <Text
+              style={[
+                styles.stepNum,
+                { color: state === "current" ? c.numOn : c.num },
+              ]}
+              maxFontSizeMultiplier={1.2}
+            >
+              {index + 1}
+            </Text>
+          )}
+        </View>
+        {last ? null : (
+          <View style={[styles.stepLine, { backgroundColor: track }]}>
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                styles.stepLineFill,
+                { transformOrigin: "left", transform: [{ scaleX: fill }] },
+              ]}
+            />
+          </View>
+        )}
       </View>
-      <View style={styles.labels}>
-        {steps.map((step, i) => (
-          <Text
-            key={step}
-            numberOfLines={2}
-            style={[
-              styles.stepLabel,
-              i === 0 && { textAlign: "left" },
-              i === steps.length - 1 && { textAlign: "right" },
-              { color: dark ? color.onGraphiteMuted : color.textMuted },
-              i === current && { color: dark ? color.coral : color.text, fontFamily: font.bold },
-            ]}
-          >
-            {step}
-          </Text>
-        ))}
-      </View>
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.3}
+        style={[
+          styles.stepLabel,
+          { color: c.label, opacity: tone === "blue" && state !== "current" ? 0.85 : 1 },
+          state === "current" && { color: c.labelOn, fontFamily: font.bold },
+        ]}
+      >
+        {name}
+      </Text>
     </View>
   );
 }
@@ -127,7 +209,15 @@ export function SummaryRow({
       <Text
         style={[
           strong ? styles.summaryStrong : styles.summaryLabel,
-          { color: strong ? (dark ? color.white : color.text) : dark ? color.onGraphiteMuted : color.textMuted },
+          {
+            color: strong
+              ? dark
+                ? color.white
+                : color.text
+              : dark
+                ? color.onGraphiteMuted
+                : color.textMuted,
+          },
         ]}
       >
         {label}
@@ -147,20 +237,28 @@ export function SummaryRow({
 /* ---------- Notice ---------- */
 
 /** Inline message. `danger` for errors (role=alert), `info` otherwise. */
-export function Notice({ children, tone = "danger" }: { children: string; tone?: "danger" | "info" }) {
+export function Notice({
+  children,
+  tone = "danger",
+}: {
+  children: string;
+  tone?: "danger" | "info";
+}) {
   const danger = tone === "danger";
   return (
     <View
       accessibilityRole={danger ? "alert" : undefined}
       accessibilityLiveRegion="polite"
-      style={[styles.notice, { backgroundColor: danger ? color.dangerSoft : color.card }]}
+      style={[styles.notice, { backgroundColor: danger ? color.dangerSoft : color.lavenderSoft }]}
     >
       <Icon
         name={danger ? "alert-circle" : "information-circle"}
         size={18}
         color={danger ? color.danger : color.blue}
       />
-      <Text style={[styles.noticeText, { color: danger ? color.danger : color.text }]}>{children}</Text>
+      <Text style={[styles.noticeText, { color: danger ? color.danger : color.text }]}>
+        {children}
+      </Text>
     </View>
   );
 }
@@ -180,21 +278,15 @@ export function EmptyState({
   loading?: boolean;
   action?: React.ReactNode;
 }) {
-  const pulse = usePulse(!!loading, 1600);
   return (
     <View style={styles.empty}>
-      <Animated.View
-        style={[
-          styles.emptyIcon,
-          { transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }] },
-        ]}
-      >
+      <View style={styles.emptyIcon}>
         {loading ? (
           <ActivityIndicator color={color.coral} />
         ) : (
           <Icon name={icon} size={24} color={color.coral} />
         )}
-      </Animated.View>
+      </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {body ? <Text style={styles.emptyBody}>{body}</Text> : null}
       {action ? <View style={{ marginTop: space.lg, alignSelf: "stretch" }}>{action}</View> : null}
@@ -205,11 +297,23 @@ export function EmptyState({
 /* ---------- StatTile ---------- */
 
 /** Figure on the graphite header ("Available float  ₱1,200"). */
-export function StatTile({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+export function StatTile({
+  label,
+  value,
+  accent,
+}: {
+  label: string;
+  value: string;
+  accent?: boolean;
+}) {
   return (
     <View style={styles.stat}>
       <Text style={styles.statLabel}>{label}</Text>
-      <Text style={[styles.statValue, accent && { color: color.coral }]} numberOfLines={1} adjustsFontSizeToFit>
+      <Text
+        style={[styles.statValue, accent && { color: color.coral }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
         {value}
       </Text>
     </View>
@@ -228,7 +332,13 @@ export function BottomBar({ children }: { children: React.ReactNode }) {
       enter.setValue(1);
       return;
     }
-    Animated.spring(enter, { toValue: 1, delay: 250, useNativeDriver: true, speed: 12, bounciness: 6 }).start();
+    Animated.spring(enter, {
+      toValue: 1,
+      delay: 250,
+      useNativeDriver: true,
+      speed: 12,
+      bounciness: 6,
+    }).start();
   }, [reduce, enter]);
 
   return (
@@ -237,7 +347,9 @@ export function BottomBar({ children }: { children: React.ReactNode }) {
         styles.bottomBar,
         {
           opacity: enter,
-          transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [80, 0] }) }],
+          transform: [
+            { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [80, 0] }) },
+          ],
         },
       ]}
     >
@@ -260,39 +372,62 @@ const styles = StyleSheet.create({
     ...type.caption,
     fontFamily: font.bold,
   },
-  track: {
-    height: 10,
-    borderRadius: 5,
-    justifyContent: "center",
-    marginHorizontal: 9,
-  },
-  fill: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    borderRadius: 5,
-    backgroundColor: color.coral,
-  },
-  node: {
-    position: "absolute",
-    width: 18,
-    height: 18,
-    marginLeft: -9,
-    borderRadius: 9,
-    borderWidth: 4,
-  },
-  nodeOn: {
-    backgroundColor: color.white,
-  },
-  labels: {
+  stepper: {
     flexDirection: "row",
-    marginTop: space.md,
-    gap: space.xs,
+  },
+  stepCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  // The last node has no line after it, so it only needs its own width.
+  stepColLast: {
+    flex: 0,
+  },
+  stepRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  stepNode: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+    boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.25)",
+  },
+  stepNodeDone: {
+    position: "absolute",
+    top: -1.5,
+    left: -1.5,
+    right: -1.5,
+    bottom: -1.5,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.coral,
+    backgroundImage: sheen.coral,
+    boxShadow: depth.coralGlow,
+  },
+  stepNum: {
+    fontSize: 11,
+    fontFamily: font.bold,
+  },
+  stepLine: {
+    flex: 1,
+    height: 4,
+    marginHorizontal: 4,
+    borderRadius: 2,
+    overflow: "hidden",
+    boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.2)",
+  },
+  stepLineFill: {
+    borderRadius: 2,
+    backgroundColor: color.coral,
+    backgroundImage: sheen.coral,
   },
   stepLabel: {
-    flex: 1,
-    textAlign: "center",
+    marginTop: 6,
     ...type.caption,
     fontSize: 12,
   },
@@ -320,6 +455,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     padding: space.md,
     borderRadius: radius.sm,
+    boxShadow: depth.chip,
   },
   noticeText: {
     ...type.caption,
@@ -338,6 +474,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: color.coralSoft,
     marginBottom: space.md,
+    boxShadow: depth.chip,
+    backgroundImage: sheen.light,
   },
   emptyTitle: {
     ...type.label,
@@ -357,6 +495,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: color.graphiteRaised,
     boxShadow: depth.tile,
+    backgroundImage: sheen.dark,
   },
   statLabel: {
     ...type.caption,
@@ -372,5 +511,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.md + 2,
     backgroundColor: color.graphite,
     boxShadow: depth.float,
+    backgroundImage: sheen.light,
   },
 });

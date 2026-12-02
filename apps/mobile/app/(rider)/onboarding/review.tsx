@@ -7,6 +7,8 @@ import {
   kycVehicleFieldLabels,
   missingKycKinds,
   governmentIdTypeLabels,
+  isAdverseKycEvent,
+  kycEventTitle,
   missingVehicleFields,
   type RiderIdentityInput,
 } from "@norte/shared";
@@ -34,6 +36,7 @@ import {
 import { ONBOARDING_STEPS } from "@/features/rider/OnboardingHeader";
 import { useAuth } from "@/lib/auth-context";
 import { fetchKycDocuments, type RiderKycDocumentRow } from "@/lib/kyc-upload";
+import { fetchRiderKycEvents, type RiderKycEvent } from "@/lib/rider-events";
 import { fetchRiderIdentity } from "@/lib/rider-identity";
 import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
 import {
@@ -44,10 +47,10 @@ import {
 
 const REVIEW_PILL: Record<
   KycDocumentReviewStatus,
-  { label: string; tone: "muted" | "graphite" | "danger" }
+  { label: string; tone: "muted" | "blue" | "danger" }
 > = {
   [KycDocumentReviewStatus.Pending]: { label: "In review", tone: "muted" },
-  [KycDocumentReviewStatus.Approved]: { label: "Approved", tone: "graphite" },
+  [KycDocumentReviewStatus.Approved]: { label: "Approved", tone: "blue" },
   [KycDocumentReviewStatus.Rejected]: { label: "Needs a fix", tone: "danger" },
 };
 
@@ -92,6 +95,7 @@ export default function RiderReviewScreen() {
   const [docs, setDocs] = useState<RiderKycDocumentRow[]>([]);
   const [vehicle, setVehicle] = useState<RiderVehicleDetails | null>(null);
   const [identity, setIdentity] = useState<RiderIdentityInput | null>(null);
+  const [events, setEvents] = useState<RiderKycEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -99,16 +103,19 @@ export default function RiderReviewScreen() {
 
   const refresh = useCallback(async () => {
     if (!user) return;
-    const [nextProfile, nextDocs, nextVehicle, nextIdentity] = await Promise.all([
+    const [nextProfile, nextDocs, nextVehicle, nextIdentity, nextEvents] = await Promise.all([
       fetchOwnRiderProfile(user.id),
       fetchKycDocuments(user.id),
       fetchRiderVehicleDetails(user.id),
       fetchRiderIdentity(user.id),
+      // History is a nice-to-have: an error here must not hide the application.
+      fetchRiderKycEvents(user.id).catch(() => [] as RiderKycEvent[]),
     ]);
     setProfile(nextProfile);
     setDocs(nextDocs);
     setVehicle(nextVehicle);
     setIdentity(nextIdentity);
+    setEvents(nextEvents);
   }, [user]);
 
   useEffect(() => {
@@ -166,10 +173,11 @@ export default function RiderReviewScreen() {
 
   const header = (
     <AppHeader
-      eyebrow={`Rider registration · Step ${ONBOARDING_STEPS.length} of ${ONBOARDING_STEPS.length}`}
+      eyebrow="Rider registration"
+      tone="blue"
       title={loading ? "Review & submit" : statusTitle(status)}
     >
-      <StepProgress steps={ONBOARDING_STEPS} current={ONBOARDING_STEPS.length - 1} />
+      <StepProgress tone="blue" steps={ONBOARDING_STEPS} current={ONBOARDING_STEPS.length - 1} />
       {!loading ? <Text style={styles.headerCopy}>{statusCopy(status)}</Text> : null}
     </AppHeader>
   );
@@ -326,9 +334,35 @@ export default function RiderReviewScreen() {
         </Section>
       ) : null}
 
+      {events.length > 0 ? (
+        <Section title="History" hint="Every decision on your application, newest first.">
+          <Card flush>
+            {events.map((item, i) => {
+              const adverse = isAdverseKycEvent(item.event);
+              return (
+                <ListRow
+                  key={item.id}
+                  icon={adverse ? "alert-circle-outline" : "checkmark-circle-outline"}
+                  label={kycEventTitle(item.event, item.documentKind)}
+                  detail={[formatEventTime(item.createdAt), item.note].filter(Boolean).join(" · ")}
+                  danger={adverse}
+                  divider={i < events.length - 1}
+                />
+              );
+            })}
+          </Card>
+        </Section>
+      ) : null}
+
       <KitButton variant="quiet" icon="home-outline" label="Back to home" onPress={goHome} />
     </AppScreen>
   );
+}
+
+function formatEventTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
 }
 
 const styles = StyleSheet.create({
@@ -336,7 +370,8 @@ const styles = StyleSheet.create({
     ...type.caption,
     fontSize: 14,
     lineHeight: 20,
-    color: color.onGraphite,
+    // White on the Electric Blue header (the graphite grey is ~2.5:1 there).
+    color: color.white,
     marginTop: space.lg,
   },
   unitTitle: {

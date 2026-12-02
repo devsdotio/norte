@@ -1,6 +1,6 @@
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Card, Icon, TOUCH, color, depth, font, radius, space, type, usePressDepth } from "@/components/kit";
+import { Card, Icon, TOUCH, color, depth, sheen, font, radius, space, type, usePressDepth } from "@/components/kit";
 import { peso } from "@/features/shared/money";
 
 import type { StorePick } from "./data";
@@ -83,6 +83,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: color.coralSoft,
     marginBottom: space.sm,
+    boxShadow: depth.chip,
+    backgroundImage: sheen.light,
   },
   name: {
     ...type.label,
@@ -127,8 +129,11 @@ const styles = StyleSheet.create({
   roundAccent: {
     backgroundColor: color.coral,
     boxShadow: depth.coralGlow,
+    backgroundImage: sheen.coral,
   },
   roundPlain: {
     backgroundColor: color.muted,
+    boxShadow: depth.chip,
+    backgroundImage: sheen.light,
   },
 });

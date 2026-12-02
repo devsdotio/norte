@@ -12,6 +12,7 @@ import {
 import { PROTO_USER_ID } from "@/prototype/backend";
 import { PROTOTYPE_MODE, protoDelay } from "@/prototype/mode";
 
+import { clearPlaceSkipped } from "./customer-address";
 import { supabase, supabaseConfigured } from "./supabase";
 import { friendlyOtpVerifyError, friendlyPhoneAuthError, toE164Philippines } from "./phone";
 
@@ -42,7 +43,7 @@ type AuthContextValue = {
   verifyPhoneOtp: (
     e164Phone: string,
     token: string,
-  ) => Promise<{ error?: string }>;
+  ) => Promise<{ error?: string; userId?: string }>;
   signOut: () => Promise<void>;
 };
 
@@ -100,10 +101,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (trimmed.length !== 6) {
         return { error: "Enter all 6 digits of the code." };
       }
-      setSession(prototypeSession(e164Phone));
-      return {};
+      const next = prototypeSession(e164Phone);
+      setSession(next);
+      return { userId: next.user.id };
     }
-    const { error } = await supabase.auth.verifyOtp({
+    const { data, error } = await supabase.auth.verifyOtp({
       phone: e164Phone,
       token: trimmed,
       type: "sms",
@@ -111,16 +113,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) {
       return { error: friendlyOtpVerifyError(error.message) };
     }
-    return {};
+    return { userId: data.user?.id };
   }, []);
 
   const signOut = useCallback(async () => {
+    // A skipped Location step is offered again on the next sign-in.
+    const userId = session?.user.id;
+    if (userId) await clearPlaceSkipped(userId);
     if (PROTOTYPE_MODE) {
       setSession(null);
       return;
     }
     await supabase.auth.signOut();
-  }, []);
+  }, [session]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

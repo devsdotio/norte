@@ -8,10 +8,10 @@ import {
 } from "@norte/shared";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Keyboard, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { AuthShell, authStepsFor } from "@/components/auth-shell";
-import { FadeIn, font, Icon, type IconName } from "@/components/kit";
+import { AuthShell, STEP_COMPLETE_MS, authStepsFor } from "@/components/auth-shell";
+import { depth, FadeIn, font, Icon, sheen, type IconName } from "@/components/kit";
 import { Button, ChoiceChip, ErrorText, Field, FieldLabel, SelectField } from "@/components/ui";
 import { BarangayPicker } from "@/features/customer/BarangayPicker";
 import { customerZoneAt, saveCustomerAddress } from "@/lib/customer-address";
@@ -53,6 +53,8 @@ export default function LocationScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Only a real save completes the Location step; skipping leaves it unfinished.
+  const [completing, setCompleting] = useState(false);
 
   if (getAppFlavor() !== "customer") return <Redirect href="/(rider)/gate" />;
 
@@ -92,6 +94,7 @@ export default function LocationScreen() {
   }
 
   async function onSave() {
+    if (completing || saving) return;
     if (!barangay) {
       setError("Choose your barangay.");
       return;
@@ -116,11 +119,17 @@ export default function LocationScreen() {
       return;
     }
     haptics.success();
+    Keyboard.dismiss();
+    if (!editing) {
+      setCompleting(true);
+      await new Promise((resolve) => setTimeout(resolve, STEP_COMPLETE_MS));
+    }
     setPlace(result.address);
     leave();
   }
 
   async function onSkip() {
+    Keyboard.dismiss();
     await skip();
     leave();
   }
@@ -131,8 +140,11 @@ export default function LocationScreen() {
 
   return (
     <AuthShell
+      completing={completing}
+      // Barangay is half, a usable landmark the other half; the pin is optional.
+      progress={(barangay ? 0.5 : 0) + Math.min(cleanLandmark.length / 5, 1) * 0.5}
       compact
-      heroIcon="location"
+      heroArt="place"
       heroBack={editing ? { label: "Home", onPress: leave } : undefined}
       tag={editing ? "Riders use this for every errand." : "Pabili and Padeliver in Bogo City."}
       headline={editing && place ? "Change your\nplace" : "Where do\nwe deliver?"}
@@ -140,6 +152,29 @@ export default function LocationScreen() {
       step={2}
       title="Your place"
       subtitle="Tell riders how to find you the way you'd tell a neighbour: your barangay and a landmark."
+      footer={
+        <>
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          <Button
+            label={editing ? "Save changes" : "Save place"}
+            icon={editing ? "checkmark" : "arrow-forward"}
+            onPress={() => void onSave()}
+            loading={saving}
+            disabled={!ready}
+          />
+          {editing ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="You'll add a drop-off on your first errand instead."
+              onPress={() => void onSkip()}
+              hitSlop={8}
+              style={styles.skip}
+            >
+              <Text style={styles.skipText}>Skip for now</Text>
+            </Pressable>
+          )}
+        </>
+      }
     >
       <FieldLabel>Barangay</FieldLabel>
       <SelectField
@@ -197,30 +232,6 @@ export default function LocationScreen() {
           />
         </FadeIn>
       ) : null}
-
-      {error ? <ErrorText>{error}</ErrorText> : null}
-
-      <Button
-        label={editing ? "Save changes" : "Save place"}
-        icon={editing ? "checkmark" : "arrow-forward"}
-        onPress={() => void onSave()}
-        loading={saving}
-        disabled={!ready}
-      />
-
-      {editing ? null : (
-        <View style={styles.skipRow}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void onSkip()}
-            hitSlop={8}
-            style={styles.skip}
-          >
-            <Text style={styles.skipText}>Skip for now</Text>
-          </Pressable>
-          <Text style={styles.skipNote}>You'll add a drop-off on your first errand instead.</Text>
-        </View>
-      )}
 
       <BarangayPicker
         visible={pickerOpen}
@@ -410,8 +421,8 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     borderColor: graphiteColors.border,
     backgroundColor: graphiteColors.raised,
-    boxShadow:
-      "inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -6px 14px rgba(0, 0, 0, 0.25), 0 10px 22px -16px rgba(0, 0, 0, 0.6)",
+    boxShadow: depth.tile,
+    backgroundImage: sheen.dark,
   },
   pinContent: {
     flex: 1,
@@ -468,9 +479,8 @@ const styles = StyleSheet.create({
     padding: 18,
     borderRadius: 24,
     backgroundColor: brandColors.white,
-    // Soft 3D card: lit top rim, gentle shade on the lower curve, diffuse drop.
-    boxShadow:
-      "inset 0 1px 1px rgba(255, 255, 255, 1), inset 0 -6px 14px rgba(18, 20, 31, 0.06), 0 18px 34px -18px rgba(0, 0, 0, 0.6)",
+    boxShadow: depth.card,
+    backgroundImage: sheen.light,
   },
   previewHead: {
     flexDirection: "row",
@@ -536,23 +546,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: brandColors.graphiteNavy,
   },
-  skipRow: {
-    marginTop: 12,
-  },
   skip: {
-    alignSelf: "flex-start",
+    alignSelf: "center",
     minHeight: 44,
+    paddingHorizontal: 16,
     justifyContent: "center",
   },
   skipText: {
     fontSize: 15,
     fontFamily: font.semibold,
     color: brandColors.sunsetCoral,
-  },
-  skipNote: {
-    fontFamily: font.regular,
-    fontSize: 14,
-    lineHeight: 20,
-    color: graphiteColors.textMuted,
   },
 });

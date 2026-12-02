@@ -24,7 +24,9 @@ type AppScreenProps = {
 };
 
 /** ms between each section's entrance. */
-const STAGGER = 70;
+const STAGGER = 50;
+/** Only the sections visible on arrival animate; the rest are simply there. */
+const ANIMATED_SECTIONS = 4;
 
 /**
  * Light page: dark header on top (parallax), content sections that rise in
@@ -48,15 +50,18 @@ export function AppScreen({ header, children, bottomBar, refreshing, onRefresh }
               extrapolateRight: "clamp" as const,
             }),
           },
-          {
-            scale: scrollY.interpolate({
-              inputRange: [-120, 0],
-              outputRange: [1.06, 1],
-              extrapolate: "clamp" as const,
-            }),
-          },
         ],
-        opacity: scrollY.interpolate({ inputRange: [0, 200], outputRange: [1, 0.35], extrapolate: "clamp" as const }),
+        // A light fade on iOS only. On Android a fading view is re-drawn off
+        // screen every frame, which is what dropped frames on scroll.
+        ...(Platform.OS === "ios"
+          ? {
+              opacity: scrollY.interpolate({
+                inputRange: [0, 260],
+                outputRange: [1, 0.6],
+                extrapolate: "clamp" as const,
+              }),
+            }
+          : null),
       };
 
   const sections = React.Children.toArray(children).filter(Boolean);
@@ -69,28 +74,50 @@ export function AppScreen({ header, children, bottomBar, refreshing, onRefresh }
       <StatusBar style="light" />
       <Animated.ScrollView
         keyboardShouldPersistTaps="handled"
-        scrollEventThrottle={16}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        keyboardDismissMode="on-drag"
+        contentInsetAdjustmentBehavior="never"
+        decelerationRate="normal"
+        scrollEventThrottle={16}        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
           useNativeDriver: true,
         })}
         contentContainerStyle={{ paddingBottom: (bottomBar ? 112 : space.xxxl) + insets.bottom }}
         refreshControl={
           onRefresh ? (
-            <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={color.coral} />
+            <RefreshControl
+              refreshing={!!refreshing}
+              onRefresh={onRefresh}
+              tintColor={color.coral}
+            />
           ) : undefined
         }
       >
-        {header ? <Animated.View style={[styles.header, headerStyle]}>{header}</Animated.View> : null}
+        {header ? (
+          <Animated.View style={[styles.header, headerStyle]} renderToHardwareTextureAndroid>
+            {header}
+          </Animated.View>
+        ) : null}
         <View style={styles.body}>
-          {sections.map((child, i) => (
-            <FadeIn key={(child as React.ReactElement).key ?? i} delay={120 + i * STAGGER}>
-              {child}
-            </FadeIn>
-          ))}
+          {sections.map((child, i) =>
+            i < ANIMATED_SECTIONS ? (
+              <FadeIn
+                key={(child as React.ReactElement).key ?? i}
+                delay={60 + i * STAGGER}
+                duration={360}
+                distance={10}
+              >
+                {child}
+              </FadeIn>
+            ) : (
+              <View key={(child as React.ReactElement).key ?? i}>{child}</View>
+            ),
+          )}
         </View>
       </Animated.ScrollView>
       {bottomBar ? (
-        <View style={[styles.bottom, { paddingBottom: insets.bottom + space.md }]} pointerEvents="box-none">
+        <View
+          style={[styles.bottom, { paddingBottom: insets.bottom + space.md }]}
+          pointerEvents="box-none"
+        >
           {bottomBar}
         </View>
       ) : null}

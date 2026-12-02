@@ -6,6 +6,7 @@ export { AppScreen } from "./AppScreen";
 export { AppHeader, HeaderBadge } from "./AppHeader";
 export { Card } from "./Card";
 export { Chip } from "./Chip";
+export { DateField, formatLongDate } from "./DateField";
 export { Checkbox, OptionCard } from "./Choice";
 export {
   BottomBar,
@@ -23,4 +24,4 @@ export { ListRow } from "./ListRow";
 export { Section } from "./Section";
 export { TextField } from "./TextField";
 export { FadeIn, useReducedMotion, usePressDepth, usePulse } from "./motion";
-export { TOUCH, color, depth, font, radius, shadow, space, type } from "./theme";
+export { TOUCH, color, depth, font, radius, shadow, sheen, space, type } from "./theme";

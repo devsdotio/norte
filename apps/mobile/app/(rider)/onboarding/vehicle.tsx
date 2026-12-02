@@ -14,6 +14,7 @@ import {
   AppScreen,
   BottomBar,
   Card,
+  DateField,
   EmptyState,
   KitButton,
   Notice,
@@ -31,6 +32,7 @@ import {
   type RiderVehicleDetails,
 } from "@/lib/rider-vehicle";
 
+const THIS_YEAR = new Date().getFullYear();
 const EMPTY_VALUES: Record<VehicleDetailField, string> = {
   plateNumber: "",
   orNumber: "",
@@ -44,6 +46,17 @@ const EMPTY_VALUES: Record<VehicleDetailField, string> = {
   licenseNumber: "",
   licenseExpiry: "",
 };
+
+/** Fields that hold document numbers or codes rather than words. */
+const CODE_FIELDS = new Set<VehicleDetailField>([
+  "plateNumber",
+  "orNumber",
+  "crNumber",
+  "franchiseNumber",
+  "engineNumber",
+  "chassisNumber",
+  "licenseNumber",
+]);
 
 const FIELD_ICON: Partial<Record<VehicleDetailField, IconName>> = {
   plateNumber: "pricetag-outline",
@@ -125,7 +138,7 @@ export default function RiderVehicleScreen() {
     const expiry = values.licenseExpiry.trim();
     if (requiredFields.includes("licenseExpiry")) {
       if (!isClearableDate(expiry)) {
-        setError("License expiry must be YYYY-MM-DD, as printed on the card.");
+        setError("Enter the full license expiry date, year first, as printed on the card.");
         return;
       }
       if (isLicenseExpired(expiry)) {
@@ -204,18 +217,41 @@ export default function RiderVehicleScreen() {
     );
   }
 
-  const renderField = (field: VehicleDetailField) => (
-    <TextField
-      key={field}
-      label={kycVehicleFieldLabels[field]}
-      icon={FIELD_ICON[field]}
-      value={values[field]}
-      onChangeText={(value) => setField(field, value)}
-      placeholder={PLACEHOLDER[field] ?? kycVehicleFieldLabels[field]}
-      autoCapitalize={field === "plateNumber" || field === "licenseNumber" ? "characters" : "words"}
-      keyboardType={field === "licenseExpiry" ? "numbers-and-punctuation" : "default"}
-    />
-  );
+  // Document numbers are codes: all caps, no autocorrect. The expiry date is
+  // picked from a list, not typed.
+  const renderField = (field: VehicleDetailField, i: number, list: readonly VehicleDetailField[]) => {
+    if (field === "licenseExpiry") {
+      return (
+        <DateField
+          key={field}
+          label={kycVehicleFieldLabels[field]}
+          value={values[field]}
+          onChange={(value) => setField(field, value)}
+          minYear={THIS_YEAR}
+          maxYear={THIS_YEAR + 10}
+          defaultYear={THIS_YEAR + 1}
+          placeholder="Choose the expiry date"
+          hint="As printed on your license."
+        />
+      );
+    }
+    const isCode = CODE_FIELDS.has(field);
+    return (
+      <TextField
+        key={field}
+        label={kycVehicleFieldLabels[field]}
+        icon={FIELD_ICON[field]}
+        value={values[field]}
+        onChangeText={(value) => setField(field, value)}
+        placeholder={PLACEHOLDER[field] ?? kycVehicleFieldLabels[field]}
+        autoCapitalize={isCode ? "characters" : "words"}
+        autoCorrect={false}
+        spellCheck={false}
+        maxLength={40}
+        returnKeyType={i === list.length - 1 ? "done" : "next"}
+      />
+    );
+  };
 
   return (
     <AppScreen
@@ -235,7 +271,7 @@ export default function RiderVehicleScreen() {
 
       <Section
         title="Required"
-        hint="Copy these exactly from your license and OR/CR — ops compares them with your photos."
+        hint="Copy these exactly from your license and OR/CR. Ops compares them with your photos."
       >
         <Card>
           <View style={{ gap: space.lg }}>{requiredFields.map(renderField)}</View>

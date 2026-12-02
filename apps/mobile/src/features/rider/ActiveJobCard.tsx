@@ -1,4 +1,4 @@
-import { ErrandStatus, nextRiderStatus } from "@norte/shared";
+import { ErrandStatus, centavosToPhp, nextRiderStatus } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -86,7 +86,7 @@ export function ActiveJobCard({ job, locked, advancing, onAdvance, receipt, sett
           <KitButton
             variant="outline"
             icon={receipt.photoAttached ? "checkmark-circle" : "camera-outline"}
-            label={receipt.photoAttached ? "Photo attached — change" : "Attach receipt photo"}
+            label={receipt.photoAttached ? "Photo attached. Change it" : "Attach receipt photo"}
             onPress={receipt.onAttach}
             disabled={receipt.busy || locked}
           />
@@ -116,6 +116,14 @@ export function ActiveJobCard({ job, locked, advancing, onAdvance, receipt, sett
                 value={settle.cash}
                 onChangeText={settle.onCash}
                 placeholder="0"
+              />
+              {/* The amount is right above; one tap instead of retyping it. */}
+              <KitButton
+                variant="quiet"
+                icon="checkmark-circle-outline"
+                label={`Exact ${peso(settle.dueCentavos)}`}
+                onPress={() => settle.onCash(String(centavosToPhp(settle.dueCentavos)))}
+                disabled={settle.busy || locked}
               />
             </View>
             <View style={{ flex: 1 }}>

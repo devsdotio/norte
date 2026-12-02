@@ -2,7 +2,7 @@ import { Animated, Pressable, StyleSheet, Text } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
 import { usePressDepth } from "./motion";
-import { TOUCH, color, depth, radius, space, type } from "./theme";
+import { TOUCH, color, depth, sheen, radius, space, type } from "./theme";
 
 type ChipProps = {
   label: string;
@@ -29,7 +29,7 @@ export function Chip({ label, icon, iconColor, selected, onPress }: ChipProps) {
     >
       <Animated.View style={[styles.chip, selected && styles.selected, press.style]}>
         {icon ? (
-          <Icon name={icon} size={18} color={selected ? color.coral : (iconColor ?? color.coral)} />
+          <Icon name={icon} size={18} color={selected ? color.white : (iconColor ?? color.coral)} />
         ) : null}
         <Text style={[styles.label, selected && styles.labelSelected]}>{label}</Text>
       </Animated.View>
@@ -49,11 +49,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.border,
     boxShadow: depth.buttonOutline,
+    backgroundImage: sheen.light,
   },
   selected: {
-    backgroundColor: color.graphite,
-    borderColor: color.graphite,
-    boxShadow: depth.buttonPrimary,
+    backgroundColor: color.blue,
+    borderColor: color.blue,
+    boxShadow: depth.buttonBlue,
+    backgroundImage: sheen.blue,
   },
   label: {
     ...type.label,

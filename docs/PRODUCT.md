@@ -80,10 +80,10 @@ keeps the palette as CSS variables in `apps/web-admin/src/app/globals.css`, expo
 
 | Role | Name | Hex | Use |
 |------|------|-----|-----|
-| Signature 1 | Electric Blue | `#3760F8` | Headers, hero surfaces, tracking bars |
+| Signature 1 | Electric Blue | `#3760F8` | Headers, hero surfaces, tracking bars; in the app, selection and information (chosen chips, options, radios, checkboxes, date lists, info icons) and the rider registration header |
 | Signature 2 | Sunset Coral | `#FF7A59` | Primary buttons, accents, active states — **always with Graphite Navy text** (white on coral fails WCAG AA) |
 | Dark surface | Graphite Navy | `#12141F` | Text, mobile dark surfaces, header blocks; neutrals on it are `graphiteColors` |
-| Light surface | Lavender Mist | `#DAD9FB` | Backgrounds, cards, dividers |
+| Light surface | Lavender Mist | `#DAD9FB` | Backgrounds, cards, dividers; in the app, the surface behind a selected option or a notice |
 
 Functional colors (errors, warnings) are separate from the brand: `feedbackColors` / Tailwind `danger`.
 

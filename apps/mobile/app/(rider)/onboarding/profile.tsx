@@ -17,6 +17,7 @@ import {
   BottomBar,
   Card,
   Chip,
+  DateField,
   KitButton,
   ListRow,
   Notice,
@@ -28,8 +29,11 @@ import {
 import { OnboardingHeader } from "@/features/rider/OnboardingHeader";
 import { TIER } from "@/features/shared/tiers";
 import { useAuth } from "@/lib/auth-context";
+import { PHASE1_BOGO } from "@norte/shared";
 import { fetchRiderIdentity, saveRiderIdentity } from "@/lib/rider-identity";
 import { fetchOwnRiderProfile, registerRider } from "@/lib/rider-profile";
+
+const THIS_YEAR = new Date().getFullYear();
 
 const ID_OPTIONS = Object.values(GovernmentIdType).map((value) => ({
   value,
@@ -190,14 +194,15 @@ export default function RiderProfileScreen() {
               textContentType="familyName"
               error={errors.lastName}
             />
-            <TextField
+            <DateField
               label="Birthdate"
-              icon="calendar-outline"
               value={values.birthdate}
-              onChangeText={(v) => set("birthdate", v)}
-              placeholder="YYYY-MM-DD"
-              keyboardType="numbers-and-punctuation"
-              maxLength={10}
+              onChange={(v) => set("birthdate", v)}
+              minYear={THIS_YEAR - 100}
+              maxYear={THIS_YEAR - PHASE1_BOGO.riderMinAgeYears}
+              defaultYear={THIS_YEAR - 25}
+              placeholder="Choose your birthday"
+              hint={`As on your ID. Riders must be ${PHASE1_BOGO.riderMinAgeYears} or older.`}
               error={errors.birthdate}
             />
           </View>

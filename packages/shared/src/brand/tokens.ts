@@ -44,16 +44,18 @@ export const graphiteColors = {
 /**
  * Neutrals for the light app surfaces (customer and rider home screens):
  * light page, white cards, Graphite Navy header blocks and primary buttons.
+ * The page, wells and hairlines are tints of Lavender Mist, not plain greys,
+ * so every light surface sits in the palette.
  */
 export const lightColors = {
   /** Page background */
-  background: "#F3F3F7",
+  background: "#F4F4FB",
   /** Cards and rows */
   card: "#FFFFFF",
   /** Hairlines and card borders */
-  border: "#E7E7EE",
+  border: "#E4E3F4",
   /** Wells, inactive chips, input fills */
-  muted: "#EEEEF4",
+  muted: "#ECEBFA",
   /** Secondary text on light */
   textMuted: "#5F6377",
   /** Placeholder / tertiary text on light */

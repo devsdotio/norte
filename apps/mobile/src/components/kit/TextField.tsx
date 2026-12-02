@@ -2,7 +2,7 @@ import { useState } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { color, font, radius, space, type } from "./theme";
+import { color, font, radius, space, type, depth } from "./theme";
 
 type TextFieldProps = TextInputProps & {
   label?: string;
@@ -96,10 +96,12 @@ const styles = StyleSheet.create({
   boxLight: {
     backgroundColor: color.card,
     borderColor: color.border,
+    boxShadow: depth.well,
   },
   boxDark: {
     backgroundColor: color.graphiteRaised,
     borderColor: color.graphiteRaised,
+    boxShadow: depth.wellDark,
   },
   boxMultiline: {
     alignItems: "flex-start",

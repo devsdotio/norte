@@ -20,13 +20,15 @@ type IncomingJobCardProps = {
 /** A customer picked this rider: countdown, details, Accept / Decline. */
 export function IncomingJobCard({ job, remaining, acting, locked, onAccept, onDecline }: IncomingJobCardProps) {
   const expired = remaining === 0;
+  // Last minute: the timer turns red so it's noticed at a glance.
+  const urgent = !expired && remaining != null && remaining <= 60;
 
   return (
     <Card style={{ gap: space.md }}>
       <View style={styles.top}>
         <StatusPill
-          icon={expired ? "close-circle" : "timer-outline"}
-          tone={expired ? "danger" : "coral"}
+          icon={expired ? "close-circle" : urgent ? "alarm-outline" : "timer-outline"}
+          tone={expired || urgent ? "danger" : "coral"}
           label={
             remaining == null ? "Waiting" : expired ? "Window expired" : `Confirm in ${formatCountdown(remaining)}`
           }
@@ -39,21 +41,26 @@ export function IncomingJobCard({ job, remaining, acting, locked, onAccept, onDe
       </Text>
 
       <View style={{ gap: space.sm }}>
-        <JobInfo icon="wallet-outline">{`Budget ${peso(job.estimatedGoodsCentavos)} — you front this`}</JobInfo>
+        <JobInfo icon="wallet-outline">{`Budget ${peso(job.estimatedGoodsCentavos)}. You front this.`}</JobInfo>
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
         {job.pickupHint ? <JobInfo icon="storefront-outline">{job.pickupHint}</JobInfo> : null}
       </View>
 
+      {/* Accept is the main action: twice as wide, on the thumb side. Decline
+          is secondary and asks to confirm, so a slip can't lose the job. */}
       <View style={styles.actions}>
-        <KitButton flex variant="outline" label="Decline" onPress={onDecline} disabled={expired || locked} />
-        <KitButton
-          flex
-          label="Accept"
-          icon="checkmark"
-          onPress={onAccept}
-          loading={acting}
-          disabled={expired || locked}
-        />
+        <View style={{ flex: 1 }}>
+          <KitButton variant="outline" label="Decline" onPress={onDecline} disabled={expired || locked} />
+        </View>
+        <View style={{ flex: 2 }}>
+          <KitButton
+            label="Accept"
+            icon="checkmark"
+            onPress={onAccept}
+            loading={acting}
+            disabled={expired || locked}
+          />
+        </View>
       </View>
     </Card>
   );
@@ -77,7 +84,7 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: "row",
-    gap: space.sm,
+    gap: space.md,
     marginTop: space.xs,
   },
 });

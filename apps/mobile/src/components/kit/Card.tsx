@@ -2,7 +2,7 @@ import type React from "react";
 import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { usePressDepth } from "./motion";
-import { color, depth, radius, space } from "./theme";
+import { color, depth, sheen, radius, space } from "./theme";
 
 type CardProps = {
   children: React.ReactNode;
@@ -50,10 +50,12 @@ const styles = StyleSheet.create({
   light: {
     backgroundColor: color.card,
     boxShadow: depth.card,
+    backgroundImage: sheen.light,
   },
   dark: {
     backgroundColor: color.graphite,
     boxShadow: depth.darkCard,
+    backgroundImage: sheen.dark,
   },
   padded: {
     padding: space.lg,

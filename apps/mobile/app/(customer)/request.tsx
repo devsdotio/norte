@@ -144,7 +144,7 @@ export default function PabiliRequestScreen() {
     const budgetPhp = Number.parseFloat(budget.replace(/,/g, ""));
 
     if (text.length < 3) {
-      setError("Tell us what to buy — at least 3 characters, e.g. \"2 kg rice\".");
+      setError("Tell us what to buy, at least 3 characters, e.g. \"2 kg rice\".");
       return;
     }
     if (!Number.isFinite(budgetPhp) || budgetPhp <= 0) {

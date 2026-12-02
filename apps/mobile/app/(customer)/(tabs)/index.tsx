@@ -9,13 +9,13 @@ import {
   BottomBar,
   Card,
   EmptyState,
-  Icon,
   KitButton,
   ListRow,
   Section,
   TextField,
   color,
   depth,
+  sheen,
   font,
   radius,
   space,
@@ -60,14 +60,9 @@ export default function CustomerHomeScreen() {
             <View style={styles.promoText}>
               <View style={styles.promoRow}>
                 <Text style={styles.promoBig}>{`₱${PHASE1_BOGO.deliveryFeeBasePhp}`}</Text>
-                <Text style={styles.promoTag}>{"FLAT\nDELIVERY"}</Text>
+                <Text style={styles.promoTag}>{"flat\ndelivery"}</Text>
               </View>
-              <Text style={styles.promoSub}>Any Pabili in Bogo City proper — your rider shops, you pay at the door.</Text>
-            </View>
-            <View style={styles.promoArt} importantForAccessibility="no-hide-descendants">
-              <View style={styles.promoDisc}>
-                <Icon name="basket" size={40} color={color.graphite} />
-              </View>
+              <Text style={styles.promoSub}>Any Pabili in Bogo City proper. Your rider shops, you pay at the door.</Text>
             </View>
           </View>
           <TextField
@@ -100,14 +95,14 @@ export default function CustomerHomeScreen() {
       <Section
         key="stores"
         title="Popular near you"
-        hint="Suggested stores — your rider can buy from anywhere in Bogo."
+        hint="Suggested stores. Your rider can also buy from anywhere else in Bogo."
       >
         {stores.length === 0 ? (
           <Card>
             <EmptyState
               icon="storefront-outline"
               title="No stores match"
-              body="Try another name or category — or describe the errand and a rider will find it."
+              body="Try another name or category, or describe the errand and a rider will find it."
             />
           </Card>
         ) : (
@@ -134,11 +129,17 @@ export default function CustomerHomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  // The hero card: the delivery offer as a raised soft-3D tile in the header.
   promo: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
     marginBottom: space.xl,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    backgroundColor: color.graphiteRaised,
+    boxShadow: depth.tile,
+    backgroundImage: sheen.dark,
   },
   promoText: {
     flex: 1,
@@ -166,21 +167,5 @@ const styles = StyleSheet.create({
     ...type.caption,
     color: color.onGraphite,
     marginTop: space.xs,
-  },
-  promoArt: {
-    width: 92,
-    height: 92,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  promoDisc: {
-    width: 84,
-    height: 84,
-    borderRadius: radius.xl,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: color.coral,
-    boxShadow: depth.buttonAccent,
-    transform: [{ rotate: "-10deg" }],
   },
 });

@@ -14,7 +14,13 @@ const TABS: Record<string, TabItem> = {
 export default function CustomerTabsLayout() {
   return (
     <Tabs
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.background } }}
+      screenOptions={{
+        headerShown: false,
+        sceneStyle: { backgroundColor: color.background },
+        // Quick crossfade between tabs; tabs you left stop re-rendering.
+        animation: "fade",
+        freezeOnBlur: true,
+      }}
       tabBar={(props) => <FloatingTabBar {...props} items={TABS} center="services" />}
     >
       {Object.entries(TABS).map(([name, item]) => (

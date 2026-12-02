@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { RiderHomeView } from "@/features/rider/RiderHomeView";
 import { useAuth } from "@/lib/auth-context";
+import { haptics } from "@/lib/haptics";
 import { readRiderGps } from "@/lib/rider-location";
 import {
   availableFloatPhp,
@@ -29,6 +30,7 @@ export default function RiderHomeScreen() {
   const [cashInput, setCashInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [locationNote, setLocationNote] = useState<string | null>(null);
+  const [cashNote, setCashNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -75,14 +77,18 @@ export default function RiderHomeScreen() {
   async function onSaveCash() {
     setBusy("cash");
     setError(null);
+    setCashNote(null);
     const amount = Number.parseFloat(cashInput.replace(/,/g, ""));
     const result = await declareRiderCashPhp(amount);
     setBusy(null);
     if (result.error) {
+      haptics.error();
       setError(result.error);
       return;
     }
+    haptics.success();
     if (result.presence) setPresence(result.presence);
+    setCashNote(`Saved. You're carrying ₱${amount.toLocaleString("en-PH")}.`);
   }
 
   async function refreshLocationNow() {
@@ -213,9 +219,13 @@ export default function RiderHomeScreen() {
       availablePhp={available}
       capPhp={cap}
       cashInput={cashInput}
-      onCashInput={setCashInput}
       lastLocationAt={presence?.lastLocationAt ?? null}
       locationNote={locationNote}
+      cashNote={cashNote}
+      onCashInput={(v) => {
+        setCashInput(v);
+        setCashNote(null);
+      }}
       error={error}
       refreshing={refreshing}
       onRefresh={() => void onPullRefresh()}

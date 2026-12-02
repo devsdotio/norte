@@ -14,11 +14,12 @@ export function OnboardingHeader({ step, title, onBack }: OnboardingHeaderProps)
   const index = ONBOARDING_STEPS.indexOf(step);
   return (
     <AppHeader
-      eyebrow={`Rider registration · Step ${index + 1} of ${ONBOARDING_STEPS.length}`}
+      eyebrow="Rider registration"
+      tone="blue"
       title={title}
       onBack={onBack}
     >
-      <StepProgress steps={ONBOARDING_STEPS} current={index} />
+      <StepProgress tone="blue" steps={ONBOARDING_STEPS} current={index} />
     </AppHeader>
   );
 }

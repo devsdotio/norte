@@ -83,11 +83,29 @@ export async function saveCustomerAddress(input: {
 
 const skipKey = (userId: string) => `norte.placeSkipped.${userId}`;
 
-/** Whether this customer chose "Skip for now" on this device. */
+/**
+ * Prototype mode signs everyone in as the same fake user, so a stored skip
+ * would hide the Location step from every later test sign-up. There, a skip
+ * lasts only until the app reloads.
+ */
+const protoSkipped = new Set<string>();
+
+/** Whether this customer chose "Skip for now" (until they sign out). */
 export async function hasSkippedPlace(userId: string): Promise<boolean> {
+  if (PROTOTYPE_MODE) return protoSkipped.has(userId);
   return (await AsyncStorage.getItem(skipKey(userId))) === "1";
 }
 
 export async function markPlaceSkipped(userId: string): Promise<void> {
+  if (PROTOTYPE_MODE) {
+    protoSkipped.add(userId);
+    return;
+  }
   await AsyncStorage.setItem(skipKey(userId), "1");
+}
+
+/** Forget a skip, so the Location step is offered again at the next sign-in. */
+export async function clearPlaceSkipped(userId: string): Promise<void> {
+  protoSkipped.delete(userId);
+  await AsyncStorage.removeItem(skipKey(userId)).catch(() => undefined);
 }

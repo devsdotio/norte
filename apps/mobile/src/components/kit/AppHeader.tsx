@@ -3,8 +3,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "./Icon";
-import { usePulse } from "./motion";
-import { TOUCH, color, depth, font, radius, space, type } from "./theme";
+import { TOUCH, color, depth, sheen, font, radius, space, type } from "./theme";
 
 type AppHeaderProps = {
   title: string;
@@ -16,6 +15,11 @@ type AppHeaderProps = {
   onTitlePress?: () => void;
   /** Spoken label for the tappable title. */
   titleActionLabel?: string;
+  /**
+   * "blue" = Electric Blue block, as on the sign-in hero; used where a flow
+   * continues straight from sign-in (rider registration). Default graphite.
+   */
+  tone?: "graphite" | "blue";
   /** Element on the right of the title row, e.g. <HeaderBadge>. */
   right?: React.ReactNode;
   onBack?: () => void;
@@ -33,12 +37,13 @@ export function AppHeader({
   right,
   onBack,
   children,
+  tone = "graphite",
 }: AppHeaderProps) {
+  const blue = tone === "blue";
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.block, { paddingTop: insets.top + space.md }]}>
-      <HeaderGlow />
+    <View style={[styles.block, blue && styles.blockBlue, { paddingTop: insets.top + space.md }]}>
       {onBack ? (
         <Pressable
           accessibilityRole="button"
@@ -63,7 +68,7 @@ export function AppHeader({
           {eyebrow ? (
             <View style={styles.eyebrowRow}>
               {eyebrowIcon ? <Icon name={eyebrowIcon} size={14} color={color.coral} /> : null}
-              <Text style={styles.eyebrow}>{eyebrow}</Text>
+              <Text style={[styles.eyebrow, blue && styles.eyebrowBlue]}>{eyebrow}</Text>
             </View>
           ) : null}
           <View style={styles.titleLine}>
@@ -94,7 +99,6 @@ type HeaderBadgeProps = {
 
 /** Coral pill in the header (the inspo's cart badge). */
 export function HeaderBadge({ icon, label, accessibilityLabel, onPress }: HeaderBadgeProps) {
-  const pulse = usePulse(true, 2400);
   return (
     <Pressable
       accessibilityRole={onPress ? "button" : "text"}
@@ -103,27 +107,11 @@ export function HeaderBadge({ icon, label, accessibilityLabel, onPress }: Header
       disabled={!onPress}
       style={({ pressed }) => [pressed && styles.pressed]}
     >
-      <Animated.View
-        style={[
-          styles.badge,
-          { transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }] },
-        ]}
-      >
+      <View style={styles.badge}>
         <Icon name={icon} size={18} color={color.graphite} />
         <Text style={styles.badgeText}>{label}</Text>
-      </Animated.View>
+      </View>
     </Pressable>
-  );
-}
-
-/** Soft blue glow and rings in the header's top-right corner (decorative). */
-function HeaderGlow() {
-  return (
-    <View pointerEvents="none" style={styles.glowClip} importantForAccessibility="no-hide-descendants">
-      <View style={styles.glow} />
-      <View style={[styles.ring, { width: 260, height: 260, borderRadius: 130, right: -110, top: -120 }]} />
-      <View style={[styles.ring, { width: 170, height: 170, borderRadius: 85, right: -60, top: -70 }]} />
-    </View>
   );
 }
 
@@ -135,33 +123,14 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: radius.xl,
     borderBottomRightRadius: radius.xl,
     boxShadow: depth.header,
+    backgroundImage: sheen.dark,
   },
-  glowClip: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    overflow: "hidden",
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
-  },
-  glow: {
-    position: "absolute",
-    right: -80,
-    top: -90,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
+  blockBlue: {
     backgroundColor: color.blue,
-    opacity: 0.22,
-    filter: "blur(40px)",
   },
-  ring: {
-    position: "absolute",
-    borderWidth: 1,
-    borderColor: color.white,
-    opacity: 0.06,
+  eyebrowBlue: {
+    // White on Electric Blue (~5:1); the graphite eyebrow grey is too faint here.
+    color: color.white,
   },
   back: {
     flexDirection: "row",
@@ -173,6 +142,8 @@ const styles = StyleSheet.create({
     marginBottom: space.lg,
     borderRadius: radius.sm,
     backgroundColor: color.graphiteRaised,
+    boxShadow: depth.tile,
+    backgroundImage: sheen.dark,
   },
   backText: {
     ...type.label,
@@ -209,6 +180,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.graphiteRaised,
+    boxShadow: depth.tile,
+    backgroundImage: sheen.dark,
   },
   title: {
     ...type.display,
@@ -227,6 +200,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     backgroundColor: color.coral,
     boxShadow: depth.coralGlow,
+    backgroundImage: sheen.coral,
   },
   badgeText: {
     ...type.label,

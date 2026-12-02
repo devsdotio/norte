@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { TOUCH, color, font, radius, space, type } from "@/components/kit";
+import { TOUCH, color, font, radius, space, type, depth, sheen } from "@/components/kit";
 
 type OnlineToggleProps = {
   online: boolean;
@@ -47,11 +47,15 @@ const styles = StyleSheet.create({
   },
   on: {
     backgroundColor: color.coral,
+    boxShadow: depth.buttonAccent,
+    backgroundImage: sheen.coral,
   },
   off: {
     backgroundColor: color.graphiteRaised,
     borderWidth: 1,
     borderColor: color.graphiteBorder,
+    boxShadow: depth.tile,
+    backgroundImage: sheen.dark,
   },
   dot: {
     width: 8,

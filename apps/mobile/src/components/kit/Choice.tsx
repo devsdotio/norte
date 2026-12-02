@@ -4,7 +4,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
 import { useReducedMotion, usePressDepth } from "./motion";
-import { TOUCH, color, depth, font, radius, space, type } from "./theme";
+import { TOUCH, color, depth, sheen, font, radius, space, type } from "./theme";
 
 /** 0 → 1 spring that follows `on`; used for lift and pop-in. */
 function useSelectSpring(on: boolean) {
@@ -107,14 +107,18 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
     backgroundColor: color.card,
     boxShadow: depth.card,
+    backgroundImage: sheen.light,
   },
   optionOn: {
-    borderColor: color.graphite,
-    boxShadow: depth.lifted,
+    borderColor: color.blue,
+    backgroundColor: color.lavenderSoft,
+    boxShadow: depth.selected,
+    backgroundImage: sheen.lavender,
   },
   optionIconOn: {
     backgroundColor: color.coral,
     boxShadow: depth.coralGlow,
+    backgroundImage: sheen.coral,
   },
   optionIcon: {
     width: 48,
@@ -123,6 +127,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.coralSoft,
+    boxShadow: depth.chip,
+    backgroundImage: sheen.light,
   },
   optionText: {
     flex: 1,
@@ -153,13 +159,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   radioOn: {
-    borderColor: color.graphite,
+    borderColor: color.blue,
   },
   radioDot: {
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: color.graphite,
+    backgroundColor: color.blue,
   },
   check: {
     flexDirection: "row",
@@ -178,8 +184,9 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   boxOn: {
-    backgroundColor: color.graphite,
-    borderColor: color.graphite,
+    backgroundColor: color.blue,
+    borderColor: color.blue,
+    boxShadow: depth.buttonBlue,
   },
   checkText: {
     ...type.caption,

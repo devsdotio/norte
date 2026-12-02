@@ -15,6 +15,7 @@ import {
   TOUCH,
   color,
   depth,
+  sheen,
   font,
   space,
   type,
@@ -128,7 +129,7 @@ export default function StoreScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.howTitle}>A rider buys it for you</Text>
           <Text style={styles.howBody}>
-            {`₱${PHASE1_BOGO.deliveryFeeBasePhp} delivery · prices are approximate — you pay the receipt total at the door.`}
+            {`₱${PHASE1_BOGO.deliveryFeeBasePhp} delivery. Prices are approximate: you pay the receipt total at the door.`}
           </Text>
         </View>
       </Card>
@@ -221,6 +222,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.graphiteBorder,
     boxShadow: depth.tile,
+    backgroundImage: sheen.dark,
   },
   logoWrap: {
     alignItems: "center",
@@ -237,6 +239,7 @@ const styles = StyleSheet.create({
     borderWidth: 4,
     borderColor: color.background,
     boxShadow: depth.buttonAccent,
+    backgroundImage: sheen.coral,
   },
   logoText: {
     fontSize: 36,

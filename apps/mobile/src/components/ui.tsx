@@ -13,7 +13,7 @@ import {
 
 import { Icon, type IconName } from "./kit/Icon";
 import { FadeIn } from "./kit/motion";
-import { font } from "./kit/theme";
+import { depth, font, sheen } from "./kit/theme";
 
 /*
  * Dark-surface controls for the sign-in screens (Graphite Navy sheet).
@@ -295,12 +295,14 @@ const styles = StyleSheet.create({
     backgroundColor: graphiteColors.raised,
     alignItems: "center",
     justifyContent: "center",
-    boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -4px 10px rgba(0, 0, 0, 0.28), 0 8px 18px -12px rgba(0, 0, 0, 0.5)",
+    boxShadow: depth.buttonPrimary,
+    backgroundImage: sheen.dark,
   },
   chipSelected: {
-    backgroundColor: brandColors.sunsetCoral,
-    borderColor: brandColors.sunsetCoral,
-    boxShadow: "inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -4px 10px rgba(150, 45, 18, 0.18), 0 12px 24px -14px rgba(255, 122, 89, 0.55)",
+    backgroundColor: brandColors.electricBlue,
+    borderColor: brandColors.electricBlue,
+    boxShadow: depth.buttonBlue,
+    backgroundImage: sheen.blue,
   },
   chipText: {
     fontSize: 15,
@@ -308,7 +310,7 @@ const styles = StyleSheet.create({
     color: brandColors.white,
   },
   chipTextSelected: {
-    color: brandColors.graphiteNavy,
+    color: brandColors.white,
   },
   fieldRow: {
     flexDirection: "row",
@@ -377,18 +379,22 @@ const styles = StyleSheet.create({
   },
   buttonPrimary: {
     backgroundColor: brandColors.sunsetCoral,
-    boxShadow: "inset 0 1px 1px rgba(255, 255, 255, 0.45), inset 0 -4px 10px rgba(150, 45, 18, 0.18), 0 12px 24px -14px rgba(255, 122, 89, 0.55)",
+    boxShadow: depth.buttonAccent,
+    backgroundImage: sheen.coral,
   },
   buttonGhost: {
     backgroundColor: graphiteColors.raised,
     borderWidth: 1,
     borderColor: graphiteColors.border,
-    boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 -4px 10px rgba(0, 0, 0, 0.28), 0 8px 18px -12px rgba(0, 0, 0, 0.5)",
+    boxShadow: depth.buttonPrimary,
+    backgroundImage: sheen.dark,
   },
   buttonDisabled: {
     backgroundColor: graphiteColors.raised,
     borderWidth: 1,
     borderColor: graphiteColors.border,
+    // Flat: drop the primary button's sheen so disabled doesn't look pressable.
+    backgroundImage: "none",
     boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.04)",
   },
   buttonLabel: {
