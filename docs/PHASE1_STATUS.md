@@ -51,13 +51,13 @@ the same service-role updates the app performs), and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **20 files**, head `20251202090000_rider_trust_lock.sql`
+- [x] `supabase/migrations/*.sql` in repo — **21 files**, head `20251202100000_schedule_confirm_expiry.sql`
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
-- [ ] `kyc-upload` Edge Function deployed (`npx supabase functions deploy kyc-upload`) — uploads fail without it
+- [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (2026-12-02, version 1, JWT verification on)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
 - [x] Local stack applies all 19 migrations + seed via `supabase start` (2026-12-01)
-- [ ] All migrations applied to the **hosted** project (`npx supabase migration list`)
-- [ ] `expire-stale-rider-confirms` pg_cron job present (created where pg_cron is available; check `select * from cron.job`)
+- [x] All 20 migrations applied to the **hosted** project `NorteExpress` (2026-12-02). The first 11 had been applied from the dashboard under other version numbers; history was repaired to the repo numbers, then the other 9 pushed
+- [x] `expire-stale-rider-confirms` pg_cron job scheduled on hosted by `20251202100000` after pg_cron was enabled (2026-12-02)
 - [ ] `apps/mobile/.env` and `apps/web-admin/.env` set (`README.md` → Environment)
 - [ ] SMS OTP provider chosen and tested (`docs/OPEN_QUESTIONS.md` #1)
 - [ ] `supabase/seed.sql` dev fixtures (test customer + approved rider) — file exists but is empty

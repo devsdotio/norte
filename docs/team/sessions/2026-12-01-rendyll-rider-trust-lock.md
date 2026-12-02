@@ -41,6 +41,13 @@ Audit the rider flow, then close the trust holes and enforce one rider account p
 - HTTP end-to-end: 35 checks under the default local CPU limits (includes full-size photo refused, app-sized photo accepted): OTP, register, six uploads, submit, duplicate ID blocked, approve, online, locks, concurrent-submit race.
 - Admin KYC queue viewed in a browser (approve refused, reject with reason). Rider app driven in a browser build (OTP → identity → vehicle → submit → reject/resubmit → approve → cash → online → sign out). **Not** run on a device; camera capture untested. CI workflow not run yet.
 
+## Hosted (2026-12-02)
+- Project `NorteExpress` (`lwyyudnjzzbkcdeueupz`) is linked. Its first 11 migrations had dashboard version numbers (`20261127…`); `supabase migration repair` relabelled them to the repo's numbers (names matched one-to-one, schema unchanged), then `db push` applied the other 9. `migration list` now matches the repo exactly.
+- `kyc-upload` deployed. Cold start answers within the hosted limits; anonymous calls to internal RPCs and tables are refused.
+- Existing hosted riders that were pending/approved are now `resubmit` and must add their ID details.
+- pg_cron enabled by Rendyll; `20251202100000_schedule_confirm_expiry.sql` schedules the sweep (applied to hosted).
+- KYC uploads always failed on the phone: Expo SDK 58's fetch rejects React Native `{ uri }` FormData parts. Fixed by sending a byte-built multipart body (`apps/mobile/src/lib/multipart.ts`). **Confirmed working on Rendyll's phone against hosted (2026-12-02).**
+
 ## For Dev B
 - Apply `20251202090000_rider_trust_lock.sql`, deploy `kyc-upload`, then use the new app builds — in that order.
 - New migrations must `grant` tables and functions explicitly; nothing is open by default any more.

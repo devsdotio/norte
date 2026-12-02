@@ -8,6 +8,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
+import { buildMultipartBody } from "./multipart";
 import { supabase, supabaseAnonKey, supabaseConfigured, supabaseUrl } from "./supabase";
 import { Platform } from "react-native";
 import * as proto from "@/prototype/backend";
@@ -145,23 +146,39 @@ export async function uploadKycDocument(input: {
     return { error: "Session expired — sign in again." };
   }
 
-  const form = new FormData();
-  form.append("kind", input.kind);
-  form.append("file", {
-    uri: input.fileUri,
-    name: `${input.kind}.jpg`,
-    type: resolveKycMime(input.fileUri, input.mimeType),
-  } as unknown as Blob);
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await readFileAsArrayBuffer(input.fileUri));
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : "Could not read the photo. Retake it." };
+  }
+
+  // Not FormData: Expo's fetch rejects React Native `{ uri }` parts (see multipart.ts).
+  const { body, contentType } = buildMultipartBody(
+    { kind: input.kind },
+    {
+      field: "file",
+      filename: `${input.kind}.jpg`,
+      type: resolveKycMime(input.fileUri, input.mimeType),
+      bytes,
+    },
+  );
 
   let response: Response;
   try {
     response = await fetch(`${supabaseUrl}/functions/v1/kyc-upload`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}`, apikey: supabaseAnonKey },
-      body: form,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        apikey: supabaseAnonKey,
+        "Content-Type": contentType,
+      },
+      body,
     });
-  } catch {
-    return { error: "Upload failed — check your connection and try again." };
+  } catch (err: unknown) {
+    // Show the real reason; a blanket "check your connection" hid a code bug before.
+    const reason = err instanceof Error ? err.message : String(err);
+    return { error: `Upload failed: ${reason}. Check your connection and try again.` };
   }
 
   const payload = (await response.json().catch(() => null)) as { error?: string } | null;
