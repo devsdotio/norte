@@ -1,0 +1,132 @@
+import { PHASE1_BOGO } from "../config/pilot-bogo";
+import { KycStatus } from "./enums";
+import { normalizeKycMatchKey } from "./kyc";
+
+/**
+ * F1.8 — one person, one rider account (ADR-022).
+ *
+ * The database is authoritative: `rider_submit_kyc()` claims the government ID
+ * number, license number and plate in `rider_unique_claims`, so a second account
+ * cannot submit with the same value. The helpers here only drive the form.
+ */
+export const GovernmentIdType = {
+  PhilSys: "philsys",
+  DriversLicense: "drivers_license",
+  Passport: "passport",
+  Umid: "umid",
+  Voters: "voters",
+  Postal: "postal",
+  Prc: "prc",
+} as const;
+
+export type GovernmentIdType = (typeof GovernmentIdType)[keyof typeof GovernmentIdType];
+
+export const governmentIdTypeLabels: Record<GovernmentIdType, string> = {
+  [GovernmentIdType.PhilSys]: "PhilSys / National ID",
+  [GovernmentIdType.DriversLicense]: "Driver's license",
+  [GovernmentIdType.Passport]: "Passport",
+  [GovernmentIdType.Umid]: "UMID",
+  [GovernmentIdType.Voters]: "Voter's ID",
+  [GovernmentIdType.Postal]: "Postal ID",
+  [GovernmentIdType.Prc]: "PRC ID",
+};
+
+export function isGovernmentIdType(value: string): value is GovernmentIdType {
+  return (Object.values(GovernmentIdType) as string[]).includes(value);
+}
+
+export type RiderIdentityInput = {
+  firstName: string;
+  middleName?: string | null;
+  lastName: string;
+  /** `YYYY-MM-DD` */
+  birthdate: string;
+  governmentIdType: GovernmentIdType | null;
+  governmentIdNumber: string;
+};
+
+export type RiderIdentityField =
+  | "firstName"
+  | "lastName"
+  | "birthdate"
+  | "governmentIdType"
+  | "governmentIdNumber";
+
+export type RiderIdentityErrors = Partial<Record<RiderIdentityField, string>>;
+
+/** Parses a strict calendar date; rejects rollovers such as 2000-02-31. */
+function parseIsoDate(value: string): { year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+/** Completed years on `today`; null when the birthdate is not a real date. */
+export function ageInYears(birthdate: string, today = new Date()): number | null {
+  const born = parseIsoDate(birthdate);
+  if (!born) return null;
+  const month = today.getUTCMonth() + 1;
+  const hadBirthday =
+    month > born.month || (month === born.month && today.getUTCDate() >= born.day);
+  return today.getUTCFullYear() - born.year - (hadBirthday ? 0 : 1);
+}
+
+export function validateRiderIdentity(
+  input: RiderIdentityInput,
+  today = new Date(),
+): RiderIdentityErrors {
+  const errors: RiderIdentityErrors = {};
+
+  if (input.firstName.trim().length < 2) {
+    errors.firstName = "Enter your first name as printed on your ID.";
+  }
+  if (input.lastName.trim().length < 2) {
+    errors.lastName = "Enter your last name as printed on your ID.";
+  }
+
+  const age = ageInYears(input.birthdate, today);
+  if (age === null) {
+    errors.birthdate = "Use the format YYYY-MM-DD.";
+  } else if (age < PHASE1_BOGO.riderMinAgeYears) {
+    errors.birthdate = `Riders must be at least ${PHASE1_BOGO.riderMinAgeYears} years old.`;
+  } else if (age > 100) {
+    errors.birthdate = "Check the birth year.";
+  }
+
+  if (!input.governmentIdType) {
+    errors.governmentIdType = "Choose the ID you will photograph.";
+  }
+  if (normalizeKycMatchKey(input.governmentIdNumber) === null) {
+    errors.governmentIdNumber = "Enter the full ID number using letters, numbers, spaces or dashes.";
+  }
+
+  return errors;
+}
+
+/**
+ * While ops is looking at an application, and after approval, the rider's
+ * identity, vehicle and documents are read-only. Mirrors `rider_kyc_is_editable`.
+ */
+export function canEditKyc(status: KycStatus): boolean {
+  return (
+    status === KycStatus.Draft ||
+    status === KycStatus.Resubmit ||
+    status === KycStatus.Rejected
+  );
+}
+
+/** Going online, declaring cash and accepting errands need approval. */
+export function canWorkAsRider(status: KycStatus): boolean {
+  return status === KycStatus.Approved;
+}

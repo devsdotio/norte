@@ -26,6 +26,8 @@ export const PHASE1_BOGO = {
   riderLocationRefreshSeconds: 60,
   /** KYC images kept after a rider is deactivated (docs/COMPLIANCE.md). */
   kycRetentionMonthsAfterDeactivation: 12,
+  /** Riders handle cash and goods on the road. Mirrored in `rider_save_identity`. */
+  riderMinAgeYears: 18,
 } as const;
 
 export function tierCapForVehicle(tier: VehicleTier): number {

@@ -9,6 +9,8 @@
 ## Test plan
 
 - [ ] `pnpm typecheck` and `pnpm test` (or wait for **CI / verify** on this PR)
+- [ ] New behaviour has new tests; existing tests untouched, or logged in `docs/team/TEST_CHANGES.md`
+- [ ] `npx supabase test db` (if SQL or RPCs changed)
 - [ ] Manual steps:
 
 ## Docs

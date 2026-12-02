@@ -68,6 +68,26 @@ export const kycDocumentKindHints: Record<KycDocumentKind, string> = {
     "Look straight at the front camera in good light; we compare it to your license.",
 };
 
+/**
+ * KYC photos are shrunk on the phone to this long edge before upload. A full
+ * 12 MP photo does not fit the hosted Edge Function limits (256 MB, 2 s CPU);
+ * 1280 px keeps text on IDs and plates readable and leaves CPU headroom
+ * (measured ~1.2 s for a 1600 px photo on an idle machine). `kyc-upload` refuses anything
+ * larger than KYC_UPLOAD_MAX_SOURCE_EDGE_PX — keep both files in step.
+ */
+export const KYC_PHOTO_MAX_EDGE_PX = 1280;
+export const KYC_UPLOAD_MAX_SOURCE_EDGE_PX = 1600;
+
+/** Target size for a capture, or null when it is already small enough. */
+export function kycPhotoResize(
+  width: number,
+  height: number,
+): { width: number } | { height: number } | null {
+  if (!(width > 0 && height > 0)) return null;
+  if (Math.max(width, height) <= KYC_PHOTO_MAX_EDGE_PX) return null;
+  return width >= height ? { width: KYC_PHOTO_MAX_EDGE_PX } : { height: KYC_PHOTO_MAX_EDGE_PX };
+}
+
 /** Structured unit details — read straight off the license and OR/CR. */
 export type VehicleDetailField =
   | "plateNumber"
@@ -143,11 +163,16 @@ export function missingVehicleFields(
 
 /**
  * Normalizes a plate, OR/CR or license number for cross-account comparison:
- * case- and punctuation-insensitive, short junk values ignored.
+ * case- and punctuation-insensitive, O/0 and I/1 folded, short junk ignored.
+ * Non-ASCII input gives no key: look-alike letters would otherwise slip past the
+ * one-account rule. Mirrors `kyc_match_key` in SQL.
  */
 export function normalizeKycMatchKey(value: string | null | undefined): string | null {
-  const normalized = (value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  return normalized.length >= 4 ? normalized : null;
+  const trimmed = (value ?? "").trim();
+  if (!/^[A-Za-z0-9 ./-]+$/.test(trimmed)) return null;
+  const normalized = trimmed.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (normalized.length < 4) return null;
+  return normalized.replace(/O/g, "0").replace(/I/g, "1");
 }
 
 /** `licenseExpiry` is a plain `YYYY-MM-DD` string from the form / DB `date`. */

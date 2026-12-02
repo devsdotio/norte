@@ -1,6 +1,7 @@
 import {
   KYC_CONSENT_VERSION,
   KycDocumentKind,
+  KycDocumentReviewStatus,
   VehicleTier,
   brandColors,
   kycDocumentKindHints,
@@ -35,7 +36,12 @@ export default function RiderDocumentsScreen() {
       fetchKycDocuments(user.id),
     ]);
     setProfile(nextProfile);
-    setUploaded(docs.map((doc) => doc.kind));
+    // A rejected photo counts as missing until it is retaken.
+    setUploaded(
+      docs
+        .filter((doc) => doc.reviewStatus !== KycDocumentReviewStatus.Rejected)
+        .map((doc) => doc.kind),
+    );
     setConsent(nextProfile?.kycConsentAt != null);
   }, [user]);
 

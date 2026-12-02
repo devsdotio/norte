@@ -125,7 +125,8 @@ export default function RiderJobsScreen() {
       setError(result.error);
       return;
     }
-    setJobs((prev) => (prev ?? []).filter((row) => row.id !== job.id));
+    // Reload: the accepted job moves to the active list.
+    await load();
   }
 
   async function onDecline(job: ErrandRow) {
@@ -251,7 +252,7 @@ export default function RiderJobsScreen() {
   }
 
   return (
-    <Screen>
+    <Screen scroll={false}>
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <Title>Incoming jobs</Title>
         <Subtitle>

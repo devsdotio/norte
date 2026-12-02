@@ -1,16 +1,12 @@
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 import {
-  KYC_REJECTION_NOTE_MIN_CHARS,
-  KycDocumentReviewStatus,
   KycStatus,
-  missingKycKinds,
-  missingVehicleFields,
+  governmentIdTypeLabels,
+  isGovernmentIdType,
   type KycDocumentKind as KycDocKind,
   type VehicleTier,
 } from "@norte/shared";
-
-import { fetchRiderVehicleDetails } from "./kyc-documents";
 
 export type KycQueueRow = {
   profileId: string;
@@ -20,7 +16,39 @@ export type KycQueueRow = {
   createdAt: string;
   displayName: string;
   phone: string | null;
+  /** Reason given with the current rejection, if any. */
+  statusNote: string | null;
+  identity: KycIdentity | null;
 };
+
+export type KycIdentity = {
+  legalName: string;
+  birthdate: string;
+  idTypeLabel: string;
+  idNumber: string;
+};
+
+type IdentityJoin = {
+  first_name: string;
+  middle_name: string | null;
+  last_name: string;
+  birthdate: string;
+  government_id_type: string;
+  government_id_number: string;
+};
+
+function mapIdentity(join: IdentityJoin | IdentityJoin[] | null): KycIdentity | null {
+  const row = Array.isArray(join) ? (join[0] ?? null) : join;
+  if (!row) return null;
+  return {
+    legalName: [row.first_name, row.middle_name, row.last_name].filter(Boolean).join(" "),
+    birthdate: row.birthdate,
+    idTypeLabel: isGovernmentIdType(row.government_id_type)
+      ? governmentIdTypeLabels[row.government_id_type]
+      : row.government_id_type,
+    idNumber: row.government_id_number,
+  };
+}
 
 type ProfileJoin = { display_name: string; phone: string | null };
 
@@ -45,6 +73,8 @@ export async function fetchKycQueue(): Promise<KycQueueRow[]> {
       kyc_status,
       created_at,
       kyc_submitted_at,
+      kyc_status_note,
+      rider_identities ( first_name, middle_name, last_name, birthdate, government_id_type, government_id_number ),
       profiles ( display_name, phone )
     `,
     )
@@ -65,23 +95,42 @@ export async function fetchKycQueue(): Promise<KycQueueRow[]> {
       createdAt: row.created_at as string,
       displayName: profile?.display_name?.trim() || "Unnamed rider",
       phone: profile?.phone ?? null,
+      statusNote: (row.kyc_status_note as string | null) ?? null,
+      identity: mapIdentity(row.rider_identities as IdentityJoin | IdentityJoin[] | null),
     };
   });
 }
 
-export async function setRiderKycStatus(profileId: string, status: KycStatus): Promise<void> {
-  await assertAdmin();
-  await applyKycStatus(profileId, status);
+/**
+ * Ops state changes. `admin_set_rider_status` validates the transition, checks
+ * completeness and identity claims on approval, and records the reason (F1.8).
+ */
+export async function setRiderStatus(
+  profileId: string,
+  status: KycStatus,
+  options: { note?: string | null; submittedAt?: string | null } = {},
+): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_set_rider_status", {
+    p_admin_id: admin.userId,
+    p_rider_id: profileId,
+    p_status: status,
+    p_note: options.note?.trim() || null,
+    p_submitted_at: options.submittedAt ?? null,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
 }
 
-/** Caller has already passed `assertAdmin()`. */
-async function applyKycStatus(profileId: string, status: KycStatus): Promise<void> {
-  const supabase = createServiceClient();
-
-  const { error } = await supabase
-    .from("rider_profiles")
-    .update({ kyc_status: status })
-    .eq("profile_id", profileId);
+/** Frees ID numbers held by a rejected application that used someone else's. */
+export async function releaseRiderClaims(profileId: string): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_release_rider_claims", {
+    p_admin_id: admin.userId,
+    p_rider_id: profileId,
+  });
 
   if (error) {
     throw new Error(error.message);
@@ -90,107 +139,28 @@ async function applyKycStatus(profileId: string, status: KycStatus): Promise<voi
 
 /**
  * Review one document. Rejecting tells the rider exactly what to fix and moves
- * the rider back to `resubmit`; the rider's next upload parks them in `draft`
- * until they submit again (trigger in 20251201090000).
+ * them to `resubmit`. `submittedAt` pins the decision to what is on screen.
  */
 export async function reviewKycDocument(input: {
   riderId: string;
   kind: KycDocKind;
-  status: KycDocumentReviewStatus;
+  approve: boolean;
   note?: string | null;
+  submittedAt: string | null;
 }): Promise<void> {
   const admin = await assertAdmin();
-  const supabase = createServiceClient();
-  const note = (input.note ?? "").trim();
-
-  if (
-    input.status === KycDocumentReviewStatus.Rejected &&
-    note.length < KYC_REJECTION_NOTE_MIN_CHARS
-  ) {
-    throw new Error(
-      `Give the rider a reason of at least ${KYC_REJECTION_NOTE_MIN_CHARS} characters.`,
-    );
-  }
-
-  const { data: updated, error } = await supabase
-    .from("rider_kyc_documents")
-    .update({
-      review_status: input.status,
-      review_note: input.status === KycDocumentReviewStatus.Rejected ? note : null,
-      reviewed_by: admin.userId,
-      reviewed_at: new Date().toISOString(),
-    })
-    .eq("rider_id", input.riderId)
-    .eq("kind", input.kind)
-    .select("rider_id");
+  const { error } = await createServiceClient().rpc("admin_review_kyc_document", {
+    p_admin_id: admin.userId,
+    p_rider_id: input.riderId,
+    p_kind: input.kind,
+    p_approve: input.approve,
+    p_note: input.note?.trim() || null,
+    p_submitted_at: input.submittedAt,
+  });
 
   if (error) {
     throw new Error(error.message);
   }
-  if (!updated || updated.length === 0) {
-    throw new Error("That document has not been uploaded yet.");
-  }
-
-  if (input.status === KycDocumentReviewStatus.Rejected) {
-    const { error: statusError } = await supabase
-      .from("rider_profiles")
-      .update({ kyc_status: KycStatus.Resubmit })
-      .eq("profile_id", input.riderId);
-
-    if (statusError) {
-      throw new Error(statusError.message);
-    }
-  }
-}
-
-/**
- * Approve a rider only when every required document is approved and the unit
- * details satisfy the tier requirements (mirrors `rider_submit_kyc`).
- */
-export async function approveRiderKycFor(profileId: string): Promise<void> {
-  await assertAdmin();
-  const supabase = createServiceClient();
-
-  const { data: profile, error } = await supabase
-    .from("rider_profiles")
-    .select("vehicle_tier")
-    .eq("profile_id", profileId)
-    .maybeSingle();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-  if (!profile) {
-    throw new Error("Rider not found");
-  }
-
-  const tier = profile.vehicle_tier as VehicleTier;
-
-  const { data: docs, error: docsError } = await supabase
-    .from("rider_kyc_documents")
-    .select("kind, review_status")
-    .eq("rider_id", profileId);
-
-  if (docsError) {
-    throw new Error(docsError.message);
-  }
-
-  const approvedKinds = (docs ?? [])
-    .filter((doc) => doc.review_status === KycDocumentReviewStatus.Approved)
-    .map((doc) => doc.kind as KycDocKind);
-
-  const missingKinds = missingKycKinds(tier, approvedKinds);
-  if (missingKinds.length > 0) {
-    throw new Error(`Approve every required document first (missing: ${missingKinds.join(", ")}).`);
-  }
-
-  const vehicleByRider = await fetchRiderVehicleDetails([profileId]);
-  const missingFields = missingVehicleFields(tier, vehicleByRider.get(profileId) ?? null);
-  if (missingFields.length > 0) {
-    throw new Error(`Vehicle details incomplete: ${missingFields.join(", ")}.`);
-  }
-
-  await applyKycStatus(profileId, KycStatus.Approved);
 }
 
 export async function countPendingKyc(): Promise<number> {

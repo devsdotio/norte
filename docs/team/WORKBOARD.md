@@ -9,6 +9,7 @@
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
 - F1.4/F1.5 · `feat/rendyll-phase2` · KYC v2 + `kyc-upload` Edge Function done locally · not deployed to hosted Supabase yet
+- F1.8 · `feat/F1.8-rider-trust-lock` · done locally, uncommitted · slice 1 of 5 of the rider flow · migration `20251202090000` + `kyc-upload` not on local dev or hosted DB yet
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
@@ -18,6 +19,7 @@
 ## Up next (shared, ordered)
 
 <!-- Claim by moving a line into your own block. Strike through (~~) instead of deleting. -->
+0. Rider flow (ADR-022), in order: ~~F1.8 trust lock~~ → KYC experience (remark history, admin rider page, suspend UI, OTP resend, **F1.7 clearances**) → F1.9 profile + edit requests → live operations (Realtime, hide busy/stale riders) → push alerts
 1. ~~Run `node setup/claude-code/install.mjs`~~ (done 2026-12-01, Rendyll) — **commit `.claude/` + `.mcp.json` + `.github/`**; Dev B just pulls. Both: set `SUPABASE_PROJECT_REF`, review ADR-019/020/021
 2. Infra: apply 19 migrations to hosted project, deploy `kyc-upload`, confirm buckets + pg_cron, fill `supabase/seed.sql`
 3. F2.4 settlement-mode selector + server eligibility
@@ -37,6 +39,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-01 · Rendyll · F1.8 trust lock: one account per person, KYC gates, RPC-only rider writes, SQL tests (173), e2e script, test guard in CI
 - 2026-12-01 · Rendyll · Verified the blueprint-alignment tree: typecheck/tests pass, fixed `app.config.ts`, removed remaining old-palette colors, heading weights
 - 2026-12-01 · Claude · Blueprint ↔ repo alignment (ADR-019/020/021), blueprint brand applied, AI workflow (`setup/claude-code/`, `docs/team/`, Obsidian index)
 - 2026-12-01 · Rendyll · KYC v2 (per-document review, in-app camera, unit details, duplicate flags) + `kyc-upload` re-encode (ADR-017/018)

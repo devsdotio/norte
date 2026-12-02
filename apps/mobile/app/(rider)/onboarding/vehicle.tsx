@@ -155,7 +155,7 @@ export default function RiderVehicleScreen() {
         <Title>Your unit</Title>
         <Subtitle>
           Tier 1 is a bicycle or e-bike, so there is no plate, OR/CR or driver&apos;s license to
-          record. Your government ID and selfie are all ops needs.
+          record. Your personal details, government ID and selfie are all ops needs.
         </Subtitle>
 
         {error ? <ErrorText>{error}</ErrorText> : null}
@@ -181,7 +181,7 @@ export default function RiderVehicleScreen() {
           key={field}
           value={values[field]}
           onChangeText={(value) => setField(field, value)}
-          placeholder={kycVehicleFieldLabels[field]}
+          label={kycVehicleFieldLabels[field]}
           autoCapitalize={field === "plateNumber" || field === "licenseNumber" ? "characters" : "words"}
           keyboardType={field === "licenseExpiry" ? "numbers-and-punctuation" : "default"}
         />

@@ -51,7 +51,7 @@ the same service-role updates the app performs), and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **19 files**, head `20251201120000_kyc_upload_hardening.sql`
+- [x] `supabase/migrations/*.sql` in repo — **20 files**, head `20251202090000_rider_trust_lock.sql`
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [ ] `kyc-upload` Edge Function deployed (`npx supabase functions deploy kyc-upload`) — uploads fail without it
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
@@ -76,7 +76,9 @@ the same service-role updates the app performs), and any device or EAS build.
 | F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft`; queue flags license/plate/OR/CR/photo reuse across accounts, including rejected riders (advisory, ADR-017). Uploads go through the `kyc-upload` Edge Function: bytes are sniffed and re-encoded to JPEG (EXIF/GPS stripped), and the bucket rejects client writes (ADR-018) |
 | F1.5 | Selfie liveness | 🔧 | Every KYC image is captured in-app (front lens for the selfie, rear for documents; no gallery uploads) and ops compares the selfie to the license; no automated liveness/spoof detection and no pre-shift recheck |
 | F1.6 | Tiered approval | ⬜ | Every approved rider can take both services; no per-tier Pabili/Padeliver gate in UI or matching |
-| F1.7 | Extra clearances | ⬜ | Planned (ADR-021): Barangay Clearance + vehicle photos for tier 1, NBI/Police Clearance for tiers 2–4. No enum, migration or UI yet |
+| F1.7 | Extra clearances | ⬜ | Scheduled for slice 2 of the rider flow (decided 2026-12-01). Planned (ADR-021): Barangay Clearance + vehicle photos for tier 1, NBI/Police Clearance for tiers 2–4. No enum, migration or UI yet |
+| F1.8 | One account per person, trust lock | 🔧 | `20251202090000`: government ID / license / plate claimed at submit (`rider_unique_claims`), server KYC gate on online/cash/accept, rider writes via RPC only, locked while pending/approved/suspended, ops transitions via `admin_*` RPCs with a stored remark history (`rider_kyc_events`). Rider identity screen and admin reject-with-reason are built; suspend/reinstate and remark history have no UI yet; not on hosted Supabase |
+| F1.9 | Rider profile & edit requests | ⬜ | ADR-022. Submitting an edit request takes the rider offline until ops decides |
 
 ### 1.2 Norte Pabili
 
@@ -151,7 +153,8 @@ the same service-role updates the app performs), and any device or EAS build.
 
 - `supabase/functions/` holds only `kyc-upload` — no Xendit webhook, no match/reserve functions
 - `kyc-upload` has only run against the local stack — it is not deployed to any hosted project, so hosted KYC uploads fail until it is
-- No Supabase RPC/RLS integration tests; `docs/TESTING.md` targets unmet
+- KYC photos are shrunk to 1280 px on the phone so `kyc-upload` fits hosted Edge Function limits (ADR-018); not yet tested on a device or hosted
+- SQL tests (`supabase/tests/`, 173 assertions) cover KYC, the trust lock and the Pabili lifecycle; Padeliver and concurrent picks are not covered
 - KYC retention has no deactivation flag or purge job — the 12-month policy is documented, not enforced
 - Camera-only capture blocks gallery reuse but is **not** liveness: a photo of a photo can still pass a manual check; face-match stays Phase 2
 - `supabase/seed.sql` is empty, so `db reset` yields no test customer/rider
