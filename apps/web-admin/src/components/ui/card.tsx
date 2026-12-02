@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 
+/** Raised white card — soft-3D bevel (`shadow-card`) and top-lit sheen, like the mobile Card. */
 export function Card({
   className,
   children,
@@ -7,10 +8,7 @@ export function Card({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn(
-        "rounded-3xl bg-surface-card p-5 shadow-card",
-        className,
-      )}
+      className={cn("rounded-3xl bg-surface-card bg-sheen-light p-5 shadow-card", className)}
       {...props}
     >
       {children}
@@ -24,7 +22,7 @@ export function CardTitle({
   ...props
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h2 className={cn("text-sm font-semibold text-brand-graphite", className)} {...props}>
+    <h2 className={cn("text-sm font-semibold text-ink", className)} {...props}>
       {children}
     </h2>
   );

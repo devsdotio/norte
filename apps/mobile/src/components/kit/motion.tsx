@@ -1,5 +1,6 @@
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
+import { uiMotion } from "@norte/shared";
 import {
   AccessibilityInfo,
   Animated,
@@ -11,40 +12,63 @@ import {
 } from "react-native";
 
 /**
- * Motion for the kit. Everything here is subtle (≤ 4° tilt, ≤ 16 px travel,
- * ≤ 600 ms) and switches off when the OS asks for reduced motion.
+ * Motion for the kit, driven by the shared `uiMotion` tokens: quick and quiet
+ * (≤ 3° tilt, ≤ 10 px travel, ≤ 360 ms) and off when the OS asks for reduced
+ * motion. Everything runs on the native driver.
  */
 
-export const EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
+const [ox1, oy1, ox2, oy2] = uiMotion.easing.out;
+const [ix1, iy1, ix2, iy2] = uiMotion.easing.in;
+const [mx1, my1, mx2, my2] = uiMotion.easing.inOut;
 
-let reduceMotionCache = false;
+/** Decelerate — things arriving (the house curve). */
+export const EASE_OUT = Easing.bezier(ox1, oy1, ox2, oy2);
+/** Accelerate — things leaving. */
+export const EASE_IN = Easing.bezier(ix1, iy1, ix2, iy2);
+/** Symmetric — loops and moves between two resting states. */
+export const EASE_IN_OUT = Easing.bezier(mx1, my1, mx2, my2);
+
+export const DURATION = uiMotion.duration;
+export const SPRING = uiMotion.spring;
+
+/*
+ * One app-wide reduce-motion subscription. Each hook used to open its own
+ * AccessibilityInfo listener and async query, which on a busy screen meant
+ * dozens of native listeners and a first frame that animated before the
+ * answer arrived. Now the value is primed once at import and shared.
+ */
+let reduceMotion = false;
+const reduceMotionListeners = new Set<(value: boolean) => void>();
+
+function setReduceMotion(value: boolean) {
+  if (value === reduceMotion) return;
+  reduceMotion = value;
+  reduceMotionListeners.forEach((listener) => listener(value));
+}
+
+AccessibilityInfo.isReduceMotionEnabled()
+  .then(setReduceMotion)
+  .catch(() => undefined);
+AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
 
 /** True when the user turned on "Reduce motion" (iOS) / "Remove animations" (Android). */
 export function useReducedMotion(): boolean {
-  const [reduce, setReduce] = useState(reduceMotionCache);
+  const [reduce, setReduce] = useState(reduceMotion);
   useEffect(() => {
-    let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((value) => {
-        reduceMotionCache = value;
-        if (alive) setReduce(value);
-      })
-      .catch(() => undefined);
-    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", (value) => {
-      reduceMotionCache = value;
-      setReduce(value);
-    });
+    reduceMotionListeners.add(setReduce);
+    // Catch a change that landed between render and subscribe.
+    if (reduceMotion !== reduce) setReduce(reduceMotion);
     return () => {
-      alive = false;
-      sub.remove();
+      reduceMotionListeners.delete(setReduce);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return reduce;
 }
 
 type FadeInProps = {
   children: React.ReactNode;
-  /** ms before this item starts; use index × 60 for a stagger. */
+  /** ms before this item starts; use `staggerDelay(index)` for a list. */
   delay?: number;
   /** px the item rises from. */
   distance?: number;
@@ -54,9 +78,20 @@ type FadeInProps = {
 };
 
 /** Fades and rises its children in once, on mount. */
-export function FadeIn({ children, delay = 0, distance = 14, duration = 560, style }: FadeInProps) {
+/** Delay for the item at `index` in a staggered entrance (later items join together). */
+export function staggerDelay(index: number, base = 0): number {
+  return base + Math.min(index, uiMotion.staggerMax) * uiMotion.stagger;
+}
+
+export function FadeIn({
+  children,
+  delay = 0,
+  distance = uiMotion.enterDistance,
+  duration = uiMotion.duration.enter,
+  style,
+}: FadeInProps) {
   const reduce = useReducedMotion();
-  const progress = useRef(new Animated.Value(reduceMotionCache ? 1 : 0)).current;
+  const progress = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
 
   useEffect(() => {
     if (reduce) {
@@ -96,7 +131,10 @@ export function FadeIn({ children, delay = 0, distance = 14, duration = 560, sty
  * Press feedback with a subtle 3D tilt toward the finger: the surface
  * leans up to `maxTilt` degrees and sinks slightly, then springs back.
  */
-export function usePressDepth({ maxTilt = 4, sink = 0.975 }: { maxTilt?: number; sink?: number } = {}) {
+export function usePressDepth({
+  maxTilt = uiMotion.press.tilt,
+  sink = uiMotion.press.sink,
+}: { maxTilt?: number; sink?: number } = {}) {
   const reduce = useReducedMotion();
   const press = useRef(new Animated.Value(0)).current;
   const tiltX = useRef(new Animated.Value(0)).current;
@@ -108,7 +146,7 @@ export function usePressDepth({ maxTilt = 4, sink = 0.975 }: { maxTilt?: number;
   }
 
   function to(value: Animated.Value, toValue: number) {
-    return Animated.spring(value, { toValue, useNativeDriver: true, speed: 28, bounciness: 6 });
+    return Animated.spring(value, { toValue, useNativeDriver: true, ...SPRING.press });
   }
 
   function onPressIn(e: GestureResponderEvent) {
@@ -144,7 +182,7 @@ export function usePressDepth({ maxTilt = 4, sink = 0.975 }: { maxTilt?: number;
 }
 
 /** A looping 0→1→0 value for a soft "breathing" pulse (badges, live dots). */
-export function usePulse(active: boolean, period = 1800) {
+export function usePulse(active: boolean, period: number = uiMotion.pulse) {
   const reduce = useReducedMotion();
   const value = useRef(new Animated.Value(0)).current;
 
@@ -155,8 +193,8 @@ export function usePulse(active: boolean, period = 1800) {
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(value, { toValue: 1, duration: period / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(value, { toValue: 0, duration: period / 2, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(value, { toValue: 1, duration: period / 2, easing: EASE_IN_OUT, useNativeDriver: true }),
+        Animated.timing(value, { toValue: 0, duration: period / 2, easing: EASE_IN_OUT, useNativeDriver: true }),
       ]),
     );
     loop.start();

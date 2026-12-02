@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { useReducedMotion } from "./motion";
+import { SPRING, useReducedMotion } from "./motion";
 import { color, depth, sheen, font, radius, space, type } from "./theme";
 
 /* ---------- StatusPill ---------- */
@@ -336,8 +336,7 @@ export function BottomBar({ children }: { children: React.ReactNode }) {
       toValue: 1,
       delay: 250,
       useNativeDriver: true,
-      speed: 12,
-      bounciness: 6,
+      ...SPRING.settle,
     }).start();
   }, [reduce, enter]);
 

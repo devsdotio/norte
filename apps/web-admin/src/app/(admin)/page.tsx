@@ -1,10 +1,11 @@
-import { centavosToPhp } from "@norte/shared";
+import { PHASE1_BOGO, centavosToPhp } from "@norte/shared";
 
 import { AdminHeader } from "@/components/admin/header";
 import { PilotCtaBanner } from "@/components/dashboard/pilot-cta-banner";
 import { StatusDistribution } from "@/components/dashboard/status-distribution";
 import { ErrandsTable } from "@/components/errands/errands-table";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Notice } from "@/components/ui/notice";
 import {
   ACTIVE_ERRAND_STATUSES,
   fetchDashboardSummary,
@@ -19,12 +20,12 @@ function peso(centavos: number): string {
   })}`;
 }
 
-function StatCard({ label, value, note }: { label: string; value: string; note: string }) {
+function StatCard({ label, value, note, index }: { label: string; value: string; note: string; index: number }) {
   return (
-    <Card>
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-2 font-display text-2xl font-bold text-brand-graphite">{value}</p>
-      <p className="mt-1 text-xs text-slate-500">{note}</p>
+    <Card className={`animate-rise-in stagger-${index}`}>
+      <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{label}</p>
+      <p className="mt-2 font-display text-2xl font-bold tabular-nums text-ink">{value}</p>
+      <p className="mt-1 text-xs text-ink-muted">{note}</p>
     </Card>
   );
 }
@@ -50,9 +51,9 @@ export default async function DashboardPage() {
     return (
       <>
         <AdminHeader section="Dashboard" title="Operations overview" />
-        <div className="rounded-2xl bg-red-50 p-4 text-sm text-red-800">
+        <Notice tone="danger" title="Couldn't load the dashboard">
           {loadError ?? "Dashboard data unavailable."}
-        </div>
+        </Notice>
       </>
     );
   }
@@ -66,19 +67,22 @@ export default async function DashboardPage() {
       <AdminHeader section="Dashboard" title="Operations overview" />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Errands" value={String(summary.errandCount)} note={windowLabel} />
+        <StatCard index={0} label="Errands" value={String(summary.errandCount)} note={windowLabel} />
         <StatCard
+          index={1}
           label="Delivered"
           value={String(summary.delivered)}
           note={`${summary.cancelled} cancelled`}
         />
         <StatCard
+          index={2}
           label="Delivery fees"
           value={peso(summary.deliveryFeesCentavos)}
           note={`booked on ${windowLabel} errands`}
         />
         <StatCard
-          label="Commission (12%)"
+          index={3}
+          label={`Commission (${Math.round(PHASE1_BOGO.commissionRateOnDelivery * 100)}%)`}
           value={peso(summary.commissionCentavos)}
           note={`on ${peso(summary.goodsCentavos)} settled goods`}
         />
@@ -91,23 +95,23 @@ export default async function DashboardPage() {
           <CardTitle className="mb-4">Fleet &amp; queue</CardTitle>
           <dl className="grid gap-3 text-sm">
             <div className="flex items-center justify-between">
-              <dt className="text-slate-500">Online riders</dt>
-              <dd className="font-semibold text-brand-graphite">{summary.onlineRiders}</dd>
+              <dt className="text-ink-muted">Online riders</dt>
+              <dd className="font-semibold text-ink">{summary.onlineRiders}</dd>
             </div>
             <div className="flex items-center justify-between">
-              <dt className="text-slate-500">Active errands</dt>
-              <dd className="font-semibold text-brand-graphite">{summary.active}</dd>
+              <dt className="text-ink-muted">Active errands</dt>
+              <dd className="font-semibold text-ink">{summary.active}</dd>
             </div>
             <div className="flex items-center justify-between">
-              <dt className="text-slate-500">Awaiting rider or confirm</dt>
-              <dd className="font-semibold text-brand-graphite">{awaiting}</dd>
+              <dt className="text-ink-muted">Awaiting rider or confirm</dt>
+              <dd className="font-semibold text-ink">{awaiting}</dd>
             </div>
             <div className="flex items-center justify-between">
-              <dt className="text-slate-500">KYC pending / resubmit</dt>
-              <dd className="font-semibold text-brand-graphite">{summary.pendingKyc}</dd>
+              <dt className="text-ink-muted">KYC pending / resubmit</dt>
+              <dd className="font-semibold text-ink">{summary.pendingKyc}</dd>
             </div>
           </dl>
-          <p className="mt-4 text-xs text-slate-500">
+          <p className="mt-4 text-xs text-ink-muted">
             Active = {ACTIVE_ERRAND_STATUSES.join(", ")}.
           </p>
         </Card>
@@ -115,7 +119,7 @@ export default async function DashboardPage() {
 
       <Card className="mt-4">
         <CardTitle className="mb-1">Latest errands</CardTitle>
-        <p className="mb-2 text-xs text-slate-500">
+        <p className="mb-2 text-xs text-ink-muted">
           Newest 10 from <code>public.errands</code>.
         </p>
         <ErrandsTable rows={recent} />

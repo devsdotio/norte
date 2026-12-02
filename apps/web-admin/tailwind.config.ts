@@ -1,42 +1,149 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
+
+// Relative import: the pnpm workspace link can break on Windows (see next.config.ts).
+import { serviceColors } from "../../packages/shared/src/brand/tokens";
+import {
+  cssEasing,
+  toRgbChannels,
+  uiColor,
+  uiDepth,
+  uiMotion,
+  uiRadius,
+  uiSheen,
+  uiType,
+} from "../../packages/shared/src/brand/design-tokens";
+
+/*
+ * Every value here comes from @norte/shared design tokens (design-tokens.ts),
+ * the same source the mobile kit reads. Colours are emitted once as CSS
+ * variables (RGB channels) so opacity modifiers work: bg-info/10.
+ */
+
+const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+const cssVar = (name: string) => `rgb(var(--ui-${kebab(name)}) / <alpha-value>)`;
+
+const colorVars: Record<string, string> = {};
+for (const [name, hex] of Object.entries(uiColor)) colorVars[`--ui-${kebab(name)}`] = toRgbChannels(hex);
+for (const [name, hex] of Object.entries(serviceColors)) colorVars[`--ui-service-${name}`] = toRgbChannels(hex);
+
+const px = (n: number) => `${n}px`;
+const ms = (n: number) => `${n}ms`;
 
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
+  // Stagger classes are often built from an index (`stagger-${i}`).
+  safelist: Array.from({ length: uiMotion.staggerMax + 1 }, (_, i) => `stagger-${i}`),
   theme: {
     extend: {
       colors: {
-        // Values live in src/app/globals.css (CSS variables, RGB channels).
+        // Brand names (kept for existing classes).
         brand: {
-          blue: "rgb(var(--color-electric-blue) / <alpha-value>)",
-          coral: "rgb(var(--color-sunset-coral) / <alpha-value>)",
-          graphite: "rgb(var(--color-graphite-navy) / <alpha-value>)",
-          lavender: "rgb(var(--color-lavender-mist) / <alpha-value>)",
+          blue: cssVar("info"),
+          coral: cssVar("accent"),
+          graphite: cssVar("ink"),
+          lavender: cssVar("lavender"),
         },
-        service: {
-          pabili: "rgb(var(--color-service-pabili) / <alpha-value>)",
-          padeliver: "rgb(var(--color-service-padeliver) / <alpha-value>)",
+        // Roles.
+        ink: {
+          DEFAULT: cssVar("ink"),
+          muted: cssVar("inkMuted"),
+          subtle: cssVar("inkSubtle"),
         },
         surface: {
-          DEFAULT: "rgb(var(--color-surface) / <alpha-value>)",
-          card: "rgb(var(--color-surface-card) / <alpha-value>)",
-          muted: "rgb(var(--color-surface-muted) / <alpha-value>)",
+          DEFAULT: cssVar("page"),
+          card: cssVar("card"),
+          muted: cssVar("muted"),
+          lavender: cssVar("lavenderSoft"),
         },
+        line: cssVar("line"),
+        primary: { DEFAULT: cssVar("primary"), fg: cssVar("onPrimary") },
+        accent: { DEFAULT: cssVar("accent"), fg: cssVar("onAccent"), soft: cssVar("accentSoft") },
+        info: { DEFAULT: cssVar("info"), fg: cssVar("onInfo"), ink: cssVar("infoInk"), soft: cssVar("infoSoft") },
+        danger: { DEFAULT: cssVar("danger"), fg: cssVar("onDanger"), soft: cssVar("dangerSoft") },
+        warning: { DEFAULT: cssVar("warning"), soft: cssVar("warningSoft") },
+        success: { DEFAULT: cssVar("success"), soft: cssVar("successSoft") },
+        graphite: {
+          DEFAULT: cssVar("graphite"),
+          raised: cssVar("graphiteRaised"),
+          line: cssVar("graphiteLine"),
+          fg: cssVar("onGraphite"),
+          muted: cssVar("onGraphiteMuted"),
+        },
+        service: Object.fromEntries(
+          Object.keys(serviceColors).map((name) => [name, `rgb(var(--ui-service-${name}) / <alpha-value>)`]),
+        ),
       },
+      // Tailwind's lg/xl/2xl/3xl land on the shared soft-corner scale.
       borderRadius: {
-        "2xl": "1rem",
-        "3xl": "1.25rem",
+        lg: px(uiRadius.xs),
+        xl: px(uiRadius.sm),
+        "2xl": px(uiRadius.md),
+        "3xl": px(uiRadius.lg),
+        "4xl": px(uiRadius.xl),
       },
       boxShadow: {
-        card: "0 4px 24px -4px rgba(18, 20, 31, 0.08)",
-        soft: "0 2px 12px -2px rgba(18, 20, 31, 0.06)",
+        ...Object.fromEntries(Object.entries(uiDepth).map(([k, v]) => [kebab(k), v])),
+        // Old names, now soft 3D.
+        soft: uiDepth.chip,
       },
+      backgroundImage: Object.fromEntries(
+        Object.entries(uiSheen).map(([k, v]) => [`sheen-${k}`, v]),
+      ),
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
-        display: ["var(--font-sans)", "system-ui", "sans-serif"], // Figtree; headings use font-extrabold
+        display: ["var(--font-sans)", "system-ui", "sans-serif"],
       },
+      fontSize: Object.fromEntries(
+        Object.entries(uiType).map(([role, t]) => [
+          role,
+          [px(t.size), { lineHeight: px(t.lineHeight), fontWeight: String(t.weight), letterSpacing: px(t.tracking) }],
+        ]),
+      ),
+      transitionDuration: {
+        DEFAULT: ms(uiMotion.duration.fast),
+        ...Object.fromEntries(Object.entries(uiMotion.duration).map(([k, v]) => [k, ms(v)])),
+      },
+      transitionTimingFunction: {
+        DEFAULT: cssEasing(uiMotion.easing.out),
+        out: cssEasing(uiMotion.easing.out),
+        in: cssEasing(uiMotion.easing.in),
+        "in-out": cssEasing(uiMotion.easing.inOut),
+      },
+      keyframes: {
+        "rise-in": {
+          from: { opacity: "0", transform: `translateY(${uiMotion.enterDistance}px)` },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+        "float-slow": {
+          "0%, 100%": { transform: "translateY(0)" },
+          "50%": { transform: "translateY(-8px)" },
+        },
+        "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
+      },
+      animation: {
+        "rise-in": `rise-in ${ms(uiMotion.duration.enter)} ${cssEasing(uiMotion.easing.out)} both`,
+        "fade-in": `fade-in ${ms(uiMotion.duration.base)} ${cssEasing(uiMotion.easing.out)} both`,
+        "float-slow": `float-slow 6s ${cssEasing(uiMotion.easing.inOut)} infinite`,
+      },
+      minHeight: { touch: "44px" },
+      minWidth: { touch: "44px" },
     },
   },
-  plugins: [],
+  plugins: [
+    plugin(({ addBase, addUtilities }) => {
+      addBase({ ":root": colorVars });
+      // .stagger-0 … .stagger-6: animation delay for list entrances.
+      addUtilities(
+        Object.fromEntries(
+          Array.from({ length: uiMotion.staggerMax + 1 }, (_, i) => [
+            `.stagger-${i}`,
+            { animationDelay: ms(i * uiMotion.stagger) },
+          ]),
+        ),
+      );
+    }),
+  ],
 };
 
 export default config;

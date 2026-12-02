@@ -72,9 +72,19 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 ## Brand
 
 Palette: ADR-024 (keeps the Sunset Coral palette over the blueprint's Volt Lime / Midnight Ink in ADR-020;
-Figtree from ADR-020 stays). Tokens: `packages/shared/src/brand/tokens.ts` — apps import from there; web-admin
-keeps the palette as CSS variables in `apps/web-admin/src/app/globals.css`, exposed to Tailwind as `brand-blue`,
-`brand-coral`, `brand-graphite`, `brand-lavender` and `surface-*`.
+Figtree from ADR-020 stays). Palette: `packages/shared/src/brand/tokens.ts`.
+
+**Design tokens** (`packages/shared/src/brand/design-tokens.ts`) are the one UI language for every portal:
+colour by role (`uiColor`, AA-checked in tests), status tones (`uiTone`, `status-tones.ts`), spacing, radii,
+the Figtree ramp, motion (`uiMotion`: durations, easings, springs, stagger) and the soft-3D look — bevelled
+depth (`uiDepth`) and top-lit sheens (`uiSheen`). Mobile reads them in `apps/mobile/src/components/kit/theme.ts`
+(Android drops blurred layers for frame rate); web-admin turns them into Tailwind utilities in
+`apps/web-admin/tailwind.config.ts` (`text-ink-muted`, `bg-surface-card`, `shadow-card`, `bg-sheen-light`,
+`duration-fast`, `animate-rise-in`, …) with admin twins of the kit in `src/components/ui/` (Button, Badge, Notice,
+EmptyState, ReasonField, TableFrame). Don't hard-code a hex, shadow, duration or easing in an app — add a token.
+
+Motion: feedback ≤ 100 ms, transitions ≤ 320 ms, entrances ≤ 360 ms, travel ≤ 10 px; everything respects the OS
+reduced-motion setting.
 
 ### Core palette
 
@@ -85,7 +95,7 @@ keeps the palette as CSS variables in `apps/web-admin/src/app/globals.css`, expo
 | Dark surface | Graphite Navy | `#12141F` | Text, mobile dark surfaces, header blocks; neutrals on it are `graphiteColors` |
 | Light surface | Lavender Mist | `#DAD9FB` | Backgrounds, cards, dividers; in the app, the surface behind a selected option or a notice |
 
-Functional colors (errors, warnings) are separate from the brand: `feedbackColors` / Tailwind `danger`.
+Functional colors (errors, warnings, success) are separate from the brand: `uiColor.danger/warning/success` (+ `*Soft`) / Tailwind `danger`, `warning`, `success`; `feedbackColors` for charts.
 
 ### Service accents
 

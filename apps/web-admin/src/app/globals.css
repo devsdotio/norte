@@ -3,73 +3,50 @@
 @tailwind utilities;
 
 /*
- * Norte brand palette — keep in sync with packages/shared/src/brand/tokens.ts
- * and docs/PRODUCT.md (Brand). Channels are space-separated RGB so Tailwind
- * opacity modifiers work (e.g. bg-brand-blue/10).
+ * Colours, radii, soft-3D depth (shadow-*), sheens (bg-sheen-*), type ramp
+ * and motion all come from @norte/shared design tokens via tailwind.config.ts —
+ * the same source as the mobile kit. Don't add hex values here.
  */
-:root {
-  color-scheme: light;
 
-  /* Signature */
-  --color-electric-blue: 55 96 248; /* #3760F8 — Signature 1 */
-  --color-sunset-coral: 255 122 89; /* #FF7A59 — Signature 2 (graphite text on it) */
-
-  /* Surfaces */
-  --color-graphite-navy: 18 20 31; /* #12141F — Dark surface */
-  --color-lavender-mist: 218 217 251; /* #DAD9FB — Light surface */
-
-  /* Derived app surfaces (tints of Lavender Mist) */
-  --color-surface: 246 246 254; /* #F6F6FE — page background */
-  --color-surface-card: 255 255 255; /* #FFFFFF — cards */
-  --color-surface-muted: 236 235 253; /* #ECEBFD — borders, wells */
-
-  /* Service accents */
-  --color-service-pabili: 239 68 68; /* #EF4444 */
-  --color-service-padeliver: 245 158 11; /* #F59E0B */
-}
-
-body {
-  @apply bg-surface text-brand-graphite antialiased;
-}
-
-::selection {
-  @apply bg-brand-coral text-brand-graphite;
-}
-
-/* Entrance motion for auth surfaces; disabled for reduced-motion users. */
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
+@layer base {
+  :root {
+    color-scheme: light;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  body {
+    @apply bg-surface text-ink antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    @apply bg-accent text-accent-fg;
+  }
+
+  /*
+   * One keyboard focus ring everywhere (mouse clicks don't show it). An
+   * outline follows the element's own radius and leaves its bevel intact.
+   */
+  :focus-visible {
+    outline: 2px solid rgb(var(--ui-info));
+    outline-offset: 2px;
+  }
+
+  /* Native disabled cursor for every control. */
+  button:disabled,
+  [aria-disabled="true"] {
+    @apply cursor-not-allowed;
   }
 }
 
-@keyframes float-slow {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-@layer utilities {
-  .animate-rise-in {
-    animation: rise-in 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  .animate-float-slow {
-    animation: float-slow 6s ease-in-out infinite;
-  }
-}
-
+/* Reduced motion: drop movement, keep instant state changes. */
 @media (prefers-reduced-motion: reduce) {
-  .animate-rise-in,
-  .animate-float-slow {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 }

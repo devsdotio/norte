@@ -15,7 +15,7 @@ type ChipProps = {
 
 /** Pill with an icon ("🥬 Vegan"). Selected = bevelled graphite. */
 export function Chip({ label, icon, iconColor, selected, onPress }: ChipProps) {
-  const press = usePressDepth({ maxTilt: 6, sink: 0.95 });
+  const press = usePressDepth({ maxTilt: 4, sink: 0.95 });
 
   return (
     <Pressable

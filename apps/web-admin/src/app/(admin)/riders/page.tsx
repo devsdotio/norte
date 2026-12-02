@@ -1,6 +1,7 @@
 import { AdminHeader } from "@/components/admin/header";
 import { RidersTable } from "@/components/riders/riders-table";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Notice } from "@/components/ui/notice";
 import { fetchRiders, type RiderListRow } from "@/lib/admin/riders";
 
 export default async function RidersPage() {
@@ -24,13 +25,15 @@ export default async function RidersPage() {
       <AdminHeader section="Fleet" title="Riders" />
       <Card>
         <CardTitle className="mb-1">Riders &amp; float</CardTitle>
-        <p className="mb-2 text-xs text-slate-500">
+        <p className="mb-2 text-xs text-ink-muted">
           {rows.length} rider profiles · {online} online · {approved} KYC-approved. Available float
           uses the tier cap from <code>@norte/shared</code>.
         </p>
 
         {loadError ? (
-          <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{loadError}</div>
+          <Notice tone="danger" title="Couldn't load riders" className="mt-4">
+            {loadError}
+          </Notice>
         ) : (
           <RidersTable rows={rows} />
         )}

@@ -7,7 +7,7 @@ export default function SettingsPage() {
       <AdminHeader section="Admin" title="Settings" />
       <Card>
         <CardTitle>Environment</CardTitle>
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-ink-muted">
           Copy keys from the root <code>.env.example</code> into <code>apps/web-admin/.env</code>
           (the service role key stays server-only).
         </p>

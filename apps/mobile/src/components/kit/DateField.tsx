@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
-  Easing,
   FlatList,
   Modal,
   Pressable,
@@ -13,7 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "./Icon";
-import { useReducedMotion } from "./motion";
+import { DURATION, EASE_IN, useReducedMotion } from "./motion";
 import { TOUCH, color, depth, font, radius, sheen, space, type } from "./theme";
 
 const MONTHS = [
@@ -201,8 +200,8 @@ function DateSheet({
     }
     Animated.timing(shown, {
       toValue: 0,
-      duration: 200,
-      easing: Easing.in(Easing.cubic),
+      duration: DURATION.base,
+      easing: EASE_IN,
       useNativeDriver: true,
     }).start(() => then());
   }

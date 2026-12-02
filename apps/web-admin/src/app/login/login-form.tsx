@@ -1,18 +1,20 @@
 "use client";
 
-import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { useActionState, useState } from "react";
 import { type LoginState, signInWithEmail } from "./actions";
+import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 
 type LoginFormProps = {
   nextPath: string;
 };
 
 const inputClass =
-  "peer h-12 w-full rounded-2xl border border-surface-muted bg-surface pl-11 pr-4 text-base text-brand-graphite outline-none transition placeholder:text-slate-400 focus:border-brand-blue focus:bg-white focus:ring-4 focus:ring-brand-blue/15 sm:text-sm";
+  "peer h-12 w-full rounded-2xl border border-transparent bg-surface-muted pl-11 pr-4 text-base text-ink shadow-well outline-none transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none focus:ring-4 focus:ring-info/15 focus-visible:outline-none aria-[invalid=true]:border-danger sm:text-sm";
 
 const iconClass =
-  "pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 transition peer-focus:text-brand-blue";
+  "pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle transition duration-fast peer-focus:text-info";
 
 export function LoginForm({ nextPath }: LoginFormProps) {
   const [state, formAction, pending] = useActionState<LoginState, FormData>(
@@ -26,7 +28,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       <input type="hidden" name="next" value={nextPath} />
 
       <div>
-        <label htmlFor="email" className="mb-2 block text-sm font-semibold text-brand-graphite">
+        <label htmlFor="email" className="mb-2 block text-sm font-semibold text-ink">
           Email
         </label>
         <div className="relative">
@@ -38,6 +40,8 @@ export function LoginForm({ nextPath }: LoginFormProps) {
             placeholder="you@example.com"
             required
             autoFocus
+            aria-invalid={state.error ? true : undefined}
+            aria-describedby={state.error ? "login-error" : undefined}
             className={inputClass}
           />
           <Mail aria-hidden className={iconClass} />
@@ -45,7 +49,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       </div>
 
       <div>
-        <label htmlFor="password" className="mb-2 block text-sm font-semibold text-brand-graphite">
+        <label htmlFor="password" className="mb-2 block text-sm font-semibold text-ink">
           Password
         </label>
         <div className="relative">
@@ -56,6 +60,8 @@ export function LoginForm({ nextPath }: LoginFormProps) {
             autoComplete="current-password"
             placeholder="••••••••"
             required
+            aria-invalid={state.error ? true : undefined}
+            aria-describedby={state.error ? "login-error" : undefined}
             className={`${inputClass} pr-12`}
           />
           <Lock aria-hidden className={iconClass} />
@@ -64,7 +70,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
             onClick={() => setShowPassword((v) => !v)}
             aria-label={showPassword ? "Hide password" : "Show password"}
             aria-pressed={showPassword}
-            className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl text-slate-400 transition hover:bg-surface-muted hover:text-brand-graphite focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+            className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl text-ink-subtle transition duration-fast hover:bg-surface-card hover:text-ink"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
@@ -72,35 +78,22 @@ export function LoginForm({ nextPath }: LoginFormProps) {
       </div>
 
       {state.error ? (
-        <div
-          className="flex gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
-          role="alert"
-        >
-          <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>{state.error}</p>
-        </div>
+        <Notice tone="danger">
+          <span id="login-error">{state.error}</span>
+        </Notice>
       ) : null}
 
-      <button
+      <Button
         type="submit"
-        disabled={pending}
-        className="group relative flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-full bg-brand-coral text-sm font-bold text-brand-graphite transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-coral/40 disabled:cursor-not-allowed disabled:opacity-70"
+        variant="accent"
+        size="lg"
+        loading={pending}
+        loadingLabel="Signing in…"
+        className="group w-full"
       >
-        {pending ? (
-          <>
-            <Loader2 aria-hidden className="h-4 w-4 animate-spin" />
-            Signing in…
-          </>
-        ) : (
-          <>
-            Sign in
-            <ArrowRight
-              aria-hidden
-              className="h-4 w-4 transition group-hover:translate-x-0.5 motion-reduce:transition-none"
-            />
-          </>
-        )}
-      </button>
+        Sign in
+        <ArrowRight aria-hidden className="transition-transform duration-fast group-hover:translate-x-0.5" />
+      </Button>
     </form>
   );
 }

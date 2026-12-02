@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { useReducedMotion, usePressDepth } from "./motion";
+import { SPRING, useReducedMotion, usePressDepth } from "./motion";
 import { TOUCH, color, depth, sheen, font, radius, space, type } from "./theme";
 
 /** 0 → 1 spring that follows `on`; used for lift and pop-in. */
@@ -15,7 +15,7 @@ function useSelectSpring(on: boolean) {
       value.setValue(on ? 1 : 0);
       return;
     }
-    Animated.spring(value, { toValue: on ? 1 : 0, useNativeDriver: true, speed: 20, bounciness: 9 }).start();
+    Animated.spring(value, { toValue: on ? 1 : 0, useNativeDriver: true, ...SPRING.select }).start();
   }, [on, reduce, value]);
   return value;
 }

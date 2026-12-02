@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { useReducedMotion, usePressDepth } from "./motion";
+import { SPRING, useReducedMotion, usePressDepth } from "./motion";
 import { color, depth, sheen, radius, space, type } from "./theme";
 
 export type TabItem = {
@@ -74,8 +74,7 @@ function useFocusSpring(focused: boolean) {
     Animated.spring(v, {
       toValue: focused ? 1 : 0,
       useNativeDriver: true,
-      speed: 18,
-      bounciness: 10,
+      ...SPRING.select,
     }).start();
   }, [focused, reduce, v]);
   return v;

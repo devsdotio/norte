@@ -1,6 +1,7 @@
 import { AdminHeader } from "@/components/admin/header";
 import { ErrandsTable } from "@/components/errands/errands-table";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Notice } from "@/components/ui/notice";
 import { fetchRecentErrands } from "@/lib/admin/errands";
 
 export default async function ErrandsPage() {
@@ -21,13 +22,15 @@ export default async function ErrandsPage() {
       <AdminHeader section="Operations" title="Errands" />
       <Card>
         <CardTitle className="mb-1">Active &amp; recent errands</CardTitle>
-        <p className="mb-2 text-xs text-slate-500">
+        <p className="mb-2 text-xs text-ink-muted">
           Latest {rows.length || 50} requests from <code>public.errands</code>, newest first.
           Status filters and re-dispatch land in a later pass.
         </p>
 
         {loadError ? (
-          <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{loadError}</div>
+          <Notice tone="danger" title="Couldn't load errands" className="mt-4">
+            {loadError}
+          </Notice>
         ) : (
           <ErrandsTable rows={rows} />
         )}

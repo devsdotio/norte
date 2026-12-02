@@ -1,5 +1,6 @@
-import { Bike, FileCheck2, MapPinned, ShieldAlert, ShoppingBag } from "lucide-react";
+import { Bike, FileCheck2, MapPinned, ShoppingBag } from "lucide-react";
 import { safeNextPath } from "@/lib/safe-redirect";
+import { Notice } from "@/components/ui/notice";
 import { LoginForm } from "./login-form";
 
 type LoginPageProps = {
@@ -19,22 +20,16 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="animate-rise-in w-full max-w-sm">
           <Wordmark className="mb-12 text-brand-graphite lg:hidden" />
 
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-brand-graphite">
+          <h1 className="text-display text-ink">
             Sign in
           </h1>
-          <p className="mt-2 text-sm text-slate-500">Use your Norte admin account.</p>
+          <p className="mt-2 text-sm text-ink-muted">Use your Norte admin account.</p>
 
           {forbidden ? (
-            <div
-              className="mt-6 flex gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900"
-              role="alert"
-            >
-              <ShieldAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
-              <p>
-                This account isn&apos;t an admin. Ask an existing admin to grant access, then sign
-                in again.
-              </p>
-            </div>
+            <Notice tone="warning" title="No admin access" className="mt-6">
+              This account isn&apos;t an admin. Ask an existing admin to grant access, then sign in
+              again.
+            </Notice>
           ) : null}
 
           <div className="mt-8">
@@ -67,7 +62,7 @@ function BrandPanel() {
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(rgb(var(--color-lavender-mist))_1px,transparent_1px),linear-gradient(90deg,rgb(var(--color-lavender-mist))_1px,transparent_1px)] [background-size:48px_48px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"
+        className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(rgb(var(--ui-lavender))_1px,transparent_1px),linear-gradient(90deg,rgb(var(--ui-lavender))_1px,transparent_1px)] [background-size:48px_48px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]"
       />
       <Rings />
 

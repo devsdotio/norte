@@ -10,7 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
-import { FadeIn, useReducedMotion } from "./motion";
+import { FadeIn, staggerDelay, useReducedMotion } from "./motion";
 import { color, space } from "./theme";
 
 type AppScreenProps = {
@@ -23,8 +23,6 @@ type AppScreenProps = {
   onRefresh?: () => void;
 };
 
-/** ms between each section's entrance. */
-const STAGGER = 50;
 /** Only the sections visible on arrival animate; the rest are simply there. */
 const ANIMATED_SECTIONS = 4;
 
@@ -101,9 +99,7 @@ export function AppScreen({ header, children, bottomBar, refreshing, onRefresh }
             i < ANIMATED_SECTIONS ? (
               <FadeIn
                 key={(child as React.ReactElement).key ?? i}
-                delay={60 + i * STAGGER}
-                duration={360}
-                distance={10}
+                delay={staggerDelay(i, 60)}
               >
                 {child}
               </FadeIn>
