@@ -70,13 +70,14 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 
 ### Core palette
 
-| Role | Hex |
-|------|-----|
-| Royal Cobalt | `#1D4ED8` |
-| Tropical Teal | `#14B8A6` |
-| Fresh Mint | `#5EEAD4` |
-| Deep Midnight Navy | `#0F172A` |
-| Deep Charcoal | `#18181B` |
+| Role | Name | Hex |
+|------|------|-----|
+| Signature 1 | Electric Blue | `#3760F8` |
+| Signature 2 | Sunset Coral | `#FF7A59` |
+| Dark surface | Graphite Navy | `#12141F` |
+| Light surface | Lavender Mist | `#DAD9FB` |
+
+Primary actions are Sunset Coral with **Graphite Navy text** (white on coral fails WCAG AA contrast). Mobile screens use Graphite Navy surfaces; neutrals on them come from `graphiteColors` in the tokens file. Web admin keeps the palette as CSS variables in `apps/web-admin/src/app/globals.css`, exposed to Tailwind as `brand-blue`, `brand-coral`, `brand-graphite`, `brand-lavender` and `surface-*`.
 
 ### Service accents
 

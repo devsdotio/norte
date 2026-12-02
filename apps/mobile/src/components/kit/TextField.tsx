@@ -1,0 +1,122 @@
+import { useState } from "react";
+import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+
+import { Icon, type IconName } from "./Icon";
+import { color, radius, space, type } from "./theme";
+
+type TextFieldProps = TextInputProps & {
+  label?: string;
+  icon?: IconName;
+  /** Text before the value, e.g. "₱". */
+  prefix?: string;
+  /** "dark" = for use inside the graphite header (the inspo's search bar). */
+  tone?: "light" | "dark";
+  hint?: string;
+};
+
+export function TextField({
+  label,
+  icon,
+  prefix,
+  tone = "light",
+  hint,
+  multiline,
+  onFocus,
+  onBlur,
+  style,
+  ...props
+}: TextFieldProps) {
+  const [focused, setFocused] = useState(false);
+  const dark = tone === "dark";
+
+  return (
+    <View>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
+      <View
+        style={[
+          styles.box,
+          dark ? styles.boxDark : styles.boxLight,
+          multiline && styles.boxMultiline,
+          focused && styles.boxFocused,
+        ]}
+      >
+        {icon ? (
+          <Icon name={icon} size={18} color={dark ? color.onGraphiteMuted : color.textMuted} />
+        ) : null}
+        {prefix ? <Text style={[styles.prefix, dark && { color: color.white }]}>{prefix}</Text> : null}
+        <TextInput
+          placeholderTextColor={dark ? color.onGraphiteMuted : color.textSubtle}
+          selectionColor={color.coral}
+          accessibilityLabel={label ?? props.placeholder}
+          multiline={multiline}
+          textAlignVertical={multiline ? "top" : "center"}
+          {...props}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
+          style={[styles.input, dark && { color: color.white }, multiline && styles.inputMultiline, style]}
+        />
+      </View>
+      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  label: {
+    ...type.caption,
+    fontWeight: "600",
+    color: color.textMuted,
+    marginBottom: space.sm,
+  },
+  box: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    minHeight: 52,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  boxLight: {
+    backgroundColor: color.card,
+    borderColor: color.border,
+  },
+  boxDark: {
+    backgroundColor: color.graphiteRaised,
+    borderColor: color.graphiteRaised,
+  },
+  boxMultiline: {
+    alignItems: "flex-start",
+    paddingTop: space.md,
+  },
+  boxFocused: {
+    borderColor: color.coral,
+  },
+  prefix: {
+    ...type.body,
+    fontWeight: "700",
+    color: color.text,
+  },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 16,
+    color: color.text,
+    paddingVertical: space.md,
+  },
+  inputMultiline: {
+    minHeight: 72,
+    paddingTop: 0,
+  },
+  hint: {
+    ...type.caption,
+    color: color.textMuted,
+    marginTop: space.xs,
+  },
+});

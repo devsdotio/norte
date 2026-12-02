@@ -2,7 +2,6 @@ import {
   KYC_CONSENT_VERSION,
   KycDocumentKind,
   VehicleTier,
-  brandColors,
   kycDocumentKindHints,
   kycDocumentKindLabels,
   missingKycKinds,
@@ -11,13 +10,35 @@ import {
 } from "@norte/shared";
 import { useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator } from "react-native";
 
-import { Button, ErrorText, Screen, Subtitle, Title } from "@/components/ui";
+import {
+  AppScreen,
+  BottomBar,
+  Card,
+  Checkbox,
+  KitButton,
+  ListRow,
+  Notice,
+  Section,
+  StatusPill,
+  color,
+  type IconName,
+} from "@/components/kit";
+import { OnboardingHeader } from "@/features/rider/OnboardingHeader";
 import { useAuth } from "@/lib/auth-context";
 import { captureKycPhoto, fetchKycDocuments, uploadKycDocument } from "@/lib/kyc-upload";
-import { acceptKycConsent } from "@/lib/rider-vehicle";
 import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
+import { acceptKycConsent } from "@/lib/rider-vehicle";
+
+const DOC_ICON: Record<KycDocKind, IconName> = {
+  [KycDocumentKind.GovernmentId]: "id-card-outline",
+  [KycDocumentKind.DriversLicenseFront]: "card-outline",
+  [KycDocumentKind.DriversLicenseBack]: "card-outline",
+  [KycDocumentKind.VehicleOr]: "document-text-outline",
+  [KycDocumentKind.VehicleCr]: "document-text-outline",
+  [KycDocumentKind.Selfie]: "happy-outline",
+};
 
 export default function RiderDocumentsScreen() {
   const router = useRouter();
@@ -55,7 +76,7 @@ export default function RiderDocumentsScreen() {
       return;
     }
     if (!consent) {
-      setError("Tick the consent box first — we cannot store ID photos without it.");
+      setError("Tick the consent box first — we can't store ID photos without it.");
       return;
     }
 
@@ -93,6 +114,7 @@ export default function RiderDocumentsScreen() {
   }
 
   const canContinue = missing.length === 0 && consent;
+  const doneCount = required.length - missing.length;
 
   function onContinue() {
     if (tier === VehicleTier.MicroMobility) {
@@ -103,102 +125,76 @@ export default function RiderDocumentsScreen() {
   }
 
   return (
-    <Screen>
-      <Title>Verification documents</Title>
-      <Subtitle>
-        Customers only see verified riders, so ops checks every document against your unit. Every
-        photo is taken with the camera inside the app — gallery uploads are blocked for all of them.
-      </Subtitle>
+    <AppScreen
+      header={
+        <OnboardingHeader
+          step="Documents"
+          title="Verify it's you"
+          onBack={router.canGoBack() ? () => router.back() : undefined}
+        />
+      }
+      bottomBar={
+        <BottomBar>
+          <KitButton
+            label={missing.length === 0 ? "Continue" : `${missing.length} still needed`}
+            icon={missing.length === 0 ? "arrow-forward" : undefined}
+            onPress={onContinue}
+            disabled={!canContinue}
+          />
+        </BottomBar>
+      }
+    >
+      {error ? <Notice>{error}</Notice> : null}
 
-      <View style={styles.list}>
-        {required.map((kind) => {
-          const done = uploaded.includes(kind);
-          const loading = busyKind === kind;
-          const isSelfie = kind === KycDocumentKind.Selfie;
-          return (
-            <Pressable
-              key={kind}
-              accessibilityRole="button"
-              onPress={() => onPick(kind)}
-              disabled={loading}
-              style={[styles.card, done && styles.cardDone]}
-            >
-              <Text style={styles.cardTitle}>{kycDocumentKindLabels[kind]}</Text>
-              <Text style={styles.cardHint}>{kycDocumentKindHints[kind]}</Text>
-              <Text style={styles.cardStatus}>
-                {loading
-                  ? "Uploading…"
-                  : done
-                    ? isSelfie
-                      ? "Selfie captured · tap to retake"
-                      : "Captured · tap to retake"
-                    : isSelfie
-                      ? "Tap to take selfie"
-                      : "Tap to take photo"}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: consent }}
-        onPress={() => setConsent((value) => !value)}
-        style={styles.consentRow}
+      <Section
+        title="Consent"
+        hint="Needed before any photo is taken."
       >
-        <View style={[styles.checkbox, consent && styles.checkboxOn]}>
-          {consent ? <Text style={styles.checkboxMark}>✓</Text> : null}
-        </View>
-        <Text style={styles.consentText}>
-          I agree that Norte may collect my government ID, driver&apos;s license, OR/CR and a
-          selfie, compare my selfie to my license, and keep these images for 12 months after my
-          account is deactivated, to verify me and resolve disputes. (Consent v{KYC_CONSENT_VERSION})
-        </Text>
-      </Pressable>
+        <Card>
+          <Checkbox checked={consent} onChange={setConsent}>
+            I agree that Norte may collect my government ID, driver&apos;s license, OR/CR and a
+            selfie, compare my selfie to my license, and keep these images for 12 months after my
+            account is deactivated, to verify me and resolve disputes. (Consent v{KYC_CONSENT_VERSION})
+          </Checkbox>
+        </Card>
+      </Section>
 
-      {error ? <ErrorText>{error}</ErrorText> : null}
+      <Section
+        title="Photos"
+        hint="Taken with the in-app camera only — gallery uploads are blocked. Tap a row to capture or retake."
+      >
+        <Card flush>
+          {required.map((kind, i) => {
+            const done = uploaded.includes(kind);
+            const loading = busyKind === kind;
+            return (
+              <ListRow
+                key={kind}
+                icon={done ? "checkmark-circle" : DOC_ICON[kind]}
+                iconTone="coral"
+                label={kycDocumentKindLabels[kind]}
+                detail={kycDocumentKindHints[kind]}
+                divider={i < required.length - 1}
+                disabled={loading || busyKind != null}
+                onPress={() => void onPick(kind)}
+                right={
+                  loading ? (
+                    <ActivityIndicator color={color.coral} />
+                  ) : done ? (
+                    <StatusPill tone="muted" label="Retake" />
+                  ) : (
+                    <StatusPill tone="coral" icon="camera" label={kind === KycDocumentKind.Selfie ? "Selfie" : "Capture"} />
+                  )
+                }
+              />
+            );
+          })}
+        </Card>
+      </Section>
 
-      <Button
-        label={
-          missing.length === 0
-            ? "Continue"
-            : `Still needed: ${missing.length} document${missing.length === 1 ? "" : "s"}`
-        }
-        onPress={onContinue}
-        disabled={!canContinue}
-      />
-    </Screen>
+      <Notice tone="info">
+        {`${doneCount} of ${required.length} captured. Ops checks every photo against your unit before you can go online.`}
+      </Notice>
+    </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  list: { gap: 10, marginBottom: 12 },
-  card: {
-    borderWidth: 1,
-    borderColor: "#334155",
-    borderRadius: 12,
-    padding: 14,
-    backgroundColor: "#1E293B",
-  },
-  cardDone: {
-    borderColor: brandColors.tropicalTeal,
-  },
-  cardTitle: { color: brandColors.white, fontSize: 16, fontWeight: "600" },
-  cardHint: { color: "#94A3B8", fontSize: 12, marginTop: 4 },
-  cardStatus: { color: "#E2E8F0", marginTop: 8, fontSize: 14 },
-  consentRow: { flexDirection: "row", alignItems: "flex-start", gap: 10, marginBottom: 12 },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: "#64748B",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 1,
-  },
-  checkboxOn: { backgroundColor: brandColors.tropicalTeal, borderColor: brandColors.tropicalTeal },
-  checkboxMark: { color: brandColors.deepMidnightNavy, fontWeight: "700", fontSize: 14 },
-  consentText: { color: "#94A3B8", fontSize: 12, lineHeight: 17, flex: 1 },
-});

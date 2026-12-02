@@ -19,12 +19,12 @@ export function Sidebar({ displayName = "Admin", kycBadge }: SidebarProps) {
   return (
     <aside className="flex h-full w-[248px] shrink-0 flex-col rounded-3xl bg-surface-card p-4 shadow-card">
       <div className="mb-6 flex items-center gap-3 px-2 pt-2">
-        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-brand-cobalt to-brand-teal text-sm font-bold text-white">
+        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-brand-blue to-brand-graphite text-sm font-bold text-white">
           {displayName.slice(0, 1).toUpperCase()}
         </div>
         <div>
           <p className="text-xs text-slate-500">Hello,</p>
-          <p className="font-display text-sm font-semibold text-brand-navy">{displayName}</p>
+          <p className="font-display text-sm font-semibold text-brand-graphite">{displayName}</p>
         </div>
       </div>
 
@@ -43,8 +43,8 @@ export function Sidebar({ displayName = "Admin", kycBadge }: SidebarProps) {
               className={cn(
                 "flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-medium transition-colors",
                 active
-                  ? "bg-brand-cobalt text-white shadow-soft"
-                  : "text-slate-600 hover:bg-surface-muted hover:text-brand-navy",
+                  ? "bg-brand-blue text-white shadow-soft"
+                  : "text-slate-600 hover:bg-surface-muted hover:text-brand-graphite",
               )}
             >
               <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />
@@ -64,7 +64,7 @@ export function Sidebar({ displayName = "Admin", kycBadge }: SidebarProps) {
         })}
       </nav>
 
-      <div className="mt-4 rounded-2xl bg-gradient-to-br from-brand-cobalt to-[#3B5BDB] p-4 text-white shadow-soft">
+      <div className="mt-4 rounded-2xl bg-gradient-to-br from-brand-blue to-brand-graphite p-4 text-white shadow-soft">
         <div className="mb-3 flex items-center gap-2 text-xs font-medium opacity-90">
           <Package className="h-4 w-4" />
           Today&apos;s pilot
@@ -77,7 +77,7 @@ export function Sidebar({ displayName = "Admin", kycBadge }: SidebarProps) {
         <p className="mt-3 text-[10px] opacity-75">{adminPilotTagline}</p>
         <button
           type="button"
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-white py-2 text-xs font-semibold text-brand-cobalt"
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-white py-2 text-xs font-semibold text-brand-blue"
         >
           New errand
           <Plus className="h-3.5 w-3.5" />

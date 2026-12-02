@@ -1,18 +1,25 @@
 import { Tabs } from "expo-router";
-import { brandColors } from "@norte/shared";
+
+import { FloatingTabBar, color, type TabItem } from "@/components/kit";
+
+/** Order here is the order in the bar; "services" is the raised centre button. */
+const TABS: Record<string, TabItem> = {
+  index: { label: "Home", icon: "home-outline", iconActive: "home" },
+  activity: { label: "Activity", icon: "receipt-outline", iconActive: "receipt" },
+  services: { label: "Services", icon: "grid-outline", iconActive: "grid" },
+  messages: { label: "Messages", icon: "chatbubbles-outline", iconActive: "chatbubbles" },
+  account: { label: "Account", icon: "person-outline", iconActive: "person" },
+};
 
 export default function CustomerTabsLayout() {
   return (
     <Tabs
-      screenOptions={{
-        headerStyle: { backgroundColor: brandColors.deepMidnightNavy },
-        headerTintColor: brandColors.white,
-        tabBarStyle: { backgroundColor: "#0F172A", borderTopColor: "#1E293B" },
-        tabBarActiveTintColor: brandColors.tropicalTeal,
-        tabBarInactiveTintColor: "#64748B",
-      }}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.background } }}
+      tabBar={(props) => <FloatingTabBar {...props} items={TABS} center="services" />}
     >
-      <Tabs.Screen name="index" options={{ title: "Home" }} />
+      {Object.entries(TABS).map(([name, item]) => (
+        <Tabs.Screen key={name} name={name} options={{ title: item.label }} />
+      ))}
     </Tabs>
   );
 }

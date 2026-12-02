@@ -5,21 +5,21 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Values live in src/app/globals.css (CSS variables, RGB channels).
         brand: {
-          cobalt: "#1D4ED8",
-          teal: "#14B8A6",
-          mint: "#5EEAD4",
-          navy: "#0F172A",
-          charcoal: "#18181B",
+          blue: "rgb(var(--color-electric-blue) / <alpha-value>)",
+          coral: "rgb(var(--color-sunset-coral) / <alpha-value>)",
+          graphite: "rgb(var(--color-graphite-navy) / <alpha-value>)",
+          lavender: "rgb(var(--color-lavender-mist) / <alpha-value>)",
         },
         service: {
-          pabili: "#EF4444",
-          padeliver: "#F59E0B",
+          pabili: "rgb(var(--color-service-pabili) / <alpha-value>)",
+          padeliver: "rgb(var(--color-service-padeliver) / <alpha-value>)",
         },
         surface: {
-          DEFAULT: "#F4F6FA",
-          card: "#FFFFFF",
-          muted: "#E8ECF4",
+          DEFAULT: "rgb(var(--color-surface) / <alpha-value>)",
+          card: "rgb(var(--color-surface-card) / <alpha-value>)",
+          muted: "rgb(var(--color-surface-muted) / <alpha-value>)",
         },
       },
       borderRadius: {
@@ -27,8 +27,8 @@ const config: Config = {
         "3xl": "1.25rem",
       },
       boxShadow: {
-        card: "0 4px 24px -4px rgba(15, 23, 42, 0.08)",
-        soft: "0 2px 12px -2px rgba(15, 23, 42, 0.06)",
+        card: "0 4px 24px -4px rgba(18, 20, 31, 0.08)",
+        soft: "0 2px 12px -2px rgba(18, 20, 31, 0.06)",
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],

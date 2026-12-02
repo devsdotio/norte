@@ -1,6 +1,8 @@
 import { KycStatus, type VehicleTier } from "@norte/shared";
 
 import { supabase } from "./supabase";
+import * as proto from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 export type RiderProfileRow = {
   profileId: string;
@@ -43,6 +45,7 @@ export function mapRiderProfileRow(row: RiderProfileDbRow): RiderProfileRow {
 export async function fetchOwnRiderProfile(
   userId: string,
 ): Promise<RiderProfileRow | null> {
+  if (PROTOTYPE_MODE) return proto.fetchOwnRiderProfile();
   const { data, error } = await supabase
     .from("rider_profiles")
     .select(RIDER_PROFILE_COLUMNS)
@@ -61,6 +64,7 @@ export async function setRiderServiceToggles(input: {
   pabiliEnabled: boolean;
   padeliverEnabled: boolean;
 }): Promise<{ profile?: RiderProfileRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.setRiderServiceToggles(input);
   const { data, error } = await supabase.rpc("rider_set_service_toggles", {
     p_pabili_enabled: input.pabiliEnabled,
     p_padeliver_enabled: input.padeliverEnabled,
@@ -80,6 +84,7 @@ export async function createRiderProfile(input: {
   displayName: string;
   vehicleTier: VehicleTier;
 }): Promise<{ error?: string }> {
+  if (PROTOTYPE_MODE) return proto.createRiderProfile(input);
   const { error: ensureError } = await supabase.rpc("ensure_user_profile");
   if (ensureError) {
     return { error: ensureError.message };

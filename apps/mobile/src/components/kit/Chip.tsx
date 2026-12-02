@@ -1,0 +1,65 @@
+import { Animated, Pressable, StyleSheet, Text } from "react-native";
+
+import { Icon, type IconName } from "./Icon";
+import { usePressDepth } from "./motion";
+import { TOUCH, color, depth, radius, space, type } from "./theme";
+
+type ChipProps = {
+  label: string;
+  icon?: IconName;
+  /** Colour of the icon when not selected. */
+  iconColor?: string;
+  selected?: boolean;
+  onPress?: () => void;
+};
+
+/** Pill with an icon ("🥬 Vegan"). Selected = bevelled graphite. */
+export function Chip({ label, icon, iconColor, selected, onPress }: ChipProps) {
+  const press = usePressDepth({ maxTilt: 6, sink: 0.95 });
+
+  return (
+    <Pressable
+      accessibilityRole={onPress ? "radio" : "text"}
+      accessibilityState={{ selected: !!selected, checked: !!selected }}
+      onPress={onPress}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      onLayout={press.onLayout}
+      disabled={!onPress}
+    >
+      <Animated.View style={[styles.chip, selected && styles.selected, press.style]}>
+        {icon ? (
+          <Icon name={icon} size={18} color={selected ? color.coral : (iconColor ?? color.coral)} />
+        ) : null}
+        <Text style={[styles.label, selected && styles.labelSelected]}>{label}</Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    minHeight: TOUCH,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.sm,
+    backgroundColor: color.card,
+    borderWidth: 1,
+    borderColor: color.border,
+    boxShadow: depth.buttonOutline,
+  },
+  selected: {
+    backgroundColor: color.graphite,
+    borderColor: color.graphite,
+    boxShadow: depth.buttonPrimary,
+  },
+  label: {
+    ...type.label,
+    color: color.text,
+  },
+  labelSelected: {
+    color: color.white,
+  },
+});

@@ -6,6 +6,8 @@ import {
 } from "@norte/shared";
 
 import { supabase } from "./supabase";
+import * as proto from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 export type ErrandRow = {
   id: string;
@@ -72,6 +74,7 @@ export async function matchNearbyRiders(input: {
   settlementMode: SettlementMode;
   estimatedGoodsCentavos: number;
 }): Promise<{ riders?: NearbyRider[]; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.matchNearbyRiders(input);
   const { data, error } = await supabase.rpc("match_riders_nearby", {
     p_zone_slug: PHASE1_BOGO.zoneSlug,
     p_lng: input.lng,
@@ -101,6 +104,7 @@ export async function selectRider(
   errandId: string,
   riderId: string,
 ): Promise<{ errand?: ErrandRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.selectRider(errandId);
   const { data, error } = await supabase.rpc("customer_select_rider", {
     p_errand_id: errandId,
     p_rider_id: riderId,
@@ -124,6 +128,7 @@ export async function createPabiliErrand(input: {
   pickupHint?: string;
   settlementMode: SettlementMode;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.createPabiliErrand(input);
   const { data, error } = await supabase.rpc("create_errand", {
     p_zone_slug: PHASE1_BOGO.zoneSlug,
     p_kind: "pabili",
@@ -150,6 +155,7 @@ export async function createPabiliErrand(input: {
 export async function fetchErrand(
   errandId: string,
 ): Promise<{ errand?: ErrandRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.fetchErrand(errandId);
   const { data, error } = await supabase
     .from("errands")
     .select(
@@ -171,6 +177,7 @@ export async function fetchErrand(
 export async function fetchIncomingErrands(
   riderId: string,
 ): Promise<{ errands?: ErrandRow[]; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.fetchIncomingErrands();
   const { data, error } = await supabase
     .from("errands")
     .select(
@@ -190,6 +197,7 @@ export async function fetchIncomingErrands(
 export async function acceptErrand(
   errandId: string,
 ): Promise<{ errand?: ErrandRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.acceptErrand(errandId);
   const { data, error } = await supabase.rpc("rider_accept_errand", {
     p_errand_id: errandId,
   });
@@ -207,6 +215,7 @@ export async function acceptErrand(
 export async function fetchActiveErrands(
   riderId: string,
 ): Promise<{ errands?: ErrandRow[]; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.fetchActiveErrands();
   const { data, error } = await supabase
     .from("errands")
     .select(
@@ -228,6 +237,7 @@ export async function settleErrand(input: {
   cashCollectedCentavos: number;
   tipCentavos: number;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.settleErrand(input);
   const { data, error } = await supabase.rpc("rider_settle_errand", {
     p_errand_id: input.errandId,
     p_cash_collected_centavos: input.cashCollectedCentavos,
@@ -248,6 +258,7 @@ export async function advanceErrand(
   errandId: string,
   toStatus: ErrandStatus,
 ): Promise<{ errand?: ErrandRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.advanceErrand(errandId, toStatus);
   const { data, error } = await supabase.rpc("rider_advance_errand", {
     p_errand_id: errandId,
     p_to_status: toStatus,
@@ -266,6 +277,7 @@ export async function advanceErrand(
 export async function declineErrand(
   errandId: string,
 ): Promise<{ errand?: ErrandRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.declineErrand(errandId);
   const { data, error } = await supabase.rpc("rider_decline_errand", {
     p_errand_id: errandId,
   });

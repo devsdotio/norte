@@ -1,6 +1,8 @@
 import { KYC_CONSENT_VERSION } from "@norte/shared";
 
 import { supabase } from "./supabase";
+import * as proto from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 export type RiderVehicleDetails = {
   riderId: string;
@@ -57,6 +59,7 @@ function clean(value: string | null | undefined): string | null {
 export async function fetchRiderVehicleDetails(
   riderId: string,
 ): Promise<RiderVehicleDetails | null> {
+  if (PROTOTYPE_MODE) return proto.fetchRiderVehicleDetails();
   const { data, error } = await supabase
     .from("rider_vehicle_details")
     .select("*")
@@ -73,6 +76,7 @@ export async function fetchRiderVehicleDetails(
 export async function saveRiderVehicleDetails(
   input: RiderVehicleDetails,
 ): Promise<{ error?: string }> {
+  if (PROTOTYPE_MODE) return proto.saveRiderVehicleDetails(input);
   const { error } = await supabase.from("rider_vehicle_details").upsert(
     {
       rider_id: input.riderId,
@@ -98,6 +102,7 @@ export async function saveRiderVehicleDetails(
 }
 
 export async function acceptKycConsent(): Promise<{ error?: string }> {
+  if (PROTOTYPE_MODE) return proto.acceptKycConsent();
   const { error } = await supabase.rpc("rider_accept_kyc_consent", {
     p_version: KYC_CONSENT_VERSION,
   });
@@ -110,6 +115,7 @@ export async function acceptKycConsent(): Promise<{ error?: string }> {
 
 /** Server-enforced gate: required docs by tier, unit details, consent. */
 export async function submitRiderKyc(): Promise<{ error?: string }> {
+  if (PROTOTYPE_MODE) return proto.submitRiderKyc();
   const { error } = await supabase.rpc("rider_submit_kyc");
 
   if (error) {

@@ -7,6 +7,8 @@ import {
 } from "@norte/shared";
 
 import { supabase } from "./supabase";
+import * as proto from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 export type RiderPresenceRow = {
   riderId: string;
@@ -38,6 +40,7 @@ function mapPresence(row: PresenceRpcRow): RiderPresenceRow {
 }
 
 export async function fetchBogoZoneId(): Promise<string> {
+  if (PROTOTYPE_MODE) return proto.fetchBogoZoneId();
   const { data, error } = await supabase
     .from("service_zones")
     .select("id")
@@ -52,6 +55,7 @@ export async function fetchBogoZoneId(): Promise<string> {
 }
 
 export async function fetchOwnRiderPresence(userId: string): Promise<RiderPresenceRow | null> {
+  if (PROTOTYPE_MODE) return proto.fetchOwnRiderPresence();
   const { data, error } = await supabase
     .from("rider_presence")
     .select(
@@ -70,6 +74,7 @@ export async function fetchOwnRiderPresence(userId: string): Promise<RiderPresen
 export async function declareRiderCashPhp(
   amountPhp: number,
 ): Promise<{ presence?: RiderPresenceRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.declareRiderCashPhp(amountPhp);
   if (!Number.isFinite(amountPhp) || amountPhp < 0) {
     return { error: "Enter a valid amount." };
   }
@@ -88,6 +93,7 @@ export async function setRiderOnline(input: {
   lng?: number;
   lat?: number;
 }): Promise<{ presence?: RiderPresenceRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.setRiderOnline(input);
   const { data, error } = await supabase.rpc("rider_set_online", {
     p_online: input.online,
     p_zone_id: input.online ? input.zoneId : null,
@@ -104,6 +110,7 @@ export async function pushRiderLocation(
   lng: number,
   lat: number,
 ): Promise<{ presence?: RiderPresenceRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.pushRiderLocation();
   const { data, error } = await supabase.rpc("rider_update_location", {
     p_lng: lng,
     p_lat: lat,

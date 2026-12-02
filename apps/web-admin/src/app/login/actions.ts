@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { safeNextPath } from "@/lib/safe-redirect";
 import { UserRole } from "@norte/shared";
 import { redirect } from "next/navigation";
 
@@ -49,5 +50,5 @@ export async function signInWithEmail(
     };
   }
 
-  redirect(nextPath.startsWith("/") ? nextPath : "/");
+  redirect(safeNextPath(nextPath));
 }

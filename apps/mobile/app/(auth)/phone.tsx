@@ -1,7 +1,8 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 
-import { Button, ErrorText, Field, Screen, Subtitle, Title } from "@/components/ui";
+import { AuthShell } from "@/components/auth-shell";
+import { Button, ErrorText, Field } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { getAppFlavor } from "@/lib/flavor";
 
@@ -9,7 +10,7 @@ export default function PhoneScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ config?: string }>();
   const { sendPhoneOtp, supabaseConfigured } = useAuth();
-  const flavor = getAppFlavor();
+  const isRider = getAppFlavor() === "rider";
 
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -31,16 +32,21 @@ export default function PhoneScreen() {
   }
 
   const missingConfig = params.config === "missing" || !supabaseConfigured;
+  const digits = phone.replace(/\D/g, "");
 
   return (
-    <Screen>
-      <Title>{flavor === "rider" ? "Norte Rider" : "Norte"}</Title>
-      <Subtitle>
-        {flavor === "rider"
-          ? "Sign in with your mobile number to register for Bogo deliveries."
-          : "Pasabuy and padeliver in Bogo — sign in with your phone."}
-      </Subtitle>
-
+    <AuthShell
+      tag={isRider ? "Norte Rider" : "Pabili · Padeliver"}
+      headline={isRider ? "Ride with us,\nearn in Bogo." : "Every errand,\none local app."}
+      step={0}
+      title="Sign in"
+      subtitle={
+        isRider
+          ? "Enter your mobile number to sign in or register as a rider."
+          : "Enter your mobile number. We'll text you a code to sign in."
+      }
+      footnote="We'll send a one-time code by SMS. Your number is only used to sign you in and to reach you during an errand."
+    >
       {missingConfig ? (
         <ErrorText>
           Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in apps/mobile/.env
@@ -48,11 +54,16 @@ export default function PhoneScreen() {
       ) : null}
 
       <Field
+        prefix="+63"
         value={phone}
         onChangeText={setPhone}
-        placeholder="09xx xxx xxxx"
+        placeholder="9xx xxx xxxx"
+        accessibilityLabel="Mobile number"
         keyboardType="phone-pad"
         textContentType="telephoneNumber"
+        autoComplete="tel"
+        returnKeyType="send"
+        onSubmitEditing={() => digits.length >= 10 && !missingConfig && !loading && onSend()}
         editable={!missingConfig}
       />
       {error ? <ErrorText>{error}</ErrorText> : null}
@@ -61,8 +72,8 @@ export default function PhoneScreen() {
         label="Send verification code"
         onPress={onSend}
         loading={loading}
-        disabled={missingConfig || phone.trim().length < 10}
+        disabled={missingConfig || digits.length < 10}
       />
-    </Screen>
+    </AuthShell>
   );
 }

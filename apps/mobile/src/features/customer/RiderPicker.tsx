@@ -1,0 +1,123 @@
+import { centavosToPhp } from "@norte/shared";
+import { StyleSheet, Text, View } from "react-native";
+
+import {
+  Card,
+  EmptyState,
+  Icon,
+  KitButton,
+  color,
+  radius,
+  space,
+  type,
+} from "@/components/kit";
+import type { NearbyRider } from "@/lib/errands";
+
+import { TIER, peso } from "./catalog";
+
+type RiderPickerProps = {
+  riders: NearbyRider[] | null;
+  matching: boolean;
+  selectingId: string | null;
+  onSelect: (riderId: string) => void;
+  onRefresh: () => void;
+};
+
+function distance(m: number) {
+  return m < 1000 ? `${Math.round(m)} m away` : `${(m / 1000).toFixed(1)} km away`;
+}
+
+/** Nearby eligible riders as cards; one "Select" per rider. */
+export function RiderPicker({ riders, matching, selectingId, onSelect, onRefresh }: RiderPickerProps) {
+  if (matching) {
+    return (
+      <Card>
+        <EmptyState icon="navigate-outline" loading title="Finding riders near you…" />
+      </Card>
+    );
+  }
+
+  // Not matching and no list: the last search failed (GPS or network).
+  if (!riders) {
+    return (
+      <Card>
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Couldn't load nearby riders"
+          body="Check your location and connection, then try again."
+          action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={onRefresh} />}
+        />
+      </Card>
+    );
+  }
+
+  if (riders.length === 0) {
+    return (
+      <Card>
+        <EmptyState
+          icon="moon-outline"
+          title="No riders available right now"
+          body="Riders appear here when they're online nearby with enough cash for your budget. Try again in a minute."
+          action={<KitButton variant="outline" icon="refresh" label="Check again" onPress={onRefresh} />}
+        />
+      </Card>
+    );
+  }
+
+  return (
+    <View style={{ gap: space.md }}>
+      {riders.map((rider) => {
+        const tier = TIER[rider.vehicleTier] ?? { label: `Tier ${rider.vehicleTier}`, icon: "bicycle" as const };
+        return (
+          <Card key={rider.riderId} style={styles.row}>
+            <View style={styles.avatar}>
+              <Icon name={tier.icon} size={24} color={color.graphite} />
+            </View>
+            <View style={styles.info}>
+              <Text style={styles.name}>{tier.label}</Text>
+              <Text style={styles.detail}>
+                {distance(rider.distanceMeters)} · can front {peso(centavosToPhp(rider.availableFloatCentavos))}
+              </Text>
+            </View>
+            <KitButton
+              label="Select"
+              onPress={() => onSelect(rider.riderId)}
+              loading={selectingId === rider.riderId}
+              disabled={selectingId != null}
+            />
+          </Card>
+        );
+      })}
+      <KitButton variant="quiet" icon="refresh" label="Refresh list" onPress={onRefresh} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+  },
+  avatar: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.coralSoft,
+  },
+  info: {
+    flex: 1,
+    minWidth: 0,
+  },
+  name: {
+    ...type.label,
+    color: color.text,
+  },
+  detail: {
+    ...type.caption,
+    color: color.textMuted,
+    marginTop: 2,
+  },
+});
