@@ -1,6 +1,9 @@
 import {
   KYC_CONSENT_VERSION,
   KycDocumentKind,
+  KycDocumentReviewStatus,
+  governmentIdTypeLabels,
+  type GovernmentIdType,
   VehicleTier,
   brandColors,
   kycDocumentKindHints,
@@ -17,6 +20,7 @@ import { Button, ErrorText, Screen, Subtitle, Title } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { captureKycPhoto, fetchKycDocuments, uploadKycDocument } from "@/lib/kyc-upload";
 import { acceptKycConsent } from "@/lib/rider-vehicle";
+import { fetchRiderIdentity } from "@/lib/rider-identity";
 import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
 
 export default function RiderDocumentsScreen() {
@@ -27,15 +31,24 @@ export default function RiderDocumentsScreen() {
   const [busyKind, setBusyKind] = useState<KycDocKind | null>(null);
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The ID photo must be the card chosen on the details screen.
+  const [idType, setIdType] = useState<GovernmentIdType | null>(null);
 
   const refresh = useCallback(async () => {
     if (!user) return;
-    const [nextProfile, docs] = await Promise.all([
+    const [nextProfile, docs, identity] = await Promise.all([
       fetchOwnRiderProfile(user.id),
       fetchKycDocuments(user.id),
+      fetchRiderIdentity(user.id),
     ]);
+    setIdType(identity?.governmentIdType ?? null);
     setProfile(nextProfile);
-    setUploaded(docs.map((doc) => doc.kind));
+    // A rejected photo counts as missing until it is retaken.
+    setUploaded(
+      docs
+        .filter((doc) => doc.reviewStatus !== KycDocumentReviewStatus.Rejected)
+        .map((doc) => doc.kind),
+    );
     setConsent(nextProfile?.kycConsentAt != null);
   }, [user]);
 
@@ -124,7 +137,11 @@ export default function RiderDocumentsScreen() {
               style={[styles.card, done && styles.cardDone]}
             >
               <Text style={styles.cardTitle}>{kycDocumentKindLabels[kind]}</Text>
-              <Text style={styles.cardHint}>{kycDocumentKindHints[kind]}</Text>
+              <Text style={styles.cardHint}>
+                {kind === KycDocumentKind.GovernmentId && idType
+                  ? `Your ${governmentIdTypeLabels[idType]} — the same card whose number you typed. Whole card in frame, number readable.`
+                  : kycDocumentKindHints[kind]}
+              </Text>
               <Text style={styles.cardStatus}>
                 {loading
                   ? "Uploading…"
@@ -182,7 +199,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#1E293B",
   },
   cardDone: {
-    borderColor: brandColors.tropicalTeal,
+    borderColor: brandColors.voltLime,
   },
   cardTitle: { color: brandColors.white, fontSize: 16, fontWeight: "600" },
   cardHint: { color: "#94A3B8", fontSize: 12, marginTop: 4 },
@@ -198,7 +215,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 1,
   },
-  checkboxOn: { backgroundColor: brandColors.tropicalTeal, borderColor: brandColors.tropicalTeal },
-  checkboxMark: { color: brandColors.deepMidnightNavy, fontWeight: "700", fontSize: 14 },
+  checkboxOn: { backgroundColor: brandColors.voltLime, borderColor: brandColors.voltLime },
+  checkboxMark: { color: brandColors.midnightInk, fontWeight: "700", fontSize: 14 },
   consentText: { color: "#94A3B8", fontSize: 12, lineHeight: 17, flex: 1 },
 });

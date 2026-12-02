@@ -15,26 +15,41 @@ packages/
 
 ## Client stack (mobile)
 
-- React Native (New Architecture) + **Expo** + TypeScript
-- **Expo Router** — navigation & deep links (trip share URLs)
-- NativeWind, Reanimated, Gesture Handler, FlashList
-- Zustand + TanStack Query + React Hook Form + Zod
-- MMKV / Expo SQLite — offline queue (F5.4)
-- `expo-location` + `expo-task-manager` — foreground/background GPS
-- Maps: **provider-agnostic** via `@norte/shared` (implementation TBD)
+Status as of 2026-12-01 — **installed** means it is in `apps/mobile/package.json` today;
+**target** means planned (also listed in the concept PDF) but not added yet. Add a target library
+in the PR of the feature that first needs it, not speculatively.
 
-**Production builds:** EAS Build/Submit/Update — not Expo Go for GPS/maps.
+| Concern | Library | Status |
+|---------|---------|--------|
+| Framework | React Native 0.88 (New Architecture) + **Expo SDK 58** + TypeScript | installed |
+| Navigation / deep links | **Expo Router** (typed routes) | installed |
+| Backend client | `@supabase/supabase-js` + AsyncStorage session | installed |
+| Location | `expo-location` — foreground only, ~60 s while online (`PHASE1_LOCKED.md`) | installed |
+| Camera / KYC capture | `expo-image-picker` (camera only for KYC), `expo-file-system` | installed |
+| Validation | Zod (via `@norte/shared`) | installed (shared) |
+| Background GPS | `expo-task-manager` + Android foreground service | target — F5.3 |
+| Maps | `react-native-maps` or `@rnmapbox/maps` behind `MapsProvider` | target — ADR-003, F3.1/F5.3 |
+| Styling | NativeWind | target — today: StyleSheet + `src/components/ui.tsx` |
+| Animation / gestures / lists | Reanimated, Gesture Handler, FlashList | target — map bottom sheets, long lists |
+| State | Zustand (client) + TanStack Query (server cache) | target — today: React state + `src/lib/*` hooks |
+| Forms | React Hook Form + Zod resolver | target |
+| Offline queue | MMKV / Expo SQLite | target — F5.4 |
+| Push | `expo-notifications` + FCM | target — dispatch alerts |
+| Monitoring | Sentry | target |
+
+**Production builds:** EAS Build/Submit/Update — not Expo Go for GPS/maps. No `eas.json` committed yet.
 
 ## Web admin
 
-- Next.js (App Router) + TypeScript + Tailwind + shadcn/ui (when scaffolded)
-- Same Supabase client patterns; uses `@norte/shared` types
+- Next.js 15 (App Router) + TypeScript + Tailwind 3 + `lucide-react`, `clsx`/`tailwind-merge` — installed
+- shadcn/ui — target (today: hand-rolled components in `src/components/ui`)
+- Same Supabase client patterns (`@supabase/ssr`); service role only in server code; uses `@norte/shared` types
 
 ## Backend
 
 - **Supabase:** Postgres + PostGIS, Auth, Realtime, Storage, Edge Functions
 - PostGIS **rider discovery**: `ST_DWithin`, tier, cargo, service toggles, **`available_float ≥ estimate`** for `rider_fronts_cod` (F5.2)
-- **Errand state machine**: request → rider_selected → confirmed → purchasing | picking_up → in_transit → delivered | cancelled
+- **Errand state machine** (`ErrandStatus` in `@norte/shared`, transitions in `errand-transitions.ts`): draft → awaiting_rider → awaiting_confirm → confirmed → purchasing | picking_up → in_transit → delivered; cancelled / disputed as exits
 - **Float reservation** on confirm; release on terminal states (`docs/PAYMENTS.md`)
 - **RLS** on every user-facing table; admin uses elevated roles via service layer in web-admin only
 - Edge Functions: rider eligibility, float reserve/release, Xendit webhooks, sensitive workflows

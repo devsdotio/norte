@@ -23,7 +23,7 @@ function StatCard({ label, value, note }: { label: string; value: string; note: 
   return (
     <Card>
       <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-2 font-display text-2xl font-bold text-brand-navy">{value}</p>
+      <p className="mt-2 font-display text-2xl font-extrabold tracking-[-0.03em] text-brand-ink">{value}</p>
       <p className="mt-1 text-xs text-slate-500">{note}</p>
     </Card>
   );
@@ -92,19 +92,19 @@ export default async function DashboardPage() {
           <dl className="grid gap-3 text-sm">
             <div className="flex items-center justify-between">
               <dt className="text-slate-500">Online riders</dt>
-              <dd className="font-semibold text-brand-navy">{summary.onlineRiders}</dd>
+              <dd className="font-semibold text-brand-ink">{summary.onlineRiders}</dd>
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-slate-500">Active errands</dt>
-              <dd className="font-semibold text-brand-navy">{summary.active}</dd>
+              <dd className="font-semibold text-brand-ink">{summary.active}</dd>
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-slate-500">Awaiting rider or confirm</dt>
-              <dd className="font-semibold text-brand-navy">{awaiting}</dd>
+              <dd className="font-semibold text-brand-ink">{awaiting}</dd>
             </div>
             <div className="flex items-center justify-between">
               <dt className="text-slate-500">KYC pending / resubmit</dt>
-              <dd className="font-semibold text-brand-navy">{summary.pendingKyc}</dd>
+              <dd className="font-semibold text-brand-ink">{summary.pendingKyc}</dd>
             </div>
           </dl>
           <p className="mt-4 text-xs text-slate-500">

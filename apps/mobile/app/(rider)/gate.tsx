@@ -1,23 +1,17 @@
-import {
-  KycStatus,
-  brandColors,
-  missingKycKinds,
-  missingVehicleFields,
-  type VehicleTier,
-} from "@norte/shared";
+import { brandColors, nextRiderStep, type RiderStep } from "@norte/shared";
 import { Redirect, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import { useAuth } from "@/lib/auth-context";
 import { fetchKycDocuments } from "@/lib/kyc-upload";
+import { fetchRiderIdentity } from "@/lib/rider-identity";
 import { fetchOwnRiderProfile } from "@/lib/rider-profile";
 import { fetchRiderVehicleDetails } from "@/lib/rider-vehicle";
 
-type Target = "tier" | "documents" | "vehicle" | "review" | "home";
-
-const TARGET_HREFS: Record<Target, Href> = {
+const TARGET_HREFS: Record<RiderStep, Href> = {
   tier: "/(rider)/onboarding/tier" as Href,
+  profile: "/(rider)/onboarding/profile" as Href,
   documents: "/(rider)/onboarding/documents" as Href,
   vehicle: "/(rider)/onboarding/vehicle" as Href,
   review: "/(rider)/onboarding/review" as Href,
@@ -27,7 +21,7 @@ const TARGET_HREFS: Record<Target, Href> = {
 export default function RiderGateScreen() {
   const { user, session, loading: authLoading } = useAuth();
   const [checking, setChecking] = useState(true);
-  const [target, setTarget] = useState<Target>("tier");
+  const [target, setTarget] = useState<RiderStep>("tier");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,57 +36,29 @@ export default function RiderGateScreen() {
     (async () => {
       const profile = await fetchOwnRiderProfile(user.id);
 
-      if (!profile) {
-        if (!cancelled) {
-          setTarget("tier");
-          setChecking(false);
-        }
-        return;
-      }
+      const [identity, documents, vehicle] = profile
+        ? await Promise.all([
+            fetchRiderIdentity(user.id),
+            fetchKycDocuments(user.id),
+            fetchRiderVehicleDetails(user.id),
+          ])
+        : [null, [], null];
 
-      if (profile.kycStatus === KycStatus.Approved) {
-        if (!cancelled) {
-          setTarget("home");
-          setChecking(false);
-        }
-        return;
-      }
-
-      // Submitted / rejected applications go straight to the review screen,
-      // which shows the per-document status and rejection reasons.
-      if (
-        profile.kycStatus === KycStatus.Pending ||
-        profile.kycStatus === KycStatus.Resubmit ||
-        profile.kycStatus === KycStatus.Rejected
-      ) {
-        if (!cancelled) {
-          setTarget("review");
-          setChecking(false);
-        }
-        return;
-      }
-
-      // Draft: send the rider to whichever step is still incomplete.
-      const tier = profile.vehicleTier as VehicleTier;
-      const [docs, vehicle] = await Promise.all([
-        fetchKycDocuments(user.id),
-        fetchRiderVehicleDetails(user.id),
-      ]);
-      const uploaded = docs
-        .filter((doc) => doc.reviewStatus !== "rejected")
-        .map((doc) => doc.kind);
-
-      let next: Target = "review";
-      if (missingKycKinds(tier, uploaded).length > 0) {
-        next = "documents";
-      } else if (missingVehicleFields(tier, vehicle).length > 0) {
-        next = "vehicle";
-      }
-
-      if (!cancelled) {
-        setTarget(next);
-        setChecking(false);
-      }
+      if (cancelled) return;
+      setTarget(
+        nextRiderStep(
+          profile
+            ? {
+                kycStatus: profile.kycStatus,
+                vehicleTier: profile.vehicleTier,
+                hasIdentity: identity != null,
+                documents,
+                vehicle,
+              }
+            : null,
+        ),
+      );
+      setChecking(false);
     })().catch((err: unknown) => {
       if (cancelled) return;
       setError(err instanceof Error ? err.message : "Could not load rider profile.");
@@ -115,10 +81,10 @@ export default function RiderGateScreen() {
           flex: 1,
           justifyContent: "center",
           alignItems: "center",
-          backgroundColor: brandColors.deepMidnightNavy,
+          backgroundColor: brandColors.midnightInk,
         }}
       >
-        <ActivityIndicator size="large" color={brandColors.tropicalTeal} />
+        <ActivityIndicator size="large" color={brandColors.voltLime} />
       </View>
     );
   }

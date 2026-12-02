@@ -15,3 +15,5 @@ Follow **`AGENTS.md`** and **`docs/`** — they are canonical for product, archi
 - Customer picks rider; no merchant-menu-first marketplace in Phase 1.
 - Maps: `MapsProvider` until ADR-003; Xendit for prefund paths.
 - DB/migrations: `docs/DATABASE.md`; capacity: `docs/SCALABILITY.md`.
+- Team coordination: read `docs/team/WORKBOARD.md` at the start (don't take the other dev's claimed feature); at the end write a log from `docs/team/sessions/_TEMPLATE.md` and update your WORKBOARD block.
+- Concept PDF vs repo: `docs/BLUEPRINT_ALIGNMENT.md` — never implement an OPEN row.

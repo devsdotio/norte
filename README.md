@@ -9,6 +9,9 @@ Customers pick a rider → rider confirms → buys and/or picks up → pays per 
 | Document | Description |
 |----------|-------------|
 | [AGENTS.md](./AGENTS.md) | AI + dev instructions |
+| [docs/team/WORKBOARD.md](./docs/team/WORKBOARD.md) | **Who is working on what right now** |
+| [docs/BLUEPRINT_ALIGNMENT.md](./docs/BLUEPRINT_ALIGNMENT.md) | Concept PDF vs repo — decisions |
+| [docs/AI_WORKFLOW.md](./docs/AI_WORKFLOW.md) | Claude Code, MCP, Obsidian setup |
 | [docs/PRODUCT.md](./docs/PRODUCT.md) | Product & tiers |
 | [docs/PAYMENTS.md](./docs/PAYMENTS.md) | **Cash on hand, settlement modes** |
 | [docs/PILOT.md](./docs/PILOT.md) | Bogo MVP scope |

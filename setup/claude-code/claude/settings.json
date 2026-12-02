@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm test)",
+      "Bash(pnpm lint)",
+      "Bash(pnpm --filter @norte/shared test)",
+      "Bash(pnpm --filter @norte/shared test:*)",
+      "Bash(pnpm --filter * typecheck)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git branch:*)",
+      "Bash(git fetch:*)",
+      "Bash(git show:*)",
+      "Bash(npx supabase migration list:*)",
+      "Bash(npx supabase status:*)"
+    ],
+    "ask": [
+      "Bash(npx supabase db reset:*)",
+      "Bash(npx supabase db push:*)",
+      "Bash(npx supabase functions deploy:*)",
+      "Bash(git push:*)",
+      "Bash(git commit:*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./apps/mobile/.env)",
+      "Read(./apps/mobile/.env.*)",
+      "Read(./apps/web-admin/.env)",
+      "Read(./apps/web-admin/.env.*)",
+      "Read(./supabase/.temp/**)",
+      "Read(./supabase/.branches/**)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-context.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

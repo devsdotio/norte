@@ -1,17 +1,49 @@
 # Norte — instructions for humans and coding agents
 
-Read this file first. **`docs/`** is canonical.
+Read this file first. **`docs/`** is canonical. Tool-specific files (`CLAUDE.md`,
+`.cursor/rules/`, `.claude/`) only point here (ADR-007).
 
 ## What we are building
 
 Pasabuy + delivery for **Bogo (Phase 1)**. See `docs/PRODUCT.md`, `docs/PAYMENTS.md`, **`docs/PHASE1_LOCKED.md`** for locked numbers.
 
-**Where we are:** **`docs/PHASE1_STATUS.md`** — done / next / gaps. When a feature becomes pilot-usable, update that file **and** `docs/FEATURES.md` in the same PR.
+The original concept PDF ("Norte — Project Concept & Architecture Blueprint") differs from the
+repo in several places. **`docs/BLUEPRINT_ALIGNMENT.md`** records each difference and whether it
+is decided. Do not implement an **OPEN** row.
+
+## Where we are — three files, three jobs
+
+| File | Answers | Who updates |
+|------|---------|-------------|
+| `docs/team/WORKBOARD.md` | **Who is doing what right now**, what's next, what's blocked | Every session (`/handoff`) |
+| `docs/team/sessions/*.md` | **What happened** in a given session — changes, decisions, loose ends | One new file per session |
+| `docs/PHASE1_STATUS.md` | **What is done / partial / missing** per feature ID | When a feature changes state |
+
+`docs/FEATURES.md` is the short ID tracker; keep it in step with `PHASE1_STATUS.md` in the same PR.
+How the two-developer workflow works: `docs/team/README.md`. AI tooling guide: `docs/AI_WORKFLOW.md`.
+
+## Read when…
+
+Don't read every doc for every task. Load what the task touches:
+
+| Task touches | Read |
+|--------------|------|
+| Any feature work | `docs/team/WORKBOARD.md`, the feature's row in `docs/PHASE1_STATUS.md` |
+| Fares, caps, timeouts, commission | `docs/PHASE1_LOCKED.md`, `packages/shared/src/config/pilot-bogo.ts` |
+| Money, float, settlement | `docs/PAYMENTS.md`, `packages/shared/src/domain/payments.ts` |
+| Migrations, RLS, RPCs | `docs/DATABASE.md` (relevant section), ADR-016/018 in `docs/DECISIONS.md` |
+| Realtime, GPS, polling, hot queries | `docs/SCALABILITY.md` |
+| KYC / rider verification | ADR-017/018, `packages/shared/src/domain/kyc.ts`, `docs/COMPLIANCE.md` |
+| New vertical / module | `docs/MODULES.md` |
+| Tests, CI | `docs/TESTING.md` |
+| Brand, colors, fonts | `docs/PRODUCT.md` → Brand, `packages/shared/src/brand/tokens.ts` |
 
 ## Repo map
 
 | Path | Purpose |
 |------|---------|
+| `docs/team/` | **Two-dev coordination: WORKBOARD + session logs** |
+| `docs/BLUEPRINT_ALIGNMENT.md` | PDF blueprint vs repo — decided and open differences |
 | `docs/PHASE1_STATUS.md` | **Live status: done / next / gaps** |
 | `docs/PHASE1_LOCKED.md` | **Locked pilot parameters** |
 | `docs/PAYMENTS.md` | Settlement modes, float, commission, ledger |
@@ -20,11 +52,13 @@ Pasabuy + delivery for **Bogo (Phase 1)**. See `docs/PRODUCT.md`, `docs/PAYMENTS
 | `docs/SCALABILITY.md` | **Traffic tiers, Realtime, scale path** |
 | `docs/TESTING.md` | Required tests policy |
 | `docs/MODULES.md` | How to add verticals without spaghetti |
+| `docs/AI_WORKFLOW.md` | Claude Code setup: skills, subagents, MCP, Obsidian |
 | `apps/mobile` | Expo RN — customer + rider flavors (ADR-002) |
 | `apps/web-admin` | Next.js admin (port 3001, service role server-only) |
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
-| `supabase/migrations` | Migrations — head `20251201120000_kyc_upload_hardening.sql` |
+| `supabase/migrations` | Migrations — head `20251202100000_schedule_confirm_expiry.sql` (21 files) |
 | `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images |
+| `.claude/` | Claude Code skills, subagents, hooks, permissions |
 
 ## Non-negotiables
 
@@ -35,6 +69,9 @@ Pasabuy + delivery for **Bogo (Phase 1)**. See `docs/PRODUCT.md`, `docs/PAYMENTS
 5. Extend product via `docs/MODULES.md` checklist (enum → schema → test → migration → UI module).
 6. Phase 1: Pabili + Padeliver only; Bogo zone only.
 7. **DB / migrations** follow `docs/DATABASE.md`; capacity-sensitive features follow `docs/SCALABILITY.md`.
+8. Trust and money state change only through `SECURITY DEFINER` RPCs, never client table writes (ADR-016).
+9. **Never break what works:** add tests for new behaviour; edit an existing test only when its behaviour was deliberately changed, and log it in `docs/team/TEST_CHANGES.md` (`docs/TESTING.md`).
+10. **Claim before you build:** put your feature ID on `docs/team/WORKBOARD.md` before starting, so the other dev doesn't duplicate it.
 
 ## Commands
 
@@ -42,6 +79,8 @@ Pasabuy + delivery for **Bogo (Phase 1)**. See `docs/PRODUCT.md`, `docs/PAYMENTS
 pnpm install
 pnpm typecheck
 pnpm test
+pnpm check:tests                          # existing tests still in place
+npx supabase test db                      # SQL tests (local stack)
 
 pnpm --filter @norte/web-admin dev        # admin → http://localhost:3001
 pnpm --filter @norte/mobile dev:customer  # customer flavor
@@ -53,7 +92,8 @@ Env files, migrations, storage buckets and the first admin user: **`README.md` �
 
 ## When unsure
 
-Check `PHASE1_LOCKED.md` before inventing fares, caps, or flows.
+Check `PHASE1_LOCKED.md` before inventing fares, caps, or flows. Check `BLUEPRINT_ALIGNMENT.md`
+before following anything from the concept PDF.
 
 If code and docs disagree, treat the docs as authoritative and fix the drift in the same PR —
 `docs/PHASE1_STATUS.md` and `docs/FEATURES.md` are the two files most likely to go stale.

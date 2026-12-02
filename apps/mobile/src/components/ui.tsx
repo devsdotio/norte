@@ -1,7 +1,10 @@
 import { brandColors } from "@norte/shared";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -11,11 +14,32 @@ import {
 } from "react-native";
 import type React from "react";
 
-export function Screen({ children, style, ...rest }: ViewProps) {
+type ScreenProps = ViewProps & {
+  /** Screens that own a list pass `scroll={false}`. */
+  scroll?: boolean;
+};
+
+export function Screen({ children, style, scroll = true, ...rest }: ScreenProps) {
+  if (!scroll) {
+    return (
+      <View style={[styles.screen, styles.screenPadding, style]} {...rest}>
+        {children}
+      </View>
+    );
+  }
   return (
-    <View style={[styles.screen, style]} {...rest}>
-      {children}
-    </View>
+    <KeyboardAvoidingView
+      style={styles.screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={[styles.screenPadding, style]}
+        keyboardShouldPersistTaps="handled"
+        {...rest}
+      >
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -27,14 +51,64 @@ export function Subtitle({ children }: { children: React.ReactNode }) {
   return <Text style={styles.subtitle}>{children}</Text>;
 }
 
-export function Field(props: TextInputProps) {
+type FieldProps = TextInputProps & {
+  label?: string;
+  error?: string;
+};
+
+export function Field({ label, error, ...props }: FieldProps) {
   return (
-    <TextInput
-      placeholderTextColor="#94A3B8"
-      style={styles.input}
-      autoCapitalize="none"
-      {...props}
-    />
+    <View>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
+      <TextInput
+        placeholderTextColor="#94A3B8"
+        style={[styles.input, error ? styles.inputError : null]}
+        autoCapitalize="none"
+        accessibilityLabel={label}
+        {...props}
+      />
+      {error ? <Text style={styles.fieldError}>{error}</Text> : null}
+    </View>
+  );
+}
+
+type ChoiceProps<T extends string> = {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T | null;
+  onChange: (value: T) => void;
+  error?: string;
+};
+
+/** Single choice from a short list, as wrapping chips. */
+export function Choice<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  error,
+}: ChoiceProps<T>) {
+  return (
+    <View style={styles.choice} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.chips}>
+        {options.map((option) => {
+          const selected = option.value === value;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              onPress={() => onChange(option.value)}
+              style={[styles.chip, selected && styles.chipOn]}
+            >
+              <Text style={[styles.chipText, selected && styles.chipTextOn]}>{option.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {error ? <Text style={styles.fieldError}>{error}</Text> : null}
+    </View>
   );
 }
 
@@ -67,7 +141,7 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={isPrimary ? brandColors.white : brandColors.royalCobalt} />
+        <ActivityIndicator color={isPrimary ? brandColors.midnightInk : brandColors.voltLime} />
       ) : (
         <Text style={[styles.buttonLabel, !isPrimary && styles.buttonLabelGhost]}>{label}</Text>
       )}
@@ -82,11 +156,29 @@ export function ErrorText({ children }: { children: string }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: brandColors.deepMidnightNavy,
+    backgroundColor: brandColors.midnightInk,
+  },
+  screenPadding: {
     paddingHorizontal: 24,
     paddingTop: 56,
     paddingBottom: 32,
   },
+  label: { color: "#CBD5E1", fontSize: 14, marginBottom: 6 },
+  inputError: { borderColor: "#FCA5A5" },
+  fieldError: { color: "#FCA5A5", fontSize: 13, marginTop: -6, marginBottom: 12 },
+  choice: { marginBottom: 12 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
+  chip: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: "#475569",
+  },
+  chipOn: { backgroundColor: brandColors.voltLime, borderColor: brandColors.voltLime },
+  chipText: { color: "#E2E8F0", fontSize: 14 },
+  chipTextOn: { color: brandColors.midnightInk, fontWeight: "600" },
   title: {
     fontSize: 28,
     fontWeight: "700",
@@ -117,7 +209,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   buttonPrimary: {
-    backgroundColor: brandColors.royalCobalt,
+    // Blueprint §8.3: primary buttons are Volt Lime with Midnight Ink text.
+    backgroundColor: brandColors.voltLime,
   },
   buttonGhost: {
     backgroundColor: "transparent",
@@ -131,7 +224,7 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   buttonLabel: {
-    color: brandColors.white,
+    color: brandColors.midnightInk,
     fontSize: 17,
     fontWeight: "600",
   },

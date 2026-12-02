@@ -11,6 +11,8 @@ export type RiderProfileRow = {
   kycSubmittedAt: string | null;
   kycConsentAt: string | null;
   kycConsentVersion: string | null;
+  /** Why ops rejected or suspended this rider. */
+  kycStatusNote: string | null;
 };
 
 export type RiderProfileDbRow = {
@@ -22,10 +24,11 @@ export type RiderProfileDbRow = {
   kyc_submitted_at: string | null;
   kyc_consent_at: string | null;
   kyc_consent_version: string | null;
+  kyc_status_note: string | null;
 };
 
 const RIDER_PROFILE_COLUMNS =
-  "profile_id, vehicle_tier, kyc_status, pabili_enabled, padeliver_enabled, kyc_submitted_at, kyc_consent_at, kyc_consent_version";
+  "profile_id, vehicle_tier, kyc_status, pabili_enabled, padeliver_enabled, kyc_submitted_at, kyc_consent_at, kyc_consent_version, kyc_status_note";
 
 export function mapRiderProfileRow(row: RiderProfileDbRow): RiderProfileRow {
   return {
@@ -37,6 +40,7 @@ export function mapRiderProfileRow(row: RiderProfileDbRow): RiderProfileRow {
     kycSubmittedAt: row.kyc_submitted_at,
     kycConsentAt: row.kyc_consent_at,
     kycConsentVersion: row.kyc_consent_version,
+    kycStatusNote: row.kyc_status_note,
   };
 }
 
@@ -75,38 +79,8 @@ export async function setRiderServiceToggles(input: {
   return { profile: mapRiderProfileRow(data as RiderProfileDbRow) };
 }
 
-export async function createRiderProfile(input: {
-  userId: string;
-  displayName: string;
-  vehicleTier: VehicleTier;
-}): Promise<{ error?: string }> {
-  const { error: ensureError } = await supabase.rpc("ensure_user_profile");
-  if (ensureError) {
-    return { error: ensureError.message };
-  }
-
-  const { error: profileError } = await supabase
-    .from("profiles")
-    .update({ display_name: input.displayName.trim() })
-    .eq("id", input.userId);
-
-  if (profileError) {
-    return { error: profileError.message };
-  }
-
-  // Draft: the rider stays out of the admin queue until rider_submit_kyc().
-  const { error: riderError } = await supabase.from("rider_profiles").insert({
-    profile_id: input.userId,
-    vehicle_tier: input.vehicleTier,
-    kyc_status: KycStatus.Draft,
-  });
-
-  if (riderError) {
-    if (riderError.code === "23505") {
-      return { error: "You already registered as a rider." };
-    }
-    return { error: riderError.message };
-  }
-
-  return {};
+/** Creates the draft rider, or corrects the tier while it is still editable (F1.8). */
+export async function registerRider(vehicleTier: VehicleTier): Promise<{ error?: string }> {
+  const { error } = await supabase.rpc("rider_register", { p_vehicle_tier: vehicleTier });
+  return error ? { error: error.message } : {};
 }

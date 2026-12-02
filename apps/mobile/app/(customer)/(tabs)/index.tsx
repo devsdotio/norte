@@ -2,7 +2,9 @@ import {
   ErrandStatus,
   PHASE1_BOGO,
   RequestKind,
+  brandColors,
   centavosToPhp,
+  onBrandColor,
   phpToCentavos,
   resolveSettlementMode,
 } from "@norte/shared";
@@ -215,7 +217,7 @@ export default function CustomerHomeScreen() {
   }
 
   return (
-    <Screen>
+    <Screen scroll={false}>
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         <Title>Pabili request</Title>
         <Subtitle>
@@ -368,11 +370,11 @@ export default function CustomerHomeScreen() {
                     paddingVertical: 8,
                     borderRadius: 999,
                     borderWidth: 1,
-                    borderColor: active ? "#0EA5A0" : "#334155",
-                    backgroundColor: active ? "#0F766E" : "transparent",
+                    borderColor: active ? brandColors.voltLime : "#334155",
+                    backgroundColor: active ? brandColors.voltLime : "transparent",
                   }}
                 >
-                  <Text style={{ color: active ? "#FFFFFF" : "#CBD5E1" }}>{option.label}</Text>
+                  <Text style={{ color: active ? onBrandColor.voltLime : "#CBD5E1" }}>{option.label}</Text>
                 </Pressable>
               );
             })}

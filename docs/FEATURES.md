@@ -18,6 +18,9 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F1.4 | KYC & vehicle document upload | Rider | 1 | [x] |
 | F1.5 | Selfie liveness & pre-shift check | Rider | 1 | [~] |
 | F1.6 | Tiered approval (Pabili/Padeliver instant; rides when permitted) | Rider / Admin | 1–2 | [ ] |
+| F1.7 | Extra clearances: Barangay Clearance + vehicle photos (T1), NBI/Police Clearance (T2–4) — ADR-021 | Rider / Admin | 1 | [ ] |
+| F1.8 | One rider account per person; server KYC gates; details locked under review and after approval — ADR-022 | Rider / Admin | 1 | [~] |
+| F1.9 | Rider profile: verified selfie as photo, read-only details, edit requests reviewed by admin — ADR-022 | Rider / Admin | 1 | [ ] |
 
 ## 1.2 Norte Pabili (pasabuy)
 
@@ -79,3 +82,17 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F7.2 | Emergency SOS | Customer / Rider | 1 | [ ] |
 | F7.3 | Ratings & incident reports | Customer / Rider | 1 | [ ] |
 | F7.4 | Web admin (KYC, float disputes, fare config) | Admin | 1 | [~] |
+
+## 1.8 Merchant commerce (Phase 2 — from concept blueprint, ADR-019)
+
+The blueprint's Food & Mart marketplace. Not in the Bogo pilot; F2.7 (store directory) is the first step toward it.
+
+| ID | Feature | Role | Phase | Status |
+|----|---------|------|-------|--------|
+| F8.1 | Hyperlocal store & eatery discovery (carinderia, restaurant, pharmacy, grocery, palengke) | Customer | 2 | [ ] |
+| F8.2 | Menu, inventory & add-on modifiers | Customer / Merchant | 2 | [ ] |
+| F8.3 | Persistent cart & multi-item checkout | Customer | 2 | [ ] |
+| F8.4 | Merchant order queue & prep timer | Merchant | 2 | [ ] |
+| F8.5 | Promos, vouchers & paid featured placement | Customer / Merchant | 2 | [ ] |
+| F8.6 | Merchant portal in web-admin (onboarding, payouts) | Merchant / Admin | 2 | [ ] |
+

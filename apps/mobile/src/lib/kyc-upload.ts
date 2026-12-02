@@ -1,11 +1,14 @@
 import {
   KycDocumentKind,
+  kycPhotoResize,
   type KycDocumentKind as KycDocKind,
   type KycDocumentReviewStatus,
 } from "@norte/shared";
 import * as FileSystem from "expo-file-system/legacy";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
+import { buildMultipartBody } from "./multipart";
 import { supabase, supabaseAnonKey, supabaseConfigured, supabaseUrl } from "./supabase";
 
 /** Reject uploads smaller than this — empty/failed RN `fetch(file://)` bodies are often tiny. */
@@ -97,10 +100,24 @@ export async function captureKycPhoto(
   }
 
   const asset = result.assets[0];
-  return {
-    uri: asset.uri,
-    mimeType: resolveKycMime(asset.uri, asset.mimeType ?? asset.type),
-  };
+  return shrinkKycPhoto(asset.uri, asset.width, asset.height);
+}
+
+/**
+ * Full-size photos are too big for the upload function, so every capture is
+ * resized to KYC_PHOTO_MAX_EDGE_PX and re-saved as JPEG (also converts HEIC).
+ */
+async function shrinkKycPhoto(
+  uri: string,
+  width: number,
+  height: number,
+): Promise<{ uri: string; mimeType: string }> {
+  const context = ImageManipulator.manipulate(uri);
+  const size = kycPhotoResize(width, height);
+  if (size) context.resize(size);
+  const image = await context.renderAsync();
+  const saved = await image.saveAsync({ compress: 0.85, format: SaveFormat.JPEG });
+  return { uri: saved.uri, mimeType: "image/jpeg" };
 }
 
 /**
@@ -123,23 +140,39 @@ export async function uploadKycDocument(input: {
     return { error: "Session expired — sign in again." };
   }
 
-  const form = new FormData();
-  form.append("kind", input.kind);
-  form.append("file", {
-    uri: input.fileUri,
-    name: `${input.kind}.jpg`,
-    type: resolveKycMime(input.fileUri, input.mimeType),
-  } as unknown as Blob);
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await readFileAsArrayBuffer(input.fileUri));
+  } catch (err: unknown) {
+    return { error: err instanceof Error ? err.message : "Could not read the photo. Retake it." };
+  }
+
+  // Not FormData: Expo's fetch rejects React Native `{ uri }` parts (see multipart.ts).
+  const { body, contentType } = buildMultipartBody(
+    { kind: input.kind },
+    {
+      field: "file",
+      filename: `${input.kind}.jpg`,
+      type: resolveKycMime(input.fileUri, input.mimeType),
+      bytes,
+    },
+  );
 
   let response: Response;
   try {
     response = await fetch(`${supabaseUrl}/functions/v1/kyc-upload`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${accessToken}`, apikey: supabaseAnonKey },
-      body: form,
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        apikey: supabaseAnonKey,
+        "Content-Type": contentType,
+      },
+      body,
     });
-  } catch {
-    return { error: "Upload failed — check your connection and try again." };
+  } catch (err: unknown) {
+    // Show the real reason; a blanket "check your connection" hid a code bug before.
+    const reason = err instanceof Error ? err.message : String(err);
+    return { error: `Upload failed: ${reason}. Check your connection and try again.` };
   }
 
   const payload = (await response.json().catch(() => null)) as { error?: string } | null;

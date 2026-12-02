@@ -58,7 +58,7 @@ export function ErrandsTable({ rows }: { rows: ErrandListRow[] }) {
         </thead>
         <tbody className="divide-y divide-surface-muted bg-white">
           {rows.map((row) => (
-            <tr key={row.id} className="text-brand-navy">
+            <tr key={row.id} className="text-brand-ink">
               <td className="px-4 py-3 text-slate-600">
                 {new Date(row.createdAt).toLocaleString("en-PH", {
                   dateStyle: "medium",
