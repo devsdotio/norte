@@ -1,6 +1,7 @@
 import { KycStatus, type VehicleTier } from "./enums";
 import {
   KycDocumentReviewStatus,
+  UNIT_PHOTO_KIND,
   missingKycKinds,
   missingVehicleFields,
   type KycDocumentKind,
@@ -31,6 +32,8 @@ export function nextRiderStep(state: RiderOnboardingState | null): RiderStep {
     .filter((doc) => doc.reviewStatus !== KycDocumentReviewStatus.Rejected)
     .map((doc) => doc.kind);
   if (missingKycKinds(state.vehicleTier, usable).length > 0) return "documents";
+  // Every tier photographs its unit on the Unit step (ADR-021).
+  if (!usable.includes(UNIT_PHOTO_KIND)) return "vehicle";
   if (missingVehicleFields(state.vehicleTier, state.vehicle).length > 0) return "vehicle";
   return "review";
 }

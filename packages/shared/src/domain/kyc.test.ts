@@ -16,6 +16,9 @@ import {
   requiredKycKindsForTier,
   requiredVehicleFieldsForTier,
   KYC_VEHICLE_TEXT_MAX_CHARS,
+  UNIT_PHOTO_KIND,
+  missingSubmitKycKinds,
+  submitKycKindsForTier,
   validateRiderVehicle,
 } from "./kyc";
 import { riderKycDocumentSchema } from "./schemas";
@@ -242,9 +245,47 @@ describe("validateRiderVehicle", () => {
   it("caps text fields at KYC_VEHICLE_TEXT_MAX_CHARS", () => {
     const errors = validateRiderVehicle(
       VehicleTier.MotoFleet,
-      { ...complete, model: "M".repeat(KYC_VEHICLE_TEXT_MAX_CHARS + 1) },
+      { ...complete, orNumber: "9".repeat(KYC_VEHICLE_TEXT_MAX_CHARS + 1) },
       today,
     );
-    expect(errors.model).toContain(String(KYC_VEHICLE_TEXT_MAX_CHARS));
+    expect(errors.orNumber).toContain(String(KYC_VEHICLE_TEXT_MAX_CHARS));
+  });
+});
+
+describe("unit photo (ADR-021)", () => {
+  it("is required at submit for every tier, after the Documents-step set", () => {
+    for (const tier of [
+      VehicleTier.MicroMobility,
+      VehicleTier.MotoFleet,
+      VehicleTier.LocalUtility,
+      VehicleTier.FourWheel,
+    ]) {
+      expect(submitKycKindsForTier(tier)).toEqual([...requiredKycKindsForTier(tier), UNIT_PHOTO_KIND]);
+    }
+  });
+
+  it("is not part of the Documents step", () => {
+    expect(PHASE1_KYC_DOCUMENTS).not.toContain(UNIT_PHOTO_KIND);
+    expect(missingKycKinds(VehicleTier.MotoFleet, PHASE1_KYC_DOCUMENTS)).toEqual([]);
+  });
+
+  it("is reported missing at submit until taken", () => {
+    expect(missingSubmitKycKinds(VehicleTier.MotoFleet, PHASE1_KYC_DOCUMENTS)).toEqual([
+      UNIT_PHOTO_KIND,
+    ]);
+    expect(
+      missingSubmitKycKinds(VehicleTier.MicroMobility, [
+        KycDocumentKind.GovernmentId,
+        KycDocumentKind.Selfie,
+        UNIT_PHOTO_KIND,
+      ]),
+    ).toEqual([]);
+  });
+
+  it("replaces make, model and color on the form", () => {
+    const fields = requiredVehicleFieldsForTier(VehicleTier.MotoFleet);
+    expect(fields).not.toContain("make");
+    expect(fields).not.toContain("model");
+    expect(fields).not.toContain("color");
   });
 });

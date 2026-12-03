@@ -63,7 +63,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 
 | # | Topic | PDF | Repo | Status |
 |---|-------|-----|------|--------|
-| K1 | Tier 1 documents | Gov ID, **Barangay Clearance**, selfie liveness, **vehicle photo inspection** | Gov ID + selfie only | **DECIDED — PDF**, planned as F1.7 (ADR-021), not built |
+| K1 | Tier 1 documents | Gov ID, **Barangay Clearance**, selfie liveness, **vehicle photo inspection** | Gov ID + selfie + unit photo (every tier, 2026-12-03) | **DECIDED — PDF**: unit photo built (ADR-021 update); Barangay Clearance not built |
 | K2 | Tier 2–4 documents | License, OR/CR, **NBI/Police Clearance** | License front/back, OR, CR, gov ID, selfie, unit details | **DECIDED — PDF**: add NBI/Police Clearance as F1.7 (ADR-021), not built |
 | K3 | Passenger permits (MC Taxi accreditation, dual helmets, TODA/Mayor's permit, passenger insurance, LTFRB TNVS PA/CPC) | Listed per tier | Deferred with F1.6 / Phase 2 | ALIGNED — Phase 2 gates in `COMPLIANCE.md` |
 | K4 | Selfie liveness | Automated liveness + **pre-shift** selfie before going online | In-app camera selfie, ops compares by eye; automated liveness and pre-shift recheck = Phase 2 | **DECIDED — repo** for pilot (ADR-017) |
@@ -139,3 +139,4 @@ Status: **DECIDED — repo** order (ADR-019); Pabili is ~75% built.
 | 2026-12-01 | P2 | Keep Norte Pabili / Norte Padeliver (ADR-019) | Developer |
 | 2026-12-01 | D1–D3 | Adopt blueprint palette, service accents, Figtree (ADR-020); applied to tokens, web-admin, mobile button, icon bg | Developer |
 | 2026-12-01 | K1, K2 | Barangay Clearance + vehicle photos (T1), NBI/Police Clearance (T2–4) planned as F1.7 (ADR-021) | Developer |
+| 2026-12-03 | K1, K2 | Unit photo for every tier on the Unit step; make/model/color no longer typed (ADR-021 update) | Developer |

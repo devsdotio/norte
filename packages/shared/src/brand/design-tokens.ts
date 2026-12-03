@@ -239,6 +239,18 @@ export const uiDepth = {
     `inset 0 -30px 36px -28px rgba(255, 255, 255, 0.16)`,
     `0 8px 18px -14px rgba(${INK}, 0.22)`,
   ].join(", "),
+  /**
+   * Electric Blue header block (rider registration). Same dome as `header`,
+   * but the lower lip is a blurred deep-blue falloff instead of a hard black
+   * line, matching the other blue surfaces (BLUE_EDGE).
+   */
+  headerBlue: [
+    `inset 0 -1.5px 0 rgba(255, 255, 255, 0.22)`,
+    `inset 0 -6px 10px -6px rgba(${BLUE_DEEP}, 0.45)`,
+    `inset 0 -30px 36px -28px rgba(255, 255, 255, 0.18)`,
+    `0 12px 24px -16px rgba(${BLUE}, 0.38)`,
+    `0 2px 6px -4px rgba(${INK}, 0.12)`,
+  ].join(", "),
   /** Dark card. */
   darkCard: `${DARK_EDGE}, 0 6px 14px -12px rgba(${INK}, 0.12)`,
   /** Graphite button. */

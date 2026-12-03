@@ -70,13 +70,12 @@ const STEP_HREF: Record<OnboardingStep, Href> = {
   Review: "/(rider)/onboarding/review" as Href,
 };
 
-/** The step before `step`; Tier 1 has no Unit step. `null` on the first step. */
-export function previousOnboardingStep(
-  step: OnboardingStep,
-  tier: VehicleTier | null | undefined,
-): OnboardingStep | null {
-  let i = ONBOARDING_STEPS.indexOf(step) - 1;
-  if (ONBOARDING_STEPS[i] === "Unit" && tier === VehicleTier.MicroMobility) i -= 1;
+/**
+ * The step before `step`; `null` on the first step. Every tier has a Unit
+ * step now (the unit photo, ADR-021), so none is skipped.
+ */
+export function previousOnboardingStep(step: OnboardingStep): OnboardingStep | null {
+  const i = ONBOARDING_STEPS.indexOf(step) - 1;
   return i >= 0 ? (ONBOARDING_STEPS[i] ?? null) : null;
 }
 
@@ -91,8 +90,9 @@ export function useOnboardingNav() {
   const goTo = useCallback((step: OnboardingStep) => router.push(STEP_HREF[step]), [router]);
 
   const backFrom = useCallback(
-    (step: OnboardingStep, tier: VehicleTier | null | undefined) => {
-      const previous = previousOnboardingStep(step, tier);
+    // `tier` is kept for callers; the order no longer depends on it.
+    (step: OnboardingStep, _tier?: VehicleTier | null) => {
+      const previous = previousOnboardingStep(step);
       if (previous) {
         router.dismissTo(STEP_HREF[previous]);
       } else if (router.canGoBack()) {

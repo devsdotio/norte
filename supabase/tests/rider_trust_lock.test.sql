@@ -34,7 +34,7 @@ create function pg_temp.ops(p_id uuid, p_status text, p_note text default null) 
 create function pg_temp.upload_all(p_id uuid) returns void language plpgsql as $$
 declare k text;
 begin
-  foreach k in array array['government_id','drivers_license_front','drivers_license_back','vehicle_or','vehicle_cr','selfie'] loop
+  foreach k in array array['government_id','drivers_license_front','drivers_license_back','vehicle_or','vehicle_cr','selfie','vehicle_photo'] loop
     perform public.kyc_record_upload(p_id, k, p_id || '/' || k || '/' || gen_random_uuid() || '.jpg', md5(k || p_id));
   end loop;
 end $$;
@@ -245,7 +245,7 @@ select is((select kyc_status_note from public.rider_profiles), 'Selfie does not 
 select public.rider_save_vehicle('ZZT 1234', 'OR1', 'CR1', 'Honda', 'Click', 'Black', null, null, null, 'T77-23-456789', '2035-01-01');
 select is(
   (select count(*)::int from public.rider_kyc_documents where review_status = 'approved'),
-  6, 'saving an unchanged form keeps document approvals');
+  7, 'saving an unchanged form keeps document approvals');
 select public.rider_register(4::smallint);
 select is(
   (select count(*)::int from public.rider_kyc_documents where review_status = 'approved'),

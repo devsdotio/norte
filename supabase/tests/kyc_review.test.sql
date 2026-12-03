@@ -37,8 +37,8 @@ select is(
   (select array_agg(s order by s) from unnest(array['draft','pending','approved','rejected','resubmit','suspended']) s
    where public.rider_kyc_is_editable(s)),
   array['draft','rejected','resubmit'], 'editable statuses');
-select is(public.rider_required_kyc_kinds(1::smallint), array['government_id','selfie'], 'tier 1 documents');
-select is(cardinality(public.rider_required_kyc_kinds(2::smallint)), 6, 'motorised documents');
+select is(public.rider_required_kyc_kinds(1::smallint), array['government_id','selfie','vehicle_photo'], 'tier 1 documents');
+select is(cardinality(public.rider_required_kyc_kinds(2::smallint)), 7, 'motorised documents');
 select is(
   (select array_agg(public.tier_cap_centavos(t::smallint) order by t) from generate_series(1, 4) t),
   array[50000, 150000, 250000, 500000]::bigint[], 'tier caps');
@@ -53,6 +53,10 @@ select public.rider_save_identity('Bea', 'Reyes', 'Lim', '1995-01-01', 'passport
 reset role;
 select pg_temp.up('00000000-0000-4000-8000-0000000000b8', 'government_id');
 select pg_temp.up('00000000-0000-4000-8000-0000000000b8', 'selfie');
+set local role authenticated;
+select throws_ok($$select public.rider_submit_kyc()$$, 'P0001', null, 'tier 1 needs a unit photo');
+reset role;
+select pg_temp.up('00000000-0000-4000-8000-0000000000b8', 'vehicle_photo');
 set local role authenticated;
 select lives_ok($$select public.rider_submit_kyc()$$, 'tier 1 submits without a vehicle');
 select throws_ok($$select public.rider_submit_kyc()$$, '42501', null, 'cannot submit twice');
@@ -82,6 +86,7 @@ select is(
 select lives_ok($$select public.rider_submit_kyc()$$, 'rider resubmits');
 reset role;
 select pg_temp.doc('00000000-0000-4000-8000-0000000000b8', 'selfie', true);
+select pg_temp.doc('00000000-0000-4000-8000-0000000000b8', 'vehicle_photo', true);
 select lives_ok($$select pg_temp.ops('00000000-0000-4000-8000-0000000000b8', 'approved')$$, 'rider is approved');
 select throws_ok($$select pg_temp.doc('00000000-0000-4000-8000-0000000000b8', 'selfie', false, 'Changed my mind today')$$, 'P0001', null, 'an approved document cannot be reopened silently');
 select throws_ok($$select pg_temp.ops('00000000-0000-4000-8000-0000000000b8', 'rejected', 'Changed my mind today')$$, 'P0001', null, 'an approved rider is suspended, not rejected');
@@ -104,7 +109,7 @@ select throws_ok(
   'P0001', null, 'expired license refused on save');
 reset role;
 select pg_temp.up('00000000-0000-4000-8000-0000000000b9', k)
-from unnest(array['government_id','drivers_license_front','drivers_license_back','vehicle_or','vehicle_cr','selfie']) k;
+from unnest(array['government_id','drivers_license_front','drivers_license_back','vehicle_or','vehicle_cr','selfie','vehicle_photo']) k;
 update public.rider_vehicle_details set license_expiry = current_date - 1
 where rider_id = '00000000-0000-4000-8000-0000000000b9';
 set local role authenticated;

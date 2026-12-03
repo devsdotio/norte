@@ -1,7 +1,10 @@
 import {
   KYC_VEHICLE_TEXT_MAX_CHARS,
+  KycDocumentReviewStatus,
   OPTIONAL_VEHICLE_FIELDS,
+  UNIT_PHOTO_KIND,
   VehicleTier,
+  kycDocumentKindHints,
   kycVehicleFieldLabels,
   requiredVehicleFieldsForTier,
   validateRiderVehicle,
@@ -9,7 +12,7 @@ import {
   type VehicleDetailField,
 } from "@norte/shared";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
 import {
   AppScreen,
@@ -18,17 +21,32 @@ import {
   DateField,
   EmptyState,
   KitButton,
+  ListRow,
   Notice,
   Section,
+  StatusPill,
   TextField,
+  color,
   space,
   type IconName,
 } from "@/components/kit";
 import { onboardingHeader } from "@/features/rider/OnboardingHeader";
-import { useOnboardingDraft, useOnboardingNav } from "@/features/rider/onboarding-flow";
+import {
+  useOnboardingDraft,
+  useOnboardingNav,
+} from "@/features/rider/onboarding-flow";
 import { useAuth } from "@/lib/auth-context";
+import {
+  captureKycPhoto,
+  fetchKycDocuments,
+  uploadKycDocument,
+  type RiderKycDocumentRow,
+} from "@/lib/kyc-upload";
 import { friendlyRiderKycError } from "@/lib/rider-errors";
-import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
+import {
+  fetchOwnRiderProfile,
+  type RiderProfileRow,
+} from "@/lib/rider-profile";
 import {
   fetchRiderVehicleDetails,
   saveRiderVehicleDetails,
@@ -65,7 +83,6 @@ const FIELD_ICON: Partial<Record<VehicleDetailField, IconName>> = {
   plateNumber: "pricetag-outline",
   licenseNumber: "card-outline",
   licenseExpiry: "calendar-outline",
-  color: "color-palette-outline",
 };
 
 const PLACEHOLDER: Partial<Record<VehicleDetailField, string>> = {
@@ -86,6 +103,10 @@ export default function RiderVehicleScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // ADR-021: every tier photographs its unit here; ops reads make, model and
+  // color off this photo instead of the rider typing them.
+  const [photo, setPhoto] = useState<RiderKycDocumentRow | null>(null);
+  const [capturing, setCapturing] = useState(false);
 
   useEffect(() => {
     if (!user) {
@@ -94,10 +115,15 @@ export default function RiderVehicleScreen() {
     }
     let cancelled = false;
 
-    Promise.all([fetchOwnRiderProfile(user.id), fetchRiderVehicleDetails(user.id)])
-      .then(([nextProfile, vehicle]) => {
+    Promise.all([
+      fetchOwnRiderProfile(user.id),
+      fetchRiderVehicleDetails(user.id),
+      fetchKycDocuments(user.id),
+    ])
+      .then(([nextProfile, vehicle, docs]) => {
         if (cancelled) return;
         setProfile(nextProfile);
+        setPhoto(docs.find((doc) => doc.kind === UNIT_PHOTO_KIND) ?? null);
         if (vehicle && !draft.get().vehicle) {
           setValues({
             plateNumber: vehicle.plateNumber ?? "",
@@ -117,7 +143,9 @@ export default function RiderVehicleScreen() {
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setError(friendlyRiderKycError(err instanceof Error ? err.message : null));
+        setError(
+          friendlyRiderKycError(err instanceof Error ? err.message : null),
+        );
         setLoading(false);
       });
 
@@ -126,7 +154,9 @@ export default function RiderVehicleScreen() {
     };
   }, [user, draft]);
 
-  const tier = (profile?.vehicleTier ?? draft.get().tier ?? VehicleTier.MotoFleet) as VehicleTier;
+  const tier = (profile?.vehicleTier ??
+    draft.get().tier ??
+    VehicleTier.MotoFleet) as VehicleTier;
   const requiredFields = requiredVehicleFieldsForTier(tier);
 
   function setField(field: VehicleDetailField, value: string) {
@@ -138,9 +168,63 @@ export default function RiderVehicleScreen() {
     setErrors((current) => ({ ...current, [field]: undefined }));
   }
 
+  // A rejected photo counts as missing until it is retaken.
+  const photoDone =
+    photo != null && photo.reviewStatus !== KycDocumentReviewStatus.Rejected;
+
+  async function onCapture() {
+    if (!user) {
+      setError("Session expired — sign in again.");
+      return;
+    }
+    if (!profile?.kycConsentAt) {
+      setError(
+        "Tick the consent box on the Documents step first — we can't store photos without it.",
+      );
+      return;
+    }
+    setError(null);
+    const picked = await captureKycPhoto(UNIT_PHOTO_KIND);
+    if (!picked) {
+      setError(
+        "Camera permission denied or capture cancelled. The unit photo must be taken now, in the app.",
+      );
+      return;
+    }
+    setCapturing(true);
+    const result = await uploadKycDocument({
+      kind: UNIT_PHOTO_KIND,
+      fileUri: picked.uri,
+      mimeType: picked.mimeType,
+    });
+    if (result.error) {
+      setCapturing(false);
+      setError(result.error);
+      return;
+    }
+    try {
+      const docs = await fetchKycDocuments(user.id);
+      setPhoto(docs.find((doc) => doc.kind === UNIT_PHOTO_KIND) ?? null);
+    } catch (err: unknown) {
+      setError(
+        friendlyRiderKycError(err instanceof Error ? err.message : null),
+      );
+    }
+    setCapturing(false);
+  }
+
   async function onSave() {
     if (!user) {
       setError("Session expired — sign in again.");
+      return;
+    }
+
+    if (!photoDone) {
+      setError("Take a photo of your unit to continue.");
+      return;
+    }
+    if (requiredFields.length === 0) {
+      nav.goTo("Review");
       return;
     }
 
@@ -180,7 +264,6 @@ export default function RiderVehicleScreen() {
     nav.goTo("Review");
   }
 
-  const goReview = () => nav.goTo("Review");
   const header = onboardingHeader({
     step: "Unit",
     title: "Your unit",
@@ -191,28 +274,10 @@ export default function RiderVehicleScreen() {
     return (
       <AppScreen {...header}>
         <Card>
-          <EmptyState icon="car-outline" loading title="Loading unit details…" />
-        </Card>
-      </AppScreen>
-    );
-  }
-
-  if (requiredFields.length === 0) {
-    return (
-      <AppScreen
-        {...header}
-        bottomBar={
-          <BottomBar>
-            <KitButton label="Continue" icon="arrow-forward" onPress={goReview} />
-          </BottomBar>
-        }
-      >
-        {error ? <Notice>{error}</Notice> : null}
-        <Card>
           <EmptyState
-            icon="bicycle"
-            title="Nothing to add for Tier 1"
-            body="A bicycle or e-bike has no plate, OR/CR or driver's license. Your personal details, government ID and selfie are all ops needs."
+            icon="car-outline"
+            loading
+            title="Loading unit details…"
           />
         </Card>
       </AppScreen>
@@ -221,7 +286,11 @@ export default function RiderVehicleScreen() {
 
   // Document numbers are codes: all caps, no autocorrect. The expiry date is
   // picked from a list, not typed.
-  const renderField = (field: VehicleDetailField, i: number, list: readonly VehicleDetailField[]) => {
+  const renderField = (
+    field: VehicleDetailField,
+    i: number,
+    list: readonly VehicleDetailField[],
+  ) => {
     if (field === "licenseExpiry") {
       return (
         <DateField
@@ -263,10 +332,17 @@ export default function RiderVehicleScreen() {
       bottomBar={
         <BottomBar>
           <KitButton
-            label="Save and continue"
-            icon="arrow-forward"
+            label={
+              photoDone
+                ? requiredFields.length > 0
+                  ? "Save and continue"
+                  : "Continue"
+                : "Take the unit photo first"
+            }
+            icon={photoDone ? "arrow-forward" : undefined}
             onPress={() => void onSave()}
             loading={saving}
+            disabled={capturing}
           />
         </BottomBar>
       }
@@ -274,19 +350,73 @@ export default function RiderVehicleScreen() {
       {error ? <Notice>{error}</Notice> : null}
 
       <Section
-        title="Required"
-        hint="Copy these exactly from your license and OR/CR. Ops compares them with your photos."
+        title="Photo of your unit"
+        hint="In-app camera only. Ops reads the make, model and color from this photo."
       >
-        <Card>
-          <View style={{ gap: space.lg }}>{requiredFields.map(renderField)}</View>
+        <Card flush>
+          <ListRow
+            icon={
+              photoDone
+                ? "checkmark-circle"
+                : tier === VehicleTier.MicroMobility
+                  ? "bicycle"
+                  : "car-outline"
+            }
+            iconTone="coral"
+            label="Unit photo"
+            detail={
+              photo?.reviewStatus === KycDocumentReviewStatus.Rejected &&
+              photo.reviewNote
+                ? photo.reviewNote
+                : kycDocumentKindHints[UNIT_PHOTO_KIND]
+            }
+            danger={photo?.reviewStatus === KycDocumentReviewStatus.Rejected}
+            divider={false}
+            disabled={capturing}
+            onPress={() => void onCapture()}
+            right={
+              capturing ? (
+                <ActivityIndicator color={color.coral} />
+              ) : photoDone ? (
+                <StatusPill tone="muted" label="Retake" />
+              ) : (
+                <StatusPill tone="coral" icon="camera" label="Capture" />
+              )
+            }
+          />
         </Card>
       </Section>
 
-      <Section title="Optional" hint="Add these when they're printed on your documents.">
-        <Card>
-          <View style={{ gap: space.lg }}>{OPTIONAL_VEHICLE_FIELDS.map(renderField)}</View>
-        </Card>
-      </Section>
+      {requiredFields.length > 0 ? (
+        <Section
+          title="Required"
+          hint="Copy these exactly from your license and OR/CR. Ops compares them with your photos."
+        >
+          <Card>
+            <View style={{ gap: space.lg }}>
+              {requiredFields.map(renderField)}
+            </View>
+          </Card>
+        </Section>
+      ) : null}
+
+      {requiredFields.length > 0 ? (
+        <Section
+          title="Optional"
+          hint="Add these when they're printed on your documents."
+        >
+          <Card>
+            <View style={{ gap: space.lg }}>
+              {OPTIONAL_VEHICLE_FIELDS.map(renderField)}
+            </View>
+          </Card>
+        </Section>
+      ) : (
+        <Notice tone="info">
+          A bicycle or e-bike has no plate, OR/CR or driver&apos;s license, so
+          the photo is all ops needs here.
+        </Notice>
+      )}
     </AppScreen>
   );
 }

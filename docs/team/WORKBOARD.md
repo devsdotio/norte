@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-01 · by Rendyll with Claude Code (brand verification)
+**Last updated:** 2026-12-03 · by Torresypther with Claude Code (rider registration + unit photo)
 
 ## Dev A — Rendyll · in progress
 
@@ -15,7 +15,7 @@
 
 <!-- Only Dev B edits this block. -->
 - F1.8 UI · `xyp-frontend` · done locally · web-admin Riders: suspend (reason) / reinstate + remark history; mobile review screen: rider's own history; shared `kyc-events` labels + tests
-- F1.8 UI · `xyp-frontend` · in progress · rider registration: inputs kept when going back, pinned step bar, vehicle/identity validation (shared + new migration tightening `rider_save_identity` / `rider_save_vehicle` — **Rendyll: touches your F1.8 RPCs**)
+- F1.7 unit photo · `xyp-frontend` · done locally, uncommitted · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · migration `20251203100000` + `kyc-upload` not deployed · SQL tests not run (no Docker)
 
 ## Up next (shared, ordered)
 
@@ -41,6 +41,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-03 · Torresypther · Rider registration: inputs kept on Back, pinned step strip, save-time validation (`20251203090000`), friendly RPC errors (`dc8f5e2`)
 - 2026-12-01 · Rendyll · F1.8 trust lock: one account per person, KYC gates, RPC-only rider writes, SQL tests (173), e2e script, test guard in CI
 - 2026-12-01 · Rendyll · Verified the blueprint-alignment tree: typecheck/tests pass, fixed `app.config.ts`, removed remaining old-palette colors, heading weights
 - 2026-12-01 · Claude · Blueprint ↔ repo alignment (ADR-019/020/021), blueprint brand applied, AI workflow (`setup/claude-code/`, `docs/team/`, Obsidian index)

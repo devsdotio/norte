@@ -18,7 +18,7 @@ import {
   canEditKyc,
   doorSettlementDueCentavos,
   isLicenseExpired,
-  missingKycKinds,
+  missingSubmitKycKinds,
   missingVehicleFields,
   tierCapForVehicle,
   validateRiderIdentity,
@@ -241,7 +241,7 @@ export async function submitRiderKyc(): Promise<{ error?: string }> {
   if (!store.identity) return { error: "Add your name and ID number first." };
   if (!p.kycConsentAt) return { error: "Consent is missing — retake a document so we can record it." };
   const usable = store.docs.filter((d) => d.reviewStatus !== KycDocumentReviewStatus.Rejected).map((d) => d.kind);
-  if (missingKycKinds(p.vehicleTier, usable).length > 0) return { error: "Some documents are still missing." };
+  if (missingSubmitKycKinds(p.vehicleTier, usable).length > 0) return { error: "Some photos are still missing." };
   if (missingVehicleFields(p.vehicleTier, store.vehicle).length > 0) return { error: "Some unit details are still missing." };
   store.profile = { ...p, kycStatus: KycStatus.Pending, kycSubmittedAt: nowIso() };
   logEvent(KycEventType.Submitted);

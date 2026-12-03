@@ -8,6 +8,8 @@ export const KycDocumentKind = {
   VehicleOr: "vehicle_or",
   VehicleCr: "vehicle_cr",
   Selfie: "selfie",
+  /** Taken on the Unit step, every tier (ADR-021): ops sees what the rider rides. */
+  VehiclePhoto: "vehicle_photo",
 } as const;
 
 export type KycDocumentKind = (typeof KycDocumentKind)[keyof typeof KycDocumentKind];
@@ -23,12 +25,12 @@ export type KycDocumentReviewStatus =
   (typeof KycDocumentReviewStatus)[keyof typeof KycDocumentReviewStatus];
 
 /** Stored on `rider_profiles.kyc_consent_version`; bump when the consent text changes. */
-export const KYC_CONSENT_VERSION = "2026-12-01";
+export const KYC_CONSENT_VERSION = "2026-12-03";
 
 /** Rejections must tell the rider what to fix. Keep in sync with the DB check. */
 export const KYC_REJECTION_NOTE_MIN_CHARS = 10;
 
-/** Phase 1 uploads — all six are required for motorised tiers (2–4). */
+/** Documents-step uploads — all six are required for motorised tiers (2–4). */
 export const PHASE1_KYC_DOCUMENTS: readonly KycDocumentKind[] = [
   KycDocumentKind.GovernmentId,
   KycDocumentKind.DriversLicenseFront,
@@ -49,6 +51,17 @@ export function requiredKycKindsForTier(tier: VehicleTier): readonly KycDocument
   return PHASE1_KYC_DOCUMENTS;
 }
 
+/** Captured on the Unit step rather than the Documents step. */
+export const UNIT_PHOTO_KIND = KycDocumentKind.VehiclePhoto;
+
+/**
+ * Every photo `rider_submit_kyc` needs: the Documents-step set for the tier
+ * plus the unit photo. Mirrors `rider_required_kyc_kinds` in SQL.
+ */
+export function submitKycKindsForTier(tier: VehicleTier): readonly KycDocumentKind[] {
+  return [...requiredKycKindsForTier(tier), UNIT_PHOTO_KIND];
+}
+
 export const kycDocumentKindLabels: Record<KycDocumentKind, string> = {
   [KycDocumentKind.GovernmentId]: "Government ID",
   [KycDocumentKind.DriversLicenseFront]: "Driver's license — front",
@@ -56,6 +69,7 @@ export const kycDocumentKindLabels: Record<KycDocumentKind, string> = {
   [KycDocumentKind.VehicleOr]: "Vehicle OR",
   [KycDocumentKind.VehicleCr]: "Vehicle CR",
   [KycDocumentKind.Selfie]: "Verification selfie",
+  [KycDocumentKind.VehiclePhoto]: "Unit photo",
 };
 
 export const kycDocumentKindHints: Record<KycDocumentKind, string> = {
@@ -66,6 +80,8 @@ export const kycDocumentKindHints: Record<KycDocumentKind, string> = {
   [KycDocumentKind.VehicleCr]: "Certificate of registration showing plate, engine and chassis.",
   [KycDocumentKind.Selfie]:
     "Look straight at the front camera in good light; we compare it to your license.",
+  [KycDocumentKind.VehiclePhoto]:
+    "Your whole unit in frame, in daylight, with the plate readable if it has one.",
 };
 
 /**
@@ -123,15 +139,16 @@ export const OPTIONAL_VEHICLE_FIELDS: readonly VehicleDetailField[] = [
   "chassisNumber",
 ] as const;
 
+/**
+ * Typed on the Unit step. Make, model and color are no longer asked: ops reads
+ * them off the unit photo. The columns stay for rows saved before.
+ */
 export function requiredVehicleFieldsForTier(tier: VehicleTier): readonly VehicleDetailField[] {
   if (tier === VehicleTier.MicroMobility) return [];
   return [
     "plateNumber",
     "orNumber",
     "crNumber",
-    "make",
-    "model",
-    "color",
     "licenseNumber",
     "licenseExpiry",
   ] as const;
@@ -145,6 +162,15 @@ function hasValue(value: string | null | undefined): boolean {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+/** What submit still needs; a rejected photo counts as missing until retaken. */
+export function missingSubmitKycKinds(
+  tier: VehicleTier,
+  uploadedKinds: readonly KycDocumentKind[],
+): KycDocumentKind[] {
+  return submitKycKindsForTier(tier).filter((kind) => !uploadedKinds.includes(kind));
+}
+
+/** Documents-step photos still missing (the unit photo is the Unit step's). */
 export function missingKycKinds(
   tier: VehicleTier,
   uploadedKinds: readonly KycDocumentKind[],

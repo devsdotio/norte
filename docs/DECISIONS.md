@@ -136,9 +136,11 @@ Adopt the blueprint palette — Electric Blue `#3760F8`, Volt Lime `#D2FC5A`, Mi
 
 ## ADR-021 — Additional rider clearances planned for Phase 1 (F1.7)
 
-**Status:** Accepted (2026-12-01) — not built
+**Status:** Accepted (2026-12-01) — unit photo built 2026-12-03 (`xyp-frontend`); clearances not built
 
 Extends ADR-017. Per the blueprint's tier table, Phase 1 KYC will also collect a **Barangay Clearance** and **vehicle inspection photos** for Tier 1, and an **NBI or Police Clearance** for Tiers 2–4. Tracked as **F1.7**. Implementation follows `docs/MODULES.md`: new `KycDocumentKind` values + `requiredKycKindsForTier()` + tests → migration (enum/check + submit-gate) → `kyc-upload` accepts the kinds → rider capture screens → admin queue labels. Clearances may be photographed from paper, so they use the same in-app camera rule. Until F1.7 ships, the six documents in ADR-017 remain the gate.
+
+**Update 2026-12-03 (developer decision):** the vehicle photo is one `vehicle_photo` document, taken on the rider's **Unit** step for **every tier**, not only Tier 1 (Tier 1 now has a Unit step with just the photo). It is required at submit and ops approval (`rider_required_kyc_kinds`, `submitKycKindsForTier`). Because ops reads the unit off the photo, the rider no longer types **make, model and color**; the submit gate stops requiring them and old values stay stored. Plate, OR/CR numbers, license number and expiry stay typed because they drive the one-account rule (ADR-022). Changing the tier or the saved unit details sends the photo back to review. Migration `20251203100000_rider_unit_photo.sql`; consent text names the photo (`KYC_CONSENT_VERSION` `2026-12-03`). The Barangay and NBI/Police clearances remain to be built.
 
 ## ADR-022 — One rider account per person, locked after submission
 

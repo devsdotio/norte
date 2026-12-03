@@ -43,6 +43,7 @@ const DOC_ICON: Record<KycDocKind, IconName> = {
   [KycDocumentKind.VehicleOr]: "document-text-outline",
   [KycDocumentKind.VehicleCr]: "document-text-outline",
   [KycDocumentKind.Selfie]: "happy-outline",
+  [KycDocumentKind.VehiclePhoto]: "car-outline",
 };
 
 export default function RiderDocumentsScreen() {
@@ -138,7 +139,8 @@ export default function RiderDocumentsScreen() {
   const doneCount = required.length - missing.length;
 
   function onContinue() {
-    nav.goTo(tier === VehicleTier.MicroMobility ? "Review" : "Unit");
+    // Every tier photographs its unit next (ADR-021).
+    nav.goTo("Unit");
   }
 
   return (
@@ -167,8 +169,8 @@ export default function RiderDocumentsScreen() {
       >
         <Card>
           <Checkbox checked={consent} onChange={setConsent}>
-            I agree that Norte may collect my government ID, driver&apos;s license, OR/CR and a
-            selfie, compare my selfie to my license, and keep these images for 12 months after my
+            I agree that Norte may collect my government ID, driver&apos;s license, OR/CR, a
+            selfie and a photo of my unit, compare my selfie to my license, and keep these images for 12 months after my
             account is deactivated, to verify me and resolve disputes. (Consent v{KYC_CONSENT_VERSION})
           </Checkbox>
         </Card>

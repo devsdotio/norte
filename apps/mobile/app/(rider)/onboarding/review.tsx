@@ -5,6 +5,7 @@ import {
   canEditKyc,
   kycDocumentKindLabels,
   kycVehicleFieldLabels,
+  UNIT_PHOTO_KIND,
   missingKycKinds,
   governmentIdTypeLabels,
   isAdverseKycEvent,
@@ -38,7 +39,10 @@ import { useAuth } from "@/lib/auth-context";
 import { fetchKycDocuments, type RiderKycDocumentRow } from "@/lib/kyc-upload";
 import { fetchRiderKycEvents, type RiderKycEvent } from "@/lib/rider-events";
 import { fetchRiderIdentity } from "@/lib/rider-identity";
-import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
+import {
+  fetchOwnRiderProfile,
+  type RiderProfileRow,
+} from "@/lib/rider-profile";
 import {
   fetchRiderVehicleDetails,
   submitRiderKyc,
@@ -104,14 +108,15 @@ export default function RiderReviewScreen() {
 
   const refresh = useCallback(async () => {
     if (!user) return;
-    const [nextProfile, nextDocs, nextVehicle, nextIdentity, nextEvents] = await Promise.all([
-      fetchOwnRiderProfile(user.id),
-      fetchKycDocuments(user.id),
-      fetchRiderVehicleDetails(user.id),
-      fetchRiderIdentity(user.id),
-      // History is a nice-to-have: an error here must not hide the application.
-      fetchRiderKycEvents(user.id).catch(() => [] as RiderKycEvent[]),
-    ]);
+    const [nextProfile, nextDocs, nextVehicle, nextIdentity, nextEvents] =
+      await Promise.all([
+        fetchOwnRiderProfile(user.id),
+        fetchKycDocuments(user.id),
+        fetchRiderVehicleDetails(user.id),
+        fetchRiderIdentity(user.id),
+        // History is a nice-to-have: an error here must not hide the application.
+        fetchRiderKycEvents(user.id).catch(() => [] as RiderKycEvent[]),
+      ]);
     setProfile(nextProfile);
     setDocs(nextDocs);
     setVehicle(nextVehicle);
@@ -126,7 +131,9 @@ export default function RiderReviewScreen() {
     }
     refresh()
       .catch((err: unknown) => {
-        setError(friendlyRiderKycError(err instanceof Error ? err.message : null));
+        setError(
+          friendlyRiderKycError(err instanceof Error ? err.message : null),
+        );
       })
       .finally(() => setLoading(false));
   }, [user, refresh]);
@@ -134,7 +141,9 @@ export default function RiderReviewScreen() {
   async function onPullRefresh() {
     setRefreshing(true);
     await refresh().catch((err: unknown) => {
-      setError(friendlyRiderKycError(err instanceof Error ? err.message : null));
+      setError(
+        friendlyRiderKycError(err instanceof Error ? err.message : null),
+      );
     });
     setRefreshing(false);
   }
@@ -145,6 +154,7 @@ export default function RiderReviewScreen() {
     .filter((doc) => doc.reviewStatus !== KycDocumentReviewStatus.Rejected)
     .map((doc) => doc.kind);
   const missing = missingKycKinds(tier, usableKinds);
+  const hasUnitPhoto = usableKinds.includes(UNIT_PHOTO_KIND);
   const missingFields = missingVehicleFields(tier, vehicle);
   const hasConsent = profile?.kycConsentAt != null;
   const approved = status === KycStatus.Approved;
@@ -152,6 +162,7 @@ export default function RiderReviewScreen() {
   const editable = status != null && canEditKyc(status);
   const canSubmit =
     missing.length === 0 &&
+    hasUnitPhoto &&
     missingFields.length === 0 &&
     hasConsent &&
     identity != null &&
@@ -175,15 +186,22 @@ export default function RiderReviewScreen() {
   const header = onboardingHeader({
     step: "Review",
     title: loading ? "Review & submit" : statusTitle(status),
-    onBack: !loading && editable ? () => nav.backFrom("Review", tier) : undefined,
-    children: loading ? null : <Text style={styles.headerCopy}>{statusCopy(status)}</Text>,
+    onBack:
+      !loading && editable ? () => nav.backFrom("Review", tier) : undefined,
+    children: loading ? null : (
+      <Text style={styles.headerCopy}>{statusCopy(status)}</Text>
+    ),
   });
 
   if (loading) {
     return (
       <AppScreen {...header}>
         <Card>
-          <EmptyState icon="document-text-outline" loading title="Loading your application…" />
+          <EmptyState
+            icon="document-text-outline"
+            loading
+            title="Loading your application…"
+          />
         </Card>
       </AppScreen>
     );
@@ -197,7 +215,11 @@ export default function RiderReviewScreen() {
       bottomBar={
         <BottomBar>
           {approved || (!editable && !pending) ? (
-            <KitButton label="Go to rider home" icon="arrow-forward" onPress={goHome} />
+            <KitButton
+              label="Go to rider home"
+              icon="arrow-forward"
+              onPress={goHome}
+            />
           ) : pending ? (
             // Pull-to-refresh is easy to miss (and absent on web): offer an explicit check.
             <KitButton
@@ -208,7 +230,9 @@ export default function RiderReviewScreen() {
             />
           ) : (
             <KitButton
-              label={canSubmit ? "Submit for review" : "Complete every item first"}
+              label={
+                canSubmit ? "Submit for review" : "Complete every item first"
+              }
               icon={canSubmit ? "paper-plane-outline" : undefined}
               onPress={() => void onSubmit()}
               loading={submitting}
@@ -220,7 +244,9 @@ export default function RiderReviewScreen() {
     >
       {error ? <Notice>{error}</Notice> : null}
       {editable && !hasConsent ? (
-        <Notice>Consent is missing — retake any document so we can record it.</Notice>
+        <Notice>
+          Consent is missing — retake any document so we can record it.
+        </Notice>
       ) : null}
 
       {profile?.kycStatusNote ? (
@@ -241,16 +267,26 @@ export default function RiderReviewScreen() {
           {identity ? (
             <>
               <Text style={styles.unitTitle}>
-                {[identity.firstName, identity.middleName, identity.lastName].filter(Boolean).join(" ")}
+                {[identity.firstName, identity.middleName, identity.lastName]
+                  .filter(Boolean)
+                  .join(" ")}
               </Text>
               <SummaryRow label="Born" value={identity.birthdate} />
               <SummaryRow
-                label={identity.governmentIdType ? governmentIdTypeLabels[identity.governmentIdType] : "ID"}
+                label={
+                  identity.governmentIdType
+                    ? governmentIdTypeLabels[identity.governmentIdType]
+                    : "ID"
+                }
                 value={identity.governmentIdNumber}
               />
             </>
           ) : (
-            <EmptyState icon="person-outline" title="No details yet" body="Add your name, birthdate and ID number." />
+            <EmptyState
+              icon="person-outline"
+              title="No details yet"
+              body="Add your name, birthdate and ID number."
+            />
           )}
         </Card>
         {editable ? (
@@ -275,7 +311,11 @@ export default function RiderReviewScreen() {
       >
         <Card flush>
           {docs.length === 0 ? (
-            <EmptyState icon="camera-outline" title="No documents yet" body="Capture your documents to continue." />
+            <EmptyState
+              icon="camera-outline"
+              title="No documents yet"
+              body="Capture your documents to continue."
+            />
           ) : (
             docs.map((doc, i) => {
               const pill = REVIEW_PILL[doc.reviewStatus];
@@ -299,49 +339,75 @@ export default function RiderReviewScreen() {
         ) : null}
       </Section>
 
-      {tier !== VehicleTier.MicroMobility ? (
-        <Section
-          title="Unit"
-          action={
-            editable
-              ? { label: "Update", onPress: () => nav.editStep("Unit") }
-              : undefined
-          }
-        >
-          <Card>
-            {vehicle?.plateNumber ? (
-              <>
-                <Text style={styles.unitTitle}>
-                  {[vehicle.make, vehicle.model, vehicle.color].filter(Boolean).join(" · ") || "Your unit"}
-                </Text>
-                <SummaryRow label="Plate" value={vehicle.plateNumber} />
-                <SummaryRow label="OR / CR" value={`${vehicle.orNumber ?? "—"} / ${vehicle.crNumber ?? "—"}`} />
-                <SummaryRow label="License" value={vehicle.licenseNumber ?? "—"} />
-                <SummaryRow label="Expires" value={vehicle.licenseExpiry ?? "—"} />
-              </>
-            ) : (
-              <EmptyState icon="car-outline" title="No unit details yet" body="Add your plate, OR/CR and license." />
-            )}
-          </Card>
-          {missingFields.length > 0 ? (
-            <View style={{ marginTop: space.md }}>
-              <Notice>{`Missing: ${missingFields.map((f) => kycVehicleFieldLabels[f]).join(", ")}`}</Notice>
-            </View>
-          ) : null}
-        </Section>
-      ) : null}
+      {/* Every tier has a Unit step: the unit photo, plus details for tiers 2–4. */}
+      <Section
+        title="Unit"
+        action={
+          editable
+            ? { label: "Update", onPress: () => nav.editStep("Unit") }
+            : undefined
+        }
+      >
+        <Card>
+          {tier === VehicleTier.MicroMobility ? (
+            <Text style={styles.unitTitle}>
+              {hasUnitPhoto ? "Unit photo taken" : "Unit photo needed"}
+            </Text>
+          ) : vehicle?.plateNumber ? (
+            <>
+              <Text style={styles.unitTitle}>{vehicle.plateNumber}</Text>
+              <SummaryRow label="Plate" value={vehicle.plateNumber} />
+              <SummaryRow
+                label="OR / CR"
+                value={`${vehicle.orNumber ?? "—"} / ${vehicle.crNumber ?? "—"}`}
+              />
+              <SummaryRow
+                label="License"
+                value={vehicle.licenseNumber ?? "—"}
+              />
+              <SummaryRow
+                label="Expires"
+                value={vehicle.licenseExpiry ?? "—"}
+              />
+            </>
+          ) : (
+            <EmptyState
+              icon="car-outline"
+              title="No unit details yet"
+              body="Take a unit photo and add your plate, OR/CR and license."
+            />
+          )}
+        </Card>
+        {missingFields.length > 0 || !hasUnitPhoto ? (
+          <View style={{ marginTop: space.md }}>
+            <Notice>{`Missing: ${[
+              ...(hasUnitPhoto ? [] : [kycDocumentKindLabels[UNIT_PHOTO_KIND]]),
+              ...missingFields.map((f) => kycVehicleFieldLabels[f]),
+            ].join(", ")}`}</Notice>
+          </View>
+        ) : null}
+      </Section>
 
       {events.length > 0 ? (
-        <Section title="History" hint="Every decision on your application, newest first.">
+        <Section
+          title="History"
+          hint="Every decision on your application, newest first."
+        >
           <Card flush>
             {events.map((item, i) => {
               const adverse = isAdverseKycEvent(item.event);
               return (
                 <ListRow
                   key={item.id}
-                  icon={adverse ? "alert-circle-outline" : "checkmark-circle-outline"}
+                  icon={
+                    adverse
+                      ? "alert-circle-outline"
+                      : "checkmark-circle-outline"
+                  }
                   label={kycEventTitle(item.event, item.documentKind)}
-                  detail={[formatEventTime(item.createdAt), item.note].filter(Boolean).join(" · ")}
+                  detail={[formatEventTime(item.createdAt), item.note]
+                    .filter(Boolean)
+                    .join(" · ")}
                   danger={adverse}
                   divider={i < events.length - 1}
                 />
@@ -351,7 +417,12 @@ export default function RiderReviewScreen() {
         </Section>
       ) : null}
 
-      <KitButton variant="quiet" icon="home-outline" label="Back to home" onPress={goHome} />
+      <KitButton
+        variant="quiet"
+        icon="home-outline"
+        label="Back to home"
+        onPress={goHome}
+      />
     </AppScreen>
   );
 }

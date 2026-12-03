@@ -226,11 +226,12 @@ begin
     return;
   end if;
 
-  -- Photos approved against the old values must be looked at again.
+  -- Photos approved against the old values must be looked at again
+  -- (the unit photo shows the plate; kind added in 20251203100000).
   update public.rider_kyc_documents
   set review_status = 'pending', review_note = null, reviewed_by = null, reviewed_at = null
   where rider_id = v_rider_id
-    and kind in ('drivers_license_front', 'drivers_license_back', 'vehicle_or', 'vehicle_cr')
+    and kind in ('drivers_license_front', 'drivers_license_back', 'vehicle_or', 'vehicle_cr', 'vehicle_photo')
     and review_status = 'approved';
 
   update public.rider_profiles

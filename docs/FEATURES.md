@@ -18,7 +18,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F1.4 | KYC & vehicle document upload | Rider | 1 | [x] |
 | F1.5 | Selfie liveness & pre-shift check | Rider | 1 | [~] |
 | F1.6 | Tiered approval (Pabili/Padeliver instant; rides when permitted) | Rider / Admin | 1–2 | [ ] |
-| F1.7 | Extra clearances: Barangay Clearance + vehicle photos (T1), NBI/Police Clearance (T2–4) — ADR-021 | Rider / Admin | 1 | [ ] |
+| F1.7 | Extra clearances: unit photo (every tier, built), Barangay Clearance (T1), NBI/Police Clearance (T2–4) — ADR-021 | Rider / Admin | 1 | [~] |
 | F1.8 | One rider account per person; server KYC gates; details locked under review and after approval — ADR-022 | Rider / Admin | 1 | [~] |
 | F1.9 | Rider profile: verified selfie as photo, read-only details, edit requests reviewed by admin — ADR-022 | Rider / Admin | 1 | [ ] |
 

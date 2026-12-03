@@ -154,6 +154,8 @@ const styles = StyleSheet.create({
   },
   blockBlue: {
     backgroundColor: color.blue,
+    // Soft blue lip instead of the graphite header's hard black one.
+    boxShadow: depth.headerBlue,
   },
   blockAttached: {
     paddingBottom: 0,
