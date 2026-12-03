@@ -6,6 +6,7 @@ Not legal advice—use with local counsel and LGU requirements.
 
 - [ ] NPC registration / privacy policy (RA 10173)
 - [~] Consent flows — KYC image + selfie consent recorded in-app (`rider_profiles.kyc_consent_at`, version `KYC_CONSENT_VERSION`); location consent is the OS permission prompt; marketing consent absent
+- [ ] Map attribution: every map shows "© OpenStreetMap contributors" (ODbL, OpenFreeMap tiles, ADR-025)
 - [ ] Errand pickup/drop-off points (ADR-026): stored on the errand for pricing and disputes; only the customer, the assigned rider and ops can read them; quotes purged after 30 days
 - [x] KYC images are decoded and re-encoded server-side (`kyc-upload`); EXIF/GPS and other capture metadata never reach storage
 - [~] Data retention policy for KYC and trip logs — **KYC images: 12 months after rider deactivation** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`); no deactivation flag or purge job yet, trip-log retention still open

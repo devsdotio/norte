@@ -59,7 +59,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 |-------|---------|
 | `rider_presence` | One row per rider: `online`, `last_location`, `declared_cash_centavos`, `reserved_float_centavos`, `updated_at` |
 | `errands` | Current errand snapshot: `kind`, `status`, `settlement_mode`, parties, estimates, `zone_id`, timestamps. **Planned (ADR-026):** `pickup_location` / `dropoff_location` `geography(Point)`, `distance_meters`, `fare_basis`, `fare_config_id`, `fee_breakdown` — copied from the quote |
-| `delivery_quotes` | **Planned (ADR-026).** Server-priced fee offers: customer, zone, kind, points, distance legs, `distance_source` (`google`/`estimate`), fare version, fee, optional rider, `expires_at` (10 min), `used_at`. Select-own RLS; written only by `record_delivery_quote` (service role). Short-lived: purge used/expired rows after 30 days |
+| `delivery_quotes` | **Planned (ADR-026).** Server-priced fee offers: customer, zone, kind, points, distance legs, `distance_source` (`estimate` today; `osrm`/`google` once road routing is added), fare version, fee, optional rider, `expires_at` (10 min), `used_at`. Select-own RLS; written only by `quote_delivery` (SECURITY DEFINER, computes distance in PostGIS). Short-lived: purge used/expired rows after 30 days |
 | `float_reservations` | Optional explicit reservation rows linked to `errand_id` (if not only denormalized on presence) |
 
 **Errand state:** Use `ErrandStatus` from `@norte/shared`. Transitions only through `accept_errand`, `confirm_errand`, `advance_errand_status`, etc. — each uses `UPDATE … WHERE id = $1 AND status = $expected` inside a transaction.

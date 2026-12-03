@@ -166,7 +166,7 @@ A rider account is one person: one phone, one government ID number, one license 
 
 **Status:** Accepted
 
-Bogo addresses are given as a **barangay plus a landmark**, not a street and number, so a customer's place is stored that way. New customers set one at the end of sign-up (Phone → Code → Location); they may skip it and enter a drop-off on their first errand. Places live in `customer_addresses`, not on `profiles`, because Padeliver drop-offs (F3.1) need more than one place later. GPS is optional: "use my current location" stores a point only when it falls inside an enabled `service_zones` polygon. A point outside every zone is not saved (the customer may be signing up away from home); barangay + landmark are saved without a pin. Writes go through `save_customer_address` (SECURITY DEFINER) so `zone_id` is always derived server-side (ADR-016); clients may read and delete their own rows. A draggable map pin comes with the maps work (ADR-025, F3.1).
+Bogo addresses are given as a **barangay plus a landmark**, not a street and number, so a customer's place is stored that way. New customers set one at the end of sign-up (Phone → Code → Location); they may skip it and enter a drop-off on their first errand. Places live in `customer_addresses`, not on `profiles`, because Padeliver drop-offs (F3.1) need more than one place later. GPS is optional: "use my current location" stores a point only when it falls inside an enabled `service_zones` polygon. A point outside every zone is not saved (the customer may be signing up away from home); barangay + landmark are saved without a pin. Writes go through `save_customer_address` (SECURITY DEFINER) so `zone_id` is always derived server-side (ADR-016); clients may read and delete their own rows. A draggable map pin comes with the maps work (OpenFreeMap, ADR-025, F3.1).
 
 ## ADR-024 — Keep the Sunset Coral palette
 
@@ -174,18 +174,18 @@ Bogo addresses are given as a **barangay plus a landmark**, not a street and num
 
 The redesigned mobile and admin UI is built on Electric Blue `#3760F8`, **Sunset Coral `#FF7A59`**, **Graphite Navy `#12141F`** and Lavender Mist `#DAD9FB`, and that palette stays. ADR-020's Volt Lime / Midnight Ink and its service accents are not adopted. Coral always carries Graphite Navy text. **Figtree** as the only typeface (ADR-020) still applies. `@norte/shared` keeps `onBrandColor`, `feedbackColors` and `brandTypography`, re-pointed at this palette; logo and app-icon colours follow once final assets exist.
 
-## ADR-025 — Google Maps Platform for maps and road distance
+## ADR-025 — Free maps: OpenFreeMap tiles, distance estimated in the database
 
-**Status:** Accepted (2026-12-03) — not built. Supersedes ADR-003.
+**Status:** Accepted (2026-12-03) — not built. Supersedes ADR-003. Replaces an earlier draft that chose Google Maps Platform: Google needs a billing account (a $30 prepayment for this account) even for the map itself, so it moves to the upgrade path.
 
-Norte uses **Google Maps Platform**, behind the existing `MapsProvider` interface in `@norte/shared` so a later switch stays local.
+Norte's maps cost nothing and need no account, card or API key.
 
-- **Map and pins (mobile):** `react-native-maps` with `PROVIDER_GOOGLE` on Android and iOS. The mobile Maps SDKs carry no per-load charge. Google on iOS too, because Google's terms bar showing Google route content on a non-Google map.
-- **Road distance (server only):** Routes API `computeRoutes` / `computeRouteMatrix` (Essentials SKUs: 10,000 free calls per SKU per month, then about $5 per 1,000), called from an Edge Function with a `fieldMask` limited to distance and duration. At pilot volume (< 500 trips a month) this costs nothing.
-- **Not used yet:** Places autocomplete and geocoding (paid per session). Stores stay a free-text name with an optional pin; Bogo addresses are landmark-first anyway (ADR-023).
-- **Keys:** a server key (Routes API only, an Edge Function secret, never in the app) and app keys restricted to the Android package / iOS bundle ID with the Maps SDKs only. A Google Cloud budget alert guards the bill.
-- **Builds:** the app needs an EAS development build (`eas.json`, `expo-dev-client`) for its own key; Expo Go is not supported for maps (already the rule in `ARCHITECTURE.md`). Prototype mode keeps a static mock map.
-- **Why not the others:** OpenStreetMap routing (openrouteservice / OSRM) is free but has patchier road data for Bogo barangays and needs self-hosting at volume; Mapbox bills routing separately and its edge is styling, which Norte does not need yet.
+- **Map and pins (mobile and web-admin):** MapLibre GL JS with **OpenFreeMap** vector tiles (OpenStreetMap data; free, no key, no usage limits, commercial use allowed). In the app it runs inside `react-native-webview`, which Expo Go already includes, so **no native map SDK and no EAS development build** are needed. Every map shows "© OpenStreetMap contributors" (ODbL attribution).
+- **Distance (server only):** straight-line distance between the pins, computed by PostGIS (`ST_Distance` on `geography`), multiplied by the zone's road factor (`zone_fare_config.road_factor_permille`, default 1.3, set by ops). Quotes record `distance_source = 'estimate'`. No external call, so quoting is instant, free and works when any third party is down.
+- **Trade-offs accepted:** no road route line and no turn-by-turn; on winding roads the estimate can be off, which ops corrects with the road factor once real trips are compared; OpenFreeMap is a community service without an uptime promise (it can be self-hosted, or swapped for a paid tile host, by changing one style URL).
+- **Upgrade path, no rewrite:** road distance from self-hosted **OSRM** (open source, OpenStreetMap data, ~₱300–600/month server) or **Google Routes API** once billing is set up, written by an Edge Function through the same quote table with `distance_source = 'osrm' | 'google'`. `MapsProvider` in `@norte/shared` stays the seam.
+- **Not used:** place search and geocoding. Stores stay a free-text name with an optional pin; Bogo addresses are landmark-first (ADR-023).
+- **Ruled out:** openrouteservice's free tier (non-commercial only); Mapbox (production needs a card on file).
 
 ## ADR-026 — Distance-based delivery fees, configured per zone by ops
 
@@ -195,9 +195,9 @@ The delivery fee is charged per delivery and depends on distance. **Ops sets the
 
 - **Pricing models** (`zone_fare_config.pricing_model`): `flat` (one fee), `per_km` (base fee covers `included_meters`, then `per_km_centavos` per extra kilometre), or `bands` (fee by distance band). Every model can set a minimum and maximum fee, a rounding step (e.g. round up to ₱5) and a maximum distance beyond which no quote is given.
 - **Distance basis** (`distance_basis`): `store_to_dropoff` (Pabili: store pin → drop-off; Padeliver: pickup → drop-off) or `rider_store_dropoff` (adds the picked rider's road distance to the store/pickup). A Pabili with "any nearby store" (no store pin) is charged `no_store_fee_centavos`.
-- **The fee is fixed before the customer commits and never changes.** The server measures and prices a **quote** (`delivery_quotes`, valid 10 minutes, single use, owned by the customer); `create_errand` copies the quoted fee, distance, points and fare version onto the errand. With the rider basis the fee depends on the rider, so each rider in the picker shows their own quoted fee and picking locks it. The customer never sends a fee (ADR-016).
+- **The fee is fixed before the customer commits and never changes.** The server measures (ADR-025) and prices a **quote** (`delivery_quotes`, valid 10 minutes, single use, owned by the customer); `create_errand` copies the quoted fee, distance, points and fare version onto the errand. With the rider basis the fee depends on the rider, so each rider in the picker shows their own quoted fee and picking locks it. The customer never sends a fee (ADR-016).
 - **One pricing rule:** `public.fare_for_distance()` in Postgres prices every quote; `computeDeliveryFeeCentavos()` in `@norte/shared` mirrors it for previews, and the same table of cases is tested in both.
-- **Fallback:** if Google does not answer, distance = straight line × a road factor (default 1.3), and the quote is flagged `distance_source = estimate`.
+- **Distance today:** straight line between the pins × the zone road factor (default 1.3), computed in PostGIS and flagged `distance_source = estimate` (ADR-025). A road-routing provider can fill the same quote later.
 - **Versioned:** each change by ops appends a new `zone_fare_config` row; errands keep the version they were priced with, so later changes never touch existing errands and disputes can be checked.
 - **Unchanged:** commission is 12% of whatever fee was locked (ADR-009, `PHASE1_LOCKED.md`); the rider still collects the fee at the door.
 - **Default:** every zone is seeded as **flat ₱55, store → drop-off**, so nothing changes until ops edits the zone.

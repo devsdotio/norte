@@ -90,7 +90,7 @@ Separate from the **commission wallet** (platform deductions). Float is **workin
 
 ## Delivery fee (ADR-026)
 
-1. **Quote:** before confirming, the app asks the `delivery-quote` Edge Function for a fee. The server measures road distance (Google Routes API) between the points the zone's **distance basis** names and prices it with the zone's current **fare config** (`fare_for_distance`). The quote lives 10 minutes and can be used once, by that customer, for those points.
+1. **Quote:** before confirming, the app asks the server for a quote (`quote_delivery`). The server measures the distance (straight line × the zone's road factor today, ADR-025) between the points the zone's **distance basis** names and prices it with the zone's current **fare config** (`fare_for_distance`). The quote lives 10 minutes and can be used once, by that customer, for those points.
 2. **Lock:** `create_errand` (or, with the rider basis, picking the rider) copies the quoted fee, distance, points and fare version onto the errand. It never changes afterwards, even if ops edits the fares.
 3. **Collect:** the rider collects the locked fee at the door with the goods (mode 1) or alone (modes 2B, 3); `rider_settle_errand` reads it from the errand.
 4. **Commission:** 12% of the locked fee, unchanged.
