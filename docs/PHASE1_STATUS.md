@@ -51,7 +51,7 @@ the same service-role updates the app performs), and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **21 files**, head `20251202100000_schedule_confirm_expiry.sql`
+- [x] `supabase/migrations/*.sql` in repo — **25 files**, head `20251204090000_zone_fare_config.sql`
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (2026-12-02, version 1, JWT verification on)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
@@ -126,7 +126,7 @@ the same service-role updates the app performs), and any device or EAS build.
 | F7.1 | Live trip share | ⬜ | |
 | F7.2 | SOS | ⬜ | |
 | F7.3 | Ratings & incidents | ⬜ | |
-| F7.5 | Fare configuration | ⬜ | Planned (ADR-026): per-zone pricing model and distance basis in web-admin `/zones`, versioned `zone_fare_config`. Today `/zones` only shows `delivery_fee_base_centavos` |
+| F7.5 | Fare configuration | 🔧 | Built (`20251204090000`, ADR-026): versioned `zone_fare_config`, `fare_for_distance` (mirrored by `computeDeliveryFeeCentavos`, parity-tested), `admin_set_zone_fare`; web-admin `/zones` editor with flat / per-km / bands, distance basis, limits, live preview and history. Every zone seeded flat ₱55. **Not yet used for pricing:** errands are charged the base fee until quotes ship (F3.3, step 3) |
 | F7.4 | Web admin | 🔧 | **KYC**, **errands**, **riders** (tier, KYC, toggles, float), **zones** (`delivery_fee_base_centavos`) and **dashboard** (7-day status mix, fees, commission, fleet/queue, latest errands) read Supabase. **Settings is a placeholder**; no fare editing, no float disputes, no user management |
 
 ---
