@@ -20,7 +20,7 @@
 | Tier 4 cap | ₱5,000 |
 | Float reserve on accept | **110%** of estimated goods |
 | Delivery fee | **Distance-based, set per zone by ops** in web-admin (ADR-026): flat, per-km or distance bands; distance basis store → drop-off or rider → store → drop-off. Fixed by a server quote before the customer commits. **Default for every zone: flat ₱55, store → drop-off** until ops changes it |
-| Maps | **Google Maps Platform** — map + pins in the app, Routes API for road distance on the server (ADR-025) |
+| Maps | **OpenFreeMap** tiles in MapLibre GL JS (web view in the app), no key or account; distance = straight line × zone road factor, computed in the database (ADR-025). Road routing (OSRM or Google) is a later upgrade |
 | Commission | **12%** of **delivery fee only** |
 | Min commission wallet balance | ₱200 |
 

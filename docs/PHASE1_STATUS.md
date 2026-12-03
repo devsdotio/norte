@@ -95,8 +95,8 @@ the same service-role updates the app performs), and any device or EAS build.
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F3.1 | Map pins | ⬜ | Planned with Google maps (ADR-025): pickup/drop-off/store pins on a `react-native-maps` map; needs an EAS dev build. Plan: `docs/plans/maps-distance-fees.md` |
-| F3.3 | Distance-based fee quote | ⬜ | Planned (ADR-026): server quote via Routes API + `fare_for_distance`, locked on the errand; applies to Pabili too |
+| F3.1 | Map pins | ⬜ | Planned (ADR-025): pickup/drop-off/store pins on an OpenFreeMap map (MapLibre in a web view; works in Expo Go, no key). Plan: `docs/plans/maps-distance-fees.md` |
+| F3.3 | Distance-based fee quote | ⬜ | Planned (ADR-026): server quote (`quote_delivery`: PostGIS straight line × road factor + `fare_for_distance`), locked on the errand; applies to Pabili too |
 | F3.1–F3.4 | Full Padeliver E2E | ⬜ | Schema supports it (`kind`, `cargo_size`, `customer_paid_seller` check); no customer, rider or admin flow |
 
 ### 1.5 Matching, tracking, comms
@@ -164,7 +164,7 @@ the same service-role updates the app performs), and any device or EAS build.
 - CI (`.github/workflows/ci.yml`) runs typecheck + shared tests only; no lint, no DB tests
 - Commission recorded per settlement but not deducted (F6.3) or posted to a ledger (F6.4)
 - Git remote is still `devsdotio/sugo` after the `norte` rename; `supabase/config.toml` sets `site_url` to port **3000** while web-admin runs on **3001**
-- No `eas.json`, no Sentry; maps vendor chosen (Google, ADR-025) but not integrated
+- No `eas.json`, no Sentry; maps chosen (OpenFreeMap, ADR-025) but not integrated
 - Brand switched to the blueprint palette (ADR-020) in tokens, web-admin (with Figtree) and mobile; mobile still renders the system font and some hard-coded slate grays; logo assets pending
 
 **Ops / compliance**

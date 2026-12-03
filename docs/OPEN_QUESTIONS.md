@@ -5,7 +5,7 @@ Locked pilot answers moved to **`docs/PHASE1_LOCKED.md`** and ADRs in **`docs/DE
 ## Infrastructure
 
 1. **SMS OTP** — Semaphore chosen (2026-12-01), not wired yet. Dev uses Supabase test phone numbers + a fixed OTP; no vendor is wired yet.
-2. ~~**Maps**~~ — decided 2026-12-03: Google Maps Platform (ADR-025).
+2. ~~**Maps**~~ — decided 2026-12-03: OpenFreeMap tiles + distance estimated in the database (ADR-025); road routing (OSRM or Google) later.
 3. **Supabase region** — Singapore vs ap-southeast nearest?
 4. **Staging** — Who owns shared Supabase staging + test devices?
 

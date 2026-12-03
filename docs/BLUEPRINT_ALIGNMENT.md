@@ -79,7 +79,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 | T2 | Matching inputs | Tier, radius, **wallet balance** | Zone, distance, KYC, toggles, tier float, settlement mode (`match_riders_nearby`) | ALIGNED; add commission-wallet ≥ ₱200 check when F6.3 lands |
 | T3 | Mobile libraries | NativeWind, Reanimated, Gesture Handler, FlashList, Zustand, TanStack Query, RHF, MMKV/SQLite, maps, task-manager, notifications, Sentry | Not installed yet; docs previously implied they were | **DECIDED — PDF as target**; `ARCHITECTURE.md` now marks each as installed vs target |
 | T4 | Admin portal | "Admin & Merchant Portal", shadcn/ui, heatmaps | Admin only, hand-rolled UI, no heatmaps | **DECIDED — repo** for Phase 1 (merchant portal = F8.6); shadcn + heatmaps = target |
-| T5 | Maps vendor | Google Maps Platform or Mapbox/OpenRouteService | Google Maps Platform behind `MapsProvider` (ADR-025) | **DECIDED — PDF** (Google option) |
+| T5 | Maps vendor | Google Maps Platform or Mapbox/OpenRouteService | OpenFreeMap (OpenStreetMap) tiles; distance estimated in PostGIS; road routing later (ADR-025) | **DECIDED** — OpenStreetMap-based, free |
 | T6 | SMS | Semaphore / Twilio | Same, undecided (`OPEN_QUESTIONS.md` #1) | ALIGNED (still open) |
 | T7 | Sign-in | Phone OTP **& social** | Phone OTP only; social deferred | **DECIDED — repo** for pilot |
 | T8 | Build/CI | EAS + Sentry | GitHub Actions (typecheck + tests); no `eas.json`, no Sentry | ALIGNED, gap |
@@ -139,5 +139,5 @@ Status: **DECIDED — repo** order (ADR-019); Pabili is ~75% built.
 | 2026-12-01 | P2 | Keep Norte Pabili / Norte Padeliver (ADR-019) | Developer |
 | 2026-12-01 | D1–D3 | Adopt blueprint palette, service accents, Figtree (ADR-020); applied to tokens, web-admin, mobile button, icon bg | Developer |
 | 2026-12-01 | K1, K2 | Barangay Clearance + vehicle photos (T1), NBI/Police Clearance (T2–4) planned as F1.7 (ADR-021) | Developer |
-| 2026-12-03 | T5, B1 | Google Maps Platform (ADR-025); delivery fee distance-based and configured per zone (ADR-026) | Developer |
+| 2026-12-03 | T5, B1 | OpenFreeMap maps, distance estimated in the database (ADR-025; Google dropped: billing prepayment); delivery fee distance-based and configured per zone (ADR-026) | Developer |
 | 2026-12-03 | K1, K2 | Unit photo for every tier on the Unit step; make/model/color no longer typed (ADR-021 update) | Developer |

@@ -1,6 +1,8 @@
 <!-- Approved 2026-12-03 by Rendyll. Steps ship as separate PRs to staging, in order. -->
 
-# Maps (Google) + distance-based, admin-configurable delivery fees
+# Maps (OpenFreeMap) + distance-based, admin-configurable delivery fees
+
+> **Revised 2026-12-03:** Google needs a billing account (a $30 prepayment) even for the map, so maps are **OpenFreeMap tiles in MapLibre** and distance is **straight line × zone road factor in PostGIS** (ADR-025). Steps 3 and 4 below are the revised versions; road routing (OSRM or Google) is a later upgrade.
 
 ## Context
 The delivery fee is a flat ₱55 per zone (`service_zones.delivery_fee_base_centavos`, read by
@@ -12,7 +14,7 @@ implementation (ADR-003 "deferred"); errands store **no coordinates** (only `dro
 `customer_zone_at()` already exist; no map library is installed.
 
 Decisions made with Rendyll (2026-12-03):
-- **Provider: Google.** `react-native-maps` (Google on Android; free mobile SDK) for map + pins;
+- ~~**Provider: Google.**~~ *Superseded 2026-12-03 — see the revision note above and ADR-025.* `react-native-maps` (Google on Android; free mobile SDK) for map + pins;
   **Routes API (Compute Routes / Route Matrix, Essentials)** server-side for road distance —
   10,000 free calls/SKU/month, then ≈$5 per 1,000. Pilot (<500 trips/mo) costs ₱0.
 - **Fee model: admin-configurable per zone** — flat, per-km, or distance bands.
@@ -24,7 +26,7 @@ Rule kept from ADR-016: the client never sends a fee. The server measures, price
 ## Approach
 
 ### 1. Docs first (Rendyll asked for this before any code)
-- `docs/DECISIONS.md`: **ADR-025 Google Maps Platform** (supersedes ADR-003: react-native-maps +
+- `docs/DECISIONS.md`: **ADR-025** (as first drafted: Google Maps Platform; now OpenFreeMap) (supersedes ADR-003: react-native-maps +
   Routes API behind `MapsProvider`; Places search deferred for cost; key restrictions; Google
   terms: Directions/route content only shown on Google maps → use `PROVIDER_GOOGLE` on iOS too).
   **ADR-026 Distance-based fares, configured per zone** (models, bases, quote lock, fallback,
@@ -59,43 +61,31 @@ Migration `…_zone_fare_config.sql`:
   table "1 km / 3 km / 5 km / 10 km → ₱"), version history. Reuse `assertAdmin` + service-client RPC
   pattern from `apps/web-admin/src/lib/admin/kyc.ts`.
 
-### 3. Quotes + Routes API (server)
-- Secrets: `GOOGLE_MAPS_SERVER_KEY` (Edge Function secret, IP/API-restricted to Routes API only).
+### 3. Quotes (server, no external service)
 - Migration `…_delivery_quotes.sql`:
   - `errands` += `pickup_location geography(Point)`, `dropoff_location geography(Point)`,
-    `distance_meters int`, `fare_basis text`, `fare_config_id`, `fee_breakdown jsonb`.
-  - `delivery_quotes` (customer_id, zone_id, kind, pickup/dropoff points, distance legs,
-    distance_source `google|estimate`, fare_config_id, fee_centavos, rider_id null, expires_at
-    now()+10 min, used_at). Select-own RLS; no client writes.
-  - `record_delivery_quote(...)` (service role) computes the fee with `fare_for_distance` — the
-    Edge Function supplies only the measured distance.
-  - `create_errand_v2(..., p_quote_id)`: quote must be the caller's, unexpired, unused, same zone/
-    kind/points; copies points, distance, fee, config id onto the errand. Old `create_errand` keeps
-    working as flat zone base (old app builds) and is retired later.
-  - Rider basis: `customer_select_rider_v2(p_errand_id, p_rider_id, p_quote_id)` locks the fee
-    from a per-rider quote at pick time (customer sees each rider's fee in the list before
-    picking — still "fixed before committing").
-- Edge Function `delivery-quote` (`supabase/functions/delivery-quote/`): auth caller → validate
-  points inside the zone (`customer_zone_at`) → Routes `computeRoutes` (store→drop-off) or
-  `computeRouteMatrix` (rider positions → store, for the rider basis; riders from
-  `match_riders_nearby`, location ≤ 5 min old) → `record_delivery_quote`. Guards: per-customer
-  rate limit (e.g. 30 quotes/hour), 15-min cache of identical rounded point pairs, `fieldMask` to
-  distance+duration only (cheapest SKU), timeout → fallback **straight-line × road factor** (config,
-  default 1.3) flagged `distance_source = estimate`.
-- Implement `GoogleRoutesProvider` against the existing `MapsProvider.routeEstimate` shape.
+    `distance_meters int`, `fare_basis text`, `fare_config_id`, `quote_id`.
+  - `delivery_quotes` (customer, zone, kind, points, distance legs, `distance_source`, fare version,
+    fee, rider null, `expires_at` = now() + 10 min, `used_at`). Select-own RLS; no client writes.
+  - `quote_delivery(p_kind, p_zone_slug, p_dropoff, p_pickup | null)` (SECURITY DEFINER): points must
+    be inside the zone; distance = `ST_Distance` × road factor; fee via `fare_for_config`; refuses
+    beyond the longest delivery; "any nearby store" Pabili = `no_store_fee_centavos`; rate-limited.
+    For the rider basis it returns the store → drop-off part, and `quote_rider_fees(p_quote_id)`
+    adds each nearby rider's leg (from `rider_presence.last_location`, ≤ 5 min old).
+  - `create_errand_v2(..., p_quote_id)`: quote must be the caller's, unexpired, unused, same zone and
+    kind; copies points, distance, fee and fare version onto the errand. `customer_select_rider_v2`
+    locks a per-rider fee for the rider basis. Old `create_errand` keeps the zone fee for old builds.
+- Road routing later: an Edge Function fills `distance_meters` from OSRM or Google and records
+  `distance_source`; nothing else changes.
 
 ### 4. Mobile: map + pins
-- `react-native-maps` with `PROVIDER_GOOGLE`; `app.config.ts` plugin with Android/iOS keys from
-  env (app-restricted). Needs an **EAS development build** (`eas.json`, `expo-dev-client`);
-  prototype mode keeps working with a static mock map.
-- `PinPicker` component (map tap/drag, "use my location", stays inside zone boundary; no paid
-  Places search in this phase — store name stays free text, optional pin).
-- Pabili form (`apps/mobile/app/(customer)/request.tsx`): drop-off pin (prefill from saved place),
-  store pin or "any nearby store" → fetch quote → show fee + distance → submit with quote id.
-- Padeliver (F3.1): pickup + drop-off pins → quote.
-- Rider picker: show per-rider fee when the zone basis is rider→store→drop-off.
-- Rider jobs: map with store and drop-off pins (read-only).
-- `apps/mobile/src/lib/delivery-quote.ts` + prototype mock.
+- `react-native-webview` (in Expo Go) hosting MapLibre GL JS with the OpenFreeMap "liberty" style and
+  OSM attribution. A `PinPicker` screen: tap or drag a pin, "use my location", stays inside the zone;
+  messages pass the point back to React Native. No API key, no dev build.
+- Pabili form: drop-off pin (prefilled from the saved place), store pin or "any nearby store" →
+  quote → fee and distance shown → create with the quote. Padeliver (F3.1): pickup + drop-off pins.
+- Rider picker shows per-rider fees on the rider basis; rider jobs show the pins read-only.
+- Prototype mode keeps a mock quote and a static map.
 
 ### 5. Out of scope here (later slices)
 Live tracking map / background GPS (F5.3), Places autocomplete for stores, multi-stop (F3.5).
@@ -103,7 +93,7 @@ Live tracking map / background GPS (F5.3), Places autocomplete for stores, multi
 ## Delivery order (each its own PR to `staging`, CI green before merge)
 1. Docs (step 1) — no code.
 2. Fare config + admin editor + shared pricing (step 2).
-3. Quotes + Edge Function + errand v2 RPCs (step 3).
+3. Quotes in the database + errand v2 RPCs (step 3).
 4. Mobile map + pins + quote UI (step 4).
 
 ## Verification
@@ -116,10 +106,8 @@ Live tracking map / background GPS (F5.3), Places autocomplete for stores, multi
   reused, used after expiry, used by another customer, or used for different points; fee on the
   errand always equals the quote; non-admin `admin_set_zone_fare` refused. Add mutations to the
   break-one-rule pass.
-- **Edge Function:** e2e step in `scripts/e2e/rider-flow.mjs` (or a new `fare-flow.mjs`) with
-  the Routes call stubbed in CI (`ROUTES_STUB=1`) and a fallback-path check; one manual run with
-  the real key against hosted.
-- **App:** dev build on Rendyll's Android phone — pin drop, quote shown, errand created with the
+- **Quotes:** pgTAP for distance (known Bogo point pairs), road factor, refusals (outside zone, too far, expired, reused, someone else's quote) and the rider basis; one HTTP check in `scripts/e2e`.
+- **App:** Expo Go on Rendyll's Android phone — pin drop, quote shown, errand created with the
   quoted fee, rider sees pins; admin changes the fare and a new quote reflects it while old errands
   keep their locked fee.
-- **Cost:** Google Cloud budget alert at $1; check Routes usage after the first test week.
+- **Cost:** ₱0 — no external service is called.

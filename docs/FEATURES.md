@@ -38,7 +38,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F3.1 | Map pin, landmarks, pickup & drop-off (Google map, ADR-025) | Customer | 1 | [ ] |
+| F3.1 | Map pin, landmarks, pickup & drop-off (OpenFreeMap, ADR-025) | Customer | 1 | [ ] |
 | F3.2 | Cargo size presets → tier filter | Customer | 1 | [ ] |
 | F3.3 | Distance-based delivery fee quote, locked on the errand — Pabili and Padeliver (ADR-026) | Customer / System | 1 | [ ] |
 | F3.4 | Seller paid proof (screenshot/notes) + POD | Customer / Rider | 1 | [ ] |
