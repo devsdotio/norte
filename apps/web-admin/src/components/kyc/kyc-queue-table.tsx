@@ -21,7 +21,7 @@ import {
   toneFor,
   type KycDocumentKind,
 } from "@norte/shared";
-import { AlertTriangle, Check, ImagePlus, Maximize2, RotateCcw, ScanEye, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, Bike, Check, Clock, ImagePlus, Phone, Maximize2, RotateCcw, ScanEye, ShieldCheck, X } from "lucide-react";
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -205,6 +205,8 @@ function RiderReviewCard({
   };
 
   const submittedSource = row.submittedAt ?? row.createdAt;
+  // A pending rider who has waited more than a day is flagged so they're seen first.
+  const waitingLong = status === KycStatus.Pending && Date.now() - new Date(submittedSource).getTime() > 86_400_000;
 
   return (
     <li
@@ -217,26 +219,55 @@ function RiderReviewCard({
       {/* Who */}
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="font-semibold text-ink">{row.displayName}</p>
+          <p className="text-base font-bold leading-tight text-ink">{row.displayName}</p>
           <Badge tone={toneFor(kycStatusTone, status)} className="capitalize">
             {isApproved && pending ? "Approving…" : status}
           </Badge>
         </div>
-        <p className="mt-0.5 text-xs text-ink-muted">
-          {row.phone ?? "No phone on profile"} · {tierLabel[row.vehicleTier] ?? `Tier ${row.vehicleTier}`}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <Badge tone="info" dot={false}>
+            <Bike aria-hidden className="h-3 w-3" />
+            {tierLabel[row.vehicleTier] ?? `Tier ${row.vehicleTier}`}
+          </Badge>
+        </div>
+        <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold tabular-nums text-ink">
+          <Phone aria-hidden className="h-3.5 w-3.5 text-ink-muted" />
+          {row.phone ? formatPhone(row.phone) : <span className="font-normal text-ink-subtle">No phone on profile</span>}
         </p>
-        <p className="mt-0.5 text-xs text-ink-subtle" title={formatDate(submittedSource)} suppressHydrationWarning>
+        <p
+          className={cn(
+            "mt-1 flex items-center gap-1.5 text-xs",
+            waitingLong ? "font-semibold text-warning" : "text-ink-muted",
+          )}
+          title={formatDate(submittedSource)}
+          suppressHydrationWarning
+        >
+          <Clock aria-hidden className="h-3.5 w-3.5" />
           Submitted {timeAgo(submittedSource)}
+          {waitingLong ? " · waiting over a day" : ""}
         </p>
 
         {row.identity ? (
-          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
-            <dt className="text-ink-muted">Name</dt>
-            <dd className="truncate font-medium text-ink">{row.identity.legalName}</dd>
-            <dt className="text-ink-muted">Born</dt>
-            <dd className="font-medium text-ink">{row.identity.birthdate}</dd>
-            <dt className="text-ink-muted">{row.identity.idTypeLabel}</dt>
-            <dd className="break-all font-semibold text-ink">{row.identity.idNumber}</dd>
+          <dl className="mt-3 grid gap-2 rounded-xl bg-surface-lavender px-3 py-2.5 text-xs shadow-well">
+            <div>
+              <dt className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Legal name</dt>
+              <dd className="truncate text-sm font-semibold text-ink">{row.identity.legalName}</dd>
+            </div>
+            <div>
+              <dt className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Born</dt>
+              <dd className="font-semibold text-ink" suppressHydrationWarning>
+                {formatBirthdate(row.identity.birthdate)}
+                {ageFrom(row.identity.birthdate) !== null ? (
+                  <span className="ml-1.5 font-normal text-ink-muted">· {ageFrom(row.identity.birthdate)} yrs</span>
+                ) : null}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+                {row.identity.idTypeLabel}
+              </dt>
+              <dd className="break-all font-mono text-sm font-bold tracking-wider text-ink">{row.identity.idNumber}</dd>
+            </div>
           </dl>
         ) : (
           <p className="mt-3 text-xs text-danger">No personal details. Reject with a reason so the rider can add them.</p>
@@ -487,6 +518,33 @@ function UnitSummary({ vehicle }: { vehicle?: RiderVehicleDetailsRow }) {
       ))}
     </dl>
   );
+}
+
+/** 639627940674 → +63 962 794 0674; anything else is shown as stored. */
+function formatPhone(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  const m = /^63(\d{3})(\d{3})(\d{4})$/.exec(digits);
+  return m ? `+63 ${m[1]} ${m[2]} ${m[3]}` : phone;
+}
+
+/** 2003-09-28 → 28 Sep 2003 (read as a calendar date, not shifted by time zone). */
+function formatBirthdate(date: string) {
+  const d = new Date(`${date}T00:00:00Z`);
+  return Number.isNaN(d.getTime())
+    ? date
+    : d.toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+function ageFrom(date: string): number | null {
+  const born = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(born.getTime())) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - born.getUTCFullYear();
+  const beforeBirthday =
+    now.getUTCMonth() < born.getUTCMonth() ||
+    (now.getUTCMonth() === born.getUTCMonth() && now.getUTCDate() < born.getUTCDate());
+  if (beforeBirthday) age -= 1;
+  return age;
 }
 
 function formatDate(iso: string) {
