@@ -16,18 +16,25 @@ import {
   PHASE1_BOGO,
   RequestKind,
   canEditKyc,
+  computeDeliveryFeeCentavos,
+  defaultFareConfig,
   doorSettlementDueCentavos,
+  estimateRoadMeters,
+  haversineMeters,
   isLicenseExpired,
   missingSubmitKycKinds,
   missingVehicleFields,
   tierCapForVehicle,
   validateRiderIdentity,
   type KycDocumentKind,
+  type LatLng,
   type RiderIdentityInput,
   type SettlementMode,
   type VehicleTier,
 } from "@norte/shared";
 
+import type { CustomerAddress } from "@/lib/customer-address";
+import type { DeliveryQuote, RiderFeeQuote } from "@/lib/delivery-quote";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
 import type { RiderKycDocumentRow } from "@/lib/kyc-upload";
@@ -338,7 +345,77 @@ function tick(errand: ErrandRow): ErrandRow {
   return next;
 }
 
+/* Delivery quotes (F3.3): same pricing rule as the server, default fare. */
+const PROTO_FARE = defaultFareConfig();
+const ROAD_FACTOR_PERMILLE = 1300;
+type ProtoQuote = DeliveryQuote & { kind: RequestKind; pickup: LatLng | null; dropoff: LatLng; used: boolean };
+const protoQuotes = new Map<string, ProtoQuote>();
+
+export async function quoteDelivery(input: {
+  kind: RequestKind;
+  dropoff: LatLng;
+  pickup?: LatLng | null;
+}): Promise<{ quote?: DeliveryQuote; error?: string }> {
+  await protoDelay(450);
+  const pickup = input.pickup ?? null;
+  let meters: number | null = null;
+  let fee = PROTO_FARE.noStoreFeeCentavos;
+  if (pickup) {
+    meters = estimateRoadMeters(Math.round(haversineMeters(pickup, input.dropoff)), ROAD_FACTOR_PERMILLE);
+    const priced = computeDeliveryFeeCentavos(PROTO_FARE, meters);
+    if (priced == null) return { error: "That's farther than we deliver in Bogo City." };
+    fee = priced;
+  }
+  const quote: ProtoQuote = {
+    id: nextId("quote"),
+    feeCentavos: fee,
+    distanceMeters: meters,
+    distanceSource: pickup ? "estimate" : "none",
+    fareBasis: pickup ? PROTO_FARE.distanceBasis : "store_to_dropoff",
+    expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+    kind: input.kind,
+    pickup,
+    dropoff: input.dropoff,
+    used: false,
+  };
+  protoQuotes.set(quote.id, quote);
+  const { kind: _k, pickup: _p, dropoff: _d, used: _u, ...publicQuote } = quote;
+  return { quote: publicQuote };
+}
+
+export async function quoteRiderFees(errandId: string): Promise<{ fees?: RiderFeeQuote[]; error?: string }> {
+  await protoDelay(600);
+  const errand = store.errands.get(errandId);
+  if (!errand) return { error: "That request no longer exists." };
+  const fees: RiderFeeQuote[] = [];
+  for (const r of SAMPLE_RIDERS) {
+    const fee = computeDeliveryFeeCentavos(PROTO_FARE, (errand.distanceMeters ?? 0) + r.distanceMeters);
+    if (fee == null) continue;
+    fees.push({
+      quoteId: `proto-rider-quote-${r.riderId}`,
+      riderId: r.riderId,
+      feeCentavos: fee,
+      riderLegMeters: r.distanceMeters,
+      expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+    });
+  }
+  return { fees };
+}
+
+export async function selectRiderAtFee(
+  errandId: string,
+  riderQuoteId: string,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const riderId = riderQuoteId.replace("proto-rider-quote-", "");
+  const errand = store.errands.get(errandId);
+  const fees = errand ? (await quoteRiderFees(errandId)).fees ?? [] : [];
+  const picked = fees.find((f) => f.riderId === riderId);
+  if (errand && picked) store.errands.set(errandId, { ...errand, deliveryFeeCentavos: picked.feeCentavos });
+  return selectRider(errandId);
+}
+
 export async function createPabiliErrand(input: {
+  quoteId: string;
   description: string;
   category: PabiliCategory;
   estimatedGoodsCentavos: number;
@@ -347,17 +424,26 @@ export async function createPabiliErrand(input: {
   settlementMode: SettlementMode;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(700);
+  const quote = protoQuotes.get(input.quoteId);
+  if (!quote) return { error: "That fee quote was not found. Check the fee again." };
+  if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
+  if (Date.parse(quote.expiresAt) < Date.now()) return { error: "That fee quote expired. Check the fee again." };
+  quote.used = true;
   const errand: ErrandRow = {
     id: nextId("errand"),
     kind: RequestKind.Pabili,
     status: ErrandStatus.AwaitingRider,
     settlementMode: input.settlementMode,
     estimatedGoodsCentavos: input.estimatedGoodsCentavos,
-    deliveryFeeCentavos: PHASE1_BOGO.deliveryFeeBasePhp * 100,
+    deliveryFeeCentavos: quote.feeCentavos,
     description: input.description,
     dropoffLandmark: input.dropoffLandmark,
     pickupHint: input.pickupHint ?? null,
     confirmExpiresAt: null,
+    fareBasis: quote.fareBasis,
+    distanceMeters: quote.distanceMeters,
+    pickupPoint: quote.pickup,
+    dropoffPoint: quote.dropoff,
   };
   store.errands.set(errand.id, errand);
   return { errand };
@@ -499,11 +585,9 @@ export async function settleErrand(input: {
 // Customer places (ADR-023)
 // ---------------------------------------------------------------------------
 
-let protoPlace: import("@/lib/customer-address").CustomerAddress | null = null;
+let protoPlace: CustomerAddress | null = null;
 
-export async function fetchDefaultCustomerAddress(): Promise<
-  import("@/lib/customer-address").CustomerAddress | null
-> {
+export async function fetchDefaultCustomerAddress(): Promise<CustomerAddress | null> {
   await protoDelay(200);
   return protoPlace;
 }
@@ -519,7 +603,7 @@ export async function saveCustomerAddress(input: {
   landmark: string;
   label: import("@norte/shared").PlaceLabel;
   coords?: { lng: number; lat: number };
-}): Promise<{ address?: import("@/lib/customer-address").CustomerAddress; error?: string }> {
+}): Promise<{ address?: CustomerAddress; error?: string }> {
   await protoDelay(500);
   protoPlace = {
     id: nextId("place"),
@@ -527,6 +611,7 @@ export async function saveCustomerAddress(input: {
     barangay: input.barangay,
     landmark: input.landmark,
     hasPin: !!input.coords,
+    location: input.coords ?? null,
   };
   return { address: protoPlace };
 }

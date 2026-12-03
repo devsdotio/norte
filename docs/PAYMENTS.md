@@ -95,7 +95,7 @@ Separate from the **commission wallet** (platform deductions). Float is **workin
 3. **Collect:** the rider collects the locked fee at the door with the goods (mode 1) or alone (modes 2B, 3); `rider_settle_errand` reads it from the errand.
 4. **Commission:** 12% of the locked fee, unchanged.
 
-**Known limits (ADR-026):** the customer places the pins, so a Padeliver pickup pinned at the drop-off, or a Pabili without a store pin, prices low; the rider app navigates to `pickup_location` (not the free-text hint), and ops can see both on the errand. The old `create_errand` (no quote) still charges the zone fee for the shortest distance so current app builds keep working; it is revoked from apps when the map UI ships (step 4 of `docs/plans/maps-distance-fees.md`).
+**Known limits (ADR-026):** the customer places the pins, so a Padeliver pickup pinned at the drop-off, or a Pabili without a store pin, prices low; the rider app navigates to `pickup_location` (not the free-text hint), and ops can see both on the errand. The old `create_errand` (no quote) still charges the zone fee for the shortest distance so current app builds keep working; the app no longer calls it since the map UI (step 4 of `docs/plans/maps-distance-fees.md`); revoking it from apps is a follow-up migration (tests and the e2e script still use it).
 
 The customer never sends a fee. Pricing models, bases and the pilot default (flat ₱55) are in `PHASE1_LOCKED.md`.
 

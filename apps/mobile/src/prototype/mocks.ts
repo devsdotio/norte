@@ -21,6 +21,10 @@ export function sampleErrand(overrides: Partial<ErrandRow> = {}): ErrandRow {
     dropoffLandmark: "Blue gate beside Bogo Plaza, Poblacion",
     pickupHint: "Gaisano Bogo grocery",
     confirmExpiresAt: null,
+    fareBasis: "store_to_dropoff",
+    distanceMeters: 1_420,
+    pickupPoint: { lng: 124.0081, lat: 11.0498 },
+    dropoffPoint: { lng: 124.0045, lat: 11.0505 },
     ...overrides,
   };
 }
@@ -58,6 +62,9 @@ export function sampleIncomingJobs(nowMs: number): ErrandRow[] {
       description: "Lechon manok, 2 cups rice, 1.5 L softdrinks",
       dropoffLandmark: "Sto. Niño Chapel, Brgy. Cogon",
       pickupHint: null,
+      pickupPoint: null,
+      distanceMeters: null,
+      dropoffPoint: { lng: 124.0112, lat: 11.0589 },
       estimatedGoodsCentavos: 48_000,
       confirmExpiresAt: new Date(nowMs + 2 * 60_000 + 5_000).toISOString(),
     }),

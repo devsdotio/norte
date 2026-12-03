@@ -87,6 +87,19 @@ Migration `…_zone_fare_config.sql`:
 - Rider picker shows per-rider fees on the rider basis; rider jobs show the pins read-only.
 - Prototype mode keeps a mock quote and a static map.
 
+**Built (2026-12-03, `feat/F3.3-map-ui`):** `src/features/map/` — `map-html.ts` (MapLibre GL JS 5.24.1
+from unpkg, pinned with Subresource Integrity; OpenFreeMap liberty; attribution always expanded;
+validated message bridge), `NorteMap` (WebView on phones, sandboxed iframe on web), `PinPickerModal`
+(fixed centre pin, move the map, "use my location"), `navigation.ts` (Google Maps directions link,
+no key). Pabili form: drop-off pin (prefilled from the saved place), "any nearby store" or a store pin,
+fee from `quote_delivery` shown before ordering, order through `create_errand_v2` (a stale or spent
+quote is re-priced automatically). Rider list is matched around the store/drop-off pin; on the rider
+basis it shows each rider's fee and picks through `customer_select_rider_v2`. Rider job cards show
+the pins and "To store" / "To drop-off" buttons. Prototype prices with the shared fare rules.
+**Not done here:** Padeliver form (F3.1, still "Soon" in the app; it reuses `PinPickerModal`), and
+revoking the old `create_errand` from apps (a follow-up migration once hosted has the F3.3 migration
+and the e2e script moves to quotes).
+
 ### 5. Out of scope here (later slices)
 Live tracking map / background GPS (F5.3), Places autocomplete for stores, multi-stop (F3.5).
 

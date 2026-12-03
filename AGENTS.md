@@ -100,12 +100,17 @@ npx supabase test db                      # SQL tests (local stack, Docker)
 pnpm test:db:hosted                       # SQL tests on the linked hosted project, rolled back (no Docker)
 
 pnpm --filter @norte/web-admin dev        # admin → http://localhost:3001
-pnpm --filter @norte/mobile dev:customer  # customer flavor
-pnpm --filter @norte/mobile dev:rider     # rider flavor
-npx supabase db reset                     # local DB (Docker)
+pnpm --filter @norte/mobile live:customer # customer flavor on hosted Supabase
+pnpm --filter @norte/mobile live:rider    # rider flavor on hosted Supabase
+pnpm --filter @norte/mobile dev:customer  # customer flavor, prototype (fake backend)
+pnpm --filter @norte/mobile dev:rider     # rider flavor, prototype
+npx supabase migration list --linked      # hosted vs local migrations
+npx supabase db push --linked             # apply migrations to hosted (after test:db:hosted)
+npx supabase db reset                     # local DB (Docker, optional)
 ```
 
-Env files, migrations, storage buckets and the first admin user: **`README.md` → Run the projects**.
+Env files, migrations, storage buckets, the first admin user, all scripts and config files:
+**`README.md` → Run the projects**.
 
 ## When unsure
 

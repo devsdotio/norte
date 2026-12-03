@@ -80,6 +80,9 @@ export function RiderPicker({ riders, matching, selectingId, onSelect, onRefresh
               <Text style={styles.detail}>
                 {distance(rider.distanceMeters)} · can front {peso(centavosToPhp(rider.availableFloatCentavos))}
               </Text>
+              {rider.feeCentavos != null ? (
+                <Text style={styles.fee}>Delivery {peso(centavosToPhp(rider.feeCentavos))}</Text>
+              ) : null}
             </View>
             <KitButton
               label="Select"
@@ -118,6 +121,11 @@ const styles = StyleSheet.create({
   name: {
     ...type.label,
     color: color.text,
+  },
+  fee: {
+    ...type.label,
+    color: color.text,
+    marginTop: 2,
   },
   detail: {
     ...type.caption,

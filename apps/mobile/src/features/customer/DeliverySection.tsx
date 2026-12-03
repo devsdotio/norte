@@ -1,0 +1,152 @@
+import { PHASE1_BOGO, centavosToPhp, formatDistance, type LatLng } from "@norte/shared";
+import { useMemo } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+
+import { Card, Chip, KitButton, ListRow, color, radius, space, type } from "@/components/kit";
+import type { DeliveryQuote } from "@/lib/delivery-quote";
+import type { MapPin } from "@/features/map/map-html";
+import { NorteMap } from "@/features/map/NorteMap";
+
+import { peso } from "./catalog";
+
+export type StoreMode = "any" | "pin";
+
+export type DeliverySectionProps = {
+  dropoffPin: LatLng | null;
+  storeMode: StoreMode;
+  storePin: LatLng | null;
+  onStoreMode: (mode: StoreMode) => void;
+  onPickDropoff: () => void;
+  onPickStore: () => void;
+  quote: DeliveryQuote | null;
+  quoting: boolean;
+  quoteError: string | null;
+  onRetryQuote: () => void;
+};
+
+/** Drop-off and store pins, a small map of them, and the server's fee (F3.3). */
+export function DeliverySection(p: DeliverySectionProps) {
+  const pins = useMemo<MapPin[]>(() => {
+    const list: MapPin[] = [];
+    if (p.dropoffPin) list.push({ id: "dropoff", kind: "dropoff", ...p.dropoffPin });
+    if (p.storeMode === "pin" && p.storePin) list.push({ id: "store", kind: "pickup", ...p.storePin });
+    return list;
+  }, [p.dropoffPin, p.storeMode, p.storePin]);
+
+  return (
+    <Card>
+      <View style={{ gap: space.md }}>
+        <ListRow
+          icon="location"
+          iconTone="coral"
+          label={p.dropoffPin ? "Drop-off pinned" : "Pin your drop-off"}
+          detail={p.dropoffPin ? "Tap to move the pin" : "Needed to work out the delivery fee"}
+          onPress={p.onPickDropoff}
+        />
+
+        <View style={styles.storeChoice} accessibilityRole="radiogroup">
+          <Chip
+            label="Any nearby store"
+            icon="storefront-outline"
+            selected={p.storeMode === "any"}
+            onPress={() => p.onStoreMode("any")}
+          />
+          <Chip
+            label="Pin the store"
+            icon="pin-outline"
+            selected={p.storeMode === "pin"}
+            onPress={() => p.onStoreMode("pin")}
+          />
+        </View>
+
+        {p.storeMode === "pin" ? (
+          <ListRow
+            icon="storefront"
+            label={p.storePin ? "Store pinned" : "Pin the store"}
+            detail={p.storePin ? "Tap to move the pin" : "Where your rider buys"}
+            onPress={p.onPickStore}
+          />
+        ) : null}
+
+        {pins.length > 0 ? (
+          <NorteMap
+            initialCenter={pins[0] ?? PHASE1_BOGO.mapCenter}
+            initialZoom={PHASE1_BOGO.mapZoom}
+            interactive={false}
+            pins={pins}
+            fitPins
+            style={styles.preview}
+            accessibilityLabel="Map of your pins"
+          />
+        ) : null}
+
+        <FeeLine {...p} />
+      </View>
+    </Card>
+  );
+}
+
+function FeeLine(p: DeliverySectionProps) {
+  if (!p.dropoffPin) {
+    return <Text style={styles.muted}>Pin your drop-off to see the delivery fee.</Text>;
+  }
+  if (p.storeMode === "pin" && !p.storePin) {
+    return <Text style={styles.muted}>Pin the store to see the delivery fee.</Text>;
+  }
+  if (p.quoting) {
+    return (
+      <View style={styles.loadingRow} accessibilityLiveRegion="polite">
+        <ActivityIndicator color={color.coral} />
+        <Text style={styles.muted}>Working out the delivery fee…</Text>
+      </View>
+    );
+  }
+  if (p.quoteError) {
+    return (
+      <View style={{ gap: space.sm }}>
+        <Text style={styles.error} accessibilityRole="alert">
+          {p.quoteError}
+        </Text>
+        <KitButton variant="outline" icon="refresh" label="Try again" onPress={p.onRetryQuote} />
+      </View>
+    );
+  }
+  if (!p.quote) return null;
+
+  const fee = peso(centavosToPhp(p.quote.feeCentavos));
+  const distance = p.quote.distanceMeters != null ? `${formatDistance(p.quote.distanceMeters)} · ` : "";
+  return (
+    <View style={styles.feeBox} accessibilityLiveRegion="polite">
+      <View style={styles.feeRow}>
+        <Text style={styles.feeLabel}>Delivery fee</Text>
+        <Text style={styles.feeValue}>
+          {p.quote.fareBasis === "rider_store_dropoff" ? `from ${fee}` : fee}
+        </Text>
+      </View>
+      <Text style={styles.muted}>
+        {p.quote.fareBasis === "rider_store_dropoff"
+          ? `${distance}plus each rider's distance to the store. You'll see each rider's fee before you pick.`
+          : p.quote.distanceMeters != null
+            ? `${distance}store to your drop-off. Fixed once you order.`
+            : "Any nearby store. Fixed once you order."}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  storeChoice: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  preview: { height: 160, borderRadius: radius.md },
+  feeBox: {
+    gap: space.xs,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: color.lavenderSoft,
+  },
+  feeRow: { flexDirection: "row", alignItems: "center", gap: space.sm, justifyContent: "space-between" },
+  loadingRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  feeLabel: { ...type.label, color: color.text },
+  feeValue: { ...type.section, color: color.text },
+  muted: { ...type.caption, color: color.textMuted, flexShrink: 1 },
+  error: { ...type.caption, color: color.danger },
+});
