@@ -57,11 +57,13 @@ export default function PabiliRequestScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
   const [quote, setQuote] = useState<DeliveryQuote | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
 
   // F3.3: the fee is priced on the saved place, so re-quote when it changes.
   const loadQuote = useCallback(async () => {
     const result = await quoteDeliveryFee();
     setQuote(result.quote ?? null);
+    setQuoteError(result.quote ? null : (result.error ?? null));
   }, []);
   useEffect(() => {
     void loadQuote();
@@ -168,7 +170,13 @@ export default function PabiliRequestScreen() {
       setError("Add a drop-off landmark so your rider can find you.");
       return;
     }
-    if (quote && !quote.hasPin) {
+    // The customer must see the fee before sending, so no request goes out without a quote.
+    if (!quote) {
+      setError(quoteError ?? "We're still working out the delivery fee. Please wait a moment and try again.");
+      void loadQuote();
+      return;
+    }
+    if (!quote.hasPin) {
       setError("Pin your drop-off on the map first, so we can price the delivery.");
       return;
     }
@@ -191,7 +199,7 @@ export default function PabiliRequestScreen() {
       dropoffLandmark: landmark,
       pickupHint: pickupHint.trim() || undefined,
       settlementMode,
-      expectedFeeCentavos: quote?.totalCentavos,
+      expectedFeeCentavos: quote.totalCentavos,
     });
     setBusy(false);
 
