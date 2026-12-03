@@ -5,18 +5,22 @@
 
 ## Initialize
 
-Already initialized. Local stack:
+Already initialized. The team works on the **hosted** project; Docker is optional.
+
+```bash
+npx supabase link --project-ref <your-ref>     # one-time
+npx supabase migration list --linked           # hosted vs local migrations
+pnpm test:db:hosted                            # supabase/tests/*.sql on hosted, rolled back
+node scripts/test-db-hosted.mjs --with-migration supabase/migrations/<new>.sql   # test before pushing
+npx supabase db push --linked                  # apply migrations to the linked project
+```
+
+Optional local stack (Docker):
 
 ```bash
 npx supabase start
 npx supabase db reset   # applies supabase/migrations/* + seed.sql
-```
-
-Link remote project (one-time):
-
-```bash
-npx supabase link --project-ref <your-ref>
-npx supabase db push    # apply migrations to linked project
+npx supabase test db    # SQL tests locally (what CI runs)
 ```
 
 ## Migrations
@@ -37,6 +41,8 @@ npx supabase db diff    # optional — capture dashboard drift back to SQL
 - ✅ Transactional pick/accept/confirm errand + float reserve/release (`customer_select_rider`, `rider_accept_errand`, `release_errand_float`)
 - ✅ Storage: `kyc-documents` (2 MB, JPEG only, written by `kyc-upload`) and `errand-receipts` — private buckets, paths in DB
 - ⬜ `proof-of-delivery` bucket (F3.4)
+- ✅ Distance-based fares per zone (`zone_fare_config`, `admin_set_zone_fare`) and server-priced delivery quotes (`quote_delivery`, `create_errand_v2`, `quote_rider_fees`, `customer_select_rider_v2`) — ADR-025/026
+- ✅ pg_cron: `expire-stale-rider-confirms`, `purge-delivery-quotes` (daily)
 - ✅ Edge Function `kyc-upload` — magic-byte check, JPEG re-encode (EXIF/GPS stripped), server-written SHA-256 and review reset
 - ⬜ Edge Functions (`match-riders`, `reserve-float`, `xendit-webhook`) — the RPCs do this work today
 
