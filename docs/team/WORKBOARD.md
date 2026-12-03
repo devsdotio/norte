@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-03 · by Torresypther with Claude Code (rider registration + unit photo)
+**Last updated:** 2026-12-03 · by Torresypther with Claude Code (rider registration + unit photo; hosted deploy)
 
 ## Dev A — Rendyll · in progress
 
@@ -15,14 +15,14 @@
 
 <!-- Only Dev B edits this block. -->
 - F1.8 UI · `xyp-frontend` · done locally · web-admin Riders: suspend (reason) / reinstate + remark history; mobile review screen: rider's own history; shared `kyc-events` labels + tests
-- F1.7 unit photo · `xyp-frontend` · done locally, uncommitted · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · migration `20251203100000` + `kyc-upload` not deployed · SQL tests not run (no Docker)
+- F1.7 unit photo · `xyp-frontend` · committed (`90f22c7`), not pushed · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · **on hosted** 2026-12-03 (see below) · SQL tests not run (no Docker)
 
 ## Up next (shared, ordered)
 
 <!-- Claim by moving a line into your own block. Strike through (~~) instead of deleting. -->
 0. Rider flow (ADR-022), in order: ~~F1.8 trust lock~~ → KYC experience (remark history, admin rider page, suspend UI, OTP resend, **F1.7 clearances**) → F1.9 profile + edit requests → live operations (Realtime, hide busy/stale riders) → push alerts
 1. ~~Run `node setup/claude-code/install.mjs`~~ (done 2026-12-01, Rendyll) — **commit `.claude/` + `.mcp.json` + `.github/`**; Dev B just pulls. Both: set `SUPABASE_PROJECT_REF`, review ADR-019/020/021
-2. Infra: ~~apply migrations to hosted, deploy `kyc-upload`~~ (done 2026-12-02, Rendyll) · fill `supabase/seed.sql`
+2. Infra: ~~apply migrations to hosted, deploy `kyc-upload`~~ (done 2026-12-02, Rendyll; `20251202120000`–`20251203100000` + `kyc-upload` v2 done 2026-12-03, Torresypther) · fill `supabase/seed.sql`
 3. F2.4 settlement-mode selector + server eligibility
 4. F6.5 receipt-mismatch approval
 5. F2.2 show rider name/avatar in picker
@@ -41,6 +41,9 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-03 · Torresypther · Rider registration: ID number formatted per ID type, sample placeholders, pending-review dialog after submit, step-strip / a11y fixes
+- 2026-12-03 · Torresypther · Hosted: applied `20251202120000_customer_addresses`, `20251203090000`, `20251203100000`; `kyc-upload` v2 (accepts `vehicle_photo`)
+- 2026-12-03 · Torresypther · F1.7 unit photo for every tier, make/model/color dropped (`90f22c7`)
 - 2026-12-03 · Torresypther · Rider registration: inputs kept on Back, pinned step strip, save-time validation (`20251203090000`), friendly RPC errors (`dc8f5e2`)
 - 2026-12-01 · Rendyll · F1.8 trust lock: one account per person, KYC gates, RPC-only rider writes, SQL tests (173), e2e script, test guard in CI
 - 2026-12-01 · Rendyll · Verified the blueprint-alignment tree: typecheck/tests pass, fixed `app.config.ts`, removed remaining old-palette colors, heading weights

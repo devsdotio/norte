@@ -79,7 +79,7 @@ export const kycDocumentKindHints: Record<KycDocumentKind, string> = {
   [KycDocumentKind.VehicleOr]: "Latest official receipt for this unit, number readable.",
   [KycDocumentKind.VehicleCr]: "Certificate of registration showing plate, engine and chassis.",
   [KycDocumentKind.Selfie]:
-    "Look straight at the front camera in good light; we compare it to your license.",
+    "Look straight at the front camera in good light; we compare it to the photo on your ID.",
   [KycDocumentKind.VehiclePhoto]:
     "Your whole unit in frame, in daylight, with the plate readable if it has one.",
 };
@@ -129,7 +129,7 @@ export const kycVehicleFieldLabels: Record<VehicleDetailField, string> = {
   engineNumber: "Engine number",
   chassisNumber: "Chassis number",
   licenseNumber: "Driver's license number",
-  licenseExpiry: "License expiry (YYYY-MM-DD)",
+  licenseExpiry: "License expiry",
 };
 
 /** Optional extras: collected when available, never block submission. */
@@ -257,6 +257,15 @@ function parseCalendarDate(value: string): Date | null {
  * never fails on something the rider could have fixed here. The server repeats
  * these checks in `rider_save_vehicle` and `rider_assert_kyc_complete`.
  */
+/** LTO license numbers: one letter and ten digits, printed `N01-23-456789`. */
+export const DRIVERS_LICENSE_NUMBER_LENGTH = 11;
+
+/** Formats a driver's license number as printed: `N01-23-456789`. */
+export function formatDriversLicenseNumber(raw: string): string {
+  const kept = raw.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, DRIVERS_LICENSE_NUMBER_LENGTH);
+  return [kept.slice(0, 3), kept.slice(3, 5), kept.slice(5)].filter(Boolean).join("-");
+}
+
 export function validateRiderVehicle(
   tier: VehicleTier,
   details: VehicleDetailsInput,
@@ -279,9 +288,13 @@ export function validateRiderVehicle(
     if (field === "plateNumber" && normalizeKycMatchKey(value) === null) {
       errors[field] = "Enter the full plate number using letters, numbers, spaces or dashes.";
     }
-    if (field === "licenseNumber" && normalizeKycMatchKey(value) === null) {
-      errors[field] =
-        "Enter the full driver's license number using letters, numbers, spaces or dashes.";
+    if (field === "licenseNumber") {
+      if (normalizeKycMatchKey(value) === null) {
+        errors[field] =
+          "Enter the full driver's license number using letters, numbers, spaces or dashes.";
+      } else if (value.replace(/[^0-9A-Za-z]/g, "").length !== DRIVERS_LICENSE_NUMBER_LENGTH) {
+        errors[field] = `A license number has ${DRIVERS_LICENSE_NUMBER_LENGTH} characters, like N01-23-456789.`;
+      }
     }
     if (field === "licenseExpiry") {
       const expiry = parseCalendarDate(value);

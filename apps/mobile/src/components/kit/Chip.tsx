@@ -20,6 +20,7 @@ export function Chip({ label, icon, iconColor, selected, onPress }: ChipProps) {
   return (
     <Pressable
       accessibilityRole={onPress ? "radio" : "text"}
+      accessibilityLabel={label}
       accessibilityState={{ selected: !!selected, checked: !!selected }}
       onPress={onPress}
       onPressIn={press.onPressIn}

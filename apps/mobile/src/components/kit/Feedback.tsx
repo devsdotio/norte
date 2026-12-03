@@ -379,8 +379,13 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   // The last node has no line after it, so it only needs its own width.
+  // Longhands, not `flex: 0`: on web that becomes a zero flex-basis, the
+  // column collapses and step 5 and its label spill off the edge.
   stepColLast: {
-    flex: 0,
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: "auto",
+    alignItems: "flex-start",
   },
   stepRow: {
     flexDirection: "row",

@@ -8,6 +8,7 @@ import {
   PHASE1_KYC_DOCUMENTS,
   KYC_PHOTO_MAX_EDGE_PX,
   KYC_UPLOAD_MAX_SOURCE_EDGE_PX,
+  formatDriversLicenseNumber,
   isLicenseExpired,
   kycPhotoResize,
   missingKycKinds,
@@ -287,5 +288,25 @@ describe("unit photo (ADR-021)", () => {
     expect(fields).not.toContain("make");
     expect(fields).not.toContain("model");
     expect(fields).not.toContain("color");
+  });
+});
+
+describe("driver's license number", () => {
+  it("formats as printed", () => {
+    expect(formatDriversLicenseNumber("n0123456789")).toBe("N01-23-456789");
+    expect(formatDriversLicenseNumber("N01")).toBe("N01");
+    expect(formatDriversLicenseNumber("N012")).toBe("N01-2");
+    expect(formatDriversLicenseNumber("N01-23-456789-0")).toBe("N01-23-456789");
+  });
+
+  it("is refused when it is not 11 characters", () => {
+    const errors = validateRiderVehicle(VehicleTier.MotoFleet, {
+      plateNumber: "ABC 1234",
+      orNumber: "123",
+      crNumber: "456",
+      licenseNumber: "N01-23",
+      licenseExpiry: "2027-01-01",
+    }, new Date("2026-12-01T00:00:00.000Z"));
+    expect(errors.licenseNumber).toMatch(/11 characters/);
   });
 });

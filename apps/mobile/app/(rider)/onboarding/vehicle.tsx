@@ -1,6 +1,7 @@
 import {
   KYC_VEHICLE_TEXT_MAX_CHARS,
   KycDocumentReviewStatus,
+  formatDriversLicenseNumber,
   OPTIONAL_VEHICLE_FIELDS,
   UNIT_PHOTO_KIND,
   VehicleTier,
@@ -85,9 +86,23 @@ const FIELD_ICON: Partial<Record<VehicleDetailField, IconName>> = {
   licenseExpiry: "calendar-outline",
 };
 
+/** Sample values, shaped like the real document, so the rider knows what goes where. */
 const PLACEHOLDER: Partial<Record<VehicleDetailField, string>> = {
-  licenseExpiry: "YYYY-MM-DD",
-  plateNumber: "ABC 1234",
+  plateNumber: "e.g. ABC 1234 or 123 ABC",
+  orNumber: "e.g. 1234567890",
+  crNumber: "e.g. 123456789",
+  franchiseNumber: "e.g. TODA-0123",
+  engineNumber: "e.g. JFZ1E-1234567",
+  chassisNumber: "e.g. MH1JFZ123KK123456",
+  licenseNumber: "e.g. N01-23-456789",
+};
+
+/** Where each number is printed. */
+const HINT: Partial<Record<VehicleDetailField, string>> = {
+  plateNumber: "As on your plate or CR. Temporary plates are fine.",
+  orNumber: "Top right of your LTO Official Receipt.",
+  crNumber: "Top right of your Certificate of Registration.",
+  licenseNumber: "Top of your license, next to your name.",
 };
 
 export default function RiderVehicleScreen() {
@@ -314,8 +329,16 @@ export default function RiderVehicleScreen() {
         label={kycVehicleFieldLabels[field]}
         icon={FIELD_ICON[field]}
         value={values[field]}
-        onChangeText={(value) => setField(field, value)}
+        onChangeText={(value) =>
+          setField(
+            field,
+            field === "licenseNumber"
+              ? formatDriversLicenseNumber(value)
+              : value,
+          )
+        }
         placeholder={PLACEHOLDER[field] ?? kycVehicleFieldLabels[field]}
+        hint={HINT[field]}
         autoCapitalize={isCode ? "characters" : "words"}
         autoCorrect={false}
         spellCheck={false}

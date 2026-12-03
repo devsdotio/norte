@@ -8,6 +8,8 @@ import {
   ageInYears,
   canEditKyc,
   canWorkAsRider,
+  formatGovernmentIdNumber,
+  governmentIdNumberMaxChars,
   governmentIdNumberHints,
   governmentIdTypeLabels,
   isGovernmentIdType,
@@ -146,5 +148,56 @@ describe("validateRiderIdentity — name and ID number limits", () => {
       today,
     );
     expect(errors.governmentIdNumber).toContain(String(GOVERNMENT_ID_NUMBER_MAX_CHARS));
+  });
+});
+
+describe("formatGovernmentIdNumber", () => {
+  it("puts the dashes where each card prints them", () => {
+    expect(formatGovernmentIdNumber(GovernmentIdType.PhilSys, "1234567890123456")).toBe(
+      "1234-5678-9012-3456",
+    );
+    expect(formatGovernmentIdNumber(GovernmentIdType.DriversLicense, "n0123456789")).toBe(
+      "N01-23-456789",
+    );
+    expect(formatGovernmentIdNumber(GovernmentIdType.Umid, "011112345678")).toBe("0111-1234567-8");
+    expect(formatGovernmentIdNumber(GovernmentIdType.Passport, "p1234567a")).toBe("P1234567A");
+  });
+
+  it("formats while typing, without a trailing dash", () => {
+    expect(formatGovernmentIdNumber(GovernmentIdType.PhilSys, "1234")).toBe("1234");
+    expect(formatGovernmentIdNumber(GovernmentIdType.PhilSys, "12345")).toBe("1234-5");
+    expect(formatGovernmentIdNumber(GovernmentIdType.PhilSys, "")).toBe("");
+  });
+
+  it("drops letters from numeric cards, symbols from all, and anything past the length", () => {
+    expect(formatGovernmentIdNumber(GovernmentIdType.Prc, "No. 0123456789")).toBe("0123456");
+    expect(formatGovernmentIdNumber(GovernmentIdType.PhilSys, "1234 5678 9012 3456 99")).toBe(
+      "1234-5678-9012-3456",
+    );
+  });
+
+  it("leaves every hint example as printed", () => {
+    for (const type of Object.values(GovernmentIdType)) {
+      const example = governmentIdNumberHints[type].example;
+      expect(formatGovernmentIdNumber(type, example)).toBe(example);
+      expect(example.length).toBeLessThanOrEqual(governmentIdNumberMaxChars(type));
+    }
+  });
+});
+
+describe("validateRiderIdentity — number length per ID type", () => {
+  it("flags a PhilSys number that is short", () => {
+    const errors = validateRiderIdentity({ ...valid, governmentIdNumber: "1234-5678" }, today);
+    expect(errors.governmentIdNumber).toMatch(/16 digits/);
+  });
+
+  it("does not count voter's and postal IDs, whose length varies", () => {
+    for (const type of [GovernmentIdType.Voters, GovernmentIdType.Postal]) {
+      const errors = validateRiderIdentity(
+        { ...valid, governmentIdType: type, governmentIdNumber: "AB12" },
+        today,
+      );
+      expect(errors.governmentIdNumber).toBeUndefined();
+    }
   });
 });

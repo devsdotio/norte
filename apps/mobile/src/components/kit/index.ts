@@ -7,6 +7,7 @@ export { AppHeader, HeaderBadge, HeaderStrip } from "./AppHeader";
 export { Card } from "./Card";
 export { Chip } from "./Chip";
 export { DateField, formatLongDate } from "./DateField";
+export { Dialog } from "./Dialog";
 export { Checkbox, OptionCard } from "./Choice";
 export {
   BottomBar,

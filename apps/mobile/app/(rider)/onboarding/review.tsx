@@ -21,7 +21,9 @@ import {
   AppScreen,
   BottomBar,
   Card,
+  Dialog,
   EmptyState,
+  formatLongDate,
   KitButton,
   ListRow,
   Notice,
@@ -34,6 +36,7 @@ import {
 } from "@/components/kit";
 import { onboardingHeader } from "@/features/rider/OnboardingHeader";
 import { useOnboardingNav } from "@/features/rider/onboarding-flow";
+import { TIER } from "@/features/shared/tiers";
 import { friendlyRiderKycError } from "@/lib/rider-errors";
 import { useAuth } from "@/lib/auth-context";
 import { fetchKycDocuments, type RiderKycDocumentRow } from "@/lib/kyc-upload";
@@ -57,6 +60,8 @@ const REVIEW_PILL: Record<
   [KycDocumentReviewStatus.Approved]: { label: "Approved", tone: "blue" },
   [KycDocumentReviewStatus.Rejected]: { label: "Needs a fix", tone: "danger" },
 };
+
+const READY_PILL = { label: "Ready", tone: "muted" as const };
 
 function statusTitle(status: KycStatus | undefined): string {
   switch (status) {
@@ -104,6 +109,8 @@ export default function RiderReviewScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Shown once, right after a successful submit.
+  const [justSubmitted, setJustSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -178,7 +185,8 @@ export default function RiderReviewScreen() {
       setError(result.error);
       return;
     }
-    await refresh();
+    await refresh().catch(() => undefined);
+    setJustSubmitted(true);
   }
 
   const goHome = () => router.replace("/(rider)/home" as Href);
@@ -271,7 +279,10 @@ export default function RiderReviewScreen() {
                   .filter(Boolean)
                   .join(" ")}
               </Text>
-              <SummaryRow label="Born" value={identity.birthdate} />
+              <SummaryRow
+                label="Born"
+                value={formatLongDate(identity.birthdate) ?? identity.birthdate}
+              />
               <SummaryRow
                 label={
                   identity.governmentIdType
@@ -279,6 +290,10 @@ export default function RiderReviewScreen() {
                     : "ID"
                 }
                 value={identity.governmentIdNumber}
+              />
+              <SummaryRow
+                label="Vehicle"
+                value={`Tier ${tier} · ${TIER[tier]?.label ?? ""}`}
               />
             </>
           ) : (
@@ -294,7 +309,7 @@ export default function RiderReviewScreen() {
             <KitButton
               variant="quiet"
               icon="bicycle-outline"
-              label="Change vehicle type"
+              label="Change vehicle tier"
               onPress={() => nav.editStep("Vehicle")}
             />
           </View>
@@ -318,7 +333,12 @@ export default function RiderReviewScreen() {
             />
           ) : (
             docs.map((doc, i) => {
-              const pill = REVIEW_PILL[doc.reviewStatus];
+              // Nothing is with ops until the rider submits: a captured photo
+              // that no one has looked at yet is "Ready", not "In review".
+              const pill =
+                editable && doc.reviewStatus === KycDocumentReviewStatus.Pending
+                  ? READY_PILL
+                  : REVIEW_PILL[doc.reviewStatus];
               return (
                 <ListRow
                   key={doc.kind}
@@ -422,6 +442,28 @@ export default function RiderReviewScreen() {
         icon="home-outline"
         label="Back to home"
         onPress={goHome}
+      />
+
+      <Dialog
+        visible={justSubmitted}
+        icon="hourglass-outline"
+        title="Application pending review"
+        body="We've sent your details, documents and unit photo to Norte ops. Your status shows on this screen, and you can't change your application while it's in review."
+        onDismiss={() => setJustSubmitted(false)}
+        actions={
+          <>
+            <KitButton label="Got it" onPress={() => setJustSubmitted(false)} />
+            <KitButton
+              variant="quiet"
+              icon="home-outline"
+              label="Go to rider home"
+              onPress={() => {
+                setJustSubmitted(false);
+                goHome();
+              }}
+            />
+          </>
+        }
       />
     </AppScreen>
   );

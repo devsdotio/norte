@@ -1,6 +1,6 @@
 import { PHASE1_BOGO } from "../config/pilot-bogo";
 import { KycStatus } from "./enums";
-import { normalizeKycMatchKey } from "./kyc";
+import { DRIVERS_LICENSE_NUMBER_LENGTH, normalizeKycMatchKey } from "./kyc";
 
 /**
  * F1.8 — one person, one rider account (ADR-022).
@@ -76,6 +76,54 @@ export const governmentIdNumberHints: Record<
     where: "7 digits on the front, labelled Registration No.",
   },
 };
+
+/**
+ * How each card prints its number, so the field formats as the rider types.
+ * `groups` are the character counts between dashes; `length` is checked only
+ * where every card of that type has the same count (voter's and postal IDs
+ * vary between card generations, so they are formatted but not counted).
+ * The server compares numbers by `kyc_match_key`, which ignores the dashes.
+ */
+export const governmentIdNumberFormats: Record<
+  GovernmentIdType,
+  { groups: readonly number[]; digitsOnly: boolean; length: number | null }
+> = {
+  [GovernmentIdType.PhilSys]: { groups: [4, 4, 4, 4], digitsOnly: true, length: 16 },
+  [GovernmentIdType.DriversLicense]: {
+    groups: [3, 2, 6],
+    digitsOnly: false,
+    length: DRIVERS_LICENSE_NUMBER_LENGTH,
+  },
+  [GovernmentIdType.Passport]: { groups: [9], digitsOnly: false, length: 9 },
+  [GovernmentIdType.Umid]: { groups: [4, 7, 1], digitsOnly: true, length: 12 },
+  [GovernmentIdType.Voters]: { groups: [4, 5, 12, 1], digitsOnly: false, length: null },
+  [GovernmentIdType.Postal]: { groups: [16], digitsOnly: false, length: null },
+  [GovernmentIdType.Prc]: { groups: [7], digitsOnly: true, length: 7 },
+};
+
+/** Characters the formatted number can hold, dashes included. */
+export function governmentIdNumberMaxChars(type: GovernmentIdType): number {
+  const { groups } = governmentIdNumberFormats[type];
+  return groups.reduce((sum, n) => sum + n, 0) + groups.length - 1;
+}
+
+/**
+ * Formats a typed or pasted ID number the way the card prints it: keeps only
+ * letters and digits (digits for numeric cards), upper-cases, drops anything
+ * past the card's length and puts the dashes back in.
+ */
+export function formatGovernmentIdNumber(type: GovernmentIdType, raw: string): string {
+  const { groups, digitsOnly } = governmentIdNumberFormats[type];
+  const kept = raw.toUpperCase().replace(digitsOnly ? /[^0-9]/g : /[^0-9A-Z]/g, "");
+  const parts: string[] = [];
+  let at = 0;
+  for (const size of groups) {
+    if (at >= kept.length) break;
+    parts.push(kept.slice(at, at + size));
+    at += size;
+  }
+  return parts.join("-");
+}
 
 export function isGovernmentIdType(value: string): value is GovernmentIdType {
   return (Object.values(GovernmentIdType) as string[]).includes(value);
@@ -185,6 +233,12 @@ export function validateRiderIdentity(
     errors.governmentIdNumber = `Keep this to ${GOVERNMENT_ID_NUMBER_MAX_CHARS} characters or fewer.`;
   } else if (normalizeKycMatchKey(input.governmentIdNumber) === null) {
     errors.governmentIdNumber = "Enter the full ID number using letters, numbers, spaces or dashes.";
+  } else if (input.governmentIdType) {
+    const { length, digitsOnly } = governmentIdNumberFormats[input.governmentIdType];
+    const typed = input.governmentIdNumber.replace(/[^0-9A-Za-z]/g, "").length;
+    if (length !== null && typed !== length) {
+      errors.governmentIdNumber = `${governmentIdNumberHints[input.governmentIdType].label} has ${length} ${digitsOnly ? "digits" : "characters"} — check it against your ID.`;
+    }
   }
 
   return errors;

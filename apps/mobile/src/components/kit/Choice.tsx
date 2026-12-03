@@ -80,10 +80,19 @@ type CheckboxProps = {
 };
 
 /** Tick box with a text label; the whole row is the target. */
+/** The text a screen reader reads for the box: the string parts of its children. */
+function textOf(children: CheckboxProps["children"]): string | undefined {
+  const parts = (Array.isArray(children) ? children : [children]).filter(
+    (part): part is string | number => typeof part === "string" || typeof part === "number",
+  );
+  return parts.length > 0 ? parts.join("").replace(/\s+/g, " ").trim() : undefined;
+}
+
 export function Checkbox({ checked, onChange, children }: CheckboxProps) {
   return (
     <Pressable
       accessibilityRole="checkbox"
+      accessibilityLabel={textOf(children)}
       accessibilityState={{ checked }}
       onPress={() => onChange(!checked)}
       style={styles.check}
