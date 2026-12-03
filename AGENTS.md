@@ -70,7 +70,7 @@ Both devs run the same local tools, so use them before opening or grepping files
 | `apps/mobile` | Expo RN — customer + rider flavors (ADR-002) |
 | `apps/web-admin` | Next.js admin (port 3001, service role server-only) |
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
-| `supabase/migrations` | Migrations — head `20251203100000_rider_unit_photo.sql` (24 files) |
+| `supabase/migrations` | Migrations — head `20251204090000_zone_fare_config.sql` (25 files) |
 | `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images |
 | `.claude/` | Claude Code skills, subagents, hooks, permissions, `mcp/` launchers |
 | `graphify-out/` | Local knowledge graph (git-ignored; `node scripts/ai-setup.mjs` builds it) |

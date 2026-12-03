@@ -49,7 +49,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `rider_vehicle_details` | 1:1 unit data read off the license + OR/CR: plate, OR/CR numbers, make/model/color, franchise, engine/chassis, license number + expiry |
 | `customer_addresses` | A customer's saved places (ADR-023): label (`home`/`work`/`other`), barangay, landmark, optional in-zone point, derived `zone_id`, one `is_default` per user. Written only by `save_customer_address` |
 | `service_zones` | Polygon, slug, `enabled`, `phase`, `delivery_fee_base_centavos` (legacy flat fee; superseded by `zone_fare_config`) |
-| `zone_fare_config` | **Planned (ADR-026).** Versioned, append-only fare rules per zone: `pricing_model` (`flat`/`per_km`/`bands`), base fee, included metres, per-km rate, bands, min/max fee, rounding step, max distance, `distance_basis`, `no_store_fee_centavos`, `created_by`. Current = newest row. Written only by `admin_set_zone_fare` (service role) |
+| `zone_fare_config` | **Built (`20251204090000`, ADR-026).** Versioned, append-only fare rules per zone: `pricing_model` (`flat`/`per_km`/`bands`), base fee, included metres, per-km rate, bands, min/max fee, rounding step, max distance, `distance_basis`, `no_store_fee_centavos`, `created_by`. Current = newest row. Written only by `admin_set_zone_fare` (service role) |
 
 **Indexes:** `service_zones(slug)` unique; GIST on zone polygon.
 
@@ -102,16 +102,16 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251203100000_rider_unit_photo.sql` (24 files).
+Migrations live in `supabase/migrations/`; head is `20251204090000_zone_fare_config.sql` (25 files).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
-| Identity & config | `profiles`, `service_zones`, `rider_profiles`, `customer_addresses` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards), `20251202120000` (customer places) |
+| Identity & config | `profiles`, `service_zones`, `rider_profiles`, `customer_addresses` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards), `20251202120000` (customer places), `20251204090000` (`zone_fare_config`, F7.5) |
 | Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000` |
 | Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000` |
 | Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`, `20251203090000` (save-time validation), `20251203100000` (unit photo); cron job `20251129150000`, `20251202100000` |
 | **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages` | — |
-| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are **planned** (ADR-026); only `service_zones.delivery_fee_base_centavos` exists today | — |
+| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `delivery_quotes` is **planned** (ADR-026); `zone_fare_config` is built, and `create_errand` still charges `service_zones.delivery_fee_base_centavos` (kept equal to the base fee) until quotes ship | — |
 
 Every table added above needs its group, RLS policies and access-path indexes in the same migration.
 
