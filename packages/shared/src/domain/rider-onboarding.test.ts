@@ -6,7 +6,7 @@ import {
   UNIT_PHOTO_KIND,
   requiredKycKindsForTier,
 } from "./kyc";
-import { nextRiderStep, type RiderOnboardingState } from "./rider-onboarding";
+import { nextRiderStep, riderAreaAccess, type RiderOnboardingState } from "./rider-onboarding";
 
 const complete: RiderOnboardingState = {
   kycStatus: KycStatus.Draft,
@@ -82,5 +82,31 @@ describe("nextRiderStep", () => {
       resubmit: "review",
       suspended: "review",
     });
+  });
+});
+
+describe("riderAreaAccess", () => {
+  it("only gives approved riders the home screen", () => {
+    const areas = Object.fromEntries(
+      Object.values(KycStatus).map((status) => [status, riderAreaAccess(status, false)]),
+    );
+    expect(areas).toEqual({
+      draft: "review",
+      pending: "review",
+      approved: "home",
+      rejected: "review",
+      resubmit: "review",
+      suspended: "review",
+    });
+  });
+
+  it("lets a rider who is no longer approved finish an errand already under way", () => {
+    expect(riderAreaAccess(KycStatus.Suspended, true)).toBe("jobs");
+    expect(riderAreaAccess(KycStatus.Approved, true)).toBe("home");
+  });
+
+  it("sends an account with no rider profile to registration", () => {
+    expect(riderAreaAccess(null, false)).toBe("register");
+    expect(riderAreaAccess(undefined, true)).toBe("register");
   });
 });

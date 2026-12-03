@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { RiderJobsView } from "@/features/rider/RiderJobsView";
 import { useAuth } from "@/lib/auth-context";
+import { useRiderArea } from "@/lib/use-rider-area";
 import { confirmAction } from "@/lib/confirm";
 import { haptics } from "@/lib/haptics";
 import {
@@ -44,6 +45,8 @@ export default function RiderJobsScreen() {
   const [cashCollected, setCashCollected] = useState("");
   const [tipAmount, setTipAmount] = useState("");
   const [settleBusy, setSettleBusy] = useState(false);
+  // Approved riders, or one finishing an errand after being suspended.
+  const allowed = useRiderArea(user?.id, ["home", "jobs"]);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -232,6 +235,8 @@ export default function RiderJobsScreen() {
     }
     await load();
   }
+
+  if (!allowed) return null;
 
   return (
     <RiderJobsView
