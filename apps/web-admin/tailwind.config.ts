@@ -28,6 +28,8 @@ for (const [name, hex] of Object.entries(uiColor)) colorVars[`--ui-${kebab(name)
 for (const [name, hex] of Object.entries(serviceColors)) colorVars[`--ui-service-${name}`] = toRgbChannels(hex);
 
 const px = (n: number) => `${n}px`;
+// Type sizes in rem so they follow the admin's root size (globals.css).
+const rem = (n: number) => `${n / 16}rem`;
 const ms = (n: number) => `${n}ms`;
 
 const config: Config = {
@@ -97,7 +99,7 @@ const config: Config = {
       fontSize: Object.fromEntries(
         Object.entries(uiType).map(([role, t]) => [
           role,
-          [px(t.size), { lineHeight: px(t.lineHeight), fontWeight: String(t.weight), letterSpacing: px(t.tracking) }],
+          [rem(t.size), { lineHeight: rem(t.lineHeight), fontWeight: String(t.weight), letterSpacing: rem(t.tracking) }],
         ]),
       ),
       transitionDuration: {
@@ -120,11 +122,20 @@ const config: Config = {
           "50%": { transform: "translateY(-8px)" },
         },
         "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
+        // Skeleton sweep: a light band crossing a placeholder.
+        shimmer: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(100%)" } },
+        // Dialogs and popovers arriving.
+        "scale-in": {
+          from: { opacity: "0", transform: "scale(0.97)" },
+          to: { opacity: "1", transform: "scale(1)" },
+        },
       },
       animation: {
         "rise-in": `rise-in ${ms(uiMotion.duration.enter)} ${cssEasing(uiMotion.easing.out)} both`,
         "fade-in": `fade-in ${ms(uiMotion.duration.base)} ${cssEasing(uiMotion.easing.out)} both`,
         "float-slow": `float-slow 6s ${cssEasing(uiMotion.easing.inOut)} infinite`,
+        shimmer: `shimmer 1.4s ${cssEasing(uiMotion.easing.inOut)} infinite`,
+        "scale-in": `scale-in ${ms(uiMotion.duration.base)} ${cssEasing(uiMotion.easing.out)} both`,
       },
       minHeight: { touch: "44px" },
       minWidth: { touch: "44px" },

@@ -10,6 +10,8 @@ import { signOutAdmin } from "@/app/(admin)/auth-actions";
 import { Button } from "@/components/ui/button";
 import { CountBadge } from "@/components/ui/badge";
 
+import { useNavPending } from "./navigation-pending";
+
 type SidebarProps = {
   displayName?: string;
   kycBadge?: number;
@@ -22,10 +24,13 @@ function isActive(pathname: string, href: string) {
 
 export function Sidebar({ displayName = "Admin", kycBadge }: SidebarProps) {
   const pathname = usePathname();
+  const { pendingHref, navigate } = useNavPending();
+  // The clicked link turns active at once, not when the page arrives.
+  const current = pendingHref ?? pathname;
 
   return (
-    <aside className="flex h-full w-[248px] shrink-0 flex-col rounded-3xl bg-surface-card bg-sheen-light p-4 shadow-float">
-      <div className="mb-6 flex items-center gap-3 px-2 pt-2">
+    <aside className="sticky top-2.5 flex h-[calc(100vh-1.25rem)] w-[13.5rem] shrink-0 flex-col overflow-y-auto rounded-3xl bg-surface-card bg-sheen-light p-3 shadow-float">
+      <div className="mb-4 flex items-center gap-3 px-1.5 pt-1">
         <div
           aria-hidden
           className="flex h-11 w-11 items-center justify-center rounded-full bg-primary bg-sheen-dark text-sm font-bold text-primary-fg shadow-button-primary"
@@ -40,7 +45,7 @@ export function Sidebar({ displayName = "Admin", kycBadge }: SidebarProps) {
 
       <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
         {adminNav.map((item) => {
-          const active = isActive(pathname, item.href);
+          const active = isActive(current, item.href);
           const Icon = item.icon;
           const badge = item.href === "/kyc" && kycBadge != null && kycBadge > 0 ? kycBadge : item.badge;
           return (
@@ -48,6 +53,12 @@ export function Sidebar({ displayName = "Admin", kycBadge }: SidebarProps) {
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
+              onClick={(event) => {
+                // New tab / window clicks keep the browser's own behaviour.
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                event.preventDefault();
+                if (item.href !== pathname) navigate(item.href);
+              }}
               className={cn(
                 "flex min-h-touch items-center gap-3 rounded-2xl px-3 text-sm font-medium",
                 "transition-[background-color,color,box-shadow,transform] duration-fast active:scale-[0.98]",

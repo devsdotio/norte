@@ -1,10 +1,13 @@
+import { NavPendingProvider, PendingMain } from "./navigation-pending";
 import { SidebarNav } from "./sidebar-nav";
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen gap-4 bg-surface p-4 lg:p-6">
-      <SidebarNav />
-      <main className="min-w-0 flex-1">{children}</main>
-    </div>
+    <NavPendingProvider>
+      <div className="flex min-h-screen gap-2.5 bg-surface p-2 lg:gap-3 lg:p-2.5">
+        <SidebarNav />
+        <PendingMain>{children}</PendingMain>
+      </div>
+    </NavPendingProvider>
   );
 }

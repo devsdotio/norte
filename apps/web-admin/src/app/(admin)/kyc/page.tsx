@@ -36,15 +36,11 @@ export default async function KycPage() {
       <AdminHeader section="Trust" title="KYC queue" />
       <Card>
         <CardTitle className="mb-1">Riders awaiting review</CardTitle>
-        <p className="mb-2 text-xs text-ink-muted">
-          Rejected riders stay in this list so you can undo a mistake. Undo the reject before approving.
-        </p>
-        <p className="text-sm text-ink-muted">
-          Review each document (license front/back, OR, CR, government ID) and the unit details
-          against what the rider typed. The verification selfie is taken in-app and must be
-          compared to the license before you approve. A rider can only be approved once every
-          required document is approved. A government ID, license or plate already held by another
-          rider is blocked when the rider submits; the flags below are extra hints to check.
+        <p className="max-w-3xl text-xs text-ink-muted">
+          Open a rider&apos;s photos to zoom, rotate and compare them side by side with what they
+          typed. Approve every photo, then the rider. ID, license or plate numbers already held by
+          another rider are blocked on submit; duplicate flags are extra hints. Rejected riders stay
+          here so a mistake can be undone.
         </p>
         {loadError ? (
           <Notice tone="danger" title="Couldn't load the KYC queue" className="mt-4">
