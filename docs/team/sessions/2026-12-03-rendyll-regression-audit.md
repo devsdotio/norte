@@ -45,3 +45,17 @@ Check that the F1.8 guards, tests and flows still hold after Dev B's rider-regis
 ## For Dev B
 - Please don't merge with CI red; the `database` job is the one that runs the security tests.
 - Testing against Supabase from Expo Go needs `EXPO_PUBLIC_PROTOTYPE=0` (or the `live:*` scripts).
+
+## Follow-up: pending riders reached rider home
+Rendyll reported that after "Submit for review", the pending dialog's "Go to rider home" opened home
+with working features before ops approval.
+- Cause: in prototype mode (`pnpm dev:rider`) the fake backend **approved every application by
+  itself 5 s after submit**, so home unlocked with no ops decision. Against Supabase the server
+  already refused online/cash/accept, but home was still reachable.
+- Fix: `riderAreaAccess()` in `@norte/shared` (tested) decides the screens: approved → home; not
+  approved but carrying an errand → jobs only (to finish it, ADR-022); otherwise review.
+  `useRiderArea` enforces it on home and jobs (rechecked on focus). The pending dialog and review
+  screen only offer home once approved. The prototype no longer approves itself — a
+  "Prototype: simulate ops approval" button does it on purpose — and refuses cash before approval.
+- Checked in the running app (web, prototype): pending → home redirects to review; after the
+  simulated approval, home opens. New tests: `riderAreaAccess` (3), `prototype/backend.test.ts` (1).

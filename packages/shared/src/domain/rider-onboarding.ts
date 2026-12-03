@@ -8,6 +8,28 @@ import {
   type VehicleDetailsInput,
 } from "./kyc";
 
+/**
+ * Which rider screens are open to this account (F1.8 / ADR-022).
+ * - "home": approved — home, cash, online, jobs.
+ * - "jobs": not approved but still carrying an errand (e.g. suspended mid-trip):
+ *   only the jobs screen, to finish it (the server lets them settle).
+ * - "review": submitted, sent back, rejected or suspended — the review screen.
+ * - "register": no rider profile yet.
+ * The server enforces the real rules; this keeps the app from showing a home
+ * screen to someone ops has not approved.
+ */
+export type RiderArea = "home" | "jobs" | "review" | "register";
+
+export function riderAreaAccess(
+  kycStatus: KycStatus | null | undefined,
+  hasActiveErrand: boolean,
+): RiderArea {
+  if (kycStatus == null) return "register";
+  if (kycStatus === KycStatus.Approved) return "home";
+  if (hasActiveErrand) return "jobs";
+  return "review";
+}
+
 /** Where a signed-in rider belongs when the app opens. */
 export type RiderStep = "tier" | "profile" | "documents" | "vehicle" | "review" | "home";
 
