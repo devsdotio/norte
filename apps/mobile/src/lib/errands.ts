@@ -1,6 +1,9 @@
 import {
   PHASE1_BOGO,
+  parseEwkbPoint,
+  type DistanceBasis,
   type ErrandStatus,
+  type LatLng,
   type RequestKind,
   type SettlementMode,
 } from "@norte/shared";
@@ -20,9 +23,15 @@ export type ErrandRow = {
   dropoffLandmark: string;
   pickupHint: string | null;
   confirmExpiresAt: string | null;
+  /** Set when the fee came from a quote (F3.3); null on errands made before it. */
+  fareBasis: DistanceBasis | null;
+  /** Store/pickup → drop-off, as priced; null without a store pin. */
+  distanceMeters: number | null;
+  pickupPoint: LatLng | null;
+  dropoffPoint: LatLng | null;
 };
 
-type ErrandDbRow = {
+export type ErrandDbRow = {
   id: string;
   kind: string;
   status: string;
@@ -33,9 +42,17 @@ type ErrandDbRow = {
   dropoff_landmark: string;
   pickup_hint?: string | null;
   confirm_expires_at: string | null;
+  fare_basis?: string | null;
+  distance_meters?: number | null;
+  pickup_location?: unknown;
+  dropoff_location?: unknown;
 };
 
-function mapErrand(row: ErrandDbRow): ErrandRow {
+/** Columns every errand read selects (needs the F3.3 migration on the project). */
+export const ERRAND_COLUMNS =
+  "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at, fare_basis, distance_meters, pickup_location, dropoff_location";
+
+export function mapErrand(row: ErrandDbRow): ErrandRow {
   return {
     id: row.id,
     kind: row.kind as RequestKind,
@@ -47,6 +64,10 @@ function mapErrand(row: ErrandDbRow): ErrandRow {
     dropoffLandmark: row.dropoff_landmark,
     pickupHint: row.pickup_hint ?? null,
     confirmExpiresAt: row.confirm_expires_at,
+    fareBasis: (row.fare_basis as DistanceBasis | null | undefined) ?? null,
+    distanceMeters: row.distance_meters ?? null,
+    pickupPoint: parseEwkbPoint(row.pickup_location),
+    dropoffPoint: parseEwkbPoint(row.dropoff_location),
   };
 }
 
@@ -57,6 +78,9 @@ export type NearbyRider = {
   vehicleTier: number;
   distanceMeters: number;
   availableFloatCentavos: number;
+  /** Rider-basis errands only: this rider's quoted fee and the quote to pick with. */
+  feeCentavos?: number;
+  feeQuoteId?: string;
 };
 
 type NearbyRiderDbRow = {
@@ -119,8 +143,12 @@ export async function selectRider(
   return { errand: mapErrand(data as ErrandDbRow) };
 }
 
-/** F2.1 — customer creates a Pabili request. Rider selection is F2.2. */
+/**
+ * F2.1 / F3.3 — customer creates a Pabili request from a delivery quote; the
+ * server copies the quote's fee, pins and distance. Rider selection is F2.2.
+ */
 export async function createPabiliErrand(input: {
+  quoteId: string;
   description: string;
   category: PabiliCategory;
   estimatedGoodsCentavos: number;
@@ -129,9 +157,8 @@ export async function createPabiliErrand(input: {
   settlementMode: SettlementMode;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   if (PROTOTYPE_MODE) return proto.createPabiliErrand(input);
-  const { data, error } = await supabase.rpc("create_errand", {
-    p_zone_slug: PHASE1_BOGO.zoneSlug,
-    p_kind: "pabili",
+  const { data, error } = await supabase.rpc("create_errand_v2", {
+    p_quote_id: input.quoteId,
     p_settlement_mode: input.settlementMode,
     p_estimated_goods_centavos: input.estimatedGoodsCentavos,
     p_dropoff_landmark: input.dropoffLandmark,
@@ -158,9 +185,7 @@ export async function fetchErrand(
   if (PROTOTYPE_MODE) return proto.fetchErrand(errandId);
   const { data, error } = await supabase
     .from("errands")
-    .select(
-      "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at",
-    )
+    .select(ERRAND_COLUMNS)
     .eq("id", errandId)
     .maybeSingle();
 
@@ -180,9 +205,7 @@ export async function fetchIncomingErrands(
   if (PROTOTYPE_MODE) return proto.fetchIncomingErrands();
   const { data, error } = await supabase
     .from("errands")
-    .select(
-      "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at",
-    )
+    .select(ERRAND_COLUMNS)
     .eq("rider_id", riderId)
     .eq("status", "awaiting_confirm")
     .order("created_at", { ascending: true });
@@ -218,9 +241,7 @@ export async function fetchActiveErrands(
   if (PROTOTYPE_MODE) return proto.fetchActiveErrands();
   const { data, error } = await supabase
     .from("errands")
-    .select(
-      "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at",
-    )
+    .select(ERRAND_COLUMNS)
     .eq("rider_id", riderId)
     .in("status", ["confirmed", "purchasing", "picking_up", "in_transit"])
     .order("created_at", { ascending: true });

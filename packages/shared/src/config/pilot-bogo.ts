@@ -9,6 +9,10 @@ import {
  */
 export const PHASE1_BOGO = {
   zoneSlug: "bogo-city",
+  /** Where maps open before a pin is set (Bogo City hall area). Inside the zone boundary. */
+  mapCenter: { lng: 124.0057, lat: 11.0517 },
+  /** Street-level zoom for placing a pin. */
+  mapZoom: 15,
   /** Flat delivery fee within Bogo city proper (PHP) */
   deliveryFeeBasePhp: 55,
   /** Per-km add-on outside city proper core (0 = not used in pilot v1) */
