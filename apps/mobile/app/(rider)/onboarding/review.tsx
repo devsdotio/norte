@@ -39,6 +39,8 @@ import { useOnboardingNav } from "@/features/rider/onboarding-flow";
 import { TIER } from "@/features/shared/tiers";
 import { friendlyRiderKycError } from "@/lib/rider-errors";
 import { useAuth } from "@/lib/auth-context";
+import { simulateOpsApproval } from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
 import { fetchKycDocuments, type RiderKycDocumentRow } from "@/lib/kyc-upload";
 import { fetchRiderKycEvents, type RiderKycEvent } from "@/lib/rider-events";
 import { fetchRiderIdentity } from "@/lib/rider-identity";
@@ -222,7 +224,7 @@ export default function RiderReviewScreen() {
       onRefresh={() => void onPullRefresh()}
       bottomBar={
         <BottomBar>
-          {approved || (!editable && !pending) ? (
+          {approved ? (
             <KitButton
               label="Go to rider home"
               icon="arrow-forward"
@@ -437,31 +439,32 @@ export default function RiderReviewScreen() {
         </Section>
       ) : null}
 
-      <KitButton
-        variant="quiet"
-        icon="home-outline"
-        label="Back to home"
-        onPress={goHome}
-      />
+      {approved ? (
+        <KitButton variant="quiet" icon="home-outline" label="Back to home" onPress={goHome} />
+      ) : null}
+
+      {PROTOTYPE_MODE && pending ? (
+        // Prototype only: there is no ops team on the fake backend.
+        <KitButton
+          variant="quiet"
+          icon="construct-outline"
+          label="Prototype: simulate ops approval"
+          onPress={() => {
+            simulateOpsApproval();
+            void onPullRefresh();
+          }}
+        />
+      ) : null}
 
       <Dialog
         visible={justSubmitted}
         icon="hourglass-outline"
         title="Application pending review"
-        body="We've sent your details, documents and unit photo to Norte ops. Your status shows on this screen, and you can't change your application while it's in review."
+        body="We've sent your details, documents and unit photo to Norte ops. Your status shows on this screen, and you can't change your application while it's in review. Rider home opens once you're approved."
         onDismiss={() => setJustSubmitted(false)}
         actions={
           <>
             <KitButton label="Got it" onPress={() => setJustSubmitted(false)} />
-            <KitButton
-              variant="quiet"
-              icon="home-outline"
-              label="Go to rider home"
-              onPress={() => {
-                setJustSubmitted(false);
-                goHome();
-              }}
-            />
           </>
         }
       />

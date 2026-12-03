@@ -20,6 +20,7 @@ import {
   setRiderServiceToggles,
   type RiderProfileRow,
 } from "@/lib/rider-profile";
+import { useRiderArea } from "@/lib/use-rider-area";
 import { useRiderLocationSync } from "@/lib/use-rider-location-sync";
 
 export default function RiderHomeScreen() {
@@ -33,6 +34,8 @@ export default function RiderHomeScreen() {
   const [cashNote, setCashNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Home is for approved riders only; others go to review (or jobs, to finish an errand).
+  const allowed = useRiderArea(user?.id, ["home"]);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -199,6 +202,8 @@ export default function RiderHomeScreen() {
   const tier = profile?.vehicleTier as VehicleTier | undefined;
   const available = presence && tier != null ? availableFloatPhp(presence, tier) : null;
   const cap = tier != null ? tierCapForVehicle(tier) : null;
+
+  if (!allowed) return null;
 
   return (
     <RiderHomeView

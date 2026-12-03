@@ -44,8 +44,6 @@ export const PROTO_ZONE_ID = "prototype-zone-bogo";
 /** Plaza area, Bogo City — used instead of real GPS. */
 export const PROTO_COORDS = { lng: 124.0047, lat: 11.0517, accuracyMeters: 12 };
 
-/** How long simulated ops takes to approve a submitted rider. */
-const OPS_REVIEW_MS = 5_000;
 /** Customer errand timeline after a rider is picked (ms since pick). */
 const CUSTOMER_TIMELINE: { at: number; status: ErrandStatus }[] = [
   { at: 0, status: ErrandStatus.AwaitingConfirm },
@@ -100,11 +98,14 @@ export async function simulatedCapture(): Promise<{ uri: string; mimeType: strin
 /* Rider profile & KYC                                                 */
 /* ------------------------------------------------------------------ */
 
-/** Simulated ops: approve a pending application once the review time passes. */
-function runOpsReview() {
+/**
+ * Simulated ops approval, only when asked (the review screen's prototype
+ * button). It used to approve by itself 5 s after submit, which looked like
+ * a real app letting unapproved riders in.
+ */
+export function simulateOpsApproval() {
   const p = store.profile;
-  if (!p || p.kycStatus !== KycStatus.Pending || !p.kycSubmittedAt) return;
-  if (Date.now() - new Date(p.kycSubmittedAt).getTime() < OPS_REVIEW_MS) return;
+  if (!p || p.kycStatus !== KycStatus.Pending) return;
   store.profile = { ...p, kycStatus: KycStatus.Approved };
   store.docs = store.docs.map((d) => ({ ...d, reviewStatus: KycDocumentReviewStatus.Approved }));
   for (const doc of store.docs) logEvent(KycEventType.DocumentApproved, { documentKind: doc.kind });
@@ -123,13 +124,11 @@ function logEvent(event: KycEventType, extra: { documentKind?: string; note?: st
 
 export async function fetchRiderKycEvents(): Promise<RiderKycEvent[]> {
   await protoDelay(200);
-  runOpsReview();
   return [...store.events].reverse();
 }
 
 export async function fetchOwnRiderProfile(): Promise<RiderProfileRow | null> {
   await protoDelay(250);
-  runOpsReview();
   return store.profile;
 }
 
@@ -210,7 +209,6 @@ export async function uploadKycDocument(input: { kind: KycDocumentKind }): Promi
 
 export async function fetchKycDocuments(): Promise<RiderKycDocumentRow[]> {
   await protoDelay(250);
-  runOpsReview();
   return store.docs;
 }
 
@@ -279,6 +277,10 @@ export async function fetchOwnRiderPresence(): Promise<RiderPresenceRow | null> 
 export async function declareRiderCashPhp(amountPhp: number): Promise<{ presence?: RiderPresenceRow; error?: string }> {
   await protoDelay();
   if (!store.profile) return { error: "Finish rider registration first." };
+  // Same rule as rider_update_declared_cash.
+  if (store.profile.kycStatus !== KycStatus.Approved) {
+    return { error: "Your rider account must be approved first." };
+  }
   if (!Number.isFinite(amountPhp) || amountPhp < 0) return { error: "Enter the cash you're carrying, in pesos." };
   const cap = tierCapForVehicle(store.profile.vehicleTier);
   if (amountPhp > cap) return { error: `Your tier caps cash on hand at ₱${cap.toLocaleString("en-PH")}.` };
