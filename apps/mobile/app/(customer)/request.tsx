@@ -1,11 +1,12 @@
 import {
   ErrandStatus,
   RequestKind,
+  describeFareRates,
   formatPlace,
   phpToCentavos,
   resolveSettlementMode,
 } from "@norte/shared";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Linking } from "react-native";
 
@@ -21,6 +22,8 @@ import {
 import {
   createPabiliErrand,
   fetchErrand,
+  quoteDeliveryFee,
+  type DeliveryQuote,
   matchNearbyRiders,
   selectRider,
   type ErrandRow,
@@ -53,6 +56,16 @@ export default function PabiliRequestScreen() {
   const [riderError, setRiderError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
+  const [quote, setQuote] = useState<DeliveryQuote | null>(null);
+
+  // F3.3: the fee is priced on the saved place, so re-quote when it changes.
+  const loadQuote = useCallback(async () => {
+    const result = await quoteDeliveryFee();
+    setQuote(result.quote ?? null);
+  }, []);
+  useEffect(() => {
+    void loadQuote();
+  }, [loadQuote, place]);
 
   const loadRiders = useCallback(async (errand: ErrandRow) => {
     setMatching(true);
@@ -155,6 +168,10 @@ export default function PabiliRequestScreen() {
       setError("Add a drop-off landmark so your rider can find you.");
       return;
     }
+    if (quote && !quote.hasPin) {
+      setError("Pin your drop-off on the map first, so we can price the delivery.");
+      return;
+    }
 
     // F2.4 (settlement mode UI) lands later; the pilot default is rider-fronts-COD.
     const settlementMode = resolveSettlementMode({
@@ -174,11 +191,13 @@ export default function PabiliRequestScreen() {
       dropoffLandmark: landmark,
       pickupHint: pickupHint.trim() || undefined,
       settlementMode,
+      expectedFeeCentavos: quote?.totalCentavos,
     });
     setBusy(false);
 
     if (result.error) {
       setError(result.error);
+      if (result.feeChanged || result.pinRequired) void loadQuote();
       return;
     }
     setCreated(result.errand ?? null);
@@ -205,6 +224,8 @@ export default function PabiliRequestScreen() {
         pickupHint,
         onPickupHint: setPickupHint,
       }}
+      fee={quote?.hasPin ? { centavos: quote.totalCentavos, note: feeNote(quote) } : null}
+      onPinPlace={quote && !quote.hasPin ? () => router.push("/(auth)/location?edit=1" as Href) : undefined}
       errand={created}
       receipt={receipt}
       riders={riders}
@@ -221,4 +242,12 @@ export default function PabiliRequestScreen() {
       onReloadRiders={() => created && void loadRiders(created)}
     />
   );
+}
+
+/** One line under the drop-off: what the fee is based on. */
+function feeNote(q: DeliveryQuote): string {
+  const fee = `₱${(q.totalCentavos / 100).toLocaleString("en-PH")} delivery`;
+  const where = q.barangay ? ` to ${q.barangay}` : "";
+  const km = (q.roadMeters / 1000).toFixed(1);
+  return `${fee}${where}, about ${km} km. ${describeFareRates(q)}.`;
 }

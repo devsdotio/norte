@@ -1,5 +1,7 @@
 import {
   PHASE1_BOGO,
+  computeDeliveryFare,
+  pilotFareRates,
   type ErrandStatus,
   type RequestKind,
   type SettlementMode,
@@ -119,6 +121,56 @@ export async function selectRider(
   return { errand: mapErrand(data as ErrandDbRow) };
 }
 
+/** F3.3 — what the server will charge, priced on the customer's saved place. */
+export type DeliveryQuote = {
+  totalCentavos: number;
+  baseFeeCentavos: number;
+  includedMeters: number;
+  perKmCentavos: number;
+  fareZoneName: string | null;
+  barangay: string | null;
+  /** False: no pin saved, so only the base fee applies. */
+  hasPin: boolean;
+  roadMeters: number;
+};
+
+type QuoteDbRow = {
+  fare_zone_name: string | null;
+  base_fee_centavos: number;
+  included_meters: number;
+  per_km_centavos: number;
+  dropoff_barangay: string | null;
+  has_pin: boolean;
+  road_meters: number;
+  total_centavos: number;
+};
+
+export async function quoteDeliveryFee(): Promise<{ quote?: DeliveryQuote; error?: string }> {
+  if (PROTOTYPE_MODE) {
+    const rates = pilotFareRates();
+    const fare = computeDeliveryFare(rates, null);
+    return {
+      quote: { ...rates, totalCentavos: fare.totalCentavos, fareZoneName: "Bogo City", barangay: null, hasPin: true, roadMeters: 0 },
+    };
+  }
+  const { data, error } = await supabase.rpc("quote_delivery_fee", { p_zone_slug: PHASE1_BOGO.zoneSlug });
+  if (error) return { error: error.message };
+  const row = (Array.isArray(data) ? data[0] : data) as QuoteDbRow | undefined;
+  if (!row) return { error: "Couldn't price the delivery." };
+  return {
+    quote: {
+      totalCentavos: Number(row.total_centavos),
+      baseFeeCentavos: Number(row.base_fee_centavos),
+      includedMeters: Number(row.included_meters),
+      perKmCentavos: Number(row.per_km_centavos),
+      fareZoneName: row.fare_zone_name,
+      barangay: row.dropoff_barangay,
+      hasPin: row.has_pin,
+      roadMeters: Number(row.road_meters),
+    },
+  };
+}
+
 /** F2.1 — customer creates a Pabili request. Rider selection is F2.2. */
 export async function createPabiliErrand(input: {
   description: string;
@@ -127,7 +179,9 @@ export async function createPabiliErrand(input: {
   dropoffLandmark: string;
   pickupHint?: string;
   settlementMode: SettlementMode;
-}): Promise<{ errand?: ErrandRow; error?: string }> {
+  /** The quote shown; the server refuses the errand if the fee changed. */
+  expectedFeeCentavos?: number;
+}): Promise<{ errand?: ErrandRow; error?: string; feeChanged?: boolean; pinRequired?: boolean }> {
   if (PROTOTYPE_MODE) return proto.createPabiliErrand(input);
   const { data, error } = await supabase.rpc("create_errand", {
     p_zone_slug: PHASE1_BOGO.zoneSlug,
@@ -140,9 +194,16 @@ export async function createPabiliErrand(input: {
     p_pickup_hint: input.pickupHint ?? null,
     p_cargo_size: null,
     p_requires_advance_payment: false,
+    p_expected_fee_centavos: input.expectedFeeCentavos ?? null,
   });
 
   if (error) {
+    if (error.hint === "fee_changed") {
+      return { error: "The delivery fee changed. Check the new fee and send again.", feeChanged: true };
+    }
+    if (error.hint === "pin_required") {
+      return { error: "Pin your drop-off on the map first, so we can price the delivery.", pinRequired: true };
+    }
     return { error: error.message };
   }
   if (!data) {

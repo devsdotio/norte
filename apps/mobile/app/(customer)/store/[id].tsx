@@ -129,7 +129,7 @@ export default function StoreScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.howTitle}>A rider buys it for you</Text>
           <Text style={styles.howBody}>
-            {`₱${PHASE1_BOGO.deliveryFeeBasePhp} delivery. Prices are approximate: you pay the receipt total at the door.`}
+            {`Delivery from ₱${PHASE1_BOGO.deliveryFeeBasePhp}. Prices are approximate: you pay the receipt total at the door.`}
           </Text>
         </View>
       </Card>

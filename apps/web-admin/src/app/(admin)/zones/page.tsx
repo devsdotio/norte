@@ -7,11 +7,15 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
 import { EmptyState, Notice } from "@/components/ui/notice";
 import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
+import { FareZonesEditor } from "@/components/zones/fare-zones-editor";
+import { fetchFareSetups, type FareSetup } from "@/lib/admin/fares";
 import { fetchZones, type ZoneListRow } from "@/lib/admin/zones";
 
 export default async function ZonesPage() {
   let rows: ZoneListRow[] = [];
+  let fareSetups: FareSetup[] = [];
   let loadError: string | null = null;
+  let fareError: string | null = null;
 
   try {
     rows = await fetchZones();
@@ -22,6 +26,14 @@ export default async function ZonesPage() {
         : "Could not load zones. Check SUPABASE_SERVICE_ROLE_KEY in .env.local.";
   }
 
+  if (!loadError) {
+    try {
+      fareSetups = await fetchFareSetups();
+    } catch (e) {
+      fareError = e instanceof Error ? e.message : "Could not load fare zones.";
+    }
+  }
+
   return (
     <>
       <AdminHeader section="Config" title="Zones & fares" />
@@ -29,9 +41,10 @@ export default async function ZonesPage() {
       <Card>
         <CardTitle className="mb-1">Service zones</CardTitle>
         <p className="mb-4 text-xs text-ink-muted">
-          Fee overrides come from <code>service_zones</code>; defaults in PHASE1_BOGO (₱
-          {PHASE1_BOGO.deliveryFeeBasePhp} base, {PHASE1_BOGO.commissionRateOnDelivery * 100}%
-          commission on delivery).
+          Where Norte operates. Each zone&apos;s delivery rates are set per fare zone below; pilot defaults are
+          ₱{PHASE1_BOGO.deliveryFeeBasePhp} for the first {PHASE1_BOGO.deliveryFeeIncludedKm} km, then ₱
+          {PHASE1_BOGO.deliveryFeePerKmPhp}/km, with {PHASE1_BOGO.commissionRateOnDelivery * 100}% commission on the
+          delivery fee.
         </p>
 
         {loadError ? (
@@ -48,7 +61,7 @@ export default async function ZonesPage() {
                   <th>Municipality</th>
                   <th>Phase</th>
                   <th>Enabled</th>
-                  <th>Delivery base</th>
+                  <th>Flat fee (no fare zones)</th>
                 </tr>
               </thead>
               <tbody className={tableBody}>
@@ -78,6 +91,14 @@ export default async function ZonesPage() {
           </TableFrame>
         )}
       </Card>
+
+      {fareError ? (
+        <Notice tone="danger" title="Couldn't load fare zones" className="mt-4">
+          {fareError}. Apply migration <code>20251204090000_fare_zones.sql</code>.
+        </Notice>
+      ) : (
+        fareSetups.map((setup) => <FareZonesEditor key={setup.serviceZoneSlug} setup={setup} />)
+      )}
     </>
   );
 }

@@ -45,6 +45,10 @@ export type CustomerHomeViewProps = {
     pickupHint: string;
     onPickupHint: (v: string) => void;
   };
+  /** F3.3 server quote; null while loading or when it couldn't be priced. */
+  fee?: { centavos: number; note: string } | null;
+  /** F3.3: set when the saved place has no map pin; errands need one. */
+  onPinPlace?: () => void;
   errand: ErrandRow | null;
   receipt: ErrandReceiptRow | null;
   riders: NearbyRider[] | null;
@@ -65,10 +69,12 @@ export type CustomerHomeViewProps = {
 export function CustomerHomeView(p: CustomerHomeViewProps) {
   const { form } = p;
   const budgetPhp = Number.parseFloat(form.budget.replace(/,/g, ""));
+  // Until the quote arrives, show the pilot base as a floor ("from").
+  const feePhp = p.fee ? p.fee.centavos / 100 : PHASE1_BOGO.deliveryFeeBasePhp;
   const estimate =
     Number.isFinite(budgetPhp) && budgetPhp > 0
-      ? peso(budgetPhp + PHASE1_BOGO.deliveryFeeBasePhp)
-      : `+ ${peso(PHASE1_BOGO.deliveryFeeBasePhp)} delivery`;
+      ? `${p.fee ? "" : "from "}${peso(budgetPhp + feePhp)}`
+      : `+ ${p.fee ? "" : "from "}${peso(feePhp)} delivery`;
   const hasActive = p.errand != null && ACTIVE_STATUSES.includes(p.errand.status);
 
   return (
@@ -103,6 +109,19 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </BottomBar>
       }
     >
+      {p.onPinPlace ? (
+        <Section key="pin" title="Pin your drop-off">
+          <Card>
+            <View style={{ gap: space.md }}>
+              <Notice tone="info">
+                Your fee depends on how far your rider travels, so we need your place on the map. Use your current location
+                once and we keep it with your saved place.
+              </Notice>
+              <KitButton label="Pin my location" icon="location-outline" variant="accent" onPress={p.onPinPlace} />
+            </View>
+          </Card>
+        </Section>
+      ) : null}
       {p.error ? <Notice key="error">{p.error}</Notice> : null}
       {p.riderError ? <Notice key="rider-error">{p.riderError}</Notice> : null}
 
@@ -168,6 +187,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               value={form.dropoff}
               onChangeText={form.onDropoff}
               placeholder="e.g. near Bogo Plaza, Poblacion"
+              hint={p.fee?.note}
             />
             <TextField
               label="Store (optional)"

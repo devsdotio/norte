@@ -15,6 +15,7 @@
 
 <!-- Only Dev B edits this block. -->
 - F1.8 UI · `xyp-frontend` · done locally · web-admin Riders: suspend (reason) / reinstate + remark history; mobile review screen: rider's own history; shared `kyc-events` labels + tests
+- F3.3 fare zones · `xyp-frontend` · committed, not pushed · barangay fare zones, ₱55/3 km + ₱7/km, admin editor, mobile quote · migration `20251204090000` not applied anywhere, SQL tests not run
 - F1.7 unit photo · `xyp-frontend` · committed (`90f22c7`), not pushed · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · **on hosted** 2026-12-03 (see below) · SQL tests not run (no Docker)
 
 ## Up next (shared, ordered)

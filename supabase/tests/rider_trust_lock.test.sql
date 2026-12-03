@@ -279,6 +279,7 @@ select ok(
   'approved rider goes online');
 select lives_ok($$select public.rider_update_declared_cash(100000)$$, 'approved rider declares cash');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000c1');
+select public.save_customer_address('Bungtod', 'Near the plaza', 'home', 124.0047, 11.0517); -- F3.3: errands need a pinned drop-off
 select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'plaza', 'buy rice');
 select lives_ok(
   $$select public.customer_select_rider((select id from public.errands), '00000000-0000-4000-8000-0000000000b1')$$,

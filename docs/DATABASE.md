@@ -23,7 +23,7 @@ Before authoring migrations, follow Supabase/Postgres performance guidance (inde
 | Geo | `geography(Point, 4326)` | PostGIS; use **geography** for distance in meters (`ST_DWithin`). |
 | Zone boundary | `geography(Polygon, 4326)` | One row per municipality in `service_zones`. |
 
-Domain defaults for caps and fees remain in `PHASE1_BOGO`; **per-zone overrides** live in `service_zones` / `zone_fare_config` rows, not duplicated in rider rows.
+Domain defaults for caps and fees remain in `PHASE1_BOGO`; **per-zone rates** live in `fare_zones` (groups of barangays, `fare_zone_barangays`) under each `service_zones` row, not duplicated in rider rows.
 
 ## What lives where
 
@@ -48,7 +48,9 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `rider_profiles` | Tier, KYC status (`draft` → `pending` → `approved` / `rejected` / `resubmit` / `suspended`), service toggles, `kyc_submitted_at`, KYC consent (`kyc_consent_at`, `kyc_consent_version`); commission wallet balance is planned, not migrated |
 | `rider_vehicle_details` | 1:1 unit data read off the license + OR/CR: plate, OR/CR numbers, make/model/color, franchise, engine/chassis, license number + expiry |
 | `customer_addresses` | A customer's saved places (ADR-023): label (`home`/`work`/`other`), barangay, landmark, optional in-zone point, derived `zone_id`, one `is_default` per user. Written only by `save_customer_address` |
-| `service_zones` | Polygon, slug, `enabled`, `phase`, `delivery_fee_base_centavos` (per-zone fee override) |
+| `service_zones` | Polygon, slug, `enabled`, `phase`, `delivery_fee_base_centavos` (flat fallback), `fare_hub` point (per-km distance origin) |
+| `fare_zones` | Per service zone: name, `base_fee_centavos`, `included_meters`, `per_km_centavos`; writes only via `admin_*` RPCs (service role) |
+| `fare_zone_barangays` | Barangay → fare zone (case-insensitive unique per service zone) |
 | `zone_fare_config` | Optional normalized fare rows if zones outgrow one JSON column |
 
 **Indexes:** `service_zones(slug)` unique; GIST on zone polygon.
@@ -101,16 +103,16 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251203100000_rider_unit_photo.sql` (24 files).
+Migrations live in `supabase/migrations/`; head is `20251204090000_fare_zones.sql` (25 files).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
-| Identity & config | `profiles`, `service_zones`, `rider_profiles`, `customer_addresses` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards), `20251202120000` (customer places) |
+| Identity & config | `profiles`, `service_zones`, `rider_profiles`, `customer_addresses`, `fare_zones`, `fare_zone_barangays` | `20251204090000` (fare zones, F3.3), `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards), `20251202120000` (customer places) |
 | Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000` |
 | Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000` |
 | Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`, `20251203090000` (save-time validation), `20251203100000` (unit photo); cron job `20251129150000`, `20251202100000` |
 | **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages` | — |
-| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` (only `service_zones.delivery_fee_base_centavos` exists) | — |
+| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` (replaced by `fare_zones` + `fare_zone_barangays`; `service_zones.delivery_fee_base_centavos` is the flat fallback when a zone has no fare zones) | — |
 
 Every table added above needs its group, RLS policies and access-path indexes in the same migration.
 

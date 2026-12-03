@@ -19,7 +19,7 @@
 | Tier 3 cap | ₱2,500 |
 | Tier 4 cap | ₱5,000 |
 | Float reserve on accept | **110%** of estimated goods |
-| Pilot delivery fee (city proper) | **₱55** flat |
+| Pilot delivery fee | **₱55** covers the first **3 km** of road, then **₱7/km** (pro-rated), rounded **up to ₱5**. Set per **fare zone** (groups of barangays); the drop-off barangay's zone prices the errand. Distance = straight line × 1.3 from the city-centre fare hub to the customer's pin; **a pin is required to request** (decided 2026-12-04). Changed 2026-12-04 (was ₱55 flat), F3.3 |
 | Commission | **12%** of **delivery fee only** |
 | Min commission wallet balance | ₱200 |
 

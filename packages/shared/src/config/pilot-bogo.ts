@@ -1,4 +1,5 @@
 import { VehicleTier } from "../domain/enums";
+import type { FareRates } from "../domain/fares";
 import {
   DEFAULT_FLOAT_RESERVE_MULTIPLIER,
   DEFAULT_TIER_CASH_CAP_PHP,
@@ -9,10 +10,14 @@ import {
  */
 export const PHASE1_BOGO = {
   zoneSlug: "bogo-city",
-  /** Flat delivery fee within Bogo city proper (PHP) */
+  /**
+   * Default fare-zone rates (F3.3): the base fee covers the first
+   * `deliveryFeeIncludedKm` road km, then `deliveryFeePerKmPhp` per km,
+   * rounded up to ₱5. Each fare zone (`fare_zones`) can override them.
+   */
   deliveryFeeBasePhp: 55,
-  /** Per-km add-on outside city proper core (0 = not used in pilot v1) */
-  deliveryFeePerKmPhp: 0,
+  deliveryFeeIncludedKm: 3,
+  deliveryFeePerKmPhp: 7,
   floatReserveMultiplier: DEFAULT_FLOAT_RESERVE_MULTIPLIER,
   tierCashCapPhp: { ...DEFAULT_TIER_CASH_CAP_PHP },
   /** Platform commission on delivery fee only during pilot */
@@ -32,4 +37,12 @@ export const PHASE1_BOGO = {
 
 export function tierCapForVehicle(tier: VehicleTier): number {
   return PHASE1_BOGO.tierCashCapPhp[tier];
+}
+/** Pilot default rates as centavos / metres, for `computeDeliveryFare`. */
+export function pilotFareRates(): FareRates {
+  return {
+    baseFeeCentavos: PHASE1_BOGO.deliveryFeeBasePhp * 100,
+    includedMeters: PHASE1_BOGO.deliveryFeeIncludedKm * 1000,
+    perKmCentavos: PHASE1_BOGO.deliveryFeePerKmPhp * 100,
+  };
 }

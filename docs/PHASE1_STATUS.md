@@ -95,6 +95,7 @@ the same service-role updates the app performs), and any device or EAS build.
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
+| F3.3 | Fare zones + distance fee | 🔧 | Built on `xyp-frontend` (2026-12-04), not deployed: migration `20251204090000_fare_zones.sql` (`fare_zones`, `fare_zone_barangays`, `service_zones.fare_hub`, `quote_delivery_fee`, `create_errand` prices server-side with an expected-fee guard), shared `computeDeliveryFare` + tests, admin Zones editor, mobile quote on the request screen. SQL tests written, not run (no Docker). `create_errand` refuses a drop-off without an in-zone pin (decided 2026-12-04); the app prompts "Pin my location". Open: pickup pins (F3.1) to replace the city-centre hub; confirm the hub point on a map |
 | F3.1–F3.4 | Full Padeliver E2E | ⬜ | Schema supports it (`kind`, `cargo_size`, `customer_paid_seller` check); no customer, rider or admin flow |
 
 ### 1.5 Matching, tracking, comms

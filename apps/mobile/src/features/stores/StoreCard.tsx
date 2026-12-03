@@ -12,7 +12,7 @@ export function StoreCard({ store, onPress }: { store: Store; onPress: () => voi
     <Card flush onPress={onPress} accessibilityLabel={`${store.name}, ${store.tagline}, rated ${store.rating}`}>
       <StoreBanner tone={store.tone} icon={store.icon} height={132} rounded>
         <View style={styles.pillSpot}>
-          <StatusPill tone="coral" icon="bicycle" label={`₱${PHASE1_BOGO.deliveryFeeBasePhp} delivery`} />
+          <StatusPill tone="coral" icon="bicycle" label={`From ₱${PHASE1_BOGO.deliveryFeeBasePhp} delivery`} />
         </View>
       </StoreBanner>
       <View style={styles.body}>

@@ -40,7 +40,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 |----|---------|------|-------|--------|
 | F3.1 | Map pin, landmarks, pickup & drop-off | Customer | 1 | [ ] |
 | F3.2 | Cargo size presets → tier filter | Customer | 1 | [ ] |
-| F3.3 | Delivery fee estimate (zone base ₱55 + distance) | Customer | 1 | [ ] |
+| F3.3 | Delivery fee: fare zones (barangay groups) + ₱55/3 km + ₱7/km, priced server-side | Customer | 1 | [ ] |
 | F3.4 | Seller paid proof (screenshot/notes) + POD | Customer / Rider | 1 | [ ] |
 | F3.5 | Multi-stop Padeliver | Customer | 2 | [ ] |
 
