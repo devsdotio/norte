@@ -1,0 +1,4 @@
+# graphify: paths left out of the knowledge graph (gitignored paths are already skipped)
+setup/
+graphify-out/
+pnpm-lock.yaml

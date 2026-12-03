@@ -11,7 +11,8 @@
     "test:scripts": "node --test scripts/check-tests.test.mjs",
     "test:db": "supabase test db",
     "test:e2e": "node scripts/e2e/rider-flow.mjs",
-    "check:tests": "node scripts/check-tests.mjs"
+    "check:tests": "node scripts/check-tests.mjs",
+    "setup:ai": "node scripts/ai-setup.mjs"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

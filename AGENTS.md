@@ -38,6 +38,20 @@ Don't read every doc for every task. Load what the task touches:
 | Tests, CI | `docs/TESTING.md` |
 | Brand, colors, fonts | `docs/PRODUCT.md` → Brand, `packages/shared/src/brand/tokens.ts` |
 
+## Find before you read (saves context)
+
+Both devs run the same local tools, so use them before opening or grepping files:
+
+- **Code / SQL / structure → the graph.** `graphify explain "<symbol or file>"`, `graphify path "A" "B"`,
+  `graphify affected "X"` (what breaks if X changes), `graphify section "<doc heading>"`. Then read only the
+  lines it points to. The graph lives in `graphify-out/` (git-ignored, rebuilt by git hooks; after other
+  changes run `graphify update .` — free, no LLM). Ask with real names (`payments.ts`,
+  `public.release_errand_float()`); free-text `graphify query` is keyword-based and weaker.
+- **Docs → the `obsidian` MCP** (`search_notes`, `get_note_outline`, `read_note_lines`, read-only over `docs/`).
+  Prefer an outline or line range over reading a whole doc. Edit docs with normal file edits.
+- Put this section in the prompt of any subagent that explores code.
+- Not installed? `node scripts/ai-setup.mjs` (or fall back to grep — never block on it).
+
 ## Repo map
 
 | Path | Purpose |
@@ -58,7 +72,8 @@ Don't read every doc for every task. Load what the task touches:
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
 | `supabase/migrations` | Migrations — head `20251203100000_rider_unit_photo.sql` (24 files) |
 | `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images |
-| `.claude/` | Claude Code skills, subagents, hooks, permissions |
+| `.claude/` | Claude Code skills, subagents, hooks, permissions, `mcp/` launchers |
+| `graphify-out/` | Local knowledge graph (git-ignored; `node scripts/ai-setup.mjs` builds it) |
 
 ## Non-negotiables
 
@@ -80,6 +95,7 @@ pnpm install
 pnpm typecheck
 pnpm test
 pnpm check:tests                          # existing tests still in place
+node scripts/ai-setup.mjs                 # once per dev: graphify + knowledge graph + git hooks (free)
 npx supabase test db                      # SQL tests (local stack)
 
 pnpm --filter @norte/web-admin dev        # admin → http://localhost:3001

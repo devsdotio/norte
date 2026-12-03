@@ -7,6 +7,13 @@
     "context7": {
       "type": "http",
       "url": "https://mcp.context7.com/mcp"
+    },
+    "obsidian": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        ".claude/mcp/obsidian-vault.mjs"
+      ]
     }
   }
 }
