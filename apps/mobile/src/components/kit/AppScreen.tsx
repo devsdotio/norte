@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -17,6 +17,14 @@ type AppScreenProps = {
   /** Dark header block, usually <AppHeader>. Scrolls with a soft parallax. */
   header?: React.ReactNode;
   children: React.ReactNode;
+  /**
+   * Lower part of a split header, usually <HeaderStrip>. It scrolls with the
+   * header until it reaches the status bar, then stays there. Turns off the
+   * header parallax so the two parts stay joined.
+   */
+  stickyHeader?: React.ReactNode;
+  /** Fills the status bar behind a pinned `stickyHeader`; match the strip. */
+  stickyColor?: string;
   /** Floating action pinned to the bottom, usually <BottomBar>. */
   bottomBar?: React.ReactNode;
   refreshing?: boolean;
@@ -30,14 +38,51 @@ const ANIMATED_SECTIONS = 4;
  * Light page: dark header on top (parallax), content sections that rise in
  * one after another, and an optional floating action.
  */
-export function AppScreen({ header, children, bottomBar, refreshing, onRefresh }: AppScreenProps) {
+export function AppScreen({
+  header,
+  stickyHeader,
+  stickyColor = color.graphite,
+  children,
+  bottomBar,
+  refreshing,
+  onRefresh,
+}: AppScreenProps) {
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const scrollY = useRef(new Animated.Value(0)).current;
 
+  // Where the strip sits in the content; it pins once scrolled up to the
+  // status bar: translateY = max(0, scrollY - pinAt), all on the native driver.
+  const [stickyTop, setStickyTop] = useState<number | null>(null);
+  const pin = useMemo(() => {
+    if (stickyTop == null) return null;
+    const pinAt = Math.max(0, stickyTop - insets.top);
+    return {
+      strip: {
+        transform: [
+          {
+            translateY: scrollY.interpolate({
+              inputRange: [pinAt, pinAt + 1],
+              outputRange: [0, 1],
+              extrapolateLeft: "clamp" as const,
+              extrapolateRight: "extend" as const,
+            }),
+          },
+        ],
+      },
+      fill: {
+        opacity: scrollY.interpolate({
+          inputRange: [pinAt - 1, pinAt],
+          outputRange: [0, 1],
+          extrapolate: "clamp" as const,
+        }),
+      },
+    };
+  }, [stickyTop, insets.top, scrollY]);
+
   // Header lags the scroll slightly (~18%) so the content glides over it, and
   // stretches a touch when the page is pulled down.
-  const headerStyle = reduce
+  const headerStyle = reduce || stickyHeader
     ? undefined
     : {
         transform: [
@@ -94,6 +139,14 @@ export function AppScreen({ header, children, bottomBar, refreshing, onRefresh }
             {header}
           </Animated.View>
         ) : null}
+        {stickyHeader ? (
+          <Animated.View
+            style={[styles.sticky, pin?.strip]}
+            onLayout={(e) => setStickyTop(e.nativeEvent.layout.y)}
+          >
+            {stickyHeader}
+          </Animated.View>
+        ) : null}
         <View style={styles.body}>
           {sections.map((child, i) =>
             i < ANIMATED_SECTIONS ? (
@@ -109,6 +162,12 @@ export function AppScreen({ header, children, bottomBar, refreshing, onRefresh }
           )}
         </View>
       </Animated.ScrollView>
+      {stickyHeader && pin ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.statusFill, { height: insets.top, backgroundColor: stickyColor }, pin.fill]}
+        />
+      ) : null}
       {bottomBar ? (
         <View
           style={[styles.bottom, { paddingBottom: insets.bottom + space.md }]}
@@ -129,6 +188,17 @@ const styles = StyleSheet.create({
   header: {
     position: "relative",
     zIndex: 0,
+  },
+  sticky: {
+    // Above the body, which slides under the pinned strip.
+    position: "relative",
+    zIndex: 2,
+  },
+  statusFill: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
   },
   body: {
     // Positioned so zIndex applies on web too: content slides over the header.

@@ -1,5 +1,6 @@
 import { KYC_CONSENT_VERSION } from "@norte/shared";
 
+import { friendlyRiderKycError } from "./rider-errors";
 import { supabase } from "./supabase";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
@@ -92,7 +93,7 @@ export async function saveRiderVehicleDetails(
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyRiderKycError(error.message) };
   }
   return {};
 }
@@ -104,7 +105,7 @@ export async function acceptKycConsent(): Promise<{ error?: string }> {
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyRiderKycError(error.message) };
   }
   return {};
 }
@@ -115,7 +116,7 @@ export async function submitRiderKyc(): Promise<{ error?: string }> {
   const { error } = await supabase.rpc("rider_submit_kyc");
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyRiderKycError(error.message) };
   }
   return {};
 }

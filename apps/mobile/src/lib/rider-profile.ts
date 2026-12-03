@@ -1,5 +1,6 @@
 import { KycStatus, type VehicleTier } from "@norte/shared";
 
+import { friendlyRiderKycError } from "./rider-errors";
 import { supabase } from "./supabase";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
@@ -87,5 +88,5 @@ export async function setRiderServiceToggles(input: {
 export async function registerRider(vehicleTier: VehicleTier): Promise<{ error?: string }> {
   if (PROTOTYPE_MODE) return proto.registerRider(vehicleTier);
   const { error } = await supabase.rpc("rider_register", { p_vehicle_tier: vehicleTier });
-  return error ? { error: error.message } : {};
+  return error ? { error: friendlyRiderKycError(error.message) } : {};
 }

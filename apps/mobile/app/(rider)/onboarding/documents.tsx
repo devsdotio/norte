@@ -11,7 +11,6 @@ import {
   requiredKycKindsForTier,
   type KycDocumentKind as KycDocKind,
 } from "@norte/shared";
-import { useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator } from "react-native";
 
@@ -28,8 +27,10 @@ import {
   color,
   type IconName,
 } from "@/components/kit";
-import { OnboardingHeader } from "@/features/rider/OnboardingHeader";
+import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { useOnboardingDraft, useOnboardingNav } from "@/features/rider/onboarding-flow";
 import { useAuth } from "@/lib/auth-context";
+import { friendlyRiderKycError } from "@/lib/rider-errors";
 import { captureKycPhoto, fetchKycDocuments, uploadKycDocument } from "@/lib/kyc-upload";
 import { fetchRiderIdentity } from "@/lib/rider-identity";
 import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
@@ -45,12 +46,13 @@ const DOC_ICON: Record<KycDocKind, IconName> = {
 };
 
 export default function RiderDocumentsScreen() {
-  const router = useRouter();
   const { user } = useAuth();
+  const draft = useOnboardingDraft();
+  const nav = useOnboardingNav();
   const [profile, setProfile] = useState<RiderProfileRow | null>(null);
   const [uploaded, setUploaded] = useState<KycDocKind[]>([]);
   const [busyKind, setBusyKind] = useState<KycDocKind | null>(null);
-  const [consent, setConsent] = useState(false);
+  const [consent, setConsentState] = useState(draft.get().consent ?? false);
   const [error, setError] = useState<string | null>(null);
   // The ID photo must be the card chosen on the details screen.
   const [idType, setIdType] = useState<GovernmentIdType | null>(null);
@@ -70,12 +72,18 @@ export default function RiderDocumentsScreen() {
         .filter((doc) => doc.reviewStatus !== KycDocumentReviewStatus.Rejected)
         .map((doc) => doc.kind),
     );
-    setConsent(nextProfile?.kycConsentAt != null);
-  }, [user]);
+    // Consent already recorded stays ticked; otherwise keep what the rider ticked.
+    setConsentState(nextProfile?.kycConsentAt != null || draft.get().consent === true);
+  }, [user, draft]);
+
+  function setConsent(next: boolean) {
+    setConsentState(next);
+    draft.patch({ consent: next });
+  }
 
   useEffect(() => {
     refresh().catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : "Could not load uploads");
+      setError(friendlyRiderKycError(err instanceof Error ? err.message : null));
     });
   }, [refresh]);
 
@@ -130,22 +138,16 @@ export default function RiderDocumentsScreen() {
   const doneCount = required.length - missing.length;
 
   function onContinue() {
-    if (tier === VehicleTier.MicroMobility) {
-      router.replace("/(rider)/onboarding/review" as Href);
-      return;
-    }
-    router.replace("/(rider)/onboarding/vehicle" as Href);
+    nav.goTo(tier === VehicleTier.MicroMobility ? "Review" : "Unit");
   }
 
   return (
     <AppScreen
-      header={
-        <OnboardingHeader
-          step="Documents"
-          title="Verify it's you"
-          onBack={router.canGoBack() ? () => router.back() : undefined}
-        />
-      }
+      {...onboardingHeader({
+        step: "Documents",
+        title: "Verify it's you",
+        onBack: () => nav.backFrom("Documents", tier),
+      })}
       bottomBar={
         <BottomBar>
           <KitButton

@@ -15,6 +15,8 @@ import {
   normalizeKycMatchKey,
   requiredKycKindsForTier,
   requiredVehicleFieldsForTier,
+  KYC_VEHICLE_TEXT_MAX_CHARS,
+  validateRiderVehicle,
 } from "./kyc";
 import { riderKycDocumentSchema } from "./schemas";
 
@@ -179,5 +181,70 @@ describe("riderKycDocumentSchema", () => {
       uploadedAt: "2026-11-28T00:00:00.000Z",
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe("validateRiderVehicle", () => {
+  const today = new Date("2026-12-01T00:00:00.000Z");
+  const complete = {
+    plateNumber: "GAB 1234",
+    orNumber: "OR-55512",
+    crNumber: "CR-88123",
+    make: "Honda",
+    model: "Click 125",
+    color: "Black",
+    licenseNumber: "N01-23-456789",
+    licenseExpiry: "2030-04-01",
+  };
+
+  it("accepts a complete Tier 2 unit", () => {
+    expect(validateRiderVehicle(VehicleTier.MotoFleet, complete, today)).toEqual({});
+  });
+
+  it("flags every empty required field", () => {
+    const errors = validateRiderVehicle(VehicleTier.MotoFleet, {}, today);
+    expect(Object.keys(errors).sort()).toEqual(
+      [...requiredVehicleFieldsForTier(VehicleTier.MotoFleet)].sort(),
+    );
+  });
+
+  it("asks nothing of Tier 1 but still checks what was typed", () => {
+    expect(validateRiderVehicle(VehicleTier.MicroMobility, {}, today)).toEqual({});
+    expect(
+      validateRiderVehicle(
+        VehicleTier.MicroMobility,
+        { engineNumber: "X".repeat(KYC_VEHICLE_TEXT_MAX_CHARS + 1) },
+        today,
+      ).engineNumber,
+    ).toBeDefined();
+  });
+
+  it("rejects plate and license numbers that give no match key", () => {
+    const errors = validateRiderVehicle(
+      VehicleTier.MotoFleet,
+      { ...complete, plateNumber: "AB", licenseNumber: "Т77-23-456789" },
+      today,
+    );
+    expect(errors.plateNumber).toMatch(/plate/i);
+    expect(errors.licenseNumber).toMatch(/license/i);
+  });
+
+  it("rejects an expired, implausible or malformed expiry", () => {
+    const check = (licenseExpiry: string) =>
+      validateRiderVehicle(VehicleTier.MotoFleet, { ...complete, licenseExpiry }, today)
+        .licenseExpiry;
+    expect(check("2026-11-30")).toMatch(/expired/i);
+    expect(check("2026-12-01")).toBeUndefined();
+    expect(check("2050-01-01")).toMatch(/check/i);
+    expect(check("2030-02-31")).toBeDefined();
+  });
+
+  it("caps text fields at KYC_VEHICLE_TEXT_MAX_CHARS", () => {
+    const errors = validateRiderVehicle(
+      VehicleTier.MotoFleet,
+      { ...complete, model: "M".repeat(KYC_VEHICLE_TEXT_MAX_CHARS + 1) },
+      today,
+    );
+    expect(errors.model).toContain(String(KYC_VEHICLE_TEXT_MAX_CHARS));
   });
 });

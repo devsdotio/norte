@@ -17,7 +17,6 @@ import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
-  AppHeader,
   AppScreen,
   BottomBar,
   Card,
@@ -27,13 +26,14 @@ import {
   Notice,
   Section,
   StatusPill,
-  StepProgress,
   SummaryRow,
   color,
   space,
   type,
 } from "@/components/kit";
-import { ONBOARDING_STEPS } from "@/features/rider/OnboardingHeader";
+import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { useOnboardingNav } from "@/features/rider/onboarding-flow";
+import { friendlyRiderKycError } from "@/lib/rider-errors";
 import { useAuth } from "@/lib/auth-context";
 import { fetchKycDocuments, type RiderKycDocumentRow } from "@/lib/kyc-upload";
 import { fetchRiderKycEvents, type RiderKycEvent } from "@/lib/rider-events";
@@ -90,6 +90,7 @@ function statusCopy(status: KycStatus | undefined): string {
 
 export default function RiderReviewScreen() {
   const router = useRouter();
+  const nav = useOnboardingNav();
   const { user } = useAuth();
   const [profile, setProfile] = useState<RiderProfileRow | null>(null);
   const [docs, setDocs] = useState<RiderKycDocumentRow[]>([]);
@@ -125,7 +126,7 @@ export default function RiderReviewScreen() {
     }
     refresh()
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : "Could not load your application.");
+        setError(friendlyRiderKycError(err instanceof Error ? err.message : null));
       })
       .finally(() => setLoading(false));
   }, [user, refresh]);
@@ -133,7 +134,7 @@ export default function RiderReviewScreen() {
   async function onPullRefresh() {
     setRefreshing(true);
     await refresh().catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : "Could not refresh your application.");
+      setError(friendlyRiderKycError(err instanceof Error ? err.message : null));
     });
     setRefreshing(false);
   }
@@ -171,20 +172,16 @@ export default function RiderReviewScreen() {
 
   const goHome = () => router.replace("/(rider)/home" as Href);
 
-  const header = (
-    <AppHeader
-      eyebrow="Rider registration"
-      tone="blue"
-      title={loading ? "Review & submit" : statusTitle(status)}
-    >
-      <StepProgress tone="blue" steps={ONBOARDING_STEPS} current={ONBOARDING_STEPS.length - 1} />
-      {!loading ? <Text style={styles.headerCopy}>{statusCopy(status)}</Text> : null}
-    </AppHeader>
-  );
+  const header = onboardingHeader({
+    step: "Review",
+    title: loading ? "Review & submit" : statusTitle(status),
+    onBack: !loading && editable ? () => nav.backFrom("Review", tier) : undefined,
+    children: loading ? null : <Text style={styles.headerCopy}>{statusCopy(status)}</Text>,
+  });
 
   if (loading) {
     return (
-      <AppScreen header={header}>
+      <AppScreen {...header}>
         <Card>
           <EmptyState icon="document-text-outline" loading title="Loading your application…" />
         </Card>
@@ -194,7 +191,7 @@ export default function RiderReviewScreen() {
 
   return (
     <AppScreen
-      header={header}
+      {...header}
       refreshing={refreshing}
       onRefresh={() => void onPullRefresh()}
       bottomBar={
@@ -236,7 +233,7 @@ export default function RiderReviewScreen() {
         title="Your details"
         action={
           editable
-            ? { label: "Update", onPress: () => router.replace("/(rider)/onboarding/profile" as Href) }
+            ? { label: "Update", onPress: () => nav.editStep("Profile") }
             : undefined
         }
       >
@@ -262,7 +259,7 @@ export default function RiderReviewScreen() {
               variant="quiet"
               icon="bicycle-outline"
               label="Change vehicle type"
-              onPress={() => router.replace("/(rider)/onboarding/tier" as Href)}
+              onPress={() => nav.editStep("Vehicle")}
             />
           </View>
         ) : null}
@@ -272,7 +269,7 @@ export default function RiderReviewScreen() {
         title="Documents"
         action={
           editable
-            ? { label: "Update", onPress: () => router.replace("/(rider)/onboarding/documents" as Href) }
+            ? { label: "Update", onPress: () => nav.editStep("Documents") }
             : undefined
         }
       >
@@ -307,7 +304,7 @@ export default function RiderReviewScreen() {
           title="Unit"
           action={
             editable
-              ? { label: "Update", onPress: () => router.replace("/(rider)/onboarding/vehicle" as Href) }
+              ? { label: "Update", onPress: () => nav.editStep("Unit") }
               : undefined
           }
         >
@@ -372,7 +369,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     // White on the Electric Blue header (the graphite grey is ~2.5:1 there).
     color: color.white,
-    marginTop: space.lg,
   },
   unitTitle: {
     ...type.label,

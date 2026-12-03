@@ -1,12 +1,13 @@
 import {
+  KYC_VEHICLE_TEXT_MAX_CHARS,
   OPTIONAL_VEHICLE_FIELDS,
   VehicleTier,
-  isLicenseExpired,
   kycVehicleFieldLabels,
   requiredVehicleFieldsForTier,
+  validateRiderVehicle,
+  type VehicleDetailErrors,
   type VehicleDetailField,
 } from "@norte/shared";
-import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 
@@ -23,8 +24,10 @@ import {
   space,
   type IconName,
 } from "@/components/kit";
-import { OnboardingHeader } from "@/features/rider/OnboardingHeader";
+import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { useOnboardingDraft, useOnboardingNav } from "@/features/rider/onboarding-flow";
 import { useAuth } from "@/lib/auth-context";
+import { friendlyRiderKycError } from "@/lib/rider-errors";
 import { fetchOwnRiderProfile, type RiderProfileRow } from "@/lib/rider-profile";
 import {
   fetchRiderVehicleDetails,
@@ -70,15 +73,16 @@ const PLACEHOLDER: Partial<Record<VehicleDetailField, string>> = {
   plateNumber: "ABC 1234",
 };
 
-function isClearableDate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
-}
-
 export default function RiderVehicleScreen() {
-  const router = useRouter();
   const { user } = useAuth();
+  const draft = useOnboardingDraft();
+  const nav = useOnboardingNav();
   const [profile, setProfile] = useState<RiderProfileRow | null>(null);
-  const [values, setValues] = useState<Record<VehicleDetailField, string>>(EMPTY_VALUES);
+  // What the rider typed here before leaving the step wins over the saved copy.
+  const [values, setValues] = useState<Record<VehicleDetailField, string>>(
+    draft.get().vehicle ?? EMPTY_VALUES,
+  );
+  const [errors, setErrors] = useState<VehicleDetailErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -94,7 +98,7 @@ export default function RiderVehicleScreen() {
       .then(([nextProfile, vehicle]) => {
         if (cancelled) return;
         setProfile(nextProfile);
-        if (vehicle) {
+        if (vehicle && !draft.get().vehicle) {
           setValues({
             plateNumber: vehicle.plateNumber ?? "",
             orNumber: vehicle.orNumber ?? "",
@@ -113,20 +117,25 @@ export default function RiderVehicleScreen() {
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Could not load unit details.");
+        setError(friendlyRiderKycError(err instanceof Error ? err.message : null));
         setLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, draft]);
 
-  const tier = (profile?.vehicleTier ?? VehicleTier.MotoFleet) as VehicleTier;
+  const tier = (profile?.vehicleTier ?? draft.get().tier ?? VehicleTier.MotoFleet) as VehicleTier;
   const requiredFields = requiredVehicleFieldsForTier(tier);
 
   function setField(field: VehicleDetailField, value: string) {
-    setValues((current) => ({ ...current, [field]: value }));
+    setValues((current) => {
+      const next = { ...current, [field]: value };
+      draft.patch({ vehicle: next });
+      return next;
+    });
+    setErrors((current) => ({ ...current, [field]: undefined }));
   }
 
   async function onSave() {
@@ -135,16 +144,11 @@ export default function RiderVehicleScreen() {
       return;
     }
 
-    const expiry = values.licenseExpiry.trim();
-    if (requiredFields.includes("licenseExpiry")) {
-      if (!isClearableDate(expiry)) {
-        setError("Enter the full license expiry date, year first, as printed on the card.");
-        return;
-      }
-      if (isLicenseExpired(expiry)) {
-        setError("That driver's license has expired — renew it before applying.");
-        return;
-      }
+    const nextErrors = validateRiderVehicle(tier, values);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      setError("Check the highlighted fields.");
+      return;
     }
 
     setError(null);
@@ -173,21 +177,19 @@ export default function RiderVehicleScreen() {
       return;
     }
 
-    router.replace("/(rider)/onboarding/review" as Href);
+    nav.goTo("Review");
   }
 
-  const goReview = () => router.replace("/(rider)/onboarding/review" as Href);
-  const header = (
-    <OnboardingHeader
-      step="Unit"
-      title="Your unit"
-      onBack={router.canGoBack() ? () => router.back() : undefined}
-    />
-  );
+  const goReview = () => nav.goTo("Review");
+  const header = onboardingHeader({
+    step: "Unit",
+    title: "Your unit",
+    onBack: () => nav.backFrom("Unit", tier),
+  });
 
   if (loading) {
     return (
-      <AppScreen header={header}>
+      <AppScreen {...header}>
         <Card>
           <EmptyState icon="car-outline" loading title="Loading unit details…" />
         </Card>
@@ -198,7 +200,7 @@ export default function RiderVehicleScreen() {
   if (requiredFields.length === 0) {
     return (
       <AppScreen
-        header={header}
+        {...header}
         bottomBar={
           <BottomBar>
             <KitButton label="Continue" icon="arrow-forward" onPress={goReview} />
@@ -232,6 +234,7 @@ export default function RiderVehicleScreen() {
           defaultYear={THIS_YEAR + 1}
           placeholder="Choose the expiry date"
           hint="As printed on your license."
+          error={errors[field]}
         />
       );
     }
@@ -247,7 +250,8 @@ export default function RiderVehicleScreen() {
         autoCapitalize={isCode ? "characters" : "words"}
         autoCorrect={false}
         spellCheck={false}
-        maxLength={40}
+        maxLength={KYC_VEHICLE_TEXT_MAX_CHARS}
+        error={errors[field]}
         returnKeyType={i === list.length - 1 ? "done" : "next"}
       />
     );
@@ -255,7 +259,7 @@ export default function RiderVehicleScreen() {
 
   return (
     <AppScreen
-      header={header}
+      {...header}
       bottomBar={
         <BottomBar>
           <KitButton

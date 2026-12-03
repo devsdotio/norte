@@ -7,6 +7,7 @@ import {
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
+import { friendlyRiderKycError } from "./rider-errors";
 import { supabase } from "./supabase";
 
 type RiderIdentityRow = {
@@ -57,5 +58,5 @@ export async function saveRiderIdentity(input: RiderIdentityInput): Promise<{ er
     p_government_id_type: input.governmentIdType,
     p_government_id_number: input.governmentIdNumber.trim(),
   });
-  return error ? { error: error.message } : {};
+  return error ? { error: friendlyRiderKycError(error.message) } : {};
 }

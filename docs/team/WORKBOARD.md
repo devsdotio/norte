@@ -15,6 +15,7 @@
 
 <!-- Only Dev B edits this block. -->
 - F1.8 UI · `xyp-frontend` · done locally · web-admin Riders: suspend (reason) / reinstate + remark history; mobile review screen: rider's own history; shared `kyc-events` labels + tests
+- F1.8 UI · `xyp-frontend` · in progress · rider registration: inputs kept when going back, pinned step bar, vehicle/identity validation (shared + new migration tightening `rider_save_identity` / `rider_save_vehicle` — **Rendyll: touches your F1.8 RPCs**)
 
 ## Up next (shared, ordered)
 

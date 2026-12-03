@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { PHASE1_BOGO } from "../config/pilot-bogo";
 import { KycStatus } from "./enums";
 import {
+  GOVERNMENT_ID_NUMBER_MAX_CHARS,
   GovernmentIdType,
+  RIDER_NAME_MAX_CHARS,
   ageInYears,
   canEditKyc,
   canWorkAsRider,
@@ -104,5 +106,45 @@ describe("KYC status gates", () => {
 
   it("only lets approved riders work", () => {
     expect(Object.values(KycStatus).filter(canWorkAsRider)).toEqual([KycStatus.Approved]);
+  });
+});
+
+describe("validateRiderIdentity — name and ID number limits", () => {
+  it("accepts names with accents, ñ, hyphens, apostrophes and periods", () => {
+    expect(
+      validateRiderIdentity(
+        { ...valid, firstName: "Ma. Niña", middleName: "D'Souza", lastName: "Peña-Santos" },
+        today,
+      ),
+    ).toEqual({});
+  });
+
+  it("rejects digits and symbols in any name", () => {
+    const errors = validateRiderIdentity(
+      { ...valid, firstName: "Juan2", middleName: "Cruz@", lastName: "Dela_Cruz" },
+      today,
+    );
+    expect(errors.firstName).toMatch(/letters only/i);
+    expect(errors.middleName).toMatch(/letters only/i);
+    expect(errors.lastName).toMatch(/letters only/i);
+  });
+
+  it("caps names at RIDER_NAME_MAX_CHARS", () => {
+    const long = "A".repeat(RIDER_NAME_MAX_CHARS + 1);
+    const errors = validateRiderIdentity({ ...valid, firstName: long, middleName: long }, today);
+    expect(errors.firstName).toContain(String(RIDER_NAME_MAX_CHARS));
+    expect(errors.middleName).toContain(String(RIDER_NAME_MAX_CHARS));
+  });
+
+  it("leaves an empty middle name alone", () => {
+    expect(validateRiderIdentity({ ...valid, middleName: "  " }, today)).toEqual({});
+  });
+
+  it("caps the ID number at GOVERNMENT_ID_NUMBER_MAX_CHARS", () => {
+    const errors = validateRiderIdentity(
+      { ...valid, governmentIdNumber: "1".repeat(GOVERNMENT_ID_NUMBER_MAX_CHARS + 1) },
+      today,
+    );
+    expect(errors.governmentIdNumber).toContain(String(GOVERNMENT_ID_NUMBER_MAX_CHARS));
   });
 });

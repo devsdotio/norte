@@ -26,9 +26,11 @@ import {
   color,
   space,
 } from "@/components/kit";
-import { OnboardingHeader } from "@/features/rider/OnboardingHeader";
+import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { useOnboardingDraft, useOnboardingNav } from "@/features/rider/onboarding-flow";
 import { TIER } from "@/features/shared/tiers";
 import { useAuth } from "@/lib/auth-context";
+import { friendlyRiderKycError } from "@/lib/rider-errors";
 import { PHASE1_BOGO } from "@norte/shared";
 import { fetchRiderIdentity, saveRiderIdentity } from "@/lib/rider-identity";
 import { fetchOwnRiderProfile, registerRider } from "@/lib/rider-profile";
@@ -64,11 +66,15 @@ export default function RiderProfileScreen() {
   const params = useLocalSearchParams<{ tier?: string }>();
   const { user } = useAuth();
   const chosenTier = parseTier(params.tier);
+  const draft = useOnboardingDraft();
+  const nav = useOnboardingNav();
+  // What the rider typed here before leaving the step wins over the saved copy.
+  const typed = draft.get().identity;
 
-  const [values, setValues] = useState<RiderIdentityInput>(EMPTY);
+  const [values, setValues] = useState<RiderIdentityInput>(typed ?? EMPTY);
   const [errors, setErrors] = useState<RiderIdentityErrors>({});
   const [error, setError] = useState<string | null>(null);
-  const [tier, setTier] = useState<VehicleTier | null>(chosenTier);
+  const [tier, setTier] = useState<VehicleTier | null>(chosenTier ?? draft.get().tier ?? null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -86,22 +92,26 @@ export default function RiderProfileScreen() {
         router.replace("/(rider)/onboarding/review" as Href);
         return;
       }
-      if (identity) setValues(identity);
-      if (!chosenTier && profile) setTier(profile.vehicleTier);
+      if (identity && !draft.get().identity) setValues(identity);
+      if (!chosenTier && !draft.get().tier && profile) setTier(profile.vehicleTier);
       setLoading(false);
     })().catch((err: unknown) => {
       if (cancelled) return;
-      setError(err instanceof Error ? err.message : "Could not load your details.");
+      setError(friendlyRiderKycError(err instanceof Error ? err.message : null));
       setLoading(false);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [user, router, chosenTier]);
+  }, [user, router, chosenTier, draft]);
 
   function set<K extends keyof RiderIdentityInput>(field: K, value: RiderIdentityInput[K]) {
-    setValues((current) => ({ ...current, [field]: value }));
+    setValues((current) => {
+      const next = { ...current, [field]: value };
+      draft.patch({ identity: next });
+      return next;
+    });
     setErrors((current) => ({ ...current, [field]: undefined }));
   }
 
@@ -124,20 +134,18 @@ export default function RiderProfileScreen() {
       setError(result.error);
       return;
     }
-    router.replace("/(rider)/onboarding/documents");
+    nav.goTo("Documents");
   }
 
-  const header = (
-    <OnboardingHeader
-      step="Profile"
-      title="Your details"
-      onBack={router.canGoBack() ? () => router.back() : undefined}
-    />
-  );
+  const header = onboardingHeader({
+    step: "Profile",
+    title: "Your details",
+    onBack: () => nav.backFrom("Profile", tier),
+  });
 
   if (loading) {
     return (
-      <AppScreen header={header}>
+      <AppScreen {...header}>
         <ActivityIndicator color={color.text} style={{ marginTop: space.xxl }} />
       </AppScreen>
     );
@@ -148,7 +156,7 @@ export default function RiderProfileScreen() {
 
   return (
     <AppScreen
-      header={header}
+      {...header}
       bottomBar={
         <BottomBar>
           <KitButton
@@ -184,6 +192,7 @@ export default function RiderProfileScreen() {
               onChangeText={(v) => set("middleName", v)}
               autoCapitalize="words"
               textContentType="middleName"
+              error={errors.middleName}
             />
             <TextField
               label="Last name"
@@ -251,7 +260,7 @@ export default function RiderProfileScreen() {
               label={`Tier ${tier} · ${tierInfo.label}`}
               detail="Change it on the previous step"
               divider={false}
-              onPress={router.canGoBack() ? () => router.back() : undefined}
+              onPress={() => nav.backFrom("Profile", tier)}
             />
           </Card>
         </Section>

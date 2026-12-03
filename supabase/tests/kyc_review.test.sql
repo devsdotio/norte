@@ -96,15 +96,28 @@ select pg_temp.act_as('00000000-0000-4000-8000-0000000000b9');
 select public.rider_register(2::smallint);
 select public.rider_accept_kyc_consent('test');
 select public.rider_save_identity('Ana', null, 'Uy', '1995-01-01', 'umid', 'TSTA-9999');
-select public.rider_save_vehicle('QQY 4321', 'OR', 'CR', 'Honda', 'Beat', 'Red', null, null, null, 'T55-55-555555', (current_date - 1));
+select public.rider_save_vehicle('QQY 4321', 'OR', 'CR', 'Honda', 'Beat', 'Red', null, null, null, 'T55-55-555555', current_date + 365);
+-- Since 20251203090000 bad values are refused on save; the submit gate below is
+-- still tested by writing them as superuser, as stale rows from before would be.
+select throws_ok(
+  $$select public.rider_save_vehicle('QQY 4321', 'OR', 'CR', 'Honda', 'Beat', 'Red', null, null, null, 'T55-55-555555', (current_date - 1))$$,
+  'P0001', null, 'expired license refused on save');
 reset role;
 select pg_temp.up('00000000-0000-4000-8000-0000000000b9', k)
 from unnest(array['government_id','drivers_license_front','drivers_license_back','vehicle_or','vehicle_cr','selfie']) k;
+update public.rider_vehicle_details set license_expiry = current_date - 1
+where rider_id = '00000000-0000-4000-8000-0000000000b9';
 set local role authenticated;
 select throws_ok($$select public.rider_submit_kyc()$$, 'P0001', null, 'expired license refused');
-select public.rider_save_vehicle('QQY 4321', 'OR', 'CR', 'Honda', 'Beat', 'Red', null, null, null, 'T55-55-555555', 'infinity');
+reset role;
+update public.rider_vehicle_details set license_expiry = 'infinity'
+where rider_id = '00000000-0000-4000-8000-0000000000b9';
+set local role authenticated;
 select throws_ok($$select public.rider_submit_kyc()$$, 'P0001', null, 'absurd license expiry refused');
-select public.rider_save_vehicle('QQ', 'OR', 'CR', 'Honda', 'Beat', 'Red', null, null, null, 'T55-55-555555', current_date + 365);
+reset role;
+update public.rider_vehicle_details set license_expiry = current_date + 365, plate_number = 'QQ'
+where rider_id = '00000000-0000-4000-8000-0000000000b9';
+set local role authenticated;
 select throws_ok($$select public.rider_submit_kyc()$$, 'P0001', null, 'unusable plate refused');
 select public.rider_save_vehicle('QQY 4321', 'OR', 'CR', 'Honda', 'Beat', 'Red', null, null, null, 'T55-55-555555', current_date + 365);
 select lives_ok($$select public.rider_submit_kyc()$$, 'corrected details submit');

@@ -3,7 +3,7 @@
  * these; take values from ./theme, never hand-written colours or sizes.
  */
 export { AppScreen } from "./AppScreen";
-export { AppHeader, HeaderBadge } from "./AppHeader";
+export { AppHeader, HeaderBadge, HeaderStrip } from "./AppHeader";
 export { Card } from "./Card";
 export { Chip } from "./Chip";
 export { DateField, formatLongDate } from "./DateField";

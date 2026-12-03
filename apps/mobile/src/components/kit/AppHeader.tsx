@@ -25,6 +25,11 @@ type AppHeaderProps = {
   onBack?: () => void;
   /** Content inside the dark block under the title (search, stats). */
   children?: React.ReactNode;
+  /**
+   * The block continues in a <HeaderStrip> pinned by AppScreen's
+   * `stickyHeader`: square bottom, no shadow, the strip draws the edge.
+   */
+  attached?: boolean;
 };
 
 /** Graphite Navy block with rounded bottom corners. */
@@ -38,12 +43,20 @@ export function AppHeader({
   onBack,
   children,
   tone = "graphite",
+  attached = false,
 }: AppHeaderProps) {
   const blue = tone === "blue";
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.block, blue && styles.blockBlue, { paddingTop: insets.top + space.md }]}>
+    <View
+      style={[
+        styles.block,
+        blue && styles.blockBlue,
+        attached && styles.blockAttached,
+        { paddingTop: insets.top + space.md },
+      ]}
+    >
       {onBack ? (
         <Pressable
           accessibilityRole="button"
@@ -90,6 +103,20 @@ export function AppHeader({
   );
 }
 
+type HeaderStripProps = {
+  /** Match the <AppHeader attached> above it. */
+  tone?: "graphite" | "blue";
+  children: React.ReactNode;
+};
+
+/**
+ * Lower part of a split header (e.g. the registration step tracker). Pass it
+ * as AppScreen's `stickyHeader` so it stays under the status bar on scroll.
+ */
+export function HeaderStrip({ tone = "graphite", children }: HeaderStripProps) {
+  return <View style={[styles.strip, tone === "blue" && styles.blockBlue]}>{children}</View>;
+}
+
 type HeaderBadgeProps = {
   icon: React.ComponentProps<typeof Icon>["name"];
   label: string;
@@ -127,6 +154,21 @@ const styles = StyleSheet.create({
   },
   blockBlue: {
     backgroundColor: color.blue,
+  },
+  blockAttached: {
+    paddingBottom: 0,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    boxShadow: "none",
+  },
+  strip: {
+    backgroundColor: color.graphite,
+    paddingHorizontal: space.xl,
+    paddingTop: space.xl,
+    paddingBottom: space.xl,
+    borderBottomLeftRadius: radius.xl,
+    borderBottomRightRadius: radius.xl,
+    boxShadow: depth.header,
   },
   eyebrowBlue: {
     // White on Electric Blue (~5:1); the graphite eyebrow grey is too faint here.

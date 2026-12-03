@@ -58,6 +58,7 @@ from unnest(array[
   'public.release_errand_float(uuid)',
   'public.log_errand_status_event(uuid,text,text,uuid)',
   'public.expire_stale_rider_confirms()',
+  'public.rider_name_is_valid(text)',
   'public.rider_take_claims(uuid)',
   'public.kyc_record_upload(uuid,text,text,text)',
   'public.admin_set_rider_status(uuid,uuid,text,text,timestamptz)',
@@ -132,6 +133,42 @@ select throws_ok(
 select throws_ok(
   $$select public.rider_save_identity('Juan', null, 'Cruz', '1990-01-01', 'philsys', U&'\0422ST4-5678-90')$$,
   'P0001', null, 'look-alike letters refused in an ID number');
+-- Save-time validation (20251203090000): readable errors, nothing truncated.
+select throws_ok(
+  $$select public.rider_save_identity('Juan2', null, 'Cruz', '1990-01-01', 'philsys', 'TST4-5678-90')$$,
+  'P0001', 'Use letters only in your name — no numbers or symbols.', 'digits refused in a name');
+select throws_ok(
+  $$select public.rider_save_identity('Juan', 'C@', 'Cruz', '1990-01-01', 'philsys', 'TST4-5678-90')$$,
+  'P0001', 'Use letters only in your name — no numbers or symbols.', 'symbols refused in a middle name');
+select lives_ok(
+  $$select public.rider_save_identity('Ma. Niña', 'D''Souza', 'Peña-Cruz', '1990-01-01', 'philsys', 'TST4-5678-90')$$,
+  'accents, ñ, periods, apostrophes and hyphens accepted in names');
+select throws_ok(
+  format($$select public.rider_save_identity(%L, null, 'Cruz', '1990-01-01', 'philsys', 'TST4-5678-90')$$, repeat('A', 81)),
+  'P0001', 'Keep each name to 80 characters or fewer.', 'over-long name refused');
+select throws_ok(
+  $$select public.rider_save_identity('Juan', null, 'Cruz', '1990-01-01', 'library_card', 'TST4-5678-90')$$,
+  'P0001', 'Choose the ID you will photograph.', 'unknown ID type refused with a sentence');
+select throws_ok(
+  format($$select public.rider_save_identity('Juan', null, 'Cruz', '1990-01-01', 'philsys', %L)$$, repeat('1', 61)),
+  'P0001', 'Keep the ID number to 60 characters or fewer.', 'over-long ID number refused');
+select public.rider_save_identity('Juan', null, 'Cruz', '1990-01-01', 'philsys', 'TST4-5678-90');
+select throws_ok(
+  format($$select public.rider_save_vehicle('ZZT 1234', %L, 'CR1', 'Honda', 'Click', 'Black', null, null, null, 'T77-23-456789', '2035-01-01')$$, repeat('9', 61)),
+  'P0001', 'Keep each unit detail to 60 characters or fewer.', 'over-long unit detail refused, not truncated');
+select throws_ok(
+  $$select public.rider_save_vehicle('ZZT 1234', 'OR1', 'CR1', 'Honda', 'Click', 'Black', null, null, null, 'T77-23-456789', (current_date - 1))$$,
+  'P0001', 'This driver''s license has expired. Renew it before applying.', 'expired license refused on save');
+select throws_ok(
+  $$select public.rider_save_vehicle('ZZT 1234', 'OR1', 'CR1', 'Honda', 'Click', 'Black', null, null, null, 'T77-23-456789', (current_date + 7306))$$,
+  'P0001', 'Check the license expiry date.', 'implausible expiry refused on save');
+select throws_ok(
+  $$select public.rider_save_vehicle('Z1', 'OR1', 'CR1', 'Honda', 'Click', 'Black', null, null, null, 'T77-23-456789', '2035-01-01')$$,
+  'P0001', 'Enter the full plate number using letters, numbers, spaces or dashes.', 'unusable plate refused on save');
+select lives_ok(
+  $$select public.rider_save_vehicle(null, null, null, null, null, null, null, null, null, null, null)$$,
+  'an empty draft still saves (presence is checked at submit)');
+select public.rider_save_vehicle('ZZT 1234', 'OR1', 'CR1', 'Honda', 'Click', 'Black', null, null, null, 'T77-23-456789', '2035-01-01');
 reset role;
 select pg_temp.upload_all('00000000-0000-4000-8000-0000000000b1');
 set local role authenticated;

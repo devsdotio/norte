@@ -93,6 +93,7 @@ export type RiderIdentityInput = {
 
 export type RiderIdentityField =
   | "firstName"
+  | "middleName"
   | "lastName"
   | "birthdate"
   | "governmentIdType"
@@ -128,21 +129,48 @@ export function ageInYears(birthdate: string, today = new Date()): number | null
   return today.getUTCFullYear() - born.year - (hadBirthday ? 0 : 1);
 }
 
+/** Matches the `rider_identities` column checks. */
+export const RIDER_NAME_MAX_CHARS = 80;
+export const GOVERNMENT_ID_NUMBER_MAX_CHARS = 60;
+
+/**
+ * Digits and symbols never appear in a name on a Philippine ID. Written as a
+ * deny list so accented letters and ñ pass on every JS engine; mirrors
+ * `rider_name_is_valid` in SQL.
+ */
+const NAME_FORBIDDEN = /[0-9!@#$%^&*()_+=<>?/\\|{}[\]~`;:",]/;
+
+function nameError(value: string, which: "first" | "middle" | "last"): string | undefined {
+  const trimmed = value.trim();
+  if (which !== "middle" && trimmed.length < 2) {
+    return `Enter your ${which} name as printed on your ID.`;
+  }
+  if (trimmed.length > RIDER_NAME_MAX_CHARS) {
+    return `Keep this to ${RIDER_NAME_MAX_CHARS} characters or fewer.`;
+  }
+  if (NAME_FORBIDDEN.test(trimmed)) {
+    return "Use letters only — no numbers or symbols.";
+  }
+  return undefined;
+}
+
 export function validateRiderIdentity(
   input: RiderIdentityInput,
   today = new Date(),
 ): RiderIdentityErrors {
   const errors: RiderIdentityErrors = {};
 
-  if (input.firstName.trim().length < 2) {
-    errors.firstName = "Enter your first name as printed on your ID.";
-  }
-  if (input.lastName.trim().length < 2) {
-    errors.lastName = "Enter your last name as printed on your ID.";
-  }
+  const first = nameError(input.firstName, "first");
+  if (first) errors.firstName = first;
+  const middle = nameError(input.middleName ?? "", "middle");
+  if (middle) errors.middleName = middle;
+  const last = nameError(input.lastName, "last");
+  if (last) errors.lastName = last;
 
   const age = ageInYears(input.birthdate, today);
-  if (age === null) {
+  if (input.birthdate.trim().length === 0) {
+    errors.birthdate = "Choose your birthdate as printed on your ID.";
+  } else if (age === null) {
     errors.birthdate = "Use the format YYYY-MM-DD.";
   } else if (age < PHASE1_BOGO.riderMinAgeYears) {
     errors.birthdate = `Riders must be at least ${PHASE1_BOGO.riderMinAgeYears} years old.`;
@@ -153,7 +181,9 @@ export function validateRiderIdentity(
   if (!input.governmentIdType) {
     errors.governmentIdType = "Choose the ID you will photograph.";
   }
-  if (normalizeKycMatchKey(input.governmentIdNumber) === null) {
+  if (input.governmentIdNumber.trim().length > GOVERNMENT_ID_NUMBER_MAX_CHARS) {
+    errors.governmentIdNumber = `Keep this to ${GOVERNMENT_ID_NUMBER_MAX_CHARS} characters or fewer.`;
+  } else if (normalizeKycMatchKey(input.governmentIdNumber) === null) {
     errors.governmentIdNumber = "Enter the full ID number using letters, numbers, spaces or dashes.";
   }
 
