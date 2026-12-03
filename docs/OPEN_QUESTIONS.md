@@ -5,7 +5,7 @@ Locked pilot answers moved to **`docs/PHASE1_LOCKED.md`** and ADRs in **`docs/DE
 ## Infrastructure
 
 1. **SMS OTP** — Semaphore chosen (2026-12-01), not wired yet. Dev uses Supabase test phone numbers + a fixed OTP; no vendor is wired yet.
-2. **Maps** — ADR-003; pick after Sprint 1 scaffold?
+2. ~~**Maps**~~ — decided 2026-12-03: Google Maps Platform (ADR-025).
 3. **Supabase region** — Singapore vs ap-southeast nearest?
 4. **Staging** — Who owns shared Supabase staging + test devices?
 
@@ -16,6 +16,6 @@ Locked pilot answers moved to **`docs/PHASE1_LOCKED.md`** and ADRs in **`docs/DE
 
 ## Post-pilot tuning (not blocking Sprint 1)
 
-7. Per-km fee outside Bogo proper (`deliveryFeePerKmPhp` currently `0`).
+7. ~~Per-km fee~~ — decided 2026-12-03: distance-based fees configured per zone by ops (ADR-026). Open: the actual Bogo numbers ops will set.
 8. Bisaya UI — which screens first after English MVP?
 9. Vendor liveness / face-match SDK (F1.5 Phase 2). Phase 1 ships an in-app camera selfie that ops compares to the license by eye — no automated score or spoof detection.

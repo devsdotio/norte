@@ -57,6 +57,7 @@ Supabase Realtime is convenient but **not** infinite scale.
 | Data | Cache where | TTL | Invalidate |
 |------|-------------|-----|------------|
 | `service_zones` / fare config | Edge Function memory or CDN | 5–15 min | On admin zone update |
+| Route distance for a point pair | `delivery-quote` Edge Function (points rounded to ~10 m) | 15 min | — (roads rarely change) |
 | Static reference (tier caps default) | App bundle via `@norte/shared` | App release | New release |
 | Nearby riders | **Do not** cache long in pilot | — | Stale float is a payment risk |
 | Session / JWT | Client secure storage | Supabase session | Logout |
@@ -70,6 +71,7 @@ Implement progressively:
 | Endpoint / action | Pilot limit |
 |-------------------|-------------|
 | Create errand | e.g. 10 / hour / customer |
+| Delivery quote (Routes API, billed) | 30 / hour / customer; Google budget alert; `fieldMask` = distance + duration only |
 | OTP / sign-in | Supabase Auth defaults + provider limits |
 | Location update RPC | e.g. 4 / minute / rider min |
 | Admin export | Auth + audit log |

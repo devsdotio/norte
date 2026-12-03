@@ -95,6 +95,8 @@ the same service-role updates the app performs), and any device or EAS build.
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
+| F3.1 | Map pins | ⬜ | Planned with Google maps (ADR-025): pickup/drop-off/store pins on a `react-native-maps` map; needs an EAS dev build. Plan: `docs/plans/maps-distance-fees.md` |
+| F3.3 | Distance-based fee quote | ⬜ | Planned (ADR-026): server quote via Routes API + `fare_for_distance`, locked on the errand; applies to Pabili too |
 | F3.1–F3.4 | Full Padeliver E2E | ⬜ | Schema supports it (`kind`, `cargo_size`, `customer_paid_seller` check); no customer, rider or admin flow |
 
 ### 1.5 Matching, tracking, comms
@@ -124,6 +126,7 @@ the same service-role updates the app performs), and any device or EAS build.
 | F7.1 | Live trip share | ⬜ | |
 | F7.2 | SOS | ⬜ | |
 | F7.3 | Ratings & incidents | ⬜ | |
+| F7.5 | Fare configuration | ⬜ | Planned (ADR-026): per-zone pricing model and distance basis in web-admin `/zones`, versioned `zone_fare_config`. Today `/zones` only shows `delivery_fee_base_centavos` |
 | F7.4 | Web admin | 🔧 | **KYC**, **errands**, **riders** (tier, KYC, toggles, float), **zones** (`delivery_fee_base_centavos`) and **dashboard** (7-day status mix, fees, commission, fleet/queue, latest errands) read Supabase. **Settings is a placeholder**; no fare editing, no float disputes, no user management |
 
 ---
@@ -161,7 +164,7 @@ the same service-role updates the app performs), and any device or EAS build.
 - CI (`.github/workflows/ci.yml`) runs typecheck + shared tests only; no lint, no DB tests
 - Commission recorded per settlement but not deducted (F6.3) or posted to a ledger (F6.4)
 - Git remote is still `devsdotio/sugo` after the `norte` rename; `supabase/config.toml` sets `site_url` to port **3000** while web-admin runs on **3001**
-- No `eas.json`, no Sentry, no maps vendor (ADR-003)
+- No `eas.json`, no Sentry; maps vendor chosen (Google, ADR-025) but not integrated
 - Brand switched to the blueprint palette (ADR-020) in tokens, web-admin (with Figtree) and mobile; mobile still renders the system font and some hard-coded slate grays; logo assets pending
 
 **Ops / compliance**

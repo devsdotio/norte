@@ -19,7 +19,8 @@
 | Tier 3 cap | ₱2,500 |
 | Tier 4 cap | ₱5,000 |
 | Float reserve on accept | **110%** of estimated goods |
-| Pilot delivery fee (city proper) | **₱55** flat |
+| Delivery fee | **Distance-based, set per zone by ops** in web-admin (ADR-026): flat, per-km or distance bands; distance basis store → drop-off or rider → store → drop-off. Fixed by a server quote before the customer commits. **Default for every zone: flat ₱55, store → drop-off** until ops changes it |
+| Maps | **Google Maps Platform** — map + pins in the app, Routes API for road distance on the server (ADR-025) |
 | Commission | **12%** of **delivery fee only** |
 | Min commission wallet balance | ₱200 |
 
@@ -60,4 +61,4 @@
 
 ## Still not locked (see `OPEN_QUESTIONS.md`)
 
-SMS provider (Semaphore vs Twilio), maps vendor, Supabase region, GitHub CODEOWNERS handles.
+SMS provider (Semaphore chosen, not wired), Supabase region, GitHub CODEOWNERS handles.

@@ -38,9 +38,9 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F3.1 | Map pin, landmarks, pickup & drop-off | Customer | 1 | [ ] |
+| F3.1 | Map pin, landmarks, pickup & drop-off (Google map, ADR-025) | Customer | 1 | [ ] |
 | F3.2 | Cargo size presets → tier filter | Customer | 1 | [ ] |
-| F3.3 | Delivery fee estimate (zone base ₱55 + distance) | Customer | 1 | [ ] |
+| F3.3 | Distance-based delivery fee quote, locked on the errand — Pabili and Padeliver (ADR-026) | Customer / System | 1 | [ ] |
 | F3.4 | Seller paid proof (screenshot/notes) + POD | Customer / Rider | 1 | [ ] |
 | F3.5 | Multi-stop Padeliver | Customer | 2 | [ ] |
 
@@ -82,6 +82,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F7.2 | Emergency SOS | Customer / Rider | 1 | [ ] |
 | F7.3 | Ratings & incident reports | Customer / Rider | 1 | [ ] |
 | F7.4 | Web admin (KYC, float disputes, fare config) | Admin | 1 | [~] |
+| F7.5 | Fare configuration per zone: flat / per-km / bands, distance basis, versioned (ADR-026) | Admin | 1 | [ ] |
 
 ## 1.8 Merchant commerce (Phase 2 — from concept blueprint, ADR-019)
 
