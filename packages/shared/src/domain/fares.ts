@@ -22,6 +22,17 @@ export const DistanceBasis = {
 } as const;
 export type DistanceBasis = (typeof DistanceBasis)[keyof typeof DistanceBasis];
 
+/** Where a quote's distance came from (`delivery_quotes.distance_source`). */
+export const DistanceSource = {
+  /** Straight line × road factor, in PostGIS (ADR-025). */
+  Estimate: "estimate",
+  Osrm: "osrm",
+  Google: "google",
+  /** Pabili with "any nearby store": nothing to measure. */
+  None: "none",
+} as const;
+export type DistanceSource = (typeof DistanceSource)[keyof typeof DistanceSource];
+
 export const pricingModelLabels: Record<PricingModel, string> = {
   flat: "Flat fee",
   per_km: "Base + per km",
@@ -199,6 +210,16 @@ function peso(centavos: number): string {
 
 function km(meters: number): string {
   return `${(meters / 1000).toLocaleString("en-PH", { maximumFractionDigits: 1 })} km`;
+}
+
+/**
+ * Distance used for pricing while no road router is wired (ADR-025): the
+ * straight line between the pins × the zone's road factor, rounded up to the
+ * metre. Mirrors `public.estimate_road_meters` (which measures the straight
+ * line with PostGIS; the app only uses this for previews).
+ */
+export function estimateRoadMeters(straightLineMeters: number, roadFactorPermille: number): number {
+  return Math.ceil((straightLineMeters * roadFactorPermille) / 1000);
 }
 
 /** One sentence ops and customers can read, e.g. "₱55 for the first 2 km, then ₱10 per km". */

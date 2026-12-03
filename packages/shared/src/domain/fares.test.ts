@@ -4,10 +4,12 @@ import { describe, expect, it } from "vitest";
 import { PHASE1_BOGO } from "../config/pilot-bogo";
 import {
   DistanceBasis,
+  DistanceSource,
   PricingModel,
   computeDeliveryFeeCentavos,
   defaultFareConfig,
   describeFare,
+  estimateRoadMeters,
   validateFareConfig,
   type FareConfig,
 } from "./fares";
@@ -46,6 +48,25 @@ describe("pricing parity with Postgres", () => {
     const match = /\$cases\$([\s\S]*?)\$cases\$/.exec(sql);
     expect(match, "fares.test.sql must embed the cases between $cases$ markers").not.toBeNull();
     expect(JSON.parse(match![1]!)).toEqual(cases);
+  });
+});
+
+describe("DistanceSource", () => {
+  it("matches the values the database accepts", () => {
+    const sql = read("../../../../supabase/migrations/20251204100000_delivery_quotes.sql");
+    const m = /distance_source in \(([^)]*)\)/.exec(sql);
+    expect(m).not.toBeNull();
+    const values = [...m![1]!.matchAll(/'([a-z]+)'/g)].map((x) => x[1]).sort();
+    expect(values).toEqual(Object.values(DistanceSource).sort());
+  });
+});
+
+describe("estimateRoadMeters", () => {
+  it("scales the straight line by the road factor and rounds up to the metre", () => {
+    expect(estimateRoadMeters(1000, 1300)).toBe(1300);
+    expect(estimateRoadMeters(995.4, 1300)).toBe(1295);
+    expect(estimateRoadMeters(0, 1300)).toBe(0);
+    expect(estimateRoadMeters(1000, 1000)).toBe(1000);
   });
 });
 
