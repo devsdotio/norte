@@ -24,7 +24,7 @@
 
 ## Team & tooling
 - [How we coordinate](./team/README.md)
-- [AI workflow (Claude Code, MCP, Obsidian)](./AI_WORKFLOW.md)
+- [AI workflow (Claude Code, MCP, Obsidian, graphify)](./AI_WORKFLOW.md) — one-time setup: `node scripts/ai-setup.mjs`
 
 ## Archive
 - [Initial gap analysis](./GAP_ANALYSIS.md) — historical snapshot from project setup

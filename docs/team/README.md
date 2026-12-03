@@ -30,7 +30,7 @@ may *mention* a decision, but the ADR is where it lives.
 ## Daily flow
 
 ```
-git pull
+git pull                    # git hooks rebuild the code graph (graphify)
 claude                      # SessionStart hook prints the WORKBOARD + last 3 session logs
 /session-start              # pick / confirm a feature ID, check for conflicts
 /feature-start F3.1         # branch, claim on WORKBOARD, load just that feature's context
