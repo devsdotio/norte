@@ -28,8 +28,9 @@ Branch: `feat/F3.3-map-ui` (off `feat/F3.3-delivery-quotes`, PR 17).
 - No new migration, so no DB test changes.
 
 ## Loose ends
-- **Live mode needs hosted migrations** `20251204090000` and `20251204100000` (PRs 16, 17): errand reads
-  now select their columns. Prototype mode works now.
+- Hosted: `20251204090000` and `20251204100000` applied after all SQL tests passed on hosted with them
+  (331/331, rolled back). Checked: Bogo fare flat ₱55 (zone fee 5500 kept), v2 RPCs present, anon can't
+  quote, apps can't set fares, `purge-delivery-quotes` cron scheduled, errand columns added.
 - Padeliver form (F3.1) not built; it reuses `PinPickerModal` + `quoteDelivery`.
 - Revoke `create_errand` from apps in a follow-up migration (tests + `scripts/e2e/rider-flow.mjs` still use it).
 - Not yet tried on a phone (WebView on Android/iOS).

@@ -10,7 +10,7 @@
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
 - F1.4/F1.5 · `feat/rendyll-phase2` · KYC v2 + `kyc-upload` Edge Function done locally · not deployed to hosted Supabase yet
 - F1.8 · `feat/F1.8-rider-trust-lock` · merged to staging (PRs 9, 10); follow-up audit + pending-rider fix in PR 14 · on hosted
-- F3.1 / F3.3 / F7.5 · `docs/maps-distance-fees` · started 2026-12-03 · OpenFreeMap maps + distance-based fares configured per zone (ADR-025/026, `docs/plans/maps-distance-fees.md`) · step 1 docs (PR 15) · step 2 fare config + admin editor done on `feat/F7.5-fare-config` (PR open) · step 3 quotes (server) on `feat/F3.3-delivery-quotes` (PR 17) · step 4 app map + pins + quote UI on `feat/F3.3-map-ui` (done locally; live mode waits for the two migrations on hosted)
+- F3.1 / F3.3 / F7.5 · `docs/maps-distance-fees` · started 2026-12-03 · OpenFreeMap maps + distance-based fares configured per zone (ADR-025/026, `docs/plans/maps-distance-fees.md`) · step 1 docs (PR 15) · step 2 fare config + admin editor done on `feat/F7.5-fare-config` (PR open) · step 3 quotes (server) on `feat/F3.3-delivery-quotes` (PR 17) · step 4 app map + pins + quote UI on `feat/F3.3-map-ui` (PR 18) · fare + quote migrations applied to hosted 2026-12-03
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
