@@ -45,6 +45,7 @@ const KINDS = new Set([
   "vehicle_or",
   "vehicle_cr",
   "selfie",
+  "vehicle_photo",
 ]);
 
 /** Mirrors canEditKyc() in @norte/shared. */

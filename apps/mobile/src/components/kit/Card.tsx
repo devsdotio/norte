@@ -1,0 +1,63 @@
+import type React from "react";
+import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+
+import { usePressDepth } from "./motion";
+import { color, depth, sheen, radius, space } from "./theme";
+
+type CardProps = {
+  children: React.ReactNode;
+  /** "dark" = Graphite Navy card (status trackers, highlights). */
+  tone?: "light" | "dark";
+  /** Remove inner padding, e.g. for a list of rows. */
+  flush?: boolean;
+  /** Makes the whole card a button that tilts toward the finger. */
+  onPress?: () => void;
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+};
+
+export function Card({ children, tone = "light", flush, onPress, accessibilityLabel, style }: CardProps) {
+  const press = usePressDepth({ maxTilt: 3, sink: 0.985 });
+  const surface = [
+    styles.card,
+    tone === "dark" ? styles.dark : styles.light,
+    flush ? null : styles.padded,
+    style,
+  ];
+
+  if (!onPress) {
+    return <View style={surface}>{children}</View>;
+  }
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      onLayout={press.onLayout}
+    >
+      <Animated.View style={[surface, press.style]}>{children}</Animated.View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    borderRadius: radius.lg,
+  },
+  light: {
+    backgroundColor: color.card,
+    boxShadow: depth.card,
+    backgroundImage: sheen.light,
+  },
+  dark: {
+    backgroundColor: color.graphite,
+    boxShadow: depth.darkCard,
+    backgroundImage: sheen.dark,
+  },
+  padded: {
+    padding: space.lg,
+  },
+});

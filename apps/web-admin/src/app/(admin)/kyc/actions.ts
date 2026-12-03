@@ -45,6 +45,16 @@ export async function revertRiderKyc(
   return run(() => setRiderStatus(profileId, KycStatus.Pending, { submittedAt }));
 }
 
+/** Stops a rider working (forces them offline). Needs a reason the rider sees. */
+export async function suspendRiderAction(profileId: string, note: string): Promise<KycActionResult> {
+  return run(() => setRiderStatus(profileId, KycStatus.Suspended, { note }));
+}
+
+/** Lets a suspended rider work again. */
+export async function reinstateRiderAction(profileId: string): Promise<KycActionResult> {
+  return run(() => setRiderStatus(profileId, KycStatus.Approved));
+}
+
 export async function releaseRiderClaimsAction(profileId: string): Promise<KycActionResult> {
   return run(() => releaseRiderClaims(profileId));
 }

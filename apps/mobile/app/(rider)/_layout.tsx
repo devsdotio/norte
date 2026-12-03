@@ -11,7 +11,14 @@ export default function RiderLayout() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: "ios_from_right",
+        gestureEnabled: true,
+        fullScreenGestureEnabled: true,
+      }}
+    >
       <Stack.Screen name="gate" />
       <Stack.Screen name="onboarding" />
       <Stack.Screen name="home" />

@@ -10,6 +10,9 @@ import * as ImagePicker from "expo-image-picker";
 
 import { buildMultipartBody } from "./multipart";
 import { supabase, supabaseAnonKey, supabaseConfigured, supabaseUrl } from "./supabase";
+import { Platform } from "react-native";
+import * as proto from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 /** Reject uploads smaller than this — empty/failed RN `fetch(file://)` bodies are often tiny. */
 const MIN_BYTES = 512;
@@ -80,6 +83,8 @@ export async function readFileAsArrayBuffer(fileUri: string): Promise<ArrayBuffe
 export async function captureKycPhoto(
   kind: KycDocKind,
 ): Promise<{ uri: string; mimeType: string } | null> {
+  // Prototype on web: no camera, so a tap stands in for the capture.
+  if (PROTOTYPE_MODE && Platform.OS === "web") return proto.simulatedCapture();
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
     return null;
@@ -130,6 +135,7 @@ export async function uploadKycDocument(input: {
   fileUri: string;
   mimeType: string;
 }): Promise<{ error?: string }> {
+  if (PROTOTYPE_MODE) return proto.uploadKycDocument(input);
   if (!supabaseConfigured) {
     return { error: "Upload is unavailable: Supabase is not configured." };
   }
@@ -188,6 +194,7 @@ function isKycKind(value: string): value is KycDocKind {
 }
 
 export async function fetchKycDocuments(riderId: string): Promise<RiderKycDocumentRow[]> {
+  if (PROTOTYPE_MODE) return proto.fetchKycDocuments();
   const { data, error } = await supabase
     .from("rider_kyc_documents")
     .select("kind, mime_type, review_status, review_note, uploaded_at")
@@ -210,6 +217,7 @@ export async function fetchKycDocuments(riderId: string): Promise<RiderKycDocume
 }
 
 export async function fetchUploadedKycKinds(riderId: string): Promise<KycDocKind[]> {
+  if (PROTOTYPE_MODE) return (await proto.fetchKycDocuments()).map((doc) => doc.kind);
   const docs = await fetchKycDocuments(riderId);
   return docs.map((doc) => doc.kind);
 }

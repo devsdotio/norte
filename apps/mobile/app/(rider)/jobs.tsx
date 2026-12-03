@@ -1,17 +1,17 @@
 import {
   ErrandStatus,
-  PHASE1_BOGO,
-  brandColors,
   centavosToPhp,
   doorSettlementDueCentavos,
   nextRiderStatus,
   phpToCentavos,
 } from "@norte/shared";
+import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
 
-import { Button, ErrorText, Field, Screen, Subtitle, Title } from "@/components/ui";
+import { RiderJobsView } from "@/features/rider/RiderJobsView";
 import { useAuth } from "@/lib/auth-context";
+import { confirmAction } from "@/lib/confirm";
+import { haptics } from "@/lib/haptics";
 import {
   fetchErrandReceipt,
   pickErrandReceiptImage,
@@ -27,33 +27,6 @@ import {
   settleErrand,
   type ErrandRow,
 } from "@/lib/errands";
-
-function secondsLeft(iso: string | null, nowMs: number): number | null {
-  if (!iso) return null;
-  const at = new Date(iso).getTime();
-  if (Number.isNaN(at)) return null;
-  return Math.max(0, Math.round((at - nowMs) / 1000));
-}
-
-function formatCountdown(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins}:${String(secs).padStart(2, "0")}`;
-}
-
-const ADVANCE_LABEL: Record<string, string> = {
-  purchasing: "Start shopping",
-  picking_up: "Mark picked up",
-  in_transit: "On the way to customer",
-  delivered: "Mark delivered",
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  confirmed: "Confirmed",
-  purchasing: "Shopping",
-  picking_up: "Picking up",
-  in_transit: "In transit",
-};
 
 export default function RiderJobsScreen() {
   const { user } = useAuth();
@@ -122,14 +95,24 @@ export default function RiderJobsScreen() {
     const result = await acceptErrand(job.id);
     setActingId(null);
     if (result.error) {
+      haptics.error();
       setError(result.error);
       return;
     }
+    haptics.success();
     // Reload: the accepted job moves to the active list.
     await load();
   }
 
   async function onDecline(job: ErrandRow) {
+    // Declining hands the request back to the customer and can't be undone.
+    const sure = await confirmAction({
+      title: "Decline this request?",
+      message: "It goes back to the customer to pick another rider. You can't undo this.",
+      confirmLabel: "Decline",
+      destructive: true,
+    });
+    if (!sure) return;
     setActingId(job.id);
     setError(null);
     const result = await declineErrand(job.id);
@@ -139,10 +122,6 @@ export default function RiderJobsScreen() {
       return;
     }
     setJobs((prev) => (prev ?? []).filter((row) => row.id !== job.id));
-  }
-
-  function receiptFormFor(job: ErrandRow): boolean {
-    return receiptJobId === job.id;
   }
 
   async function onPickReceipt(job: ErrandRow) {
@@ -187,14 +166,17 @@ export default function RiderJobsScreen() {
     await load();
   }
 
+  function tipCentavos(): number {
+    const tipPhp = Number.parseFloat(tipAmount.replace(/,/g, ""));
+    return Number.isFinite(tipPhp) && tipPhp > 0 ? phpToCentavos(tipPhp) : 0;
+  }
+
   function dueCentavosFor(job: ErrandRow): number {
     const goods = job.kind === "pabili" ? (receiptTotals[job.id] ?? 0) : 0;
-    const tipPhp = Number.parseFloat(tipAmount.replace(/,/g, ""));
-    const tip = Number.isFinite(tipPhp) && tipPhp > 0 ? phpToCentavos(tipPhp) : 0;
     return doorSettlementDueCentavos({
       goodsCentavos: goods,
       deliveryFeeCentavos: job.deliveryFeeCentavos,
-      tipCentavos: tip,
+      tipCentavos: tipCentavos(),
     });
   }
 
@@ -213,9 +195,7 @@ export default function RiderJobsScreen() {
 
     const due = dueCentavosFor(job);
     if (phpToCentavos(cashPhp) < due) {
-      setError(
-        `Collect at least ₱${centavosToPhp(due).toLocaleString("en-PH")} before completing.`,
-      );
+      setError(`Collect at least ₱${centavosToPhp(due).toLocaleString("en-PH")} before completing.`);
       return;
     }
 
@@ -229,9 +209,11 @@ export default function RiderJobsScreen() {
     setSettleBusy(false);
 
     if (result.error) {
+      haptics.error();
       setError(result.error);
       return;
     }
+    haptics.success();
     setCashCollected("");
     setTipAmount("");
     await load();
@@ -252,212 +234,40 @@ export default function RiderJobsScreen() {
   }
 
   return (
-    <Screen scroll={false}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-        <Title>Incoming jobs</Title>
-        <Subtitle>
-          A customer picked you. Confirm within {PHASE1_BOGO.riderConfirmTimeoutSeconds / 60}{" "}
-          minutes or the request goes back to them.
-        </Subtitle>
-
-        {error ? <ErrorText>{error}</ErrorText> : null}
-
-        {loading && !jobs ? (
-          <Text style={{ color: "#94A3B8", fontSize: 13, marginBottom: 12 }}>Loading…</Text>
-        ) : null}
-
-        {jobs && jobs.length === 0 ? (
-          <Text style={{ color: "#94A3B8", fontSize: 13, marginBottom: 12 }}>
-            No pending jobs. Stay online to appear in customer searches.
-          </Text>
-        ) : null}
-
-        {jobs?.map((job) => {
-          const remaining = secondsLeft(job.confirmExpiresAt, nowMs);
-          const expired = remaining === 0;
-          const acting = actingId === job.id;
-
-          return (
-            <View
-              key={job.id}
-              style={{
-                backgroundColor: "#1E293B",
-                borderRadius: 12,
-                padding: 14,
-                marginBottom: 12,
-              }}
-            >
-              <Text style={{ color: "#E2E8F0", fontSize: 16, fontWeight: "600" }}>
-                {job.description ?? "Pabili request"}
-              </Text>
-              <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 6 }}>
-                Budget ₱{centavosToPhp(job.estimatedGoodsCentavos).toLocaleString("en-PH")} ·
-                delivery ₱{centavosToPhp(job.deliveryFeeCentavos).toLocaleString("en-PH")}
-              </Text>
-              <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
-                Drop-off: {job.dropoffLandmark}
-              </Text>
-              {job.pickupHint ? (
-                <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
-                  Store: {job.pickupHint}
-                </Text>
-              ) : null}
-              <Text
-                style={{
-                  color: expired ? "#FCA5A5" : brandColors.lavenderMist,
-                  fontSize: 14,
-                  marginTop: 8,
-                  fontWeight: "600",
-                }}
-              >
-                {remaining == null
-                  ? job.status
-                  : expired
-                    ? "Confirm window expired"
-                    : `Confirm in ${formatCountdown(remaining)}`}
-              </Text>
-
-              <View style={{ marginTop: 10 }}>
-                <Button
-                  label="Accept job"
-                  onPress={() => void onAccept(job)}
-                  loading={acting}
-                  disabled={expired || actingId != null}
-                />
-              </View>
-              <Button
-                label="Decline"
-                variant="ghost"
-                onPress={() => void onDecline(job)}
-                disabled={expired || actingId != null}
-              />
-            </View>
-          );
-        })}
-
-        {activeJobs.length > 0 ? (
-          <View style={{ marginBottom: 12 }}>
-            <Text
-              style={{ color: "#E2E8F0", fontSize: 16, fontWeight: "600", marginBottom: 8 }}
-            >
-              Active jobs
-            </Text>
-            {activeJobs.map((job) => {
-              const next = nextRiderStatus(job.status, job.kind);
-              const due = dueCentavosFor(job);
-              return (
-                <View
-                  key={job.id}
-                  style={{
-                    backgroundColor: "#1E293B",
-                    borderRadius: 12,
-                    padding: 14,
-                    marginBottom: 12,
-                  }}
-                >
-                  <Text style={{ color: "#E2E8F0", fontSize: 16, fontWeight: "600" }}>
-                    {job.description ?? "Pabili request"}
-                  </Text>
-                  <Text style={{ color: brandColors.lavenderMist, fontSize: 13, marginTop: 6 }}>
-                    {STATUS_LABEL[job.status] ?? job.status} · drop-off {job.dropoffLandmark}
-                  </Text>
-                  <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
-                    Collect at door: ₱
-                    {centavosToPhp(
-                      job.estimatedGoodsCentavos + job.deliveryFeeCentavos,
-                    ).toLocaleString("en-PH")}
-                  </Text>
-                  {job.kind === "pabili" && job.status === ErrandStatus.Purchasing ? (
-                    <View style={{ marginTop: 10 }}>
-                      <Text style={{ color: "#E2E8F0", fontSize: 14, fontWeight: "600" }}>
-                        Receipt
-                      </Text>
-                      <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
-                        Photograph the store receipt, then head to the customer.
-                      </Text>
-                      <View style={{ marginTop: 8 }}>
-                        <Field
-                          keyboardType="decimal-pad"
-                          value={receiptFormFor(job) ? receiptAmount : ""}
-                          onChangeText={(text) => {
-                            setReceiptJobId(job.id);
-                            setReceiptAmount(text);
-                          }}
-                          placeholder="Actual goods total (PHP)"
-                        />
-                      </View>
-                      <Button
-                        label={receiptImage && receiptFormFor(job) ? "Receipt photo attached" : "Attach receipt photo"}
-                        variant="ghost"
-                        onPress={() => void onPickReceipt(job)}
-                        disabled={receiptBusy || actingId != null}
-                      />
-                      <Button
-                        label="Submit receipt & head to customer"
-                        onPress={() => void onSubmitReceipt(job)}
-                        loading={receiptBusy}
-                        disabled={receiptBusy || actingId != null}
-                      />
-                    </View>
-                  ) : job.status === ErrandStatus.InTransit ? (
-                    <View
-                      style={{
-                        marginTop: 12,
-                        borderTopWidth: 1,
-                        borderTopColor: "#334155",
-                        paddingTop: 12,
-                      }}
-                    >
-                      <Text style={{ color: "#E2E8F0", fontSize: 14, fontWeight: "600" }}>
-                        Cash at the door: ₱{centavosToPhp(due).toLocaleString("en-PH")}
-                      </Text>
-                      <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: 4 }}>
-                        {job.kind === "pabili"
-                          ? `Receipt goods ₱${centavosToPhp(receiptTotals[job.id] ?? 0).toLocaleString("en-PH")} + delivery ₱${centavosToPhp(job.deliveryFeeCentavos).toLocaleString("en-PH")}`
-                          : `Delivery ₱${centavosToPhp(job.deliveryFeeCentavos).toLocaleString("en-PH")}`}
-                        {tipAmount.trim() ? " + tip" : ""}
-                      </Text>
-                      <View style={{ marginTop: 8 }}>
-                        <Field
-                          keyboardType="decimal-pad"
-                          value={cashCollected}
-                          onChangeText={setCashCollected}
-                          placeholder="Cash collected (PHP)"
-                        />
-                        <Field
-                          keyboardType="decimal-pad"
-                          value={tipAmount}
-                          onChangeText={setTipAmount}
-                          placeholder="Tip (optional)"
-                        />
-                      </View>
-                      <Button
-                        label="Confirm cash & complete delivery"
-                        onPress={() => void onSettle(job)}
-                        loading={settleBusy}
-                        disabled={settleBusy || actingId != null}
-                      />
-                    </View>
-                  ) : next ? (
-                    <View style={{ marginTop: 10 }}>
-                      <Button
-                        label={ADVANCE_LABEL[next] ?? next}
-                        onPress={() => void onAdvance(job)}
-                        loading={actingId === job.id}
-                        disabled={actingId != null}
-                      />
-                    </View>
-                  ) : null}
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
-
-        {jobs?.some((job) => job.status === ErrandStatus.AwaitingConfirm) ? (
-          <Button label="Refresh" variant="ghost" onPress={() => void load()} loading={loading} />
-        ) : null}
-      </ScrollView>
-    </Screen>
+    <RiderJobsView
+      jobs={jobs}
+      activeJobs={activeJobs}
+      loading={loading}
+      error={error}
+      nowMs={nowMs}
+      actingId={actingId}
+      onAccept={(job) => void onAccept(job)}
+      onDecline={(job) => void onDecline(job)}
+      onAdvance={(job) => void onAdvance(job)}
+      onReload={() => void load()}
+      onBack={() => router.back()}
+      receiptFor={(job) => ({
+        amount: receiptJobId === job.id ? receiptAmount : "",
+        onAmount: (text) => {
+          setReceiptJobId(job.id);
+          setReceiptAmount(text);
+        },
+        photoAttached: receiptImage != null && receiptJobId === job.id,
+        onAttach: () => void onPickReceipt(job),
+        onSubmit: () => void onSubmitReceipt(job),
+        busy: receiptBusy,
+      })}
+      settleFor={(job) => ({
+        dueCentavos: dueCentavosFor(job),
+        receiptGoodsCentavos: job.kind === "pabili" ? (receiptTotals[job.id] ?? 0) : 0,
+        tipCentavos: tipCentavos(),
+        cash: cashCollected,
+        onCash: setCashCollected,
+        tip: tipAmount,
+        onTip: setTipAmount,
+        onSubmit: () => void onSettle(job),
+        busy: settleBusy,
+      })}
+    />
   );
 }

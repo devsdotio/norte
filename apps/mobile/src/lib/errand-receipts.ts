@@ -3,6 +3,9 @@ import * as ImagePicker from "expo-image-picker";
 
 import { readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
 import { supabase } from "./supabase";
+import { Platform } from "react-native";
+import * as proto from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 const BUCKET = "errand-receipts";
 
@@ -44,6 +47,8 @@ function receiptPath(errandId: string, mime: string): string {
  * images are camera-only (`captureKycPhoto` in `./kyc-upload`).
  */
 export async function pickErrandReceiptImage(): Promise<PickedReceiptImage | null> {
+  // Prototype on web: no camera, so a tap stands in for the capture.
+  if (PROTOTYPE_MODE && Platform.OS === "web") return proto.simulatedCapture();
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
     return null;
@@ -76,6 +81,7 @@ export async function submitErrandReceipt(input: {
   mimeType: string;
   goodsTotalCentavos: number;
 }): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.submitErrandReceipt(input);
   const mimeType = resolveKycMime(input.fileUri, input.mimeType);
   const path = receiptPath(input.errandId, mimeType);
 
@@ -117,6 +123,7 @@ export async function submitErrandReceipt(input: {
 export async function fetchErrandReceipt(
   errandId: string,
 ): Promise<{ receipt?: ErrandReceiptRow | null; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.fetchErrandReceipt(errandId);
   const { data, error } = await supabase
     .from("errand_receipts")
     .select("id, errand_id, storage_path, mime_type, goods_total_centavos, created_at")
@@ -147,6 +154,7 @@ export async function fetchErrandReceipt(
 export async function receiptSignedUrl(
   storagePath: string,
 ): Promise<{ url?: string; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.receiptSignedUrl();
   const { data, error } = await supabase.storage
     .from(BUCKET)
     .createSignedUrl(storagePath, 60 * 60);

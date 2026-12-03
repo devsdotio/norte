@@ -81,10 +81,10 @@ export default function RiderGateScreen() {
           flex: 1,
           justifyContent: "center",
           alignItems: "center",
-          backgroundColor: brandColors.midnightInk,
+          backgroundColor: brandColors.graphiteNavy,
         }}
       >
-        <ActivityIndicator size="large" color={brandColors.voltLime} />
+        <ActivityIndicator size="large" color={brandColors.sunsetCoral} />
       </View>
     );
   }

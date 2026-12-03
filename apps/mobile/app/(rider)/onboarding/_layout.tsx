@@ -1,20 +1,23 @@
 import { Stack } from "expo-router";
-import { brandColors } from "@norte/shared";
+
+import { color } from "@/components/kit";
+import { OnboardingDraftProvider } from "@/features/rider/onboarding-flow";
 
 export default function RiderOnboardingLayout() {
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: brandColors.midnightInk },
-        headerTintColor: brandColors.white,
-        contentStyle: { backgroundColor: brandColors.midnightInk },
-      }}
-    >
-      <Stack.Screen name="tier" options={{ title: "Vehicle tier" }} />
-      <Stack.Screen name="profile" options={{ title: "Your profile" }} />
-      <Stack.Screen name="documents" options={{ title: "Documents" }} />
-      <Stack.Screen name="vehicle" options={{ title: "Your unit" }} />
-      <Stack.Screen name="review" options={{ title: "Review & submit" }} />
-    </Stack>
+    <OnboardingDraftProvider>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: color.background },
+        }}
+      >
+        <Stack.Screen name="tier" options={{ title: "Vehicle tier" }} />
+        <Stack.Screen name="profile" options={{ title: "Your profile" }} />
+        <Stack.Screen name="documents" options={{ title: "Documents" }} />
+        <Stack.Screen name="vehicle" options={{ title: "Your unit" }} />
+        <Stack.Screen name="review" options={{ title: "Review & submit" }} />
+      </Stack>
+    </OnboardingDraftProvider>
   );
 }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { friendlyPhoneAuthError, maskPhoneE164, toE164Philippines } from "./phone";
+import {
+  friendlyOtpVerifyError,
+  friendlyPhoneAuthError,
+  maskPhoneE164,
+  toE164Philippines,
+} from "./phone";
 
 describe("toE164Philippines", () => {
   it.each([
@@ -34,5 +39,26 @@ describe("friendlyPhoneAuthError", () => {
   it("explains a disabled provider and passes other errors through", () => {
     expect(friendlyPhoneAuthError("phone_provider_disabled")).toContain("not enabled");
     expect(friendlyPhoneAuthError("Token has expired")).toBe("Token has expired");
+  });
+});
+
+describe("friendlyPhoneAuthError (rate limits)", () => {
+  it("asks the user to wait instead of showing the raw error", () => {
+    expect(friendlyPhoneAuthError("over_sms_send_rate_limit")).toMatch(/wait a minute/i);
+  });
+});
+
+describe("friendlyOtpVerifyError", () => {
+  it("explains a wrong or expired code", () => {
+    expect(friendlyOtpVerifyError("Token has expired or is invalid")).toMatch(/wrong or has expired/);
+  });
+
+  it("asks the user to wait when rate limited", () => {
+    expect(friendlyOtpVerifyError("For security purposes, you can only request this after 60 seconds"))
+      .toMatch(/wait a minute/i);
+  });
+
+  it("falls back to a connection message", () => {
+    expect(friendlyOtpVerifyError("fetch failed")).toMatch(/connection/);
   });
 });

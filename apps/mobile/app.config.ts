@@ -11,6 +11,8 @@ const byFlavor = {
     scheme: "norte-customer",
     iosBundleId: "com.norte.customer",
     androidPackage: "com.norte.customer",
+    locationPermission:
+      "Norte uses your location to fill in your barangay and to find riders near you. It is read only when you tap to use it.",
   },
   rider: {
     name: "Norte Rider",
@@ -18,6 +20,8 @@ const byFlavor = {
     scheme: "norte-rider",
     iosBundleId: "com.norte.rider",
     androidPackage: "com.norte.rider",
+    locationPermission:
+      "Norte shares your location only while you are online so customers can pick a nearby rider. Location stops updating when you go offline.",
   },
 } as const;
 
@@ -41,8 +45,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       "expo-location",
       {
-        locationWhenInUsePermission:
-          "Norte shares your location only while you are online so customers can pick a nearby rider. Location stops updating when you go offline.",
+        locationWhenInUsePermission: active.locationPermission,
       },
     ],
     [
@@ -62,7 +65,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     adaptiveIcon: {
-      backgroundColor: "#17161C", // Midnight Ink — brandColors.midnightInk
+      backgroundColor: "#1D4ED8",
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",

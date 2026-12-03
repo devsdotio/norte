@@ -3,6 +3,7 @@ import { KycStatus, VehicleTier } from "./enums";
 import {
   KycDocumentReviewStatus,
   PHASE1_KYC_DOCUMENTS,
+  UNIT_PHOTO_KIND,
   requiredKycKindsForTier,
 } from "./kyc";
 import { nextRiderStep, type RiderOnboardingState } from "./rider-onboarding";
@@ -11,7 +12,7 @@ const complete: RiderOnboardingState = {
   kycStatus: KycStatus.Draft,
   vehicleTier: VehicleTier.MotoFleet,
   hasIdentity: true,
-  documents: PHASE1_KYC_DOCUMENTS.map((kind) => ({
+  documents: [...PHASE1_KYC_DOCUMENTS, UNIT_PHOTO_KIND].map((kind) => ({
     kind,
     reviewStatus: KycDocumentReviewStatus.Pending,
   })),
@@ -46,15 +47,24 @@ describe("nextRiderStep", () => {
     expect(nextRiderStep({ ...complete, documents })).toBe("documents");
   });
 
-  it("does not ask a bicycle rider for a vehicle", () => {
+  it("asks a bicycle rider only for a unit photo", () => {
     const tier = VehicleTier.MicroMobility;
     const documents = requiredKycKindsForTier(tier).map((kind) => ({
       kind,
       reviewStatus: KycDocumentReviewStatus.Pending,
     }));
     expect(nextRiderStep({ ...complete, vehicleTier: tier, documents, vehicle: null })).toBe(
-      "review",
+      "vehicle",
     );
+    const withPhoto = [...documents, { kind: UNIT_PHOTO_KIND, reviewStatus: KycDocumentReviewStatus.Pending }];
+    expect(
+      nextRiderStep({ ...complete, vehicleTier: tier, documents: withPhoto, vehicle: null }),
+    ).toBe("review");
+  });
+
+  it("sends a rider without a unit photo to the Unit step", () => {
+    const documents = complete.documents.filter((doc) => doc.kind !== UNIT_PHOTO_KIND);
+    expect(nextRiderStep({ ...complete, documents })).toBe("vehicle");
   });
 
   it("only lets approved riders reach home", () => {

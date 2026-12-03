@@ -71,33 +71,46 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 
 ## Brand
 
-Source: concept blueprint §8 (ADR-020). Tokens: `packages/shared/src/brand/tokens.ts` — apps import
-from there; web-admin mirrors them in `tailwind.config.ts`.
+Palette: ADR-024 (keeps the Sunset Coral palette over the blueprint's Volt Lime / Midnight Ink in ADR-020;
+Figtree from ADR-020 stays). Palette: `packages/shared/src/brand/tokens.ts`.
+
+**Design tokens** (`packages/shared/src/brand/design-tokens.ts`) are the one UI language for every portal:
+colour by role (`uiColor`, AA-checked in tests), status tones (`uiTone`, `status-tones.ts`), spacing, radii,
+the Figtree ramp, motion (`uiMotion`: durations, easings, springs, stagger) and the soft-3D look — bevelled
+depth (`uiDepth`) and top-lit sheens (`uiSheen`). Mobile reads them in `apps/mobile/src/components/kit/theme.ts`
+(Android drops blurred layers for frame rate); web-admin turns them into Tailwind utilities in
+`apps/web-admin/tailwind.config.ts` (`text-ink-muted`, `bg-surface-card`, `shadow-card`, `bg-sheen-light`,
+`duration-fast`, `animate-rise-in`, …) with admin twins of the kit in `src/components/ui/` (Button, Badge, Notice,
+EmptyState, ReasonField, TableFrame). Don't hard-code a hex, shadow, duration or easing in an app — add a token.
+
+Motion: feedback ≤ 100 ms, transitions ≤ 320 ms, entrances ≤ 360 ms, travel ≤ 10 px; everything respects the OS
+reduced-motion setting.
 
 ### Core palette
 
 | Role | Name | Hex | Use |
 |------|------|-----|-----|
-| Signature 1 | Electric Blue | `#3760F8` | Emblem base, headers, hero surfaces, tracking bars |
-| Signature 2 | Volt Lime | `#D2FC5A` | Primary buttons, speed accents, active states — **always with Midnight Ink text** |
-| Dark surface | Midnight Ink | `#17161C` | Text, app icon background, dark-mode surfaces |
-| Light surface | Lavender Mist | `#DAD9FB` | Backgrounds, cards, dividers, wordmark on dark |
+| Signature 1 | Electric Blue | `#3760F8` | Headers, hero surfaces, tracking bars; in the app, selection and information (chosen chips, options, radios, checkboxes, date lists, info icons) and the rider registration header |
+| Signature 2 | Sunset Coral | `#FF7A59` | Primary buttons, accents, active states — **always with Graphite Navy text** (white on coral fails WCAG AA) |
+| Dark surface | Graphite Navy | `#12141F` | Text, mobile dark surfaces, header blocks; neutrals on it are `graphiteColors` |
+| Light surface | Lavender Mist | `#DAD9FB` | Backgrounds, cards, dividers; in the app, the surface behind a selected option or a notice |
 
-Functional colors (errors, warnings) are separate from the brand: `feedbackColors` / Tailwind `danger`.
+Functional colors (errors, warnings, success) are separate from the brand: `uiColor.danger/warning/success` (+ `*Soft`) / Tailwind `danger`, `warning`, `success`; `feedbackColors` for charts.
 
 ### Service accents
 
-| Service | Accent | Hex |
-|---------|--------|-----|
-| Pabili | Volt Lime | `#D2FC5A` |
-| Padeliver | Electric Blue | `#3760F8` |
-| Sakay | Lavender Mist | `#DAD9FB` |
-| Barkada | Midnight Ink | `#17161C` |
+| Service | Hex |
+|---------|-----|
+| Pabili | `#EF4444` |
+| Padeliver | `#F59E0B` |
+| Sakay | `#10B981` |
+| Barkada | `#2563EB` |
 
 ### Typography
 
 **Figtree** everywhere — ExtraBold (800) for wordmark/display at −0.03em tracking; Regular/Medium/SemiBold for UI.
-Web-admin loads it via `next/font`. Mobile still uses the system font until `expo-font` + Figtree are added (see WORKBOARD).
+Web-admin loads it via `next/font`. Mobile loads it with `expo-font` in `apps/mobile/app/_layout.tsx` and sets it only
+through `font` in `apps/mobile/src/components/kit/theme.ts` — one family per weight, never `fontWeight`.
 
 ### Logo & usage
 

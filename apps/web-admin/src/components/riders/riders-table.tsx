@@ -1,14 +1,13 @@
-import { centavosToPhp } from "@norte/shared";
+import { centavosToPhp, isAdverseKycEvent, kycEventTitle, kycStatusTone, toneFor } from "@norte/shared";
+import { Users } from "lucide-react";
 
-import type { RiderListRow } from "@/lib/admin/riders";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/notice";
+import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
 
-const kycBadgeClass: Record<string, string> = {
-  approved: "bg-emerald-100 text-emerald-800",
-  pending: "bg-amber-100 text-amber-800",
-  resubmit: "bg-amber-100 text-amber-800",
-  rejected: "bg-red-100 text-red-800",
-  suspended: "bg-red-100 text-red-800",
-};
+import type { RiderEventRow, RiderListRow } from "@/lib/admin/riders";
+
+import { RiderStatusControl } from "./rider-status-control";
 
 const tierLabel: Record<number, string> = {
   1: "Micro",
@@ -24,6 +23,39 @@ function peso(centavos: number): string {
   })}`;
 }
 
+function when(iso: string): string {
+  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** Collapsible remark history (rider_kyc_events), newest first. */
+function History({ events }: { events: RiderEventRow[] }) {
+  if (events.length === 0) return null;
+  return (
+    <details className="mt-1 text-xs">
+      <summary className="cursor-pointer select-none rounded-md py-1 text-ink-muted hover:text-ink">
+        History ({events.length})
+      </summary>
+      <ol className="mt-1.5 space-y-1.5 border-l border-line pl-3">
+        {events.map((item) => (
+          <li key={item.id}>
+            <p
+              className={
+                isAdverseKycEvent(item.event)
+                  ? "font-semibold text-danger"
+                  : "font-semibold text-ink"
+              }
+            >
+              {kycEventTitle(item.event, item.documentKind)}
+            </p>
+            <p className="text-ink-muted">{when(item.createdAt)}</p>
+            {item.note ? <p className="text-ink-muted">“{item.note}”</p> : null}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
 function services(row: RiderListRow): string {
   const enabled = [
     row.pabiliEnabled ? "Pabili" : null,
@@ -35,63 +67,55 @@ function services(row: RiderListRow): string {
 export function RidersTable({ rows }: { rows: RiderListRow[] }) {
   if (rows.length === 0) {
     return (
-      <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500">
-        No rider profiles yet. Riders appear here after onboarding.
-      </div>
+      <EmptyState icon={Users} title="No rider profiles yet">
+        Riders appear here after onboarding.
+      </EmptyState>
     );
   }
 
   return (
-    <div className="mt-4 overflow-x-auto rounded-2xl border border-surface-muted">
-      <table className="w-full min-w-[960px] text-left text-sm">
-        <thead className="bg-surface-muted/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+    <TableFrame minWidth={1080} label="Riders">
+        <thead className={tableHead}>
           <tr>
-            <th className="px-4 py-3">Rider</th>
-            <th className="px-4 py-3">Tier</th>
-            <th className="px-4 py-3">KYC</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-4 py-3">Services</th>
-            <th className="px-4 py-3">Declared</th>
-            <th className="px-4 py-3">Reserved</th>
-            <th className="px-4 py-3">Available</th>
-            <th className="px-4 py-3">Last ping</th>
+            <th>Rider</th>
+            <th>Tier</th>
+            <th>KYC</th>
+            <th>Status</th>
+            <th>Services</th>
+            <th>Declared</th>
+            <th>Reserved</th>
+            <th>Available</th>
+            <th>Last ping</th>
+            <th className="text-right">Account</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-surface-muted bg-white">
+        <tbody className={tableBody}>
           {rows.map((row) => (
-            <tr key={row.id} className="text-brand-ink">
-              <td className="px-4 py-3">
+            <tr key={row.id}>
+              <td>
                 <p className="font-semibold">{row.name}</p>
-                <p className="text-xs text-slate-500">{row.phone ?? "—"}</p>
+                <p className="text-xs text-ink-muted">{row.phone ?? "—"}</p>
+                <History events={row.events} />
               </td>
-              <td className="px-4 py-3 text-slate-600">
+              <td className="text-ink-muted">
                 {tierLabel[row.vehicleTier] ?? `Tier ${row.vehicleTier}`}
               </td>
-              <td className="px-4 py-3">
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${
-                    kycBadgeClass[row.kycStatus] ?? "bg-slate-100 text-slate-700"
-                  }`}
-                >
+              <td>
+                <Badge tone={toneFor(kycStatusTone, row.kycStatus)} className="capitalize">
                   {row.kycStatus}
-                </span>
+                </Badge>
+                {row.statusNote && (row.kycStatus === "suspended" || row.kycStatus === "rejected") ? (
+                  <p className="mt-1 max-w-[12rem] text-xs text-ink-muted">“{row.statusNote}”</p>
+                ) : null}
               </td>
-              <td className="px-4 py-3">
-                <span
-                  className={
-                    row.online
-                      ? "font-semibold text-emerald-700"
-                      : "text-slate-500"
-                  }
-                >
-                  {row.online ? "Online" : "Offline"}
-                </span>
+              <td>
+                <Badge tone={row.online ? "success" : "neutral"}>{row.online ? "Online" : "Offline"}</Badge>
               </td>
-              <td className="px-4 py-3 text-slate-600">{services(row)}</td>
-              <td className="px-4 py-3 text-slate-600">{peso(row.declaredCentavos)}</td>
-              <td className="px-4 py-3 text-slate-600">{peso(row.reservedCentavos)}</td>
-              <td className="px-4 py-3 font-semibold">{peso(row.availableCentavos)}</td>
-              <td className="px-4 py-3 text-xs text-slate-500">
+              <td className="text-ink-muted">{services(row)}</td>
+              <td className="text-ink-muted">{peso(row.declaredCentavos)}</td>
+              <td className="text-ink-muted">{peso(row.reservedCentavos)}</td>
+              <td className="font-semibold">{peso(row.availableCentavos)}</td>
+              <td className="text-xs text-ink-muted">
                 {row.lastLocationAt
                   ? new Date(row.lastLocationAt).toLocaleString("en-PH", {
                       dateStyle: "medium",
@@ -99,10 +123,12 @@ export function RidersTable({ rows }: { rows: RiderListRow[] }) {
                     })
                   : "—"}
               </td>
+              <td className="align-top">
+                <RiderStatusControl riderId={row.id} kycStatus={row.kycStatus} />
+              </td>
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+    </TableFrame>
   );
 }

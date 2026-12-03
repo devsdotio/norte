@@ -1,62 +1,206 @@
+import { brandColors, graphiteColors } from "@norte/shared";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Button, ErrorText, Field, Screen, Subtitle, Title } from "@/components/ui";
+import { AuthShell, STEP_COMPLETE_MS, authStepsFor } from "@/components/auth-shell";
+import { OtpField } from "@/components/otp-field";
+import { Button, ErrorText } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { maskPhoneE164 } from "@/lib/phone";
 import { getAppFlavor } from "@/lib/flavor";
+import { fetchDefaultCustomerAddress, hasSkippedPlace } from "@/lib/customer-address";
+import { haptics } from "@/lib/haptics";
+import { font, Icon } from "@/components/kit";
+
+const CODE_LENGTH = 6;
+
+/** New customers (no saved place, not skipped) go to Location; others go Home. */
+async function nextCustomerStep(
+  userId: string | undefined,
+): Promise<"/(auth)/location" | "/(customer)/(tabs)"> {
+  try {
+    const [{ address }, skipped] = await Promise.all([
+      fetchDefaultCustomerAddress(),
+      userId ? hasSkippedPlace(userId) : Promise.resolve(false),
+    ]);
+    return address || skipped ? "/(customer)/(tabs)" : "/(auth)/location";
+  } catch {
+    // If the check fails, offer the step; it can still be skipped.
+    return "/(auth)/location";
+  }
+}
+const RESEND_SECONDS = 30;
 
 export default function VerifyScreen() {
   const router = useRouter();
   const { phone } = useLocalSearchParams<{ phone: string }>();
-  const { verifyPhoneOtp } = useAuth();
-  const flavor = getAppFlavor();
+  const { sendPhoneOtp, verifyPhoneOtp } = useAuth();
+  const isRider = getAppFlavor() === "rider";
 
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [completing, setCompleting] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
 
-  async function onVerify() {
+  useEffect(() => {
+    if (secondsLeft <= 0) return;
+    const id = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [secondsLeft]);
+
+  async function verify(value: string) {
+    // One verification at a time: the 6th digit auto-verifies, and a tap on
+    // "Verify code" meanwhile used to start a second one (and a second finish).
+    if (completing || loading) return;
     if (!phone) {
       setError("Missing phone — go back and request a new code.");
       return;
     }
     setError(null);
+    setNotice(null);
     setLoading(true);
-    const result = await verifyPhoneOtp(phone, code);
+    const result = await verifyPhoneOtp(phone, value);
     setLoading(false);
+    if (result.error) {
+      haptics.error();
+      setError(result.error);
+      setCode("");
+      return;
+    }
+    haptics.success();
+    // Location starts without a keyboard; close it while the step completes.
+    Keyboard.dismiss();
+    setCompleting(true);
+    // Work out the next step during the completion animation, then go there
+    // directly. (Going via "/" left the sign-in screens and flashed the
+    // entry spinner before redirecting: the "page refresh" between steps.)
+    const [next] = await Promise.all([
+      isRider ? Promise.resolve("/(rider)/gate" as const) : nextCustomerStep(result.userId),
+      new Promise((resolve) => setTimeout(resolve, STEP_COMPLETE_MS)),
+    ]);
+    router.replace(next);
+  }
+
+  function onChangeCode(value: string) {
+    setCode(value);
+    if (error) setError(null);
+    if (value.length === CODE_LENGTH && !loading) void verify(value);
+  }
+
+  async function onResend() {
+    if (!phone || secondsLeft > 0 || resending) return;
+    setError(null);
+    setNotice(null);
+    setResending(true);
+    const result = await sendPhoneOtp(phone);
+    setResending(false);
     if (result.error) {
       setError(result.error);
       return;
     }
-    router.replace(flavor === "rider" ? "/(rider)/gate" : "/(customer)/(tabs)");
+    setCode("");
+    setNotice("New code sent.");
+    setSecondsLeft(RESEND_SECONDS);
   }
 
-  return (
-    <Screen>
-      <Title>Enter OTP</Title>
-      <Subtitle>
-        We sent a code to {phone ? maskPhoneE164(phone) : "your phone"}. Supabase phone auth (F1.1).
-      </Subtitle>
+  const canResend = secondsLeft <= 0 && !resending;
 
-      <Field
+  return (
+    <AuthShell
+      completing={completing}
+      progress={code.length / CODE_LENGTH}
+      tag={isRider ? "Take Pabili and Padeliver jobs in Bogo City." : "Pabili and Padeliver in Bogo City."}
+      headline={"Check your\nmessages."}
+      heroArt="sms"
+      steps={authStepsFor(getAppFlavor())}
+      step={1}
+      title="Enter the code"
+      subtitle={`We sent a ${CODE_LENGTH}-digit code to ${phone ? maskPhoneE164(phone) : "your phone"}. Tap the boxes to enter it.`}
+    >
+      <OtpField
         value={code}
-        onChangeText={setCode}
-        placeholder="6-digit code"
-        keyboardType="number-pad"
-        maxLength={8}
-        autoComplete="sms-otp"
+        onChangeText={onChangeCode}
+        length={CODE_LENGTH}
+        error={!!error}
       />
       {error ? <ErrorText>{error}</ErrorText> : null}
+      {notice ? (
+        <Text accessibilityLiveRegion="polite" style={styles.notice}>
+          {notice}
+        </Text>
+      ) : null}
 
       <Button
-        label="Verify & continue"
-        onPress={onVerify}
+        label="Verify code"
+        icon="checkmark"
+        onPress={() => verify(code)}
         loading={loading}
-        disabled={code.trim().length < 4}
+        disabled={code.length < CODE_LENGTH}
       />
 
-      <Button label="Back" variant="ghost" onPress={() => router.back()} />
-    </Screen>
+      <View style={styles.row}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canResend }}
+          onPress={onResend}
+          disabled={!canResend}
+          hitSlop={8}
+          style={styles.link}
+        >
+          <Icon
+            name="refresh"
+            size={16}
+            color={canResend ? brandColors.sunsetCoral : graphiteColors.textMuted}
+          />
+          <Text style={[styles.linkText, !canResend && styles.linkTextMuted]}>
+            {resending
+              ? "Sending…"
+              : secondsLeft > 0
+                ? `Resend code in 0:${String(secondsLeft).padStart(2, "0")}`
+                : "Resend code"}
+          </Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.back()}
+          hitSlop={8}
+          style={styles.link}
+        >
+          <Icon name="create-outline" size={16} color={brandColors.sunsetCoral} />
+          <Text style={styles.linkText}>Change number</Text>
+        </Pressable>
+      </View>
+    </AuthShell>
   );
 }
+
+const styles = StyleSheet.create({
+  notice: {
+    color: graphiteColors.textSubtle,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 16,
+  },
+  link: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  linkText: {
+    fontSize: 15,
+    fontFamily: font.semibold,
+    color: brandColors.sunsetCoral,
+  },
+  linkTextMuted: {
+    color: graphiteColors.textMuted,
+  },
+});

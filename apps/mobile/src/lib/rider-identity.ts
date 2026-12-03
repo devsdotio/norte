@@ -4,6 +4,10 @@ import {
   type RiderIdentityInput,
 } from "@norte/shared";
 
+import * as proto from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
+
+import { friendlyRiderKycError } from "./rider-errors";
 import { supabase } from "./supabase";
 
 type RiderIdentityRow = {
@@ -16,6 +20,7 @@ type RiderIdentityRow = {
 };
 
 export async function fetchRiderIdentity(riderId: string): Promise<RiderIdentityInput | null> {
+  if (PROTOTYPE_MODE) return proto.fetchRiderIdentity();
   const { data, error } = await supabase
     .from("rider_identities")
     .select(
@@ -44,6 +49,7 @@ export async function fetchRiderIdentity(riderId: string): Promise<RiderIdentity
 
 /** Server re-validates and locks this once the rider submits (F1.8). */
 export async function saveRiderIdentity(input: RiderIdentityInput): Promise<{ error?: string }> {
+  if (PROTOTYPE_MODE) return proto.saveRiderIdentity(input);
   const { error } = await supabase.rpc("rider_save_identity", {
     p_first_name: input.firstName.trim(),
     p_middle_name: input.middleName?.trim() || null,
@@ -52,5 +58,5 @@ export async function saveRiderIdentity(input: RiderIdentityInput): Promise<{ er
     p_government_id_type: input.governmentIdType,
     p_government_id_number: input.governmentIdNumber.trim(),
   });
-  return error ? { error: error.message } : {};
+  return error ? { error: friendlyRiderKycError(error.message) } : {};
 }
