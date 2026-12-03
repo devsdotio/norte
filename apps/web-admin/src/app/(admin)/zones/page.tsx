@@ -10,6 +10,7 @@ import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
 import { FareZonesEditor } from "@/components/zones/fare-zones-editor";
 import { fetchFareSetups, type FareSetup } from "@/lib/admin/fares";
 import { fetchZones, type ZoneListRow } from "@/lib/admin/zones";
+import { friendlyAdminError } from "@/lib/friendly-error";
 
 export default async function ZonesPage() {
   let rows: ZoneListRow[] = [];
@@ -20,17 +21,14 @@ export default async function ZonesPage() {
   try {
     rows = await fetchZones();
   } catch (e) {
-    loadError =
-      e instanceof Error
-        ? e.message
-        : "Could not load zones. Check SUPABASE_SERVICE_ROLE_KEY in .env.local.";
+    loadError = friendlyAdminError(e, "We couldn't load the zones. Refresh the page to try again.");
   }
 
   if (!loadError) {
     try {
       fareSetups = await fetchFareSetups();
     } catch (e) {
-      fareError = e instanceof Error ? e.message : "Could not load fare zones.";
+      fareError = friendlyAdminError(e, "We couldn't load the fare zones. Refresh the page to try again.");
     }
   }
 
@@ -51,7 +49,7 @@ export default async function ZonesPage() {
           <Notice tone="danger" title="Couldn't load zones">{loadError}</Notice>
         ) : rows.length === 0 ? (
           <EmptyState icon={MapPinned} title="No service zones">
-            Apply the seed migration to create <code>bogo-city</code>.
+            Bogo City hasn't been set up yet. Ask the Norte developers to add it.
           </EmptyState>
         ) : (
           <TableFrame minWidth={640} label="Service zones" className="mt-0">
@@ -94,7 +92,7 @@ export default async function ZonesPage() {
 
       {fareError ? (
         <Notice tone="danger" title="Couldn't load fare zones" className="mt-4">
-          {fareError}. Apply migration <code>20251204090000_fare_zones.sql</code>.
+          {fareError}
         </Notice>
       ) : (
         fareSetups.map((setup) => <FareZonesEditor key={setup.serviceZoneSlug} setup={setup} />)

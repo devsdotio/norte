@@ -113,7 +113,7 @@ export default function RiderDocumentsScreen() {
 
   async function onPick(kind: KycDocKind) {
     if (!user) {
-      setError("Session expired — sign in again.");
+      setError("You've been signed out. Please sign in again.");
       return;
     }
     if (!consent) {

@@ -5,6 +5,7 @@ import { Notice } from "@/components/ui/notice";
 import { fetchKycDocumentsForRiders, fetchRiderVehicleDetails } from "@/lib/admin/kyc-documents";
 import { fetchKycReuseFlags } from "@/lib/admin/kyc-duplicates";
 import { fetchKycQueue } from "@/lib/admin/kyc";
+import { friendlyAdminError } from "@/lib/friendly-error";
 
 export default async function KycPage() {
   let rows: Awaited<ReturnType<typeof fetchKycQueue>> = [];
@@ -25,10 +26,7 @@ export default async function KycPage() {
     vehicleByRider = vehicles;
     reuseByRider = reuse;
   } catch (e) {
-    loadError =
-      e instanceof Error
-        ? e.message
-        : "Could not load queue. Check SUPABASE_SERVICE_ROLE_KEY in apps/web-admin/.env.";
+    loadError = friendlyAdminError(e, "We couldn't load the review queue. Refresh the page to try again.");
   }
 
   return (

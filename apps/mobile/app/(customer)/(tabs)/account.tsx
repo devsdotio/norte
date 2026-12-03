@@ -17,7 +17,7 @@ export default function AccountScreen() {
               icon="flask-outline"
               iconTone="coral"
               label="Prototype mode"
-              detail="Sample data only. Nothing is sent to the server."
+              detail="This is sample data. Nothing you do here is saved."
               divider={false}
             />
           </Card>

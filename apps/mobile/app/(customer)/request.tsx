@@ -145,7 +145,7 @@ export default function PabiliRequestScreen() {
     if (!receipt) return;
     const result = await receiptSignedUrl(receipt.storagePath);
     if (result.error || !result.url) {
-      setRiderError(result.error ?? "Could not open the receipt.");
+      setRiderError(result.error ?? "We couldn't open the receipt. Please try again.");
       return;
     }
     await Linking.openURL(result.url);

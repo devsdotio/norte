@@ -3,6 +3,7 @@ import { RidersTable } from "@/components/riders/riders-table";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { fetchRiders, type RiderListRow } from "@/lib/admin/riders";
+import { friendlyAdminError } from "@/lib/friendly-error";
 
 export default async function RidersPage() {
   let rows: RiderListRow[] = [];
@@ -11,10 +12,7 @@ export default async function RidersPage() {
   try {
     rows = await fetchRiders();
   } catch (e) {
-    loadError =
-      e instanceof Error
-        ? e.message
-        : "Could not load riders. Check SUPABASE_SERVICE_ROLE_KEY in .env.local.";
+    loadError = friendlyAdminError(e, "We couldn't load the riders. Refresh the page to try again.");
   }
 
   const online = rows.filter((row) => row.online).length;
@@ -26,8 +24,8 @@ export default async function RidersPage() {
       <Card>
         <CardTitle className="mb-1">Riders &amp; float</CardTitle>
         <p className="mb-2 text-xs text-ink-muted">
-          {rows.length} rider profiles · {online} online · {approved} KYC-approved. Available float
-          uses the tier cap from <code>@norte/shared</code>.
+          {rows.length} riders · {online} online now · {approved} approved. &ldquo;Available&rdquo; is how much cash
+          each rider can still spend on customers&apos; items, up to the limit for their vehicle tier.
         </p>
 
         {loadError ? (

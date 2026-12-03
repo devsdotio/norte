@@ -12,6 +12,7 @@ import {
   type DashboardSummary,
 } from "@/lib/admin/dashboard";
 import { fetchRecentErrands, type ErrandListRow } from "@/lib/admin/errands";
+import { friendlyAdminError } from "@/lib/friendly-error";
 
 function peso(centavos: number): string {
   return `₱${centavosToPhp(centavos).toLocaleString("en-PH", {
@@ -41,10 +42,7 @@ export default async function DashboardPage() {
       fetchRecentErrands(10),
     ]);
   } catch (e) {
-    loadError =
-      e instanceof Error
-        ? e.message
-        : "Could not load dashboard data. Check SUPABASE_SERVICE_ROLE_KEY in .env.local.";
+    loadError = friendlyAdminError(e, "We couldn't load the dashboard. Refresh the page to try again.");
   }
 
   if (loadError || !summary) {
@@ -120,7 +118,7 @@ export default async function DashboardPage() {
       <Card className="mt-4">
         <CardTitle className="mb-1">Latest errands</CardTitle>
         <p className="mb-2 text-xs text-ink-muted">
-          Newest 10 from <code>public.errands</code>.
+          The 10 most recent requests.
         </p>
         <ErrandsTable rows={recent} />
       </Card>

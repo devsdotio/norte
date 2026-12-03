@@ -6,11 +6,11 @@ import { type NextRequest, NextResponse } from "next/server";
 const PUBLIC_PATHS = ["/login"];
 
 // Plain page: the app shell needs Supabase too, so this can't be a React route.
-const UNREACHABLE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Can't reach Supabase · Norte Admin</title>
+const UNREACHABLE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Can't connect · Norte Admin</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:14px/1.5 system-ui,sans-serif;background:#f6f5fb;color:#1c1b29}
 main{max-width:26rem;padding:2rem;background:#fff;border-radius:1rem;box-shadow:0 1px 3px rgb(0 0 0/.08)}h1{font-size:1.15rem;margin:0 0 .5rem}p{margin:0 0 1rem;color:#5d5b72}
 button{font:inherit;font-weight:600;padding:.55rem 1.1rem;border:0;border-radius:999px;background:#2f6bff;color:#fff;cursor:pointer}</style></head>
-<body><main><h1>Can't reach Supabase</h1><p>You're still signed in, but the server couldn't connect to the database. Check your internet connection, then try again.</p>
+<body><main><h1>We can't connect right now</h1><p>You're still signed in. Check your internet connection, then try again.</p>
 <button onclick="location.reload()">Try again</button></main></body></html>`;
 
 function isPublicPath(pathname: string): boolean {
@@ -61,7 +61,7 @@ export async function updateSession(request: NextRequest) {
   const hasSession = request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
   if (!user && hasSession && isAuthRetryableFetchError(authError)) {
     if (isApi) {
-      return NextResponse.json({ error: "Can't reach Supabase. Try again." }, { status: 503 });
+      return NextResponse.json({ error: "We can't connect right now. Please try again." }, { status: 503 });
     }
     return new NextResponse(UNREACHABLE_HTML, {
       status: 503,

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { FareRates } from "@norte/shared";
 
 import { assignBarangays, deleteFareZone, saveFareZone } from "@/lib/admin/fares";
+import { friendlyAdminError } from "@/lib/friendly-error";
 
 /** Returned, not thrown: production server actions hide thrown messages. */
 export type FareActionResult = { error?: string };
@@ -13,7 +14,7 @@ async function run(action: () => Promise<void>): Promise<FareActionResult> {
     await action();
     return {};
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Action failed" };
+    return { error: friendlyAdminError(e, "That didn't go through. Please try again.") };
   } finally {
     revalidatePath("/zones");
   }
