@@ -48,8 +48,8 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `rider_profiles` | Tier, KYC status (`draft` → `pending` → `approved` / `rejected` / `resubmit` / `suspended`), service toggles, `kyc_submitted_at`, KYC consent (`kyc_consent_at`, `kyc_consent_version`); commission wallet balance is planned, not migrated |
 | `rider_vehicle_details` | 1:1 unit data read off the license + OR/CR: plate, OR/CR numbers, make/model/color, franchise, engine/chassis, license number + expiry |
 | `customer_addresses` | A customer's saved places (ADR-023): label (`home`/`work`/`other`), barangay, landmark, optional in-zone point, derived `zone_id`, one `is_default` per user. Written only by `save_customer_address` |
-| `service_zones` | Polygon, slug, `enabled`, `phase`, `delivery_fee_base_centavos` (per-zone fee override) |
-| `zone_fare_config` | Optional normalized fare rows if zones outgrow one JSON column |
+| `service_zones` | Polygon, slug, `enabled`, `phase`, `delivery_fee_base_centavos` (legacy flat fee; superseded by `zone_fare_config`) |
+| `zone_fare_config` | **Planned (ADR-026).** Versioned, append-only fare rules per zone: `pricing_model` (`flat`/`per_km`/`bands`), base fee, included metres, per-km rate, bands, min/max fee, rounding step, max distance, `distance_basis`, `no_store_fee_centavos`, `created_by`. Current = newest row. Written only by `admin_set_zone_fare` (service role) |
 
 **Indexes:** `service_zones(slug)` unique; GIST on zone polygon.
 
@@ -58,7 +58,8 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | Table | Purpose |
 |-------|---------|
 | `rider_presence` | One row per rider: `online`, `last_location`, `declared_cash_centavos`, `reserved_float_centavos`, `updated_at` |
-| `errands` | Current errand snapshot: `kind`, `status`, `settlement_mode`, parties, estimates, `zone_id`, timestamps |
+| `errands` | Current errand snapshot: `kind`, `status`, `settlement_mode`, parties, estimates, `zone_id`, timestamps. **Planned (ADR-026):** `pickup_location` / `dropoff_location` `geography(Point)`, `distance_meters`, `fare_basis`, `fare_config_id`, `fee_breakdown` — copied from the quote |
+| `delivery_quotes` | **Planned (ADR-026).** Server-priced fee offers: customer, zone, kind, points, distance legs, `distance_source` (`estimate` today; `osrm`/`google` once road routing is added), fare version, fee, optional rider, `expires_at` (10 min), `used_at`. Select-own RLS; written only by `quote_delivery` (SECURITY DEFINER, computes distance in PostGIS). Short-lived: purge used/expired rows after 30 days |
 | `float_reservations` | Optional explicit reservation rows linked to `errand_id` (if not only denormalized on presence) |
 
 **Errand state:** Use `ErrandStatus` from `@norte/shared`. Transitions only through `accept_errand`, `confirm_errand`, `advance_errand_status`, etc. — each uses `UPDATE … WHERE id = $1 AND status = $expected` inside a transaction.
@@ -110,7 +111,7 @@ Migrations live in `supabase/migrations/`; head is `20251203100000_rider_unit_ph
 | Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000` |
 | Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`, `20251203090000` (save-time validation), `20251203100000` (unit photo); cron job `20251129150000`, `20251202100000` |
 | **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages` | — |
-| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` (only `service_zones.delivery_fee_base_centavos` exists) | — |
+| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are **planned** (ADR-026); only `service_zones.delivery_fee_base_centavos` exists today | — |
 
 Every table added above needs its group, RLS policies and access-path indexes in the same migration.
 
