@@ -58,8 +58,8 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | Table | Purpose |
 |-------|---------|
 | `rider_presence` | One row per rider: `online`, `last_location`, `declared_cash_centavos`, `reserved_float_centavos`, `updated_at` |
-| `errands` | Current errand snapshot: `kind`, `status`, `settlement_mode`, parties, estimates, `zone_id`, timestamps. **Planned (ADR-026):** `pickup_location` / `dropoff_location` `geography(Point)`, `distance_meters`, `fare_basis`, `fare_config_id`, `fee_breakdown` — copied from the quote |
-| `delivery_quotes` | **Planned (ADR-026).** Server-priced fee offers: customer, zone, kind, points, distance legs, `distance_source` (`estimate` today; `osrm`/`google` once road routing is added), fare version, fee, optional rider, `expires_at` (10 min), `used_at`. Select-own RLS; written only by `quote_delivery` (SECURITY DEFINER, computes distance in PostGIS). Short-lived: purge used/expired rows after 30 days |
+| `errands` | Current errand snapshot: `kind`, `status`, `settlement_mode`, parties, estimates, `zone_id`, timestamps. **Built (`20251204100000`):** `pickup_location` / `dropoff_location` `geography(Point)`, `distance_meters`, `fare_basis`, `fare_config_id`, `quote_id`, `rider_quote_id` — copied from the quote |
+| `delivery_quotes` | **Built (`20251204100000`).** Server-priced fee offers: customer, zone, kind, points, distance legs, `distance_source` (`estimate` today; `osrm`/`google` once road routing is added), fare version, fee, optional rider, `expires_at` (10 min), `used_at`. Select-own RLS; written only by `quote_delivery` (SECURITY DEFINER, computes distance in PostGIS). Short-lived: purge used/expired rows after 30 days |
 | `float_reservations` | Optional explicit reservation rows linked to `errand_id` (if not only denormalized on presence) |
 
 **Errand state:** Use `ErrandStatus` from `@norte/shared`. Transitions only through `accept_errand`, `confirm_errand`, `advance_errand_status`, etc. — each uses `UPDATE … WHERE id = $1 AND status = $expected` inside a transaction.
@@ -102,16 +102,16 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251204090000_zone_fare_config.sql` (25 files).
+Migrations live in `supabase/migrations/`; head is `20251204100000_delivery_quotes.sql` (26 files).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
-| Identity & config | `profiles`, `service_zones`, `rider_profiles`, `customer_addresses` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards), `20251202120000` (customer places), `20251204090000` (`zone_fare_config`, F7.5) |
+| Identity & config | `profiles`, `service_zones`, `rider_profiles`, `customer_addresses` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards), `20251202120000` (customer places), `20251204090000` (`zone_fare_config`, F7.5), `20251204100000` (`delivery_quotes`, errand pins and pricing columns, F3.3) |
 | Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000` |
 | Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000` |
 | Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`, `20251203090000` (save-time validation), `20251203100000` (unit photo); cron job `20251129150000`, `20251202100000` |
 | **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages` | — |
-| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `delivery_quotes` is **planned** (ADR-026); `zone_fare_config` is built, and `create_errand` still charges `service_zones.delivery_fee_base_centavos` (kept equal to the base fee) until quotes ship | — |
+| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are built; apps that still call the old `create_errand` are charged `service_zones.delivery_fee_base_centavos` (the fare at the shortest distance) | — |
 
 Every table added above needs its group, RLS policies and access-path indexes in the same migration.
 

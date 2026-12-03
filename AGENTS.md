@@ -70,7 +70,7 @@ Both devs run the same local tools, so use them before opening or grepping files
 | `apps/mobile` | Expo RN — customer + rider flavors (ADR-002) |
 | `apps/web-admin` | Next.js admin (port 3001, service role server-only) |
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
-| `supabase/migrations` | Migrations — head `20251204090000_zone_fare_config.sql` (25 files) |
+| `supabase/migrations` | Migrations — head `20251204100000_delivery_quotes.sql` (26 files) |
 | `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images |
 | `.claude/` | Claude Code skills, subagents, hooks, permissions, `mcp/` launchers |
 | `graphify-out/` | Local knowledge graph (git-ignored; `node scripts/ai-setup.mjs` builds it) |
@@ -96,7 +96,8 @@ pnpm typecheck
 pnpm test
 pnpm check:tests                          # existing tests still in place
 node scripts/ai-setup.mjs                 # once per dev: graphify + knowledge graph + git hooks (free)
-npx supabase test db                      # SQL tests (local stack)
+npx supabase test db                      # SQL tests (local stack, Docker)
+pnpm test:db:hosted                       # SQL tests on the linked hosted project, rolled back (no Docker)
 
 pnpm --filter @norte/web-admin dev        # admin → http://localhost:3001
 pnpm --filter @norte/mobile dev:customer  # customer flavor
