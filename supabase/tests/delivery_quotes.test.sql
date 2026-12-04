@@ -45,6 +45,9 @@ create function pg_temp.bogo() returns uuid language sql as
 grant execute on function pg_temp.bogo() to public;
 create function pg_temp.set_fare(p_config jsonb) returns void language sql as
   $$select public.admin_set_zone_fare('00000000-0000-4000-8000-00000000a0a9', pg_temp.bogo(), p_config, 'test')$$;
+-- Start from a known flat ₱55 fare: ops may have changed the live one on a hosted
+-- project (rolled back).
+select pg_temp.set_fare('{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500}');
 -- Store and drop-off about 1 km apart inside Bogo.
 create function pg_temp.quote(p_kind text default 'pabili', p_store boolean default true)
 returns public.delivery_quotes language sql as $$
@@ -64,7 +67,7 @@ select is(
     extensions.ST_SetSRID(extensions.ST_MakePoint(124.0, 11.059), 4326)::extensions.geography) * 1.3)::integer,
   'distance = straight line × the zone road factor (1.3), rounded up');
 select ok((select distance_meters between 1250 and 1350 from q1), 'about 1.3 km for pins 1 km apart');
-select is((select fee_centavos from q1), 5500::bigint, 'the seeded flat fare prices it at ₱55');
+select is((select fee_centavos from q1), 5500::bigint, 'the zone''s flat ₱55 fare prices it at ₱55');
 select is((select distance_source || '/' || fare_basis from q1), 'estimate/store_to_dropoff', 'marked as an estimate, store → drop-off');
 select ok((select expires_at between now() + interval '9 minutes' and now() + interval '11 minutes' from q1), 'valid for 10 minutes');
 

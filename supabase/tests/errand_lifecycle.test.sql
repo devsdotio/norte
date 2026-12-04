@@ -11,7 +11,14 @@ insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at) v
   ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000011', now()),
   ('00000000-0000-4000-8000-0000000000d2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000012', now()),
   ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000013', now()),
-  ('00000000-0000-4000-8000-0000000000e2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000014', now());
+  ('00000000-0000-4000-8000-0000000000e2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000014', now()),
+  ('00000000-0000-4000-8000-0000000000a5', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000015', now());
+update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-0000000000a5';
+-- Bogo charges a known flat ₱55 here: ops may have changed the live fare on a
+-- hosted project (rolled back).
+select public.admin_set_zone_fare('00000000-0000-4000-8000-0000000000a5',
+  (select id from public.service_zones where slug = 'bogo-city'),
+  '{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500}', 'test');
 -- Data already on this database must not show up in counts (rolled back).
 update public.rider_presence set online = false;
 update public.errands set confirm_expires_at = null where confirm_expires_at is not null;

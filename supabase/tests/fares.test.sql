@@ -150,16 +150,20 @@ select throws_ok(
   'P0001', null, 'a negative distance is refused');
 
 -- 2. Seed: nothing changes until ops edits a zone ---------------------------
+-- The first version is the seed; ops may have added newer ones on a hosted project.
 select is(
-  (select pricing_model || ':' || base_fee_centavos || ':' || distance_basis
-   from public.zone_current_fare(pg_temp.bogo())),
-  'flat:5500:store_to_dropoff', 'every zone starts as its old flat fee');
+  (select pricing_model || ':' || base_fee_centavos || ':' || no_store_fee_centavos || ':' || distance_basis
+   from public.zone_fare_config where zone_id = pg_temp.bogo()
+   order by created_at, id limit 1),
+  'flat:5500:5500:store_to_dropoff', 'every zone starts as its old flat fee');
 select is(
   (select count(*)::int from public.service_zones z
    where not exists (select 1 from public.zone_fare_config c where c.zone_id = z.id)),
   0, 'every zone has a fare');
 
 -- 3. Ops changes the fare -----------------------------------------------------
+create temp table fares_before as
+  select id from public.zone_fare_config where zone_id = pg_temp.bogo();
 select lives_ok(
   $$select pg_temp.set_fare('{"pricing_model":"per_km","base_fee_centavos":6000,"included_meters":2000,"per_km_centavos":1000,"rounding_step_centavos":500,"no_store_fee_centavos":6000,"max_fee_centavos":15000}')$$,
   'ops sets a per-km fare');
@@ -167,8 +171,13 @@ select is(
   public.fare_for_config(public.zone_current_fare(pg_temp.bogo()), 5300),
   9500::bigint, 'the newest version is in force');
 select is(
-  (select count(*)::int from public.zone_fare_config where zone_id = pg_temp.bogo()),
-  2, 'earlier versions are kept');
+  (select count(*)::int from public.zone_fare_config c
+   where c.zone_id = pg_temp.bogo() and c.id not in (select id from fares_before)),
+  1, 'a change adds one version');
+select is(
+  (select count(*)::int from public.zone_fare_config c
+   where c.zone_id = pg_temp.bogo() and c.id in (select id from fares_before)),
+  (select count(*)::int from fares_before), 'earlier versions are kept');
 select is(
   (select delivery_fee_base_centavos from public.service_zones where id = pg_temp.bogo()),
   6000::bigint, 'the zone base fee follows the new base fee');
