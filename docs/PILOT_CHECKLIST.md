@@ -15,7 +15,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 |---|---|---|---|---|
 | R1 | A new rider signs up with their own phone number and a real SMS code | ❌ test codes only; no SMS provider wired | Phone | F1.1 |
 | R2 | Registers: picks tier, profile, in-app document photos, unit photo, consent, submits; one account per person enforced | ✅ | E2E `rider-flow.mjs`, SQL `kyc_review`, `rider_trust_lock` | F1.3, F1.4, F1.7, F1.8 |
-| R3 | Admin reviews each document with remarks; approves, **sends back** or rejects; the rider sees why | ⚠️ no "Send back" for a pending application; a rider who submitted before a new required photo is stuck | Admin + Phone | F1.10 |
+| R3 | Admin reviews each document with remarks; approves, **sends back** or rejects; the rider sees why | ⚠️ Send back built and on hosted (F1.10, SQL `admin_send_back`); not yet clicked through in admin | Admin + Phone | F1.10 |
 | R4 | Tops up commission credit (GCash screenshot); admin approves; balance shows in the app | ❌ | SQL + Admin + Phone | F6.3, F7.6 |
 | R5 | Goes online only when approved **and** credit ≥ ₱200; location shared while online; declares cash on hand | ⚠️ online + location + cash work; no credit check | SQL + Phone | F5.1, F6.1, F6.3 |
 | R6 | Is alerted at once (push) when picked or offered a job — both "Pick my rider" and "Fastest rider" | ❌ jobs show only after a manual refresh | Phone | F5.6, F2.8 |

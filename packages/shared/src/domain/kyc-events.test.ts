@@ -13,6 +13,7 @@ describe("KycEventType", () => {
         "rejected",
         "reinstated",
         "reopened",
+        "sent_back",
         "submitted",
         "suspended",
       ].sort(),
@@ -40,6 +41,10 @@ describe("kycEventTitle", () => {
     expect(kycEventTitle(KycEventType.Suspended)).toBe("Account suspended");
     expect(kycEventTitle(KycEventType.Reinstated)).toBe("Account reinstated");
   });
+
+  it("titles a send back (F1.10)", () => {
+    expect(kycEventTitle(KycEventType.SentBack)).toBe("Sent back for changes");
+  });
 });
 
 describe("isAdverseKycEvent", () => {
@@ -47,5 +52,9 @@ describe("isAdverseKycEvent", () => {
     expect(isAdverseKycEvent(KycEventType.Suspended)).toBe(true);
     expect(isAdverseKycEvent(KycEventType.DocumentRejected)).toBe(true);
     expect(isAdverseKycEvent(KycEventType.Approved)).toBe(false);
+  });
+
+  it("flags a send back so the rider sees what to fix", () => {
+    expect(isAdverseKycEvent(KycEventType.SentBack)).toBe(true);
   });
 });

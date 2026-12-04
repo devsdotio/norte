@@ -12,6 +12,7 @@
 - F1.8 · `feat/F1.8-rider-trust-lock` · merged to staging (PRs 9, 10); follow-up audit + pending-rider fix in PR 14 · on hosted
 - F3.1 / F3.3 / F7.5 · `docs/maps-distance-fees` · started 2026-12-03 · OpenFreeMap maps + distance-based fares configured per zone (ADR-025/026, `docs/plans/maps-distance-fees.md`) · step 1 docs (PR 15) · step 2 fare config + admin editor merged (PR 16) · step 3 quotes (server) merged (PR 17) · step 4 app map + pins + quote UI on `feat/F3.3-map-ui` (PR 18) · fare + quote migrations applied to hosted 2026-12-03
 - Pilot hardening docs · `docs/pilot-hardening` · in progress 2026-12-04 · ADR-027…032 (fastest rider, commission credit, service fee, Google Routes later, fare guards + proof of delivery, push), `docs/PILOT_CHECKLIST.md`, `docs/plans/pilot-hardening.md` · next: F1.10 send back
+- F1.10 · `feat/F1.10-admin-send-back` · built 2026-12-04, not pushed · admin "Send back" for a pending rider (reason), missing photos called out in the KYC queue · migration `20251204110000` applied to hosted 2026-12-04 · the tier-2 test rider was not stuck (unit photo on file, all 7 photos approved): just approve them
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
@@ -26,7 +27,7 @@
 
 **Pilot hardening (decided 2026-12-04, `docs/plans/pilot-hardening.md`; each its own PR):**
 
-- P1. F1.10 admin "Send back" + missing required photos in the KYC queue (a test tier-2 rider is stuck pending without a unit photo)
+- P1. ~~F1.10 admin "Send back"~~ · built, on hosted, branch not merged
 - P2. F1.1 real SMS OTP (Semaphore)
 - P3. F5.6 push notifications, live errand status, Activity list, customer cancel
 - P4. F6.3 / F6.4 / F7.6 rider commission credit: ledger, GCash top-up approval, online/accept guards, hold → deduct / release
