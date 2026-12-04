@@ -15,7 +15,7 @@ import { confirmAction } from "@/lib/confirm";
 import { haptics } from "@/lib/haptics";
 import {
   fetchErrandReceipt,
-  pickErrandReceiptImage,
+  captureErrandReceiptPhoto,
   submitErrandReceipt,
   type PickedReceiptImage,
 } from "@/lib/errand-receipts";
@@ -28,6 +28,10 @@ import {
   settleErrand,
   type ErrandRow,
 } from "@/lib/errands";
+import { useLiveErrands } from "@/lib/use-live-errands";
+
+/** How often to re-check a pick waiting for confirm (see useLiveErrands). */
+const INCOMING_POLL_MS = 15_000;
 
 export default function RiderJobsScreen() {
   const { user } = useAuth();
@@ -48,21 +52,24 @@ export default function RiderJobsScreen() {
   // Approved riders, or one finishing an errand after being suspended.
   const allowed = useRiderArea(user?.id, ["home", "jobs"]);
 
-  const load = useCallback(async () => {
+  /** `quiet`: a live update, so no spinner and earlier errors stay until it succeeds. */
+  const load = useCallback(async (quiet = false) => {
     if (!user) return;
-    setLoading(true);
-    setError(null);
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     const [incoming, active] = await Promise.all([
       fetchIncomingErrands(user.id),
       fetchActiveErrands(user.id),
     ]);
     setLoading(false);
     if (incoming.error) {
-      setError(incoming.error);
+      if (!quiet) setError(incoming.error);
       return;
     }
     if (active.error) {
-      setError(active.error);
+      if (!quiet) setError(active.error);
       return;
     }
     const activeRows = active.errands ?? [];
@@ -86,6 +93,13 @@ export default function RiderJobsScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // F5.6 — picks and status changes show up without refreshing. A pick the
+  // customer cancels removes this rider from the errand, which Realtime can't
+  // tell them (RLS), so poll while a pick is waiting for confirm.
+  useLiveErrands(user ? { riderId: user.id } : null, () => void load(true), {
+    pollMs: jobs && jobs.length > 0 ? INCOMING_POLL_MS : undefined,
+  });
 
   useEffect(() => {
     const handle = setInterval(() => setNowMs(Date.now()), 1000);
@@ -129,12 +143,16 @@ export default function RiderJobsScreen() {
 
   async function onPickReceipt(job: ErrandRow) {
     setError(null);
-    const picked = await pickErrandReceiptImage();
-    if (!picked) {
+    const capture = await captureErrandReceiptPhoto();
+    if ("error" in capture) {
+      setError(capture.error);
+      return;
+    }
+    if ("cancelled" in capture) {
       return;
     }
     setReceiptJobId(job.id);
-    setReceiptImage(picked);
+    setReceiptImage(capture.photo);
   }
 
   async function onSubmitReceipt(job: ErrandRow) {
@@ -144,7 +162,7 @@ export default function RiderJobsScreen() {
       return;
     }
     if (!receiptImage) {
-      setError("Attach a photo of the receipt first.");
+      setError("Take a photo of the receipt first.");
       return;
     }
 

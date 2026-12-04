@@ -100,6 +100,8 @@ Separate from the **commission credit** (prepaid, ADR-028). Float is **working c
 
 **Known limits today:** the customer places the pins, so a Padeliver pickup (or Pabili store) pinned next to the drop-off prices low until the 150 m rule ships; the rider app navigates to `pickup_location` (not the free-text hint), and ops can see both on the errand. The old `create_errand` (no quote) still charges the zone fee for the shortest distance; the app no longer calls it (PR 18); revoking it from apps ships with the guards (the SQL tests `errand_lifecycle` and `rider_trust_lock` still use it).
 
+**Cancelled after the rider started** (a rider drop, `cancel_active_errand`, or ops cancel, `admin_cancel_errand`, F7.4): on `rider_fronts_cod` the rider may already have paid for the goods. Since `20251204150000` that money counts as **spent**: the receipt total (or the goods budget, if no receipt was sent yet) comes off the rider's declared cash, so their available float is unchanged and they aren't matched to jobs they can't cover; they re-declare when their cash changes. A **"to settle" case** (`errand_cancel_cases`) opens and shows at the top of admin Errands; ops contacts the rider and records the outcome: rider paid back (amount), rider kept the goods, goods returned to the store, or nothing was bought. No money moves in the database: Norte has no wallet yet (rider credit, ADR-028, could later carry a pay-back). Not covered: `customer_prefund_rider` (not offered in the app) and Padeliver (no rider cash).
+
 The customer never sends a fee. Pricing models, bases and the pilot default (flat ₱55) are in `PHASE1_LOCKED.md`.
 
 ## Rider commission credit (ADR-028, not built)

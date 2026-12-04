@@ -32,7 +32,7 @@ const KNOWN: readonly [RegExp, string][] = [
   [/errand not awaiting (rider|confirm)/i, "This errand has already moved on. Pull down to see the latest."],
   [/confirm window expired/i, "The time to confirm has passed. Please send the request again."],
   [/confirm window still active/i, "The customer still has time to confirm. Please wait a moment."],
-  [/cannot cancel/i, "This errand can't be cancelled anymore. It's already on its way."],
+  [/cannot cancel/i, "This errand can't be cancelled anymore. Pull down to see the latest."],
   [/errand not found/i, "We couldn't find that errand. It may have been cancelled."],
 
   // Rider: running an errand

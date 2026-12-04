@@ -66,7 +66,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F5.3 | Background GPS & live map | Rider / Customer | 1 | [ ] |
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |
 | F5.5 | In-app chat & quick replies | Customer / Rider | 1 | [ ] |
-| F5.6 | Push notifications (offers, status, top-ups, KYC) + live errand status, Activity history, customer cancel (ADR-032) | Customer / Rider | 1 | [ ] |
+| F5.6 | Push notifications (offers, status, top-ups, KYC) + live errand status, Activity history, customer cancel (ADR-032) | Customer / Rider | 1 | [~] |
 
 ## 1.6 Payments, float & ledger
 

@@ -9,6 +9,7 @@ export * from "./domain/geo";
 export * from "./domain/kyc-events";
 export * from "./domain/rider-identity";
 export * from "./domain/rider-onboarding";
+export * from "./domain/cancel-cases";
 export * from "./domain/errand-transitions";
 export * from "./domain/match";
 export * from "./domain/money";

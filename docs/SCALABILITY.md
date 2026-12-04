@@ -47,11 +47,12 @@ There is **no** custom Kubernetes requirement for Phase 1–2 if the above rules
 
 Supabase Realtime is convenient but **not** infinite scale.
 
-1. **Subscribe narrowly** — customer: active errand channel only; rider: own presence + active errand.
+1. **Subscribe narrowly** (F5.6, `useLiveErrands`) — customer: one channel only while their errand screen or the Activity tab is on screen; online rider: **one** channel on their own errands (`rider_id`) while Norte is open, which is the pick alert until push ships and stays cheap after (one per online rider). Only `errands` is on Realtime; every event just triggers a normal select.
 2. **Do not** broadcast all rider locations to all customers.
 3. **Throttle** location patches server-side if clients misbehave (rate limit RPC).
 4. **Fallback:** polling presence every 10s on weak networks (`F5.4`) instead of permanent Realtime.
-5. **Push, not Realtime, for alerts (ADR-032):** riders learn about picks and offers by Expo push; Realtime only while a screen showing the user's own errand is open.
+5. **Push for alerts with the app closed (ADR-032):** Expo push reaches a rider whose app is closed or in the background; Realtime covers only an open app.
+6. **Keep `errands` updates meaningful:** each update now wakes the customer's and rider's screens. `quote_rider_fees` stamps `rider_fees_quoted_at` on the errand (at most every 3 s) — low volume today; move that stamp off `errands` if it shows up in Realtime usage.
 
 **Tier 2+:** If connection count approaches plan limits, prefer **polling + REST** for non-critical screens and reserve Realtime for in-trip tracking only.
 

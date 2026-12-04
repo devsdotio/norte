@@ -168,7 +168,7 @@ select results_eq(
   'settlement uses the receipt total and 12% of the fee only');
 select throws_ok($$select public.rider_settle_errand(pg_temp.eid('main errand'), 100000)$$, 'P0001', null, 'cannot settle twice');
 
--- 9. Free again, then cancel mid-trip ----------------------------------------------------------
+-- 9. Free again, then cancel after the rider accepts (before shopping) ----------------------------------------------------------
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000e2');
 select is(
   (select status from public.customer_select_rider(pg_temp.eid('second errand'), '00000000-0000-4000-8000-0000000000d1')),

@@ -80,7 +80,7 @@ export default function JobsPrototype() {
         onSubmit: () => {
           const n = Number.parseFloat(receiptAmount.replace(/,/g, ""));
           if (!Number.isFinite(n) || n <= 0) return setError("Enter the total printed on the receipt.");
-          if (!photo) return setError("Attach a photo of the receipt first.");
+          if (!photo) return setError("Take a photo of the receipt first.");
           setError(null);
           setBusy(true);
           later(800, () => {

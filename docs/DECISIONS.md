@@ -270,5 +270,5 @@ The customer places the pins, so the server must not trust them blindly.
 
 - **Expo push notifications** (free) for: a new job offer or pick (rider), status changes (customer), top-up approved or rejected (rider), KYC decisions (rider).
 - Device tokens in `push_tokens` (one row per device, owner-only RLS); sending happens server-side (Edge Function or database trigger → queue), never from the other user's phone.
-- **Live status in the app** via Supabase Realtime on the user's own errand rows while the screen is open (`docs/SCALABILITY.md` limits apply); push covers the app being in the background.
+- **Live status in the app** via Supabase Realtime on the user's own errand rows (`docs/SCALABILITY.md` limits apply): customers while their errand or Activity is on screen; an online rider holds one channel while Norte is open, which alerts them to picks (buzz + open Jobs). Push covers the app being closed or in the background. Built: part 1 (Realtime, F5.6); push not yet.
 - GPS stays **foreground only** (BLUEPRINT T1): the rider keeps Norte open while online; a push opens the app for an offer.
