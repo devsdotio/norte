@@ -1,5 +1,6 @@
 import {
   PHASE1_BOGO,
+  customerCancelPath,
   parseEwkbPoint,
   type DistanceBasis,
   type ErrandStatus,
@@ -311,4 +312,60 @@ export async function declineErrand(
     return { error: "We couldn't decline this errand. Please try again." };
   }
   return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/**
+ * F5.6 — the customer cancels before the rider starts buying or picking up.
+ * Picks the server call from the status (`customerCancelPath`); the server
+ * checks the status again, so a stale screen can't cancel a later step.
+ */
+export async function cancelErrand(
+  errand: Pick<ErrandRow, "id" | "status">,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const path = customerCancelPath(errand.status);
+  if (!path) {
+    return { error: "Your rider has already started, so this errand can't be cancelled here." };
+  }
+  if (PROTOTYPE_MODE) return { error: "Cancelling isn't available in the prototype." };
+  const { data, error } = await supabase.rpc(
+    path === "unassigned" ? "customer_cancel_errand" : "cancel_active_errand",
+    { p_errand_id: errand.id },
+  );
+
+  if (error) {
+    return { error: friendlyError(error.message) };
+  }
+  if (!data) {
+    return { error: "We couldn't cancel this errand. Please try again." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/** Activity list: how many of the customer's latest errands to load. */
+export const ACTIVITY_PAGE_SIZE = 30;
+
+export type ActivityErrand = ErrandRow & { createdAt: string };
+
+/** F5.6 — the customer's errands, newest first (RLS: only their own). */
+export async function fetchCustomerErrands(
+  customerId: string,
+): Promise<{ errands?: ActivityErrand[]; error?: string }> {
+  if (PROTOTYPE_MODE) return { errands: [] };
+  const { data, error } = await supabase
+    .from("errands")
+    .select(`${ERRAND_COLUMNS}, created_at`)
+    .eq("customer_id", customerId)
+    .neq("status", "draft")
+    .order("created_at", { ascending: false })
+    .limit(ACTIVITY_PAGE_SIZE);
+
+  if (error) {
+    return { error: friendlyError(error.message) };
+  }
+  return {
+    errands: ((data ?? []) as (ErrandDbRow & { created_at: string })[]).map((row) => ({
+      ...mapErrand(row),
+      createdAt: row.created_at,
+    })),
+  };
 }

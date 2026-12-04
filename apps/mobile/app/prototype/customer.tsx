@@ -147,6 +147,8 @@ export default function CustomerPrototype() {
       refreshing={refreshing}
       error={error}
       riderError={null}
+      cancelling={false}
+      onCancelErrand={() => setErrand((current) => (current ? { ...current, status: ErrandStatus.Cancelled } : current))}
       onCreate={onCreate}
       onRefreshStatus={onRefreshStatus}
       onOpenReceipt={() => setError(null)}

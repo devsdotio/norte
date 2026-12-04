@@ -1,4 +1,4 @@
-import { centavosToPhp } from "@norte/shared";
+import { ErrandStatus, centavosToPhp, customerCancelPath } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -19,15 +19,20 @@ import { TRACK_STEPS, peso, statusLabel, trackStepFor } from "./catalog";
 type ErrandTrackerProps = {
   errand: ErrandRow;
   receipt: ErrandReceiptRow | null;
-  refreshing: boolean;
-  onRefresh: () => void;
+  cancelling: boolean;
+  onCancel: () => void;
   onOpenReceipt: () => void;
 };
 
-/** Electric Blue status card for the customer's current errand (the inspo's "Delivery Status"). */
-export function ErrandTracker({ errand, receipt, refreshing, onRefresh, onOpenReceipt }: ErrandTrackerProps) {
+/**
+ * Electric Blue status card for the customer's errand (the inspo's "Delivery
+ * Status"). The status updates live (F5.6); pull down to re-check by hand.
+ */
+export function ErrandTracker({ errand, receipt, cancelling, onCancel, onOpenReceipt }: ErrandTrackerProps) {
   const goods = receipt ? receipt.goodsTotalCentavos : errand.estimatedGoodsCentavos;
   const dueAtDoor = goods + errand.deliveryFeeCentavos;
+  const canCancel = customerCancelPath(errand.status) != null;
+  const cancelled = errand.status === ErrandStatus.Cancelled;
 
   return (
     <View style={{ gap: space.md }}>
@@ -42,9 +47,11 @@ export function ErrandTracker({ errand, receipt, refreshing, onRefresh, onOpenRe
             {errand.dropoffLandmark}
           </Text>
         </View>
-        <View style={{ marginTop: space.xl }}>
-          <StepProgress tone="blue" steps={TRACK_STEPS} current={trackStepFor(errand.status)} />
-        </View>
+        {cancelled ? null : (
+          <View style={{ marginTop: space.xl }}>
+            <StepProgress tone="blue" steps={TRACK_STEPS} current={trackStepFor(errand.status)} />
+          </View>
+        )}
       </Card>
 
       <Card>
@@ -63,25 +70,29 @@ export function ErrandTracker({ errand, receipt, refreshing, onRefresh, onOpenRe
           value={peso(centavosToPhp(dueAtDoor))}
         />
 
-        <View style={styles.actions}>
-          {receipt ? (
-            <KitButton
-              flex
-              variant="outline"
-              icon="receipt-outline"
-              label="Receipt"
-              onPress={onOpenReceipt}
-            />
-          ) : null}
-          <KitButton
-            flex
-            variant="outline"
-            icon="refresh"
-            label="Refresh"
-            onPress={onRefresh}
-            loading={refreshing}
-          />
-        </View>
+        {receipt || canCancel ? (
+          <View style={styles.actions}>
+            {receipt ? (
+              <KitButton
+                flex
+                variant="outline"
+                icon="receipt-outline"
+                label="Receipt"
+                onPress={onOpenReceipt}
+              />
+            ) : null}
+            {canCancel ? (
+              <KitButton
+                flex
+                variant="outline"
+                icon="close-circle-outline"
+                label="Cancel errand"
+                onPress={onCancel}
+                loading={cancelling}
+              />
+            ) : null}
+          </View>
+        ) : null}
       </Card>
     </View>
   );

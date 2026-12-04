@@ -13,6 +13,10 @@ describe("friendlyError", () => {
     expect(friendlyError("rider insufficient float for this job")).toMatch(/pick another/i);
     expect(friendlyError("receipt required before settlement")).toMatch(/photo of the receipt/i);
     expect(friendlyError("cannot cancel errand in current status")).toMatch(/can't be cancelled/i);
+    // The server's own sentence (20251204130000) reaches the customer as written.
+    expect(
+      friendlyError("Your rider has already started, so this errand can't be cancelled. Message your rider or contact Norte."),
+    ).toMatch(/already started/i);
     expect(friendlyError("Choose a barangay from the list")).toMatch(/pick your barangay/i);
   });
 

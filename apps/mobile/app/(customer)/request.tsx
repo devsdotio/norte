@@ -2,6 +2,7 @@ import {
   ErrandStatus,
   RequestKind,
   formatPlace,
+  isErrandOpen,
   phpToCentavos,
   quoteIsFresh,
   resolveSettlementMode,
@@ -15,7 +16,10 @@ import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
 import type { StoreMode } from "@/features/customer/DeliverySection";
 import { PinPickerModal } from "@/features/map/PinPickerModal";
 import { usePabiliList } from "@/features/stores/pabili-list";
+import { confirmAction } from "@/lib/confirm";
 import { useCustomerPlace } from "@/lib/customer-place-context";
+import { haptics } from "@/lib/haptics";
+import { useLiveErrands } from "@/lib/use-live-errands";
 import {
   quoteDelivery,
   quoteRiderFees,
@@ -28,6 +32,7 @@ import {
   type ErrandReceiptRow,
 } from "@/lib/errand-receipts";
 import {
+  cancelErrand,
   createPabiliErrand,
   fetchErrand,
   matchNearbyRiders,
@@ -43,7 +48,8 @@ const QUOTE_DEBOUNCE_MS = 400;
 
 export default function PabiliRequestScreen() {
   const list = usePabiliList();
-  const params = useLocalSearchParams<{ store?: string }>();
+  // `errand`: open an existing errand (from Activity, or after creating one).
+  const params = useLocalSearchParams<{ store?: string; errand?: string }>();
   // Prefill from the store page's Pabili list, when there is one.
   const fromList = list.count > 0;
   const [description, setDescription] = useState(() => (fromList ? list.describe() : ""));
@@ -75,6 +81,7 @@ export default function PabiliRequestScreen() {
   const [riderError, setRiderError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   // The saved place loads after the first render: use its pin if none is set yet.
   useEffect(() => {
@@ -165,10 +172,14 @@ export default function PabiliRequestScreen() {
     setRiders(list);
   }, []);
 
+  // Reload riders when the errand or its status changes, not on every live reload.
+  const createdRef = useRef(created);
+  createdRef.current = created;
   useEffect(() => {
-    if (!created || created.status !== ErrandStatus.AwaitingRider) return;
-    void loadRiders(created);
-  }, [created, loadRiders]);
+    const errand = createdRef.current;
+    if (!errand || errand.status !== ErrandStatus.AwaitingRider) return;
+    void loadRiders(errand);
+  }, [created?.id, created?.status, loadRiders]);
 
   async function onSelectRider(riderId: string) {
     if (!created) return;
@@ -189,14 +200,16 @@ export default function PabiliRequestScreen() {
     }
   }
 
-  async function onRefreshStatus() {
-    if (!created) return;
-    setRefreshing(true);
-    setRiderError(null);
-    const result = await fetchErrand(created.id);
-    setRefreshing(false);
+  /** Re-read the errand. `quiet`: a live update or opening it, so no spinner. */
+  const reloadErrand = useCallback(async (errandId: string, quiet: boolean) => {
+    if (!quiet) {
+      setRefreshing(true);
+      setRiderError(null);
+    }
+    const result = await fetchErrand(errandId);
+    if (!quiet) setRefreshing(false);
     if (result.error) {
-      setRiderError(result.error);
+      if (!quiet) setRiderError(result.error);
       return;
     }
     if (!result.errand) return;
@@ -212,6 +225,49 @@ export default function PabiliRequestScreen() {
         setReceipt(receiptResult.receipt ?? null);
       }
     }
+  }, []);
+
+  function onRefreshStatus() {
+    if (created) void reloadErrand(created.id, false);
+  }
+
+  // Opened from Activity (or the app restarted on this screen): load that errand.
+  useEffect(() => {
+    if (params.errand) void reloadErrand(params.errand, true);
+  }, [params.errand, reloadErrand]);
+
+  // F5.6 — status changes arrive live while the errand is open on screen.
+  const liveId = created && isErrandOpen(created.status) ? created.id : null;
+  useLiveErrands(liveId ? { errandId: liveId } : null, () => {
+    if (liveId) void reloadErrand(liveId, true);
+  });
+
+  async function onCancelErrand() {
+    if (!created) return;
+    const sure = await confirmAction({
+      title: "Cancel this errand?",
+      message:
+        created.status === ErrandStatus.Confirmed
+          ? "Your rider has accepted but hasn't started shopping. They'll see it's cancelled. You can't undo this."
+          : "No rider will take it. You can't undo this.",
+      confirmLabel: "Cancel errand",
+      destructive: true,
+    });
+    if (!sure) return;
+    setCancelling(true);
+    setRiderError(null);
+    const result = await cancelErrand(created);
+    setCancelling(false);
+    if (result.error) {
+      haptics.error();
+      setRiderError(result.error);
+      // The status may have moved on (the rider started): show the latest.
+      void reloadErrand(created.id, true);
+      return;
+    }
+    haptics.success();
+    if (result.errand) setCreated(result.errand);
+    setRiders(null);
   }
 
   async function onOpenReceipt() {
@@ -287,6 +343,8 @@ export default function PabiliRequestScreen() {
       return;
     }
     setCreated(result.errand ?? null);
+    // Keep the errand on screen if the app reloads; Activity links here the same way.
+    if (result.errand) router.setParams({ errand: result.errand.id });
     list.clear();
     setReceipt(null);
     setDescription("");
@@ -339,7 +397,9 @@ export default function PabiliRequestScreen() {
         error={error}
         riderError={riderError}
         onCreate={() => void onCreate()}
-        onRefreshStatus={() => void onRefreshStatus()}
+        onRefreshStatus={onRefreshStatus}
+        cancelling={cancelling}
+        onCancelErrand={() => void onCancelErrand()}
         onOpenReceipt={() => void onOpenReceipt()}
         onSelectRider={(id) => void onSelectRider(id)}
         onReloadRiders={() => created && void loadRiders(created)}

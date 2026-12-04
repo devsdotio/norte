@@ -81,7 +81,8 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 
 | Table | Purpose |
 |-------|---------|
-| `errand_status_events` | Append-only: `errand_id`, `from_status`, `to_status`, `actor_id`, `at` |
+| `errand_status_events` | Append-only: `errand_id`, `from_status`, `to_status`, `actor_id`, `at`, `note` (ops reason, 1–500 chars; readable by the errand's customer and rider) |
+| `errand_cancel_cases` | One per `rider_fronts_cod` Pabili cancelled in `purchasing`/`in_transit`: rider, customer, receipt total (if any), goods budget, `assumed_spent_centavos` (taken off declared cash), `open` → `resolved` with `outcome` (`rider_paid_back` + amount, `rider_kept_goods`, `goods_returned`, `nothing_bought`), note, who/when. Rider selects own; no client writes; ops via `admin_resolve_cancel_case` |
 | `errand_receipts` | One Pabili receipt per errand: photo `storage_path`, `mime_type`, `goods_total_centavos`, submitting rider |
 | `rider_kyc_documents` | One row per `kind` (`government_id`, `drivers_license_front`, `drivers_license_back`, `vehicle_or`, `vehicle_cr`, `selfie`, `vehicle_photo` — the unit photo, required for every tier since `20251203100000`): `storage_path`, `mime_type`, `sha256` (content fingerprint for cross-account reuse), `review_status`, `review_note`, `reviewed_by`/`reviewed_at`; bucket `kyc-documents` is written only by the `kyc-upload` Edge Function (JPEG re-encode, no client writes) |
 | `rider_credit_ledger` *(planned, ADR-028)* | Append-only rider commission credit: `rider_id`, `entry` (`topup` / `hold` / `release` / `commission` / `adjustment`), `amount_centavos` (signed), `job_kind` + `job_id`, `topup_id`, `actor_id`, `reason`, `created_at`. Available credit = sum − open holds; one open hold per job (unique partial index). Writes only via RPCs |
@@ -113,13 +114,13 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251204110000_admin_send_back.sql` (27 files).
+Migrations live in `supabase/migrations/`; head is `20251204150000_cancel_goods_cases.sql` (31 files).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
 | Identity & config | `profiles`, `service_zones`, `rider_profiles`, `customer_addresses` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards), `20251202120000` (customer places), `20251204090000` (`zone_fare_config`, F7.5), `20251204100000` (`delivery_quotes`, errand pins and pricing columns, F3.3) |
-| Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000` |
-| Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000` |
+| Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000`, `20251204120000` (`errands` on Supabase Realtime, F5.6; RLS limits each subscriber to their own errands), `20251204130000` (`cancel_active_errand`: a customer may cancel only while `confirmed`; riders unchanged) |
+| Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000`, `20251204140000` (`admin_cancel_errand`: ops cancels any open errand with a reason, releases float; service role only, F7.4), `20251204150000` (`errand_cancel_cases`: fronted goods on a cancel after shopping started count as spent and open a case for ops) |
 | Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`, `20251203090000` (save-time validation), `20251203100000` (unit photo), `20251204110000` (admin send back: pending → resubmit, `sent_back` event, F1.10); cron job `20251129150000`, `20251202100000` |
 | **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages`; planned by ADR-027…032: `rider_credit_ledger`, `rider_credit_topups`, `job_offers`, `job_proofs`, `push_tokens`, `zone_service_fee_bands` | — |
 | Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are built; the app uses `create_errand_v2`; the old `create_errand` (still callable, revoked with the ADR-031 guards) is charged `service_zones.delivery_fee_base_centavos` (the fare at the shortest distance) | — |

@@ -1,13 +1,21 @@
 import type { ErrandListRow } from "@/lib/admin/errands";
-import { centavosToPhp, errandStatusLabel, errandStatusTone, toneFor } from "@norte/shared";
+import {
+  centavosToPhp,
+  errandStatusLabel,
+  errandStatusTone,
+  opsCanCancel,
+  toneFor,
+  type ErrandStatus,
+} from "@norte/shared";
 import { ClipboardList } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/notice";
 import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
 
+import { ErrandCancelControl } from "./errand-cancel-control";
 
-function peso(centavos: number): string {
+export function peso(centavos: number): string {
   return `₱${centavosToPhp(centavos).toLocaleString("en-PH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -24,7 +32,7 @@ export function ErrandsTable({ rows }: { rows: ErrandListRow[] }) {
   }
 
   return (
-    <TableFrame minWidth={860} label="Errands">
+    <TableFrame minWidth={980} label="Errands">
         <thead className={tableHead}>
           <tr>
             <th>Created</th>
@@ -35,6 +43,9 @@ export function ErrandsTable({ rows }: { rows: ErrandListRow[] }) {
             <th>Budget</th>
             <th>Delivery</th>
             <th>Drop-off</th>
+            <th className="text-right">
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody className={tableBody}>
@@ -63,6 +74,11 @@ export function ErrandsTable({ rows }: { rows: ErrandListRow[] }) {
               </td>
               <td className="text-ink-muted">{peso(row.deliveryFeeCentavos)}</td>
               <td className="text-ink-muted">{row.dropoffLandmark}</td>
+              <td className="text-right">
+                {opsCanCancel(row.status as ErrandStatus) ? (
+                  <ErrandCancelControl errandId={row.id} />
+                ) : null}
+              </td>
             </tr>
           ))}
         </tbody>

@@ -41,34 +41,43 @@ function receiptPath(errandId: string, mime: string): string {
   return `${errandId}/${Date.now()}-${suffix}.${extensionForMime(mime)}`;
 }
 
+/** What a receipt capture returned: the photo, nothing (rider backed out), or no camera access. */
+export type ReceiptCapture = { photo: PickedReceiptImage } | { cancelled: true } | { error: string };
+
 /**
- * F2.5 — pick the photo of the store receipt.
+ * F2.5 — photograph the store receipt with the in-app camera.
  *
- * Receipts are not identity evidence, so the gallery is allowed here. KYC
- * images are camera-only (`captureKycPhoto` in `./kyc-upload`).
+ * Camera only, like KYC (`captureKycPhoto` in `./kyc-upload`): the receipt total
+ * decides what the customer pays at the door, so it must be a photo taken on
+ * the spot, never an old or edited picture from the gallery.
  */
-export async function pickErrandReceiptImage(): Promise<PickedReceiptImage | null> {
+export async function captureErrandReceiptPhoto(): Promise<ReceiptCapture> {
   // Prototype on web: no camera, so a tap stands in for the capture.
-  if (PROTOTYPE_MODE && Platform.OS === "web") return proto.simulatedCapture();
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (PROTOTYPE_MODE && Platform.OS === "web") return { photo: await proto.simulatedCapture() };
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
-    return null;
+    return {
+      error: "Norte needs your camera to photograph the receipt. Allow camera access in your phone's Settings, then try again.",
+    };
   }
 
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const result = await ImagePicker.launchCameraAsync({
     mediaTypes: ["images"],
+    cameraType: ImagePicker.CameraType.back,
     quality: 0.85,
     allowsEditing: false,
   });
 
   if (result.canceled || !result.assets[0]) {
-    return null;
+    return { cancelled: true };
   }
 
   const asset = result.assets[0];
   return {
-    uri: asset.uri,
-    mimeType: resolveKycMime(asset.uri, asset.mimeType ?? asset.type),
+    photo: {
+      uri: asset.uri,
+      mimeType: resolveKycMime(asset.uri, asset.mimeType ?? asset.type),
+    },
   };
 }
 

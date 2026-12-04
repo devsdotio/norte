@@ -48,9 +48,45 @@ export function nextRiderStatus(
   }
 }
 
+/** Active statuses a **rider** may cancel from (`cancel_active_errand`). Customers: see `customerCancelPath`. */
 export const ACTIVE_CANCELLABLE: readonly ErrandStatus[] = [
   ErrandStatus.Confirmed,
   ErrandStatus.Purchasing,
   ErrandStatus.PickingUp,
   ErrandStatus.InTransit,
 ];
+/**
+ * Which server call a customer cancel uses, or null when the customer can't
+ * cancel any more (F5.6). Only before the rider starts buying or picking up:
+ * after that the rider may have spent their own cash, so ops handles it.
+ * - `unassigned` → `customer_cancel_errand` (no rider yet, or waiting for confirm)
+ * - `confirmed` → `cancel_active_errand` (rider accepted; releases their float)
+ */
+export type CustomerCancelPath = "unassigned" | "confirmed";
+
+export function customerCancelPath(status: ErrandStatus): CustomerCancelPath | null {
+  switch (status) {
+    case ErrandStatus.AwaitingRider:
+    case ErrandStatus.AwaitingConfirm:
+      return "unassigned";
+    case ErrandStatus.Confirmed:
+      return "confirmed";
+    default:
+      return null;
+  }
+}
+
+/** Still in progress: created and not yet delivered, cancelled or disputed. */
+export function isErrandOpen(status: ErrandStatus): boolean {
+  return status !== ErrandStatus.Draft && !TERMINAL.has(status);
+}
+
+/**
+ * Ops may cancel any open errand (`admin_cancel_errand`, F7.4) — the way out when a
+ * rider goes silent after the customer can no longer cancel. A reason is required.
+ */
+export const opsCanCancel = isErrandOpen;
+
+/** Shortest reason `admin_cancel_errand` accepts (trimmed); 500 is the most. */
+export const OPS_CANCEL_NOTE_MIN_CHARS = 10;
+export const OPS_CANCEL_NOTE_MAX_CHARS = 500;

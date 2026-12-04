@@ -89,7 +89,7 @@ export function ActiveJobCard({ job, locked, advancing, onAdvance, receipt, sett
           <KitButton
             variant="outline"
             icon={receipt.photoAttached ? "checkmark-circle" : "camera-outline"}
-            label={receipt.photoAttached ? "Photo attached. Change it" : "Attach receipt photo"}
+            label={receipt.photoAttached ? "Photo taken. Retake it" : "Take receipt photo"}
             onPress={receipt.onAttach}
             disabled={receipt.busy || locked}
           />

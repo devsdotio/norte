@@ -3,6 +3,7 @@ import { router, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 
 import { RiderHomeView } from "@/features/rider/RiderHomeView";
+import { alertNewPick, usePickAlert } from "@/features/rider/use-pick-alert";
 import { useAuth } from "@/lib/auth-context";
 import { haptics } from "@/lib/haptics";
 import { readRiderGps } from "@/lib/rider-location";
@@ -70,6 +71,13 @@ export default function RiderHomeScreen() {
   }, []);
 
   useRiderLocationSync(online && canGoOnline, onLocationSyncError);
+
+  // F5.6 — a customer picked this rider: buzz and open Jobs to confirm in time.
+  usePickAlert(online && canGoOnline ? user?.id : null, () => {
+    alertNewPick();
+    // navigate, not push: Home stays under Jobs, so a second pick must not stack another Jobs.
+    router.navigate("/jobs" as Href);
+  });
 
   async function onPullRefresh() {
     setRefreshing(true);

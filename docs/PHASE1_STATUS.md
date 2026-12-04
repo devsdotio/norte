@@ -51,7 +51,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **27 files**, head `20251204110000_admin_send_back.sql`; **all 27 applied to hosted** `NorteExpress` (2026-12-04, `db push --linked`)
+- [x] `supabase/migrations/*.sql` in repo — **31 files**, head `20251204150000_cancel_goods_cases.sql`; **all 31 applied to hosted** `NorteExpress` (2026-12-04, `db push --linked`)
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
@@ -85,10 +85,10 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
 | F2.1 | Create request | 🔧 | Request form (`app/(customer)/request.tsx`) (description, category, budget, drop-off + store pins) quotes first and orders with `create_errand_v2` (PR 18). **No photo attachment**; no Padeliver form |
-| F2.2 | Pick rider | 🔧 | Nearby list from `match_riders_nearby` (distance, tier, available float) matched at the errand's pins; per-rider fees via `quote_rider_fees` + `customer_select_rider_v2` on the rider basis. Rider name/avatar not exposed; the picked rider only sees the job after refreshing (F5.6) |
+| F2.2 | Pick rider | 🔧 | Nearby list from `match_riders_nearby` (distance, tier, available float) matched at the errand's pins; per-rider fees via `quote_rider_fees` + `customer_select_rider_v2` on the rider basis. Rider name/avatar not exposed; the picked rider is alerted while Norte is open (F5.6 part 1), not yet with the app closed |
 | F2.3 | Accept / decline / timeout | ✅ | Rider **Incoming jobs**: accept (reserves float) / decline + 5-min countdown; stale picks swept every minute by `expire_stale_rider_confirms()` via pg_cron, manual RPC still available |
 | F2.4 | Settlement mode UI | ⬜ | `resolveSettlementMode` runs in the customer form with float treated as infinite; no visible choice, no over-float/prefund warning |
-| F2.5 | Receipt capture | ✅ | `rider_submit_receipt` (photo + actual goods total, bucket `errand-receipts`) moves purchasing → in_transit; customer sees total, door amount and a signed-URL photo |
+| F2.5 | Receipt capture | ✅ | `rider_submit_receipt` (photo + actual goods total, bucket `errand-receipts`); the photo is taken with the in-app camera only, no gallery (2026-12-04, like KYC) moves purchasing → in_transit; customer sees total, door amount and a signed-URL photo |
 | F2.7 | Store directory | 🚫 | Phase 2. The customer home tab shows a mock store list with fictional sample data (`apps/mobile/src/features/stores/data.ts`); not connected to Supabase |
 | F2.8 | Fastest rider | ⬜ | ADR-027: offer to the closest eligible riders, first to accept wins |
 | F2.9 | Pabili service fee | ⬜ | ADR-029: by item-budget band per zone, in the quote, 100% to the rider |
@@ -113,7 +113,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | F5.3 | GPS & live map | ⬜ | Foreground GPS only: `expo-location`, ~60s refresh while online, manual refresh, `rider_update_location`. No map, no customer-side tracking, no background task |
 | F5.4 | Offline / SMS fallback | ⬜ | No outbox, no MMKV/SQLite wiring despite `ARCHITECTURE.md` |
 | F5.5 | Chat | ⬜ | No table, no UI |
-| F5.6 | Push + live status | ⬜ | ADR-032. Today riders see picks only by refreshing Jobs (the 5-min window often runs out), customers refresh status by hand, the Activity tab is empty and no screen calls the cancel RPCs |
+| F5.6 | Push + live status | 🔧 | **Part 1 built** (`feat/F5.6-push-live-status`): `errands` on Supabase Realtime (migration `20251204120000`, SQL `errands_realtime`); `useLiveErrands` re-reads the row on each change and on app foreground. Customer errand updates live, opens from Activity (`/request?errand=`), **Cancel** before shopping starts (`customerCancelPath`: awaiting rider/confirm → `customer_cancel_errand`, confirmed → `cancel_active_errand`); the server enforces the same rule since `20251204130000` (riders can still cancel any active errand). Rider: a pick buzzes the phone and opens Jobs while Norte is open; Jobs updates live (15 s poll while a pick waits, because Realtime can't tell a rider they were removed). Activity lists the customer's errands. **Part 2 not built:** push with the app closed — needs an Expo/EAS project, FCM and a development build (Expo Go can't receive remote push). Migration on hosted 2026-12-04; not yet tried on a phone |
 
 ### 1.6 Payments, float, ledger
 
@@ -133,7 +133,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | F7.2 | SOS | ⬜ | |
 | F7.3 | Ratings & incidents | ⬜ | |
 | F7.5 | Fare configuration | 🔧 | Built (`20251204090000`, ADR-026): versioned `zone_fare_config`, `fare_for_distance` (mirrored by `computeDeliveryFeeCentavos`, parity-tested), `admin_set_zone_fare`; web-admin `/zones` editor with flat / per-km / bands, distance basis, limits, live preview and history. Every zone seeded flat ₱55. Used by `quote_delivery`; the app orders through `create_errand_v2` (PR 18). The old `create_errand` still prices at the shortest distance and is revoked with the F3.3 guards |
-| F7.4 | Web admin | 🔧 | **KYC**, **errands**, **riders** (tier, KYC, toggles, float), **zones** (fare editor, F7.5) and **dashboard** (7-day status mix, fees, commission, fleet/queue, latest errands) read Supabase. **Settings is a placeholder**; no disputes, no top-up queue, no user management |
+| F7.4 | Web admin | 🔧 | **KYC**, **errands**, **riders** (tier, KYC, toggles, float), **zones** (fare editor, F7.5) and **dashboard** (7-day status mix, fees, commission, fleet/queue, latest errands) read Supabase. **Settings is a placeholder**; no disputes, no top-up queue, no user management. **Errands → Cancel** (with a reason) ends any open errand, e.g. a rider who goes silent after the customer can no longer cancel: `admin_cancel_errand` (`20251204140000`, SQL `admin_cancel_errand`) releases the rider's float and logs the reason, which the customer and rider can read (the apps don't show it yet). **To settle** (top of Errands): a Pabili the rider paid for that is cancelled after shopping started (rider drop or ops) takes the receipt total (or budget) off the rider's declared cash and opens a case; ops records what happened (`20251204150000`, SQL `cancel_goods_cases`) |
 | F7.6 | Top-up approval | ⬜ | ADR-028: approve/reject GCash top-up screenshots; credit adjustments with a reason |
 
 ---
@@ -156,7 +156,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 **Product** (pilot blockers are tracked in `docs/PILOT_CHECKLIST.md`)
 
 - Real SMS OTP not wired (test codes only) — F1.1
-- Riders aren't alerted to picks; customers refresh status by hand; Activity tab empty; no cancel button — F5.6
+- Riders aren't alerted to picks with Norte closed (push, F5.6 part 2); live status, Activity and Cancel are built (part 1)
 - Commission recorded but never collected; no credit check on online/accept — F6.3
 - Only "Pick my rider"; no Fastest rider — F2.8
 - No proof of delivery; no wrong-pin report — F3.4
@@ -191,7 +191,7 @@ Build order from `docs/plans/pilot-hardening.md` (each its own PR to `staging`):
 
 1. ~~**F1.10** admin "Send back"~~ — built and on hosted (`feat/F1.10-admin-send-back`); click through it in admin before merging.
 2. **F1.1** real SMS OTP (Semaphore).
-3. **F5.6** push notifications, live errand status, Activity list, customer cancel.
+3. **F5.6** part 1 built (live status, Activity, Cancel, in-app pick alert); part 2 push needs an Expo/EAS project + FCM + a development build.
 4. **F6.3 / F6.4 / F7.6** rider commission credit: ledger, GCash top-up approval, online/accept guards, hold → deduct / release.
 5. **F2.8** Fastest rider offers.
 6. **F3.3 guards + F2.9** service fee bands; revoke `create_errand`.

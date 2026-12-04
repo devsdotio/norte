@@ -16,6 +16,8 @@ const KNOWN: readonly [RegExp, string][] = [
   [/invalid login credentials/i, "That email and password don't match. Please try again."],
   [/email not confirmed/i, "This email hasn't been confirmed yet. Check your inbox for the confirmation link."],
   [/fare zone not found/i, "That fare zone no longer exists. Refresh the page to see the latest."],
+  [/case not found/i, "We couldn't find that case. Refresh the page to see the latest."],
+  [/errand not found/i, "We couldn't find that errand. Refresh the page to see the latest."],
   [/rider not found/i, "We couldn't find that rider. Refresh the page to see the latest."],
   [/violates|value too long|invalid input syntax|duplicate key/i,
     "Some details don't look right. Check them and try again."],

@@ -60,6 +60,9 @@ export type CustomerHomeViewProps = {
   riderError: string | null;
   onCreate: () => void;
   onRefreshStatus: () => void;
+  /** F5.6 — cancel before the rider starts shopping. */
+  cancelling: boolean;
+  onCancelErrand: () => void;
   onOpenReceipt: () => void;
   onSelectRider: (riderId: string) => void;
   onReloadRiders: () => void;
@@ -124,8 +127,8 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           <ErrandTracker
             errand={p.errand}
             receipt={p.receipt}
-            refreshing={p.refreshing}
-            onRefresh={p.onRefreshStatus}
+            cancelling={p.cancelling}
+            onCancel={p.onCancelErrand}
             onOpenReceipt={p.onOpenReceipt}
           />
         </Section>

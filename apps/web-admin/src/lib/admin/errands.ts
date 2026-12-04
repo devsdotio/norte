@@ -73,3 +73,107 @@ export async function fetchRecentErrands(limit = 50): Promise<ErrandListRow[]> {
     };
   });
 }
+
+/**
+ * Ops cancels an open errand (F7.4, `admin_cancel_errand`): releases the rider's
+ * reserved float and logs the reason, which the customer and rider can read.
+ */
+export async function cancelErrandAsAdmin(errandId: string, note: string): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_cancel_errand", {
+    p_admin_id: admin.userId,
+    p_errand_id: errandId,
+    p_note: note.trim(),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export type CancelCaseRow = {
+  id: string;
+  errandId: string;
+  cancelledFrom: string;
+  createdAt: string;
+  riderName: string;
+  riderPhone: string | null;
+  customerName: string;
+  dropoffLandmark: string;
+  receiptGoodsCentavos: number | null;
+  budgetGoodsCentavos: number;
+  assumedSpentCentavos: number;
+};
+
+/**
+ * Open "to settle" cases (20251204150000): a Pabili the rider paid for was
+ * cancelled after shopping started. Oldest first — the longest-waiting rider on top.
+ */
+export async function fetchOpenCancelCases(): Promise<CancelCaseRow[]> {
+  await assertAdmin();
+  const { data, error } = await createServiceClient()
+    .from("errand_cancel_cases")
+    .select(
+      `
+      id,
+      errand_id,
+      cancelled_from,
+      created_at,
+      receipt_goods_centavos,
+      budget_goods_centavos,
+      assumed_spent_centavos,
+      errand:errands!errand_cancel_cases_errand_id_fkey ( dropoff_landmark ),
+      rider:profiles!errand_cancel_cases_rider_id_fkey ( display_name, phone ),
+      customer:profiles!errand_cancel_cases_customer_id_fkey ( display_name, phone )
+    `,
+    )
+    .eq("status", "open")
+    .order("created_at", { ascending: true })
+    .limit(100);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (data ?? []).map((row) => {
+    const rider = normalizeProfileJoin(row.rider as ProfileJoin | ProfileJoin[] | null);
+    const customer = normalizeProfileJoin(row.customer as ProfileJoin | ProfileJoin[] | null);
+    const errandJoin = row.errand as { dropoff_landmark: string } | { dropoff_landmark: string }[] | null;
+    const errand = Array.isArray(errandJoin) ? errandJoin[0] : errandJoin;
+    return {
+      id: row.id as string,
+      errandId: row.errand_id as string,
+      cancelledFrom: row.cancelled_from as string,
+      createdAt: row.created_at as string,
+      riderName: displayName(rider, "Rider"),
+      riderPhone: rider?.phone ?? null,
+      customerName: displayName(customer, "Customer"),
+      dropoffLandmark: errand?.dropoff_landmark ?? "",
+      receiptGoodsCentavos:
+        row.receipt_goods_centavos == null ? null : Number(row.receipt_goods_centavos),
+      budgetGoodsCentavos: Number(row.budget_goods_centavos ?? 0),
+      assumedSpentCentavos: Number(row.assumed_spent_centavos ?? 0),
+    };
+  });
+}
+
+/** Ops closes a case with what happened (`admin_resolve_cancel_case`). */
+export async function resolveCancelCase(input: {
+  caseId: string;
+  outcome: string;
+  paidBackCentavos: number | null;
+  note: string;
+}): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_resolve_cancel_case", {
+    p_admin_id: admin.userId,
+    p_case_id: input.caseId,
+    p_outcome: input.outcome,
+    p_paid_back_centavos: input.paidBackCentavos,
+    p_note: input.note.trim() || null,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}

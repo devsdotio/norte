@@ -3,6 +3,9 @@ import { ErrandStatus, RequestKind } from "./enums";
 import {
   ACTIVE_CANCELLABLE,
   canRiderAdvance,
+  customerCancelPath,
+  isErrandOpen,
+  opsCanCancel,
   nextRiderStatus,
 } from "./errand-transitions";
 
@@ -71,5 +74,56 @@ describe("nextRiderStatus", () => {
         }
       }
     }
+  });
+});
+describe("customerCancelPath (F5.6)", () => {
+  it("cancels an errand with no confirmed rider through customer_cancel_errand", () => {
+    expect(customerCancelPath(ErrandStatus.AwaitingRider)).toBe("unassigned");
+    expect(customerCancelPath(ErrandStatus.AwaitingConfirm)).toBe("unassigned");
+  });
+
+  it("cancels a confirmed errand through cancel_active_errand", () => {
+    expect(customerCancelPath(ErrandStatus.Confirmed)).toBe("confirmed");
+  });
+
+  it("refuses once the rider is buying, picking up or on the way", () => {
+    for (const status of [
+      ErrandStatus.Purchasing,
+      ErrandStatus.PickingUp,
+      ErrandStatus.InTransit,
+      ErrandStatus.Delivered,
+      ErrandStatus.Cancelled,
+      ErrandStatus.Disputed,
+    ]) {
+      expect(customerCancelPath(status)).toBeNull();
+    }
+  });
+});
+
+describe("isErrandOpen", () => {
+  it("is open from awaiting a rider until delivery", () => {
+    expect(isErrandOpen(ErrandStatus.AwaitingRider)).toBe(true);
+    expect(isErrandOpen(ErrandStatus.InTransit)).toBe(true);
+  });
+
+  it("is closed for drafts and finished errands", () => {
+    expect(isErrandOpen(ErrandStatus.Draft)).toBe(false);
+    expect(isErrandOpen(ErrandStatus.Delivered)).toBe(false);
+    expect(isErrandOpen(ErrandStatus.Cancelled)).toBe(false);
+    expect(isErrandOpen(ErrandStatus.Disputed)).toBe(false);
+  });
+});
+
+describe("opsCanCancel", () => {
+  it("covers exactly the statuses admin_cancel_errand accepts", () => {
+    const open = Object.values(ErrandStatus).filter(opsCanCancel);
+    expect(open).toEqual([
+      ErrandStatus.AwaitingRider,
+      ErrandStatus.AwaitingConfirm,
+      ErrandStatus.Confirmed,
+      ErrandStatus.Purchasing,
+      ErrandStatus.PickingUp,
+      ErrandStatus.InTransit,
+    ]);
   });
 });
