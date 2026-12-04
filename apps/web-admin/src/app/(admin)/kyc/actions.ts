@@ -38,6 +38,18 @@ export async function rejectRiderKyc(
   return run(() => setRiderStatus(profileId, KycStatus.Rejected, { submittedAt, note }));
 }
 
+/**
+ * Return a pending application to the rider with what to change (F1.10) — e.g.
+ * a required photo added after they submitted. They edit and submit again.
+ */
+export async function sendBackRiderKyc(
+  profileId: string,
+  submittedAt: string | null,
+  note: string,
+): Promise<KycActionResult> {
+  return run(() => setRiderStatus(profileId, KycStatus.Resubmit, { submittedAt, note }));
+}
+
 /** Undo a mistaken reject — rider stays in queue for review. */
 export async function revertRiderKyc(
   profileId: string,

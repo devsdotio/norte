@@ -6,6 +6,7 @@ import {
   releaseRiderClaimsAction,
   revertRiderKyc,
   reviewKycDocumentAction,
+  sendBackRiderKyc,
 } from "@/app/(admin)/kyc/actions";
 import type { KycDocumentLink, RiderVehicleDetailsRow } from "@/lib/admin/kyc-documents";
 import type { KycReuseFlag } from "@/lib/admin/kyc-duplicates";
@@ -21,7 +22,7 @@ import {
   toneFor,
   type KycDocumentKind,
 } from "@norte/shared";
-import { AlertTriangle, Bike, Check, Clock, ImagePlus, Phone, Maximize2, RotateCcw, ScanEye, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, Bike, Check, Clock, CornerUpLeft, ImagePlus, Phone, Maximize2, RotateCcw, ScanEye, ShieldCheck, X } from "lucide-react";
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -119,7 +120,9 @@ export function KycQueueTable({
 }
 
 type DocUpdate = { kind: KycDocumentKind; status: KycDocumentReviewStatus; note: string | null };
-type RiderAction = "approve" | "reject" | "revert" | "release";
+type RiderAction = "approve" | "reject" | "revert" | "release" | "send_back";
+/** Which rider decision the reason box is open for. */
+type ReasonFor = "reject" | "send_back";
 
 function RiderReviewCard({
   row,
@@ -137,7 +140,7 @@ function RiderReviewCard({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [viewerKind, setViewerKind] = useState<KycDocumentKind | null>(null);
-  const [rejectingRider, setRejectingRider] = useState(false);
+  const [reasonFor, setReasonFor] = useState<ReasonFor | null>(null);
   const [riderNote, setRiderNote] = useState("");
   const [running, setRunning] = useState<RiderAction | null>(null);
 
@@ -150,6 +153,8 @@ function RiderReviewCard({
 
   const isRejected = status === KycStatus.Rejected;
   const isApproved = status === KycStatus.Approved;
+  // Only a pending application can be sent back (F1.10); `resubmit` is already with the rider.
+  const canSendBack = status === KycStatus.Pending;
 
   const requiredKinds = submitKycKindsForTier(row.vehicleTier as VehicleTier);
   const missing = requiredKinds.filter((k) => !docs.some((d) => d.kind === k));
@@ -159,6 +164,18 @@ function RiderReviewCard({
     (k) => docs.find((d) => d.kind === k)?.reviewStatus !== KycDocumentReviewStatus.Approved,
   ).length;
   const firstPending = docs.find((d) => d.reviewStatus === KycDocumentReviewStatus.Pending) ?? docs[0];
+  const missingLabels = missing.map((k) => kycDocumentKindLabels[k]);
+
+  const openReason = (next: ReasonFor) => {
+    setError(null);
+    setReasonFor(next);
+    // A send back usually means "add what's missing", so start the reason there.
+    setRiderNote(
+      next === "send_back" && missingLabels.length > 0
+        ? `Please add your ${missingLabels.join(", ")} and submit again.`
+        : "",
+    );
+  };
 
   const reviewDoc = (doc: ReviewDoc, approve: boolean, note?: string) => {
     setError(null);
@@ -186,9 +203,12 @@ function RiderReviewCard({
       if (action === "approve") setOptimisticStatus(KycStatus.Approved);
       if (action === "reject") setOptimisticStatus(KycStatus.Rejected);
       if (action === "revert") setOptimisticStatus(KycStatus.Pending);
+      if (action === "send_back") setOptimisticStatus(KycStatus.Resubmit);
       const result =
         action === "approve"
           ? await approveRiderKyc(row.profileId, row.submittedAt)
+          : action === "send_back"
+            ? await sendBackRiderKyc(row.profileId, row.submittedAt, riderNote)
           : action === "revert"
             ? await revertRiderKyc(row.profileId, row.submittedAt)
             : action === "release"
@@ -199,7 +219,7 @@ function RiderReviewCard({
         setError(result.error);
         return;
       }
-      setRejectingRider(false);
+      setReasonFor(null);
       setRiderNote("");
     });
   };
@@ -347,28 +367,32 @@ function RiderReviewCard({
 
       {/* Decision */}
       <div className="flex flex-col gap-2 lg:items-stretch">
-        {rejectingRider && !isRejected ? (
+        {reasonFor && !isRejected ? (
           <div className="animate-fade-in">
             <ReasonField
               value={riderNote}
               onChange={setRiderNote}
-              label="Reason for rejecting this rider"
-              placeholder="Why is this rider rejected?"
+              label={reasonFor === "send_back" ? "What should the rider change?" : "Reason for rejecting this rider"}
+              placeholder={reasonFor === "send_back" ? "What to add or fix before submitting again" : "Why is this rider rejected?"}
               minChars={KYC_REJECTION_NOTE_MIN_CHARS}
-              hint="The rider sees this."
+              hint={
+                reasonFor === "send_back"
+                  ? "The rider sees this, can edit their application and submit again."
+                  : "The rider sees this."
+              }
             />
             <div className="mt-1.5 flex justify-end gap-1.5">
-              <Button size="sm" variant="quiet" disabled={pending} onClick={() => setRejectingRider(false)}>
+              <Button size="sm" variant="quiet" disabled={pending} onClick={() => setReasonFor(null)}>
                 Cancel
               </Button>
               <Button
                 size="sm"
-                variant="danger"
+                variant={reasonFor === "send_back" ? "blue" : "danger"}
                 disabled={pending || riderNote.trim().length < KYC_REJECTION_NOTE_MIN_CHARS}
-                loading={running === "reject"}
-                onClick={() => run("reject")}
+                loading={running === reasonFor}
+                onClick={() => run(reasonFor)}
               >
-                Reject rider
+                {reasonFor === "send_back" ? "Send back" : "Reject rider"}
               </Button>
             </div>
           </div>
@@ -391,7 +415,7 @@ function RiderReviewCard({
               Release ID numbers
             </Button>
           </>
-        ) : rejectingRider ? null : (
+        ) : reasonFor ? null : (
           <>
             <Button
               size="sm"
@@ -404,12 +428,22 @@ function RiderReviewCard({
               <Check aria-hidden />
               Approve rider
             </Button>
-            {notApproved > 0 ? (
+            {missing.length > 0 && canSendBack ? (
+              <p className="text-center text-[11px] leading-snug text-warning">
+                Missing: {missingLabels.join(", ")}. Send back so the rider can add {missing.length === 1 ? "it" : "them"}.
+              </p>
+            ) : notApproved > 0 ? (
               <p className="text-center text-[11px] leading-snug text-ink-muted">
                 Approve {notApproved} more photo{notApproved === 1 ? "" : "s"} first
               </p>
             ) : null}
-            <Button size="sm" variant="dangerOutline" disabled={pending || isApproved} onClick={() => setRejectingRider(true)}>
+            {canSendBack ? (
+              <Button size="sm" variant="outline" disabled={pending} onClick={() => openReason("send_back")}>
+                <CornerUpLeft aria-hidden />
+                Send back
+              </Button>
+            ) : null}
+            <Button size="sm" variant="dangerOutline" disabled={pending || isApproved} onClick={() => openReason("reject")}>
               <X aria-hidden />
               Reject rider
             </Button>
