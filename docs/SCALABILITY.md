@@ -40,6 +40,8 @@ There is **no** custom Kubernetes requirement for Phase 1–2 if the above rules
 | **List my errands** | p95 &lt; 150ms | Index `(customer_id, created_at DESC)`; paginate 20 |
 | **Rider location on map** | Smooth UX, low DB load | Throttle updates; presence row only (see `DATABASE.md`) |
 | **Xendit webhook** | Idempotent, fast 200 | Unique idempotency key; async status reconcile |
+| **Fastest-rider offer (F2.8)** | Offers out p95 < 1 s | One RPC picks ≤ 5 riders from the nearby query and inserts `job_offers`; pushes sent after commit (queue / Edge Function), never inside the transaction; first accept wins under a row lock |
+| **Credit check (F6.3)** | Adds < 20 ms to accept | Sum over the rider's ledger with index `(rider_id, created_at)`; a cached balance row only if sums get slow (Tier 2+) |
 
 ## Realtime strategy
 
@@ -49,6 +51,7 @@ Supabase Realtime is convenient but **not** infinite scale.
 2. **Do not** broadcast all rider locations to all customers.
 3. **Throttle** location patches server-side if clients misbehave (rate limit RPC).
 4. **Fallback:** polling presence every 10s on weak networks (`F5.4`) instead of permanent Realtime.
+5. **Push, not Realtime, for alerts (ADR-032):** riders learn about picks and offers by Expo push; Realtime only while a screen showing the user's own errand is open.
 
 **Tier 2+:** If connection count approaches plan limits, prefer **polling + REST** for non-critical screens and reserve Realtime for in-trip tracking only.
 
@@ -71,7 +74,10 @@ Implement progressively:
 | Endpoint / action | Pilot limit |
 |-------------------|-------------|
 | Create errand | e.g. 10 / hour / customer |
-| Delivery quote (`quote_delivery`) | 30 / hour / customer (cheap today: PostGIS only; the limit matters once a paid router is added) |
+| Delivery quote (`quote_delivery`) | 30 / hour / customer (cheap today: PostGIS only). With Google Routes (ADR-030): cache by rounded pins, fall back to the estimate on errors, Cloud budget alert at $1; 10,000 free calls/month |
+| Fastest-rider request | One open offer round per errand; at most 2 rounds (widen once) |
+| Top-up request | e.g. 5 pending / rider; screenshot size capped |
+| Push sends | Batched via the Expo push API (≤ 100 per request); expired tokens deleted on `DeviceNotRegistered` |
 | OTP / sign-in | Supabase Auth defaults + provider limits |
 | Location update RPC | e.g. 4 / minute / rider min |
 | Admin export | Auth + audit log |

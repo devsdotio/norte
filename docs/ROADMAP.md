@@ -2,6 +2,10 @@
 
 Aligned with `docs/PILOT.md` and `docs/PAYMENTS.md`. Live status: **`docs/PHASE1_STATUS.md`**.
 
+## Now — pilot hardening (2026-12-04)
+
+Order and reasons in **`docs/plans/pilot-hardening.md`**; pass/fail in **`docs/PILOT_CHECKLIST.md`**. It pulls these items ahead of the sprints below: F1.10 send back → F1.1 SMS → F5.6 push + live status → F6.3/F6.4/F7.6 commission credit → F2.8 fastest rider → F3.3 guards + F2.9 service fee → F3.4 proof of delivery → F3.1 Padeliver form.
+
 ## Sprint 1 — Foundation & trust
 
 - ✅ Supabase migrations per **`docs/DATABASE.md`**: PostGIS, profiles, `rider_profiles`, `service_zones`, `rider_presence`, `errands`, RLS, pick/accept/decline RPCs
@@ -24,7 +28,7 @@ Aligned with `docs/PILOT.md` and `docs/PAYMENTS.md`. Live status: **`docs/PHASE1
 
 - ⬜ F3.1–F3.4: Padeliver E2E, delivery-fee-only settlement
 - ⬜ F6.2 Xendit prefund path for over-float Pabili (manual GCash proof first, ADR-013)
-- ⬜ F6.3–F6.4 commission wallet + ledger (`ledger_entries`, `payment_intents`)
+- ⬜ F6.3–F6.4 rider commission credit + ledger (`rider_credit_ledger`, ADR-028); prefund `payment_intents` later
 
 ## Sprint 4 — Safety & Bogo launch
 

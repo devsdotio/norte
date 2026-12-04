@@ -59,6 +59,7 @@ Both devs run the same local tools, so use them before opening or grepping files
 | `docs/team/` | **Two-dev coordination: WORKBOARD + session logs** |
 | `docs/BLUEPRINT_ALIGNMENT.md` | PDF blueprint vs repo — decided and open differences |
 | `docs/PHASE1_STATUS.md` | **Live status: done / next / gaps** |
+| `docs/PILOT_CHECKLIST.md` | **Pilot pass/fail checks** (rider, customer, ops) |
 | `docs/PHASE1_LOCKED.md` | **Locked pilot parameters** |
 | `docs/PAYMENTS.md` | Settlement modes, float, commission, ledger |
 | `docs/FEATURES.md` | Feature IDs + tracker (`[x]` = pilot-usable) |
@@ -80,7 +81,7 @@ Both devs run the same local tools, so use them before opening or grepping files
 1. Import domain rules from **`@norte/shared`** — never duplicate settlement/float logic in apps.
 2. **Tests with domain changes** — update `*.test.ts` in the same PR (ADR-012).
 3. **Configurable pilot** — use `PHASE1_BOGO` / zone DTO, not magic numbers in UI.
-4. Float vs commission wallet stay separate (ADR-009).
+4. Float vs commission credit stay separate (ADR-009, ADR-028).
 5. Extend product via `docs/MODULES.md` checklist (enum → schema → test → migration → UI module).
 6. Phase 1: Pabili + Padeliver only; Bogo zone only.
 7. **DB / migrations** follow `docs/DATABASE.md`; capacity-sensitive features follow `docs/SCALABILITY.md`.

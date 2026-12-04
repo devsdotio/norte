@@ -45,7 +45,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | Table | Purpose |
 |-------|---------|
 | `profiles` | 1:1 with `auth.users`; role, display name, phone, locale |
-| `rider_profiles` | Tier, KYC status (`draft` → `pending` → `approved` / `rejected` / `resubmit` / `suspended`), service toggles, `kyc_submitted_at`, KYC consent (`kyc_consent_at`, `kyc_consent_version`); commission wallet balance is planned, not migrated |
+| `rider_profiles` | Tier, KYC status (`draft` → `pending` → `approved` / `rejected` / `resubmit` / `suspended`), service toggles, `kyc_submitted_at`, KYC consent (`kyc_consent_at`, `kyc_consent_version`); commission credit lives in the planned `rider_credit_ledger` (ADR-028), not a balance column |
 | `rider_vehicle_details` | 1:1 unit data read off the license + OR/CR: plate, OR/CR numbers, make/model/color, franchise, engine/chassis, license number + expiry |
 | `customer_addresses` | A customer's saved places (ADR-023): label (`home`/`work`/`other`), barangay, landmark, optional in-zone point, derived `zone_id`, one `is_default` per user. Written only by `save_customer_address` |
 | `service_zones` | Polygon, slug, `enabled`, `phase`, `delivery_fee_base_centavos` (legacy flat fee; superseded by `zone_fare_config`) |
@@ -84,13 +84,24 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `errand_status_events` | Append-only: `errand_id`, `from_status`, `to_status`, `actor_id`, `at` |
 | `errand_receipts` | One Pabili receipt per errand: photo `storage_path`, `mime_type`, `goods_total_centavos`, submitting rider |
 | `rider_kyc_documents` | One row per `kind` (`government_id`, `drivers_license_front`, `drivers_license_back`, `vehicle_or`, `vehicle_cr`, `selfie`, `vehicle_photo` — the unit photo, required for every tier since `20251203100000`): `storage_path`, `mime_type`, `sha256` (content fingerprint for cross-account reuse), `review_status`, `review_note`, `reviewed_by`/`reviewed_at`; bucket `kyc-documents` is written only by the `kyc-upload` Edge Function (JPEG re-encode, no client writes) |
-| `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency |
+| `rider_credit_ledger` *(planned, ADR-028)* | Append-only rider commission credit: `rider_id`, `entry` (`topup` / `hold` / `release` / `commission` / `adjustment`), `amount_centavos` (signed), `job_kind` + `job_id`, `topup_id`, `actor_id`, `reason`, `created_at`. Available credit = sum − open holds; one open hold per job (unique partial index). Writes only via RPCs |
+| `rider_credit_topups` *(planned, F7.6)* | GCash top-up requests: rider, amount, screenshot `storage_path` (private bucket, server-written), reference no., `status` (`pending` / `approved` / `rejected`), reviewer + reason. Approval appends a `topup` ledger row in the same transaction |
+| `job_proofs` *(planned, ADR-031)* | Pickup / drop-off photos and "Pin was wrong" reports: `job_kind` + `job_id`, `kind`, `storage_path`, `point`, rider, `created_at` |
+| `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency (prefund / Xendit; commission uses `rider_credit_ledger`) |
 | `payment_intents` | Xendit / manual prefund IDs, status, link to errand |
 | `errand_settlements` | Door cash record: receipt goods, delivery fee, tip, 12% commission, cash collected, change |
 
 **Ledger idempotency:** `UNIQUE (provider, idempotency_key)` on `ledger_entries` (or `payment_events`). Webhooks must be safe to retry (ADR-004).
 
 **Indexes:** `(errand_id, created_at)` on events; `(rider_id, created_at)` on ledger for earnings views.
+
+### 3b. Dispatch & alerts (planned, ADR-027 / ADR-032)
+
+| Table | Purpose |
+|-------|---------|
+| `job_offers` | Fastest-rider offers: `job_kind` + `job_id`, `rider_id`, `round`, `status` (`open` / `accepted` / `lost` / `expired` / `declined`), `expires_at`. Index `(rider_id, status)` for the rider's open offers; accept is one RPC that locks the job row, checks one-active-job, float and credit, and closes the other offers |
+| `push_tokens` | Expo push token per device: `profile_id`, `token` (unique), `platform`, `last_seen_at`; owner-only RLS |
+| `zone_service_fee_bands` | Versioned Pabili service-fee bands per zone (`up_to_goods_centavos`, `fee_centavos`), like `zone_fare_config` (ADR-029); quotes and errands gain `service_fee_centavos` |
 
 ### 4. Messaging (Phase 1 lean)
 
@@ -110,8 +121,8 @@ Migrations live in `supabase/migrations/`; head is `20251204100000_delivery_quot
 | Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000` |
 | Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000` |
 | Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`, `20251203090000` (save-time validation), `20251203100000` (unit photo); cron job `20251129150000`, `20251202100000` |
-| **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages` | — |
-| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are built; apps that still call the old `create_errand` are charged `service_zones.delivery_fee_base_centavos` (the fare at the shortest distance) | — |
+| **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages`; planned by ADR-027…032: `rider_credit_ledger`, `rider_credit_topups`, `job_offers`, `job_proofs`, `push_tokens`, `zone_service_fee_bands` | — |
+| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are built; the app uses `create_errand_v2`; the old `create_errand` (still callable, revoked with the ADR-031 guards) is charged `service_zones.delivery_fee_base_centavos` (the fare at the shortest distance) | — |
 
 Every table added above needs its group, RLS policies and access-path indexes in the same migration.
 
