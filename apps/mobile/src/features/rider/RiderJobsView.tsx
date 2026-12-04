@@ -13,8 +13,16 @@ import {
   space,
 } from "@/components/kit";
 import type { ErrandRow } from "@/lib/errands";
+import type { PinKind } from "@norte/shared";
 
-import { ActiveJobCard, type ReceiptForm, type SettleForm } from "./ActiveJobCard";
+import {
+  ActiveJobCard,
+  type DropoffForm,
+  type PinReportForm,
+  type ReceiptForm,
+  type SettleForm,
+} from "./ActiveJobCard";
+import { PinReportDialog } from "./PinReportDialog";
 import { secondsLeft } from "./catalog";
 import { IncomingJobCard } from "./IncomingJobCard";
 
@@ -30,6 +38,16 @@ export type RiderJobsViewProps = {
   onAdvance: (job: ErrandRow) => void;
   receiptFor: (job: ErrandRow) => ReceiptForm;
   settleFor: (job: ErrandRow) => SettleForm;
+  dropoffFor: (job: ErrandRow) => DropoffForm;
+  pinReportFor: (job: ErrandRow) => PinReportForm;
+  /** The job whose "Pin was wrong" dialog is open. */
+  pinDialog: {
+    job: ErrandRow | null;
+    reported: PinKind[];
+    busy: boolean;
+    onSubmit: (pin: PinKind, note: string) => void;
+    onClose: () => void;
+  };
   onReload: () => void;
   onBack?: () => void;
 };
@@ -66,6 +84,8 @@ export function RiderJobsView(p: RiderJobsViewProps) {
                 onAdvance={() => p.onAdvance(job)}
                 receipt={p.receiptFor(job)}
                 settle={p.settleFor(job)}
+                dropoff={p.dropoffFor(job)}
+                pinReport={p.pinReportFor(job)}
               />
             ))}
           </View>
@@ -114,6 +134,7 @@ export function RiderJobsView(p: RiderJobsViewProps) {
           </View>
         )}
       </Section>
+      <PinReportDialog key="pin-dialog" {...p.pinDialog} />
     </AppScreen>
   );
 }

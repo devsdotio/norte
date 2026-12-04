@@ -21,7 +21,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | R6 | Is alerted at once (push) when picked or offered a job — both "Pick my rider" and "Fastest rider" | ⚠️ with Norte open: a pick buzzes and opens Jobs (F5.6 part 1); no push with the app closed yet; no Fastest rider | Phone | F5.6, F2.8 |
 | R7 | Accepts or declines within the window; can't hold two active jobs; accept checks float **and** credit | ⚠️ window, one-job and float work; no credit check | SQL `errand_lifecycle` | F2.3, F6.3 |
 | R8 | Pabili: buys, takes the receipt photo in the app (camera only, no gallery) + actual total; customer sees the door amount | ✅ | SQL + Phone | F2.5 |
-| R9 | Takes a drop-off photo, collects cash, settles; commission is deducted from credit | ⚠️ commission held at accept and charged at delivery (SQL `rider_credit`); no drop-off photo yet | SQL + Phone | F2.6, F3.4, F6.3 |
+| R9 | Takes a drop-off photo, collects cash, settles; commission is deducted from credit | ✅ drop-off photo required before settling (SQL `proof_of_delivery`); commission held at accept and charged at delivery (SQL `rider_credit`). Not yet checked on a phone | SQL + Phone | F2.6, F3.4, F6.3 |
 
 ## Customer
 
@@ -42,7 +42,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 |---|---|---|---|---|
 | O1 | Sets the zone fare and sees a preview; new quotes use it, old errands keep theirs | ✅ | Admin + SQL `fares` | F7.5 |
 | O2 | Approves top-ups and adjusts credit with a reason; every change is logged | ✅ Top-ups page, Riders → Adjust, Settings (SQL `rider_credit`); not yet clicked through on hosted | Admin + SQL | F7.6 |
-| O3 | Sees wrong-pin reports and proof photos for a disputed errand | ❌ | Admin | F3.4 |
+| O3 | Sees wrong-pin reports and proof photos for a disputed errand | ⚠️ web-admin Errands lists open wrong-pin reports (pin vs rider location, customer flag, mark reviewed) and links drop-off photos (SQL `proof_of_delivery`); not yet checked in the browser | Admin | F3.4 |
 | O4 | Cancels a stuck errand with a reason; the rider's float is released and the reason logged | ⚠️ Built (`admin_cancel_errand`, SQL test); not yet clicked in admin | Admin + SQL `admin_cancel_errand` | F7.4 |
 | O5 | A Pabili cancelled after the rider paid shows under **To settle**; ops records the outcome (paid back + amount, kept goods, returned, nothing bought) | ⚠️ Built (`errand_cancel_cases`, SQL test); not yet clicked in admin | Admin + SQL `cancel_goods_cases` | F7.4 |
 

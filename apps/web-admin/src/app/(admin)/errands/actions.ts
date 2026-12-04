@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { cancelErrandAsAdmin, resolveCancelCase } from "@/lib/admin/errands";
+import { reviewPinReport } from "@/lib/admin/pin-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 /** Returned, not thrown: production server actions hide thrown messages. */
@@ -35,4 +36,9 @@ export async function resolveCancelCaseAction(
   note: string,
 ): Promise<ErrandActionResult> {
   return run(() => resolveCancelCase({ caseId, outcome, paidBackCentavos, note }));
+}
+
+/** Close a "Pin was wrong" report (ADR-031). */
+export async function reviewPinReportAction(reportId: string, note: string): Promise<ErrandActionResult> {
+  return run(() => reviewPinReport(reportId, note));
 }

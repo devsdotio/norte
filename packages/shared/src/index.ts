@@ -6,6 +6,7 @@ export * from "./domain/enums";
 export * from "./domain/kyc";
 export * from "./domain/fares";
 export * from "./domain/service-fee";
+export * from "./domain/proof";
 export * from "./domain/geo";
 export * from "./domain/kyc-events";
 export * from "./domain/rider-identity";

@@ -75,6 +75,10 @@ type Store = {
   errands: Map<string, ErrandRow>;
   pickedAt: Map<string, number>;
   receipts: Map<string, ErrandReceiptRow>;
+  /** Drop-off photo per errand (ADR-031). */
+  dropoffProofs: Map<string, { storagePath: string; createdAt: string }>;
+  /** Wrong-pin reports as `${errandId}:${pin}`. */
+  pinReports: Set<string>;
   incomingSeeded: boolean;
   /** Commission credit (ADR-028), newest last. */
   ledger: CreditLedgerRow[];
@@ -93,6 +97,8 @@ const store: Store = {
   errands: new Map(),
   pickedAt: new Map(),
   receipts: new Map(),
+  dropoffProofs: new Map(),
+  pinReports: new Set(),
   incomingSeeded: false,
   // Starts with enough to go online, so the prototype rider can try jobs at once.
   ledger: [
@@ -690,13 +696,52 @@ export async function settleErrand(input: {
   await protoDelay(700);
   const errand = store.errands.get(input.errandId);
   if (!errand) return { error: "That job no longer exists." };
+  if (!store.dropoffProofs.has(errand.id)) return { error: "Take the drop-off photo before you collect payment." };
   const due = doorSettlementDueCentavos({
     goodsCentavos: store.receipts.get(errand.id)?.goodsTotalCentavos ?? 0,
     deliveryFeeCentavos: errand.deliveryFeeCentavos,
+    serviceFeeCentavos: errand.serviceFeeCentavos,
     tipCentavos: input.tipCentavos,
   });
   if (input.cashCollectedCentavos < due) return { error: `Collect at least ${peso(due)} before completing.` };
   return { errand: update(errand.id, { status: ErrandStatus.Delivered }) };
+}
+
+/* Proof of delivery + wrong pin (ADR-031) */
+
+export async function submitDropoffProof(
+  errandId: string,
+): Promise<{ proof?: { storagePath: string; createdAt: string }; error?: string }> {
+  await protoDelay(700);
+  const errand = store.errands.get(errandId);
+  if (!errand || errand.status !== ErrandStatus.InTransit) return { error: "This errand has already moved on. Pull down to see the latest." };
+  const proof = { storagePath: "prototype/dropoff.jpg", createdAt: nowIso() };
+  store.dropoffProofs.set(errandId, proof);
+  return { proof };
+}
+
+export async function fetchDropoffProof(
+  errandId: string,
+): Promise<{ proof?: { storagePath: string; createdAt: string } | null; error?: string }> {
+  await protoDelay(200);
+  return { proof: store.dropoffProofs.get(errandId) ?? null };
+}
+
+export async function proofSignedUrl(): Promise<{ url?: string; error?: string }> {
+  await protoDelay(200);
+  return { error: "Photos aren't stored in the prototype." };
+}
+
+export async function reportWrongPin(errandId: string, pin: string): Promise<{ error?: string }> {
+  await protoDelay(500);
+  const key = `${errandId}:${pin}`;
+  if (store.pinReports.has(key)) return { error: "You already reported this pin. Norte will look into it." };
+  store.pinReports.add(key);
+  return {};
+}
+
+export async function fetchMyPinReports(): Promise<Set<string>> {
+  return new Set(store.pinReports);
 }
 
 // ---------------------------------------------------------------------------

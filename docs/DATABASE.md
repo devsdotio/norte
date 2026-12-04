@@ -88,7 +88,8 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `rider_credit_ledger` | Append-only rider commission credit (ADR-028, `20251204160000`): `rider_id`, `entry` (`topup` + / `hold` − / `release` + / `commission` − / `adjustment` ±), `amount_centavos` (signed), `job_kind` + `job_id`, `topup_id`, `actor_id`, `reason`. **Balance = SUM(amount)**; a job has one hold and at most one release (unique index), so a hold is open until its release. Update/delete blocked by trigger; no client or service-role writes; riders select their own. Writes per rider are serialised by an advisory lock (`rider_credit_lock`) |
 | `rider_credit_topups` | Rider top-up requests (F7.6): amount, **GCash reference number** (10–16 digits; unique among non-rejected requests), `pending` → `approved` / `rejected` (reason required), reviewer. Approval appends the `topup` ledger row in the same transaction. No screenshot: rider photos are camera-only. Web-admin reads balances with `admin_rider_credit_balances(uuid[])` (service role only) |
 | `payment_settings` | One row: Norte's GCash name + number (top-ups closed until set), `min_online_credit_centavos` (₱200), top-up min/max (₱100 / ₱5,000). Signed-in users read; ops changes via `admin_set_payment_settings` |
-| `job_proofs` *(planned, ADR-031)* | Pickup / drop-off photos and "Pin was wrong" reports: `job_kind` + `job_id`, `kind`, `storage_path`, `point`, rider, `created_at` |
+| `job_proofs` | Proof photos (ADR-031, `20251204190000`): `job_kind` + `job_id`, `kind` (`dropoff` now; `pickup` later), `rider_id`, `storage_path` (`{errand_id}/…` in the private `job-proofs` bucket), `mime_type`; one per job and kind (a retake replaces it). Written only by `rider_submit_dropoff_proof` (in transit, object must exist); the errand's customer and rider read. `rider_settle_errand` needs a drop-off row |
+| `job_pin_reports` | "Pin was wrong" (ADR-031): `job_kind` + `job_id`, `pin` (`pickup` = store / pickup point, `dropoff`), rider, customer, step, note (≤ 300), the rider's last location + time, `open` → `reviewed` (by, at, note). One per pin per job. Written by `rider_report_wrong_pin` (any active step; fee unchanged) and `admin_review_pin_report` (service role). Riders read their own; customers don't see reports |
 | `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency (prefund / Xendit; commission uses `rider_credit_ledger`) |
 | `payment_intents` | Xendit / manual prefund IDs, status, link to errand |
 | `errand_settlements` | Door cash record: receipt goods, delivery fee, tip, 12% commission, cash collected, change |
@@ -115,7 +116,7 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251204180000_fare_guards_service_fee.sql` (34 files).
+Migrations live in `supabase/migrations/`; head is `20251204190000_proof_of_delivery.sql` (35 files).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
@@ -123,7 +124,7 @@ Migrations live in `supabase/migrations/`; head is `20251204180000_fare_guards_s
 | Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000`, `20251204120000` (`errands` on Supabase Realtime, F5.6; RLS limits each subscriber to their own errands), `20251204130000` (`cancel_active_errand`: a customer may cancel only while `confirmed`; riders unchanged) |
 | Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000`, `20251204140000` (`admin_cancel_errand`: ops cancels any open errand with a reason, releases float; service role only, F7.4), `20251204150000` (`errand_cancel_cases`: fronted goods on a cancel after shopping started count as spent and open a case for ops) |
 | Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`, `20251203090000` (save-time validation), `20251203100000` (unit photo), `20251204110000` (admin send back: pending → resubmit, `sent_back` event, F1.10); cron job `20251129150000`, `20251202100000` |
-| **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages`; planned by ADR-027…032: `rider_credit_ledger`, `rider_credit_topups`, `job_offers`, `job_proofs`, `push_tokens`, `zone_service_fee_bands` | — |
+| **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages`; planned by ADR-027/032: `job_offers`, `push_tokens` | — |
 | Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are built; the app uses `create_errand_v2`; the old `create_errand` is **service_role only** since `20251204180000` (ADR-031). Same migration: `zone_fare_config.service_fee_bands` (jsonb `[{over_centavos, fee_centavos}]`, ADR-029), `delivery_quotes.goods_centavos` + `service_fee_centavos`, `errands.service_fee_centavos`, `errand_settlements.service_fee_centavos`; helpers `pricing_meters()` (under 150 m prices as 0 m) and `service_fee_for_goods()` (internal) | — |
 
 Every table added above needs its group, RLS policies and access-path indexes in the same migration.

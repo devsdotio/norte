@@ -36,7 +36,7 @@
 | Fastest rider | Offer to the closest **5** eligible riders within **5 km**; offer lasts **45 s**; first accept wins; no taker → widen to the zone match radius (8 km) once → back to the pick list. Only on the store → drop-off fare basis. **Not built** — add these numbers to `pilot-bogo.ts` with F2.8 |
 | Rider decline / timeout (Pick my rider) | Customer **re-picks** (no auto-assign) — `riderConfirmTimeoutSeconds`: **300** (5 min) |
 | Settlement modes | `rider_fronts_cod` \| `customer_prefund_rider` \| `customer_paid_seller` |
-| Proof of delivery (ADR-031) | Drop-off photo (in-app camera) before settling, both services |
+| Proof of delivery (ADR-031) | Built. Drop-off photo (in-app camera) before settling, both services. "Pin was wrong": fee stays locked; a customer with **2** reports (`PHASE1_BOGO.wrongPinFlagReports`) is flagged for ops review |
 | Alerts (ADR-032) | Expo push for offers, picks, status changes, top-ups, KYC decisions |
 
 ## Auth & trust (Phase 1)

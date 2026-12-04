@@ -22,13 +22,22 @@ type ErrandTrackerProps = {
   cancelling: boolean;
   onCancel: () => void;
   onOpenReceipt: () => void;
+  /** Set when the rider's drop-off photo can be opened (ADR-031). */
+  onOpenDropoffPhoto?: () => void;
 };
 
 /**
  * Electric Blue status card for the customer's errand (the inspo's "Delivery
  * Status"). The status updates live (F5.6); pull down to re-check by hand.
  */
-export function ErrandTracker({ errand, receipt, cancelling, onCancel, onOpenReceipt }: ErrandTrackerProps) {
+export function ErrandTracker({
+  errand,
+  receipt,
+  cancelling,
+  onCancel,
+  onOpenReceipt,
+  onOpenDropoffPhoto,
+}: ErrandTrackerProps) {
   const goods = receipt ? receipt.goodsTotalCentavos : errand.estimatedGoodsCentavos;
   const dueAtDoor = doorSettlementDueCentavos({
     goodsCentavos: goods,
@@ -77,7 +86,7 @@ export function ErrandTracker({ errand, receipt, cancelling, onCancel, onOpenRec
           value={peso(centavosToPhp(dueAtDoor))}
         />
 
-        {receipt || canCancel ? (
+        {receipt || canCancel || onOpenDropoffPhoto ? (
           <View style={styles.actions}>
             {receipt ? (
               <KitButton
@@ -86,6 +95,15 @@ export function ErrandTracker({ errand, receipt, cancelling, onCancel, onOpenRec
                 icon="receipt-outline"
                 label="Receipt"
                 onPress={onOpenReceipt}
+              />
+            ) : null}
+            {onOpenDropoffPhoto ? (
+              <KitButton
+                flex
+                variant="outline"
+                icon="image-outline"
+                label="Drop-off photo"
+                onPress={onOpenDropoffPhoto}
               />
             ) : null}
             {canCancel ? (

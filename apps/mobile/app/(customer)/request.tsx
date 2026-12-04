@@ -31,6 +31,7 @@ import {
   receiptSignedUrl,
   type ErrandReceiptRow,
 } from "@/lib/errand-receipts";
+import { fetchDropoffProof, proofSignedUrl, type DropoffProof } from "@/lib/job-proofs";
 import {
   cancelErrand,
   createPabiliErrand,
@@ -81,6 +82,7 @@ export default function PabiliRequestScreen() {
   const [riderError, setRiderError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
+  const [dropoffProof, setDropoffProof] = useState<DropoffProof | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
   // The saved place loads after the first render: use its pin if none is set yet.
@@ -233,6 +235,14 @@ export default function PabiliRequestScreen() {
         setReceipt(receiptResult.receipt ?? null);
       }
     }
+
+    // ADR-031: the rider's drop-off photo, once delivered.
+    if (result.errand.status === ErrandStatus.Delivered) {
+      const proofResult = await fetchDropoffProof(result.errand.id);
+      if (!proofResult.error) setDropoffProof(proofResult.proof ?? null);
+    } else {
+      setDropoffProof(null);
+    }
   }, []);
 
   function onRefreshStatus() {
@@ -276,6 +286,16 @@ export default function PabiliRequestScreen() {
     haptics.success();
     if (result.errand) setCreated(result.errand);
     setRiders(null);
+  }
+
+  async function onOpenDropoffPhoto() {
+    if (!dropoffProof) return;
+    const result = await proofSignedUrl(dropoffProof.storagePath);
+    if (result.error || !result.url) {
+      setRiderError(result.error ?? "We couldn't open the photo. Please try again.");
+      return;
+    }
+    await Linking.openURL(result.url);
   }
 
   async function onOpenReceipt() {
@@ -359,6 +379,7 @@ export default function PabiliRequestScreen() {
     if (result.errand) router.setParams({ errand: result.errand.id });
     list.clear();
     setReceipt(null);
+    setDropoffProof(null);
     setDescription("");
     setBudget("");
     setDropoff(savedDropoff);
@@ -413,6 +434,7 @@ export default function PabiliRequestScreen() {
         cancelling={cancelling}
         onCancelErrand={() => void onCancelErrand()}
         onOpenReceipt={() => void onOpenReceipt()}
+        onOpenDropoffPhoto={dropoffProof ? () => void onOpenDropoffPhoto() : undefined}
         onSelectRider={(id) => void onSelectRider(id)}
         onReloadRiders={() => created && void loadRiders(created)}
       />

@@ -64,6 +64,7 @@ export type CustomerHomeViewProps = {
   cancelling: boolean;
   onCancelErrand: () => void;
   onOpenReceipt: () => void;
+  onOpenDropoffPhoto?: () => void;
   onSelectRider: (riderId: string) => void;
   onReloadRiders: () => void;
 };
@@ -130,6 +131,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             cancelling={p.cancelling}
             onCancel={p.onCancelErrand}
             onOpenReceipt={p.onOpenReceipt}
+            onOpenDropoffPhoto={p.onOpenDropoffPhoto}
           />
         </Section>
       ) : null}
