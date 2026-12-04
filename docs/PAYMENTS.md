@@ -94,7 +94,7 @@ Separate from the **commission credit** (prepaid, ADR-028). Float is **working c
 2. **Lock:** `create_errand` (or, with the rider basis, picking the rider) copies the quoted fee, distance, points and fare version onto the errand. It never changes afterwards, even if ops edits the fares.
 3. **Collect:** the rider collects the locked fee at the door with the goods (mode 1) or alone (modes 2B, 3); `rider_settle_errand` reads it from the errand.
 4. **Commission:** 12% of the locked fee, unchanged.
-5. **Service fee (Pabili, ADR-029, built):** the same quote adds a fee by item-budget band, set per zone by ops (default ₱0). It is locked with the delivery fee, collected at the door and goes **100% to the rider**; no commission on it.
+5. **Service fee (Pabili, ADR-029, built):** the same quote adds a fee by item-budget band, set per zone by ops (default ₱0). It is locked with the delivery fee, collected at the door and goes **100% to the rider**; no commission on it. It is charged on every Pabili, including one the customer already paid the seller for (`customer_paid_seller`): the rider still shops and carries it (decided 2026-12-05).
 
 **Guards (ADR-031, built):** pins must be inside the zone and within the zone's max distance, "any nearby store" pays the zone's `no_store_fee`, quotes last 10 minutes and are single use, store/pickup ↔ drop-off under 150 m prices as a 0 m trip, and apps can't order without a quote (`create_errand` revoked). A rider can report a wrong pin (fee stays locked, ops reviews); the rider takes a drop-off photo before settling. Road distance from Google Routes replaces the straight-line estimate once billing exists (ADR-030).
 
