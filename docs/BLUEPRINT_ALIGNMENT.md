@@ -43,7 +43,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 |---|-------|-----|------|--------|
 | P1 | Phase 1 product model | Merchant marketplace (F2.1–F2.5: store discovery, menus/modifiers, cart, merchant queue, promos) | Pasabuy errands; merchant directory is optional Phase 2 (F2.7) | **DECIDED — repo** (ADR-019). Marketplace → Phase 2 as F8.1–F8.6 |
 | P2 | Service names | Norte **Food & Mart**, Norte **Padala** | Norte **Pabili**, Norte **Padeliver** (`ServiceVertical`; old names kept as `LegacyServiceVertical`) | **DECIDED — repo** (ADR-019) |
-| P3 | Dispatch | Capability-based dispatch to the tier | Customer picks rider; system only filters eligibility | **DECIDED — repo** (ADR-008/019) |
+| P3 | Dispatch | Capability-based dispatch to the tier | Customer chooses: **Pick my rider** (list) or **Fastest rider** (offer to the closest eligible riders, first accept wins); the server filters eligibility | **DECIDED — both** (ADR-008/019, ADR-027, 2026-12-04) |
 | P4 | Roles | Customer, Driver, **Merchant** profiles (F1.2) | Customer + rider in mobile; `merchant` exists in `UserRole` enum only; admin is admin-only | **DECIDED — repo** for Phase 1; merchant role arrives with F8.x |
 | P5 | Terminology | "Driver" | "Rider" in UI/DB (`rider_profiles`), `UserRole.Driver` in enum | ALIGNED (repo says rider; fine) |
 | P6 | Tagline | "Every ride, every errand, one local app." | Same | ALIGNED |
@@ -54,7 +54,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 |---|-------|-----|------|--------|
 | B1 | Commission basis | 10–15% per delivery or completed transaction | **12% of delivery fee only** at pilot (PHASE1_LOCKED) | **DECIDED — repo** for pilot; 10–15% is the target range across zones |
 | B2 | Payment gateway | PayMongo **or** Xendit | Xendit (ADR-004); manual GCash proof first (ADR-013) | **DECIDED — repo**; PayMongo noted as fallback if Xendit onboarding stalls |
-| B3 | Driver prepaid wallet | ₱200–₱500, auto-deduct per cash trip | Same concept (min ₱200, F6.3) — **not built**; separate from float (ADR-009) | ALIGNED, gap |
+| B3 | Driver prepaid wallet | ₱200–₱500, auto-deduct per cash trip | Prepaid **commission credit**: GCash top-up approved by admin, ₱200 to go online, commission held at accept and deducted at delivery (F6.3, F7.6) — **not built**; separate from float (ADR-009) | **DECIDED** (ADR-028, 2026-12-04), gap |
 | B4 | COD "abono" caps per tier | Yes | Tier float caps ₱500 / ₱1,500 / ₱2,500 / ₱5,000 + 110% reserve | ALIGNED (repo is the concrete version) |
 | B5 | Merchant SaaS: zero setup fee, paid home-feed placement, promos/vouchers | Phase 1 | Not planned for Phase 1 | **DECIDED — repo**; F8.5 in Phase 2 |
 | B6 | Settlement modes, receipt capture, receipt mismatch (F2.4–F2.6, F6.5) | Not in PDF | Core of repo | **DECIDED — repo** (needed for pasabuy) |
@@ -76,11 +76,11 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 | # | Topic | PDF | Repo | Status |
 |---|-------|-----|------|--------|
 | T1 | Driver location | Background GPS via Android foreground service | Foreground only, ~60 s while online (PHASE1_LOCKED) | **DECIDED — repo** for pilot; background = F5.3 |
-| T2 | Matching inputs | Tier, radius, **wallet balance** | Zone, distance, KYC, toggles, tier float, settlement mode (`match_riders_nearby`) | ALIGNED; add commission-wallet ≥ ₱200 check when F6.3 lands |
+| T2 | Matching inputs | Tier, radius, **wallet balance** | Zone, distance, KYC, toggles, tier float, settlement mode (`match_riders_nearby`); planned: credit ≥ the job's commission (ADR-028) | ALIGNED; credit check lands with F6.3 |
 | T3 | Mobile libraries | NativeWind, Reanimated, Gesture Handler, FlashList, Zustand, TanStack Query, RHF, MMKV/SQLite, maps, task-manager, notifications, Sentry | Not installed yet; docs previously implied they were | **DECIDED — PDF as target**; `ARCHITECTURE.md` now marks each as installed vs target |
 | T4 | Admin portal | "Admin & Merchant Portal", shadcn/ui, heatmaps | Admin only, hand-rolled UI, no heatmaps | **DECIDED — repo** for Phase 1 (merchant portal = F8.6); shadcn + heatmaps = target |
-| T5 | Maps vendor | Google Maps Platform or Mapbox/OpenRouteService | OpenFreeMap (OpenStreetMap) tiles; distance estimated in PostGIS; road routing later (ADR-025) | **DECIDED** — OpenStreetMap-based, free |
-| T6 | SMS | Semaphore / Twilio | Same, undecided (`OPEN_QUESTIONS.md` #1) | ALIGNED (still open) |
+| T5 | Maps vendor | Google Maps Platform or Mapbox/OpenRouteService | OpenFreeMap (OpenStreetMap) tiles; distance estimated in PostGIS (ADR-025); Google Routes road distance once billing exists (ADR-030); openrouteservice free tier ruled out (non-commercial) | **DECIDED** — OpenStreetMap map, Google Routes later |
+| T6 | SMS | Semaphore / Twilio | **Semaphore** chosen 2026-12-01, not wired (`OPEN_QUESTIONS.md` #1, F1.1) | **DECIDED**, gap |
 | T7 | Sign-in | Phone OTP **& social** | Phone OTP only; social deferred | **DECIDED — repo** for pilot |
 | T8 | Build/CI | EAS + Sentry | GitHub Actions (typecheck + tests); no `eas.json`, no Sentry | ALIGNED, gap |
 | T9 | Geography | Bogo as an example of regional hubs | Bogo zone, then 4th District via `service_zones` | ALIGNED |
@@ -89,9 +89,9 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 
 | # | Topic | PDF | Repo | Status |
 |---|-------|-----|------|--------|
-| D1 | Palette | Electric Blue `#3760F8`, Volt Lime `#D2FC5A`, Midnight Ink `#17161C`, Lavender Mist `#DAD9FB` | Royal Cobalt `#1D4ED8`, Tropical Teal `#14B8A6`, Fresh Mint `#5EEAD4`, Navy `#0F172A`, Charcoal `#18181B` (`tokens.ts`, web-admin Tailwind, Android icon bg) | **DECIDED — PDF** (ADR-020) — applied 2026-12-01 |
-| D2 | Service accent colors | Food = Lime, Padala = Blue, Sakay = Lavender, Barkada = Ink | Pabili red `#EF4444`, Padeliver amber `#F59E0B`, Sakay green, Barkada blue | **DECIDED — PDF** (ADR-020) — applied; red moved to functional `danger` |
-| D3 | Typography | **Figtree** everywhere (ExtraBold display, −0.03em) | Plus Jakarta Sans / Outfit display, Inter UI | **DECIDED — PDF** (ADR-020) — web-admin done; mobile font loading pending |
+| D1 | Palette | Electric Blue `#3760F8`, Volt Lime `#D2FC5A`, Midnight Ink `#17161C`, Lavender Mist `#DAD9FB` | Electric Blue `#3760F8`, **Sunset Coral `#FF7A59`**, **Graphite Navy `#12141F`**, Lavender Mist `#DAD9FB` (`packages/shared/src/brand/tokens.ts`, web-admin, mobile) | **DECIDED — repo** (ADR-024 supersedes ADR-020's palette; Rendyll to confirm) |
+| D2 | Service accent colors | Food = Lime, Padala = Blue, Sakay = Lavender, Barkada = Ink | Follows the ADR-024 palette; ADR-020 accents not adopted | **DECIDED — repo** (ADR-024) |
+| D3 | Typography | **Figtree** everywhere (ExtraBold display, −0.03em) | Figtree in web-admin and mobile (loaded in `apps/mobile/app/_layout.tsx`) | **DECIDED — PDF** (ADR-020), applied |
 | D4 | Logo | Winged-circle emblem, app icon on Midnight Ink squircle; final assets pending | Placeholder Expo icons | gap — waiting on assets |
 
 ### Feature-ID map (PDF → repo)

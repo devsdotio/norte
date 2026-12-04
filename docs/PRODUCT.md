@@ -9,6 +9,14 @@
 
 Norte is a **provincial pasabuy and delivery** platform. Customers describe what they need; **choose a nearby rider**; the rider **confirms**, then **buys and/or picks up** items and delivers. Vehicle **tiers** (bicycle → sedan) control capacity and trust—not a traditional mall-style merchant marketplace at launch.
 
+## Why Norte (selling point)
+
+- **You choose your rider — or speed.** Pick a rider you know and trust (your *suki*: name, tier, rating, their fee), or tap **Fastest rider** and the closest eligible riders get the job at once (ADR-027). Big apps only dispatch.
+- **Local riders, local places.** Bogo riders onboarded directly (bicycle to sedan); landmark-first addresses (ADR-023).
+- **A fee you see before you order.** Distance-based, quoted by the server and locked; it never changes after you order (ADR-026).
+- **Riders protected too.** Cash fronted for Pabili is capped by tier and reserved per job; commission comes from prepaid credit, so riders are never chased for it (ADR-028).
+- **Built to grow.** Dispatch, credit, quotes and proofs are shared by every service, so rides (Sakay/Barkada) and later modules plug in (`MODULES.md`).
+
 **Target launch:** Bogo City, Cebu → **4th District, North Cebu** via `service_zones`.
 
 **Phase 1:** Norte **Pabili** + Norte **Padeliver** + rider onboarding + payments/float rules.  
@@ -17,9 +25,9 @@ Norte is a **provincial pasabuy and delivery** platform. Customers describe what
 ## Core customer journey
 
 1. **Create request** — text, photos, category (food, grocery, pharmacy, other), estimated budget, pickup hint, drop-off + landmarks.
-2. **Pick a rider** — see online riders (tier, rating, available float for your estimate).
+2. **Get a rider** — **Pick my rider** from online riders who can take it (tier, rating, each rider's fee), or **Fastest rider** (first eligible rider to accept). Fee is quoted and locked before ordering.
 3. **Rider confirms** — accept or decline; job starts only after confirm.
-4. **Fulfillment** — Pabili: rider purchases (receipt); Padeliver: pickup only.
+4. **Fulfillment** — Pabili: rider purchases (receipt photo + actual total); Padeliver: pickup only. Live status and push alerts (ADR-032); drop-off photo as proof (ADR-031).
 5. **Settle** — per mode in [`PAYMENTS.md`](./PAYMENTS.md) (COD with rider float, prefund, or delivery-only).
 
 ## Service verticals
@@ -39,7 +47,7 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 
 | Mode | Plain language |
 |------|----------------|
-| **Rider fronts (COD)** | Small Pabili: rider pays store, customer reimburses goods + the quoted delivery fee (distance-based per zone, ADR-026; pilot default ₱55 flat) (+ tip) at door |
+| **Rider fronts (COD)** | Small Pabili: rider pays store, customer reimburses goods + the quoted delivery fee (distance-based per zone, ADR-026; pilot default ₱55 flat) + Pabili service fee if the zone sets one (ADR-029) (+ tip) at door |
 | **Payment-first** | Large/custom: prefund rider (GCash/Xendit) or pay store before rider buys |
 | **Delivery only** | Padeliver: customer pays **delivery fee** on arrival |
 
@@ -58,7 +66,7 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 
 ## Platform mechanics
 
-- **Customer-picked rider** (not dispatch-only); system still filters by distance, tier, cargo size, float.
+- **Customer chooses** Pick my rider or Fastest rider (ADR-027); the server filters by zone, distance, KYC, service toggle, tier, float and commission credit. Cargo-size filtering is planned (F3.2), not built.
 - Driver **multi-service toggles** (Pabili / Padeliver / later ride).
 - **Float + settlement mode** enforced server-side before accept.
 - Safety: pre-shift selfie, live share link, SOS, ratings (`COMPLIANCE.md`).
@@ -66,7 +74,8 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 ## Business model
 
 - **12%** commission on the **delivery fee** at pilot (10–15% target when zones vary).
-- Driver **commission wallet** for platform deductions—separate from pasabuy cash float.
+- Rider **prepaid commission credit** (GCash top-up, admin-approved; ₱200 to go online; held per job, deducted on delivery — ADR-028), separate from pasabuy cash float.
+- Pabili **service fee** by item budget (per zone, default ₱0) goes to the rider (ADR-029).
 - Optional later: featured store pins in discovery.
 
 ## Brand
@@ -114,6 +123,6 @@ through `font` in `apps/mobile/src/components/kit/theme.ts` — one family per w
 
 ### Logo & usage
 
-Winged-circle emblem (three stacked layers: Volt Lime + Lavender Mist wing sweeps over an Electric Blue base).
+Winged-circle emblem (three stacked layers: Volt Lime + Lavender Mist wing sweeps over an Electric Blue base) — blueprint description; final assets pending and will follow the ADR-024 palette.
 App icon: full-color emblem centered on a Midnight Ink squircle, no wordmark. 1-color black/white versions for
 receipts, uniforms, box stencils. **Final assets pending** — placeholder Expo icons in `apps/mobile/assets`.

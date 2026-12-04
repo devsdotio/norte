@@ -10,7 +10,7 @@ Norte must add **Sakay**, new settlement rules, zones, and partner APIs without 
 ├─────────────────────────────────────────────────┤
 │  packages/shared — domain, config, Zod, pure fn  │
 ├─────────────────────────────────────────────────┤
-│  packages/<optional> — e.g. @norte/maps-google   │
+│  packages/<optional> — provider adapters (later) │
 ├─────────────────────────────────────────────────┤
 │  Supabase — data, RLS, Edge Functions (use cases)│
 └─────────────────────────────────────────────────┘
@@ -27,6 +27,22 @@ Norte must add **Sakay**, new settlement rules, zones, and partner APIs without 
 | **rides** | sakay, barkada | 2 | extend enums + new schemas folder |
 | **zones** | config | 1 | `serviceZoneSchema`, `PHASE1_BOGO` → `zones/bogo.ts` later |
 
+## Shared job services (ADR-027, 028, 031)
+
+Every service a rider performs is a **job**. These parts are written once and keyed by
+`job_kind` (`errand` today; `ride` in Phase 2) + `job_id`, never by `errand_id` alone:
+
+| Service | Table / RPCs (planned unless noted) | What a new module gets for free |
+|---------|--------------------------------------|---------------------------------|
+| Quote | `delivery_quotes` + `fare_for_distance()` (built) | Server-priced, locked, single-use fee |
+| Dispatch | pick list (built) + `job_offers` (Fastest rider) | Both ways to get a rider; one active job per rider |
+| Commission credit | `rider_credit_ledger` (hold / commission / release) | Commission held at accept, charged at completion |
+| Proof | `job_proofs` (pickup / drop-off photos) | Evidence for disputes |
+| Alerts | `push_tokens` + server-side sender | Push for offers and status |
+
+A new module adds its `job_kind`, its own table for the job's details, and calls these. It does **not**
+add its own wallet, offer or proof tables.
+
 ### Adding a new vertical (checklist)
 
 1. ADR in `docs/DECISIONS.md` + feature rows in `docs/FEATURES.md`.
@@ -36,6 +52,7 @@ Norte must add **Sakay**, new settlement rules, zones, and partner APIs without 
 5. Edge Function per use case: `reserve-float`, `complete-errand`, not one mega-handler.
 6. Mobile: `apps/mobile/src/modules/<name>/` — screens, hooks only; import shared types.
 7. Feature flag in `service_zones` or remote config to enable per zone.
+8. Reuse the shared job services above (register the new `job_kind`).
 
 ## Folder convention (when mobile exists)
 
@@ -56,7 +73,7 @@ packages/shared/src/
 
 - Bogo locked values: `packages/shared/src/config/pilot-bogo.ts`.
 - Production: load zone overrides from DB; **defaults stay tested** against locked doc.
-- Never hardcode `55` or tier caps in UI — import `PHASE1_BOGO` or zone DTO.
+- Never hardcode fees (₱55, service-fee bands), credit minimums or tier caps in UI — import `PHASE1_BOGO` or read the zone config / quote.
 
 ## API stability
 

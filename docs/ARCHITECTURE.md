@@ -28,7 +28,7 @@ in the PR of the feature that first needs it, not speculatively.
 | Camera / KYC capture | `expo-image-picker` (camera only for KYC), `expo-file-system` | installed |
 | Validation | Zod (via `@norte/shared`) | installed (shared) |
 | Background GPS | `expo-task-manager` + Android foreground service | target — F5.3 |
-| Maps | MapLibre GL JS + OpenFreeMap tiles in `react-native-webview` (works in Expo Go) | target — ADR-025, F3.1/F5.3 |
+| Maps | MapLibre GL JS + OpenFreeMap tiles in `react-native-webview` (works in Expo Go) | installed — ADR-025, PR 18; live tracking map F5.3 |
 | Styling | NativeWind | target — today: StyleSheet + `src/components/ui.tsx` |
 | Animation / gestures / lists | Reanimated, Gesture Handler, FlashList | target — map bottom sheets, long lists |
 | State | Zustand (client) + TanStack Query (server cache) | target — today: React state + `src/lib/*` hooks |
@@ -59,9 +59,9 @@ in the PR of the feature that first needs it, not speculatively.
 | Concern | Choice | Notes |
 |---------|--------|-------|
 | SMS OTP | Semaphore or Twilio | TBD in `OPEN_QUESTIONS.md` |
-| Push | FCM via `expo-notifications` | |
+| Push | Expo push via `expo-notifications` (ADR-032, F5.6, not built) | |
 | Payments | **Xendit** | Webhooks → ledger in Postgres |
-| Maps/routing | **OpenFreeMap** tiles (no key); distance = PostGIS straight line × zone road factor in `quote_delivery`; OSRM or Google routing later (ADR-025) | `MapsProvider` in shared package |
+| Maps/routing | **OpenFreeMap** tiles (no key); distance = PostGIS straight line × zone road factor in `quote_delivery`; Google Routes later (ADR-030); self-hosted OSRM optional | `MapsProvider` in shared package |
 | Monitoring | Sentry | Mobile + web |
 
 ## Geographic rollout

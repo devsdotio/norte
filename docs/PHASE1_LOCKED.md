@@ -20,17 +20,24 @@
 | Tier 4 cap | ₱5,000 |
 | Float reserve on accept | **110%** of estimated goods |
 | Delivery fee | **Distance-based, set per zone by ops** in web-admin (ADR-026): flat, per-km or distance bands; distance basis store → drop-off or rider → store → drop-off. Fixed by a server quote before the customer commits. **Default for every zone: flat ₱55, store → drop-off** until ops changes it |
-| Maps | **OpenFreeMap** tiles in MapLibre GL JS (web view in the app), no key or account; distance = straight line × zone road factor, computed in the database (ADR-025). Road routing (OSRM or Google) is a later upgrade |
+| Maps | **OpenFreeMap** tiles in MapLibre GL JS (web view in the app), no key or account; distance = straight line × zone road factor, computed in the database (ADR-025). **Google Routes** road distance once a Google billing account exists (ADR-030) |
+| Quote guards (ADR-031) | Built: pins inside the zone, max distance, `no_store_fee`, 10-min single-use quote. **Not built:** the 150 m rule and revoking `create_errand` (add the number to `pilot-bogo.ts` with F3.3). Rules: pins inside the zone; zone max distance (default 20 km); store/pickup ↔ drop-off under **150 m** priced at the zone minimum; quote valid **10 min**, single use, bound to its pins; "any nearby store" = zone `no_store_fee`; no errand without a quote |
+| Pabili service fee (ADR-029) | By item-budget band, per zone, set by ops; **100% to the rider**. Default **₱0** in every band |
 | Commission | **12%** of **delivery fee only** |
-| Min commission wallet balance | ₱200 |
+| Rider commission credit (ADR-028) | Prepaid. Top-up: GCash to Norte + screenshot, **admin approves** (Xendit later). Commission **held at accept**, deducted at delivery, released on cancel. Never negative |
+| Min credit to go online | **₱200** (`PHASE1_BOGO.commissionWalletMinBalancePhp`) |
+| Accept / be offered a job | Available credit ≥ that job's commission, **and** float covers the estimate |
 
 ## Customer ↔ rider flow
 
 | Item | Value |
 |------|--------|
-| Rider matching | Customer **picks** rider from eligible list |
-| Rider decline / timeout | Customer **re-picks** (no auto-assign) — `riderConfirmTimeoutSeconds`: **300** (5 min) |
+| Rider matching | Customer chooses: **Pick my rider** (eligible list) or **Fastest rider** (ADR-027) |
+| Fastest rider | Offer to the closest **5** eligible riders within **5 km**; offer lasts **45 s**; first accept wins; no taker → widen to the zone match radius (8 km) once → back to the pick list. Only on the store → drop-off fare basis. **Not built** — add these numbers to `pilot-bogo.ts` with F2.8 |
+| Rider decline / timeout (Pick my rider) | Customer **re-picks** (no auto-assign) — `riderConfirmTimeoutSeconds`: **300** (5 min) |
 | Settlement modes | `rider_fronts_cod` \| `customer_prefund_rider` \| `customer_paid_seller` |
+| Proof of delivery (ADR-031) | Drop-off photo (in-app camera) before settling, both services |
+| Alerts (ADR-032) | Expo push for offers, picks, status changes, top-ups, KYC decisions |
 
 ## Auth & trust (Phase 1)
 
@@ -38,7 +45,7 @@
 |------|--------|
 | Sign-in | **Phone OTP only** (social deferred) |
 | Rider verification (F1.4/F1.5) | **Every KYC image** (ID, license front/back, OR/CR, selfie) is captured in-app with the camera — gallery uploads are blocked. Ops compares the selfie to the license front; vendor liveness / face-match → Phase 2 |
-| Rider KYC documents (F1.4) | Gov ID, license **front + back**, vehicle **OR + CR**, selfie. Tiers 2–4 also type plate, OR/CR numbers, make/model/color and license number + expiry; tier 1 (bicycle/e-bike) needs ID + selfie only. **Planned (F1.7, ADR-021):** + Barangay Clearance and vehicle photos for tier 1, + NBI/Police Clearance for tiers 2–4 |
+| Rider KYC documents (F1.4) | Gov ID, license **front + back**, vehicle **OR + CR**, selfie. **Every tier** also takes a **unit photo** on the Unit step (ops reads make, model and color from it). Tiers 2–4 type plate, OR/CR numbers and license number + expiry; tier 1 (bicycle/e-bike) needs ID + selfie + unit photo only. **Planned (F1.7, ADR-021):** + Barangay Clearance for tier 1, + NBI/Police Clearance for tiers 2–4 |
 | One account per rider (F1.8) | One phone, one government ID number, one license number, one plate. Blocked by the database at submit (ADR-022) |
 | Minimum rider age | **18** (`PHASE1_BOGO.riderMinAgeYears`) |
 | KYC retention | Images kept **12 months after deactivation** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`) |
@@ -61,4 +68,4 @@
 
 ## Still not locked (see `OPEN_QUESTIONS.md`)
 
-SMS provider (Semaphore chosen, not wired), Supabase region, GitHub CODEOWNERS handles.
+SMS provider (Semaphore chosen, not wired), Supabase region, GitHub CODEOWNERS handles, who owns Norte's GCash account for rider top-ups.
