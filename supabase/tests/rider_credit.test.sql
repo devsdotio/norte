@@ -37,6 +37,11 @@ set gcash_account_name = null, gcash_number = null, min_online_credit_centavos =
 -- Only this test's riders are online (rolled back).
 update public.rider_presence set online = false;
 
+-- ADR-031 (20251204190000): settling needs a drop-off photo; this stands in for the upload + RPC.
+create function pg_temp.dropoff_photo(p_errand uuid) returns void language sql security definer as
+  $$insert into public.job_proofs (job_kind, job_id, kind, rider_id, storage_path, mime_type)
+    select 'errand', e.id, 'dropoff', e.rider_id, e.id || '/d.jpg', 'image/jpeg' from public.errands as e where e.id = p_errand$$;
+grant execute on function pg_temp.dropoff_photo(uuid) to public;
 create function pg_temp.act_as(p_id text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',
@@ -226,6 +231,7 @@ select is((select held_centavos from public.rider_credit_summary()), pg_temp.fee
 select is(pg_temp.entries('cr first'), array['hold'], 'one hold for the job');
 select public.rider_advance_errand(pg_temp.eid('cr first'), 'purchasing');
 select public.rider_submit_receipt(pg_temp.eid('cr first'), pg_temp.eid('cr first') || '/r.jpg', 'image/jpeg', 9000);
+select pg_temp.dropoff_photo(pg_temp.eid('cr first'));
 select public.rider_settle_errand(pg_temp.eid('cr first'), 100000);
 select is(pg_temp.credit('00000000-0000-4000-8000-0000000007a2'), 30000 - pg_temp.fee_hold('cr first'),
   'delivery keeps the same balance: the hold became the charge');

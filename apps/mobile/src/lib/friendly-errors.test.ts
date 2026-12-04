@@ -42,6 +42,17 @@ describe("friendlyError", () => {
     );
   });
 
+  it("passes proof-of-delivery and pin report messages through (ADR-031)", () => {
+    for (const message of [
+      "Take the drop-off photo before you collect payment.",
+      "You already reported this pin. Norte will look into it.",
+      "This errand has no store pin. Report the drop-off pin instead.",
+      "The photo didn't upload. Please take it again.",
+    ]) {
+      expect(friendlyError(message)).toBe(message);
+    }
+  });
+
   it("uses the fallback for empty input", () => {
     expect(friendlyError("")).toMatch(/try again/i);
     expect(friendlyError(undefined, "We couldn't load your errands.")).toBe("We couldn't load your errands.");

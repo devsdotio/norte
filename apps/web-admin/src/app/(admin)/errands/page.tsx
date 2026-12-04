@@ -1,13 +1,19 @@
 import { AdminHeader } from "@/components/admin/header";
 import { CancelCasesTable } from "@/components/errands/cancel-cases-table";
 import { ErrandsTable } from "@/components/errands/errands-table";
+import { PinReportsTable } from "@/components/errands/pin-reports-table";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { fetchOpenCancelCases, fetchRecentErrands } from "@/lib/admin/errands";
+import { fetchDropoffPhotoUrls, fetchOpenPinReports } from "@/lib/admin/pin-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 export default async function ErrandsPage() {
-  const [errands, cases] = await Promise.allSettled([fetchRecentErrands(), fetchOpenCancelCases()]);
+  const [errands, cases, pins] = await Promise.allSettled([
+    fetchRecentErrands(),
+    fetchOpenCancelCases(),
+    fetchOpenPinReports(),
+  ]);
   const rows = errands.status === "fulfilled" ? errands.value : [];
   const loadError =
     errands.status === "rejected"
@@ -18,6 +24,17 @@ export default async function ErrandsPage() {
     cases.status === "rejected"
       ? friendlyAdminError(cases.reason, "We couldn't load the errands to settle. Refresh the page to try again.")
       : null;
+  const openPins = pins.status === "fulfilled" ? pins.value : [];
+  const pinsError =
+    pins.status === "rejected"
+      ? friendlyAdminError(pins.reason, "We couldn't load the wrong-pin reports. Refresh the page to try again.")
+      : null;
+  // ADR-031: drop-off photos for delivered errands (links last an hour; a refresh renews them).
+  const photoUrls = Object.fromEntries(
+    await fetchDropoffPhotoUrls(rows.filter((r) => r.status === "delivered").map((r) => r.id)).catch(
+      () => new Map<string, string>(),
+    ),
+  );
 
   return (
     <>
@@ -39,6 +56,22 @@ export default async function ErrandsPage() {
         </Card>
       ) : null}
 
+      {pinsError ? (
+        <Notice tone="danger" title="Couldn't load wrong-pin reports" className="mb-4">
+          {pinsError}
+        </Notice>
+      ) : openPins.length > 0 ? (
+        <Card className="mb-4">
+          <CardTitle className="mb-1">Wrong pins ({openPins.length})</CardTitle>
+          <p className="mb-2 text-xs text-ink-muted">
+            Riders said a pin was in the wrong place. The fee stayed as quoted. Compare the
+            customer&apos;s pin with where the rider was, follow up, then mark it reviewed. Customers
+            with repeated reports are flagged.
+          </p>
+          <PinReportsTable rows={openPins} />
+        </Card>
+      ) : null}
+
       <Card>
         <CardTitle className="mb-1">Active &amp; recent errands</CardTitle>
         <p className="mb-2 text-xs text-ink-muted">
@@ -52,7 +85,7 @@ export default async function ErrandsPage() {
             {loadError}
           </Notice>
         ) : (
-          <ErrandsTable rows={rows} />
+          <ErrandsTable rows={rows} photoUrls={photoUrls} />
         )}
       </Card>
     </>

@@ -1,4 +1,4 @@
-import { ErrandStatus, doorSettlementDueCentavos, nextRiderStatus, phpToCentavos } from "@norte/shared";
+import { ErrandStatus, doorSettlementDueCentavos, nextRiderStatus, phpToCentavos, type PinKind } from "@norte/shared";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
@@ -19,6 +19,9 @@ export default function JobsPrototype() {
   const [tip, setTip] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dropoffPhoto, setDropoffPhoto] = useState(false);
+  const [reported, setReported] = useState<PinKind[]>([]);
+  const [pinJob, setPinJob] = useState<ErrandRow | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (ms: number, fn: () => void) => {
     timers.current.push(setTimeout(fn, ms));
@@ -101,6 +104,7 @@ export default function JobsPrototype() {
         busy,
         onSubmit: () => {
           const n = Number.parseFloat(cash.replace(/,/g, ""));
+          if (!dropoffPhoto) return setError("Take the drop-off photo before you collect payment.");
           if (!Number.isFinite(n) || phpToCentavos(n) < due(job)) {
             return setError("Collect the full amount before completing.");
           }
@@ -113,9 +117,23 @@ export default function JobsPrototype() {
             setTip("");
             setReceiptAmount("");
             setPhoto(false);
+            setDropoffPhoto(false);
+            setReported([]);
           });
         },
       })}
+      dropoffFor={() => ({ photoTaken: dropoffPhoto, onTake: () => setDropoffPhoto(true), busy: false })}
+      pinReportFor={(job) => ({ reported, onOpen: () => setPinJob(job) })}
+      pinDialog={{
+        job: pinJob,
+        reported,
+        busy: false,
+        onSubmit: (pin) => {
+          setReported((prev) => [...prev, pin]);
+          setPinJob(null);
+        },
+        onClose: () => setPinJob(null),
+      }}
     />
   );
 }

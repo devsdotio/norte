@@ -45,6 +45,11 @@ from public.rider_profiles as rp
 where rp.profile_id::text like '00000000-0000-4000-8000-%'
   and not exists (select 1 from public.rider_credit_ledger as l where l.rider_id = rp.profile_id);
 
+-- ADR-031 (20251204190000): settling needs a drop-off photo; this stands in for the upload + RPC.
+create function pg_temp.dropoff_photo(p_errand uuid) returns void language sql security definer as
+  $$insert into public.job_proofs (job_kind, job_id, kind, rider_id, storage_path, mime_type)
+    select 'errand', e.id, 'dropoff', e.rider_id, e.id || '/d.jpg', 'image/jpeg' from public.errands as e where e.id = p_errand$$;
+grant execute on function pg_temp.dropoff_photo(uuid) to public;
 create function pg_temp.act_as(p_id text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',
@@ -178,6 +183,7 @@ select is(
   (select status from public.rider_submit_receipt(pg_temp.eid('main errand'), pg_temp.eid('main errand') || '/r.jpg', 'image/jpeg', 90000)),
   'in_transit', 'receipt moves the errand to in transit');
 select throws_ok($$select public.rider_advance_errand(pg_temp.eid('main errand'), 'delivered')$$, 'P0001', null, 'delivered only happens through settlement');
+select pg_temp.dropoff_photo(pg_temp.eid('main errand'));
 select throws_ok($$select public.rider_settle_errand(pg_temp.eid('main errand'), 95499)$$, 'P0001', null, 'short cash refused');
 select is((select status from public.rider_settle_errand(pg_temp.eid('main errand'), 100000, 1000)), 'delivered', 'settlement delivers');
 select is((select reserved_float_centavos from public.rider_presence), 0::bigint, 'settlement releases the float');

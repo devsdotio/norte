@@ -52,12 +52,20 @@ export type ReceiptCapture = { photo: PickedReceiptImage } | { cancelled: true }
  * the spot, never an old or edited picture from the gallery.
  */
 export async function captureErrandReceiptPhoto(): Promise<ReceiptCapture> {
+  return captureCameraPhoto("the receipt");
+}
+
+/**
+ * Camera-only capture for errand photos (receipt, drop-off proof, ADR-031).
+ * `subject` finishes "Norte needs your camera to photograph …".
+ */
+export async function captureCameraPhoto(subject: string): Promise<ReceiptCapture> {
   // Prototype on web: no camera, so a tap stands in for the capture.
   if (PROTOTYPE_MODE && Platform.OS === "web") return { photo: await proto.simulatedCapture() };
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
     return {
-      error: "Norte needs your camera to photograph the receipt. Allow camera access in your phone's Settings, then try again.",
+      error: `Norte needs your camera to photograph ${subject}. Allow camera access in your phone's Settings, then try again.`,
     };
   }
 

@@ -44,7 +44,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F3.1 | Map pin, landmarks, pickup & drop-off (OpenFreeMap, ADR-025) — pins in Pabili built (PR 18); Padeliver form not built | Customer | 1 | [~] |
 | F3.2 | Cargo size presets → tier filter | Customer | 1 | [ ] |
 | F3.3 | Distance-based delivery fee quote, locked on the errand — Pabili and Padeliver (ADR-026); 150 m rule + `create_errand` revoked (ADR-031); Google road distance later (ADR-030) | Customer / System | 1 | [~] |
-| F3.4 | Seller paid proof (screenshot/notes) + proof-of-delivery photo + "Pin was wrong" report (ADR-031) | Customer / Rider | 1 | [ ] |
+| F3.4 | Seller paid proof (screenshot/notes) + proof-of-delivery photo + "Pin was wrong" report (ADR-031) | Customer / Rider | 1 | [~] |
 | F3.5 | Multi-stop Padeliver | Customer | 2 | [ ] |
 
 ## 1.4 Sakay & Barkada (Phase 2)

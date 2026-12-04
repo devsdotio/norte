@@ -22,7 +22,14 @@ export function peso(centavos: number): string {
   })}`;
 }
 
-export function ErrandsTable({ rows }: { rows: ErrandListRow[] }) {
+export function ErrandsTable({
+  rows,
+  photoUrls = {},
+}: {
+  rows: ErrandListRow[];
+  /** Signed drop-off photo links by errand id (ADR-031). */
+  photoUrls?: Record<string, string>;
+}) {
   if (rows.length === 0) {
     return (
       <EmptyState icon={ClipboardList} title="No errands yet">
@@ -62,6 +69,16 @@ export function ErrandsTable({ rows }: { rows: ErrandListRow[] }) {
                 <Badge tone={toneFor(errandStatusTone, row.status)}>
                   {errandStatusLabel[row.status as keyof typeof errandStatusLabel] ?? row.status}
                 </Badge>
+                {photoUrls[row.id] ? (
+                  <a
+                    className="mt-1 block text-xs text-info-ink underline"
+                    href={photoUrls[row.id]}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Drop-off photo
+                  </a>
+                ) : null}
               </td>
               <td className="font-semibold">{row.customerName}</td>
               <td className="text-ink-muted">

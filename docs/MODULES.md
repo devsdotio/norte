@@ -37,7 +37,7 @@ Every service a rider performs is a **job**. These parts are written once and ke
 | Quote | `delivery_quotes` + `fare_for_distance()` (built) | Server-priced, locked, single-use fee |
 | Dispatch | pick list (built) + `job_offers` (Fastest rider) | Both ways to get a rider; one active job per rider |
 | Commission credit | `rider_credit_ledger` (hold / commission / release) | Commission held at accept, charged at completion |
-| Proof | `job_proofs` (pickup / drop-off photos) | Evidence for disputes |
+| Proof | `job_proofs` (pickup / drop-off photos), `job_pin_reports` ("Pin was wrong") | Evidence for disputes |
 | Alerts | `push_tokens` + server-side sender | Push for offers and status |
 
 A new module adds its `job_kind`, its own table for the job's details, and calls these. It does **not**

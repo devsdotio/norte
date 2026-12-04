@@ -1,4 +1,11 @@
-import { ErrandStatus, centavosToPhp, nextRiderStatus } from "@norte/shared";
+import {
+  ErrandStatus,
+  canReportWrongPin,
+  centavosToPhp,
+  nextRiderStatus,
+  reportablePins,
+  type PinKind,
+} from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -41,6 +48,19 @@ export type SettleForm = {
   busy: boolean;
 };
 
+/** Drop-off photo (ADR-031): taken at the door, saved at once, needed before settling. */
+export type DropoffForm = {
+  photoTaken: boolean;
+  onTake: () => void;
+  busy: boolean;
+};
+
+/** "Pin was wrong" (ADR-031). */
+export type PinReportForm = {
+  reported: PinKind[];
+  onOpen: () => void;
+};
+
 type ActiveJobCardProps = {
   job: ErrandRow;
   locked: boolean;
@@ -48,12 +68,26 @@ type ActiveJobCardProps = {
   onAdvance: () => void;
   receipt: ReceiptForm;
   settle: SettleForm;
+  dropoff: DropoffForm;
+  pinReport: PinReportForm;
 };
 
 /** A job in progress: tracker, then the one action its stage needs. */
-export function ActiveJobCard({ job, locked, advancing, onAdvance, receipt, settle }: ActiveJobCardProps) {
+export function ActiveJobCard({
+  job,
+  locked,
+  advancing,
+  onAdvance,
+  receipt,
+  settle,
+  dropoff,
+  pinReport,
+}: ActiveJobCardProps) {
   const next = nextRiderStatus(job.status, job.kind);
   const isPabili = job.kind === "pabili";
+  const pinsLeft = reportablePins(job.kind, job.pickupPoint != null).filter(
+    (pin) => !pinReport.reported.includes(pin),
+  );
 
   return (
     <Card style={{ gap: space.lg }}>
@@ -71,6 +105,18 @@ export function ActiveJobCard({ job, locked, advancing, onAdvance, receipt, sett
       </View>
 
       <JobMap job={job} navigate />
+
+      {canReportWrongPin(job.status) && pinsLeft.length > 0 ? (
+        <KitButton
+          variant="quiet"
+          icon="flag-outline"
+          label="Pin was wrong?"
+          onPress={pinReport.onOpen}
+          disabled={locked}
+        />
+      ) : pinReport.reported.length > 0 ? (
+        <JobInfo icon="flag-outline">Pin reported. Norte will follow up; your fee stays the same.</JobInfo>
+      ) : null}
 
       <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />
 
@@ -103,6 +149,18 @@ export function ActiveJobCard({ job, locked, advancing, onAdvance, receipt, sett
         </View>
       ) : job.status === ErrandStatus.InTransit ? (
         <View style={styles.stage}>
+          <Text style={styles.stageTitle}>Drop-off photo</Text>
+          <Text style={styles.stageHint}>
+            Photograph the items at the customer&apos;s door. It&apos;s needed before you collect.
+          </Text>
+          <KitButton
+            variant={dropoff.photoTaken ? "outline" : "primary"}
+            icon={dropoff.photoTaken ? "checkmark-circle" : "camera-outline"}
+            label={dropoff.photoTaken ? "Photo saved. Retake it" : "Take drop-off photo"}
+            onPress={dropoff.onTake}
+            loading={dropoff.busy}
+            disabled={dropoff.busy || locked}
+          />
           <Text style={styles.stageTitle}>Cash at the door</Text>
           <View>
             {isPabili ? <SummaryRow label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} /> : null}
@@ -148,7 +206,7 @@ export function ActiveJobCard({ job, locked, advancing, onAdvance, receipt, sett
             icon="checkmark-done"
             onPress={settle.onSubmit}
             loading={settle.busy}
-            disabled={settle.busy || locked}
+            disabled={settle.busy || locked || !dropoff.photoTaken}
           />
         </View>
       ) : next ? (

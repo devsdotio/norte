@@ -24,6 +24,11 @@ update public.rider_presence set
   last_location_at = now()
 where rider_id = '00000000-0000-4000-8000-0000000006dd';
 
+-- ADR-031 (20251204190000): settling needs a drop-off photo; this stands in for the upload + RPC.
+create function pg_temp.dropoff_photo(p_errand uuid) returns void language sql security definer as
+  $$insert into public.job_proofs (job_kind, job_id, kind, rider_id, storage_path, mime_type)
+    select 'errand', e.id, 'dropoff', e.rider_id, e.id || '/d.jpg', 'image/jpeg' from public.errands as e where e.id = p_errand$$;
+grant execute on function pg_temp.dropoff_photo(uuid) to public;
 create function pg_temp.act_as(p_id text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',
@@ -120,6 +125,7 @@ select pg_temp.act_as('00000000-0000-4000-8000-0000000006dd');
 select public.rider_accept_errand((select id from e_mid));
 select public.rider_advance_errand((select id from e_mid), 'purchasing');
 select public.rider_submit_receipt((select id from e_mid), (select id from e_mid) || '/r.jpg', 'image/jpeg', 65000);
+select pg_temp.dropoff_photo((select id from e_mid));
 select throws_like(
   format('select public.rider_settle_errand(%L, %s)', (select id from e_mid),
     65000 + (select delivery_fee_centavos from e_mid)),
@@ -149,6 +155,7 @@ select public.rider_advance_errand((select id from e_low), 'purchasing');
 select is(
   (select service_fee_centavos from public.rider_submit_receipt((select id from e_low), (select id from e_low) || '/r.jpg', 'image/jpeg', 200000)),
   2000::bigint, 'a ₱2,000 receipt re-prices the service fee to its band');
+select pg_temp.dropoff_photo((select id from e_low));
 select throws_like(
   format('select public.rider_settle_errand(%L, %s)', (select id from e_low), 200000 + (select delivery_fee_centavos from e_low)),
   '%below the amount due%', 'and the door total includes it');

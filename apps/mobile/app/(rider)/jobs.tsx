@@ -4,6 +4,7 @@ import {
   doorSettlementDueCentavos,
   nextRiderStatus,
   phpToCentavos,
+  type PinKind,
 } from "@norte/shared";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -13,7 +14,9 @@ import { useAuth } from "@/lib/auth-context";
 import { useRiderArea } from "@/lib/use-rider-area";
 import { confirmAction } from "@/lib/confirm";
 import { haptics } from "@/lib/haptics";
+import { fetchDropoffProof, fetchMyPinReports, reportWrongPin, submitDropoffProof } from "@/lib/job-proofs";
 import {
+  captureCameraPhoto,
   fetchErrandReceipt,
   captureErrandReceiptPhoto,
   submitErrandReceipt,
@@ -49,6 +52,12 @@ export default function RiderJobsScreen() {
   const [cashCollected, setCashCollected] = useState("");
   const [tipAmount, setTipAmount] = useState("");
   const [settleBusy, setSettleBusy] = useState(false);
+  // ADR-031: drop-off photo per job, and pins already reported (`${id}:${pin}`).
+  const [dropoffTaken, setDropoffTaken] = useState<Record<string, boolean>>({});
+  const [dropoffBusyId, setDropoffBusyId] = useState<string | null>(null);
+  const [pinReports, setPinReports] = useState<Set<string>>(new Set());
+  const [pinJob, setPinJob] = useState<ErrandRow | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
   // Approved riders, or one finishing an errand after being suspended.
   const allowed = useRiderArea(user?.id, ["home", "jobs"]);
 
@@ -77,17 +86,26 @@ export default function RiderJobsScreen() {
     setActiveJobs(activeRows);
 
     const totals: Record<string, number> = {};
-    await Promise.all(
-      activeRows
-        .filter((row) => row.kind === "pabili" && row.status === ErrandStatus.InTransit)
+    const photos: Record<string, boolean> = {};
+    const inTransit = activeRows.filter((row) => row.status === ErrandStatus.InTransit);
+    const [reports] = await Promise.all([
+      fetchMyPinReports(activeRows.map((row) => row.id)),
+      ...inTransit
+        .filter((row) => row.kind === "pabili")
         .map(async (row) => {
           const result = await fetchErrandReceipt(row.id);
           if (result.receipt) {
             totals[row.id] = result.receipt.goodsTotalCentavos;
           }
         }),
-    );
+      ...inTransit.map(async (row) => {
+        const result = await fetchDropoffProof(row.id);
+        photos[row.id] = result.proof != null;
+      }),
+    ]);
     setReceiptTotals(totals);
+    setDropoffTaken(photos);
+    setPinReports(reports);
   }, [user]);
 
   useEffect(() => {
@@ -185,6 +203,51 @@ export default function RiderJobsScreen() {
     setReceiptAmount("");
     setReceiptImage(null);
     await load();
+  }
+
+  /** ADR-031: the photo is saved as soon as it is taken; a retake replaces it. */
+  async function onTakeDropoff(job: ErrandRow) {
+    setError(null);
+    const capture = await captureCameraPhoto("the drop-off");
+    if ("error" in capture) {
+      setError(capture.error);
+      return;
+    }
+    if ("cancelled" in capture) return;
+    setDropoffBusyId(job.id);
+    const result = await submitDropoffProof({
+      errandId: job.id,
+      fileUri: capture.photo.uri,
+      mimeType: capture.photo.mimeType,
+    });
+    setDropoffBusyId(null);
+    if (result.error) {
+      haptics.error();
+      setError(result.error);
+      return;
+    }
+    haptics.success();
+    setDropoffTaken((prev) => ({ ...prev, [job.id]: true }));
+  }
+
+  async function onReportPin(pin: PinKind, note: string) {
+    if (!pinJob) return;
+    setPinBusy(true);
+    setError(null);
+    const result = await reportWrongPin({ errandId: pinJob.id, pin, note });
+    setPinBusy(false);
+    if (result.error) {
+      setPinJob(null);
+      setError(result.error);
+      return;
+    }
+    haptics.success();
+    setPinReports((prev) => new Set(prev).add(`${pinJob.id}:${pin}`));
+    setPinJob(null);
+  }
+
+  function reportedPins(job: ErrandRow): PinKind[] {
+    return (["pickup", "dropoff"] as PinKind[]).filter((pin) => pinReports.has(`${job.id}:${pin}`));
   }
 
   function tipCentavos(): number {
@@ -292,6 +355,19 @@ export default function RiderJobsScreen() {
         onSubmit: () => void onSettle(job),
         busy: settleBusy,
       })}
+      dropoffFor={(job) => ({
+        photoTaken: dropoffTaken[job.id] === true,
+        onTake: () => void onTakeDropoff(job),
+        busy: dropoffBusyId === job.id,
+      })}
+      pinReportFor={(job) => ({ reported: reportedPins(job), onOpen: () => setPinJob(job) })}
+      pinDialog={{
+        job: pinJob,
+        reported: pinJob ? reportedPins(pinJob) : [],
+        busy: pinBusy,
+        onSubmit: (pin, note) => void onReportPin(pin, note),
+        onClose: () => setPinJob(null),
+      }}
     />
   );
 }

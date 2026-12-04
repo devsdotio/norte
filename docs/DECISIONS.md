@@ -257,7 +257,7 @@ A Pabili rider carries cash and risk for the goods. Ops can add a **service fee 
 
 ## ADR-031 — Fare guards and proof of delivery
 
-**Status:** Accepted (2026-12-04) — partly built: zone, max-distance and no-store-fee checks and single-use quotes run in `quote_delivery` (ADR-026); the 150 m rule (priced as a 0 m trip) and revoking `create_errand` are built (`20251204180000`); the wrong-pin report and proof of delivery are not built (F3.4).
+**Status:** Accepted (2026-12-04) — partly built: zone, max-distance and no-store-fee checks and single-use quotes run in `quote_delivery` (ADR-026); the 150 m rule (priced as a 0 m trip) and revoking `create_errand` are built (`20251204180000`); the drop-off photo and the wrong-pin report are built (`20251204190000`, F3.4). Calls made while building: a report can be made at any active step (a wrong drop-off pin shows up at the door), it keeps the rider's last location as evidence, and customers don't see reports (ops follows up). The proof table and the report table are separate (`job_proofs`, `job_pin_reports`).
 
 The customer places the pins, so the server must not trust them blindly.
 
