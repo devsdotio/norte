@@ -48,7 +48,9 @@ async function upload(t, kind, seed, w, h) {
   const f = new FormData(); f.append("kind", kind); f.append("file", new Blob([png(seed, w, h)], { type: "image/png" }), "x.png");
   return api("/functions/v1/kyc-upload", { token: t, raw: f });
 }
+// Every tier also photographs its unit (`vehicle_photo`, 20251203100000).
 const KINDS = ["government_id", "drivers_license_front", "drivers_license_back", "vehicle_or", "vehicle_cr", "selfie"];
+const ALL_KINDS = [...KINDS, "vehicle_photo"];
 const rider = async (id) => (await api(`/rest/v1/rider_profiles?profile_id=eq.${id}&select=*`, { token: SERVICE, key: SERVICE, method: "GET" })).j[0];
 
 const anon = await rpc(ANON, "release_errand_float", { p_errand_id: crypto.randomUUID() });
@@ -65,13 +67,15 @@ x = await rpc(r1.t, "rider_save_identity", { p_first_name: "Juan", p_middle_name
 const veh = (plate, lic) => ({ p_plate_number: plate, p_or_number: "OR1", p_cr_number: "CR1", p_make: "Honda", p_model: "Click", p_color: "Black", p_franchise_number: null, p_engine_number: null, p_chassis_number: null, p_license_number: lic, p_license_expiry: "2031-01-01" });
 x = await rpc(r1.t, "rider_save_vehicle", veh("GAB 1234", "N01-23-456789")); check("vehicle", x.status < 300, JSON.stringify(x));
 for (const [i, k] of KINDS.entries()) { x = await upload(r1.t, k, 20 + i); check("upload " + k, x.status === 200, JSON.stringify(x)); }
+x = await rpc(r1.t, "rider_submit_kyc"); check("submit refused without the unit photo", x.status >= 400 && /vehicle_photo/.test(x.j.message), JSON.stringify(x));
+x = await upload(r1.t, "vehicle_photo", 30); check("upload vehicle_photo", x.status === 200, JSON.stringify(x));
 x = await upload(r1.t, "selfie", 99); check("retake selfie", x.status === 200, JSON.stringify(x));
 x = await upload(r1.t, "selfie", 7, 4000, 3000); check("full-size phone photo refused before decoding", x.status === 413, JSON.stringify(x));
 x = await upload(r1.t, "selfie", 8, 1280, 960); check("app-sized photo accepted", x.status === 200, JSON.stringify(x));
 const objs = psql("select count(*) from storage.objects where bucket_id = 'kyc-documents' and name like '" + r1.id + "/%'");
-check("retake leaves one object per document", objs === "6", objs);
+check("retake leaves one object per document", objs === String(ALL_KINDS.length), objs);
 const own = await api("/rest/v1/rider_kyc_documents?select=kind,mime_type,review_status,review_note,uploaded_at&rider_id=eq." + r1.id, { token: r1.t, method: "GET" });
-check("app's document query works", own.j.length === 6, JSON.stringify(own));
+check("app's document query works", own.j.length === ALL_KINDS.length, JSON.stringify(own));
 check("rider cannot read reviewer", (await api("/rest/v1/rider_kyc_documents?select=reviewed_by", { token: r1.t, method: "GET" })).status === 403);
 x = await rpc(r1.t, "rider_submit_kyc"); check("submit", x.status < 300, JSON.stringify(x));
 check("upload while under review refused", (await upload(r1.t, "selfie", 5)).status === 409);
@@ -80,14 +84,14 @@ check("upload while under review refused", (await upload(r1.t, "selfie", 5)).sta
 await rpc(r2.t, "rider_register", { p_vehicle_tier: 2 }); await rpc(r2.t, "rider_accept_kyc_consent", { p_version: "1" });
 await rpc(r2.t, "rider_save_identity", { p_first_name: "Juan", p_middle_name: null, p_last_name: "Cruz", p_birthdate: "1990-01-01", p_government_id_type: "passport", p_government_id_number: "123456789O12" });
 await rpc(r2.t, "rider_save_vehicle", veh("NEW 9999", "N99-99-999999"));
-for (const [i, k] of KINDS.entries()) await upload(r2.t, k, 60 + i);
+for (const [i, k] of ALL_KINDS.entries()) await upload(r2.t, k, 60 + i);
 x = await rpc(r2.t, "rider_submit_kyc"); check("second account with the same ID blocked", x.status === 409 && /already registered/.test(x.j.message), JSON.stringify(x));
 
 // admin queue embed used by web-admin
 const q = await api("/rest/v1/rider_profiles?select=profile_id,vehicle_tier,kyc_status,created_at,kyc_submitted_at,kyc_status_note,rider_identities(first_name,middle_name,last_name,birthdate,government_id_type,government_id_number),profiles(display_name,phone)&kyc_status=in.(pending,resubmit,rejected)", { token: SERVICE, key: SERVICE, method: "GET" });
 check("admin queue query", q.status === 200 && q.j[0]?.rider_identities?.first_name === "Juan" && q.j[0]?.profiles?.display_name === "Juan Cruz", JSON.stringify(q));
 const sub = q.j[0].kyc_submitted_at;
-for (const k of KINDS) { x = await srpc("admin_review_kyc_document", { p_admin_id: ad.id, p_rider_id: r1.id, p_kind: k, p_approve: true, p_note: null, p_submitted_at: sub }); if (x.status >= 300) check("review " + k, false, JSON.stringify(x)); }
+for (const k of ALL_KINDS) { x = await srpc("admin_review_kyc_document", { p_admin_id: ad.id, p_rider_id: r1.id, p_kind: k, p_approve: true, p_note: null, p_submitted_at: sub }); if (x.status >= 300) check("review " + k, false, JSON.stringify(x)); }
 check("rider cannot call admin RPC", (await rpc(r1.t, "admin_set_rider_status", { p_admin_id: ad.id, p_rider_id: r1.id, p_status: "approved" })).status >= 400);
 x = await srpc("admin_set_rider_status", { p_admin_id: ad.id, p_rider_id: r1.id, p_status: "approved", p_note: null, p_submitted_at: sub }); check("approve", x.status < 300, JSON.stringify(x));
 const z = (await api("/rest/v1/service_zones?slug=eq.bogo-city&select=id", { token: r1.t, method: "GET" })).j[0].id;
@@ -101,7 +105,7 @@ await rpc(r2.t, "rider_save_identity", { p_first_name: "Ana", p_middle_name: nul
 const r3 = await login("639171234570");
 await rpc(r3.t, "rider_register", { p_vehicle_tier: 1 }); await rpc(r3.t, "rider_accept_kyc_consent", { p_version: "1" });
 await rpc(r3.t, "rider_save_identity", { p_first_name: "Bea", p_middle_name: null, p_last_name: "Lim", p_birthdate: "1992-01-01", p_government_id_type: "passport", p_government_id_number: "race-7777" });
-await upload(r3.t, "government_id", 101); await upload(r3.t, "selfie", 102);
+await upload(r3.t, "government_id", 101); await upload(r3.t, "selfie", 102); await upload(r3.t, "vehicle_photo", 103);
 const race = await Promise.all([rpc(r2.t, "rider_submit_kyc"), rpc(r3.t, "rider_submit_kyc")]);
 check("concurrent submits: exactly one wins", race.filter((r) => r.status < 300).length === 1, JSON.stringify(race));
 console.log(failed ? `${failed} FAILED` : "ALL OK");

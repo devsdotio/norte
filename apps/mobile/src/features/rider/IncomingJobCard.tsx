@@ -5,6 +5,7 @@ import type { ErrandRow } from "@/lib/errands";
 
 import { formatCountdown } from "./catalog";
 import { JobInfo } from "./JobInfo";
+import { JobMap } from "./JobMap";
 
 import { pesoFromCentavos as peso } from "@/features/shared/money";
 
@@ -45,6 +46,8 @@ export function IncomingJobCard({ job, remaining, acting, locked, onAccept, onDe
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
         {job.pickupHint ? <JobInfo icon="storefront-outline">{job.pickupHint}</JobInfo> : null}
       </View>
+
+      <JobMap job={job} height={120} />
 
       {/* Accept is the main action: twice as wide, on the thumb side. Decline
           is secondary and asks to confirm, so a slip can't lose the job. */}

@@ -26,7 +26,7 @@ Customer creates an errand → **picks a rider** → rider **confirms** → ride
 
 1. Rider carries physical cash (“cash on hand”).
 2. Rider pays the store.
-3. On delivery, customer pays **actual goods** (per receipt) + **delivery fee** (**₱55** Bogo base — `PHASE1_LOCKED.md`) + platform commission shown separately if needed, mostly in **cash**.
+3. On delivery, customer pays **actual goods** (per receipt) + **delivery fee** (the quoted, distance-based fee locked on the errand — see "Delivery fee" below) + platform commission shown separately if needed, mostly in **cash**.
 4. Rider uploads **receipt photo** before marking “purchased” (F2.5).
 
 **Limits:** Rider cannot accept the job if `available_float < reserved_amount` (see Float).
@@ -87,6 +87,17 @@ Separate from the **commission wallet** (platform deductions). Float is **workin
 4. **Do not mix float with commission wallet**—commission is deducted from digital ledger / top-up wallet (F6.3), not from declared cash float.
 5. **Show riders eligible for job:** Customer picker only lists riders where `available_float >= estimated_goods` *or* job is already `customer_prefund_rider`.
 6. **MVP:** Cash at door for mode 1; Xendit sandbox for mode 2; Padeliver = delivery fee only.
+
+## Delivery fee (ADR-026)
+
+1. **Quote:** before confirming, the app asks the server for a quote (`quote_delivery`). The server measures the distance (straight line × the zone's road factor today, ADR-025) between the points the zone's **distance basis** names and prices it with the zone's current **fare config** (`fare_for_distance`). The quote lives 10 minutes and can be used once, by that customer, for those points.
+2. **Lock:** `create_errand` (or, with the rider basis, picking the rider) copies the quoted fee, distance, points and fare version onto the errand. It never changes afterwards, even if ops edits the fares.
+3. **Collect:** the rider collects the locked fee at the door with the goods (mode 1) or alone (modes 2B, 3); `rider_settle_errand` reads it from the errand.
+4. **Commission:** 12% of the locked fee, unchanged.
+
+**Known limits (ADR-026):** the customer places the pins, so a Padeliver pickup pinned at the drop-off, or a Pabili without a store pin, prices low; the rider app navigates to `pickup_location` (not the free-text hint), and ops can see both on the errand. The old `create_errand` (no quote) still charges the zone fee for the shortest distance so current app builds keep working; the app no longer calls it since the map UI (step 4 of `docs/plans/maps-distance-fees.md`); revoking it from apps is a follow-up migration (tests and the e2e script still use it).
+
+The customer never sends a fee. Pricing models, bases and the pilot default (flat ₱55) are in `PHASE1_LOCKED.md`.
 
 ## Platform revenue
 

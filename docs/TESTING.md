@@ -10,6 +10,16 @@ Tests guard **domain rules** and **API contracts** so two devs + AI tools do not
 4. **Prefer fast unit tests** for rules; integration tests for Supabase RLS and webhooks (policies must match **`docs/DATABASE.md`**).
 5. **Migrations** that add hot-path queries: document `EXPLAIN` or deferral in PR per `DATABASE.md` checklist.
 
+## Database tests without Docker
+
+`scripts/test-db-hosted.mjs` sends each `supabase/tests/*.sql` file to the linked project as one request: `BEGIN`, any not-yet-applied migrations (`--with-migration <file>`), the tests, a summary — and no `COMMIT`, so Postgres rolls it all back (verified: the transaction reports `aborted`; no tables, users or extensions are left). Use it to test a migration on real hosted data **before** pushing it:
+
+```bash
+node scripts/test-db-hosted.mjs --with-migration supabase/migrations/<new>.sql
+```
+
+Rules: a test file must never `COMMIT` (the runner refuses it); fixtures use fixed test UUIDs and `639990…` phones; tests that touch shared rows (e.g. setting every rider offline) hold row locks for the few seconds the request runs. The HTTP flow (`scripts/e2e`) creates real users, so it only runs against a local or CI stack.
+
 ## Never break what works
 
 Existing tests are the record of what already works. When you change anything:
@@ -39,7 +49,8 @@ pnpm test                 # all packages via Turborepo
 pnpm --filter @norte/shared test
 pnpm --filter @norte/shared test:watch
 pnpm check:tests          # no existing test was removed, renamed or skipped
-npx supabase test db      # SQL tests in supabase/tests (local stack, rolled back)
+npx supabase test db      # SQL tests in supabase/tests (local stack, needs Docker)
+pnpm test:db:hosted       # same tests on the linked hosted project, in a transaction that is never committed (no Docker)
 pnpm test:e2e             # rider flow over HTTP — FRESH local stack only, it creates users
 ```
 

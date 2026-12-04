@@ -27,7 +27,7 @@ They disagree on **what Phase 1 delivery is**:
 |---|---|---|
 | Model | Food/commerce **marketplace**: merchants, menus, cart, merchant order queue, promos, paid placement | **Pasabuy-first**: customer describes the errand, rider buys/picks up; no merchant catalog at launch |
 | Matching | **System dispatch** — request routed to verified drivers in the tier | **Customer picks** a rider from an eligible nearby list; rider confirms within 5 min; decline → customer re-picks |
-| Money | COD + abono caps, commission 10–15% per transaction | Three **settlement modes**; rider **float** reserved at 110% of estimate; **12% of delivery fee only**; ₱55 flat fee |
+| Money | COD + abono caps, commission 10–15% per transaction | Three **settlement modes**; rider **float** reserved at 110% of estimate; **12% of delivery fee only**; delivery fee distance-based per zone (ADR-026; pilot default ₱55 flat) |
 
 **Decided 2026-12-01 (ADR-019):** the repo model is the Phase 1 contract; the PDF marketplace is
 Phase 2 (F8.x). The PDF **brand** is adopted (ADR-020) and its **extra KYC documents** are planned
@@ -79,7 +79,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 | T2 | Matching inputs | Tier, radius, **wallet balance** | Zone, distance, KYC, toggles, tier float, settlement mode (`match_riders_nearby`) | ALIGNED; add commission-wallet ≥ ₱200 check when F6.3 lands |
 | T3 | Mobile libraries | NativeWind, Reanimated, Gesture Handler, FlashList, Zustand, TanStack Query, RHF, MMKV/SQLite, maps, task-manager, notifications, Sentry | Not installed yet; docs previously implied they were | **DECIDED — PDF as target**; `ARCHITECTURE.md` now marks each as installed vs target |
 | T4 | Admin portal | "Admin & Merchant Portal", shadcn/ui, heatmaps | Admin only, hand-rolled UI, no heatmaps | **DECIDED — repo** for Phase 1 (merchant portal = F8.6); shadcn + heatmaps = target |
-| T5 | Maps vendor | Google Maps Platform or Mapbox/OpenRouteService | Deferred behind `MapsProvider` (ADR-003) | ALIGNED |
+| T5 | Maps vendor | Google Maps Platform or Mapbox/OpenRouteService | OpenFreeMap (OpenStreetMap) tiles; distance estimated in PostGIS; road routing later (ADR-025) | **DECIDED** — OpenStreetMap-based, free |
 | T6 | SMS | Semaphore / Twilio | Same, undecided (`OPEN_QUESTIONS.md` #1) | ALIGNED (still open) |
 | T7 | Sign-in | Phone OTP **& social** | Phone OTP only; social deferred | **DECIDED — repo** for pilot |
 | T8 | Build/CI | EAS + Sentry | GitHub Actions (typecheck + tests); no `eas.json`, no Sentry | ALIGNED, gap |
@@ -139,4 +139,5 @@ Status: **DECIDED — repo** order (ADR-019); Pabili is ~75% built.
 | 2026-12-01 | P2 | Keep Norte Pabili / Norte Padeliver (ADR-019) | Developer |
 | 2026-12-01 | D1–D3 | Adopt blueprint palette, service accents, Figtree (ADR-020); applied to tokens, web-admin, mobile button, icon bg | Developer |
 | 2026-12-01 | K1, K2 | Barangay Clearance + vehicle photos (T1), NBI/Police Clearance (T2–4) planned as F1.7 (ADR-021) | Developer |
+| 2026-12-03 | T5, B1 | OpenFreeMap maps, distance estimated in the database (ADR-025; Google dropped: billing prepayment); delivery fee distance-based and configured per zone (ADR-026) | Developer |
 | 2026-12-03 | K1, K2 | Unit photo for every tier on the Unit step; make/model/color no longer typed (ADR-021 update) | Developer |

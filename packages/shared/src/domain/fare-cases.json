@@ -1,0 +1,98 @@
+[
+  {
+    "name": "flat ignores distance",
+    "config": { "pricingModel": "flat", "baseFeeCentavos": 5500, "includedMeters": 0, "perKmCentavos": 0, "bands": [], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 100, "maxDistanceMeters": 20000 },
+    "meters": 7300,
+    "fee": 5500
+  },
+  {
+    "name": "flat at zero metres",
+    "config": { "pricingModel": "flat", "baseFeeCentavos": 5500, "includedMeters": 0, "perKmCentavos": 0, "bands": [], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 100, "maxDistanceMeters": 20000 },
+    "meters": 0,
+    "fee": 5500
+  },
+  {
+    "name": "per km within the included distance",
+    "config": { "pricingModel": "per_km", "baseFeeCentavos": 5500, "includedMeters": 2000, "perKmCentavos": 1000, "bands": [], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 500, "maxDistanceMeters": 20000 },
+    "meters": 2000,
+    "fee": 5500
+  },
+  {
+    "name": "per km charges extra metres and rounds up to 5 pesos",
+    "config": { "pricingModel": "per_km", "baseFeeCentavos": 5500, "includedMeters": 2000, "perKmCentavos": 1000, "bands": [], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 500, "maxDistanceMeters": 20000 },
+    "meters": 5300,
+    "fee": 9000
+  },
+  {
+    "name": "per km one metre over still rounds up",
+    "config": { "pricingModel": "per_km", "baseFeeCentavos": 5500, "includedMeters": 2000, "perKmCentavos": 1000, "bands": [], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 500, "maxDistanceMeters": 20000 },
+    "meters": 2001,
+    "fee": 6000
+  },
+  {
+    "name": "per km from zero with a minimum",
+    "config": { "pricingModel": "per_km", "baseFeeCentavos": 4000, "includedMeters": 0, "perKmCentavos": 800, "bands": [], "minFeeCentavos": 5500, "maxFeeCentavos": null, "roundingStepCentavos": 100, "maxDistanceMeters": 20000 },
+    "meters": 1000,
+    "fee": 5500
+  },
+  {
+    "name": "per km from zero above the minimum",
+    "config": { "pricingModel": "per_km", "baseFeeCentavos": 4000, "includedMeters": 0, "perKmCentavos": 800, "bands": [], "minFeeCentavos": 5500, "maxFeeCentavos": null, "roundingStepCentavos": 100, "maxDistanceMeters": 20000 },
+    "meters": 5300,
+    "fee": 8300
+  },
+  {
+    "name": "per km capped at the maximum",
+    "config": { "pricingModel": "per_km", "baseFeeCentavos": 5500, "includedMeters": 2000, "perKmCentavos": 1000, "bands": [], "minFeeCentavos": 0, "maxFeeCentavos": 15000, "roundingStepCentavos": 500, "maxDistanceMeters": 20000 },
+    "meters": 19999,
+    "fee": 15000
+  },
+  {
+    "name": "per km pro rata to the centavo without rounding",
+    "config": { "pricingModel": "per_km", "baseFeeCentavos": 5500, "includedMeters": 0, "perKmCentavos": 1234, "bands": [], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 1, "maxDistanceMeters": 20000 },
+    "meters": 1001,
+    "fee": 6736
+  },
+  {
+    "name": "beyond the maximum distance gives no fee",
+    "config": { "pricingModel": "per_km", "baseFeeCentavos": 5500, "includedMeters": 2000, "perKmCentavos": 1000, "bands": [], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 500, "maxDistanceMeters": 20000 },
+    "meters": 20001,
+    "fee": null
+  },
+  {
+    "name": "at the maximum distance is still served",
+    "config": { "pricingModel": "flat", "baseFeeCentavos": 5500, "includedMeters": 0, "perKmCentavos": 0, "bands": [], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 100, "maxDistanceMeters": 20000 },
+    "meters": 20000,
+    "fee": 5500
+  },
+  {
+    "name": "bands first band",
+    "config": { "pricingModel": "bands", "baseFeeCentavos": 0, "includedMeters": 0, "perKmCentavos": 0, "bands": [{ "upToMeters": 3000, "feeCentavos": 5500 }, { "upToMeters": 6000, "feeCentavos": 8000 }, { "upToMeters": 10000, "feeCentavos": 11000 }], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 100, "maxDistanceMeters": 10000 },
+    "meters": 3000,
+    "fee": 5500
+  },
+  {
+    "name": "bands upper bound is inclusive, next metre is the next band",
+    "config": { "pricingModel": "bands", "baseFeeCentavos": 0, "includedMeters": 0, "perKmCentavos": 0, "bands": [{ "upToMeters": 3000, "feeCentavos": 5500 }, { "upToMeters": 6000, "feeCentavos": 8000 }, { "upToMeters": 10000, "feeCentavos": 11000 }], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 100, "maxDistanceMeters": 10000 },
+    "meters": 3001,
+    "fee": 8000
+  },
+  {
+    "name": "bands last band",
+    "config": { "pricingModel": "bands", "baseFeeCentavos": 0, "includedMeters": 0, "perKmCentavos": 0, "bands": [{ "upToMeters": 3000, "feeCentavos": 5500 }, { "upToMeters": 6000, "feeCentavos": 8000 }, { "upToMeters": 10000, "feeCentavos": 11000 }], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 100, "maxDistanceMeters": 10000 },
+    "meters": 9999,
+    "fee": 11000
+  },
+  {
+    "name": "bands beyond the maximum distance gives no fee",
+    "config": { "pricingModel": "bands", "baseFeeCentavos": 0, "includedMeters": 0, "perKmCentavos": 0, "bands": [{ "upToMeters": 3000, "feeCentavos": 5500 }, { "upToMeters": 6000, "feeCentavos": 8000 }, { "upToMeters": 10000, "feeCentavos": 11000 }], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 100, "maxDistanceMeters": 10000 },
+    "meters": 10001,
+    "fee": null
+  },
+  {
+    "name": "bands fee rounds up to the step",
+    "config": { "pricingModel": "bands", "baseFeeCentavos": 0, "includedMeters": 0, "perKmCentavos": 0, "bands": [{ "upToMeters": 5000, "feeCentavos": 5250 }], "minFeeCentavos": 0, "maxFeeCentavos": null, "roundingStepCentavos": 500, "maxDistanceMeters": 5000 },
+    "meters": 100,
+    "fee": 5500
+  }
+]

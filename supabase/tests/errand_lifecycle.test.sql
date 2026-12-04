@@ -46,7 +46,6 @@ select public.rider_update_declared_cash(50000);
 
 -- 2. Create and match (F2.1, F2.2, F5.2) ------------------------------------------
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000e1');
-select public.save_customer_address('Bungtod', 'Near the plaza', 'home', 124.0047, 11.0517); -- F3.3: errands need a pinned drop-off
 select is((select status from public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 100000, 'Plaza', 'main errand')), 'awaiting_rider', 'a new errand waits for a rider');
 select is((select delivery_fee_centavos from public.errands where description = 'main errand'), 5500::bigint, 'fee comes from the zone, not the client');
 select throws_ok($$select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 0, 'Plaza', 'no budget')$$, 'P0001', null, 'pabili needs a budget');
@@ -85,7 +84,6 @@ select throws_ok(
   $$select public.customer_select_rider(pg_temp.eid('main errand'), '00000000-0000-4000-8000-0000000000d2')$$,
   'P0001', null, 'rider without enough float cannot be picked');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000d1');
-select public.save_customer_address('Bungtod', 'Near the plaza', 'home', 124.0047, 11.0517); -- F3.3: errands need a pinned drop-off
 select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 1000, 'Plaza', 'own errand');
 select throws_ok(
   $$select public.customer_select_rider(pg_temp.eid('own errand'), '00000000-0000-4000-8000-0000000000d1')$$,
@@ -100,7 +98,6 @@ select ok(
 
 -- 5. One active errand per rider, from the pick on ------------------------------------
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000e2');
-select public.save_customer_address('Bungtod', 'Near the plaza', 'home', 124.0047, 11.0517); -- F3.3: errands need a pinned drop-off
 select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 1000, 'Port', 'second errand');
 select throws_ok(
   $$select public.customer_select_rider(pg_temp.eid('second errand'), '00000000-0000-4000-8000-0000000000d1')$$,

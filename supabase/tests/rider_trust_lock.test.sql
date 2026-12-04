@@ -14,6 +14,9 @@ insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at) v
 -- c2 signed up with email only.
 insert into auth.users (id, instance_id, aud, role, email) values
   ('00000000-0000-4000-8000-0000000000c2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'x@example.test');
+-- c3 has a phone number that was never confirmed by OTP.
+insert into auth.users (id, instance_id, aud, role, phone) values
+  ('00000000-0000-4000-8000-0000000000c3', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000005');
 update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-0000000000a1';
 
 create function pg_temp.act_as(p_id text) returns void language plpgsql as $$
@@ -97,6 +100,8 @@ drop function public.zz_probe();
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000c2');
 select throws_ok($$select public.rider_register(2::smallint)$$, '42501', null, 'email-only account cannot register as a rider');
+select pg_temp.act_as('00000000-0000-4000-8000-0000000000c3');
+select throws_ok($$select public.rider_register(2::smallint)$$, '42501', null, 'an unconfirmed phone cannot register as a rider');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000b1');
 select throws_ok(
   $$insert into public.rider_profiles (profile_id, vehicle_tier, kyc_status) values ('00000000-0000-4000-8000-0000000000b1', 4, 'approved')$$,
@@ -182,6 +187,12 @@ select throws_ok(
 select throws_ok(
   $$update public.profiles set display_name = 'Fake' where id = '00000000-0000-4000-8000-0000000000b1'$$,
   '42501', null, 'name locked while pending');
+select throws_ok(
+  $$select public.rider_save_identity('Pedro', null, 'Santos', '1990-01-01', 'passport', 'OTHER-12345')$$,
+  '42501', null, 'identity locked while pending');
+select throws_ok(
+  $$select public.rider_register(4::smallint)$$,
+  '42501', null, 'tier locked while pending');
 reset role;
 select throws_ok(
   $$select public.kyc_record_upload('00000000-0000-4000-8000-0000000000b1', 'selfie', '00000000-0000-4000-8000-0000000000b1/selfie/x.jpg', 'x')$$,
@@ -279,7 +290,6 @@ select ok(
   'approved rider goes online');
 select lives_ok($$select public.rider_update_declared_cash(100000)$$, 'approved rider declares cash');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000c1');
-select public.save_customer_address('Bungtod', 'Near the plaza', 'home', 124.0047, 11.0517); -- F3.3: errands need a pinned drop-off
 select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'plaza', 'buy rice');
 select lives_ok(
   $$select public.customer_select_rider((select id from public.errands), '00000000-0000-4000-8000-0000000000b1')$$,

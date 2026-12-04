@@ -1,19 +1,27 @@
 import {
   ErrandStatus,
   RequestKind,
-  describeFareRates,
   formatPlace,
   phpToCentavos,
+  quoteIsFresh,
   resolveSettlementMode,
+  type LatLng,
 } from "@norte/shared";
-import { router, useLocalSearchParams, type Href } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking } from "react-native";
 
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
+import type { StoreMode } from "@/features/customer/DeliverySection";
+import { PinPickerModal } from "@/features/map/PinPickerModal";
 import { usePabiliList } from "@/features/stores/pabili-list";
-import { useAuth } from "@/lib/auth-context";
 import { useCustomerPlace } from "@/lib/customer-place-context";
+import {
+  quoteDelivery,
+  quoteRiderFees,
+  selectRiderAtFee,
+  type DeliveryQuote,
+} from "@/lib/delivery-quote";
 import {
   fetchErrandReceipt,
   receiptSignedUrl,
@@ -22,8 +30,6 @@ import {
 import {
   createPabiliErrand,
   fetchErrand,
-  quoteDeliveryFee,
-  type DeliveryQuote,
   matchNearbyRiders,
   selectRider,
   type ErrandRow,
@@ -32,8 +38,10 @@ import {
 } from "@/lib/errands";
 import { readRiderGps } from "@/lib/rider-location";
 
+/** Wait this long after a pin moves before asking for a new fee. */
+const QUOTE_DEBOUNCE_MS = 400;
+
 export default function PabiliRequestScreen() {
-  const { user, signOut } = useAuth();
   const list = usePabiliList();
   const params = useLocalSearchParams<{ store?: string }>();
   // Prefill from the store page's Pabili list, when there is one.
@@ -47,6 +55,17 @@ export default function PabiliRequestScreen() {
   const [pickupHint, setPickupHint] = useState(() =>
     fromList ? (list.store?.name ?? "") : (params.store ?? ""),
   );
+
+  // F3.3 — pins and the server's fee
+  const [dropoffPin, setDropoffPin] = useState<LatLng | null>(place?.location ?? null);
+  const [storeMode, setStoreMode] = useState<StoreMode>("any");
+  const [storePin, setStorePin] = useState<LatLng | null>(null);
+  const [picking, setPicking] = useState<"dropoff" | "pickup" | null>(null);
+  const [quote, setQuote] = useState<DeliveryQuote | null>(null);
+  const [quoting, setQuoting] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const quoteSeq = useRef(0);
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<ErrandRow | null>(null);
@@ -56,45 +75,94 @@ export default function PabiliRequestScreen() {
   const [riderError, setRiderError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
-  const [quote, setQuote] = useState<DeliveryQuote | null>(null);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
 
-  // F3.3: the fee is priced on the saved place, so re-quote when it changes.
-  const loadQuote = useCallback(async () => {
-    const result = await quoteDeliveryFee();
-    setQuote(result.quote ?? null);
-    setQuoteError(result.quote ? null : (result.error ?? null));
-  }, []);
+  // The saved place loads after the first render: use its pin if none is set yet.
   useEffect(() => {
-    void loadQuote();
-  }, [loadQuote, place]);
+    if (place?.location) setDropoffPin((current) => current ?? place.location);
+  }, [place]);
+
+  const storeReady = storeMode === "any" || storePin != null;
+
+  /** Ask the server for a fee; only the newest request's answer is kept. */
+  const requestQuote = useCallback(async (): Promise<DeliveryQuote | null> => {
+    if (!dropoffPin || !storeReady) return null;
+    const seq = ++quoteSeq.current;
+    setQuoting(true);
+    setQuoteError(null);
+    const result = await quoteDelivery({
+      kind: RequestKind.Pabili,
+      dropoff: dropoffPin,
+      pickup: storeMode === "pin" ? storePin : null,
+    });
+    if (seq !== quoteSeq.current) return null;
+    setQuoting(false);
+    if (result.error || !result.quote) {
+      setQuote(null);
+      setQuoteError(result.error ?? "We couldn't work out the delivery fee. Please try again.");
+      return null;
+    }
+    setQuote(result.quote);
+    return result.quote;
+  }, [dropoffPin, storeMode, storePin, storeReady]);
+
+  // A pin or the store choice changed: the old fee no longer applies.
+  useEffect(() => {
+    quoteSeq.current++;
+    setQuote(null);
+    setQuoteError(null);
+    setQuoting(false);
+    if (!dropoffPin || !storeReady) return;
+    const timer = setTimeout(() => void requestQuote(), QUOTE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [dropoffPin, storeReady, requestQuote]);
 
   const loadRiders = useCallback(async (errand: ErrandRow) => {
     setMatching(true);
     setRiderError(null);
     setRiders(null);
 
-    const gps = await readRiderGps();
-    if (!gps.coords) {
-      setMatching(false);
-      setRiderError(gps.error ?? "Location unavailable.");
-      return;
+    // Riders near the store (or the drop-off); the phone's GPS only for older errands.
+    let origin: LatLng | null = errand.pickupPoint ?? errand.dropoffPoint;
+    if (!origin) {
+      const gps = await readRiderGps();
+      if (!gps.coords) {
+        setMatching(false);
+        setRiderError(gps.error ?? "We couldn't get your location. Please try again.");
+        return;
+      }
+      origin = gps.coords;
     }
 
-    const result = await matchNearbyRiders({
-      lng: gps.coords.lng,
-      lat: gps.coords.lat,
-      kind: errand.kind,
-      settlementMode: errand.settlementMode,
-      estimatedGoodsCentavos: errand.estimatedGoodsCentavos,
-    });
+    const [result, fees] = await Promise.all([
+      matchNearbyRiders({
+        lng: origin.lng,
+        lat: origin.lat,
+        kind: errand.kind,
+        settlementMode: errand.settlementMode,
+        estimatedGoodsCentavos: errand.estimatedGoodsCentavos,
+      }),
+      errand.fareBasis === "rider_store_dropoff" ? quoteRiderFees(errand.id) : Promise.resolve(null),
+    ]);
     setMatching(false);
 
     if (result.error) {
       setRiderError(result.error);
       return;
     }
-    setRiders(result.riders ?? []);
+    if (fees?.error) {
+      setRiderError(fees.error);
+      return;
+    }
+    let list = result.riders ?? [];
+    if (fees?.fees) {
+      // Rider basis: only riders the server priced can be picked, at that fee.
+      const byRider = new Map(fees.fees.map((f) => [f.riderId, f]));
+      list = list.flatMap((r) => {
+        const fee = byRider.get(r.riderId);
+        return fee ? [{ ...r, feeCentavos: fee.feeCentavos, feeQuoteId: fee.quoteId }] : [];
+      });
+    }
+    setRiders(list);
   }, []);
 
   useEffect(() => {
@@ -104,9 +172,12 @@ export default function PabiliRequestScreen() {
 
   async function onSelectRider(riderId: string) {
     if (!created) return;
+    const rider = riders?.find((r) => r.riderId === riderId);
     setSelectingId(riderId);
     setRiderError(null);
-    const result = await selectRider(created.id, riderId);
+    const result = rider?.feeQuoteId
+      ? await selectRiderAtFee(created.id, rider.feeQuoteId)
+      : await selectRider(created.id, riderId);
     setSelectingId(null);
     if (result.error) {
       setRiderError(result.error);
@@ -166,18 +237,16 @@ export default function PabiliRequestScreen() {
       setError("Add an estimated budget in pesos so we can match a rider who can front it.");
       return;
     }
+    if (!dropoffPin) {
+      setError("Pin your drop-off on the map so we can work out the delivery fee.");
+      return;
+    }
+    if (!storeReady) {
+      setError("Pin the store on the map, or choose \"Any nearby store\".");
+      return;
+    }
     if (!landmark) {
-      setError("Add a drop-off landmark so your rider can find you.");
-      return;
-    }
-    // The customer must see the fee before sending, so no request goes out without a quote.
-    if (!quote) {
-      setError(quoteError ?? "We're still working out the delivery fee. Please wait a moment and try again.");
-      void loadQuote();
-      return;
-    }
-    if (!quote.hasPin) {
-      setError("Pin your drop-off on the map first, so we can price the delivery.");
+      setError("Add a drop-off landmark so your rider can find the exact door.");
       return;
     }
 
@@ -192,20 +261,29 @@ export default function PabiliRequestScreen() {
 
     setBusy(true);
     setError(null);
+    // A quote lasts 10 minutes and works once: get a fresh one if needed.
+    const usable = quote && quoteIsFresh(quote.expiresAt) ? quote : await requestQuote();
+    if (!usable) {
+      setBusy(false);
+      setError("The delivery fee isn't ready yet. Check the Delivery section and try again.");
+      return;
+    }
     const result = await createPabiliErrand({
+      quoteId: usable.id,
       description: text,
       category,
       estimatedGoodsCentavos: phpToCentavos(budgetPhp),
       dropoffLandmark: landmark,
       pickupHint: pickupHint.trim() || undefined,
       settlementMode,
-      expectedFeeCentavos: quote.totalCentavos,
     });
     setBusy(false);
 
     if (result.error) {
       setError(result.error);
-      if (result.feeChanged || result.pinRequired) void loadQuote();
+      // The quote may be spent or stale now; price again for the next try.
+      setQuote(null);
+      void requestQuote();
       return;
     }
     setCreated(result.errand ?? null);
@@ -215,47 +293,69 @@ export default function PabiliRequestScreen() {
     setBudget("");
     setDropoff(savedDropoff);
     setPickupHint("");
+    setStorePin(null);
+    setStoreMode("any");
+    setQuote(null);
   }
 
   return (
-    <CustomerHomeView
-      onBack={() => router.back()}
-      form={{
-        description,
-        onDescription: setDescription,
-        category,
-        onCategory: setCategory,
-        budget,
-        onBudget: setBudget,
-        dropoff,
-        onDropoff: setDropoff,
-        pickupHint,
-        onPickupHint: setPickupHint,
-      }}
-      fee={quote?.hasPin ? { centavos: quote.totalCentavos, note: feeNote(quote) } : null}
-      onPinPlace={quote && !quote.hasPin ? () => router.push("/(auth)/location?edit=1" as Href) : undefined}
-      errand={created}
-      receipt={receipt}
-      riders={riders}
-      matching={matching}
-      selectingId={selectingId}
-      busy={busy}
-      refreshing={refreshing}
-      error={error}
-      riderError={riderError}
-      onCreate={() => void onCreate()}
-      onRefreshStatus={() => void onRefreshStatus()}
-      onOpenReceipt={() => void onOpenReceipt()}
-      onSelectRider={(id) => void onSelectRider(id)}
-      onReloadRiders={() => created && void loadRiders(created)}
-    />
+    <>
+      <CustomerHomeView
+        onBack={() => router.back()}
+        form={{
+          description,
+          onDescription: setDescription,
+          category,
+          onCategory: setCategory,
+          budget,
+          onBudget: setBudget,
+          dropoff,
+          onDropoff: setDropoff,
+          pickupHint,
+          onPickupHint: setPickupHint,
+        }}
+        delivery={{
+          dropoffPin,
+          storeMode,
+          storePin,
+          onStoreMode: (mode) => {
+            setStoreMode(mode);
+            if (mode === "pin" && !storePin) setPicking("pickup");
+          },
+          onPickDropoff: () => setPicking("dropoff"),
+          onPickStore: () => setPicking("pickup"),
+          quote,
+          quoting,
+          quoteError,
+          onRetryQuote: () => void requestQuote(),
+        }}
+        errand={created}
+        receipt={receipt}
+        riders={riders}
+        matching={matching}
+        selectingId={selectingId}
+        busy={busy}
+        refreshing={refreshing}
+        error={error}
+        riderError={riderError}
+        onCreate={() => void onCreate()}
+        onRefreshStatus={() => void onRefreshStatus()}
+        onOpenReceipt={() => void onOpenReceipt()}
+        onSelectRider={(id) => void onSelectRider(id)}
+        onReloadRiders={() => created && void loadRiders(created)}
+      />
+      <PinPickerModal
+        visible={picking != null}
+        kind={picking ?? "dropoff"}
+        title={picking === "pickup" ? "Pin the store" : "Pin your drop-off"}
+        initial={picking === "pickup" ? (storePin ?? dropoffPin) : dropoffPin}
+        onClose={() => setPicking(null)}
+        onConfirm={(point) => {
+          if (picking === "pickup") setStorePin(point);
+          else setDropoffPin(point);
+          setPicking(null);
+        }}
+      />
+    </>
   );
-}
-
-/** One line under the drop-off: what the fee is based on. */
-function feeNote(q: DeliveryQuote): string {
-  const fee = `₱${(q.totalCentavos / 100).toLocaleString("en-PH")} delivery`;
-  const where = q.barangay ? ` to ${q.barangay}` : "";
-  const km = (q.roadMeters / 1000).toFixed(1);
-  return `${fee}${where}, about ${km} km. ${describeFareRates(q)}.`;
 }

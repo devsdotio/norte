@@ -19,7 +19,8 @@
 | Tier 3 cap | ₱2,500 |
 | Tier 4 cap | ₱5,000 |
 | Float reserve on accept | **110%** of estimated goods |
-| Pilot delivery fee | **₱55** covers the first **3 km** of road, then **₱7/km** (pro-rated), rounded **up to ₱5**. Set per **fare zone** (groups of barangays); the drop-off barangay's zone prices the errand. Distance = straight line × 1.3 from the city-centre fare hub to the customer's pin; **a pin is required to request** (decided 2026-12-04). Changed 2026-12-04 (was ₱55 flat), F3.3 |
+| Delivery fee | **Distance-based, set per zone by ops** in web-admin (ADR-026): flat, per-km or distance bands; distance basis store → drop-off or rider → store → drop-off. Fixed by a server quote before the customer commits. **Default for every zone: flat ₱55, store → drop-off** until ops changes it |
+| Maps | **OpenFreeMap** tiles in MapLibre GL JS (web view in the app), no key or account; distance = straight line × zone road factor, computed in the database (ADR-025). Road routing (OSRM or Google) is a later upgrade |
 | Commission | **12%** of **delivery fee only** |
 | Min commission wallet balance | ₱200 |
 
@@ -60,4 +61,4 @@
 
 ## Still not locked (see `OPEN_QUESTIONS.md`)
 
-SMS provider (Semaphore vs Twilio), maps vendor, Supabase region, GitHub CODEOWNERS handles.
+SMS provider (Semaphore chosen, not wired), Supabase region, GitHub CODEOWNERS handles.

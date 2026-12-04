@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { PlaceLabel } from "@norte/shared";
+import { parseEwkbPoint, type LatLng, type PlaceLabel } from "@norte/shared";
 
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
@@ -15,6 +15,8 @@ export type CustomerAddress = {
   landmark: string;
   /** True when the server kept a GPS point (it was inside a service zone). */
   hasPin: boolean;
+  /** That point, for prefilling the drop-off pin; null when there is none. */
+  location: LatLng | null;
 };
 
 type CustomerAddressDbRow = {
@@ -32,6 +34,7 @@ function mapAddress(row: CustomerAddressDbRow): CustomerAddress {
     barangay: row.barangay,
     landmark: row.landmark,
     hasPin: row.location != null,
+    location: parseEwkbPoint(row.location),
   };
 }
 

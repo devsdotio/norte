@@ -51,7 +51,7 @@ the same service-role updates the app performs), and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **21 files**, head `20251202100000_schedule_confirm_expiry.sql`
+- [x] `supabase/migrations/*.sql` in repo — **26 files**, head `20251204100000_delivery_quotes.sql`
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (2026-12-02, version 1, JWT verification on)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
@@ -95,7 +95,8 @@ the same service-role updates the app performs), and any device or EAS build.
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F3.3 | Fare zones + distance fee | 🔧 | Built on `xyp-frontend` (2026-12-04), not deployed: migration `20251204090000_fare_zones.sql` (`fare_zones`, `fare_zone_barangays`, `service_zones.fare_hub`, `quote_delivery_fee`, `create_errand` prices server-side with an expected-fee guard), shared `computeDeliveryFare` + tests, admin Zones editor, mobile quote on the request screen. SQL tests written, not run (no Docker). `create_errand` refuses a drop-off without an in-zone pin (decided 2026-12-04); the app prompts "Pin my location". Open: pickup pins (F3.1) to replace the city-centre hub; confirm the hub point on a map |
+| F3.1 | Map pins | ⬜ | Planned (ADR-025): pickup/drop-off/store pins on an OpenFreeMap map (MapLibre in a web view; works in Expo Go, no key). Plan: `docs/plans/maps-distance-fees.md` |
+| F3.3 | Distance-based fee quote | 🔧 | Server side built (`20251204100000`): `quote_delivery` (PostGIS straight line × road factor, priced with the zone fare, 10-min single-use, 30/hour), `create_errand_v2` locks the fee, points and distance on the errand; rider basis via `quote_rider_fees` + `customer_select_rider_v2` (old pick blocked by trigger). App (step 4, `feat/F3.3-map-ui`): MapLibre/OpenFreeMap map in a WebView, pin picker, Pabili form quotes before ordering and orders with `create_errand_v2`, per-rider fees on the rider basis, rider jobs show pins + directions. Padeliver form still F3.1. Both migrations on hosted since 2026-12-03 |
 | F3.1–F3.4 | Full Padeliver E2E | ⬜ | Schema supports it (`kind`, `cargo_size`, `customer_paid_seller` check); no customer, rider or admin flow |
 
 ### 1.5 Matching, tracking, comms
@@ -125,6 +126,7 @@ the same service-role updates the app performs), and any device or EAS build.
 | F7.1 | Live trip share | ⬜ | |
 | F7.2 | SOS | ⬜ | |
 | F7.3 | Ratings & incidents | ⬜ | |
+| F7.5 | Fare configuration | 🔧 | Built (`20251204090000`, ADR-026): versioned `zone_fare_config`, `fare_for_distance` (mirrored by `computeDeliveryFeeCentavos`, parity-tested), `admin_set_zone_fare`; web-admin `/zones` editor with flat / per-km / bands, distance basis, limits, live preview and history. Every zone seeded flat ₱55. Used by `quote_delivery`; apps still on the old `create_errand` pay the fare at the shortest distance until step 4 ships |
 | F7.4 | Web admin | 🔧 | **KYC**, **errands**, **riders** (tier, KYC, toggles, float), **zones** (`delivery_fee_base_centavos`) and **dashboard** (7-day status mix, fees, commission, fleet/queue, latest errands) read Supabase. **Settings is a placeholder**; no fare editing, no float disputes, no user management |
 
 ---
@@ -162,7 +164,7 @@ the same service-role updates the app performs), and any device or EAS build.
 - CI (`.github/workflows/ci.yml`) runs typecheck + shared tests only; no lint, no DB tests
 - Commission recorded per settlement but not deducted (F6.3) or posted to a ledger (F6.4)
 - Git remote is still `devsdotio/sugo` after the `norte` rename; `supabase/config.toml` sets `site_url` to port **3000** while web-admin runs on **3001**
-- No `eas.json`, no Sentry, no maps vendor (ADR-003)
+- No `eas.json`, no Sentry; maps chosen (OpenFreeMap, ADR-025) but not integrated
 - Brand switched to the blueprint palette (ADR-020) in tokens, web-admin (with Figtree) and mobile; mobile still renders the system font and some hard-coded slate grays; logo assets pending
 
 **Ops / compliance**

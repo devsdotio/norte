@@ -9,13 +9,14 @@
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
 - F1.4/F1.5 · `feat/rendyll-phase2` · KYC v2 + `kyc-upload` Edge Function done locally · not deployed to hosted Supabase yet
-- F1.8 · `feat/F1.8-rider-trust-lock` · done locally, uncommitted · slice 1 of 5 of the rider flow · migration `20251202090000` + `kyc-upload` not on local dev or hosted DB yet
+- F1.8 · `feat/F1.8-rider-trust-lock` · merged to staging (PRs 9, 10); follow-up audit + pending-rider fix in PR 14 · on hosted
+- F3.1 / F3.3 / F7.5 · `docs/maps-distance-fees` · started 2026-12-03 · OpenFreeMap maps + distance-based fares configured per zone (ADR-025/026, `docs/plans/maps-distance-fees.md`) · step 1 docs (PR 15) · step 2 fare config + admin editor done on `feat/F7.5-fare-config` (PR open) · step 3 quotes (server) on `feat/F3.3-delivery-quotes` (PR 17) · step 4 app map + pins + quote UI on `feat/F3.3-map-ui` (PR 18) · fare + quote migrations applied to hosted 2026-12-03
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
 <!-- Only Dev B edits this block. -->
 - F1.8 UI · `xyp-frontend` · done locally · web-admin Riders: suspend (reason) / reinstate + remark history; mobile review screen: rider's own history; shared `kyc-events` labels + tests
-- F3.3 fare zones · `xyp-frontend` · committed, not pushed · barangay fare zones, ₱55/3 km + ₱7/km, admin editor, mobile quote · migration `20251204090000` not applied anywhere, SQL tests not run
+- ~~F3.3 fare zones · `xyp-frontend`~~ · dropped 2026-12-04 when staging was merged: staging's per-zone fare config + quotes (ADR-025/026) kept instead; our ₱55 / 3 km + ₱7/km can be set as a per-km zone fare in the Zones editor
 - F1.7 unit photo · `xyp-frontend` · committed (`90f22c7`), not pushed · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · **on hosted** 2026-12-03 (see below) · SQL tests not run (no Docker)
 
 ## Up next (shared, ordered)

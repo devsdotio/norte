@@ -60,9 +60,9 @@ export default function CustomerHomeScreen() {
             <View style={styles.promoText}>
               <View style={styles.promoRow}>
                 <Text style={styles.promoBig}>{`₱${PHASE1_BOGO.deliveryFeeBasePhp}`}</Text>
-                <Text style={styles.promoTag}>{"base\ndelivery"}</Text>
+                <Text style={styles.promoTag}>{"flat\ndelivery"}</Text>
               </View>
-              <Text style={styles.promoSub}>{`Covers the first ${PHASE1_BOGO.deliveryFeeIncludedKm} km in Bogo, then ₱${PHASE1_BOGO.deliveryFeePerKmPhp}/km. Your rider shops, you pay at the door.`}</Text>
+              <Text style={styles.promoSub}>Any Pabili in Bogo City proper. Your rider shops, you pay at the door.</Text>
             </View>
           </View>
           <TextField

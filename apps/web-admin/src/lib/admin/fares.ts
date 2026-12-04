@@ -1,123 +1,141 @@
+import {
+  DistanceBasis,
+  PricingModel,
+  validateFareConfig,
+  type FareBand,
+  type FareConfig,
+} from "@norte/shared";
+
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
-import { validateFareRates, type FareRates } from "@norte/shared";
 
-/** A fare zone: a group of barangays with its own delivery rates (F3.3). */
-export type FareZoneRow = FareRates & {
+/** One stored version of a zone's fare rules (`zone_fare_config`, ADR-026). */
+export type FareVersion = {
   id: string;
-  name: string;
-  sortOrder: number;
-  updatedAt: string;
+  config: FareConfig;
+  note: string | null;
+  createdAt: string;
+  createdBy: string | null;
 };
 
-export type FareSetup = {
-  serviceZoneSlug: string;
-  serviceZoneName: string;
-  hasHub: boolean;
-  zones: FareZoneRow[];
-  /** Barangay name → fare zone id. */
-  barangayZone: Record<string, string>;
+export type ZoneFares = {
+  zoneId: string;
+  current: FareVersion | null;
+  /** Newest first, current included; at most 10. */
+  history: FareVersion[];
 };
 
-type FareZoneDb = {
+type FareRow = {
   id: string;
-  name: string;
+  zone_id: string;
+  pricing_model: string;
   base_fee_centavos: number;
   included_meters: number;
   per_km_centavos: number;
-  sort_order: number;
-  updated_at: string;
+  bands: { up_to_meters: number; fee_centavos: number }[];
+  min_fee_centavos: number;
+  max_fee_centavos: number | null;
+  rounding_step_centavos: number;
+  max_distance_meters: number;
+  distance_basis: string;
+  no_store_fee_centavos: number;
+  road_factor_permille: number;
+  note: string | null;
+  created_at: string;
+  creator: { display_name: string | null } | { display_name: string | null }[] | null;
 };
 
-/** Fare zones and barangay assignments for every service zone. */
-export async function fetchFareSetups(): Promise<FareSetup[]> {
+const HISTORY = 10;
+
+function toVersion(row: FareRow): FareVersion {
+  const creator = Array.isArray(row.creator) ? row.creator[0] : row.creator;
+  return {
+    id: row.id,
+    note: row.note,
+    createdAt: row.created_at,
+    createdBy: creator?.display_name?.trim() || null,
+    config: {
+      pricingModel: row.pricing_model as PricingModel,
+      baseFeeCentavos: Number(row.base_fee_centavos),
+      includedMeters: Number(row.included_meters),
+      perKmCentavos: Number(row.per_km_centavos),
+      bands: (row.bands ?? []).map((b): FareBand => ({
+        upToMeters: Number(b.up_to_meters),
+        feeCentavos: Number(b.fee_centavos),
+      })),
+      minFeeCentavos: Number(row.min_fee_centavos),
+      maxFeeCentavos: row.max_fee_centavos == null ? null : Number(row.max_fee_centavos),
+      roundingStepCentavos: Number(row.rounding_step_centavos),
+      maxDistanceMeters: Number(row.max_distance_meters),
+      distanceBasis: row.distance_basis as DistanceBasis,
+      noStoreFeeCentavos: Number(row.no_store_fee_centavos),
+      roadFactorPermille: Number(row.road_factor_permille),
+    },
+  };
+}
+
+/** Current fare and recent versions per zone. */
+export async function fetchZoneFares(zoneIds: string[]): Promise<Map<string, ZoneFares>> {
   await assertAdmin();
-  const supabase = createServiceClient();
+  const result = new Map<string, ZoneFares>();
+  for (const zoneId of zoneIds) result.set(zoneId, { zoneId, current: null, history: [] });
+  if (zoneIds.length === 0) return result;
 
-  const [zonesRes, faresRes, barangaysRes] = await Promise.all([
-    supabase.from("service_zones").select("id, slug, name, fare_hub").order("slug"),
-    supabase
-      .from("fare_zones")
-      .select("id, service_zone_id, name, base_fee_centavos, included_meters, per_km_centavos, sort_order, updated_at")
-      .order("sort_order")
-      .order("created_at"),
-    supabase.from("fare_zone_barangays").select("service_zone_id, barangay, fare_zone_id"),
-  ]);
+  const { data, error } = await createServiceClient()
+    .from("zone_fare_config")
+    .select("*, creator:profiles!zone_fare_config_created_by_fkey ( display_name )")
+    .in("zone_id", zoneIds)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
 
-  for (const res of [zonesRes, faresRes, barangaysRes]) {
-    if (res.error) throw new Error(res.error.message);
+  if (error) {
+    throw new Error(error.message);
   }
 
-  const fares = (faresRes.data ?? []) as (FareZoneDb & { service_zone_id: string })[];
-  const barangays = (barangaysRes.data ?? []) as { service_zone_id: string; barangay: string; fare_zone_id: string }[];
-
-  return ((zonesRes.data ?? []) as { id: string; slug: string; name: string; fare_hub: unknown }[]).map((z) => ({
-    serviceZoneSlug: z.slug,
-    serviceZoneName: z.name,
-    hasHub: z.fare_hub != null,
-    zones: fares
-      .filter((f) => f.service_zone_id === z.id)
-      .map((f) => ({
-        id: f.id,
-        name: f.name,
-        baseFeeCentavos: Number(f.base_fee_centavos),
-        includedMeters: Number(f.included_meters),
-        perKmCentavos: Number(f.per_km_centavos),
-        sortOrder: Number(f.sort_order),
-        updatedAt: f.updated_at,
-      })),
-    barangayZone: Object.fromEntries(
-      barangays.filter((b) => b.service_zone_id === z.id).map((b) => [b.barangay, b.fare_zone_id]),
-    ),
-  }));
+  for (const row of (data ?? []) as FareRow[]) {
+    const entry = result.get(row.zone_id);
+    if (!entry || entry.history.length >= HISTORY) continue;
+    const version = toVersion(row);
+    if (!entry.current) entry.current = version;
+    entry.history.push(version);
+  }
+  return result;
 }
 
-const RATE_MESSAGES = {
-  base_fee_invalid: "Base fee must be ₱0–₱1,000.",
-  included_km_invalid: "Included distance must be 0–50 km.",
-  per_km_invalid: "Per-km rate must be ₱0–₱100.",
-} as const;
-
-export async function saveFareZone(input: {
-  serviceZoneSlug: string;
-  fareZoneId: string | null;
-  name: string;
-  rates: FareRates;
-}): Promise<void> {
+/** Appends a new fare version through `admin_set_zone_fare` (validated again there). */
+export async function setZoneFare(zoneId: string, config: FareConfig, note: string | null): Promise<void> {
   const admin = await assertAdmin();
-  const name = input.name.trim();
-  if (name.length < 2 || name.length > 60) throw new Error("Name must be 2–60 characters.");
-  const invalid = validateFareRates(input.rates);
-  if (invalid) throw new Error(RATE_MESSAGES[invalid]);
 
-  const { error } = await createServiceClient().rpc("admin_save_fare_zone", {
-    p_admin_id: admin.userId,
-    p_service_zone_slug: input.serviceZoneSlug,
-    p_fare_zone_id: input.fareZoneId,
-    p_name: name,
-    p_base_fee_centavos: input.rates.baseFeeCentavos,
-    p_included_meters: input.rates.includedMeters,
-    p_per_km_centavos: input.rates.perKmCentavos,
-    p_sort_order: null,
-  });
-  if (error) throw new Error(error.message);
-}
+  const errors = validateFareConfig(config);
+  const first = Object.values(errors)[0];
+  if (first) {
+    throw new Error(first);
+  }
 
-export async function assignBarangays(fareZoneId: string, barangays: string[]): Promise<void> {
-  const admin = await assertAdmin();
-  const { error } = await createServiceClient().rpc("admin_assign_barangays_to_fare_zone", {
+  const { error } = await createServiceClient().rpc("admin_set_zone_fare", {
     p_admin_id: admin.userId,
-    p_fare_zone_id: fareZoneId,
-    p_barangays: barangays,
+    p_zone_id: zoneId,
+    p_note: note?.trim() || null,
+    p_config: {
+      pricing_model: config.pricingModel,
+      base_fee_centavos: config.baseFeeCentavos,
+      included_meters: config.includedMeters,
+      per_km_centavos: config.perKmCentavos,
+      bands:
+        config.pricingModel === PricingModel.Bands
+          ? config.bands.map((b) => ({ up_to_meters: b.upToMeters, fee_centavos: b.feeCentavos }))
+          : [],
+      min_fee_centavos: config.minFeeCentavos,
+      max_fee_centavos: config.maxFeeCentavos,
+      rounding_step_centavos: config.roundingStepCentavos,
+      max_distance_meters: config.maxDistanceMeters,
+      distance_basis: config.distanceBasis,
+      no_store_fee_centavos: config.noStoreFeeCentavos,
+      road_factor_permille: config.roadFactorPermille,
+    },
   });
-  if (error) throw new Error(error.message);
-}
 
-export async function deleteFareZone(fareZoneId: string): Promise<void> {
-  const admin = await assertAdmin();
-  const { error } = await createServiceClient().rpc("admin_delete_fare_zone", {
-    p_admin_id: admin.userId,
-    p_fare_zone_id: fareZoneId,
-  });
-  if (error) throw new Error(error.message);
+  if (error) {
+    throw new Error(error.message);
+  }
 }

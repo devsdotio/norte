@@ -1,4 +1,4 @@
-import { ErrandStatus, PHASE1_BOGO } from "@norte/shared";
+import { ErrandStatus, centavosToPhp } from "@norte/shared";
 import { ScrollView, View } from "react-native";
 
 import {
@@ -18,6 +18,7 @@ import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
 
 import { CATEGORIES, peso } from "./catalog";
+import { DeliverySection, type DeliverySectionProps } from "./DeliverySection";
 import { ErrandTracker } from "./ErrandTracker";
 import { RiderPicker } from "./RiderPicker";
 
@@ -45,10 +46,8 @@ export type CustomerHomeViewProps = {
     pickupHint: string;
     onPickupHint: (v: string) => void;
   };
-  /** F3.3 server quote; null while loading or when it couldn't be priced. */
-  fee?: { centavos: number; note: string } | null;
-  /** F3.3: set when the saved place has no map pin; errands need one. */
-  onPinPlace?: () => void;
+  /** Pins and the quoted fee (F3.3). */
+  delivery: DeliverySectionProps;
   errand: ErrandRow | null;
   receipt: ErrandReceiptRow | null;
   riders: NearbyRider[] | null;
@@ -69,12 +68,18 @@ export type CustomerHomeViewProps = {
 export function CustomerHomeView(p: CustomerHomeViewProps) {
   const { form } = p;
   const budgetPhp = Number.parseFloat(form.budget.replace(/,/g, ""));
-  // Until the quote arrives, show the pilot base as a floor ("from").
-  const feePhp = p.fee ? p.fee.centavos / 100 : PHASE1_BOGO.deliveryFeeBasePhp;
+  const quote = p.delivery.quote;
+  const feePhp = quote ? centavosToPhp(quote.feeCentavos) : null;
+  const hasBudget = Number.isFinite(budgetPhp) && budgetPhp > 0;
+  // Total = budget + the quoted fee; nothing is guessed before the server prices it.
   const estimate =
-    Number.isFinite(budgetPhp) && budgetPhp > 0
-      ? `${p.fee ? "" : "from "}${peso(budgetPhp + feePhp)}`
-      : `+ ${p.fee ? "" : "from "}${peso(feePhp)} delivery`;
+    feePhp == null
+      ? undefined
+      : quote?.fareBasis === "rider_store_dropoff"
+        ? `+ from ${peso(feePhp)}`
+        : hasBudget
+          ? peso(budgetPhp + feePhp)
+          : `+ ${peso(feePhp)} delivery`;
   const hasActive = p.errand != null && ACTIVE_STATUSES.includes(p.errand.status);
 
   return (
@@ -109,19 +114,6 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </BottomBar>
       }
     >
-      {p.onPinPlace ? (
-        <Section key="pin" title="Pin your drop-off">
-          <Card>
-            <View style={{ gap: space.md }}>
-              <Notice tone="info">
-                Your fee depends on how far your rider travels, so we need your place on the map. Use your current location
-                once and we keep it with your saved place.
-              </Notice>
-              <KitButton label="Pin my location" icon="location-outline" variant="accent" onPress={p.onPinPlace} />
-            </View>
-          </Card>
-        </Section>
-      ) : null}
       {p.error ? <Notice key="error">{p.error}</Notice> : null}
       {p.riderError ? <Notice key="rider-error">{p.riderError}</Notice> : null}
 
@@ -169,6 +161,10 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </ScrollView>
       </Section>
 
+      <Section key="delivery" title="Delivery" hint="The fee is worked out from your pins and fixed when you order.">
+        <DeliverySection {...p.delivery} />
+      </Section>
+
       <Section key="details" title="Details">
         <Card>
           <View style={{ gap: space.lg }}>
@@ -186,11 +182,11 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               icon="location-outline"
               value={form.dropoff}
               onChangeText={form.onDropoff}
-              placeholder="e.g. near Bogo Plaza, Poblacion"
-              hint={p.fee?.note}
+              placeholder="e.g. blue gate near Bogo Plaza"
+              hint="Helps your rider find the exact door."
             />
             <TextField
-              label="Store (optional)"
+              label="Store name (optional)"
               icon="storefront-outline"
               value={form.pickupHint}
               onChangeText={form.onPickupHint}

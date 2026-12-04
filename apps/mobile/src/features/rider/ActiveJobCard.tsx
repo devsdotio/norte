@@ -16,6 +16,7 @@ import type { ErrandRow } from "@/lib/errands";
 
 import { ADVANCE_LABEL, STATUS_LABEL, jobStepFor, jobSteps } from "./catalog";
 import { JobInfo } from "./JobInfo";
+import { JobMap } from "./JobMap";
 
 import { pesoFromCentavos as peso } from "@/features/shared/money";
 
@@ -68,6 +69,8 @@ export function ActiveJobCard({ job, locked, advancing, onAdvance, receipt, sett
           </JobInfo>
         ) : null}
       </View>
+
+      <JobMap job={job} navigate />
 
       <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />
 

@@ -1,8 +1,11 @@
-import { ErrandStatus, phpToCentavos } from "@norte/shared";
+import { ErrandStatus, phpToCentavos, type LatLng } from "@norte/shared";
 import { router, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
+import type { StoreMode } from "@/features/customer/DeliverySection";
+import { PinPickerModal } from "@/features/map/PinPickerModal";
+import type { DeliveryQuote } from "@/lib/delivery-quote";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
 import {
@@ -29,6 +32,23 @@ export default function CustomerPrototype() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const sample = sampleErrand();
+  const [dropoffPin, setDropoffPin] = useState<LatLng | null>(sample.dropoffPoint);
+  const [storeMode, setStoreMode] = useState<StoreMode>("pin");
+  const [storePin, setStorePin] = useState<LatLng | null>(sample.pickupPoint);
+  const [picking, setPicking] = useState<"dropoff" | "pickup" | null>(null);
+  // A fixed sample fee: this screen shows the layout, not pricing.
+  const quote: DeliveryQuote | null =
+    dropoffPin && (storeMode === "any" || storePin)
+      ? {
+          id: "demo-quote",
+          feeCentavos: sample.deliveryFeeCentavos,
+          distanceMeters: storeMode === "pin" ? sample.distanceMeters : null,
+          distanceSource: storeMode === "pin" ? "estimate" : "none",
+          fareBasis: "store_to_dropoff",
+          expiresAt: new Date(Date.now() + 600_000).toISOString(),
+        }
+      : null;
 
   const later = (ms: number, fn: () => void) => {
     timers.current.push(setTimeout(fn, ms));
@@ -92,6 +112,7 @@ export default function CustomerPrototype() {
   }
 
   return (
+    <>
     <CustomerHomeView
       form={{
         description,
@@ -104,6 +125,18 @@ export default function CustomerPrototype() {
         onDropoff: setDropoff,
         pickupHint,
         onPickupHint: setPickupHint,
+      }}
+      delivery={{
+        dropoffPin,
+        storeMode,
+        storePin,
+        onStoreMode: setStoreMode,
+        onPickDropoff: () => setPicking("dropoff"),
+        onPickStore: () => setPicking("pickup"),
+        quote,
+        quoting: false,
+        quoteError: null,
+        onRetryQuote: () => undefined,
       }}
       errand={errand}
       receipt={receipt}
@@ -120,5 +153,18 @@ export default function CustomerPrototype() {
       onSelectRider={onSelectRider}
       onReloadRiders={findRiders}
     />
+    <PinPickerModal
+      visible={picking != null}
+      kind={picking ?? "dropoff"}
+      title={picking === "pickup" ? "Pin the store" : "Pin your drop-off"}
+      initial={picking === "pickup" ? storePin : dropoffPin}
+      onClose={() => setPicking(null)}
+      onConfirm={(point) => {
+        if (picking === "pickup") setStorePin(point);
+        else setDropoffPin(point);
+        setPicking(null);
+      }}
+    />
+    </>
   );
 }

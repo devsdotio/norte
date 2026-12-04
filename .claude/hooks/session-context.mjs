@@ -43,6 +43,21 @@ if (existsSync(sessionsDir)) {
   }
 }
 
+// Knowledge graph (graphify, local + free). One line only — the rules live in AGENTS.md.
+const report = join(root, "graphify-out", "GRAPH_REPORT.md");
+if (existsSync(report)) {
+  const built = (readFileSync(report, "utf8").match(/Built from commit: `([0-9a-f]+)`/) || [])[1];
+  const head = sh("git rev-parse --short=8 HEAD");
+  const stale = built && head && !head.startsWith(built) && !built.startsWith(head);
+  out.push(
+    `\n---\nKnowledge graph: graphify-out/graph.json (built from ${built || "?"}${stale ? `, HEAD is ${head} — run \`graphify update .\` first` : ", current"}). ` +
+      `Use \`graphify explain "<symbol or file>"\` / \`graphify path "A" "B"\` / \`graphify section "<heading>"\` before wide greps. ` +
+      `Docs search: the \`obsidian\` MCP (search_notes, read-only over docs/).`,
+  );
+} else {
+  out.push(`\n---\nNo knowledge graph yet — run \`node scripts/ai-setup.mjs\` once (free, local).`);
+}
+
 out.push(
   `\n---\nReminder: claim a feature on the WORKBOARD before building; run /handoff before ending. ` +
     `Don't implement OPEN rows in docs/BLUEPRINT_ALIGNMENT.md.`,
