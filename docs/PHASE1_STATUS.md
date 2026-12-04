@@ -51,7 +51,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **36 files**, head `20251205090000_padeliver_seller_proof.sql`; 35 applied to hosted `NorteExpress` (2026-12-04, `db push --linked`; `20251204190000` proof of delivery pushed after PR 27 merged). **`20251205090000` (Padeliver seller proof) goes to hosted when the P8 PR merges**
+- [x] `supabase/migrations/*.sql` in repo — **36 files**, head `20251205090000_padeliver_seller_proof.sql`; **all 36 applied to hosted** `NorteExpress` (`db push --linked`; `20251205090000` Padeliver seller proof pushed 2026-12-05 after PR 28 merged)
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
