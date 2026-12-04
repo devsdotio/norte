@@ -11,7 +11,7 @@ const GENERIC = "We couldn't save that. Check your connection and try again.";
 const KNOWN: readonly [RegExp, string][] = [
   [/network request failed|failed to fetch|fetch failed|timed? ?out/i,
     "We couldn't reach Norte. Check your connection and try again."],
-  [/not authenticated|jwt|refresh token/i, "Your session has ended. Sign in again to continue."],
+  [/not authenticated|jwt|refresh token/i, "You've been signed out. Please sign in again."],
   [/invalid vehicle tier/i, "Choose your vehicle tier again."],
   [/rider profile required/i, "Start your rider registration from the vehicle step."],
   [/kyc consent required|consent version required/i,

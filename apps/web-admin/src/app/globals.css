@@ -13,6 +13,14 @@
     color-scheme: light;
   }
 
+  /*
+   * The admin is a dense desk tool: a 14px root scales every rem-based size
+   * (spacing, control heights, text) to 87.5% of the mobile-sized tokens.
+   */
+  html {
+    font-size: 14px;
+  }
+
   body {
     @apply bg-surface text-ink antialiased;
     -webkit-tap-highlight-color: transparent;

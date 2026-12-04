@@ -3,6 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 
 import { readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
 import { supabase } from "./supabase";
+import { friendlyError } from "./friendly-errors";
 import { Platform } from "react-native";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
@@ -89,7 +90,7 @@ export async function submitErrandReceipt(input: {
   try {
     arrayBuffer = await readFileAsArrayBuffer(input.fileUri);
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Could not read the receipt photo." };
+    return { error: e instanceof Error ? e.message : "We couldn't open that receipt photo. Please take it again." };
   }
 
   const { error: storageError } = await supabase.storage.from(BUCKET).upload(path, arrayBuffer, {
@@ -109,10 +110,10 @@ export async function submitErrandReceipt(input: {
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   if (!data) {
-    return { error: "Receipt was not recorded." };
+    return { error: "We couldn't save the receipt. Please try again." };
   }
 
   const row = data as { id: string; status: string };
@@ -131,7 +132,7 @@ export async function fetchErrandReceipt(
     .maybeSingle();
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   if (!data) {
     return { receipt: null };
@@ -160,7 +161,7 @@ export async function receiptSignedUrl(
     .createSignedUrl(storagePath, 60 * 60);
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   return { url: data?.signedUrl };
 }

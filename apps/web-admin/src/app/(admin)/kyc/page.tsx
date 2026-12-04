@@ -5,6 +5,7 @@ import { Notice } from "@/components/ui/notice";
 import { fetchKycDocumentsForRiders, fetchRiderVehicleDetails } from "@/lib/admin/kyc-documents";
 import { fetchKycReuseFlags } from "@/lib/admin/kyc-duplicates";
 import { fetchKycQueue } from "@/lib/admin/kyc";
+import { friendlyAdminError } from "@/lib/friendly-error";
 
 export default async function KycPage() {
   let rows: Awaited<ReturnType<typeof fetchKycQueue>> = [];
@@ -25,10 +26,7 @@ export default async function KycPage() {
     vehicleByRider = vehicles;
     reuseByRider = reuse;
   } catch (e) {
-    loadError =
-      e instanceof Error
-        ? e.message
-        : "Could not load queue. Check SUPABASE_SERVICE_ROLE_KEY in apps/web-admin/.env.";
+    loadError = friendlyAdminError(e, "We couldn't load the review queue. Refresh the page to try again.");
   }
 
   return (
@@ -36,15 +34,11 @@ export default async function KycPage() {
       <AdminHeader section="Trust" title="KYC queue" />
       <Card>
         <CardTitle className="mb-1">Riders awaiting review</CardTitle>
-        <p className="mb-2 text-xs text-ink-muted">
-          Rejected riders stay in this list so you can undo a mistake. Undo the reject before approving.
-        </p>
-        <p className="text-sm text-ink-muted">
-          Review each document (license front/back, OR, CR, government ID) and the unit details
-          against what the rider typed. The verification selfie is taken in-app and must be
-          compared to the license before you approve. A rider can only be approved once every
-          required document is approved. A government ID, license or plate already held by another
-          rider is blocked when the rider submits; the flags below are extra hints to check.
+        <p className="max-w-3xl text-xs text-ink-muted">
+          Open a rider&apos;s photos to zoom, rotate and compare them side by side with what they
+          typed. Approve every photo, then the rider. ID, license or plate numbers already held by
+          another rider are blocked on submit; duplicate flags are extra hints. Rejected riders stay
+          here so a mistake can be undone.
         </p>
         {loadError ? (
           <Notice tone="danger" title="Couldn't load the KYC queue" className="mt-4">

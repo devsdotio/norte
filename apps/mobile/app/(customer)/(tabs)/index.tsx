@@ -46,8 +46,10 @@ export default function CustomerHomeScreen() {
 
   return (
     <AppScreen
+      stickyColor={color.blue}
       header={
         <AppHeader
+          tone="blue"
           eyebrow={place ? "Delivering to" : "Set your drop-off"}
           eyebrowIcon="location"
           title={place ? `Brgy. ${place.barangay}` : "Bogo City"}
@@ -79,6 +81,7 @@ export default function CustomerHomeScreen() {
         list.count > 0 ? (
           <BottomBar>
             <KitButton
+              variant="accent"
               icon="basket"
               label={`Pabili list · ${list.count} item${list.count === 1 ? "" : "s"}`}
               trailing={`~${peso(list.approxTotalPhp)}`}
@@ -129,7 +132,7 @@ export default function CustomerHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  // The hero card: the delivery offer as a raised soft-3D tile in the header.
+  // The hero card: the delivery offer as a raised coral tile on the blue header.
   promo: {
     flexDirection: "row",
     alignItems: "center",
@@ -137,9 +140,9 @@ const styles = StyleSheet.create({
     marginBottom: space.xl,
     padding: space.lg,
     borderRadius: radius.lg,
-    backgroundColor: color.graphiteRaised,
-    boxShadow: depth.tile,
-    backgroundImage: sheen.dark,
+    backgroundColor: color.coral,
+    boxShadow: depth.buttonAccent,
+    backgroundImage: sheen.coral,
   },
   promoText: {
     flex: 1,
@@ -155,17 +158,17 @@ const styles = StyleSheet.create({
     lineHeight: 50,
     fontFamily: font.extrabold,
     letterSpacing: -1.5,
-    color: color.coral,
+    color: color.graphite,
   },
   promoTag: {
     ...type.label,
     fontFamily: font.extrabold,
     lineHeight: 18,
-    color: color.white,
+    color: color.graphite,
   },
   promoSub: {
     ...type.caption,
-    color: color.onGraphite,
+    color: color.graphite,
     marginTop: space.xs,
   },
 });

@@ -6,8 +6,11 @@ import { color, depth, sheen, radius, space } from "./theme";
 
 type CardProps = {
   children: React.ReactNode;
-  /** "dark" = Graphite Navy card (status trackers, highlights). */
-  tone?: "light" | "dark";
+  /**
+   * "dark" = Graphite Navy card (highlights). "blue" = Electric Blue card,
+   * the brand's tracking surface (the customer's live errand status).
+   */
+  tone?: "light" | "dark" | "blue";
   /** Remove inner padding, e.g. for a list of rows. */
   flush?: boolean;
   /** Makes the whole card a button that tilts toward the finger. */
@@ -20,7 +23,7 @@ export function Card({ children, tone = "light", flush, onPress, accessibilityLa
   const press = usePressDepth({ maxTilt: 3, sink: 0.985 });
   const surface = [
     styles.card,
-    tone === "dark" ? styles.dark : styles.light,
+    tone === "dark" ? styles.dark : tone === "blue" ? styles.blue : styles.light,
     flush ? null : styles.padded,
     style,
   ];
@@ -56,6 +59,11 @@ const styles = StyleSheet.create({
     backgroundColor: color.graphite,
     boxShadow: depth.darkCard,
     backgroundImage: sheen.dark,
+  },
+  blue: {
+    backgroundColor: color.blue,
+    boxShadow: depth.buttonBlue,
+    backgroundImage: sheen.blue,
   },
   padded: {
     padding: space.lg,

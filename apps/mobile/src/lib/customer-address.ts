@@ -5,6 +5,7 @@ import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 import { supabase } from "./supabase";
+import { friendlyError } from "./friendly-errors";
 
 /** A customer's saved place (ADR-023). */
 export type CustomerAddress = {
@@ -47,7 +48,7 @@ export async function fetchDefaultCustomerAddress(): Promise<{
     .select("id,label,barangay,landmark,location")
     .eq("is_default", true)
     .maybeSingle();
-  if (error) return { address: null, error: error.message };
+  if (error) return { address: null, error: friendlyError(error.message) };
   return { address: data ? mapAddress(data as CustomerAddressDbRow) : null };
 }
 
@@ -61,7 +62,7 @@ export async function customerZoneAt(coords: {
     p_lng: coords.lng,
     p_lat: coords.lat,
   });
-  if (error) return { zoneSlug: null, error: error.message };
+  if (error) return { zoneSlug: null, error: friendlyError(error.message) };
   return { zoneSlug: (data as string | null) ?? null };
 }
 

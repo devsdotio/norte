@@ -2,6 +2,7 @@ import { KycStatus, type VehicleTier } from "@norte/shared";
 
 import { friendlyRiderKycError } from "./rider-errors";
 import { supabase } from "./supabase";
+import { friendlyError } from "./friendly-errors";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
@@ -58,7 +59,7 @@ export async function fetchOwnRiderProfile(
     .maybeSingle();
 
   if (error) {
-    throw new Error(error.message);
+    throw new Error(friendlyError(error.message));
   }
   if (!data) return null;
   return mapRiderProfileRow(data as RiderProfileDbRow);
@@ -76,7 +77,7 @@ export async function setRiderServiceToggles(input: {
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   if (!data) {
     return { error: "Service toggles not saved." };

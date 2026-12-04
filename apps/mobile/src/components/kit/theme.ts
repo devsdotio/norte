@@ -18,10 +18,11 @@ import {
  * shared brand tokens; spacing sits on a 4-pt base.
  *
  * Colour roles (ADR-024):
- *   Graphite Navy  text, headers, primary buttons
+ *   Graphite Navy  text; rider headers and primary buttons
  *   Sunset Coral   the one call to action, progress, brand marks
  *   Electric Blue  selection and information (chosen chips, options, radios,
- *                  checkboxes, info icons, links), rider registration
+ *                  checkboxes, info icons, links); every customer header,
+ *                  store banner and the errand tracker; rider registration
  *   Lavender Mist  the surface behind a selection or a notice
  */
 export const color = {

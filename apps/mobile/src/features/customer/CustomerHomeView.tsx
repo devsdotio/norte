@@ -12,6 +12,7 @@ import {
   Notice,
   Section,
   TextField,
+  color,
   space,
 } from "@/components/kit";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
@@ -84,10 +85,12 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
 
   return (
     <AppScreen
+      stickyColor={color.blue}
       refreshing={p.refreshing}
       onRefresh={p.errand ? p.onRefreshStatus : undefined}
       header={
         <AppHeader
+          tone="blue"
           eyebrow="Pabili · Bogo City"
           title="What do you need?"
           onBack={p.onBack}
@@ -98,7 +101,6 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           }
         >
           <TextField
-            tone="dark"
             icon="search"
             value={form.description}
             onChangeText={form.onDescription}
@@ -110,7 +112,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       }
       bottomBar={
         <BottomBar>
-          <KitButton label="Create request" trailing={estimate} onPress={p.onCreate} loading={p.busy} />
+          <KitButton variant="accent" label="Create request" trailing={estimate} onPress={p.onCreate} loading={p.busy} />
         </BottomBar>
       }
     >

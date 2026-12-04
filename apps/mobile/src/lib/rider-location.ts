@@ -51,7 +51,7 @@ export async function readRiderGps(): Promise<{
     };
   } catch (err: unknown) {
     return {
-      error: err instanceof Error ? err.message : "Could not read GPS.",
+      error: err instanceof Error ? err.message : "We couldn't find your location. Check that location is turned on.",
     };
   }
 }

@@ -9,6 +9,7 @@ import {
 } from "@norte/shared";
 
 import { supabase } from "./supabase";
+import { friendlyError } from "./friendly-errors";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
@@ -109,7 +110,7 @@ export async function matchNearbyRiders(input: {
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
 
   const rows = (data ?? []) as NearbyRiderDbRow[];
@@ -135,10 +136,10 @@ export async function selectRider(
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   if (!data) {
-    return { error: "Rider was not assigned." };
+    return { error: "We couldn't assign that rider. Please try again." };
   }
   return { errand: mapErrand(data as ErrandDbRow) };
 }
@@ -170,10 +171,10 @@ export async function createPabiliErrand(input: {
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   if (!data) {
-    return { error: "Request was not created." };
+    return { error: "Your request didn't go through. Please try again." };
   }
   return { errand: mapErrand(data as ErrandDbRow) };
 }
@@ -190,10 +191,10 @@ export async function fetchErrand(
     .maybeSingle();
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   if (!data) {
-    return { error: "Errand not found." };
+    return { error: "We couldn't find that errand." };
   }
   return { errand: mapErrand(data as ErrandDbRow) };
 }
@@ -211,7 +212,7 @@ export async function fetchIncomingErrands(
     .order("created_at", { ascending: true });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
 }
@@ -226,10 +227,10 @@ export async function acceptErrand(
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   if (!data) {
-    return { error: "Errand was not accepted." };
+    return { error: "We couldn't accept this errand. Please try again." };
   }
   return { errand: mapErrand(data as ErrandDbRow) };
 }
@@ -247,7 +248,7 @@ export async function fetchActiveErrands(
     .order("created_at", { ascending: true });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
 }
@@ -266,10 +267,10 @@ export async function settleErrand(input: {
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   if (!data) {
-    return { error: "Settlement was not recorded." };
+    return { error: "We couldn't record the payment. Please try again." };
   }
   return { errand: mapErrand(data as ErrandDbRow) };
 }
@@ -286,10 +287,10 @@ export async function advanceErrand(
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   if (!data) {
-    return { error: "Errand status was not updated." };
+    return { error: "We couldn't update the errand. Please try again." };
   }
   return { errand: mapErrand(data as ErrandDbRow) };
 }
@@ -304,10 +305,10 @@ export async function declineErrand(
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   if (!data) {
-    return { error: "Errand was not declined." };
+    return { error: "We couldn't decline this errand. Please try again." };
   }
   return { errand: mapErrand(data as ErrandDbRow) };
 }

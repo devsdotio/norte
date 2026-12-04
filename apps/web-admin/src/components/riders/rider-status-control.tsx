@@ -2,7 +2,7 @@
 
 import { KYC_REJECTION_NOTE_MIN_CHARS } from "@norte/shared";
 import { Ban, RotateCcw } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 
 import { reinstateRiderAction, suspendRiderAction } from "@/app/(admin)/kyc/actions";
 import { Button } from "@/components/ui/button";
@@ -18,18 +18,22 @@ export function RiderStatusControl({ riderId, kycStatus }: { riderId: string; ky
   const [suspending, setSuspending] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const suspended = kycStatus === "suspended";
+  // Flip at once; settles on revalidate, rolls back if the action fails.
+  const [status, setOptimisticStatus] = useOptimistic(kycStatus);
+  const suspended = status === "suspended";
   const noteOk = note.trim().length >= KYC_REJECTION_NOTE_MIN_CHARS;
 
-  function run(action: () => Promise<{ error?: string }>) {
+  function run(next: string, action: () => Promise<{ error?: string }>) {
     setError(null);
     startTransition(async () => {
+      setOptimisticStatus(next);
+      setSuspending(false);
       const result = await action();
       if (result.error) {
         setError(result.error);
+        setSuspending(true);
         return;
       }
-      setSuspending(false);
       setNote("");
     });
   }
@@ -41,7 +45,7 @@ export function RiderStatusControl({ riderId, kycStatus }: { riderId: string; ky
           size="sm"
           variant="outline"
           loading={pending}
-          onClick={() => run(() => reinstateRiderAction(riderId))}
+          onClick={() => run("approved", () => reinstateRiderAction(riderId))}
         >
           <RotateCcw aria-hidden />
           Reinstate
@@ -74,7 +78,7 @@ export function RiderStatusControl({ riderId, kycStatus }: { riderId: string; ky
               variant="danger"
               disabled={!noteOk}
               loading={pending}
-              onClick={() => run(() => suspendRiderAction(riderId, note))}
+              onClick={() => run("suspended", () => suspendRiderAction(riderId, note))}
             >
               Suspend rider
             </Button>

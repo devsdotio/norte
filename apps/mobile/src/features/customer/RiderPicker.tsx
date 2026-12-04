@@ -85,6 +85,7 @@ export function RiderPicker({ riders, matching, selectingId, onSelect, onRefresh
               ) : null}
             </View>
             <KitButton
+              variant="blue"
               label="Select"
               onPress={() => onSelect(rider.riderId)}
               loading={selectingId === rider.riderId}

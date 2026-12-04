@@ -98,7 +98,7 @@ export default function PabiliRequestScreen() {
     setQuoting(false);
     if (result.error || !result.quote) {
       setQuote(null);
-      setQuoteError(result.error ?? "Couldn't work out the delivery fee.");
+      setQuoteError(result.error ?? "We couldn't work out the delivery fee. Please try again.");
       return null;
     }
     setQuote(result.quote);
@@ -127,7 +127,7 @@ export default function PabiliRequestScreen() {
       const gps = await readRiderGps();
       if (!gps.coords) {
         setMatching(false);
-        setRiderError(gps.error ?? "Location unavailable.");
+        setRiderError(gps.error ?? "We couldn't get your location. Please try again.");
         return;
       }
       origin = gps.coords;
@@ -218,7 +218,7 @@ export default function PabiliRequestScreen() {
     if (!receipt) return;
     const result = await receiptSignedUrl(receipt.storagePath);
     if (result.error || !result.url) {
-      setRiderError(result.error ?? "Could not open the receipt.");
+      setRiderError(result.error ?? "We couldn't open the receipt. Please try again.");
       return;
     }
     await Linking.openURL(result.url);

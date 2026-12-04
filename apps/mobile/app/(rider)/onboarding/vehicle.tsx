@@ -189,7 +189,7 @@ export default function RiderVehicleScreen() {
 
   async function onCapture() {
     if (!user) {
-      setError("Session expired — sign in again.");
+      setError("You've been signed out. Please sign in again.");
       return;
     }
     if (!profile?.kycConsentAt) {
@@ -230,7 +230,7 @@ export default function RiderVehicleScreen() {
 
   async function onSave() {
     if (!user) {
-      setError("Session expired — sign in again.");
+      setError("You've been signed out. Please sign in again.");
       return;
     }
 

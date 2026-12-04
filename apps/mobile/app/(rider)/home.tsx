@@ -100,7 +100,7 @@ export default function RiderHomeScreen() {
     const gps = await readRiderGps();
     if (!gps.coords) {
       setBusy(null);
-      setLocationNote(gps.error ?? "Could not read GPS");
+      setLocationNote(gps.error ?? "We couldn't find your location. Check that location is turned on.");
       return;
     }
     if (!online) {

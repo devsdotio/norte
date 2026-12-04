@@ -57,7 +57,7 @@ function base64ToArrayBuffer(base64: string): ArrayBuffer {
 export async function readFileAsArrayBuffer(fileUri: string): Promise<ArrayBuffer> {
   const info = await FileSystem.getInfoAsync(fileUri);
   if (!info.exists) {
-    throw new Error("Could not read the selected file. Try another photo.");
+    throw new Error("We couldn't open that photo. Please choose another one.");
   }
   if ("size" in info && typeof info.size === "number" && info.size > 0 && info.size < MIN_BYTES) {
     throw new Error("Selected file is empty. Try another photo.");
@@ -65,7 +65,7 @@ export async function readFileAsArrayBuffer(fileUri: string): Promise<ArrayBuffe
 
   const base64 = await FileSystem.readAsStringAsync(fileUri, { encoding: "base64" });
   if (!base64 || base64.length < 32) {
-    throw new Error("Could not read image data. Try another photo.");
+    throw new Error("We couldn't open that photo. Please choose another one.");
   }
 
   const buffer = base64ToArrayBuffer(base64);
@@ -137,20 +137,20 @@ export async function uploadKycDocument(input: {
 }): Promise<{ error?: string }> {
   if (PROTOTYPE_MODE) return proto.uploadKycDocument(input);
   if (!supabaseConfigured) {
-    return { error: "Upload is unavailable: Supabase is not configured." };
+    return { error: "Photo uploads aren't available right now. Please try again later." };
   }
 
   const { data: sessionData } = await supabase.auth.getSession();
   const accessToken = sessionData.session?.access_token;
   if (!accessToken) {
-    return { error: "Session expired — sign in again." };
+    return { error: "You've been signed out. Please sign in again." };
   }
 
   let bytes: Uint8Array;
   try {
     bytes = new Uint8Array(await readFileAsArrayBuffer(input.fileUri));
   } catch (err: unknown) {
-    return { error: err instanceof Error ? err.message : "Could not read the photo. Retake it." };
+    return { error: err instanceof Error ? err.message : "We couldn't open that photo. Please take it again." };
   }
 
   // Not FormData: Expo's fetch rejects React Native `{ uri }` parts (see multipart.ts).

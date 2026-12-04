@@ -61,7 +61,7 @@ export default function RiderGateScreen() {
       setChecking(false);
     })().catch((err: unknown) => {
       if (cancelled) return;
-      setError(err instanceof Error ? err.message : "Could not load rider profile.");
+      setError(err instanceof Error ? err.message : "We couldn't load your rider profile. Please try again.");
       setChecking(false);
     });
 

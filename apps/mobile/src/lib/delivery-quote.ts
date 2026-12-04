@@ -10,6 +10,7 @@ import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 import { mapErrand, type ErrandDbRow, type ErrandRow } from "./errands";
+import { friendlyError } from "./friendly-errors";
 import { supabase } from "./supabase";
 
 /** A server-priced delivery fee (F3.3, ADR-026). Valid 10 minutes, used once. */
@@ -113,7 +114,7 @@ export async function selectRiderAtFee(
     p_errand_id: errandId,
     p_rider_quote_id: riderQuoteId,
   });
-  if (error) return { error: error.message };
-  if (!data) return { error: "Rider was not assigned." };
+  if (error) return { error: friendlyError(error.message) };
+  if (!data) return { error: "We couldn't assign that rider. Please try again." };
   return { errand: mapErrand(data as ErrandDbRow) };
 }

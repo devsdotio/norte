@@ -4,6 +4,7 @@ import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 import { supabase } from "./supabase";
+import { friendlyError } from "./friendly-errors";
 
 /** One entry of the rider's remark history (`rider_kyc_events`, F1.8). */
 export type RiderKycEvent = {
@@ -35,7 +36,7 @@ export async function fetchRiderKycEvents(riderId: string, limit = 30): Promise<
     .order("created_at", { ascending: false })
     .limit(limit);
 
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(friendlyError(error.message));
   return ((data ?? []) as RiderKycEventRow[])
     .filter((row) => isKycEventType(row.event))
     .map((row) => ({

@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+
+import { friendlyError } from "./friendly-errors";
+
+describe("friendlyError", () => {
+  it("turns connection and sign-in failures into plain words", () => {
+    expect(friendlyError("TypeError: Network request failed")).toMatch(/check your internet/i);
+    expect(friendlyError("not authenticated")).toMatch(/signed out/i);
+  });
+
+  it("explains errand problems in terms of what to do next", () => {
+    expect(friendlyError("rider already has an active errand")).toMatch(/pick another/i);
+    expect(friendlyError("rider insufficient float for this job")).toMatch(/pick another/i);
+    expect(friendlyError("receipt required before settlement")).toMatch(/photo of the receipt/i);
+    expect(friendlyError("cannot cancel errand in current status")).toMatch(/can't be cancelled/i);
+    expect(friendlyError("Choose a barangay from the list")).toMatch(/pick your barangay/i);
+  });
+
+  it("never shows database wording", () => {
+    const out = friendlyError('duplicate key value violates unique constraint "errands_pkey"');
+    expect(out).not.toMatch(/constraint|key|errands/i);
+  });
+
+  it("keeps sentences the server already writes for people", () => {
+    expect(friendlyError("Your rider account must be approved first.")).toMatch(/approved first/);
+    expect(friendlyError("Riders must be at least 18 years old.")).toBe("Riders must be at least 18 years old.");
+  });
+
+  it("uses the fallback for empty input", () => {
+    expect(friendlyError("")).toMatch(/try again/i);
+    expect(friendlyError(undefined, "We couldn't load your errands.")).toBe("We couldn't load your errands.");
+  });
+});
