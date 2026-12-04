@@ -99,6 +99,8 @@ export async function matchNearbyRiders(input: {
   kind: RequestKind;
   settlementMode: SettlementMode;
   estimatedGoodsCentavos: number;
+  /** The errand's locked fee: riders whose credit can't cover its commission are left out (ADR-028). */
+  deliveryFeeCentavos?: number | null;
 }): Promise<{ riders?: NearbyRider[]; error?: string }> {
   if (PROTOTYPE_MODE) return proto.matchNearbyRiders(input);
   const { data, error } = await supabase.rpc("match_riders_nearby", {
@@ -108,6 +110,7 @@ export async function matchNearbyRiders(input: {
     p_kind: input.kind,
     p_settlement_mode: input.settlementMode,
     p_estimated_goods_centavos: input.estimatedGoodsCentavos,
+    p_delivery_fee_centavos: input.deliveryFeeCentavos ?? null,
   });
 
   if (error) {

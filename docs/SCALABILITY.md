@@ -41,7 +41,7 @@ There is **no** custom Kubernetes requirement for Phase 1–2 if the above rules
 | **Rider location on map** | Smooth UX, low DB load | Throttle updates; presence row only (see `DATABASE.md`) |
 | **Xendit webhook** | Idempotent, fast 200 | Unique idempotency key; async status reconcile |
 | **Fastest-rider offer (F2.8)** | Offers out p95 < 1 s | One RPC picks ≤ 5 riders from the nearby query and inserts `job_offers`; pushes sent after commit (queue / Edge Function), never inside the transaction; first accept wins under a row lock |
-| **Credit check (F6.3)** | Adds < 20 ms to accept | Sum over the rider's ledger with index `(rider_id, created_at)`; a cached balance row only if sums get slow (Tier 2+) |
+| **Credit check (F6.3)** | Adds < 20 ms to accept and to the rider list | Sum over each candidate rider's whole ledger (index-only scan on `(rider_id, created_at) include (amount)`); it grows with every job, so add a per-rider balance snapshot when it shows in `EXPLAIN` (Tier 2+) |
 
 ## Realtime strategy
 

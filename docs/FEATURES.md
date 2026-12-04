@@ -74,8 +74,8 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 |----|---------|------|-------|--------|
 | F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [x] |
 | F6.2 | Customer prefund (Xendit GCash/Maya/QRPh) | Customer | 1 | [ ] |
-| F6.3 | Rider commission credit: prepaid top-up, held per job, deducted on delivery; ₱200 to go online (ADR-028) | Rider | 1 | [ ] |
-| F6.4 | Credit ledger + rider earnings history (append-only, job_kind + job_id) | Rider / Admin | 1 | [ ] |
+| F6.3 | Rider commission credit: prepaid top-up, held per job, deducted on delivery; ₱200 to go online (ADR-028) | Rider | 1 | [x] |
+| F6.4 | Credit ledger + rider earnings history (append-only, job_kind + job_id) | Rider / Admin | 1 | [~] |
 | F6.5 | Over-estimate / receipt mismatch approval flow | Customer / Rider | 1 | [ ] |
 
 ## 1.7 Trust, safety, admin
@@ -87,7 +87,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F7.3 | Ratings & incident reports | Customer / Rider | 1 | [ ] |
 | F7.4 | Web admin (KYC, riders, zones; disputes not built) | Admin | 1 | [~] |
 | F7.5 | Fare configuration per zone: flat / per-km / bands, distance basis, versioned (ADR-026) | Admin | 1 | [~] |
-| F7.6 | Rider top-up approval (GCash screenshot) + credit adjustments with reason (ADR-028) | Admin | 1 | [ ] |
+| F7.6 | Rider top-up approval (GCash reference number) + credit adjustments with reason (ADR-028) | Admin | 1 | [x] |
 
 ## 1.8 Merchant commerce (Phase 2 — from concept blueprint, ADR-019)
 

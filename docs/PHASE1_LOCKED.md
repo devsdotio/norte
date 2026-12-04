@@ -24,7 +24,7 @@
 | Quote guards (ADR-031) | Built: pins inside the zone, max distance, `no_store_fee`, 10-min single-use quote. **Not built:** the 150 m rule and revoking `create_errand` (add the number to `pilot-bogo.ts` with F3.3). Rules: pins inside the zone; zone max distance (default 20 km); store/pickup ↔ drop-off under **150 m** priced at the zone minimum; quote valid **10 min**, single use, bound to its pins; "any nearby store" = zone `no_store_fee`; no errand without a quote |
 | Pabili service fee (ADR-029) | By item-budget band, per zone, set by ops; **100% to the rider**. Default **₱0** in every band |
 | Commission | **12%** of **delivery fee only** |
-| Rider commission credit (ADR-028) | Prepaid. Top-up: GCash to Norte + screenshot, **admin approves** (Xendit later). Commission **held at accept**, deducted at delivery, released on cancel. Never negative |
+| Rider commission credit (ADR-028) | Prepaid. Top-up: GCash to Norte + **reference number** (no screenshot), **admin approves**; ₱100–₱5,000 per request (`payment_settings`, ops-editable) (Xendit later). Commission **held at accept**, deducted at delivery, released on cancel. Never negative |
 | Min credit to go online | **₱200** (`PHASE1_BOGO.commissionWalletMinBalancePhp`) |
 | Accept / be offered a job | Available credit ≥ that job's commission, **and** float covers the estimate |
 

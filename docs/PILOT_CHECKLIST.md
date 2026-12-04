@@ -16,12 +16,12 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | R1 | A new rider signs up with their own phone number and a real SMS code | ❌ test codes only; no SMS provider wired | Phone | F1.1 |
 | R2 | Registers: picks tier, profile, in-app document photos, unit photo, consent, submits; one account per person enforced | ✅ | E2E `rider-flow.mjs`, SQL `kyc_review`, `rider_trust_lock` | F1.3, F1.4, F1.7, F1.8 |
 | R3 | Admin reviews each document with remarks; approves, **sends back** or rejects; the rider sees why | ⚠️ Send back built and on hosted (F1.10, SQL `admin_send_back`); not yet clicked through in admin | Admin + Phone | F1.10 |
-| R4 | Tops up commission credit (GCash screenshot); admin approves; balance shows in the app | ❌ | SQL + Admin + Phone | F6.3, F7.6 |
-| R5 | Goes online only when approved **and** credit ≥ ₱200; location shared while online; declares cash on hand | ⚠️ online + location + cash work; no credit check | SQL + Phone | F5.1, F6.1, F6.3 |
+| R4 | Tops up commission credit (amount + GCash reference number); admin approves; balance shows in the app | ✅ built (SQL `rider_credit`, prototype checked); not yet on a phone with hosted | SQL + Admin + Phone | F6.3, F7.6 |
+| R5 | Goes online only when approved **and** credit ≥ ₱200; location shared while online; declares cash on hand | ✅ server refuses under ₱200 (SQL `rider_credit`); Home shows the balance and what to top up | SQL + Phone | F5.1, F6.1, F6.3 |
 | R6 | Is alerted at once (push) when picked or offered a job — both "Pick my rider" and "Fastest rider" | ⚠️ with Norte open: a pick buzzes and opens Jobs (F5.6 part 1); no push with the app closed yet; no Fastest rider | Phone | F5.6, F2.8 |
 | R7 | Accepts or declines within the window; can't hold two active jobs; accept checks float **and** credit | ⚠️ window, one-job and float work; no credit check | SQL `errand_lifecycle` | F2.3, F6.3 |
 | R8 | Pabili: buys, takes the receipt photo in the app (camera only, no gallery) + actual total; customer sees the door amount | ✅ | SQL + Phone | F2.5 |
-| R9 | Takes a drop-off photo, collects cash, settles; commission is deducted from credit | ⚠️ settlement records commission; no photo, nothing deducted | SQL + Phone | F2.6, F3.4, F6.3 |
+| R9 | Takes a drop-off photo, collects cash, settles; commission is deducted from credit | ⚠️ commission held at accept and charged at delivery (SQL `rider_credit`); no drop-off photo yet | SQL + Phone | F2.6, F3.4, F6.3 |
 
 ## Customer
 
@@ -41,7 +41,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | # | Check — passes when… | State | How checked | Feature |
 |---|---|---|---|---|
 | O1 | Sets the zone fare and sees a preview; new quotes use it, old errands keep theirs | ✅ | Admin + SQL `fares` | F7.5 |
-| O2 | Approves top-ups and adjusts credit with a reason; every change is logged | ❌ | Admin + SQL | F7.6 |
+| O2 | Approves top-ups and adjusts credit with a reason; every change is logged | ✅ Top-ups page, Riders → Adjust, Settings (SQL `rider_credit`); not yet clicked through on hosted | Admin + SQL | F7.6 |
 | O3 | Sees wrong-pin reports and proof photos for a disputed errand | ❌ | Admin | F3.4 |
 | O4 | Cancels a stuck errand with a reason; the rider's float is released and the reason logged | ⚠️ Built (`admin_cancel_errand`, SQL test); not yet clicked in admin | Admin + SQL `admin_cancel_errand` | F7.4 |
 | O5 | A Pabili cancelled after the rider paid shows under **To settle**; ops records the outcome (paid back + amount, kept goods, returned, nothing bought) | ⚠️ Built (`errand_cancel_cases`, SQL test); not yet clicked in admin | Admin + SQL `cancel_goods_cases` | F7.4 |

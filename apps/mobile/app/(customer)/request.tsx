@@ -147,6 +147,8 @@ export default function PabiliRequestScreen() {
         kind: errand.kind,
         settlementMode: errand.settlementMode,
         estimatedGoodsCentavos: errand.estimatedGoodsCentavos,
+        // Per-rider fees (rider_store_dropoff) are checked in quoteRiderFees instead.
+        deliveryFeeCentavos: errand.fareBasis === "rider_store_dropoff" ? null : errand.deliveryFeeCentavos,
       }),
       errand.fareBasis === "rider_store_dropoff" ? quoteRiderFees(errand.id) : Promise.resolve(null),
     ]);

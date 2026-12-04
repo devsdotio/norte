@@ -1,5 +1,5 @@
 import type { KycStatus } from "@norte/shared";
-import { Switch, View } from "react-native";
+import { Switch, Text, View } from "react-native";
 
 import {
   AppHeader,
@@ -14,13 +14,17 @@ import {
   TextField,
   color,
   space,
+  type,
 } from "@/components/kit";
 import { AccountCard } from "@/features/shared/AccountCard";
 
 import { formatLocationTime, kycLabelFor } from "./catalog";
 import { OnlineToggle } from "./OnlineToggle";
 
-import { peso } from "@/features/shared/money";
+import { peso, pesoFromCentavos } from "@/features/shared/money";
+import type { CreditSummary } from "@/lib/rider-credit";
+
+import { creditSummaryDetail, needsCreditToGoOnline } from "./credit-catalog";
 
 const switchColors = {
   trackColor: { false: color.border, true: color.coral },
@@ -44,6 +48,9 @@ export type RiderHomeViewProps = {
   /** Which action is running: "online" | "cash" | "services" | "loc". */
   busy: string | null;
   availablePhp: number | null;
+  /** Commission credit (ADR-028); null while loading or if it couldn't be read. */
+  credit: CreditSummary | null;
+  onOpenCredit: () => void;
   capPhp: number | null;
   cashInput: string;
   onCashInput: (v: string) => void;
@@ -127,6 +134,27 @@ export function RiderHomeView(p: RiderHomeViewProps) {
             onPress={p.onOpenReview}
           />
         </Card>
+      ) : null}
+
+      {r && r.kycApproved ? (
+        <Section key="credit" title="Commission credit" hint="Prepaid. Norte takes its commission from this when you deliver.">
+          <Card flush>
+            <ListRow
+              icon="wallet-outline"
+              iconTone="coral"
+              label={p.credit ? pesoFromCentavos(p.credit.availableCentavos) : "—"}
+              detail={p.credit ? creditSummaryDetail(p.credit) : "Couldn't load your credit. Pull down to refresh."}
+              divider={false}
+              onPress={p.onOpenCredit}
+              right={<Text style={{ ...type.label, color: color.blue }}>Top up</Text>}
+            />
+          </Card>
+          {p.credit && needsCreditToGoOnline(p.credit) ? (
+            <View style={{ marginTop: space.md }}>
+              <Notice>{`Top up at least ${pesoFromCentavos(p.credit.minOnlineCentavos)} of credit to go online.`}</Notice>
+            </View>
+          ) : null}
+        </Section>
       ) : null}
 
       {r ? (

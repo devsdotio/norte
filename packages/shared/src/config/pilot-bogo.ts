@@ -21,7 +21,11 @@ export const PHASE1_BOGO = {
   tierCashCapPhp: { ...DEFAULT_TIER_CASH_CAP_PHP },
   /** Platform commission on delivery fee only during pilot */
   commissionRateOnDelivery: 0.12,
+  /** Commission credit needed to go online (ADR-028). Default for `payment_settings`; ops can change it. */
   commissionWalletMinBalancePhp: 200,
+  /** Smallest and largest single GCash top-up request (defaults for `payment_settings`). */
+  creditTopupMinPhp: 100,
+  creditTopupMaxPhp: 5000,
   /** Rider must confirm within this window after customer selects */
   riderConfirmTimeoutSeconds: 300,
   /** Rider decline → customer re-picks (no auto-dispatch) */

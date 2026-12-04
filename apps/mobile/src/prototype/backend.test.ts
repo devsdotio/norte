@@ -41,4 +41,18 @@ describe("prototype backend", () => {
     expect((await proto.setRiderOnline({ online: true })).error).toBeUndefined();
     vi.useRealTimers();
   });
+
+  it("keeps top-ups waiting until ops approves them (ADR-028)", async () => {
+    const before = await proto.fetchCreditSummary();
+    expect(await proto.requestTopup(50_000, "1234567890123")).toEqual({});
+    expect((await proto.requestTopup(50_000, "1234567890123")).error).toMatch(/already sent/);
+    expect((await proto.fetchCreditSummary()).pendingTopupCentavos).toBe(50_000);
+    expect((await proto.fetchCreditSummary()).availableCentavos).toBe(before.availableCentavos);
+
+    proto.simulateTopupApproval();
+    const after = await proto.fetchCreditSummary();
+    expect(after.availableCentavos).toBe(before.availableCentavos + 50_000);
+    expect(after.pendingTopupCentavos).toBe(0);
+    expect((await proto.fetchCreditHistory())[0]?.entry).toBe("topup");
+  });
 });

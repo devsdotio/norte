@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/notice";
 import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
 
+import { CreditAdjustControl } from "@/components/credit/credit-adjust-control";
+import type { CreditBalance } from "@/lib/admin/credit";
 import type { RiderEventRow, RiderListRow } from "@/lib/admin/riders";
 
 import { RiderStatusControl } from "./rider-status-control";
@@ -64,7 +66,40 @@ function services(row: RiderListRow): string {
   return enabled.length > 0 ? enabled.join(" + ") : "None";
 }
 
-export function RidersTable({ rows }: { rows: RiderListRow[] }) {
+/** Commission credit (ADR-028): what's free, what's held for active jobs, and the adjust control. */
+function Credit({
+  row,
+  balance,
+  minOnlineCentavos,
+}: {
+  row: RiderListRow;
+  balance: CreditBalance | undefined;
+  minOnlineCentavos: number | null;
+}) {
+  if (!balance) return <span className="text-ink-muted">—</span>;
+  const low = minOnlineCentavos != null && balance.availableCentavos < minOnlineCentavos;
+  return (
+    <>
+      <p className={low ? "font-semibold text-danger" : "font-semibold"}>{peso(balance.availableCentavos)}</p>
+      {balance.heldCentavos > 0 ? (
+        <p className="text-xs text-ink-muted">{peso(balance.heldCentavos)} held</p>
+      ) : null}
+      {low ? <p className="text-xs text-ink-muted">Below the minimum to go online</p> : null}
+      <CreditAdjustControl riderId={row.id} riderName={row.name} />
+    </>
+  );
+}
+
+export function RidersTable({
+  rows,
+  credit,
+  minOnlineCentavos,
+}: {
+  rows: RiderListRow[];
+  /** Missing when credit couldn't be loaded; the column then shows a dash. */
+  credit?: Map<string, CreditBalance>;
+  minOnlineCentavos?: number | null;
+}) {
   if (rows.length === 0) {
     return (
       <EmptyState icon={Users} title="No rider profiles yet">
@@ -74,7 +109,7 @@ export function RidersTable({ rows }: { rows: RiderListRow[] }) {
   }
 
   return (
-    <TableFrame minWidth={1080} label="Riders">
+    <TableFrame minWidth={1200} label="Riders">
         <thead className={tableHead}>
           <tr>
             <th>Rider</th>
@@ -85,6 +120,7 @@ export function RidersTable({ rows }: { rows: RiderListRow[] }) {
             <th>Declared</th>
             <th>Reserved</th>
             <th>Available</th>
+            <th>Credit</th>
             <th>Last ping</th>
             <th className="text-right">Account</th>
           </tr>
@@ -115,6 +151,9 @@ export function RidersTable({ rows }: { rows: RiderListRow[] }) {
               <td className="text-ink-muted">{peso(row.declaredCentavos)}</td>
               <td className="text-ink-muted">{peso(row.reservedCentavos)}</td>
               <td className="font-semibold">{peso(row.availableCentavos)}</td>
+              <td className="align-top">
+                <Credit row={row} balance={credit?.get(row.id)} minOnlineCentavos={minOnlineCentavos ?? null} />
+              </td>
               <td className="text-xs text-ink-muted">
                 {row.lastLocationAt
                   ? new Date(row.lastLocationAt).toLocaleString("en-PH", {

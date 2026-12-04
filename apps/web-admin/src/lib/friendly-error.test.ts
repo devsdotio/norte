@@ -30,6 +30,19 @@ describe("friendlyAdminError", () => {
     }
   });
 
+  it("passes the credit RPCs' own sentences through (ADR-028)", () => {
+    for (const message of [
+      "Give the rider a reason of at least 10 characters.",
+      "This top-up was already reviewed. Refresh the page to see the latest.",
+      "That would take the rider's credit below zero.",
+      "Adjust at most ₱10,000 at a time.",
+      "Enter the GCash number as 11 digits starting with 09.",
+    ]) {
+      expect(friendlyAdminError(new Error(message), FALLBACK)).toBe(message);
+    }
+    expect(friendlyAdminError(new Error("top-up not found"), FALLBACK)).toMatch(/couldn't find that top-up/);
+  });
+
   it("hides technical messages behind the fallback", () => {
     expect(friendlyAdminError(new Error("release_errand_float_on_cancel: errand is already cancelled"), FALLBACK)).toBe(
       FALLBACK,

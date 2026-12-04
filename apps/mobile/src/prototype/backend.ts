@@ -34,6 +34,7 @@ import {
 } from "@norte/shared";
 
 import type { CustomerAddress } from "@/lib/customer-address";
+import type { CreditLedgerRow, CreditSummary, TopupRequestRow, TopupSettings } from "@/lib/rider-credit";
 import type { DeliveryQuote, RiderFeeQuote } from "@/lib/delivery-quote";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
@@ -73,6 +74,9 @@ type Store = {
   pickedAt: Map<string, number>;
   receipts: Map<string, ErrandReceiptRow>;
   incomingSeeded: boolean;
+  /** Commission credit (ADR-028), newest last. */
+  ledger: CreditLedgerRow[];
+  topups: TopupRequestRow[];
   seq: number;
 };
 
@@ -88,6 +92,18 @@ const store: Store = {
   pickedAt: new Map(),
   receipts: new Map(),
   incomingSeeded: false,
+  // Starts with enough to go online, so the prototype rider can try jobs at once.
+  ledger: [
+    {
+      id: "credit-0",
+      entry: "adjustment",
+      amountCentavos: 30_000,
+      jobId: null,
+      reason: "Prototype starting credit",
+      createdAt: new Date().toISOString(),
+    },
+  ],
+  topups: [],
   seq: 1,
 };
 
@@ -300,6 +316,10 @@ export async function setRiderOnline(input: { online: boolean }): Promise<{ pres
   if (input.online && store.profile?.kycStatus !== KycStatus.Approved) {
     return { error: "Verification must be approved before you go online." };
   }
+  // Same rule as rider_set_online (ADR-028).
+  if (input.online && creditAvailable() < PROTO_MIN_ONLINE_CENTAVOS) {
+    return { error: `Top up at least ${peso(PROTO_MIN_ONLINE_CENTAVOS)} of credit to go online.` };
+  }
   store.presence = {
     ...presence(),
     online: input.online,
@@ -313,6 +333,85 @@ export async function pushRiderLocation(): Promise<{ presence?: RiderPresenceRow
   if (!presence().online) return { error: "Go online first to share your location." };
   store.presence = { ...presence(), lastLocationAt: nowIso() };
   return { presence: store.presence };
+}
+
+/* ------------------------------------------------------------------ */
+/* Commission credit (ADR-028)                                         */
+/* ------------------------------------------------------------------ */
+
+const PROTO_MIN_ONLINE_CENTAVOS = PHASE1_BOGO.commissionWalletMinBalancePhp * 100;
+const PROTO_TOPUP_SETTINGS: TopupSettings = {
+  gcashAccountName: "Norte Prototype",
+  gcashNumber: "09170000000",
+  topupMinCentavos: PHASE1_BOGO.creditTopupMinPhp * 100,
+  topupMaxCentavos: PHASE1_BOGO.creditTopupMaxPhp * 100,
+};
+
+function creditAvailable(): number {
+  return store.ledger.reduce((sum, row) => sum + row.amountCentavos, 0);
+}
+
+export async function fetchCreditSummary(): Promise<CreditSummary> {
+  await protoDelay(200);
+  return {
+    availableCentavos: creditAvailable(),
+    heldCentavos: 0,
+    minOnlineCentavos: PROTO_MIN_ONLINE_CENTAVOS,
+    pendingTopupCentavos: store.topups
+      .filter((t) => t.status === "pending")
+      .reduce((sum, t) => sum + t.amountCentavos, 0),
+  };
+}
+
+export async function fetchTopupSettings(): Promise<TopupSettings> {
+  await protoDelay(150);
+  return PROTO_TOPUP_SETTINGS;
+}
+
+export async function fetchOwnTopups(): Promise<TopupRequestRow[]> {
+  await protoDelay(200);
+  return [...store.topups].reverse();
+}
+
+export async function fetchCreditHistory(): Promise<CreditLedgerRow[]> {
+  await protoDelay(200);
+  return [...store.ledger].reverse();
+}
+
+export async function requestTopup(amountCentavos: number, reference: string): Promise<{ error?: string }> {
+  await protoDelay();
+  // Same limits as rider_request_topup.
+  if (store.topups.filter((t) => t.status === "pending").length >= 3) {
+    return { error: "You already have 3 top-ups waiting. Wait for Norte to check them." };
+  }
+  if (store.topups.some((t) => t.gcashReference === reference && t.status !== "rejected")) {
+    return { error: "That GCash reference number was already sent." };
+  }
+  store.topups.push({
+    id: nextId("topup"),
+    amountCentavos,
+    gcashReference: reference,
+    status: "pending",
+    reviewNote: null,
+    createdAt: nowIso(),
+  });
+  return {};
+}
+
+/** Simulated ops review, only when asked (the credit screen's prototype button). */
+export function simulateTopupApproval() {
+  store.topups = store.topups.map((t) => {
+    if (t.status !== "pending") return t;
+    store.ledger.push({
+      id: nextId("credit"),
+      entry: "topup",
+      amountCentavos: t.amountCentavos,
+      jobId: null,
+      reason: null,
+      createdAt: nowIso(),
+    });
+    return { ...t, status: "approved" };
+  });
 }
 
 /* ------------------------------------------------------------------ */

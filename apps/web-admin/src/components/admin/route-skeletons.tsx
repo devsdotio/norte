@@ -94,7 +94,7 @@ export function RidersSkeleton() {
     <ListPageSkeleton
       section="Fleet"
       title="Riders"
-      columns={["Rider", "Tier", "KYC", "Status", "Services", "Declared", "Reserved", "Available", "Last ping", "Account"]}
+      columns={["Rider", "Tier", "KYC", "Status", "Services", "Declared", "Reserved", "Available", "Credit", "Last ping", "Account"]}
     />
   );
 }
@@ -121,6 +121,16 @@ export function ZonesSkeleton() {
   );
 }
 
+export function TopupsSkeleton() {
+  return (
+    <ListPageSkeleton
+      section="Money"
+      title="Top-ups"
+      columns={["Sent", "Rider", "Amount", "GCash reference", ""]}
+    />
+  );
+}
+
 export function SettingsSkeleton() {
   return (
     <div role="status" aria-live="polite">
@@ -140,6 +150,7 @@ const BY_ROUTE: Record<string, () => React.ReactElement> = {
   "/riders": RidersSkeleton,
   "/errands": ErrandsSkeleton,
   "/zones": ZonesSkeleton,
+  "/topups": TopupsSkeleton,
   "/settings": SettingsSkeleton,
 };
 

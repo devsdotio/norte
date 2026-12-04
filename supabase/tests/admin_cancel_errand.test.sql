@@ -13,6 +13,12 @@ insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at) v
 insert into public.rider_profiles (profile_id, vehicle_tier, kyc_status) values
   ('00000000-0000-4000-8000-0000000000d2', 2, 'approved'),
   ('00000000-0000-4000-8000-0000000000d4', 2, 'approved');
+-- Fixture (ADR-028, 20251204170000): test riders get ₱1,000 of commission credit to go online and accept.
+insert into public.rider_credit_ledger (rider_id, entry, amount_centavos, actor_id, reason)
+select rp.profile_id, 'adjustment', 100000, rp.profile_id, 'test fixture credit'
+from public.rider_profiles as rp
+where rp.profile_id::text like '00000000-0000-4000-8000-%'
+  and not exists (select 1 from public.rider_credit_ledger as l where l.rider_id = rp.profile_id);
 update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-0000000000d3';
 
 create function pg_temp.act_as(p_id text) returns void language plpgsql as $$

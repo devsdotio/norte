@@ -283,6 +283,13 @@ select lives_ok(
   $$select pg_temp.ops('00000000-0000-4000-8000-0000000000b1', 'approved')$$,
   'complete rider is approved');
 
+-- Fixture (ADR-028, 20251204170000): test riders get ₱1,000 of commission credit to go online and accept.
+insert into public.rider_credit_ledger (rider_id, entry, amount_centavos, actor_id, reason)
+select rp.profile_id, 'adjustment', 100000, rp.profile_id, 'test fixture credit'
+from public.rider_profiles as rp
+where rp.profile_id::text like '00000000-0000-4000-8000-%'
+  and not exists (select 1 from public.rider_credit_ledger as l where l.rider_id = rp.profile_id);
+
 -- 8. Work, then suspension ----------------------------------------------------
 set local role authenticated;
 select ok(

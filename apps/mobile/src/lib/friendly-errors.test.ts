@@ -11,6 +11,12 @@ describe("friendlyError", () => {
   it("explains errand problems in terms of what to do next", () => {
     expect(friendlyError("rider already has an active errand")).toMatch(/pick another/i);
     expect(friendlyError("rider insufficient float for this job")).toMatch(/pick another/i);
+    expect(friendlyError("rider insufficient credit for this job")).toMatch(/pick another/i);
+    // Credit messages written for the rider (ADR-028) reach them as written.
+    expect(friendlyError("Top up at least ₱200 of credit to go online.")).toBe(
+      "Top up at least ₱200 of credit to go online.",
+    );
+    expect(friendlyError("Not enough credit for this job's commission. Top up, then accept.")).toMatch(/top up/i);
     expect(friendlyError("receipt required before settlement")).toMatch(/photo of the receipt/i);
     expect(friendlyError("cannot cancel errand in current status")).toMatch(/can't be cancelled/i);
     // The server's own sentence (20251204130000) reaches the customer as written.

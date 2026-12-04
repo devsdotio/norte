@@ -96,6 +96,10 @@ check("rider cannot call admin RPC", (await rpc(r1.t, "admin_set_rider_status", 
 x = await srpc("admin_set_rider_status", { p_admin_id: ad.id, p_rider_id: r1.id, p_status: "approved", p_note: null, p_submitted_at: sub }); check("approve", x.status < 300, JSON.stringify(x));
 const z = (await api("/rest/v1/service_zones?slug=eq.bogo-city&select=id", { token: r1.t, method: "GET" })).j[0].id;
 check("draft rider cannot go online", (await rpc(r2.t, "rider_set_online", { p_online: true, p_zone_id: z, p_lng: 124, p_lat: 11.05 })).status === 403);
+// ADR-028: no commission credit, no going online; ops adds credit with a reason.
+x = await rpc(r1.t, "rider_set_online", { p_online: true, p_zone_id: z, p_lng: 124, p_lat: 11.05 }); check("rider without credit cannot go online", x.status >= 400 && /credit/i.test(JSON.stringify(x.j)), JSON.stringify(x));
+check("rider cannot give themselves credit", (await rpc(r1.t, "admin_adjust_rider_credit", { p_admin_id: ad.id, p_rider_id: r1.id, p_amount_centavos: 100000, p_reason: "free credit please" })).status >= 400);
+x = await srpc("admin_adjust_rider_credit", { p_admin_id: ad.id, p_rider_id: r1.id, p_amount_centavos: 100000, p_reason: "e2e: starting credit" }); check("ops adds credit", x.status < 300, JSON.stringify(x));
 x = await rpc(r1.t, "rider_set_online", { p_online: true, p_zone_id: z, p_lng: 124, p_lat: 11.05 }); check("approved rider goes online", x.j.online === true, JSON.stringify(x));
 check("upload after approval refused", (await upload(r1.t, "selfie", 5)).status === 409);
 check("rename after approval refused", (await api("/rest/v1/profiles?id=eq." + r1.id, { token: r1.t, method: "PATCH", body: { display_name: "X" } })).status === 403);

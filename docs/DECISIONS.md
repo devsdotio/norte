@@ -221,7 +221,9 @@ Norte's selling point is that the customer chooses: a rider they know and trust 
 
 ## ADR-028 — Rider commission credit (prepaid), held per job
 
-**Status:** Accepted (2026-12-04) — not built. Implements the commission wallet of ADR-009 (F6.3, F6.4, F7.6).
+**Status:** Accepted (2026-12-04) — built 2026-12-04 (`20251204160000`, `20251204170000`; rider Commission credit screen, web-admin Top-ups / Riders → Adjust / Settings). Implements the commission wallet of ADR-009 (F6.3, F6.4, F7.6).
+
+**Amended 2026-12-04:** top-ups carry the **GCash reference number**, not a screenshot. Rider photos are camera-only (a screenshot can only come from the gallery), screenshots are easy to fake, and ops checks the reference in Norte's GCash history either way.
 
 Riders collect cash at the door, so Norte's commission must come out of something Norte already holds. Riders **top up a prepaid credit balance**; commission is taken from it.
 

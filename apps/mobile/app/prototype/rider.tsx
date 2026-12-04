@@ -37,6 +37,8 @@ export default function RiderPrototype() {
       canGoOnline
       busy={busy}
       availablePhp={Math.min(declared, cap)}
+      credit={{ availableCentavos: 30_000, heldCentavos: 0, minOnlineCentavos: 20_000, pendingTopupCentavos: 0 }}
+      onOpenCredit={() => undefined}
       capPhp={cap}
       cashInput={cashInput}
       onCashInput={setCashInput}

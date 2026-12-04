@@ -54,7 +54,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 |---|-------|-----|------|--------|
 | B1 | Commission basis | 10–15% per delivery or completed transaction | **12% of delivery fee only** at pilot (PHASE1_LOCKED) | **DECIDED — repo** for pilot; 10–15% is the target range across zones |
 | B2 | Payment gateway | PayMongo **or** Xendit | Xendit (ADR-004); manual GCash proof first (ADR-013) | **DECIDED — repo**; PayMongo noted as fallback if Xendit onboarding stalls |
-| B3 | Driver prepaid wallet | ₱200–₱500, auto-deduct per cash trip | Prepaid **commission credit**: GCash top-up approved by admin, ₱200 to go online, commission held at accept and deducted at delivery (F6.3, F7.6) — **not built**; separate from float (ADR-009) | **DECIDED** (ADR-028, 2026-12-04), gap |
+| B3 | Driver prepaid wallet | ₱200–₱500, auto-deduct per cash trip | Prepaid **commission credit**: GCash top-up (reference number) approved by admin, ₱200 to go online, commission held at accept and deducted at delivery (F6.3, F7.6) — **server built**, screens next; separate from float (ADR-009) | **DECIDED** (ADR-028, 2026-12-04), gap |
 | B4 | COD "abono" caps per tier | Yes | Tier float caps ₱500 / ₱1,500 / ₱2,500 / ₱5,000 + 110% reserve | ALIGNED (repo is the concrete version) |
 | B5 | Merchant SaaS: zero setup fee, paid home-feed placement, promos/vouchers | Phase 1 | Not planned for Phase 1 | **DECIDED — repo**; F8.5 in Phase 2 |
 | B6 | Settlement modes, receipt capture, receipt mismatch (F2.4–F2.6, F6.5) | Not in PDF | Core of repo | **DECIDED — repo** (needed for pasabuy) |

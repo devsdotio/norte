@@ -6,6 +6,7 @@ import {
   MapPinned,
   Settings,
   ShieldCheck,
+  Wallet,
   Users,
 } from "lucide-react";
 
@@ -21,6 +22,7 @@ export const adminNav: NavItem[] = [
   { href: "/errands", label: "Errands", icon: ClipboardList },
   { href: "/riders", label: "Riders", icon: Users },
   { href: "/kyc", label: "KYC queue", icon: ShieldCheck },
+  { href: "/topups", label: "Top-ups", icon: Wallet },
   { href: "/zones", label: "Zones & fares", icon: MapPinned },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

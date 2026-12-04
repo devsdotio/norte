@@ -15,6 +15,8 @@ import { useNavPending } from "./navigation-pending";
 type SidebarProps = {
   displayName?: string;
   kycBadge?: number;
+  /** Rider top-ups waiting for approval (F7.6). */
+  topupBadge?: number;
 };
 
 /** Overview matches only "/"; every other item also owns its sub-pages. */
@@ -22,7 +24,7 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function Sidebar({ displayName = "Admin", kycBadge }: SidebarProps) {
+export function Sidebar({ displayName = "Admin", kycBadge, topupBadge }: SidebarProps) {
   const pathname = usePathname();
   const { pendingHref, navigate } = useNavPending();
   // The clicked link turns active at once, not when the page arrives.
@@ -47,7 +49,8 @@ export function Sidebar({ displayName = "Admin", kycBadge }: SidebarProps) {
         {adminNav.map((item) => {
           const active = isActive(current, item.href);
           const Icon = item.icon;
-          const badge = item.href === "/kyc" && kycBadge != null && kycBadge > 0 ? kycBadge : item.badge;
+          const live = item.href === "/kyc" ? kycBadge : item.href === "/topups" ? topupBadge : undefined;
+          const badge = live != null && live > 0 ? live : item.badge;
           return (
             <Link
               key={item.href}
