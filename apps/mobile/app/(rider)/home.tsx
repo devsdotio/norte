@@ -1,11 +1,12 @@
 import { KycStatus, PHASE1_BOGO, centavosToPhp, tierCapForVehicle, type VehicleTier } from "@norte/shared";
-import { router, type Href } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { router, useFocusEffect, type Href } from "expo-router";
+import { useCallback, useState } from "react";
 
 import { RiderHomeView } from "@/features/rider/RiderHomeView";
 import { alertNewPick, usePickAlert } from "@/features/rider/use-pick-alert";
 import { useAuth } from "@/lib/auth-context";
 import { haptics } from "@/lib/haptics";
+import { fetchCreditSummary, type CreditSummary } from "@/lib/rider-credit";
 import { readRiderGps } from "@/lib/rider-location";
 import {
   availableFloatPhp,
@@ -29,6 +30,7 @@ export default function RiderHomeScreen() {
   const [profile, setProfile] = useState<RiderProfileRow | null>(null);
   const [presence, setPresence] = useState<RiderPresenceRow | null>(null);
   const [zoneId, setZoneId] = useState<string | null>(null);
+  const [credit, setCredit] = useState<CreditSummary | null>(null);
   const [cashInput, setCashInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [locationNote, setLocationNote] = useState<string | null>(null);
@@ -56,11 +58,20 @@ export default function RiderHomeScreen() {
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to load");
     }
+    // Credit on its own: if it can't load, the rest of Home still works.
+    try {
+      setCredit(await fetchCreditSummary());
+    } catch {
+      setCredit(null);
+    }
   }, [user]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // Reload on focus too, so the balance is fresh after the Credit screen.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   const online = presence?.online ?? false;
   const kycApproved = profile?.kycStatus === KycStatus.Approved;
@@ -230,6 +241,8 @@ export default function RiderHomeScreen() {
       canGoOnline={canGoOnline}
       busy={busy}
       availablePhp={available}
+      credit={credit}
+      onOpenCredit={() => router.push("/credit" as Href)}
       capPhp={cap}
       cashInput={cashInput}
       lastLocationAt={presence?.lastLocationAt ?? null}

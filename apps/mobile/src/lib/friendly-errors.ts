@@ -29,6 +29,8 @@ const KNOWN: readonly [RegExp, string][] = [
   [/rider does not accept (pabili|padeliver)/i, "That rider doesn't take this kind of errand. Please pick another one."],
   [/rider insufficient float|insufficient float to accept/i,
     "That rider can't cover the cost of your items right now. Please pick another one."],
+  [/rider_credit_topups_reference_idx/i, "That GCash reference number was already sent."],
+  [/rider insufficient credit/i, "That rider can't take this errand right now. Please pick another one."],
   [/errand not awaiting (rider|confirm)/i, "This errand has already moved on. Pull down to see the latest."],
   [/confirm window expired/i, "The time to confirm has passed. Please send the request again."],
   [/confirm window still active/i, "The customer still has time to confirm. Please wait a moment."],

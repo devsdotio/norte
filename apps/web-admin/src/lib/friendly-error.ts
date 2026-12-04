@@ -18,6 +18,7 @@ const KNOWN: readonly [RegExp, string][] = [
   [/fare zone not found/i, "That fare zone no longer exists. Refresh the page to see the latest."],
   [/case not found/i, "We couldn't find that case. Refresh the page to see the latest."],
   [/errand not found/i, "We couldn't find that errand. Refresh the page to see the latest."],
+  [/top-up not found/i, "We couldn't find that top-up. Refresh the page to see the latest."],
   [/rider not found/i, "We couldn't find that rider. Refresh the page to see the latest."],
   [/violates|value too long|invalid input syntax|duplicate key/i,
     "Some details don't look right. Check them and try again."],

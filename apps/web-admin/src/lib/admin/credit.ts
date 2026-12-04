@@ -1,0 +1,213 @@
+import { isTopupStatus, type TopupStatus } from "@norte/shared";
+
+import { assertAdmin } from "@/lib/admin/session";
+import { createServiceClient } from "@/lib/supabase/server";
+
+/*
+ * Rider commission credit (ADR-028, F6.3 / F7.6). Reads use the service role
+ * after `assertAdmin()`; every change goes through an admin RPC that checks
+ * the admin again and writes the ledger (no table writes, ADR-016).
+ */
+
+export type PaymentSettings = {
+  gcashAccountName: string | null;
+  gcashNumber: string | null;
+  minOnlineCreditCentavos: number;
+  topupMinCentavos: number;
+  topupMaxCentavos: number;
+  updatedAt: string;
+};
+
+export type TopupRow = {
+  id: string;
+  riderId: string;
+  riderName: string;
+  riderPhone: string | null;
+  amountCentavos: number;
+  gcashReference: string;
+  status: TopupStatus;
+  reviewNote: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+};
+
+export type CreditBalance = { availableCentavos: number; heldCentavos: number };
+
+type ProfileJoin = { display_name: string | null; phone: string | null };
+
+type TopupDbRow = {
+  id: string;
+  rider_id: string;
+  amount_centavos: number;
+  gcash_reference: string;
+  status: string;
+  review_note: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  rider: ProfileJoin | ProfileJoin[] | null;
+};
+
+const TOPUP_SELECT = `
+  id, rider_id, amount_centavos, gcash_reference, status, review_note, reviewed_at, created_at,
+  rider:profiles!rider_credit_topups_rider_id_fkey ( display_name, phone )
+`;
+
+function one<T>(value: T | T[] | null): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
+}
+
+function toTopupRow(row: TopupDbRow): TopupRow {
+  const rider = one(row.rider);
+  return {
+    id: row.id,
+    riderId: row.rider_id,
+    riderName: rider?.display_name?.trim() || rider?.phone?.trim() || "Rider",
+    riderPhone: rider?.phone ?? null,
+    amountCentavos: Number(row.amount_centavos),
+    gcashReference: row.gcash_reference,
+    status: isTopupStatus(row.status) ? row.status : "pending",
+    reviewNote: row.review_note,
+    reviewedAt: row.reviewed_at,
+    createdAt: row.created_at,
+  };
+}
+
+export async function fetchPaymentSettings(): Promise<PaymentSettings> {
+  await assertAdmin();
+  const { data, error } = await createServiceClient()
+    .from("payment_settings")
+    .select("gcash_account_name, gcash_number, min_online_credit_centavos, topup_min_centavos, topup_max_centavos, updated_at")
+    .eq("id", true)
+    .single();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return {
+    gcashAccountName: data.gcash_account_name,
+    gcashNumber: data.gcash_number,
+    minOnlineCreditCentavos: Number(data.min_online_credit_centavos),
+    topupMinCentavos: Number(data.topup_min_centavos),
+    topupMaxCentavos: Number(data.topup_max_centavos),
+    updatedAt: data.updated_at,
+  };
+}
+
+/** Waiting top-ups, oldest first (the order riders sent them). */
+export async function fetchPendingTopups(limit = 100): Promise<TopupRow[]> {
+  await assertAdmin();
+  const { data, error } = await createServiceClient()
+    .from("rider_credit_topups")
+    .select(TOPUP_SELECT)
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+    .limit(limit);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return ((data ?? []) as TopupDbRow[]).map(toTopupRow);
+}
+
+/** Recently reviewed top-ups, newest review first. */
+export async function fetchReviewedTopups(limit = 30): Promise<TopupRow[]> {
+  await assertAdmin();
+  const { data, error } = await createServiceClient()
+    .from("rider_credit_topups")
+    .select(TOPUP_SELECT)
+    .neq("status", "pending")
+    .order("reviewed_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return ((data ?? []) as TopupDbRow[]).map(toTopupRow);
+}
+
+/** For the sidebar badge; 0 when the count can't be read. */
+export async function countPendingTopups(): Promise<number> {
+  await assertAdmin();
+  const { count, error } = await createServiceClient()
+    .from("rider_credit_topups")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending");
+
+  if (error) {
+    return 0;
+  }
+  return count ?? 0;
+}
+
+/** Credit per rider (available = ledger sum; held = open job holds). */
+export async function fetchCreditBalances(riderIds: string[]): Promise<Map<string, CreditBalance>> {
+  await assertAdmin();
+  const balances = new Map<string, CreditBalance>();
+  if (riderIds.length === 0) return balances;
+
+  const { data, error } = await createServiceClient().rpc("admin_rider_credit_balances", {
+    p_rider_ids: riderIds,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  for (const row of (data ?? []) as { rider_id: string; available_centavos: number; held_centavos: number }[]) {
+    balances.set(row.rider_id, {
+      availableCentavos: Number(row.available_centavos),
+      heldCentavos: Number(row.held_centavos),
+    });
+  }
+  return balances;
+}
+
+export async function reviewTopup(topupId: string, approve: boolean, note: string): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_review_topup", {
+    p_admin_id: admin.userId,
+    p_topup_id: topupId,
+    p_approve: approve,
+    p_note: note.trim() || null,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function adjustRiderCredit(riderId: string, amountCentavos: number, reason: string): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_adjust_rider_credit", {
+    p_admin_id: admin.userId,
+    p_rider_id: riderId,
+    p_amount_centavos: amountCentavos,
+    p_reason: reason.trim(),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export async function savePaymentSettings(input: {
+  gcashAccountName: string;
+  gcashNumber: string;
+  minOnlineCreditCentavos: number;
+  topupMinCentavos: number;
+  topupMaxCentavos: number;
+}): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_set_payment_settings", {
+    p_admin_id: admin.userId,
+    p_gcash_account_name: input.gcashAccountName.trim() || null,
+    p_gcash_number: input.gcashNumber.trim() || null,
+    p_min_online_credit_centavos: input.minOnlineCreditCentavos,
+    p_topup_min_centavos: input.topupMinCentavos,
+    p_topup_max_centavos: input.topupMaxCentavos,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}

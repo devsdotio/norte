@@ -85,8 +85,9 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `errand_cancel_cases` | One per `rider_fronts_cod` Pabili cancelled in `purchasing`/`in_transit`: rider, customer, receipt total (if any), goods budget, `assumed_spent_centavos` (taken off declared cash), `open` → `resolved` with `outcome` (`rider_paid_back` + amount, `rider_kept_goods`, `goods_returned`, `nothing_bought`), note, who/when. Rider selects own; no client writes; ops via `admin_resolve_cancel_case` |
 | `errand_receipts` | One Pabili receipt per errand: photo `storage_path`, `mime_type`, `goods_total_centavos`, submitting rider |
 | `rider_kyc_documents` | One row per `kind` (`government_id`, `drivers_license_front`, `drivers_license_back`, `vehicle_or`, `vehicle_cr`, `selfie`, `vehicle_photo` — the unit photo, required for every tier since `20251203100000`): `storage_path`, `mime_type`, `sha256` (content fingerprint for cross-account reuse), `review_status`, `review_note`, `reviewed_by`/`reviewed_at`; bucket `kyc-documents` is written only by the `kyc-upload` Edge Function (JPEG re-encode, no client writes) |
-| `rider_credit_ledger` *(planned, ADR-028)* | Append-only rider commission credit: `rider_id`, `entry` (`topup` / `hold` / `release` / `commission` / `adjustment`), `amount_centavos` (signed), `job_kind` + `job_id`, `topup_id`, `actor_id`, `reason`, `created_at`. Available credit = sum − open holds; one open hold per job (unique partial index). Writes only via RPCs |
-| `rider_credit_topups` *(planned, F7.6)* | GCash top-up requests: rider, amount, screenshot `storage_path` (private bucket, server-written), reference no., `status` (`pending` / `approved` / `rejected`), reviewer + reason. Approval appends a `topup` ledger row in the same transaction |
+| `rider_credit_ledger` | Append-only rider commission credit (ADR-028, `20251204160000`): `rider_id`, `entry` (`topup` + / `hold` − / `release` + / `commission` − / `adjustment` ±), `amount_centavos` (signed), `job_kind` + `job_id`, `topup_id`, `actor_id`, `reason`. **Balance = SUM(amount)**; a job has one hold and at most one release (unique index), so a hold is open until its release. Update/delete blocked by trigger; no client or service-role writes; riders select their own. Writes per rider are serialised by an advisory lock (`rider_credit_lock`) |
+| `rider_credit_topups` | Rider top-up requests (F7.6): amount, **GCash reference number** (10–16 digits; unique among non-rejected requests), `pending` → `approved` / `rejected` (reason required), reviewer. Approval appends the `topup` ledger row in the same transaction. No screenshot: rider photos are camera-only. Web-admin reads balances with `admin_rider_credit_balances(uuid[])` (service role only) |
+| `payment_settings` | One row: Norte's GCash name + number (top-ups closed until set), `min_online_credit_centavos` (₱200), top-up min/max (₱100 / ₱5,000). Signed-in users read; ops changes via `admin_set_payment_settings` |
 | `job_proofs` *(planned, ADR-031)* | Pickup / drop-off photos and "Pin was wrong" reports: `job_kind` + `job_id`, `kind`, `storage_path`, `point`, rider, `created_at` |
 | `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency (prefund / Xendit; commission uses `rider_credit_ledger`) |
 | `payment_intents` | Xendit / manual prefund IDs, status, link to errand |
@@ -114,7 +115,7 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251204150000_cancel_goods_cases.sql` (31 files).
+Migrations live in `supabase/migrations/`; head is `20251204170000_rider_credit_per_job.sql` (33 files).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|

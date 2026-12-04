@@ -104,19 +104,21 @@ Separate from the **commission credit** (prepaid, ADR-028). Float is **working c
 
 The customer never sends a fee. Pricing models, bases and the pilot default (flat ₱55) are in `PHASE1_LOCKED.md`.
 
-## Rider commission credit (ADR-028, not built)
+## Rider commission credit (ADR-028)
 
 Riders collect cash at the door, so Norte takes its commission from **prepaid credit** the rider bought earlier.
 
 | Step | What happens | Ledger row |
 |------|--------------|------------|
-| Top up | Rider sends GCash to Norte's account and uploads the screenshot; an admin approves (or rejects with a reason). Xendit later. | `topup` |
+| Top up | Rider sends GCash to Norte's account and enters the amount + **GCash reference number** (no screenshot: rider photos are camera-only, and ops checks the number in Norte's GCash history). An admin approves, or rejects with a reason. Xendit later. | `topup` |
 | Accept a job | The job's commission (12% of the locked delivery fee) is held from available credit. Refused if available credit is lower. | `hold` |
-| Delivered | The hold becomes the commission charge. | `commission` (+ hold closed) |
+| Delivered | The hold becomes the commission charge. | `release` + `commission` |
 | Cancelled | The hold is released. | `release` |
 | Ops correction | Admin adjusts with a reason; logged. | `adjustment` |
 
-- **available credit = sum of ledger − open holds.** Never negative; there is no editable balance column.
+- **Available credit = the sum of the ledger rows** (a hold is a negative row until its release). Never negative; there is no editable balance column.
+- Limits live in `payment_settings` (ops-editable): ₱200 to go online, top-ups ₱100–₱5,000, at most 3 waiting per rider; a GCash reference can be claimed once.
+- Errands a rider accepted before credit shipped (2026-12-04) have no hold and are not charged.
 - **Go online** needs available credit ≥ **₱200** (`PHASE1_BOGO.commissionWalletMinBalancePhp`).
 - Rows carry `job_kind` + `job_id`, so later modules (rides) charge commission the same way.
 - Credit is not withdrawable in Phase 1; refunds of unused credit are an ops decision.

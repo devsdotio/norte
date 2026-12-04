@@ -51,7 +51,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **31 files**, head `20251204150000_cancel_goods_cases.sql`; **all 31 applied to hosted** `NorteExpress` (2026-12-04, `db push --linked`)
+- [x] `supabase/migrations/*.sql` in repo — **33 files**, head `20251204170000_rider_credit_per_job.sql`; 31 applied to hosted `NorteExpress` (2026-12-04, `db push --linked`). **The two credit migrations (`20251204160000`, `20251204170000`) go to hosted when the F6.3 PR merges**, then ops sets Norte's GCash in Settings and adds riders' credit
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
@@ -121,8 +121,8 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 |----|---------|--------|-------|
 | F6.1 | Declare float, reserve/release | ✅ | Rider home: declare cash (tier-capped), go online, available-float display; reserve on accept, release on delivered/cancel |
 | F6.2 | Customer prefund | ⬜ | Manual GCash proof + admin approval per Sprint 2–3 lock; nothing built |
-| F6.3 | Commission credit | ⬜ | ADR-028: prepaid credit, held at accept, deducted at delivery, ₱200 to go online. Today commission is recorded per settlement but nothing is collected; `PHASE1_BOGO.commissionWalletMinBalancePhp` is unused |
-| F6.4 | Credit ledger / earnings | ⬜ | `rider_credit_ledger` (job_kind + job_id) planned; `ledger_entries` / `payment_intents` not migrated; no earnings screen |
+| F6.3 | Commission credit | ✅ | `feat/F6.3-rider-credit` (migrations `20251204160000` + `20251204170000`, SQL `rider_credit`): go online needs ₱200 credit; the rider list and the pick skip riders whose credit can't cover the job's commission (12% of the fee); accept **holds** it, delivery turns it into the **charge**, any cancel after accept **releases** it. Rider app: balance on Home ("Top up at least ₱200…" when low) and a **Commission credit** screen (top up, history). Errands accepted before this have no hold and aren't charged. Not yet checked on a phone |
+| F6.4 | Credit ledger / earnings | 🔧 | `rider_credit_ledger` built (append-only, balance = sum, `job_kind` + `job_id`); `rider_credit_summary()`; the rider's **credit history** list is on the Commission credit screen. No earnings view (fees earned per day) yet; `ledger_entries` / `payment_intents` (prefund) not migrated |
 | F6.5 | Receipt mismatch flow | ⬜ | Actual > estimate is only recorded at settlement; no approval step, no admin dispute tool |
 
 ### 1.7 Trust, safety, admin
@@ -134,7 +134,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | F7.3 | Ratings & incidents | ⬜ | |
 | F7.5 | Fare configuration | 🔧 | Built (`20251204090000`, ADR-026): versioned `zone_fare_config`, `fare_for_distance` (mirrored by `computeDeliveryFeeCentavos`, parity-tested), `admin_set_zone_fare`; web-admin `/zones` editor with flat / per-km / bands, distance basis, limits, live preview and history. Every zone seeded flat ₱55. Used by `quote_delivery`; the app orders through `create_errand_v2` (PR 18). The old `create_errand` still prices at the shortest distance and is revoked with the F3.3 guards |
 | F7.4 | Web admin | 🔧 | **KYC**, **errands**, **riders** (tier, KYC, toggles, float), **zones** (fare editor, F7.5) and **dashboard** (7-day status mix, fees, commission, fleet/queue, latest errands) read Supabase. **Settings is a placeholder**; no disputes, no top-up queue, no user management. **Errands → Cancel** (with a reason) ends any open errand, e.g. a rider who goes silent after the customer can no longer cancel: `admin_cancel_errand` (`20251204140000`, SQL `admin_cancel_errand`) releases the rider's float and logs the reason, which the customer and rider can read (the apps don't show it yet). **To settle** (top of Errands): a Pabili the rider paid for that is cancelled after shopping started (rider drop or ops) takes the receipt total (or budget) off the rider's declared cash and opens a case; ops records what happened (`20251204150000`, SQL `cancel_goods_cases`) |
-| F7.6 | Top-up approval | ⬜ | ADR-028: approve/reject GCash top-up screenshots; credit adjustments with a reason |
+| F7.6 | Top-up approval | ✅ | Riders send amount + GCash reference number (`rider_request_topup`; no screenshot). Web-admin **Top-ups** page (sidebar badge): approve after checking Norte's GCash history, or reject with a reason the rider sees (`admin_review_topup`). **Riders** page: credit column + **Adjust** with a reason (`admin_adjust_rider_credit`). **Settings**: Norte's GCash name / number and the limits (`admin_set_payment_settings`) |
 
 ---
 
@@ -157,7 +157,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 - Real SMS OTP not wired (test codes only) — F1.1
 - Riders aren't alerted to picks with Norte closed (push, F5.6 part 2); live status, Activity and Cancel are built (part 1)
-- Commission recorded but never collected; no credit check on online/accept — F6.3
+- Commission credit (F6.3) needs ops to set Norte's GCash in Settings before riders can top up; until then ops adds credit from the Riders page
 - Only "Pick my rider"; no Fastest rider — F2.8
 - No proof of delivery; no wrong-pin report — F3.4
 - **Padeliver has no product path** — no customer form, rider flow or POD (F3.1–F3.4)

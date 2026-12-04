@@ -1,0 +1,49 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { adjustRiderCredit, reviewTopup, savePaymentSettings } from "@/lib/admin/credit";
+import { friendlyAdminError } from "@/lib/friendly-error";
+
+/** Returned, not thrown: production server actions hide thrown messages. */
+export type CreditActionResult = { error?: string };
+
+async function run(action: () => Promise<void>, paths: string[]): Promise<CreditActionResult> {
+  try {
+    await action();
+    return {};
+  } catch (e) {
+    return { error: friendlyAdminError(e, "That didn't go through. Please try again.") };
+  } finally {
+    for (const path of paths) revalidatePath(path);
+    // The sidebar badge counts waiting top-ups on every page.
+    revalidatePath("/", "layout");
+  }
+}
+
+// Each call below authenticates in the credit library (`assertAdmin`), and the RPC checks again.
+
+/** Approve a top-up (adds the credit), or reject it with a reason the rider sees (F7.6). */
+export async function reviewTopupAction(topupId: string, approve: boolean, note: string): Promise<CreditActionResult> {
+  return run(() => reviewTopup(topupId, approve, note), ["/topups", "/riders"]);
+}
+
+/** Add (+) or take off (−) a rider's credit, with a reason kept in the ledger. */
+export async function adjustRiderCreditAction(
+  riderId: string,
+  amountCentavos: number,
+  reason: string,
+): Promise<CreditActionResult> {
+  return run(() => adjustRiderCredit(riderId, amountCentavos, reason), ["/riders"]);
+}
+
+/** Norte's GCash details and the credit limits. */
+export async function savePaymentSettingsAction(input: {
+  gcashAccountName: string;
+  gcashNumber: string;
+  minOnlineCreditCentavos: number;
+  topupMinCentavos: number;
+  topupMaxCentavos: number;
+}): Promise<CreditActionResult> {
+  return run(() => savePaymentSettings(input), ["/settings", "/topups"]);
+}
