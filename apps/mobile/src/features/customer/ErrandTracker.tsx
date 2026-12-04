@@ -24,26 +24,26 @@ type ErrandTrackerProps = {
   onOpenReceipt: () => void;
 };
 
-/** Dark status card for the customer's current errand (the inspo's "Delivery Status"). */
+/** Electric Blue status card for the customer's current errand (the inspo's "Delivery Status"). */
 export function ErrandTracker({ errand, receipt, refreshing, onRefresh, onOpenReceipt }: ErrandTrackerProps) {
   const goods = receipt ? receipt.goodsTotalCentavos : errand.estimatedGoodsCentavos;
   const dueAtDoor = goods + errand.deliveryFeeCentavos;
 
   return (
     <View style={{ gap: space.md }}>
-      <Card tone="dark" style={styles.tracker}>
+      <Card tone="blue" style={styles.tracker}>
         <Text style={styles.kicker}>Errand status</Text>
         <Text accessibilityLiveRegion="polite" style={styles.status}>
           {statusLabel(errand.status)}
         </Text>
         <View style={styles.meta}>
-          <Icon name="location-outline" size={14} color={color.onGraphiteMuted} />
+          <Icon name="location-outline" size={14} color={color.white} />
           <Text style={styles.metaText} numberOfLines={1}>
             {errand.dropoffLandmark}
           </Text>
         </View>
         <View style={{ marginTop: space.xl }}>
-          <StepProgress steps={TRACK_STEPS} current={trackStepFor(errand.status)} />
+          <StepProgress tone="blue" steps={TRACK_STEPS} current={trackStepFor(errand.status)} />
         </View>
       </Card>
 
@@ -93,7 +93,8 @@ const styles = StyleSheet.create({
   },
   kicker: {
     ...type.caption,
-    color: color.onGraphiteMuted,
+    // White on Electric Blue (~5:1); the graphite greys are too faint here.
+    color: color.white,
   },
   status: {
     ...type.title,
@@ -109,7 +110,7 @@ const styles = StyleSheet.create({
   },
   metaText: {
     ...type.caption,
-    color: color.onGraphite,
+    color: color.white,
     flex: 1,
   },
   item: {

@@ -97,7 +97,7 @@ export function PinPickerModal({ visible, kind, title, initial, onConfirm, onClo
             loading={locating}
             onPress={() => void centerOnMe()}
           />
-          <KitButton label="Confirm pin" icon="checkmark" onPress={() => onConfirm(center)} />
+          <KitButton variant="accent" label="Confirm pin" icon="checkmark" onPress={() => onConfirm(center)} />
         </View>
       </SafeAreaView>
     </Modal>

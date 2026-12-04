@@ -41,7 +41,7 @@ const SERVICES: Service[] = [
 /** Services hub (center tab): every Norte vertical, available or upcoming. */
 export default function ServicesScreen() {
   return (
-    <AppScreen header={<AppHeader eyebrow="Norte · Bogo City" title="Services" />}>
+    <AppScreen stickyColor={color.blue} header={<AppHeader tone="blue" eyebrow="Norte · Bogo City" title="Services" />}>
       <Section key="all" title="What can we do for you?">
         <View style={styles.grid}>
           {SERVICES.map((s) => (

@@ -1,4 +1,4 @@
-import { AppHeader, AppScreen, Card, ListRow, Section } from "@/components/kit";
+import { AppHeader, AppScreen, Card, ListRow, Section, color } from "@/components/kit";
 import { AccountCard } from "@/features/shared/AccountCard";
 import { useAuth } from "@/lib/auth-context";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
@@ -8,7 +8,7 @@ export default function AccountScreen() {
   const { user, signOut } = useAuth();
 
   return (
-    <AppScreen header={<AppHeader eyebrow="Norte customer" title="Account" />}>
+    <AppScreen stickyColor={color.blue} header={<AppHeader tone="blue" eyebrow="Norte customer" title="Account" />}>
       <AccountCard key="account" phone={user?.phone} fallback={user?.id} onSignOut={() => void signOut()} />
       {PROTOTYPE_MODE ? (
         <Section key="proto" title="About this build">

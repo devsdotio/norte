@@ -80,7 +80,7 @@ export function AppHeader({
         >
           {eyebrow ? (
             <View style={styles.eyebrowRow}>
-              {eyebrowIcon ? <Icon name={eyebrowIcon} size={14} color={color.coral} /> : null}
+              {eyebrowIcon ? <Icon name={eyebrowIcon} size={14} color={blue ? color.white : color.coral} /> : null}
               <Text style={[styles.eyebrow, blue && styles.eyebrowBlue]}>{eyebrow}</Text>
             </View>
           ) : null}
@@ -89,8 +89,8 @@ export function AppHeader({
               {title}
             </Text>
             {onTitlePress ? (
-              <View style={styles.titleChevron}>
-                <Icon name="chevron-down" size={18} color={color.white} />
+              <View style={[styles.titleChevron, blue && styles.titleChevronBlue]}>
+                <Icon name="chevron-down" size={18} color={blue ? color.graphite : color.white} />
               </View>
             ) : null}
           </View>
@@ -211,6 +211,12 @@ const styles = StyleSheet.create({
   eyebrow: {
     ...type.caption,
     color: color.onGraphiteMuted,
+  },
+  // On blue the chevron is a small coral chip, like the coral header badge.
+  titleChevronBlue: {
+    backgroundColor: color.coral,
+    boxShadow: depth.coralGlow,
+    backgroundImage: sheen.coral,
   },
   titleLine: {
     flexDirection: "row",

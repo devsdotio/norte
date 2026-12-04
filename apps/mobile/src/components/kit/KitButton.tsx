@@ -4,14 +4,15 @@ import { Icon, type IconName } from "./Icon";
 import { usePressDepth } from "./motion";
 import { color, depth, sheen, font, radius, space, type } from "./theme";
 
-type Variant = "primary" | "accent" | "outline" | "quiet";
+type Variant = "primary" | "accent" | "blue" | "outline" | "quiet";
 
 type KitButtonProps = {
   label: string;
   onPress: () => void;
   /**
    * primary = bevelled graphite (the inspo's "Order"), accent = coral with
-   * graphite text and a warm glow, outline = white with border, quiet = text only.
+   * graphite text and a warm glow, blue = Electric Blue with white text (choosing
+   * one of several options, e.g. a rider), outline = white with border, quiet = text only.
    */
   variant?: Variant;
   icon?: IconName;
@@ -26,6 +27,7 @@ type KitButtonProps = {
 const FG: Record<Variant, string> = {
   primary: color.white,
   accent: color.graphite,
+  blue: color.white,
   outline: color.text,
   quiet: color.text,
 };
@@ -91,6 +93,11 @@ const styles = StyleSheet.create({
     backgroundColor: color.coral,
     boxShadow: depth.buttonAccent,
     backgroundImage: sheen.coral,
+  },
+  blue: {
+    backgroundColor: color.blue,
+    boxShadow: depth.buttonBlue,
+    backgroundImage: sheen.blue,
   },
   outline: {
     backgroundColor: color.card,
