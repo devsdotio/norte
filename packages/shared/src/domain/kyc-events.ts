@@ -14,6 +14,8 @@ export const KycEventType = {
   Suspended: "suspended",
   Reinstated: "reinstated",
   ClaimsReleased: "claims_released",
+  /** Ops returned a pending application for changes (F1.10). */
+  SentBack: "sent_back",
 } as const;
 
 export type KycEventType = (typeof KycEventType)[keyof typeof KycEventType];
@@ -27,6 +29,7 @@ export function isAdverseKycEvent(event: KycEventType): boolean {
   return (
     event === KycEventType.DocumentRejected ||
     event === KycEventType.Rejected ||
+    event === KycEventType.SentBack ||
     event === KycEventType.Suspended
   );
 }
@@ -56,5 +59,7 @@ export function kycEventTitle(event: KycEventType, documentKind?: string | null)
       return "Account reinstated";
     case KycEventType.ClaimsReleased:
       return "ID numbers released";
+    case KycEventType.SentBack:
+      return "Sent back for changes";
   }
 }

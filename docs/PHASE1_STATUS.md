@@ -51,7 +51,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **26 files**, head `20251204100000_delivery_quotes.sql`; **all 26 applied to hosted** `NorteExpress` (checked 2026-12-04 with `migration list --linked`)
+- [x] `supabase/migrations/*.sql` in repo — **27 files**, head `20251204110000_admin_send_back.sql`; **all 27 applied to hosted** `NorteExpress` (2026-12-04, `db push --linked`)
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
@@ -75,10 +75,10 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft`; queue flags license/plate/OR/CR/photo reuse across accounts, including rejected riders (advisory, ADR-017). Uploads go through the `kyc-upload` Edge Function: bytes are sniffed and re-encoded to JPEG (EXIF/GPS stripped), and the bucket rejects client writes (ADR-018) |
 | F1.5 | Selfie liveness | 🔧 | Every KYC image is captured in-app (front lens for the selfie, rear for documents; no gallery uploads) and ops compares the selfie to the license; no automated liveness/spoof detection and no pre-shift recheck |
 | F1.6 | Tiered approval | ⬜ | Every approved rider can take both services; no per-tier Pabili/Padeliver gate in UI or matching |
-| F1.7 | Extra clearances | 🔧 | **Unit photo built** (`xyp-frontend`, 2026-12-03): `vehicle_photo` kind, taken on the Unit step for every tier, required at submit/approval; make/model/color dropped from the form and submit gate (migration `20251203100000` and `kyc-upload` v2, both on hosted). A rider who submitted before this is stuck pending without the photo until F1.10 ships. Still to build (ADR-021): Barangay Clearance (T1), NBI/Police Clearance (T2–4) |
+| F1.7 | Extra clearances | 🔧 | **Unit photo built** (`xyp-frontend`, 2026-12-03): `vehicle_photo` kind, taken on the Unit step for every tier, required at submit/approval; make/model/color dropped from the form and submit gate (migration `20251203100000` and `kyc-upload` v2, both on hosted). A rider who submitted before this can now be sent back to add it (F1.10). The tier-2 test rider was not such a case: their unit photo was uploaded before submitting and is approved. Still to build (ADR-021): Barangay Clearance (T1), NBI/Police Clearance (T2–4) |
 | F1.8 | One account per person, trust lock | 🔧 | `20251202090000`: government ID / license / plate claimed at submit (`rider_unique_claims`), server KYC gate on online/cash/accept, rider writes via RPC only, locked while pending/approved/suspended, ops transitions via `admin_*` RPCs with a stored remark history (`rider_kyc_events`). Rider identity screen and admin reject-with-reason are built; admin suspend (with reason) / reinstate and remark history are on web-admin Riders, and riders see their own history on the review screen; on hosted |
 | F1.9 | Rider profile & edit requests | ⬜ | ADR-022. Submitting an edit request takes the rider offline until ops decides |
-| F1.10 | Admin "Send back" | ⬜ | `admin_set_rider_status` does not allow pending → resubmit, and the KYC queue doesn't list missing required photos, so ops can't return an application that lacks a new required photo |
+| F1.10 | Admin "Send back" | 🔧 | Built on `feat/F1.10-admin-send-back`: `admin_set_rider_status` allows pending → resubmit with a reason (≥ 10 chars), pinned to the submission on screen; it clears `kyc_submitted_at` so a stale tab can't approve or reject over it; logs `sent_back` (migration `20251204110000`, SQL `admin_send_back`). KYC queue: **Send back** button, reason pre-filled with the missing photos, "Missing: … send back" hint. On hosted 2026-12-04; not yet clicked through in the admin UI |
 
 ### 1.2 Norte Pabili
 
@@ -189,7 +189,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 Build order from `docs/plans/pilot-hardening.md` (each its own PR to `staging`):
 
-1. **F1.10** admin "Send back" + missing required photos in the KYC queue (unblocks the stuck test rider).
+1. ~~**F1.10** admin "Send back"~~ — built and on hosted (`feat/F1.10-admin-send-back`); click through it in admin before merging.
 2. **F1.1** real SMS OTP (Semaphore).
 3. **F5.6** push notifications, live errand status, Activity list, customer cancel.
 4. **F6.3 / F6.4 / F7.6** rider commission credit: ledger, GCash top-up approval, online/accept guards, hold → deduct / release.
