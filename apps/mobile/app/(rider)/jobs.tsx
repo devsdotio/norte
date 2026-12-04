@@ -197,6 +197,7 @@ export default function RiderJobsScreen() {
     return doorSettlementDueCentavos({
       goodsCentavos: goods,
       deliveryFeeCentavos: job.deliveryFeeCentavos,
+      serviceFeeCentavos: job.serviceFeeCentavos,
       tipCentavos: tipCentavos(),
     });
   }

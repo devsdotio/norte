@@ -17,6 +17,10 @@ import { supabase } from "./supabase";
 export type DeliveryQuote = {
   id: string;
   feeCentavos: number;
+  /** Pabili service fee for the budget sent with the quote (ADR-029); 0 for Padeliver. */
+  serviceFeeCentavos: number;
+  /** The item budget the quote was priced for; an order with another budget may need a new quote. */
+  goodsCentavos: number;
   /** Store/pickup → drop-off after the road factor; null for "any nearby store". */
   distanceMeters: number | null;
   distanceSource: DistanceSource;
@@ -28,6 +32,8 @@ export type DeliveryQuote = {
 type QuoteDbRow = {
   id: string;
   fee_centavos: number;
+  service_fee_centavos?: number | null;
+  goods_centavos?: number | null;
   distance_meters: number | null;
   distance_source: string;
   fare_basis: string;
@@ -40,6 +46,8 @@ function mapQuote(row: QuoteDbRow): DeliveryQuote {
   return {
     id: row.id,
     feeCentavos: Number(row.fee_centavos),
+    serviceFeeCentavos: Number(row.service_fee_centavos ?? 0),
+    goodsCentavos: Number(row.goods_centavos ?? 0),
     distanceMeters: row.distance_meters,
     distanceSource: row.distance_source as DistanceSource,
     fareBasis: row.fare_basis as DistanceBasis,
@@ -49,7 +57,7 @@ function mapQuote(row: QuoteDbRow): DeliveryQuote {
 
 /** Server messages worth showing as they are (zone, distance, rate limits). */
 function quoteError(message: string): string {
-  if (/outside|farther|Pin the|Too many|Wait a moment|not taking orders|expired|already used/i.test(message)) {
+  if (/outside|farther|Pin the|Too many|Wait a moment|not taking orders|expired|already used|service fee|item budget/i.test(message)) {
     return message;
   }
   return "Couldn't work out the delivery fee. Check your connection and try again.";
@@ -60,6 +68,8 @@ export async function quoteDelivery(input: {
   kind: RequestKind;
   dropoff: LatLng;
   pickup?: LatLng | null;
+  /** Pabili item budget: prices the service fee into the same quote (ADR-029). */
+  estimatedGoodsCentavos?: number | null;
 }): Promise<{ quote?: DeliveryQuote; error?: string }> {
   if (PROTOTYPE_MODE) return proto.quoteDelivery(input);
   const { data, error } = await supabase.rpc("quote_delivery", {
@@ -69,6 +79,7 @@ export async function quoteDelivery(input: {
     p_dropoff_lat: input.dropoff.lat,
     p_pickup_lng: input.pickup?.lng ?? null,
     p_pickup_lat: input.pickup?.lat ?? null,
+    p_estimated_goods_centavos: input.estimatedGoodsCentavos ?? null,
   });
   if (error) return { error: quoteError(error.message) };
   if (!data) return { error: quoteError("") };

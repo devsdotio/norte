@@ -4,6 +4,19 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- create_errand is service_role only since 20251204180000 (ADR-031). Tests still use it as a
+-- shortcut: this wrapper runs it as service_role; auth.uid() is still the acting customer.
+create function pg_temp.create_errand(
+  p_zone_slug text, p_kind text, p_settlement_mode text, p_estimated_goods_centavos bigint,
+  p_dropoff_landmark text, p_description text default null, p_category text default null,
+  p_pickup_hint text default null, p_cargo_size text default null, p_requires_advance_payment boolean default false
+) returns public.errands language sql security definer as $w$
+  select public.create_errand(p_zone_slug, p_kind, p_settlement_mode, p_estimated_goods_centavos,
+    p_dropoff_landmark, p_description, p_category, p_pickup_hint, p_cargo_size, p_requires_advance_payment);
+$w$;
+alter function pg_temp.create_errand(text, text, text, bigint, text, text, text, text, text, boolean) owner to service_role;
+grant execute on function pg_temp.create_errand(text, text, text, bigint, text, text, text, text, text, boolean) to public;
+
 insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at) values
   ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000051', now()),
   ('00000000-0000-4000-8000-0000000000d2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000052', now()),
@@ -48,8 +61,8 @@ select pg_temp.act_as('00000000-0000-4000-8000-0000000000d4');
 select public.rider_set_online(true, (select id from public.service_zones where slug = 'bogo-city'), 124.0, 11.05);
 select public.rider_update_declared_cash(150000);
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000d1');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'ac shopping');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'ac waiting');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'ac shopping');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'ac waiting');
 select public.customer_select_rider(pg_temp.eid('ac shopping'), '00000000-0000-4000-8000-0000000000d2');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000d2');
 select public.rider_accept_errand(pg_temp.eid('ac shopping'));
@@ -141,9 +154,9 @@ select is((select confirm_expires_at from public.errands where id = pg_temp.eid(
 -- 5. Other open statuses: confirmed (Pabili) and in_transit (Padeliver) ---------------------
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000d1');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'ac confirmed');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'ac confirmed');
 select public.customer_select_rider(pg_temp.eid('ac confirmed'), '00000000-0000-4000-8000-0000000000d2');
-select public.create_errand('bogo-city', 'padeliver', 'customer_paid_seller', 0, 'Plaza', 'ac on the way');
+select pg_temp.create_errand('bogo-city', 'padeliver', 'customer_paid_seller', 0, 'Plaza', 'ac on the way');
 select public.customer_select_rider(pg_temp.eid('ac on the way'), '00000000-0000-4000-8000-0000000000d4');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000d2');
 select public.rider_accept_errand(pg_temp.eid('ac confirmed'));

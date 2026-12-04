@@ -123,6 +123,12 @@ function FeeLine(p: DeliverySectionProps) {
           {p.quote.fareBasis === "rider_store_dropoff" ? `from ${fee}` : fee}
         </Text>
       </View>
+      {p.quote.serviceFeeCentavos > 0 ? (
+        <View style={styles.feeRow}>
+          <Text style={styles.feeLabel}>Service fee</Text>
+          <Text style={styles.feeLabel}>{peso(centavosToPhp(p.quote.serviceFeeCentavos))}</Text>
+        </View>
+      ) : null}
       <Text style={styles.muted}>
         {p.quote.fareBasis === "rider_store_dropoff"
           ? `${distance}plus each rider's distance to the store. You'll see each rider's fee before you pick.`
@@ -130,6 +136,9 @@ function FeeLine(p: DeliverySectionProps) {
             ? `${distance}store to your drop-off. Fixed once you order.`
             : "Any nearby store. Fixed once you order."}
       </Text>
+      {p.quote.serviceFeeCentavos > 0 ? (
+        <Text style={styles.muted}>The service fee is for your budget and goes to your rider.</Text>
+      ) : null}
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import { ErrandStatus, centavosToPhp, customerCancelPath } from "@norte/shared";
+import { ErrandStatus, centavosToPhp, customerCancelPath, doorSettlementDueCentavos } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -30,7 +30,11 @@ type ErrandTrackerProps = {
  */
 export function ErrandTracker({ errand, receipt, cancelling, onCancel, onOpenReceipt }: ErrandTrackerProps) {
   const goods = receipt ? receipt.goodsTotalCentavos : errand.estimatedGoodsCentavos;
-  const dueAtDoor = goods + errand.deliveryFeeCentavos;
+  const dueAtDoor = doorSettlementDueCentavos({
+    goodsCentavos: goods,
+    deliveryFeeCentavos: errand.deliveryFeeCentavos,
+    serviceFeeCentavos: errand.serviceFeeCentavos,
+  });
   const canCancel = customerCancelPath(errand.status) != null;
   const cancelled = errand.status === ErrandStatus.Cancelled;
 
@@ -64,6 +68,9 @@ export function ErrandTracker({ errand, receipt, cancelling, onCancel, onOpenRec
           value={peso(centavosToPhp(goods))}
         />
         <SummaryRow label="Delivery" value={peso(centavosToPhp(errand.deliveryFeeCentavos))} />
+        {errand.serviceFeeCentavos > 0 ? (
+          <SummaryRow label="Service fee" value={peso(centavosToPhp(errand.serviceFeeCentavos))} />
+        ) : null}
         <SummaryRow
           strong
           label={receipt ? "Pay at the door" : "Estimated total"}

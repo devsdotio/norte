@@ -65,7 +65,7 @@ export function ActiveJobCard({ job, locked, advancing, onAdvance, receipt, sett
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
         {job.status !== ErrandStatus.InTransit ? (
           <JobInfo icon="cash-outline">
-            {`Est. collect at door ${peso(job.estimatedGoodsCentavos + job.deliveryFeeCentavos)}`}
+            {`Est. collect at door ${peso(job.estimatedGoodsCentavos + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
           </JobInfo>
         ) : null}
       </View>
@@ -107,6 +107,9 @@ export function ActiveJobCard({ job, locked, advancing, onAdvance, receipt, sett
           <View>
             {isPabili ? <SummaryRow label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} /> : null}
             <SummaryRow label="Delivery" value={peso(job.deliveryFeeCentavos)} />
+            {job.serviceFeeCentavos > 0 ? (
+              <SummaryRow label="Service fee" value={peso(job.serviceFeeCentavos)} />
+            ) : null}
             {settle.tipCentavos > 0 ? <SummaryRow label="Tip" value={peso(settle.tipCentavos)} /> : null}
             <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
           </View>

@@ -5,6 +5,19 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- create_errand is service_role only since 20251204180000 (ADR-031). Tests still use it as a
+-- shortcut: this wrapper runs it as service_role; auth.uid() is still the acting customer.
+create function pg_temp.create_errand(
+  p_zone_slug text, p_kind text, p_settlement_mode text, p_estimated_goods_centavos bigint,
+  p_dropoff_landmark text, p_description text default null, p_category text default null,
+  p_pickup_hint text default null, p_cargo_size text default null, p_requires_advance_payment boolean default false
+) returns public.errands language sql security definer as $w$
+  select public.create_errand(p_zone_slug, p_kind, p_settlement_mode, p_estimated_goods_centavos,
+    p_dropoff_landmark, p_description, p_category, p_pickup_hint, p_cargo_size, p_requires_advance_payment);
+$w$;
+alter function pg_temp.create_errand(text, text, text, bigint, text, text, text, text, text, boolean) owner to service_role;
+grant execute on function pg_temp.create_errand(text, text, text, bigint, text, text, text, text, text, boolean) to public;
+
 insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at) values
   ('00000000-0000-4000-8000-0000000007a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000071', now()),
   ('00000000-0000-4000-8000-0000000007a2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000072', now()),
@@ -185,7 +198,7 @@ select public.rider_update_declared_cash(150000);
 
 -- 7. The rider list and the pick ----------------------------------------------------------------
 select pg_temp.act_as('00000000-0000-4000-8000-0000000007a1');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'cr first');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'cr first');
 select ok(
   (select count(*) = 2 from public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000,
      8000, 20, (select delivery_fee_centavos from public.errands where description = 'cr first'))
@@ -227,7 +240,7 @@ select is(
 -- 9. Cancel after accept releases the hold ----------------------------------------------------
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-4000-8000-0000000007a1');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'cr dropped');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'cr dropped');
 select public.customer_select_rider(pg_temp.eid('cr dropped'), '00000000-0000-4000-8000-0000000007a2');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000007a2');
 select public.rider_accept_errand(pg_temp.eid('cr dropped'));
@@ -237,7 +250,7 @@ select is(pg_temp.credit('00000000-0000-4000-8000-0000000007a2'), 30000 - pg_tem
   'and the credit is back');
 
 select pg_temp.act_as('00000000-0000-4000-8000-0000000007a1');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'cr ops');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'cr ops');
 select public.customer_select_rider(pg_temp.eid('cr ops'), '00000000-0000-4000-8000-0000000007a3');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000007a3');
 select public.rider_accept_errand(pg_temp.eid('cr ops'));
@@ -249,7 +262,7 @@ select is(pg_temp.credit('00000000-0000-4000-8000-0000000007a3'), 25000::bigint,
 -- 10. Credit that drops after the pick blocks the accept ------------------------------------------
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-4000-8000-0000000007a1');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'cr low');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'cr low');
 select public.customer_select_rider(pg_temp.eid('cr low'), '00000000-0000-4000-8000-0000000007a3');
 reset role;
 select public.admin_adjust_rider_credit('00000000-0000-4000-8000-0000000007a4', '00000000-0000-4000-8000-0000000007a3',
@@ -260,7 +273,7 @@ select throws_like($$select public.rider_accept_errand(pg_temp.eid('cr low'))$$,
   'a rider without enough credit cannot accept');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000007a1');
 select public.customer_cancel_errand(pg_temp.eid('cr low'));
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'cr broke');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'cr broke');
 select throws_like($$select public.customer_select_rider(pg_temp.eid('cr broke'), '00000000-0000-4000-8000-0000000007a3')$$,
   '%insufficient credit%', 'and a customer cannot pick them');
 

@@ -236,7 +236,7 @@ Riders collect cash at the door, so Norte's commission must come out of somethin
 
 ## ADR-029 — Pabili service fee, tiered by item budget, set per zone
 
-**Status:** Accepted (2026-12-04) — not built (F2.9).
+**Status:** Accepted (2026-12-04) — built 2026-12-04 (`20251204180000`, F2.9). The fee is fixed at quote time from the customer's budget; if the receipt total lands in a higher band the fee rises to that band (never down).
 
 A Pabili rider carries cash and risk for the goods. Ops can add a **service fee by item-budget band** per zone (e.g. up to ₱500 → ₱0, ₱501–₱1,500 → ₱10, above → ₱20).
 
@@ -257,7 +257,7 @@ A Pabili rider carries cash and risk for the goods. Ops can add a **service fee 
 
 ## ADR-031 — Fare guards and proof of delivery
 
-**Status:** Accepted (2026-12-04) — partly built: zone, max-distance and no-store-fee checks and single-use quotes already run in `quote_delivery` (ADR-026); the 150 m rule, revoking `create_errand`, the wrong-pin report and proof of delivery are not built (F3.3 hardening, F3.4).
+**Status:** Accepted (2026-12-04) — partly built: zone, max-distance and no-store-fee checks and single-use quotes run in `quote_delivery` (ADR-026); the 150 m rule (priced as a 0 m trip) and revoking `create_errand` are built (`20251204180000`); the wrong-pin report and proof of delivery are not built (F3.4).
 
 The customer places the pins, so the server must not trust them blindly.
 

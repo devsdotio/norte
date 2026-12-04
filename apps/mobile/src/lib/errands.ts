@@ -21,6 +21,8 @@ export type ErrandRow = {
   settlementMode: SettlementMode;
   estimatedGoodsCentavos: number;
   deliveryFeeCentavos: number;
+  /** Pabili service fee (ADR-029), collected at the door, 100% to the rider. */
+  serviceFeeCentavos: number;
   description: string | null;
   dropoffLandmark: string;
   pickupHint: string | null;
@@ -40,6 +42,7 @@ export type ErrandDbRow = {
   settlement_mode: string;
   estimated_goods_centavos: number;
   delivery_fee_centavos: number;
+  service_fee_centavos?: number | null;
   description: string | null;
   dropoff_landmark: string;
   pickup_hint?: string | null;
@@ -52,7 +55,7 @@ export type ErrandDbRow = {
 
 /** Columns every errand read selects (needs the F3.3 migration on the project). */
 export const ERRAND_COLUMNS =
-  "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at, fare_basis, distance_meters, pickup_location, dropoff_location";
+  "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, service_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at, fare_basis, distance_meters, pickup_location, dropoff_location";
 
 export function mapErrand(row: ErrandDbRow): ErrandRow {
   return {
@@ -62,6 +65,7 @@ export function mapErrand(row: ErrandDbRow): ErrandRow {
     settlementMode: row.settlement_mode as SettlementMode,
     estimatedGoodsCentavos: row.estimated_goods_centavos,
     deliveryFeeCentavos: row.delivery_fee_centavos,
+    serviceFeeCentavos: Number(row.service_fee_centavos ?? 0),
     description: row.description,
     dropoffLandmark: row.dropoff_landmark,
     pickupHint: row.pickup_hint ?? null,

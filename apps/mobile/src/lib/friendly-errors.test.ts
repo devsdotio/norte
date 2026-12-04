@@ -36,6 +36,12 @@ describe("friendlyError", () => {
     expect(friendlyError("Riders must be at least 18 years old.")).toBe("Riders must be at least 18 years old.");
   });
 
+  it("passes the service fee check through (ADR-029)", () => {
+    expect(friendlyError("Your budget changes the service fee. Check the fee again.")).toBe(
+      "Your budget changes the service fee. Check the fee again.",
+    );
+  });
+
   it("uses the fallback for empty input", () => {
     expect(friendlyError("")).toMatch(/try again/i);
     expect(friendlyError(undefined, "We couldn't load your errands.")).toBe("We couldn't load your errands.");
