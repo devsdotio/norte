@@ -29,7 +29,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 |---|---|---|---|---|
 | C1 | Signs up with their own phone number and a real SMS code; saves a place | ⚠️ works with test codes only | Phone | F1.1, F1.2 |
 | C2 | Sets drop-off (and store) by map pin or saved place | ⚠️ built for Pabili (PR 18), checked in a browser; not yet tried on a phone | Phone | F3.1 |
-| C3 | Sees the delivery fee (and service fee) quoted by the server and locked before ordering; can't order without a quote | ⚠️ quote + lock + zone/max-distance/no-store guards work; no service fee, no 150 m rule; old no-quote path still open | SQL `delivery_quotes`, `fares` | F3.3, F2.9 |
+| C3 | Sees the delivery fee (and service fee) quoted by the server and locked before ordering; can't order without a quote | ✅ quote + lock + zone/max-distance/no-store guards, 150 m rule, service fee by budget band; no-quote path closed (SQL `fare_guards_service_fee`). Not yet checked on a phone | SQL `delivery_quotes`, `fares`, `fare_guards_service_fee` | F3.3, F2.9 |
 | C4 | Chooses **Pick my rider** (list with each rider's fee) or **Fastest rider** | ⚠️ pick list only | SQL + Phone | F2.2, F2.8 |
 | C5 | Follows the errand live (status updates without refreshing) and finds it later in Activity | ⚠️ built (Realtime + Activity list, F5.6 part 1, SQL `errands_realtime`); not yet tried on a phone | Phone | F5.6 |
 | C6 | Cancels before pickup | ⚠️ Cancel button until the rider starts shopping (F5.6); the server refuses a customer cancel once shopping starts (`20251204130000`, SQL `errands_realtime`); not yet tried on a phone | SQL + Phone | F5.6 |

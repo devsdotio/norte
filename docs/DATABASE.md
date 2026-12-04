@@ -115,7 +115,7 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251204170000_rider_credit_per_job.sql` (33 files).
+Migrations live in `supabase/migrations/`; head is `20251204180000_fare_guards_service_fee.sql` (34 files).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
@@ -124,7 +124,7 @@ Migrations live in `supabase/migrations/`; head is `20251204170000_rider_credit_
 | Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000`, `20251204140000` (`admin_cancel_errand`: ops cancels any open errand with a reason, releases float; service role only, F7.4), `20251204150000` (`errand_cancel_cases`: fronted goods on a cancel after shopping started count as spent and open a case for ops) |
 | Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`, `20251203090000` (save-time validation), `20251203100000` (unit photo), `20251204110000` (admin send back: pending → resubmit, `sent_back` event, F1.10); cron job `20251129150000`, `20251202100000` |
 | **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages`; planned by ADR-027…032: `rider_credit_ledger`, `rider_credit_topups`, `job_offers`, `job_proofs`, `push_tokens`, `zone_service_fee_bands` | — |
-| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are built; the app uses `create_errand_v2`; the old `create_errand` (still callable, revoked with the ADR-031 guards) is charged `service_zones.delivery_fee_base_centavos` (the fare at the shortest distance) | — |
+| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are built; the app uses `create_errand_v2`; the old `create_errand` is **service_role only** since `20251204180000` (ADR-031). Same migration: `zone_fare_config.service_fee_bands` (jsonb `[{over_centavos, fee_centavos}]`, ADR-029), `delivery_quotes.goods_centavos` + `service_fee_centavos`, `errands.service_fee_centavos`, `errand_settlements.service_fee_centavos`; helpers `pricing_meters()` (under 150 m prices as 0 m) and `service_fee_for_goods()` (internal) | — |
 
 Every table added above needs its group, RLS policies and access-path indexes in the same migration.
 

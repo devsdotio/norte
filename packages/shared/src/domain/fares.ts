@@ -1,4 +1,5 @@
 import { PHASE1_BOGO } from "../config/pilot-bogo";
+import { serviceFeeBandsProblem, type ServiceFeeBand } from "./service-fee";
 
 /**
  * F7.5 / ADR-026 — distance-based delivery fees, configured per zone by ops.
@@ -71,6 +72,8 @@ export type FareConfig = {
   noStoreFeeCentavos: number;
   /** Straight-line × this / 1000 when road distance is unavailable. */
   roadFactorPermille: number;
+  /** Pabili service fee by item budget (ADR-029); [] = no service fee. */
+  serviceFeeBands: ServiceFeeBand[];
 };
 
 export const FARE_LIMITS = {
@@ -99,6 +102,7 @@ export function defaultFareConfig(baseFeePhp: number = PHASE1_BOGO.deliveryFeeBa
     distanceBasis: DistanceBasis.StoreToDropoff,
     noStoreFeeCentavos: base,
     roadFactorPermille: 1_300,
+    serviceFeeBands: [],
   };
 }
 
@@ -200,6 +204,9 @@ export function validateFareConfig(c: FareConfig): FareConfigErrors {
     e.bands = "Bands are only used by the distance-bands model.";
   }
 
+  const serviceProblem = serviceFeeBandsProblem(c.serviceFeeBands ?? []);
+  if (serviceProblem) e.serviceFeeBands = serviceProblem;
+
   return e;
 }
 
@@ -218,6 +225,15 @@ function km(meters: number): string {
  * metre. Mirrors `public.estimate_road_meters` (which measures the straight
  * line with PostGIS; the app only uses this for previews).
  */
+/**
+ * Distance used to price a store → drop-off leg: under `PHASE1_BOGO.shortTripMeters`
+ * counts as 0 m, so pins placed on top of each other price as the zone's
+ * shortest trip (never below its minimum). Mirrors `public.pricing_meters()`.
+ */
+export function pricingMeters(meters: number): number {
+  return meters < PHASE1_BOGO.shortTripMeters ? 0 : meters;
+}
+
 export function estimateRoadMeters(straightLineMeters: number, roadFactorPermille: number): number {
   return Math.ceil((straightLineMeters * roadFactorPermille) / 1000);
 }

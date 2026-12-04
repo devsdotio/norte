@@ -6,6 +6,19 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- create_errand is service_role only since 20251204180000 (ADR-031). Tests still use it as a
+-- shortcut: this wrapper runs it as service_role; auth.uid() is still the acting customer.
+create function pg_temp.create_errand(
+  p_zone_slug text, p_kind text, p_settlement_mode text, p_estimated_goods_centavos bigint,
+  p_dropoff_landmark text, p_description text default null, p_category text default null,
+  p_pickup_hint text default null, p_cargo_size text default null, p_requires_advance_payment boolean default false
+) returns public.errands language sql security definer as $w$
+  select public.create_errand(p_zone_slug, p_kind, p_settlement_mode, p_estimated_goods_centavos,
+    p_dropoff_landmark, p_description, p_category, p_pickup_hint, p_cargo_size, p_requires_advance_payment);
+$w$;
+alter function pg_temp.create_errand(text, text, text, bigint, text, text, text, text, text, boolean) owner to service_role;
+grant execute on function pg_temp.create_errand(text, text, text, bigint, text, text, text, text, text, boolean) to public;
+
 -- Fixtures: r1/r2 approved riders, c1/c2 customers -----------------------------
 insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at) values
   ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000011', now()),
@@ -59,11 +72,11 @@ select public.rider_update_declared_cash(50000);
 
 -- 2. Create and match (F2.1, F2.2, F5.2) ------------------------------------------
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000e1');
-select is((select status from public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 100000, 'Plaza', 'main errand')), 'awaiting_rider', 'a new errand waits for a rider');
+select is((select status from pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 100000, 'Plaza', 'main errand')), 'awaiting_rider', 'a new errand waits for a rider');
 select is((select delivery_fee_centavos from public.errands where description = 'main errand'), 5500::bigint, 'fee comes from the zone, not the client');
-select throws_ok($$select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 0, 'Plaza', 'no budget')$$, 'P0001', null, 'pabili needs a budget');
-select throws_ok($$select public.create_errand('nowhere', 'pabili', 'rider_fronts_cod', 1000, 'Plaza', 'bad zone')$$, 'P0001', null, 'unknown zone refused');
-select throws_ok($$select public.create_errand('bogo-city', 'padeliver', 'rider_fronts_cod', 0, 'Plaza')$$, 'P0001', null, 'padeliver must be paid to the seller');
+select throws_ok($$select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 0, 'Plaza', 'no budget')$$, 'P0001', null, 'pabili needs a budget');
+select throws_ok($$select pg_temp.create_errand('nowhere', 'pabili', 'rider_fronts_cod', 1000, 'Plaza', 'bad zone')$$, 'P0001', null, 'unknown zone refused');
+select throws_ok($$select pg_temp.create_errand('bogo-city', 'padeliver', 'rider_fronts_cod', 0, 'Plaza')$$, 'P0001', null, 'padeliver must be paid to the seller');
 select is(
   (select array_agg(rider_id) from public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 100000)),
   array['00000000-0000-4000-8000-0000000000d1'::uuid], 'only the rider with enough float is listed');
@@ -97,7 +110,7 @@ select throws_ok(
   $$select public.customer_select_rider(pg_temp.eid('main errand'), '00000000-0000-4000-8000-0000000000d2')$$,
   'P0001', null, 'rider without enough float cannot be picked');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000d1');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 1000, 'Plaza', 'own errand');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 1000, 'Plaza', 'own errand');
 select throws_ok(
   $$select public.customer_select_rider(pg_temp.eid('own errand'), '00000000-0000-4000-8000-0000000000d1')$$,
   'P0001', null, 'a rider cannot take their own errand');
@@ -111,7 +124,7 @@ select ok(
 
 -- 5. One active errand per rider, from the pick on ------------------------------------
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000e2');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 1000, 'Port', 'second errand');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 1000, 'Port', 'second errand');
 select throws_ok(
   $$select public.customer_select_rider(pg_temp.eid('second errand'), '00000000-0000-4000-8000-0000000000d1')$$,
   'P0001', null, 'a picked rider cannot be picked again');

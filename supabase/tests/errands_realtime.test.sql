@@ -6,6 +6,19 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- create_errand is service_role only since 20251204180000 (ADR-031). Tests still use it as a
+-- shortcut: this wrapper runs it as service_role; auth.uid() is still the acting customer.
+create function pg_temp.create_errand(
+  p_zone_slug text, p_kind text, p_settlement_mode text, p_estimated_goods_centavos bigint,
+  p_dropoff_landmark text, p_description text default null, p_category text default null,
+  p_pickup_hint text default null, p_cargo_size text default null, p_requires_advance_payment boolean default false
+) returns public.errands language sql security definer as $w$
+  select public.create_errand(p_zone_slug, p_kind, p_settlement_mode, p_estimated_goods_centavos,
+    p_dropoff_landmark, p_description, p_category, p_pickup_hint, p_cargo_size, p_requires_advance_payment);
+$w$;
+alter function pg_temp.create_errand(text, text, text, bigint, text, text, text, text, text, boolean) owner to service_role;
+grant execute on function pg_temp.create_errand(text, text, text, bigint, text, text, text, text, text, boolean) to public;
+
 insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at) values
   ('00000000-0000-4000-8000-0000000000f1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000041', now()),
   ('00000000-0000-4000-8000-0000000000f2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000042', now()),
@@ -68,10 +81,10 @@ select pg_temp.act_as('00000000-0000-4000-8000-0000000000f4');
 select public.rider_set_online(true, (select id from public.service_zones where slug = 'bogo-city'), 124.0, 11.05);
 select public.rider_update_declared_cash(150000);
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000f1');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'rt first');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'rt second');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'rt first');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'rt second');
 select public.customer_select_rider(pg_temp.eid('rt first'), '00000000-0000-4000-8000-0000000000f3');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'rt declined');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'rt declined');
 select public.customer_select_rider(pg_temp.eid('rt declined'), '00000000-0000-4000-8000-0000000000f4');
 -- The rider declines: rider_id goes back to null, so Realtime has no one to tell
 -- (RLS checks the new row). The rider app polls a waiting pick for this reason.
@@ -81,7 +94,7 @@ select is(
   (select count(*)::int from public.errands where description = 'rt declined'),
   0, 'a rider loses sight of an errand once they are taken off it');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000f2');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'rt other customer');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'rt other customer');
 
 -- 3. Who sees which errand (what Realtime will deliver) ---------------------------------
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000f1');
@@ -138,7 +151,7 @@ select ok(
 -- Padeliver: refused while picking up and while on the way.
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000f2');
-select public.create_errand('bogo-city', 'padeliver', 'customer_paid_seller', 0, 'Plaza', 'rt padeliver');
+select pg_temp.create_errand('bogo-city', 'padeliver', 'customer_paid_seller', 0, 'Plaza', 'rt padeliver');
 select public.customer_select_rider(pg_temp.eid('rt padeliver'), '00000000-0000-4000-8000-0000000000f4');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000f4');
 select public.rider_accept_errand(pg_temp.eid('rt padeliver'));

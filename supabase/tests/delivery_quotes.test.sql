@@ -242,7 +242,7 @@ from unnest(array[
 ]) as f;
 select ok(not has_function_privilege('anon', f, 'execute'), f || ' needs sign-in')
 from unnest(array[
-  'public.quote_delivery(text,text,double precision,double precision,double precision,double precision)',
+  'public.quote_delivery(text,text,double precision,double precision,double precision,double precision,bigint)',
   'public.create_errand_v2(uuid,text,bigint,text,text,text,text,text,boolean)',
   'public.quote_rider_fees(uuid)',
   'public.customer_select_rider_v2(uuid,uuid)'

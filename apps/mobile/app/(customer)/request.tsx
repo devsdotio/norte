@@ -9,7 +9,7 @@ import {
   type LatLng,
 } from "@norte/shared";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking } from "react-native";
 
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
@@ -89,6 +89,11 @@ export default function PabiliRequestScreen() {
   }, [place]);
 
   const storeReady = storeMode === "any" || storePin != null;
+  // The budget prices the service fee into the quote (ADR-029); null until it's a real amount.
+  const budgetCentavos = useMemo(() => {
+    const php = Number.parseFloat(budget.replace(/,/g, ""));
+    return Number.isFinite(php) && php > 0 ? phpToCentavos(php) : null;
+  }, [budget]);
 
   /** Ask the server for a fee; only the newest request's answer is kept. */
   const requestQuote = useCallback(async (): Promise<DeliveryQuote | null> => {
@@ -100,6 +105,7 @@ export default function PabiliRequestScreen() {
       kind: RequestKind.Pabili,
       dropoff: dropoffPin,
       pickup: storeMode === "pin" ? storePin : null,
+      estimatedGoodsCentavos: budgetCentavos,
     });
     if (seq !== quoteSeq.current) return null;
     setQuoting(false);
@@ -110,9 +116,9 @@ export default function PabiliRequestScreen() {
     }
     setQuote(result.quote);
     return result.quote;
-  }, [dropoffPin, storeMode, storePin, storeReady]);
+  }, [dropoffPin, storeMode, storePin, storeReady, budgetCentavos]);
 
-  // A pin or the store choice changed: the old fee no longer applies.
+  // A pin, the store choice or the budget changed: the old fee no longer applies.
   useEffect(() => {
     quoteSeq.current++;
     setQuote(null);
@@ -320,7 +326,11 @@ export default function PabiliRequestScreen() {
     setBusy(true);
     setError(null);
     // A quote lasts 10 minutes and works once: get a fresh one if needed.
-    const usable = quote && quoteIsFresh(quote.expiresAt) ? quote : await requestQuote();
+    // It must also be priced for this budget (the service fee depends on it).
+    const usable =
+      quote && quoteIsFresh(quote.expiresAt) && quote.goodsCentavos === phpToCentavos(budgetPhp)
+        ? quote
+        : await requestQuote();
     if (!usable) {
       setBusy(false);
       setError("The delivery fee isn't ready yet. Check the Delivery section and try again.");

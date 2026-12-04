@@ -37,7 +37,7 @@ export default function JobsPrototype() {
     return Number.isFinite(n) && n > 0 ? phpToCentavos(n) : 0;
   };
   const due = (job: ErrandRow) =>
-    doorSettlementDueCentavos({ goodsCentavos: receiptGoods, deliveryFeeCentavos: job.deliveryFeeCentavos, tipCentavos: tipCentavos() });
+    doorSettlementDueCentavos({ goodsCentavos: receiptGoods, deliveryFeeCentavos: job.deliveryFeeCentavos, serviceFeeCentavos: job.serviceFeeCentavos, tipCentavos: tipCentavos() });
 
   function act(job: ErrandRow, fn: () => void) {
     setActingId(job.id);

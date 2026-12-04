@@ -34,7 +34,7 @@ export function IncomingJobCard({ job, remaining, acting, locked, onAccept, onDe
             remaining == null ? "Waiting" : expired ? "Window expired" : `Confirm in ${formatCountdown(remaining)}`
           }
         />
-        <Text style={styles.fee}>+{peso(job.deliveryFeeCentavos)}</Text>
+        <Text style={styles.fee}>+{peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}</Text>
       </View>
 
       <Text style={styles.title} numberOfLines={3}>

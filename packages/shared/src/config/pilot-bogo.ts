@@ -17,6 +17,8 @@ export const PHASE1_BOGO = {
   deliveryFeeBasePhp: 55,
   /** Per-km add-on outside city proper core (0 = not used in pilot v1) */
   deliveryFeePerKmPhp: 0,
+  /** Store and drop-off closer than this price as a 0 m trip (ADR-031). Mirrors public.pricing_meters(). */
+  shortTripMeters: 150,
   floatReserveMultiplier: DEFAULT_FLOAT_RESERVE_MULTIPLIER,
   tierCashCapPhp: { ...DEFAULT_TIER_CASH_CAP_PHP },
   /** Platform commission on delivery fee only during pilot */

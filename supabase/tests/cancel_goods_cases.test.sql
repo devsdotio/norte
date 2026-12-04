@@ -4,6 +4,19 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- create_errand is service_role only since 20251204180000 (ADR-031). Tests still use it as a
+-- shortcut: this wrapper runs it as service_role; auth.uid() is still the acting customer.
+create function pg_temp.create_errand(
+  p_zone_slug text, p_kind text, p_settlement_mode text, p_estimated_goods_centavos bigint,
+  p_dropoff_landmark text, p_description text default null, p_category text default null,
+  p_pickup_hint text default null, p_cargo_size text default null, p_requires_advance_payment boolean default false
+) returns public.errands language sql security definer as $w$
+  select public.create_errand(p_zone_slug, p_kind, p_settlement_mode, p_estimated_goods_centavos,
+    p_dropoff_landmark, p_description, p_category, p_pickup_hint, p_cargo_size, p_requires_advance_payment);
+$w$;
+alter function pg_temp.create_errand(text, text, text, bigint, text, text, text, text, text, boolean) owner to service_role;
+grant execute on function pg_temp.create_errand(text, text, text, bigint, text, text, text, text, text, boolean) to public;
+
 insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at) values
   ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000061', now()),
   ('00000000-0000-4000-8000-0000000000b2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000062', now()),
@@ -44,7 +57,7 @@ create function pg_temp.job(p_desc text, p_kind text, p_mode text, p_goods bigin
 language plpgsql as $$
 begin
   perform pg_temp.act_as('00000000-0000-4000-8000-0000000000b1');
-  perform public.create_errand('bogo-city', p_kind, p_mode, p_goods, 'Plaza', p_desc);
+  perform pg_temp.create_errand('bogo-city', p_kind, p_mode, p_goods, 'Plaza', p_desc);
   perform public.customer_select_rider(pg_temp.eid(p_desc), '00000000-0000-4000-8000-0000000000b2');
   perform pg_temp.act_as('00000000-0000-4000-8000-0000000000b2');
   perform public.rider_accept_errand(pg_temp.eid(p_desc));
@@ -135,7 +148,7 @@ select is(pg_temp.declared(), 142000::bigint, 'and leaves declared cash alone');
 -- Ops cancels a pick still waiting for the rider: no case.
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000b1');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'gc waiting');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'gc waiting');
 select public.customer_select_rider(pg_temp.eid('gc waiting'), '00000000-0000-4000-8000-0000000000b2');
 reset role;
 select public.admin_cancel_errand('00000000-0000-4000-8000-0000000000b3', pg_temp.eid('gc waiting'),
@@ -161,7 +174,7 @@ reset role;
 -- An admin who ordered the errand cannot settle its case.
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000b4');
-select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'gc admin order');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'gc admin order');
 select public.customer_select_rider(pg_temp.eid('gc admin order'), '00000000-0000-4000-8000-0000000000b2');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000b2');
 select public.rider_accept_errand(pg_temp.eid('gc admin order'));

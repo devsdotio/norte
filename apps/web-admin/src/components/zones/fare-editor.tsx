@@ -5,6 +5,7 @@ import {
   PricingModel,
   computeDeliveryFeeCentavos,
   describeFare,
+  describeServiceFee,
   distanceBasisLabels,
   pricingModelLabels,
   validateFareConfig,
@@ -44,6 +45,8 @@ type Draft = {
   maxKm: string;
   noStore: string;
   roadFactor: string;
+  /** Pabili service fee by item budget (ADR-029). */
+  serviceBands: { over: string; fee: string }[];
 };
 
 const pesoText = (centavos: number) => String(centavos / 100);
@@ -63,6 +66,7 @@ function toDraft(c: FareConfig): Draft {
     maxKm: kmText(c.maxDistanceMeters),
     noStore: pesoText(c.noStoreFeeCentavos),
     roadFactor: String(c.roadFactorPermille / 1000),
+    serviceBands: c.serviceFeeBands.map((b) => ({ over: pesoText(b.overCentavos), fee: pesoText(b.feeCentavos) })),
   };
 }
 
@@ -88,6 +92,7 @@ function toConfig(d: Draft): FareConfig {
     maxDistanceMeters: meters(d.maxKm),
     noStoreFeeCentavos: centavos(d.noStore),
     roadFactorPermille: Math.round(num(d.roadFactor) * 1000),
+    serviceFeeBands: d.serviceBands.map((b) => ({ overCentavos: centavos(b.over), feeCentavos: centavos(b.fee) })),
   };
 }
 
@@ -321,6 +326,60 @@ export function FareEditor({ zoneId, zoneName, initial }: { zoneId: string; zone
           <Field label="Road factor" value={draft.roadFactor} onChange={(v) => set("roadFactor", v)} error={errors.roadFactorPermille} hint="Straight line × this if Google can't answer" />
         </div>
       </details>
+
+      <div>
+        <p className="text-xs font-semibold text-ink">Pabili service fee</p>
+        <p className="mb-1 text-[11px] text-ink-muted">
+          By the customer&apos;s item budget. All of it goes to the rider; no commission is taken from it. No bands = no
+          service fee.
+        </p>
+        <ul className="space-y-2">
+          {draft.serviceBands.map((band, i) => (
+            <li key={i} className="flex items-end gap-2">
+              <div className="flex-1">
+                <Field
+                  label={`Budget over`}
+                  unit="₱"
+                  value={band.over}
+                  onChange={(v) =>
+                    set("serviceBands", draft.serviceBands.map((b, j) => (j === i ? { ...b, over: v } : b)))
+                  }
+                />
+              </div>
+              <div className="flex-1">
+                <Field
+                  label="Service fee"
+                  unit="₱"
+                  value={band.fee}
+                  onChange={(v) =>
+                    set("serviceBands", draft.serviceBands.map((b, j) => (j === i ? { ...b, fee: v } : b)))
+                  }
+                />
+              </div>
+              <Button
+                size="sm"
+                variant="quiet"
+                aria-label={`Remove service fee band ${i + 1}`}
+                onClick={() => set("serviceBands", draft.serviceBands.filter((_, j) => j !== i))}
+              >
+                <Trash2 aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {errors.serviceFeeBands ? <p className="mt-1 text-[11px] text-danger">{errors.serviceFeeBands}</p> : null}
+        <Button
+          size="sm"
+          variant="outline"
+          className="mt-2"
+          disabled={draft.serviceBands.length >= 10}
+          onClick={() => set("serviceBands", [...draft.serviceBands, { over: "", fee: "" }])}
+        >
+          <Plus aria-hidden />
+          Add service fee band
+        </Button>
+        {valid ? <p className="mt-1 text-[11px] text-ink-muted">{describeServiceFee(config.serviceFeeBands)}.</p> : null}
+      </div>
 
       <div className="rounded-2xl bg-surface-muted/60 p-3">
         <p className="text-xs font-semibold text-ink">Preview</p>

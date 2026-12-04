@@ -41,9 +41,13 @@ export function commissionOnDeliveryCentavos(
 export function doorSettlementDueCentavos(input: {
   goodsCentavos: number;
   deliveryFeeCentavos: number;
+  /** Pabili service fee (ADR-029), 100% to the rider. */
+  serviceFeeCentavos?: number;
   tipCentavos?: number;
 }): number {
-  return input.goodsCentavos + input.deliveryFeeCentavos + (input.tipCentavos ?? 0);
+  return (
+    input.goodsCentavos + input.deliveryFeeCentavos + (input.serviceFeeCentavos ?? 0) + (input.tipCentavos ?? 0)
+  );
 }
 
 /** F2.6 — change handed back to the customer; never negative. */

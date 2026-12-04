@@ -17,6 +17,7 @@ export function sampleErrand(overrides: Partial<ErrandRow> = {}): ErrandRow {
     settlementMode: SettlementMode.RiderFrontsCod,
     estimatedGoodsCentavos: 85_000,
     deliveryFeeCentavos: 5_500,
+    serviceFeeCentavos: 1_000,
     description: "2 kg rice, 1 dozen eggs, 1 L cooking oil",
     dropoffLandmark: "Blue gate beside Bogo Plaza, Poblacion",
     pickupHint: "Gaisano Bogo grocery",

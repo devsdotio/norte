@@ -40,6 +40,7 @@ type FareRow = {
   distance_basis: string;
   no_store_fee_centavos: number;
   road_factor_permille: number;
+  service_fee_bands?: { over_centavos: number; fee_centavos: number }[] | null;
   note: string | null;
   created_at: string;
   creator: { display_name: string | null } | { display_name: string | null }[] | null;
@@ -70,6 +71,10 @@ function toVersion(row: FareRow): FareVersion {
       distanceBasis: row.distance_basis as DistanceBasis,
       noStoreFeeCentavos: Number(row.no_store_fee_centavos),
       roadFactorPermille: Number(row.road_factor_permille),
+      serviceFeeBands: (row.service_fee_bands ?? []).map((b) => ({
+        overCentavos: Number(b.over_centavos),
+        feeCentavos: Number(b.fee_centavos),
+      })),
     },
   };
 }
@@ -132,6 +137,10 @@ export async function setZoneFare(zoneId: string, config: FareConfig, note: stri
       distance_basis: config.distanceBasis,
       no_store_fee_centavos: config.noStoreFeeCentavos,
       road_factor_permille: config.roadFactorPermille,
+      service_fee_bands: config.serviceFeeBands.map((b) => ({
+        over_centavos: b.overCentavos,
+        fee_centavos: b.feeCentavos,
+      })),
     },
   });
 

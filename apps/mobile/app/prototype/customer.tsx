@@ -43,6 +43,8 @@ export default function CustomerPrototype() {
       ? {
           id: "demo-quote",
           feeCentavos: sample.deliveryFeeCentavos,
+          serviceFeeCentavos: sample.serviceFeeCentavos,
+          goodsCentavos: sample.estimatedGoodsCentavos,
           distanceMeters: storeMode === "pin" ? sample.distanceMeters : null,
           distanceSource: storeMode === "pin" ? "estimate" : "none",
           fareBasis: "store_to_dropoff",

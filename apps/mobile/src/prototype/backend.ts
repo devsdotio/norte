@@ -24,6 +24,8 @@ import {
   isLicenseExpired,
   missingSubmitKycKinds,
   missingVehicleFields,
+  pricingMeters,
+  serviceFeeCentavos,
   tierCapForVehicle,
   validateRiderIdentity,
   type KycDocumentKind,
@@ -445,7 +447,14 @@ function tick(errand: ErrandRow): ErrandRow {
 }
 
 /* Delivery quotes (F3.3): same pricing rule as the server, default fare. */
-const PROTO_FARE = defaultFareConfig();
+// Sample service fee bands so the prototype shows the fee (the pilot default is none).
+const PROTO_FARE = {
+  ...defaultFareConfig(),
+  serviceFeeBands: [
+    { overCentavos: 50_000, feeCentavos: 1_000 },
+    { overCentavos: 150_000, feeCentavos: 2_000 },
+  ],
+};
 const ROAD_FACTOR_PERMILLE = 1300;
 type ProtoQuote = DeliveryQuote & { kind: RequestKind; pickup: LatLng | null; dropoff: LatLng; used: boolean };
 const protoQuotes = new Map<string, ProtoQuote>();
@@ -454,20 +463,24 @@ export async function quoteDelivery(input: {
   kind: RequestKind;
   dropoff: LatLng;
   pickup?: LatLng | null;
+  estimatedGoodsCentavos?: number | null;
 }): Promise<{ quote?: DeliveryQuote; error?: string }> {
   await protoDelay(450);
+  const goods = input.kind === RequestKind.Pabili ? (input.estimatedGoodsCentavos ?? 0) : 0;
   const pickup = input.pickup ?? null;
   let meters: number | null = null;
   let fee = PROTO_FARE.noStoreFeeCentavos;
   if (pickup) {
     meters = estimateRoadMeters(Math.round(haversineMeters(pickup, input.dropoff)), ROAD_FACTOR_PERMILLE);
-    const priced = computeDeliveryFeeCentavos(PROTO_FARE, meters);
+    const priced = computeDeliveryFeeCentavos(PROTO_FARE, pricingMeters(meters));
     if (priced == null) return { error: "That's farther than we deliver in Bogo City." };
     fee = priced;
   }
   const quote: ProtoQuote = {
     id: nextId("quote"),
     feeCentavos: fee,
+    serviceFeeCentavos: serviceFeeCentavos(PROTO_FARE.serviceFeeBands, goods),
+    goodsCentavos: goods,
     distanceMeters: meters,
     distanceSource: pickup ? "estimate" : "none",
     fareBasis: pickup ? PROTO_FARE.distanceBasis : "store_to_dropoff",
@@ -527,6 +540,11 @@ export async function createPabiliErrand(input: {
   if (!quote) return { error: "That fee quote was not found. Check the fee again." };
   if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
   if (Date.parse(quote.expiresAt) < Date.now()) return { error: "That fee quote expired. Check the fee again." };
+  // Same rule as create_errand_v2 (ADR-029).
+  const serviceFee = serviceFeeCentavos(PROTO_FARE.serviceFeeBands, input.estimatedGoodsCentavos);
+  if (serviceFee !== quote.serviceFeeCentavos) {
+    return { error: "Your budget changes the service fee. Check the fee again." };
+  }
   quote.used = true;
   const errand: ErrandRow = {
     id: nextId("errand"),
@@ -535,6 +553,7 @@ export async function createPabiliErrand(input: {
     settlementMode: input.settlementMode,
     estimatedGoodsCentavos: input.estimatedGoodsCentavos,
     deliveryFeeCentavos: quote.feeCentavos,
+    serviceFeeCentavos: serviceFee,
     description: input.description,
     dropoffLandmark: input.dropoffLandmark,
     pickupHint: input.pickupHint ?? null,
