@@ -39,8 +39,9 @@ export function formatCountdown(seconds: number): string {
 
 export const ADVANCE_LABEL: Record<string, string> = {
   purchasing: "Start shopping",
-  picking_up: "Mark picked up",
-  in_transit: "Head to customer",
+  // Padeliver (F3.1): confirmed → picking_up → in_transit. Pabili reaches in_transit with the receipt.
+  picking_up: "Head to pickup",
+  in_transit: "Picked up. Head to customer",
   delivered: "Mark delivered",
 };
 

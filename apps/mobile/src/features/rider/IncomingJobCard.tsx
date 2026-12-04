@@ -23,6 +23,7 @@ export function IncomingJobCard({ job, remaining, acting, locked, onAccept, onDe
   const expired = remaining === 0;
   // Last minute: the timer turns red so it's noticed at a glance.
   const urgent = !expired && remaining != null && remaining <= 60;
+  const isPadeliver = job.kind === "padeliver";
 
   return (
     <Card style={{ gap: space.md }}>
@@ -38,13 +39,19 @@ export function IncomingJobCard({ job, remaining, acting, locked, onAccept, onDe
       </View>
 
       <Text style={styles.title} numberOfLines={3}>
-        {job.description ?? "Pabili request"}
+        {job.description ?? (isPadeliver ? "Padeliver request" : "Pabili request")}
       </Text>
 
       <View style={{ gap: space.sm }}>
-        <JobInfo icon="wallet-outline">{`Budget ${peso(job.estimatedGoodsCentavos)}. You front this.`}</JobInfo>
+        {isPadeliver ? (
+          <JobInfo icon="cube-outline">Pick up and deliver. No cash to front.</JobInfo>
+        ) : (
+          <JobInfo icon="wallet-outline">{`Budget ${peso(job.estimatedGoodsCentavos)}. You front this.`}</JobInfo>
+        )}
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
-        {job.pickupHint ? <JobInfo icon="storefront-outline">{job.pickupHint}</JobInfo> : null}
+        {job.pickupHint ? (
+          <JobInfo icon={isPadeliver ? "cube-outline" : "storefront-outline"}>{job.pickupHint}</JobInfo>
+        ) : null}
       </View>
 
       <JobMap job={job} height={120} />

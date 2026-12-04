@@ -110,7 +110,7 @@ Clients may not mutate trust or float state through table writes. `rider_profile
 
 **Status:** Accepted
 
-Rider verification (F1.4/F1.5) collects a government ID, **both sides of the driver's license**, the vehicle **OR and CR**, and a **verification selfie**. Every KYC image (ID, license sides, OR/CR and selfie) is captured through the in-app camera only — gallery uploads are blocked — and ops compares the selfie to the license front by eye; automated liveness / face-match stays Phase 2 (vendor decision in `OPEN_QUESTIONS.md`). Errand receipt photos may still come from the gallery; they are not identity evidence.
+Rider verification (F1.4/F1.5) collects a government ID, **both sides of the driver's license**, the vehicle **OR and CR**, and a **verification selfie**. Every KYC image (ID, license sides, OR/CR and selfie) is captured through the in-app camera only — gallery uploads are blocked — and ops compares the selfie to the license front by eye; automated liveness / face-match stays Phase 2 (vendor decision in `OPEN_QUESTIONS.md`). Receipt and drop-off photos are camera-only too (ADR-028 amendment, ADR-031). The one gallery pick in the app is a Padeliver customer's seller-payment screenshot (F3.4), which is the customer's own evidence, not the rider's.
 
 Each document carries its own `review_status`; rejecting one requires a reason the rider can read, and approval of the rider is blocked until every tier-required document is approved and the unit details are complete. Riders start in `draft` and only enter the admin queue through `rider_submit_kyc()`, which validates documents, unit details, license expiry and consent server-side (mirrored by `isKycSubmissionComplete()` in `@norte/shared`). Replacing a document resets its review and returns the rider to `draft`.
 
@@ -257,7 +257,7 @@ A Pabili rider carries cash and risk for the goods. Ops can add a **service fee 
 
 ## ADR-031 — Fare guards and proof of delivery
 
-**Status:** Accepted (2026-12-04) — partly built: zone, max-distance and no-store-fee checks and single-use quotes run in `quote_delivery` (ADR-026); the 150 m rule (priced as a 0 m trip) and revoking `create_errand` are built (`20251204180000`); the drop-off photo and the wrong-pin report are built (`20251204190000`, F3.4). Calls made while building: a report can be made at any active step (a wrong drop-off pin shows up at the door), it keeps the rider's last location as evidence, and customers don't see reports (ops follows up). The proof table and the report table are separate (`job_proofs`, `job_pin_reports`).
+**Status:** Accepted (2026-12-04) — partly built: zone, max-distance and no-store-fee checks and single-use quotes run in `quote_delivery` (ADR-026); the 150 m rule (priced as a 0 m trip) and revoking `create_errand` are built (`20251204180000`); the drop-off photo and the wrong-pin report are built (`20251204190000`, F3.4). Calls made while building: a report can be made at any active step (a wrong drop-off pin shows up at the door), it keeps the rider's last location as evidence, and customers don't see reports (ops follows up). The proof table and the report table are separate (`job_proofs`, `job_pin_reports`). The seller-paid proof (`20251205090000`) is its own table, `errand_seller_proofs`: it is the customer's upload, optional, and locked once the rider heads to pickup.
 
 The customer places the pins, so the server must not trust them blindly.
 

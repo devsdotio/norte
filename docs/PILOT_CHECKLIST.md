@@ -34,7 +34,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | C5 | Follows the errand live (status updates without refreshing) and finds it later in Activity | ⚠️ built (Realtime + Activity list, F5.6 part 1, SQL `errands_realtime`); not yet tried on a phone | Phone | F5.6 |
 | C6 | Cancels before pickup | ⚠️ Cancel button until the rider starts shopping (F5.6); the server refuses a customer cancel once shopping starts (`20251204130000`, SQL `errands_realtime`); not yet tried on a phone | SQL + Phone | F5.6 |
 | C7 | Sees the receipt and the door total (goods + delivery fee + service fee + tip) | ⚠️ no service fee yet | Phone | F2.5, F2.6, F2.9 |
-| C8 | Books a Padeliver: pickup + drop-off pins, item details, quoted fee | ❌ database ready, no screen | Phone | F3.1, F3.3 |
+| C8 | Books a Padeliver: pickup + drop-off pins, item details, quoted fee | ⚠️ built (P8, SQL `padeliver`); not yet clicked through in the app or tried on a phone | Phone | F3.1, F3.3 |
 
 ## Ops
 

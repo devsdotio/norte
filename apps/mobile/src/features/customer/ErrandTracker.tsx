@@ -14,7 +14,7 @@ import {
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow } from "@/lib/errands";
 
-import { TRACK_STEPS, peso, statusLabel, trackStepFor } from "./catalog";
+import { peso, statusLabel, trackStepFor, trackStepsFor } from "./catalog";
 
 type ErrandTrackerProps = {
   errand: ErrandRow;
@@ -45,6 +45,8 @@ export function ErrandTracker({
     serviceFeeCentavos: errand.serviceFeeCentavos,
   });
   const canCancel = customerCancelPath(errand.status) != null;
+  // F3.1 — Padeliver: no goods; the customer pays the delivery fee at the door.
+  const isPadeliver = errand.kind === "padeliver";
   const cancelled = errand.status === ErrandStatus.Cancelled;
 
   return (
@@ -62,20 +64,22 @@ export function ErrandTracker({
         </View>
         {cancelled ? null : (
           <View style={{ marginTop: space.xl }}>
-            <StepProgress tone="blue" steps={TRACK_STEPS} current={trackStepFor(errand.status)} />
+            <StepProgress tone="blue" steps={trackStepsFor(errand.kind)} current={trackStepFor(errand.status)} />
           </View>
         )}
       </Card>
 
       <Card>
         <Text style={styles.item} numberOfLines={2}>
-          {errand.description ?? "Pabili"}
+          {errand.description ?? (isPadeliver ? "Padeliver" : "Pabili")}
         </Text>
         <View style={styles.divider} />
-        <SummaryRow
-          label={receipt ? "Goods (receipt)" : "Estimated goods"}
-          value={peso(centavosToPhp(goods))}
-        />
+        {isPadeliver ? null : (
+          <SummaryRow
+            label={receipt ? "Goods (receipt)" : "Estimated goods"}
+            value={peso(centavosToPhp(goods))}
+          />
+        )}
         <SummaryRow label="Delivery" value={peso(centavosToPhp(errand.deliveryFeeCentavos))} />
         {errand.serviceFeeCentavos > 0 ? (
           <SummaryRow label="Service fee" value={peso(centavosToPhp(errand.serviceFeeCentavos))} />

@@ -1,4 +1,4 @@
-import { ErrandStatus, centavosToPhp } from "@norte/shared";
+import { ErrandStatus, SELLER_PROOF_NOTE_MAX_CHARS, centavosToPhp } from "@norte/shared";
 import { ScrollView, View } from "react-native";
 
 import {
@@ -35,6 +35,16 @@ const ACTIVE_STATUSES: ErrandStatus[] = [
 export type CustomerHomeViewProps = {
   /** Shows a Back button in the header (request opened from Home or a store). */
   onBack?: () => void;
+  /** F3.1 — the Padeliver form: pickup instead of shopping, no budget. */
+  padeliver?: boolean;
+  /** Padeliver: optional proof the seller was paid (F3.4). */
+  sellerProof?: {
+    screenshotAdded: boolean;
+    onPickScreenshot: () => void;
+    onRemoveScreenshot: () => void;
+    note: string;
+    onNote: (v: string) => void;
+  };
   form: {
     description: string;
     onDescription: (v: string) => void;
@@ -82,7 +92,9 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       ? undefined
       : quote?.fareBasis === "rider_store_dropoff"
         ? `+ from ${peso(feePhp)}`
-        : hasBudget
+        : p.padeliver
+          ? peso(feePhp)
+          : hasBudget
           ? peso(budgetPhp + feePhp)
           : `+ ${peso(feePhp)} delivery`;
   const hasActive = p.errand != null && ACTIVE_STATUSES.includes(p.errand.status);
@@ -95,8 +107,8 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       header={
         <AppHeader
           tone="blue"
-          eyebrow="Pabili · Bogo City"
-          title="What do you need?"
+          eyebrow={p.padeliver ? "Padeliver · Bogo City" : "Pabili · Bogo City"}
+          title={p.padeliver ? "What are we picking up?" : "What do you need?"}
           onBack={p.onBack}
           right={
             hasActive ? (
@@ -108,8 +120,8 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             icon="search"
             value={form.description}
             onChangeText={form.onDescription}
-            placeholder="e.g. 2 kg rice, 1 dozen eggs"
-            accessibilityLabel="What to buy"
+            placeholder={p.padeliver ? "e.g. 1 small box of documents" : "e.g. 2 kg rice, 1 dozen eggs"}
+            accessibilityLabel={p.padeliver ? "What to pick up" : "What to buy"}
             multiline
           />
         </AppHeader>
@@ -137,8 +149,17 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       ) : null}
 
       {p.errand?.status === ErrandStatus.AwaitingRider ? (
-        <Section key="riders" title="Pick a rider" hint="Online nearby, verified, and able to front your budget.">
+        <Section
+          key="riders"
+          title="Pick a rider"
+          hint={
+            p.errand.kind === "padeliver"
+              ? "Online nearby and verified."
+              : "Online nearby, verified, and able to front your budget."
+          }
+        >
           <RiderPicker
+            showFloat={p.errand.kind !== "padeliver"}
             riders={p.riders}
             matching={p.matching}
             selectingId={p.selectingId}
@@ -148,6 +169,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </Section>
       ) : null}
 
+      {p.padeliver ? null : (
       <Section key="category" title="Category">
         <ScrollView
           horizontal
@@ -167,6 +189,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           ))}
         </ScrollView>
       </Section>
+      )}
 
       <Section key="delivery" title="Delivery" hint="The fee is worked out from your pins and fixed when you order.">
         <DeliverySection {...p.delivery} />
@@ -175,6 +198,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       <Section key="details" title="Details">
         <Card>
           <View style={{ gap: space.lg }}>
+            {p.padeliver ? null : (
             <TextField
               label="Estimated budget"
               prefix="₱"
@@ -184,6 +208,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               placeholder="850"
               hint="Your rider fronts this and you pay the receipt total at the door."
             />
+            )}
             <TextField
               label="Drop-off landmark"
               icon="location-outline"
@@ -193,15 +218,46 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               hint="Helps your rider find the exact door."
             />
             <TextField
-              label="Store name (optional)"
-              icon="storefront-outline"
+              label={p.padeliver ? "Pickup details" : "Store name (optional)"}
+              icon={p.padeliver ? "cube-outline" : "storefront-outline"}
               value={form.pickupHint}
               onChangeText={form.onPickupHint}
-              placeholder="e.g. Gaisano Bogo grocery"
+              placeholder={p.padeliver ? "e.g. Maria at Gaisano customer service, 0917 123 4567" : "e.g. Gaisano Bogo grocery"}
+              hint={p.padeliver ? "Who to meet or where to ask, so your rider finds it." : undefined}
             />
           </View>
         </Card>
       </Section>
+
+      {p.padeliver && p.sellerProof ? (
+        <Section
+          key="seller-proof"
+          title="Already paid the seller? (optional)"
+          hint="Add the payment screenshot or the order details, so your rider can claim it."
+        >
+          <Card>
+            <View style={{ gap: space.lg }}>
+              <KitButton
+                variant="outline"
+                icon={p.sellerProof.screenshotAdded ? "checkmark-circle" : "image-outline"}
+                label={p.sellerProof.screenshotAdded ? "Screenshot added. Change it" : "Add payment screenshot"}
+                onPress={p.sellerProof.onPickScreenshot}
+              />
+              {p.sellerProof.screenshotAdded ? (
+                <KitButton variant="quiet" icon="close" label="Remove screenshot" onPress={p.sellerProof.onRemoveScreenshot} />
+              ) : null}
+              <TextField
+                label="Order details"
+                icon="document-text-outline"
+                value={p.sellerProof.note}
+                onChangeText={p.sellerProof.onNote}
+                maxLength={SELLER_PROOF_NOTE_MAX_CHARS}
+                placeholder="e.g. Order #1234, under Maria"
+              />
+            </View>
+          </Card>
+        </Section>
+      ) : null}
 
     </AppScreen>
   );
