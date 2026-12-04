@@ -72,6 +72,8 @@ describe("no gallery picker in the app", () => {
     expect(files.some((file) => /errand-receipts\.ts$/.test(file))).toBe(true);
     expect(files.some((file) => /jobs\.tsx$/.test(file))).toBe(true);
     const offenders = files
+      // The Padeliver customer's payment screenshot (F3.4) is the one allowed gallery pick.
+      .filter((file) => !/customer-gallery.ts$/.test(file))
       .filter((file) => /launchImageLibraryAsync|requestMediaLibraryPermissionsAsync/.test(readFileSync(file, "utf8")));
     expect(offenders).toEqual([]);
   });

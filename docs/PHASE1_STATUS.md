@@ -51,7 +51,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **35 files**, head `20251204190000_proof_of_delivery.sql`; 34 applied to hosted `NorteExpress` (2026-12-04, `db push --linked`; `20251204180000` fare guards + service fee pushed after PR 26 merged). **`20251204190000` (proof of delivery) goes to hosted when PR 27 merges**
+- [x] `supabase/migrations/*.sql` in repo — **36 files**, head `20251205090000_padeliver_seller_proof.sql`; 35 applied to hosted `NorteExpress` (2026-12-04, `db push --linked`; `20251204190000` proof of delivery pushed after PR 27 merged). **`20251205090000` (Padeliver seller proof) goes to hosted when the P8 PR merges**
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
@@ -99,10 +99,10 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
 | F3.2 | Cargo size presets | ⬜ | `cargo_size` column exists; no form, no match filter |
-| F3.1 | Map pins | 🔧 | ADR-025, PR 18: MapLibre/OpenFreeMap map in a web view (Expo Go, no key), pin picker, drop-off + store pins in the Pabili form, pins + directions on rider jobs. Padeliver form not built. Not yet tried on a phone |
+| F3.1 | Map pins | 🔧 | ADR-025, PR 18: MapLibre/OpenFreeMap map in a web view (Expo Go, no key), pin picker, drop-off + store pins in the Pabili form, pins + directions on rider jobs. **Padeliver form built** (P8): Services → Padeliver, pickup + drop-off pins, pickup details, quoted delivery fee (no service fee, no budget), rider list without a float check. Not yet tried on a phone |
 | F3.3 | Distance-based fee quote | 🔧 | Server side built (`20251204100000`): `quote_delivery` (PostGIS straight line × road factor, priced with the zone fare, 10-min single-use, 30/hour), `create_errand_v2` locks the fee, points and distance on the errand; rider basis via `quote_rider_fees` + `customer_select_rider_v2` (old pick blocked by trigger). App (step 4, `feat/F3.3-map-ui`): MapLibre/OpenFreeMap map in a WebView, pin picker, Pabili form quotes before ordering and orders with `create_errand_v2`, per-rider fees on the rider basis, rider jobs show pins + directions. Guards (`20251204180000`, ADR-031): store/pickup ↔ drop-off under **150 m** prices as a 0 m trip (never below the zone minimum), the old `create_errand` is service_role only. Padeliver form still F3.1. Quote migrations on hosted since 2026-12-03 |
-| F3.4 | Proof of delivery | 🔧 | **Built** (`20251204190000`, ADR-031, SQL `proof_of_delivery`): rider takes a drop-off photo (camera only) in transit, settling is refused without it, customer opens it from the tracker after delivery, ops from web-admin Errands. "Pin was wrong": rider reports the store/pickup or drop-off pin during any active step (note optional, last location kept, fee unchanged); ops reviews in web-admin Errands → Wrong pins; customers with 2+ reports flagged. **Not built:** seller-paid proof (with the Padeliver form, F3.1) |
-| F3.1–F3.4 | Full Padeliver E2E | ⬜ | Schema supports it (`kind`, `cargo_size`, `customer_paid_seller` check); no customer, rider or admin flow |
+| F3.4 | Proof of delivery | 🔧 | **Built** (`20251204190000`, ADR-031, SQL `proof_of_delivery`): rider takes a drop-off photo (camera only) in transit, settling is refused without it, customer opens it from the tracker after delivery, ops from web-admin Errands. "Pin was wrong": rider reports the store/pickup or drop-off pin during any active step (note optional, last location kept, fee unchanged); ops reviews in web-admin Errands → Wrong pins; customers with 2+ reports flagged. **Seller-paid proof built** (`20251205090000`, SQL `padeliver`): optional payment screenshot (from the gallery) and/or note on a Padeliver order, editable until the rider heads to pickup; the rider sees it on the active job. Not in web-admin yet |
+| F3.1–F3.4 | Full Padeliver E2E | 🔧 | Customer form, seller proof, rider pickup flow (no purchase step, no float), drop-off photo and settle for the delivery fee only (SQL `padeliver`). Cargo size (F3.2) not asked; admin shows Padeliver errands like Pabili. Not yet tried on a phone |
 
 ### 1.5 Matching, tracking, comms
 
@@ -159,8 +159,8 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 - Riders aren't alerted to picks with Norte closed (push, F5.6 part 2); live status, Activity and Cancel are built (part 1)
 - Commission credit (F6.3) needs ops to set Norte's GCash in Settings before riders can top up; until then ops adds credit from the Riders page
 - Only "Pick my rider"; no Fastest rider — F2.8
-- Seller-paid proof (Padeliver `customer_paid_seller`) not built — F3.4 / F3.1
-- **Padeliver has no product path** — no customer form, rider flow or POD (F3.1–F3.4)
+- Seller-paid proof not shown in web-admin yet (customer + rider see it)
+- Padeliver: no cargo size (F3.2); not yet tried on a phone
 - Pabili requests cannot attach photos (F2.1) and the customer cannot choose a settlement mode (F2.4)
 - Pilot success metrics in `docs/PILOT.md` cannot be measured yet (no trip-duration or dispute reporting)
 

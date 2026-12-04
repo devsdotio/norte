@@ -22,6 +22,8 @@ export type DeliverySectionProps = {
   quoting: boolean;
   quoteError: string | null;
   onRetryQuote: () => void;
+  /** Padeliver: a pickup pin is required and there is no store choice (F3.1). */
+  padeliver?: boolean;
 };
 
 /** Drop-off and store pins, a small map of them, and the server's fee (F3.3). */
@@ -44,6 +46,7 @@ export function DeliverySection(p: DeliverySectionProps) {
           onPress={p.onPickDropoff}
         />
 
+        {p.padeliver ? null : (
         <View style={styles.storeChoice} accessibilityRole="radiogroup">
           <Chip
             label="Any nearby store"
@@ -58,12 +61,15 @@ export function DeliverySection(p: DeliverySectionProps) {
             onPress={() => p.onStoreMode("pin")}
           />
         </View>
+        )}
 
         {p.storeMode === "pin" ? (
           <ListRow
-            icon="storefront"
-            label={p.storePin ? "Store pinned" : "Pin the store"}
-            detail={p.storePin ? "Tap to move the pin" : "Where your rider buys"}
+            icon={p.padeliver ? "cube" : "storefront"}
+            label={p.padeliver ? (p.storePin ? "Pickup pinned" : "Pin the pickup") : p.storePin ? "Store pinned" : "Pin the store"}
+            detail={
+              p.storePin ? "Tap to move the pin" : p.padeliver ? "Where your rider picks it up" : "Where your rider buys"
+            }
             onPress={p.onPickStore}
           />
         ) : null}
@@ -91,7 +97,7 @@ function FeeLine(p: DeliverySectionProps) {
     return <Text style={styles.muted}>Pin your drop-off to see the delivery fee.</Text>;
   }
   if (p.storeMode === "pin" && !p.storePin) {
-    return <Text style={styles.muted}>Pin the store to see the delivery fee.</Text>;
+    return <Text style={styles.muted}>{p.padeliver ? "Pin the pickup" : "Pin the store"} to see the delivery fee.</Text>;
   }
   if (p.quoting) {
     return (
@@ -131,9 +137,9 @@ function FeeLine(p: DeliverySectionProps) {
       ) : null}
       <Text style={styles.muted}>
         {p.quote.fareBasis === "rider_store_dropoff"
-          ? `${distance}plus each rider's distance to the store. You'll see each rider's fee before you pick.`
+          ? `${distance}plus each rider's distance to the ${p.padeliver ? "pickup" : "store"}. You'll see each rider's fee before you pick.`
           : p.quote.distanceMeters != null
-            ? `${distance}store to your drop-off. Fixed once you order.`
+            ? `${distance}${p.padeliver ? "pickup" : "store"} to your drop-off. Fixed once you order.`
             : "Any nearby store. Fixed once you order."}
       </Text>
       {p.quote.serviceFeeCentavos > 0 ? (

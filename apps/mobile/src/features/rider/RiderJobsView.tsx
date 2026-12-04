@@ -20,6 +20,7 @@ import {
   type DropoffForm,
   type PinReportForm,
   type ReceiptForm,
+  type SellerProofView,
   type SettleForm,
 } from "./ActiveJobCard";
 import { PinReportDialog } from "./PinReportDialog";
@@ -40,6 +41,8 @@ export type RiderJobsViewProps = {
   settleFor: (job: ErrandRow) => SettleForm;
   dropoffFor: (job: ErrandRow) => DropoffForm;
   pinReportFor: (job: ErrandRow) => PinReportForm;
+  /** Padeliver seller-paid proof, when the customer added one. */
+  sellerProofFor?: (job: ErrandRow) => SellerProofView | null;
   /** The job whose "Pin was wrong" dialog is open. */
   pinDialog: {
     job: ErrandRow | null;
@@ -86,6 +89,7 @@ export function RiderJobsView(p: RiderJobsViewProps) {
                 settle={p.settleFor(job)}
                 dropoff={p.dropoffFor(job)}
                 pinReport={p.pinReportFor(job)}
+                sellerProof={p.sellerProofFor?.(job) ?? null}
               />
             ))}
           </View>

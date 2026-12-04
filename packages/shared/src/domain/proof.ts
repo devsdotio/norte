@@ -63,3 +63,22 @@ export function needsDropoffPhoto(status: ErrandStatus, hasDropoffPhoto: boolean
 export function customerNeedsPinReview(reportCount: number): boolean {
   return reportCount >= PHASE1_BOGO.wrongPinFlagReports;
 }
+
+/**
+ * Seller-paid proof (Padeliver, F3.4): the customer may add a payment screenshot
+ * and/or a note ("Order #1234, under Maria") so the rider can claim the item.
+ * Optional: many Padeliver trips aren't purchases. Server: `errand_seller_proofs`,
+ * `customer_attach_seller_proof` (20251205090000).
+ */
+export const SELLER_PROOF_NOTE_MAX_CHARS = 200;
+
+/** Statuses where the customer can still add or replace it: until the rider picks up. Mirrors the server. */
+export const SELLER_PROOF_STATUSES: readonly ErrandStatus[] = [
+  ErrandStatus.AwaitingRider,
+  ErrandStatus.AwaitingConfirm,
+  ErrandStatus.Confirmed,
+];
+
+export function canAttachSellerProof(kind: RequestKind, status: ErrandStatus): boolean {
+  return kind === RequestKind.Padeliver && SELLER_PROOF_STATUSES.includes(status);
+}

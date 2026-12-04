@@ -31,7 +31,7 @@ import {
   type KycDocumentKind,
   type LatLng,
   type RiderIdentityInput,
-  type SettlementMode,
+  SettlementMode,
   type VehicleTier,
 } from "@norte/shared";
 
@@ -79,6 +79,8 @@ type Store = {
   dropoffProofs: Map<string, { storagePath: string; createdAt: string }>;
   /** Wrong-pin reports as `${errandId}:${pin}`. */
   pinReports: Set<string>;
+  /** Seller-paid proof per Padeliver errand. */
+  sellerProofs: Map<string, { storagePath: string | null; note: string | null }>;
   incomingSeeded: boolean;
   /** Commission credit (ADR-028), newest last. */
   ledger: CreditLedgerRow[];
@@ -99,6 +101,7 @@ const store: Store = {
   receipts: new Map(),
   dropoffProofs: new Map(),
   pinReports: new Set(),
+  sellerProofs: new Map(),
   incomingSeeded: false,
   // Starts with enough to go online, so the prototype rider can try jobs at once.
   ledger: [
@@ -532,6 +535,39 @@ export async function selectRiderAtFee(
   return selectRider(errandId);
 }
 
+export async function createPadeliverErrand(input: {
+  quoteId: string;
+  description: string;
+  dropoffLandmark: string;
+  pickupHint?: string;
+}): Promise<{ errand?: ErrandRow; error?: string }> {
+  await protoDelay(700);
+  const quote = protoQuotes.get(input.quoteId);
+  if (!quote) return { error: "That fee quote was not found. Check the fee again." };
+  if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
+  if (Date.parse(quote.expiresAt) < Date.now()) return { error: "That fee quote expired. Check the fee again." };
+  quote.used = true;
+  const errand: ErrandRow = {
+    id: nextId("errand"),
+    kind: RequestKind.Padeliver,
+    status: ErrandStatus.AwaitingRider,
+    settlementMode: SettlementMode.CustomerPaidSeller,
+    estimatedGoodsCentavos: 0,
+    deliveryFeeCentavos: quote.feeCentavos,
+    serviceFeeCentavos: 0,
+    description: input.description,
+    dropoffLandmark: input.dropoffLandmark,
+    pickupHint: input.pickupHint ?? null,
+    confirmExpiresAt: null,
+    fareBasis: quote.fareBasis,
+    distanceMeters: quote.distanceMeters,
+    pickupPoint: quote.pickup,
+    dropoffPoint: quote.dropoff,
+  };
+  store.errands.set(errand.id, errand);
+  return { errand };
+}
+
 export async function createPabiliErrand(input: {
   quoteId: string;
   description: string;
@@ -742,6 +778,27 @@ export async function reportWrongPin(errandId: string, pin: string): Promise<{ e
 
 export async function fetchMyPinReports(): Promise<Set<string>> {
   return new Set(store.pinReports);
+}
+
+/* Seller-paid proof (Padeliver, F3.4) */
+
+export async function attachSellerProof(
+  errandId: string,
+  hasScreenshot: boolean,
+  note: string,
+): Promise<{ proof?: { storagePath: string | null; note: string | null }; error?: string }> {
+  await protoDelay(500);
+  const proof = { storagePath: hasScreenshot ? "prototype/seller.png" : null, note: note.trim() || null };
+  if (!proof.storagePath && !proof.note) return { error: "Add a screenshot or a note." };
+  store.sellerProofs.set(errandId, proof);
+  return { proof };
+}
+
+export async function fetchSellerProof(
+  errandId: string,
+): Promise<{ proof?: { storagePath: string | null; note: string | null } | null; error?: string }> {
+  await protoDelay(200);
+  return { proof: store.sellerProofs.get(errandId) ?? null };
 }
 
 // ---------------------------------------------------------------------------

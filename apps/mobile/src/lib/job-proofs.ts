@@ -125,3 +125,75 @@ export async function fetchMyPinReports(errandIds: string[]): Promise<Set<string
   if (error || !data) return new Set();
   return new Set((data as { job_id: string; pin: string }[]).map((row) => `${row.job_id}:${row.pin}`));
 }
+
+/* ------------------------------------------------------------------ */
+/* Seller-paid proof (Padeliver, F3.4)                                 */
+/* ------------------------------------------------------------------ */
+
+export type SellerProof = { storagePath: string | null; note: string | null };
+
+/**
+ * Upload the screenshot (if any), then record the proof. Sends the whole proof:
+ * the screenshot replaces any earlier one, and the note too.
+ */
+export async function attachSellerProof(input: {
+  errandId: string;
+  screenshot: { uri: string; mimeType: string } | null;
+  note: string;
+}): Promise<{ proof?: SellerProof; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.attachSellerProof(input.errandId, input.screenshot != null, input.note);
+  // The screenshot this replaces (if any) is removed afterwards, so the rider can't still open it.
+  const previous = await fetchSellerProof(input.errandId);
+  const previousPath = previous.proof?.storagePath ?? null;
+  let path: string | null = null;
+  if (input.screenshot) {
+    const mimeType = resolveKycMime(input.screenshot.uri, input.screenshot.mimeType);
+    const suffix = Math.random().toString(36).slice(2, 10);
+    path = `${input.errandId}/seller-${Date.now()}-${suffix}.${extensionForMime(mimeType)}`;
+    let bytes: ArrayBuffer;
+    try {
+      bytes = await readFileAsArrayBuffer(input.screenshot.uri);
+    } catch {
+      return { error: "We couldn't open that screenshot. Please pick it again." };
+    }
+    const { error: storageError } = await supabase.storage.from(BUCKET).upload(path, bytes, {
+      upsert: false,
+      contentType: mimeType,
+    });
+    if (storageError) {
+      return { error: friendlyError(storageError.message) };
+    }
+  }
+
+  const { data, error } = await supabase.rpc("customer_attach_seller_proof", {
+    p_errand_id: input.errandId,
+    p_storage_path: path,
+    p_note: input.note.trim() || null,
+  });
+  if (error) {
+    if (path) await supabase.storage.from(BUCKET).remove([path]);
+    return { error: friendlyError(error.message) };
+  }
+  const row = data as { storage_path: string | null; note: string | null } | null;
+  if (previousPath && previousPath !== row?.storage_path) {
+    // Best effort: the new proof stands even if the old file can't be removed.
+    await supabase.storage.from(BUCKET).remove([previousPath]);
+  }
+  return { proof: { storagePath: row?.storage_path ?? null, note: row?.note ?? null } };
+}
+
+/** The seller-paid proof on a Padeliver errand, if any (its customer and rider can read it). */
+export async function fetchSellerProof(errandId: string): Promise<{ proof?: SellerProof | null; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.fetchSellerProof(errandId);
+  const { data, error } = await supabase
+    .from("errand_seller_proofs")
+    .select("storage_path, note")
+    .eq("errand_id", errandId)
+    .maybeSingle();
+  if (error) {
+    return { error: friendlyError(error.message) };
+  }
+  if (!data) return { proof: null };
+  const row = data as { storage_path: string | null; note: string | null };
+  return { proof: { storagePath: row.storage_path, note: row.note } };
+}

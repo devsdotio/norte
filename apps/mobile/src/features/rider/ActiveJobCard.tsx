@@ -49,6 +49,12 @@ export type SettleForm = {
 };
 
 /** Drop-off photo (ADR-031): taken at the door, saved at once, needed before settling. */
+/** Padeliver: what the customer said about paying the seller (F3.4). */
+export type SellerProofView = {
+  note: string | null;
+  onOpenScreenshot?: () => void;
+};
+
 export type DropoffForm = {
   photoTaken: boolean;
   onTake: () => void;
@@ -70,6 +76,7 @@ type ActiveJobCardProps = {
   settle: SettleForm;
   dropoff: DropoffForm;
   pinReport: PinReportForm;
+  sellerProof?: SellerProofView | null;
 };
 
 /** A job in progress: tracker, then the one action its stage needs. */
@@ -82,6 +89,7 @@ export function ActiveJobCard({
   settle,
   dropoff,
   pinReport,
+  sellerProof,
 }: ActiveJobCardProps) {
   const next = nextRiderStatus(job.status, job.kind);
   const isPabili = job.kind === "pabili";
@@ -94,9 +102,18 @@ export function ActiveJobCard({
       <View style={{ gap: space.sm }}>
         <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
         <Text style={styles.title} numberOfLines={3}>
-          {job.description ?? "Pabili request"}
+          {job.description ?? (isPabili ? "Pabili request" : "Padeliver request")}
         </Text>
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
+        {!isPabili && job.pickupHint ? <JobInfo icon="cube-outline">{job.pickupHint}</JobInfo> : null}
+        {sellerProof ? (
+          <JobInfo icon="receipt-outline">
+            {sellerProof.note ? `Seller paid: ${sellerProof.note}` : "The customer added the seller's payment screenshot."}
+          </JobInfo>
+        ) : null}
+        {sellerProof?.onOpenScreenshot ? (
+          <KitButton variant="quiet" icon="image-outline" label="View payment screenshot" onPress={sellerProof.onOpenScreenshot} />
+        ) : null}
         {job.status !== ErrandStatus.InTransit ? (
           <JobInfo icon="cash-outline">
             {`Est. collect at door ${peso(job.estimatedGoodsCentavos + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}

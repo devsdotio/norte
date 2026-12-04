@@ -14,7 +14,17 @@ import { useAuth } from "@/lib/auth-context";
 import { useRiderArea } from "@/lib/use-rider-area";
 import { confirmAction } from "@/lib/confirm";
 import { haptics } from "@/lib/haptics";
-import { fetchDropoffProof, fetchMyPinReports, reportWrongPin, submitDropoffProof } from "@/lib/job-proofs";
+import { Linking } from "react-native";
+
+import {
+  fetchDropoffProof,
+  fetchMyPinReports,
+  fetchSellerProof,
+  proofSignedUrl,
+  reportWrongPin,
+  submitDropoffProof,
+  type SellerProof,
+} from "@/lib/job-proofs";
 import {
   captureCameraPhoto,
   fetchErrandReceipt,
@@ -58,6 +68,8 @@ export default function RiderJobsScreen() {
   const [pinReports, setPinReports] = useState<Set<string>>(new Set());
   const [pinJob, setPinJob] = useState<ErrandRow | null>(null);
   const [pinBusy, setPinBusy] = useState(false);
+  // F3.4 — what the customer said about paying the seller, per Padeliver job.
+  const [sellerProofs, setSellerProofs] = useState<Record<string, SellerProof>>({});
   // Approved riders, or one finishing an errand after being suspended.
   const allowed = useRiderArea(user?.id, ["home", "jobs"]);
 
@@ -87,6 +99,7 @@ export default function RiderJobsScreen() {
 
     const totals: Record<string, number> = {};
     const photos: Record<string, boolean> = {};
+    const sellers: Record<string, SellerProof> = {};
     const inTransit = activeRows.filter((row) => row.status === ErrandStatus.InTransit);
     const [reports] = await Promise.all([
       fetchMyPinReports(activeRows.map((row) => row.id)),
@@ -102,7 +115,14 @@ export default function RiderJobsScreen() {
         const result = await fetchDropoffProof(row.id);
         photos[row.id] = result.proof != null;
       }),
+      ...activeRows
+        .filter((row) => row.kind === "padeliver")
+        .map(async (row) => {
+          const result = await fetchSellerProof(row.id);
+          if (result.proof) sellers[row.id] = result.proof;
+        }),
     ]);
+    setSellerProofs(sellers);
     setReceiptTotals(totals);
     setDropoffTaken(photos);
     setPinReports(reports);
@@ -246,6 +266,15 @@ export default function RiderJobsScreen() {
     setPinJob(null);
   }
 
+  async function onOpenSellerScreenshot(storagePath: string) {
+    const result = await proofSignedUrl(storagePath);
+    if (result.error || !result.url) {
+      setError(result.error ?? "We couldn't open the screenshot. Please try again.");
+      return;
+    }
+    await Linking.openURL(result.url);
+  }
+
   function reportedPins(job: ErrandRow): PinKind[] {
     return (["pickup", "dropoff"] as PinKind[]).filter((pin) => pinReports.has(`${job.id}:${pin}`));
   }
@@ -361,6 +390,12 @@ export default function RiderJobsScreen() {
         busy: dropoffBusyId === job.id,
       })}
       pinReportFor={(job) => ({ reported: reportedPins(job), onOpen: () => setPinJob(job) })}
+      sellerProofFor={(job) => {
+        const proof = sellerProofs[job.id];
+        if (!proof) return null;
+        const path = proof.storagePath;
+        return { note: proof.note, onOpenScreenshot: path ? () => void onOpenSellerScreenshot(path) : undefined };
+      }}
       pinDialog={{
         job: pinJob,
         reported: pinJob ? reportedPins(pinJob) : [],

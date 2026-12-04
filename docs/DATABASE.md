@@ -90,6 +90,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `payment_settings` | One row: Norte's GCash name + number (top-ups closed until set), `min_online_credit_centavos` (₱200), top-up min/max (₱100 / ₱5,000). Signed-in users read; ops changes via `admin_set_payment_settings` |
 | `job_proofs` | Proof photos (ADR-031, `20251204190000`): `job_kind` + `job_id`, `kind` (`dropoff` now; `pickup` later), `rider_id`, `storage_path` (`{errand_id}/…` in the private `job-proofs` bucket), `mime_type`; one per job and kind (a retake replaces it). Written only by `rider_submit_dropoff_proof` (in transit, object must exist); the errand's customer and rider read. `rider_settle_errand` needs a drop-off row |
 | `job_pin_reports` | "Pin was wrong" (ADR-031): `job_kind` + `job_id`, `pin` (`pickup` = store / pickup point, `dropoff`), rider, customer, step, note (≤ 300), the rider's last location + time, `open` → `reviewed` (by, at, note). One per pin per job. Written by `rider_report_wrong_pin` (any active step; fee unchanged) and `admin_review_pin_report` (service role). Riders read their own; customers don't see reports |
+| `errand_seller_proofs` | Padeliver "already paid the seller" proof (F3.4, `20251205090000`): one per errand; `customer_id`, optional `storage_path` (`{errand_id}/…` in `job-proofs`, the customer's own upload, mime from the object) and/or `note` (≤ 200). Written only by `customer_attach_seller_proof` while the errand is `awaiting_rider` / `awaiting_confirm` / `confirmed` (locked once the rider heads to pickup); the errand's customer and rider read it |
 | `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency (prefund / Xendit; commission uses `rider_credit_ledger`) |
 | `payment_intents` | Xendit / manual prefund IDs, status, link to errand |
 | `errand_settlements` | Door cash record: receipt goods, delivery fee, tip, 12% commission, cash collected, change |
@@ -116,7 +117,7 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251204190000_proof_of_delivery.sql` (35 files).
+Migrations live in `supabase/migrations/`; head is `20251205090000_padeliver_seller_proof.sql` (36 files).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|

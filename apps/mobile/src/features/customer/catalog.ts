@@ -1,4 +1,4 @@
-import { ErrandStatus } from "@norte/shared";
+import { ErrandStatus, RequestKind } from "@norte/shared";
 
 import type { IconName } from "@/components/kit";
 import type { PabiliCategory } from "@/lib/errands";
@@ -14,6 +14,13 @@ export { TIER } from "@/features/shared/tiers";
 
 /** Customer-facing progress of a Pabili errand. */
 export const TRACK_STEPS = ["Rider", "Shopping", "On the way", "Delivered"] as const;
+
+/** Padeliver has a pickup instead of shopping (F3.1). */
+export const PADELIVER_TRACK_STEPS = ["Rider", "Picking up", "On the way", "Delivered"] as const;
+
+export function trackStepsFor(kind: RequestKind): readonly string[] {
+  return kind === RequestKind.Padeliver ? PADELIVER_TRACK_STEPS : TRACK_STEPS;
+}
 
 export function trackStepFor(status: ErrandStatus): number {
   switch (status) {

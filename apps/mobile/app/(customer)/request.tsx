@@ -31,10 +31,17 @@ import {
   receiptSignedUrl,
   type ErrandReceiptRow,
 } from "@/lib/errand-receipts";
-import { fetchDropoffProof, proofSignedUrl, type DropoffProof } from "@/lib/job-proofs";
+import {
+  attachSellerProof,
+  fetchDropoffProof,
+  proofSignedUrl,
+  type DropoffProof,
+} from "@/lib/job-proofs";
+import { pickSellerScreenshot } from "@/lib/customer-gallery";
 import {
   cancelErrand,
   createPabiliErrand,
+  createPadeliverErrand,
   fetchErrand,
   matchNearbyRiders,
   selectRider,
@@ -50,7 +57,10 @@ const QUOTE_DEBOUNCE_MS = 400;
 export default function PabiliRequestScreen() {
   const list = usePabiliList();
   // `errand`: open an existing errand (from Activity, or after creating one).
-  const params = useLocalSearchParams<{ store?: string; errand?: string }>();
+  const params = useLocalSearchParams<{ store?: string; errand?: string; kind?: string }>();
+  // F3.1 — `kind=padeliver` opens the Padeliver form (from the Services tab).
+  const padeliver = params.kind === RequestKind.Padeliver;
+  const kind = padeliver ? RequestKind.Padeliver : RequestKind.Pabili;
   // Prefill from the store page's Pabili list, when there is one.
   const fromList = list.count > 0;
   const [description, setDescription] = useState(() => (fromList ? list.describe() : ""));
@@ -65,7 +75,11 @@ export default function PabiliRequestScreen() {
 
   // F3.3 — pins and the server's fee
   const [dropoffPin, setDropoffPin] = useState<LatLng | null>(place?.location ?? null);
-  const [storeMode, setStoreMode] = useState<StoreMode>("any");
+  // Padeliver always needs a pickup pin.
+  const [storeMode, setStoreMode] = useState<StoreMode>(padeliver ? "pin" : "any");
+  // Padeliver seller-paid proof (F3.4), sent after the order is placed.
+  const [sellerShot, setSellerShot] = useState<{ uri: string; mimeType: string } | null>(null);
+  const [sellerNote, setSellerNote] = useState("");
   const [storePin, setStorePin] = useState<LatLng | null>(null);
   const [picking, setPicking] = useState<"dropoff" | "pickup" | null>(null);
   const [quote, setQuote] = useState<DeliveryQuote | null>(null);
@@ -104,10 +118,10 @@ export default function PabiliRequestScreen() {
     setQuoting(true);
     setQuoteError(null);
     const result = await quoteDelivery({
-      kind: RequestKind.Pabili,
+      kind,
       dropoff: dropoffPin,
       pickup: storeMode === "pin" ? storePin : null,
-      estimatedGoodsCentavos: budgetCentavos,
+      estimatedGoodsCentavos: padeliver ? null : budgetCentavos,
     });
     if (seq !== quoteSeq.current) return null;
     setQuoting(false);
@@ -118,7 +132,7 @@ export default function PabiliRequestScreen() {
     }
     setQuote(result.quote);
     return result.quote;
-  }, [dropoffPin, storeMode, storePin, storeReady, budgetCentavos]);
+  }, [dropoffPin, storeMode, storePin, storeReady, budgetCentavos, kind, padeliver]);
 
   // A pin, the store choice or the budget changed: the old fee no longer applies.
   useEffect(() => {
@@ -308,7 +322,83 @@ export default function PabiliRequestScreen() {
     await Linking.openURL(result.url);
   }
 
+  async function onPickSellerShot() {
+    setError(null);
+    const picked = await pickSellerScreenshot();
+    if ("error" in picked) {
+      setError(picked.error);
+      return;
+    }
+    if ("cancelled" in picked) return;
+    setSellerShot(picked);
+  }
+
+  /** F3.1 — Padeliver: pickup pin, what to pick up, drop-off; optional seller proof. */
+  async function onCreatePadeliver() {
+    const text = description.trim();
+    const landmark = dropoff.trim();
+    if (text.length < 3) {
+      setError("Tell us what to pick up, at least 3 characters, e.g. \"1 small box\".");
+      return;
+    }
+    if (!storePin) {
+      setError("Pin the pickup on the map so we can work out the delivery fee.");
+      return;
+    }
+    if (!dropoffPin) {
+      setError("Pin your drop-off on the map so we can work out the delivery fee.");
+      return;
+    }
+    if (!landmark) {
+      setError("Add a drop-off landmark so your rider can find the exact door.");
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    const usable = quote && quoteIsFresh(quote.expiresAt) ? quote : await requestQuote();
+    if (!usable) {
+      setBusy(false);
+      setError("The delivery fee isn't ready yet. Check the Delivery section and try again.");
+      return;
+    }
+    const result = await createPadeliverErrand({
+      quoteId: usable.id,
+      description: text,
+      dropoffLandmark: landmark,
+      pickupHint: pickupHint.trim() || undefined,
+    });
+    if (result.error || !result.errand) {
+      setBusy(false);
+      setError(result.error ?? "Your request didn't go through. Please try again.");
+      setQuote(null);
+      void requestQuote();
+      return;
+    }
+
+    // The order is placed; the proof follows. A failed upload doesn't undo the order.
+    if (sellerShot || sellerNote.trim()) {
+      const proof = await attachSellerProof({ errandId: result.errand.id, screenshot: sellerShot, note: sellerNote });
+      if (proof.error) {
+        setRiderError(`Your request is placed, but the seller proof didn't save: ${proof.error}`);
+      }
+    }
+    setBusy(false);
+    setCreated(result.errand);
+    router.setParams({ errand: result.errand.id });
+    setReceipt(null);
+    setDropoffProof(null);
+    setDescription("");
+    setDropoff(savedDropoff);
+    setPickupHint("");
+    setStorePin(null);
+    setSellerShot(null);
+    setSellerNote("");
+    setQuote(null);
+  }
+
   async function onCreate() {
+    if (padeliver) return onCreatePadeliver();
     const text = description.trim();
     const landmark = dropoff.trim();
     const budgetPhp = Number.parseFloat(budget.replace(/,/g, ""));
@@ -393,6 +483,14 @@ export default function PabiliRequestScreen() {
     <>
       <CustomerHomeView
         onBack={() => router.back()}
+        padeliver={padeliver}
+        sellerProof={{
+          screenshotAdded: sellerShot != null,
+          onPickScreenshot: () => void onPickSellerShot(),
+          onRemoveScreenshot: () => setSellerShot(null),
+          note: sellerNote,
+          onNote: setSellerNote,
+        }}
         form={{
           description,
           onDescription: setDescription,
@@ -419,6 +517,7 @@ export default function PabiliRequestScreen() {
           quoting,
           quoteError,
           onRetryQuote: () => void requestQuote(),
+          padeliver,
         }}
         errand={created}
         receipt={receipt}
@@ -441,7 +540,7 @@ export default function PabiliRequestScreen() {
       <PinPickerModal
         visible={picking != null}
         kind={picking ?? "dropoff"}
-        title={picking === "pickup" ? "Pin the store" : "Pin your drop-off"}
+        title={picking === "pickup" ? (padeliver ? "Pin the pickup" : "Pin the store") : "Pin your drop-off"}
         initial={picking === "pickup" ? (storePin ?? dropoffPin) : dropoffPin}
         onClose={() => setPicking(null)}
         onConfirm={(point) => {

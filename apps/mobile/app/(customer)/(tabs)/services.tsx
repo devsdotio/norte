@@ -1,4 +1,4 @@
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -33,7 +33,14 @@ const SERVICES: Service[] = [
     icon: "basket-outline",
     onPress: () => router.navigate("/"),
   },
-  { key: "padeliver", name: "Padeliver", blurb: "Pick up & deliver", icon: "cube-outline", badge: "Soon" },
+  {
+    key: "padeliver",
+    name: "Padeliver",
+    blurb: "Pick up & deliver",
+    icon: "cube-outline",
+    // F3.1 — the request form in Padeliver mode.
+    onPress: () => router.push({ pathname: "/request", params: { kind: "padeliver" } } as unknown as Href),
+  },
   { key: "sakay", name: "Sakay", blurb: "Motorcycle ride", icon: "bicycle", badge: "Phase 2" },
   { key: "barkada", name: "Barkada", blurb: "Group ride", icon: "people-outline", badge: "Phase 2" },
 ];

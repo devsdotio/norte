@@ -52,11 +52,11 @@ App must show required mode **before** rider confirms (F2.4).
 
 **Flow:**
 
-1. Customer provides pickup location, order/claim details, optional seller receipt screenshot.
-2. Rider pickup → deliver.
-3. Customer pays **delivery fee** (and optional tip) on arrival—cash or cashless per config.
+1. Customer pins the pickup and drop-off, adds pickup details (order number, who to ask) and, optionally, a seller payment screenshot (from the gallery) and/or a note (`customer_attach_seller_proof`, editable until the rider heads to pickup).
+2. Rider pickup → deliver (no purchase step).
+3. Customer pays the **delivery fee** (and optional tip) on arrival. No Pabili service fee.
 
-No goods float is reserved on the rider.
+No goods float is reserved on the rider, so a rider with ₱0 cash can take it; commission credit still applies (ADR-028).
 
 ## Rider cash on hand (float)
 
@@ -94,11 +94,11 @@ Separate from the **commission credit** (prepaid, ADR-028). Float is **working c
 2. **Lock:** `create_errand` (or, with the rider basis, picking the rider) copies the quoted fee, distance, points and fare version onto the errand. It never changes afterwards, even if ops edits the fares.
 3. **Collect:** the rider collects the locked fee at the door with the goods (mode 1) or alone (modes 2B, 3); `rider_settle_errand` reads it from the errand.
 4. **Commission:** 12% of the locked fee, unchanged.
-5. **Service fee (Pabili, ADR-029, built):** the same quote adds a fee by item-budget band, set per zone by ops (default ₱0). It is locked with the delivery fee, collected at the door and goes **100% to the rider**; no commission on it.
+5. **Service fee (Pabili, ADR-029, built):** the same quote adds a fee by item-budget band, set per zone by ops (default ₱0). It is locked with the delivery fee, collected at the door and goes **100% to the rider**; no commission on it. It is charged on every Pabili, including one the customer already paid the seller for (`customer_paid_seller`): the rider still shops and carries it (decided 2026-12-05).
 
 **Guards (ADR-031, built):** pins must be inside the zone and within the zone's max distance, "any nearby store" pays the zone's `no_store_fee`, quotes last 10 minutes and are single use, store/pickup ↔ drop-off under 150 m prices as a 0 m trip, and apps can't order without a quote (`create_errand` revoked). A rider can report a wrong pin (fee stays locked, ops reviews); the rider takes a drop-off photo before settling. Road distance from Google Routes replaces the straight-line estimate once billing exists (ADR-030).
 
-**Known limits today:** the customer places the pins, so a Padeliver pickup (or Pabili store) pinned next to the drop-off prices low until the 150 m rule ships; the rider app navigates to `pickup_location` (not the free-text hint), and ops can see both on the errand. The old `create_errand` (no quote) still charges the zone fee for the shortest distance; the app no longer calls it (PR 18); revoking it from apps ships with the guards (the SQL tests `errand_lifecycle` and `rider_trust_lock` still use it).
+**Known limits today:** the rider app navigates to `pickup_location` (not the free-text hint), and ops can see both on the errand. Padeliver has no cargo size yet (F3.2).
 
 **Cancelled after the rider started** (a rider drop, `cancel_active_errand`, or ops cancel, `admin_cancel_errand`, F7.4): on `rider_fronts_cod` the rider may already have paid for the goods. Since `20251204150000` that money counts as **spent**: the receipt total (or the goods budget, if no receipt was sent yet) comes off the rider's declared cash, so their available float is unchanged and they aren't matched to jobs they can't cover; they re-declare when their cash changes. A **"to settle" case** (`errand_cancel_cases`) opens and shows at the top of admin Errands; ops contacts the rider and records the outcome: rider paid back (amount), rider kept the goods, goods returned to the store, or nothing was bought. No money moves in the database: Norte has no wallet yet (rider credit, ADR-028, could later carry a pay-back). Not covered: `customer_prefund_rider` (not offered in the app) and Padeliver (no rider cash).
 

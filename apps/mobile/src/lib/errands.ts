@@ -187,6 +187,39 @@ export async function createPabiliErrand(input: {
   return { errand: mapErrand(data as ErrandDbRow) };
 }
 
+/**
+ * F3.1 — Padeliver: the rider picks up something already paid for (or not a
+ * purchase at all) and delivers it. Always `customer_paid_seller`, no goods,
+ * no service fee; the customer pays the delivery fee at the door.
+ */
+export async function createPadeliverErrand(input: {
+  quoteId: string;
+  description: string;
+  dropoffLandmark: string;
+  pickupHint?: string;
+}): Promise<{ errand?: ErrandRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.createPadeliverErrand(input);
+  const { data, error } = await supabase.rpc("create_errand_v2", {
+    p_quote_id: input.quoteId,
+    p_settlement_mode: "customer_paid_seller",
+    p_estimated_goods_centavos: 0,
+    p_dropoff_landmark: input.dropoffLandmark,
+    p_description: input.description,
+    p_category: null,
+    p_pickup_hint: input.pickupHint ?? null,
+    p_cargo_size: null,
+    p_requires_advance_payment: false,
+  });
+
+  if (error) {
+    return { error: friendlyError(error.message) };
+  }
+  if (!data) {
+    return { error: "Your request didn't go through. Please try again." };
+  }
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
 /** F2.1–F2.5 — reload one errand after the customer or rider acts on it. */
 export async function fetchErrand(
   errandId: string,

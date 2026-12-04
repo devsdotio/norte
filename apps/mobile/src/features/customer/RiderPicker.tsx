@@ -18,6 +18,8 @@ import type { NearbyRider } from "@/lib/errands";
 import { TIER, peso } from "./catalog";
 
 type RiderPickerProps = {
+  /** Pabili: how much each rider can front. Padeliver needs no cash (F3.1). */
+  showFloat?: boolean;
   riders: NearbyRider[] | null;
   matching: boolean;
   selectingId: string | null;
@@ -30,7 +32,7 @@ function distance(m: number) {
 }
 
 /** Nearby eligible riders as cards; one "Select" per rider. */
-export function RiderPicker({ riders, matching, selectingId, onSelect, onRefresh }: RiderPickerProps) {
+export function RiderPicker({ riders, matching, selectingId, onSelect, onRefresh, showFloat = true }: RiderPickerProps) {
   if (matching) {
     return (
       <Card>
@@ -78,7 +80,9 @@ export function RiderPicker({ riders, matching, selectingId, onSelect, onRefresh
             <View style={styles.info}>
               <Text style={styles.name}>{tier.label}</Text>
               <Text style={styles.detail}>
-                {distance(rider.distanceMeters)} · can front {peso(centavosToPhp(rider.availableFloatCentavos))}
+                {showFloat
+                  ? `${distance(rider.distanceMeters)} · can front ${peso(centavosToPhp(rider.availableFloatCentavos))}`
+                  : distance(rider.distanceMeters)}
               </Text>
               {rider.feeCentavos != null ? (
                 <Text style={styles.fee}>Delivery {peso(centavosToPhp(rider.feeCentavos))}</Text>

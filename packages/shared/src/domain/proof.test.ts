@@ -4,6 +4,8 @@ import { PHASE1_BOGO } from "../config/pilot-bogo";
 import { ErrandStatus, RequestKind } from "./enums";
 import {
   PinKind,
+  SELLER_PROOF_NOTE_MAX_CHARS,
+  canAttachSellerProof,
   canReportWrongPin,
   customerNeedsPinReview,
   isPinKind,
@@ -48,5 +50,18 @@ describe("drop-off photo (ADR-031)", () => {
     expect(needsDropoffPhoto(ErrandStatus.InTransit, false)).toBe(true);
     expect(needsDropoffPhoto(ErrandStatus.InTransit, true)).toBe(false);
     expect(needsDropoffPhoto(ErrandStatus.Purchasing, false)).toBe(false);
+  });
+});
+
+describe("seller-paid proof (Padeliver, F3.4)", () => {
+  it("is Padeliver only, until the rider picks up", () => {
+    expect(canAttachSellerProof(RequestKind.Padeliver, ErrandStatus.AwaitingRider)).toBe(true);
+    expect(canAttachSellerProof(RequestKind.Padeliver, ErrandStatus.Confirmed)).toBe(true);
+    expect(canAttachSellerProof(RequestKind.Padeliver, ErrandStatus.PickingUp)).toBe(false);
+    expect(canAttachSellerProof(RequestKind.Pabili, ErrandStatus.AwaitingRider)).toBe(false);
+  });
+
+  it("keeps the note short", () => {
+    expect(SELLER_PROOF_NOTE_MAX_CHARS).toBe(200);
   });
 });
