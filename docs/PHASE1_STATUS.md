@@ -51,7 +51,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **35 files**, head `20251204190000_proof_of_delivery.sql`; 33 applied to hosted `NorteExpress` (2026-12-04, `db push --linked`). **`20251204180000` (fare guards + service fee, PR 26) and `20251204190000` (proof of delivery) go to hosted when their PRs merge, in that order**
+- [x] `supabase/migrations/*.sql` in repo — **35 files**, head `20251204190000_proof_of_delivery.sql`; 34 applied to hosted `NorteExpress` (2026-12-04, `db push --linked`; `20251204180000` fare guards + service fee pushed after PR 26 merged). **`20251204190000` (proof of delivery) goes to hosted when PR 27 merges**
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
