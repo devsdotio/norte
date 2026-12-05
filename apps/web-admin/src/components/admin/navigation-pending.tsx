@@ -48,10 +48,10 @@ export function PendingMain({ children }: { children: React.ReactNode }) {
 
   return (
     <main
-      // Page content sits a full gutter in from the window edges (the sidebar
-      // keeps its tight frame), and its title lines up with the sidebar's
-      // greeting. Width is capped so wide screens don't stretch lines.
-      className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 pb-8 pr-3 pt-4 lg:pr-5 lg:pt-5"
+      // The page header is pinned to the top edge like the mobile header
+      // block; content keeps a gutter on the right.
+      // Width is capped so wide screens do not stretch lines.
+      className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 pb-10 pr-3 lg:pr-5"
       aria-busy={showing || undefined}
     >
       {/* Kept mounted (only hidden) so a cancelled navigation loses nothing. */}

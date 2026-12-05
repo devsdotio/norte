@@ -4,6 +4,7 @@ import { ErrandsTable } from "@/components/errands/errands-table";
 import { PinReportsTable } from "@/components/errands/pin-reports-table";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
+import { ACTIVE_ERRAND_STATUSES } from "@/lib/admin/dashboard";
 import { fetchOpenCancelCases, fetchRecentErrands } from "@/lib/admin/errands";
 import { fetchDropoffPhotoUrls, fetchOpenPinReports } from "@/lib/admin/pin-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
@@ -36,9 +37,31 @@ export default async function ErrandsPage() {
     ),
   );
 
+  const active = rows.filter((r) => (ACTIVE_ERRAND_STATUSES as readonly string[]).includes(r.status)).length;
+  const delivered = rows.filter((r) => r.status === "delivered").length;
+
   return (
     <>
-      <AdminHeader section="Operations" title="Errands" />
+      <AdminHeader
+        section="Operations"
+        title="Errands"
+        stats={[
+          { label: "Active now", value: loadError ? "—" : String(active), note: `of the latest ${rows.length}` },
+          { label: "Delivered", value: loadError ? "—" : String(delivered), note: "in this list" },
+          {
+            label: "To settle",
+            value: casesError ? "—" : String(openCases.length),
+            note: "cancelled after shopping",
+            tone: openCases.length > 0 ? "accent" : "default",
+          },
+          {
+            label: "Wrong pins",
+            value: pinsError ? "—" : String(openPins.length),
+            note: "reports to review",
+            tone: openPins.length > 0 ? "accent" : "default",
+          },
+        ]}
+      />
 
       {casesError ? (
         <Notice tone="danger" title="Couldn't load errands to settle" className="mb-4">

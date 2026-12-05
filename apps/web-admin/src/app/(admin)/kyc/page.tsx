@@ -1,3 +1,5 @@
+import { KycStatus } from "@norte/shared";
+
 import { AdminHeader } from "@/components/admin/header";
 import { KycQueueTable } from "@/components/kyc/kyc-queue-table";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -29,9 +31,28 @@ export default async function KycPage() {
     loadError = friendlyAdminError(e, "We couldn't load the review queue. Refresh the page to try again.");
   }
 
+  const count = (status: string) => rows.filter((row) => row.kycStatus === status).length;
+
   return (
     <>
-      <AdminHeader section="Trust" title="KYC queue" />
+      <AdminHeader
+        section="Trust"
+        title="KYC queue"
+        stats={
+          loadError
+            ? undefined
+            : [
+                {
+                  label: "Waiting for review",
+                  value: String(count(KycStatus.Pending)),
+                  note: "new or updated",
+                  tone: count(KycStatus.Pending) > 0 ? "accent" : "default",
+                },
+                { label: "Sent back", value: String(count(KycStatus.Resubmit)), note: "waiting on the rider" },
+                { label: "Rejected", value: String(count(KycStatus.Rejected)), note: "kept here so it can be undone" },
+              ]
+        }
+      />
       <Card>
         <CardTitle className="mb-1">Riders awaiting review</CardTitle>
         <p className="max-w-3xl text-xs text-ink-muted">

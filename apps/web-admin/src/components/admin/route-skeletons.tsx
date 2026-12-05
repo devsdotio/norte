@@ -7,35 +7,48 @@ import { HeaderSkeleton, ListPageSkeleton, Skeleton, TableSkeleton } from "@/com
  * clicked (before the server has answered).
  */
 
-/** Dashboard skeleton: four stat cards, two panels, the latest-errands table. */
+/** Dashboard skeleton: header with four stat tiles, two chart cards, queue + banner, latest errands. */
 export function DashboardSkeleton() {
   return (
     <div role="status" aria-live="polite">
       <span className="sr-only">Loading the dashboard…</span>
-      <HeaderSkeleton section="Dashboard" title="Operations overview" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Card key={i}>
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="mt-3 h-7 w-28" />
-            <Skeleton className="mt-2 h-3 w-24" />
-          </Card>
-        ))}
+      <HeaderSkeleton section="Dashboard" title="Operations overview" stats={4} />
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="mt-2 h-3 w-56" />
+          <div className="mt-6 flex h-56 items-end gap-[6%] px-6">
+            {[40, 65, 30, 80, 55, 70, 45].map((h, i) => (
+              <Skeleton key={i} className="w-full rounded-md" style={{ height: `${h}%` }} />
+            ))}
+          </div>
+        </Card>
+        <Card>
+          <Skeleton className="h-4 w-32" />
+          <div className="mt-6 grid gap-4">
+            {[85, 60, 40, 25, 10].map((w, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-4 rounded-md" style={{ width: `${w}%` }} />
+              </div>
+            ))}
+          </div>
+        </Card>
       </div>
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {Array.from({ length: 2 }, (_, i) => (
-          <Card key={i}>
-            <Skeleton className="mb-5 h-4 w-32" />
-            <div className="grid gap-3">
-              {Array.from({ length: 4 }, (_, j) => (
-                <div key={j} className="flex items-center justify-between">
-                  <Skeleton className="h-3.5 w-36" />
-                  <Skeleton className="h-3.5 w-10" />
-                </div>
-              ))}
-            </div>
-          </Card>
-        ))}
+      <div className="mt-4 grid gap-4 xl:grid-cols-3">
+        <Card>
+          <Skeleton className="h-4 w-32" />
+          <div className="mt-4 grid gap-3">
+            {Array.from({ length: 4 }, (_, j) => (
+              <div key={j} className="flex items-center gap-3">
+                <Skeleton className="h-10 w-10 rounded-xl" />
+                <Skeleton className="h-3.5 flex-1" />
+                <Skeleton className="h-4 w-8" />
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Skeleton className="h-full min-h-40 rounded-3xl xl:col-span-2" />
       </div>
       <Card className="mt-4">
         <Skeleton className="h-4 w-32" />
@@ -50,7 +63,7 @@ export function KycSkeleton() {
   return (
     <div role="status" aria-live="polite">
       <span className="sr-only">Loading the KYC queue…</span>
-      <HeaderSkeleton section="Trust" title="KYC queue" />
+      <HeaderSkeleton section="Trust" title="KYC queue" stats={3} />
       <Card>
         <Skeleton className="h-4 w-48" />
         <Skeleton className="mt-2 h-3 w-[32rem] max-w-full" />
@@ -94,6 +107,7 @@ export function RidersSkeleton() {
     <ListPageSkeleton
       section="Fleet"
       title="Riders"
+      stats={4}
       columns={["Rider", "Tier", "KYC", "Status", "Services", "Declared", "Reserved", "Available", "Credit", "Last ping", "Account"]}
     />
   );
@@ -104,6 +118,7 @@ export function ErrandsSkeleton() {
     <ListPageSkeleton
       section="Operations"
       title="Errands"
+      stats={4}
       columns={["Created", "Kind", "Status", "Customer", "Rider", "Budget", "Delivery", "Drop-off"]}
       rows={8}
     />
@@ -115,6 +130,7 @@ export function ZonesSkeleton() {
     <ListPageSkeleton
       section="Config"
       title="Zones & fares"
+      stats={3}
       columns={["Zone", "Municipality", "Phase", "Enabled", "Delivery base"]}
       rows={2}
     />
@@ -126,6 +142,7 @@ export function TopupsSkeleton() {
     <ListPageSkeleton
       section="Money"
       title="Top-ups"
+      stats={3}
       columns={["Sent", "Rider", "Amount", "GCash reference", ""]}
     />
   );

@@ -22,7 +22,7 @@ export function CardTitle({
   ...props
 }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h2 className={cn("text-sm font-semibold text-ink", className)} {...props}>
+    <h2 className={cn("text-section text-ink", className)} {...props}>
       {children}
     </h2>
   );

@@ -33,7 +33,7 @@ export function TableFrame({
 }
 
 export const tableHead =
-  "sticky top-0 bg-surface-lavender text-xs font-semibold uppercase tracking-wide text-ink-muted [&_th]:px-4 [&_th]:py-3 [&_th]:font-semibold";
+  "sticky top-0 bg-surface-lavender text-xs font-semibold text-ink-muted [&_th]:whitespace-nowrap [&_th]:px-4 [&_th]:py-3 [&_th]:font-semibold";
 
 export const tableBody =
   "divide-y divide-line [&_td]:px-4 [&_td]:py-3 [&_tr]:text-ink [&_tr]:transition-colors [&_tr]:duration-fast [&_tr:hover]:bg-surface/70";

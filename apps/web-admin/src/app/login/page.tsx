@@ -1,6 +1,7 @@
 import { Bike, FileCheck2, MapPinned, ShoppingBag } from "lucide-react";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { Notice } from "@/components/ui/notice";
+import { Wordmark } from "@/components/ui/wordmark";
 import { LoginForm } from "./login-form";
 
 type LoginPageProps = {
@@ -134,14 +135,6 @@ function StatusCard() {
   );
 }
 
-function Wordmark({ className }: { className?: string }) {
-  return (
-    <p className={`flex items-end font-display text-2xl font-extrabold tracking-tight ${className ?? ""}`}>
-      norte
-      <span aria-hidden className="mb-1.5 ml-1 h-2 w-2 rounded-full bg-brand-coral" />
-    </p>
-  );
-}
 
 function Rings() {
   return (

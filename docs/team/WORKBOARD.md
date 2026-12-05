@@ -18,6 +18,7 @@
 - F3.3 / F2.9 · `feat/F3.3-fare-guards` · started 2026-12-04 · P6: fare guards (pins in zone, short-trip minimum, max distance, no-store fee), Pabili service fee by budget band (ADR-029), revoke old `create_errand` from apps · built + tested (SQL 545 on hosted, rolled back) · merged (PR 26) · migration `20251204180000` on hosted 2026-12-04
 - F3.4 · `feat/F3.4-proof-of-delivery` (stacked on PR 26) · started 2026-12-04 · P7: drop-off photo before settling, rider "Pin was wrong" report, ops review in web-admin · built + tested (SQL on hosted, rolled back) · merged (PR 27) · migration `20251204190000` on hosted 2026-12-04
 - ~~F3.1 / F3.4 · `feat/F3.1-padeliver-form`~~ · P8 Padeliver form, rider pickup flow, optional seller-paid proof · merged (PR 28) · migration `20251205090000` on hosted 2026-12-05 · not yet tried on a phone
+- F7.x admin UI · `feat/admin-ui-refresh` · started 2026-12-05 · web-admin visual pass to match the mobile kit (graphite page headers, stat tiles), dashboard charts on Recharts · no behaviour, schema or RPC changes
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
