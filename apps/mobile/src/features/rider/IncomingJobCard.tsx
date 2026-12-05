@@ -1,16 +1,21 @@
+import { doorGoodsCentavos } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Card, KitButton, StatusPill, color, space, type } from "@/components/kit";
-import type { ErrandRow } from "@/lib/errands";
+import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 
 import { formatCountdown } from "./catalog";
+import { CustomerLine } from "./CustomerLine";
 import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
+import { newCustomerSpendLine } from "./over-cap";
 
 import { pesoFromCentavos as peso } from "@/features/shared/money";
 
 type IncomingJobCardProps = {
   job: ErrandRow;
+  /** F1.2 — the customer's name and track record; null until loaded or if hidden. */
+  customer?: ErrandCustomer | null;
   remaining: number | null;
   acting: boolean;
   locked: boolean;
@@ -19,11 +24,22 @@ type IncomingJobCardProps = {
 };
 
 /** A customer picked this rider: countdown, details, Accept / Decline. */
-export function IncomingJobCard({ job, remaining, acting, locked, onAccept, onDecline }: IncomingJobCardProps) {
+export function IncomingJobCard({
+  job,
+  customer,
+  remaining,
+  acting,
+  locked,
+  onAccept,
+  onDecline,
+}: IncomingJobCardProps) {
   const expired = remaining === 0;
   // Last minute: the timer turns red so it's noticed at a glance.
   const urgent = !expired && remaining != null && remaining <= 60;
   const isPadeliver = job.kind === "padeliver";
+  // Only a rider-fronted Pabili has the rider pay the store (same rule as settlement).
+  const fronts =
+    doorGoodsCentavos({ kind: job.kind, settlementMode: job.settlementMode, goodsCentavos: job.estimatedGoodsCentavos }) > 0;
 
   return (
     <Card style={{ gap: space.md }}>
@@ -43,11 +59,19 @@ export function IncomingJobCard({ job, remaining, acting, locked, onAccept, onDe
       </Text>
 
       <View style={{ gap: space.sm }}>
+        <CustomerLine customer={customer} />
         {isPadeliver ? (
           <JobInfo icon="cube-outline">Pick up and deliver. No cash to front.</JobInfo>
-        ) : (
+        ) : fronts ? (
           <JobInfo icon="wallet-outline">{`Budget ${peso(job.estimatedGoodsCentavos)}. You front this.`}</JobInfo>
+        ) : (
+          <JobInfo icon="wallet-outline">
+            {`Budget ${peso(job.estimatedGoodsCentavos)}. The customer pays the store.`}
+          </JobInfo>
         )}
+        {job.goodsCapCentavos != null ? (
+          <JobInfo icon="alert-circle-outline">{newCustomerSpendLine(job.goodsCapCentavos)}</JobInfo>
+        ) : null}
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
         {job.pickupHint ? (
           <JobInfo icon={isPadeliver ? "cube-outline" : "storefront-outline"}>{job.pickupHint}</JobInfo>

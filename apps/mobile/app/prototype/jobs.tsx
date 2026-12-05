@@ -1,10 +1,19 @@
-import { ErrandStatus, doorSettlementDueCentavos, nextRiderStatus, phpToCentavos, type PinKind } from "@norte/shared";
+import {
+  ErrandStatus,
+  doorGoodsCentavos,
+  doorSettlementDueCentavos,
+  nextRiderStatus,
+  phpToCentavos,
+  type PinKind,
+} from "@norte/shared";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
 import { RiderJobsView } from "@/features/rider/RiderJobsView";
+import { isOverGoodsCap, overCapConfirmMessage } from "@/features/rider/over-cap";
+import { confirmAction } from "@/lib/confirm";
 import type { ErrandRow } from "@/lib/errands";
-import { sampleIncomingJobs } from "@/prototype/mocks";
+import { sampleErrandCustomer, sampleIncomingJobs } from "@/prototype/mocks";
 
 /** Rider jobs with sample data: live countdowns and every job stage, all local. */
 export default function JobsPrototype() {
@@ -39,8 +48,11 @@ export default function JobsPrototype() {
     const n = Number.parseFloat(tip.replace(/,/g, ""));
     return Number.isFinite(n) && n > 0 ? phpToCentavos(n) : 0;
   };
+  // Goods are collected at the door only on a rider-fronted Pabili.
+  const doorGoods = (job: ErrandRow) =>
+    doorGoodsCentavos({ kind: job.kind, settlementMode: job.settlementMode, goodsCentavos: receiptGoods });
   const due = (job: ErrandRow) =>
-    doorSettlementDueCentavos({ goodsCentavos: receiptGoods, deliveryFeeCentavos: job.deliveryFeeCentavos, serviceFeeCentavos: job.serviceFeeCentavos, tipCentavos: tipCentavos() });
+    doorSettlementDueCentavos({ goodsCentavos: doorGoods(job), deliveryFeeCentavos: job.deliveryFeeCentavos, serviceFeeCentavos: job.serviceFeeCentavos, tipCentavos: tipCentavos() });
 
   function act(job: ErrandRow, fn: () => void) {
     setActingId(job.id);
@@ -80,10 +92,19 @@ export default function JobsPrototype() {
         photoAttached: photo,
         onAttach: () => setPhoto(true),
         busy,
-        onSubmit: () => {
+        onSubmit: async () => {
           const n = Number.parseFloat(receiptAmount.replace(/,/g, ""));
           if (!Number.isFinite(n) || n <= 0) return setError("Enter the total printed on the receipt.");
           if (!photo) return setError("Take a photo of the receipt first.");
+          const cap = job.goodsCapCentavos;
+          if (cap != null && isOverGoodsCap(phpToCentavos(n), cap)) {
+            const sure = await confirmAction({
+              title: "Over the new-customer limit",
+              message: overCapConfirmMessage(cap),
+              confirmLabel: "Submit receipt",
+            });
+            if (!sure) return;
+          }
           setError(null);
           setBusy(true);
           later(800, () => {
@@ -95,7 +116,7 @@ export default function JobsPrototype() {
       })}
       settleFor={(job) => ({
         dueCentavos: due(job),
-        receiptGoodsCentavos: receiptGoods,
+        receiptGoodsCentavos: doorGoods(job),
         tipCentavos: tipCentavos(),
         cash,
         onCash: setCash,
@@ -124,6 +145,7 @@ export default function JobsPrototype() {
       })}
       dropoffFor={() => ({ photoTaken: dropoffPhoto, onTake: () => setDropoffPhoto(true), busy: false })}
       pinReportFor={(job) => ({ reported, onOpen: () => setPinJob(job) })}
+      customerFor={(job) => sampleErrandCustomer(job.goodsCapCentavos)}
       pinDialog={{
         job: pinJob,
         reported,

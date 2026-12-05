@@ -6,6 +6,7 @@ import {
   type ErrandStatus,
   type LatLng,
   type RequestKind,
+  type CustomerTrackRecord,
   type SettlementMode,
 } from "@norte/shared";
 
@@ -33,6 +34,8 @@ export type ErrandRow = {
   distanceMeters: number | null;
   pickupPoint: LatLng | null;
   dropoffPoint: LatLng | null;
+  /** F1.2 — the new-customer goods cap this errand was made under; null = no cap. */
+  goodsCapCentavos: number | null;
 };
 
 export type ErrandDbRow = {
@@ -51,11 +54,12 @@ export type ErrandDbRow = {
   distance_meters?: number | null;
   pickup_location?: unknown;
   dropoff_location?: unknown;
+  goods_cap_centavos?: number | string | null;
 };
 
 /** Columns every errand read selects (needs the F3.3 migration on the project). */
 export const ERRAND_COLUMNS =
-  "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, service_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at, fare_basis, distance_meters, pickup_location, dropoff_location";
+  "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, service_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at, fare_basis, distance_meters, pickup_location, dropoff_location, goods_cap_centavos";
 
 export function mapErrand(row: ErrandDbRow): ErrandRow {
   return {
@@ -74,6 +78,7 @@ export function mapErrand(row: ErrandDbRow): ErrandRow {
     distanceMeters: row.distance_meters ?? null,
     pickupPoint: parseEwkbPoint(row.pickup_location),
     dropoffPoint: parseEwkbPoint(row.dropoff_location),
+    goodsCapCentavos: row.goods_cap_centavos == null ? null : Number(row.goods_cap_centavos),
   };
 }
 
@@ -256,6 +261,35 @@ export async function fetchIncomingErrands(
     return { error: friendlyError(error.message) };
   }
   return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
+}
+
+export type ErrandCustomer = { displayName: string; record: CustomerTrackRecord };
+
+type ErrandCustomerDbRow = {
+  display_name: string | null;
+  delivered_count: number | null;
+  at_fault_cancel_count: number | null;
+};
+
+/**
+ * F1.2 — who the rider delivers to: name and track record. Only the errand's
+ * own rider gets a row (`rider_errand_customer`); null otherwise or on error.
+ * Wrong-pin reports stay ops-only (ADR-031), so they count as 0 here.
+ */
+export async function fetchErrandCustomer(errandId: string): Promise<ErrandCustomer | null> {
+  if (PROTOTYPE_MODE) return proto.fetchErrandCustomer(errandId);
+  const { data, error } = await supabase.rpc("rider_errand_customer", { p_errand_id: errandId });
+  if (error) return null;
+  const row = ((data ?? []) as ErrandCustomerDbRow[])[0];
+  if (!row) return null;
+  return {
+    displayName: row.display_name?.trim() || "Customer",
+    record: {
+      deliveredCount: Number(row.delivered_count ?? 0),
+      atFaultCancelCount: Number(row.at_fault_cancel_count ?? 0),
+      wrongPinReports: 0,
+    },
+  };
 }
 
 /** F2.3 — accept within the confirm window; server reserves float. */

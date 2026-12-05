@@ -1,4 +1,13 @@
-import { GovernmentIdType, KycStatus, VehicleTier, submitKycKindsForTier } from "@norte/shared";
+import {
+  GovernmentIdType,
+  KycStatus,
+  PHASE1_BOGO,
+  RequestKind,
+  SettlementMode,
+  VehicleTier,
+  phpToCentavos,
+  submitKycKindsForTier,
+} from "@norte/shared";
 import { describe, expect, it, vi } from "vitest";
 
 // No artificial network delays in tests.
@@ -54,5 +63,49 @@ describe("prototype backend", () => {
     expect(after.availableCentavos).toBe(before.availableCentavos + 50_000);
     expect(after.pendingTopupCentavos).toBe(0);
     expect((await proto.fetchCreditHistory())[0]?.entry).toBe("topup");
+  });
+});
+
+describe("prototype backend: new-customer cap (F1.2)", () => {
+  it("records the cap on a new customer's rider-fronted Pabili and refuses an over-cap receipt until confirmed", async () => {
+    const dropoff = { lng: 124.0045, lat: 11.0505 };
+    const quote = (await proto.quoteDelivery({ kind: RequestKind.Pabili, dropoff, estimatedGoodsCentavos: 25_000 })).quote;
+    const created = await proto.createPabiliErrand({
+      quoteId: quote!.id,
+      description: "Rice",
+      category: "grocery",
+      estimatedGoodsCentavos: 25_000,
+      dropoffLandmark: "Plaza",
+      settlementMode: SettlementMode.RiderFrontsCod,
+    });
+    const errand = created.errand!;
+    expect(errand.goodsCapCentavos).toBe(phpToCentavos(PHASE1_BOGO.newCustomerGoodsCapPhp));
+    expect((await proto.fetchErrandCustomer(errand.id))?.record.deliveredCount).toBe(0);
+
+    const refused = await proto.submitErrandReceipt({ errandId: errand.id, goodsTotalCentavos: 35_000 });
+    expect(refused.kind).toBe("over_limit");
+    expect(refused.errand).toBeUndefined();
+
+    const confirmed = await proto.submitErrandReceipt({
+      errandId: errand.id,
+      goodsTotalCentavos: 35_000,
+      confirmOverCap: true,
+    });
+    expect(confirmed.error).toBeUndefined();
+    expect(confirmed.errand?.id).toBe(errand.id);
+  });
+
+  it("records no cap when the customer pays the store", async () => {
+    const dropoff = { lng: 124.0045, lat: 11.0505 };
+    const quote = (await proto.quoteDelivery({ kind: RequestKind.Pabili, dropoff, estimatedGoodsCentavos: 80_000 })).quote;
+    const created = await proto.createPabiliErrand({
+      quoteId: quote!.id,
+      description: "Groceries",
+      category: "grocery",
+      estimatedGoodsCentavos: 80_000,
+      dropoffLandmark: "Plaza",
+      settlementMode: SettlementMode.CustomerPrefundRider,
+    });
+    expect(created.errand?.goodsCapCentavos).toBeNull();
   });
 });

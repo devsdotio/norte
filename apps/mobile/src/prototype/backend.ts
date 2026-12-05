@@ -41,12 +41,14 @@ import {
   type VehicleTier,
 } from "@norte/shared";
 
+import { isOverGoodsCap } from "../features/rider/over-cap";
 import { pesoFromCentavos } from "../features/shared/money";
 import type { CustomerAddress } from "@/lib/customer-address";
 import type { CreditLedgerRow, CreditSummary, TopupRequestRow, TopupSettings } from "@/lib/rider-credit";
 import type { DeliveryQuote, RiderFeeQuote } from "@/lib/delivery-quote";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
-import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+import type { ErrandCustomer, ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+import type { RiderErrorKind } from "@/lib/rider-errors";
 import type { RiderKycDocumentRow } from "@/lib/kyc-upload";
 import type { RiderPresenceRow } from "@/lib/rider-presence";
 import type { RiderProfileRow } from "@/lib/rider-profile";
@@ -54,7 +56,7 @@ import type { RiderKycEvent } from "@/lib/rider-events";
 import type { RiderVehicleDetails } from "@/lib/rider-vehicle";
 
 import { protoDelay } from "./mode";
-import { SAMPLE_RIDERS, sampleIncomingJobs } from "./mocks";
+import { SAMPLE_RIDERS, sampleErrandCustomer, sampleIncomingJobs } from "./mocks";
 
 export const PROTO_USER_ID = "prototype-user";
 export const PROTO_ZONE_ID = "prototype-zone-bogo";
@@ -598,6 +600,7 @@ export async function createPadeliverErrand(input: {
     distanceMeters: quote.distanceMeters,
     pickupPoint: quote.pickup,
     dropoffPoint: quote.dropoff,
+    goodsCapCentavos: null,
   };
   store.errands.set(errand.id, errand);
   return { errand };
@@ -641,6 +644,11 @@ export async function createPabiliErrand(input: {
     distanceMeters: quote.distanceMeters,
     pickupPoint: quote.pickup,
     dropoffPoint: quote.dropoff,
+    // Same as create_errand_v2: the cap is recorded on a new customer's rider-fronted Pabili.
+    goodsCapCentavos:
+      input.settlementMode === SettlementMode.RiderFrontsCod
+        ? newCustomerGoodsLimit(protoDeliveredCount(), PROTO_TRUST_SETTINGS)
+        : null,
   };
   store.errands.set(errand.id, errand);
   return { errand };
@@ -750,12 +758,25 @@ export async function advanceErrand(errandId: string, toStatus: ErrandStatus): P
   return { errand: update(errandId, { status: toStatus }) };
 }
 
+/** F1.2 — the customer's name and track record (`rider_errand_customer`), sample data. */
+export async function fetchErrandCustomer(errandId: string): Promise<ErrandCustomer | null> {
+  await protoDelay(200);
+  const errand = store.errands.get(errandId);
+  return errand ? sampleErrandCustomer(errand.goodsCapCentavos) : null;
+}
+
 export async function submitErrandReceipt(input: {
   errandId: string;
   goodsTotalCentavos: number;
-}): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string }> {
+  confirmOverCap?: boolean;
+}): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string; kind?: RiderErrorKind }> {
   await protoDelay(900);
   if (!(input.goodsTotalCentavos > 0)) return { error: "Enter the total printed on the receipt." };
+  // Same refusal as rider_submit_receipt.
+  const cap = store.errands.get(input.errandId)?.goodsCapCentavos ?? null;
+  if (isOverGoodsCap(input.goodsTotalCentavos, cap) && !input.confirmOverCap) {
+    return { error: "This receipt is over the new customer's limit. Confirm it to continue.", kind: "over_limit" };
+  }
   store.receipts.set(input.errandId, {
     id: nextId("receipt"),
     errandId: input.errandId,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { friendlyRiderKycError } from "./rider-errors";
+import { friendlyRiderKycError, riderErrorKind } from "./rider-errors";
 
 describe("friendlyRiderKycError", () => {
   it("maps technical RPC messages to what the rider should do", () => {
@@ -38,5 +38,18 @@ describe("friendlyRiderKycError", () => {
   it("falls back to a generic line for empty input", () => {
     expect(friendlyRiderKycError("")).toMatch(/try again/i);
     expect(friendlyRiderKycError(undefined)).toMatch(/try again/i);
+  });
+});
+
+describe("riderErrorKind", () => {
+  it("recognises the over-the-new-customer-limit refusal from rider_submit_receipt", () => {
+    expect(riderErrorKind("over_new_customer_cap")).toBe("over_limit");
+    expect(riderErrorKind("  over_new_customer_cap ")).toBe("over_limit");
+  });
+
+  it("returns null for any other message", () => {
+    expect(riderErrorKind("errand not in purchasing")).toBeNull();
+    expect(riderErrorKind("")).toBeNull();
+    expect(riderErrorKind(undefined)).toBeNull();
   });
 });

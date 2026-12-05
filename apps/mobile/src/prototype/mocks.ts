@@ -2,10 +2,10 @@
  * Sample data for the UI prototype (app/prototype). Nothing here touches
  * Supabase; the prototype screens fake progress locally with timers.
  */
-import { ErrandStatus, RequestKind, SettlementMode } from "@norte/shared";
+import { ErrandStatus, PHASE1_BOGO, RequestKind, SettlementMode, phpToCentavos } from "@norte/shared";
 
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
-import type { ErrandRow, NearbyRider } from "@/lib/errands";
+import type { ErrandCustomer, ErrandRow, NearbyRider } from "@/lib/errands";
 
 export const SAMPLE_PHONE = "+639171234567";
 
@@ -26,8 +26,19 @@ export function sampleErrand(overrides: Partial<ErrandRow> = {}): ErrandRow {
     distanceMeters: 1_420,
     pickupPoint: { lng: 124.0081, lat: 11.0498 },
     dropoffPoint: { lng: 124.0045, lat: 11.0505 },
+    goodsCapCentavos: null,
     ...overrides,
   };
+}
+
+/** Pilot default new-customer cap, standing in for `payment_settings`. */
+const SAMPLE_NEW_CUSTOMER_CAP = phpToCentavos(PHASE1_BOGO.newCustomerGoodsCapPhp);
+
+/** F1.2 — who the rider delivers to: a new customer on a capped errand, a regular otherwise. */
+export function sampleErrandCustomer(goodsCapCentavos: number | null): ErrandCustomer {
+  return goodsCapCentavos != null
+    ? { displayName: "Liza Ramos", record: { deliveredCount: 0, atFaultCancelCount: 1, wrongPinReports: 0 } }
+    : { displayName: "Mark Dela Cruz", record: { deliveredCount: 12, atFaultCancelCount: 0, wrongPinReports: 0 } };
 }
 
 export const SAMPLE_RIDERS: NearbyRider[] = [
@@ -54,7 +65,9 @@ export function sampleIncomingJobs(nowMs: number): ErrandRow[] {
       description: "Paracetamol 500 mg ×10 and a bottle of vitamin C",
       dropoffLandmark: "Green house near Bogo Central School",
       pickupHint: "Mercury Drug, Bogo",
-      estimatedGoodsCentavos: 32_000,
+      // A new customer's errand: the budget fits under the cap recorded on it.
+      estimatedGoodsCentavos: 28_000,
+      goodsCapCentavos: SAMPLE_NEW_CUSTOMER_CAP,
       confirmExpiresAt: new Date(nowMs + 4 * 60_000 + 32_000).toISOString(),
     }),
     sampleErrand({
