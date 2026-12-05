@@ -9,6 +9,8 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-05 · `supabase/tests/{errand_lifecycle,fare_guards_service_fee}.test.sql` · fixtures only · a customer with fewer than 2 delivered errands can now ask for at most ₱300 of goods on a rider-fronted COD Pabili (F1.2, 20251206100000), and these files' customers (e1, cc) order ₱600–₱1,000. Setup inserts 2 delivered Padeliver errands for that customer (rolled back); no assertion changed
+
 - 2026-12-04 · `packages/shared/src/domain/kyc-events.test.ts` · "matches the rider_kyc_events check constraint" · title unchanged; the constraint gains `sent_back` (F1.10, 20251204110000), so the expected list does too
 
 - 2026-12-03 · `apps/mobile/src/lib/multipart.test.ts` · "keeps a large file intact" · title and check unchanged (every byte must match); compares with `Buffer.compare` instead of a deep `toEqual` over 300k elements, which took ~3 s and hit the 5 s timeout on a loaded machine
