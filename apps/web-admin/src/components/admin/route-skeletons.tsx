@@ -125,6 +125,17 @@ export function ErrandsSkeleton() {
   );
 }
 
+export function CustomersSkeleton() {
+  return (
+    <ListPageSkeleton
+      section="Operations"
+      title="Customers"
+      stats={3}
+      columns={["Customer", "Joined", "Status", "Delivered", "No-shows", "Wrong pins", "Account"]}
+    />
+  );
+}
+
 export function ZonesSkeleton() {
   return (
     <ListPageSkeleton
@@ -166,6 +177,7 @@ const BY_ROUTE: Record<string, () => React.ReactElement> = {
   "/kyc": KycSkeleton,
   "/riders": RidersSkeleton,
   "/errands": ErrandsSkeleton,
+  "/customers": CustomersSkeleton,
   "/zones": ZonesSkeleton,
   "/topups": TopupsSkeleton,
   "/settings": SettingsSkeleton,

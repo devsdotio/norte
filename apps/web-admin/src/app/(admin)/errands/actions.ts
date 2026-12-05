@@ -18,6 +18,8 @@ async function run(action: () => Promise<void>): Promise<ErrandActionResult> {
   } finally {
     revalidatePath("/errands");
     revalidatePath("/");
+    // Settling a case can add a no-show; pin reviews change the customer flag.
+    revalidatePath("/customers");
   }
 }
 

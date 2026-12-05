@@ -1,5 +1,6 @@
 import { customerNeedsPinReview, isPinKind, parseEwkbPoint, type LatLng, type PinKind } from "@norte/shared";
 
+import { fetchWrongPinThreshold } from "@/lib/admin/credit";
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -18,6 +19,7 @@ export type PinReportRow = {
   createdAt: string;
   riderName: string;
   riderPhone: string | null;
+  customerId: string;
   customerName: string;
   customerPhone: string | null;
   /** Reports on this customer's errands, open or reviewed. */
@@ -68,12 +70,14 @@ export async function fetchOpenPinReports(limit = 100): Promise<PinReportRow[]> 
 
   const errandIds = [...new Set(reports.map((r) => r.job_id as string))];
   const customerIds = [...new Set(reports.map((r) => r.customer_id as string))];
-  const [errands, counts] = await Promise.all([
+  const [errands, counts, threshold] = await Promise.all([
     supabase
       .from("errands")
       .select("id, kind, dropoff_landmark, pickup_hint, pickup_location, dropoff_location")
       .in("id", errandIds),
     supabase.from("job_pin_reports").select("customer_id").in("customer_id", customerIds),
+    // payment_settings.wrong_pin_flag_reports; the shared default if it can't be read.
+    fetchWrongPinThreshold(),
   ]);
   if (errands.error) throw new Error(errands.error.message);
   if (counts.error) throw new Error(counts.error.message);
@@ -101,10 +105,11 @@ export async function fetchOpenPinReports(limit = 100): Promise<PinReportRow[]> 
       createdAt: r.created_at as string,
       riderName: name(rider, "Rider"),
       riderPhone: rider?.phone ?? null,
+      customerId: r.customer_id as string,
       customerName: name(customer, "Customer"),
       customerPhone: customer?.phone ?? null,
       customerReportCount: count,
-      customerFlagged: customerNeedsPinReview(count),
+      customerFlagged: customerNeedsPinReview(count, threshold),
       dropoffLandmark: (errand?.dropoff_landmark as string) ?? "",
       pickupHint: (errand?.pickup_hint as string | null) ?? null,
       pinPoint: parseEwkbPoint(pin === "pickup" ? errand?.pickup_location : errand?.dropoff_location),

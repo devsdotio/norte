@@ -12,6 +12,12 @@ import { useId, useState, useTransition } from "react";
 
 import { resolveCancelCaseAction } from "@/app/(admin)/errands/actions";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+const FAULT_CHOICES = [
+  { value: true, label: "Yes" },
+  { value: false, label: "No" },
+] as const;
 
 const fieldClass =
   "h-9 w-full rounded-xl border border-transparent bg-surface-muted px-2.5 text-xs text-ink shadow-well outline-none " +
@@ -20,7 +26,8 @@ const fieldClass =
 
 /**
  * Close one "to settle" case: what happened to the goods the rider paid for,
- * the amount if Norte paid the rider back, and an optional note.
+ * the amount if Norte paid the rider back, whether it was the customer's fault
+ * (required; F1.2 no-show count), and an optional note.
  */
 export function CancelCaseResolveControl({
   caseId,
@@ -36,24 +43,27 @@ export function CancelCaseResolveControl({
   const [outcome, setOutcome] = useState<CancelCaseOutcome | "">("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  // F1.2, required: "yes" counts as a no-show on the customer's track record.
+  const [atFault, setAtFault] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const needsAmount = outcome !== "" && cancelCaseNeedsAmount(outcome);
   const amountPhp = Number.parseFloat(amount.replace(/,/g, ""));
   const amountOk = !needsAmount || (Number.isFinite(amountPhp) && amountPhp > 0);
   const noteOk = note.trim().length <= CANCEL_CASE_NOTE_MAX_CHARS;
-  const canSave = outcome !== "" && amountOk && noteOk;
+  const canSave = outcome !== "" && amountOk && noteOk && atFault !== null;
 
   function close() {
     setOpen(false);
     setOutcome("");
     setAmount("");
     setNote("");
+    setAtFault(null);
     setError(null);
   }
 
   function submit() {
-    if (outcome === "") return;
+    if (outcome === "" || atFault === null) return;
     setError(null);
     startTransition(async () => {
       const result = await resolveCancelCaseAction(
@@ -61,8 +71,7 @@ export function CancelCaseResolveControl({
         outcome,
         needsAmount ? phpToCentavos(amountPhp) : null,
         note,
-        // Not the customer's fault until the form asks (F1.2 admin question, next task).
-        false,
+        atFault,
       );
       if (result.error) {
         setError(result.error);
@@ -121,6 +130,33 @@ export function CancelCaseResolveControl({
           />
         </>
       ) : null}
+      <fieldset className="mt-0.5">
+        <legend className="text-xs font-semibold text-ink">Was this the customer&apos;s fault? (no-show, fake order)</legend>
+        <div className="mt-1 flex gap-1.5">
+          {FAULT_CHOICES.map((choice) => (
+            <label
+              key={choice.label}
+              className={cn(
+                "flex h-9 flex-1 cursor-pointer items-center justify-center rounded-xl text-xs font-semibold shadow-well",
+                "transition duration-fast has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-info/15",
+                atFault === choice.value ? "bg-info-soft text-info-ink" : "bg-surface-muted text-ink-muted hover:text-ink",
+              )}
+            >
+              <input
+                type="radio"
+                name={`${id}-fault`}
+                className="sr-only"
+                checked={atFault === choice.value}
+                onChange={() => setAtFault(choice.value)}
+              />
+              {choice.label}
+            </label>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] leading-snug text-ink-muted">
+          &ldquo;Yes&rdquo; counts as a no-show on the customer&apos;s record, which riders see.
+        </p>
+      </fieldset>
       <label htmlFor={`${id}-note`} className="sr-only">
         Note (optional)
       </label>
