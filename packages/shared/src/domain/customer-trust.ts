@@ -3,6 +3,8 @@
  * label shown to riders, display-name rules, and the privacy notice.
  */
 
+import { SettlementMode } from "./enums";
+
 export const CUSTOMER_NAME_MIN_CHARS = 2;
 export const CUSTOMER_NAME_MAX_CHARS = 60;
 
@@ -31,6 +33,21 @@ export function newCustomerGoodsLimit(
   s: CustomerTrustSettings,
 ): number | null {
   return deliveredCount < s.untilDelivered ? s.goodsCapCentavos : null;
+}
+
+/** A receipt is over the cap only when the errand recorded one and the goods total is above it. */
+export function isOverGoodsCap(goodsTotalCentavos: number, capCentavos: number | null): boolean {
+  return capCentavos != null && goodsTotalCentavos > capCentavos;
+}
+
+/** Pay the store yourself only when the budget is over a new customer's cash-on-delivery limit. */
+export function defaultPaymentChoice(
+  budgetCentavos: number,
+  limit: number | null,
+): typeof SettlementMode.RiderFrontsCod | typeof SettlementMode.CustomerPaidSeller {
+  return limit !== null && budgetCentavos > limit
+    ? SettlementMode.CustomerPaidSeller
+    : SettlementMode.RiderFrontsCod;
 }
 
 export type CustomerTrackRecord = {

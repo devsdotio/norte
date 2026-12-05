@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isOverGoodsCap, newCustomerSpendLine, overCapConfirmMessage } from "./over-cap";
-
-describe("isOverGoodsCap", () => {
-  it("is over only when the errand has a cap and the total is above it", () => {
-    expect(isOverGoodsCap(35_000, 30_000)).toBe(true);
-    expect(isOverGoodsCap(30_000, 30_000)).toBe(false);
-    expect(isOverGoodsCap(29_999, 30_000)).toBe(false);
-    expect(isOverGoodsCap(1_000_000, null)).toBe(false);
-  });
-});
+import { newCustomerSpendLine, overCapConfirmMessage } from "./over-cap";
 
 describe("new-customer copy for riders", () => {
   it("shows the cap on the job card", () => {

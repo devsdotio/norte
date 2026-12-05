@@ -57,6 +57,8 @@
 
 ## Prefund rollout
 
+`customer_prefund_rider` is refused by the server for every customer until prefund verification exists (F6.2, ADR-033). The rows below are the plan, not what works today; over the new-customer cap the app offers "I'll pay the store myself" (`customer_paid_seller`) instead.
+
 | Sprint | Behavior |
 |--------|----------|
 | Sprint 2–early Bogo | Manual **GCash payment screenshot** + admin approval for `customer_prefund_rider` |

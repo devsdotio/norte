@@ -6,7 +6,7 @@ import { Notice } from "@/components/ui/notice";
 import {
   fetchCustomerTrustSettings,
   fetchPaymentSettings,
-  type CustomerTrustSettings,
+  type AdminCustomerTrustSettings,
   type PaymentSettings,
 } from "@/lib/admin/credit";
 import { friendlyAdminError } from "@/lib/friendly-error";
@@ -14,7 +14,7 @@ import { friendlyAdminError } from "@/lib/friendly-error";
 export default async function SettingsPage() {
   let settings: PaymentSettings | null = null;
   let loadError: string | null = null;
-  let trust: CustomerTrustSettings | null = null;
+  let trust: AdminCustomerTrustSettings | null = null;
   let trustError: string | null = null;
 
   // Separate reads: one card failing doesn't hide the other.

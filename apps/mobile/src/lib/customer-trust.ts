@@ -46,13 +46,6 @@ export async function fetchCustomerTrust(customerId: string): Promise<CustomerTr
   };
 }
 
-/** Pay the store yourself only when the budget is over a new customer's cash-on-delivery limit. */
-export function defaultPaymentChoice(budgetCentavos: number, limit: number | null): PabiliPaymentChoice {
-  return limit !== null && budgetCentavos > limit
-    ? SettlementMode.CustomerPaidSeller
-    : SettlementMode.RiderFrontsCod;
-}
-
 /** Shown under the budget while the limit applies; worded like the server's refusal. */
 export function newCustomerCapHint(s: CustomerTrustSettings): string {
   const errands = s.untilDelivered === 1 ? "errand" : `${s.untilDelivered} errands`;

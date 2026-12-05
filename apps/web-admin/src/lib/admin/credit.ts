@@ -213,20 +213,20 @@ export async function savePaymentSettings(input: {
 }
 
 /** New-customer trust numbers on `payment_settings` (F1.2, 20251206100000). */
-export type CustomerTrustSettings = {
+export type AdminCustomerTrustSettings = {
   goodsCapCentavos: number;
   untilDelivered: number;
   wrongPinFlagReports: number;
 };
 
 /** The pilot defaults (`PHASE1_BOGO`), used when the settings row can't be read. */
-export const DEFAULT_CUSTOMER_TRUST: CustomerTrustSettings = {
+export const DEFAULT_CUSTOMER_TRUST: AdminCustomerTrustSettings = {
   goodsCapCentavos: phpToCentavos(PHASE1_BOGO.newCustomerGoodsCapPhp),
   untilDelivered: PHASE1_BOGO.newCustomerUntilDelivered,
   wrongPinFlagReports: PHASE1_BOGO.wrongPinFlagReports,
 };
 
-export async function fetchCustomerTrustSettings(): Promise<CustomerTrustSettings> {
+export async function fetchCustomerTrustSettings(): Promise<AdminCustomerTrustSettings> {
   await assertAdmin();
   const { data, error } = await createServiceClient()
     .from("payment_settings")
@@ -254,7 +254,7 @@ export async function fetchWrongPinThreshold(): Promise<number> {
 }
 
 /** Saved through `admin_set_customer_trust_settings`, which checks the same ranges. */
-export async function saveCustomerTrustSettings(input: CustomerTrustSettings): Promise<void> {
+export async function saveCustomerTrustSettings(input: AdminCustomerTrustSettings): Promise<void> {
   const admin = await assertAdmin();
   const { error } = await createServiceClient().rpc("admin_set_customer_trust_settings", {
     p_admin_id: admin.userId,

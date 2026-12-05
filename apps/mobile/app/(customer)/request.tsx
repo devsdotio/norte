@@ -3,6 +3,7 @@ import {
   RequestKind,
   formatPlace,
   isErrandOpen,
+  defaultPaymentChoice,
   newCustomerGoodsLimit,
   phpToCentavos,
   quoteIsFresh,
@@ -21,7 +22,6 @@ import { useAuth } from "@/lib/auth-context";
 import { confirmAction } from "@/lib/confirm";
 import { useCustomerPlace } from "@/lib/customer-place-context";
 import {
-  defaultPaymentChoice,
   fetchCustomerTrust,
   newCustomerCapHint,
   type CustomerTrust,
@@ -138,12 +138,13 @@ export default function PabiliRequestScreen() {
   }, [loadTrust]);
   const goodsLimit = trust ? newCustomerGoodsLimit(trust.deliveredCount, trust.settings) : null;
 
-  // F2.4 (partial) — who pays the store. Re-suggested whenever the budget or the
-  // limit changes; the customer can still switch back.
+  // F2.4 (partial) — who pays the store. Re-suggested only when the budget crosses
+  // the limit, so the customer's own choice survives further typing.
   const [paymentChoice, setPaymentChoice] = useState<PabiliPaymentChoice>(SettlementMode.RiderFrontsCod);
+  const suggestedChoice = defaultPaymentChoice(budgetCentavos ?? 0, goodsLimit);
   useEffect(() => {
-    setPaymentChoice(defaultPaymentChoice(budgetCentavos ?? 0, goodsLimit));
-  }, [budgetCentavos, goodsLimit]);
+    setPaymentChoice(suggestedChoice);
+  }, [suggestedChoice]);
 
   /** Ask the server for a fee; only the newest request's answer is kept. */
   const requestQuote = useCallback(async (): Promise<DeliveryQuote | null> => {

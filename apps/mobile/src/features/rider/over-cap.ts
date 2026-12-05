@@ -1,14 +1,5 @@
 import { pesoFromCentavos as peso } from "../shared/money";
 
-/**
- * F1.2 — a new customer's rider-fronted Pabili records the goods cap it was
- * made under (`errands.goods_cap_centavos`, null = no cap). A receipt over it
- * needs the rider's confirmation, same rule as `rider_submit_receipt`.
- */
-export function isOverGoodsCap(goodsTotalCentavos: number, capCentavos: number | null): boolean {
-  return capCentavos != null && goodsTotalCentavos > capCentavos;
-}
-
 /** Job-card line for a capped errand. */
 export function newCustomerSpendLine(capCentavos: number): string {
   return `New customer: spend up to ${peso(capCentavos)}`;

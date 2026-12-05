@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { PHASE1_BOGO } from "../config/pilot-bogo";
+import { SettlementMode } from "./enums";
 import {
   CUSTOMER_PRIVACY_NOTICE,
   CUSTOMER_PRIVACY_VERSION,
+  defaultPaymentChoice,
+  isOverGoodsCap,
   newCustomerGoodsLimit,
   trackRecordLabel,
   validateCustomerName,
@@ -80,5 +83,30 @@ describe("customerNeedsPinReview threshold", () => {
 
   it("keeps the pilot default", () => {
     expect(customerNeedsPinReview(2)).toBe(true);
+  });
+});
+
+describe("isOverGoodsCap", () => {
+  it("is over only when the errand has a cap and the total is above it", () => {
+    expect(isOverGoodsCap(35_000, 30_000)).toBe(true);
+    expect(isOverGoodsCap(30_000, 30_000)).toBe(false);
+    expect(isOverGoodsCap(29_999, 30_000)).toBe(false);
+    expect(isOverGoodsCap(1_000_000, null)).toBe(false);
+  });
+});
+
+describe("defaultPaymentChoice", () => {
+  const CAP = Math.round(PHASE1_BOGO.newCustomerGoodsCapPhp * 100);
+
+  it("keeps cash on delivery at the limit", () => {
+    expect(defaultPaymentChoice(CAP, CAP)).toBe(SettlementMode.RiderFrontsCod);
+  });
+
+  it("suggests paying the store over the limit", () => {
+    expect(defaultPaymentChoice(CAP + 1, CAP)).toBe(SettlementMode.CustomerPaidSeller);
+  });
+
+  it("keeps cash on delivery once the customer has no limit", () => {
+    expect(defaultPaymentChoice(CAP * 100, null)).toBe(SettlementMode.RiderFrontsCod);
   });
 });

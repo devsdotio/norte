@@ -13,9 +13,11 @@ import { Button } from "@/components/ui";
 export function ProfileRetry({
   message,
   onRetry,
+  onSignOut,
 }: {
   message: string | null;
   onRetry: () => void;
+  onSignOut: () => void;
 }) {
   const insets = useSafeAreaInsets();
   return (
@@ -29,7 +31,10 @@ export function ProfileRetry({
           {message ?? "Check your internet and try again."}
         </Text>
       </View>
-      <Button label="Try again" icon="refresh" onPress={onRetry} />
+      <View style={styles.actions}>
+        <Button label="Try again" icon="refresh" onPress={onRetry} />
+        <Button label="Sign out" variant="ghost" onPress={onSignOut} />
+      </View>
     </View>
   );
 }
@@ -40,6 +45,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     backgroundColor: brandColors.graphiteNavy,
     justifyContent: "space-between",
+  },
+  actions: {
+    gap: 12,
   },
   body: {
     flex: 1,

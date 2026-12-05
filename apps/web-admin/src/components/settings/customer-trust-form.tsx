@@ -6,7 +6,7 @@ import { useId, useState, useTransition } from "react";
 import { saveCustomerTrustSettingsAction } from "@/app/(admin)/customers/actions";
 import { pesoInputToCentavos } from "@/components/credit/money";
 import { Button } from "@/components/ui/button";
-import type { CustomerTrustSettings } from "@/lib/admin/credit";
+import type { AdminCustomerTrustSettings } from "@/lib/admin/credit";
 
 const inputClass =
   "h-10 w-full rounded-xl border border-transparent bg-surface-muted px-3 text-sm text-ink shadow-well outline-none " +
@@ -22,7 +22,7 @@ function wholeNumber(input: string): number {
 }
 
 /** What is wrong with the form, or null. `admin_set_customer_trust_settings` checks the same ranges. */
-function problemWith(input: CustomerTrustSettings): string | null {
+function problemWith(input: AdminCustomerTrustSettings): string | null {
   if (!Number.isFinite(input.goodsCapCentavos) || input.goodsCapCentavos < 0) {
     return "Enter the new-customer limit in pesos, e.g. 300.";
   }
@@ -36,7 +36,7 @@ function problemWith(input: CustomerTrustSettings): string | null {
 }
 
 /** New-customer cash-on-delivery limit and the wrong-pin review flag (F1.2). */
-export function CustomerTrustForm({ initial }: { initial: CustomerTrustSettings }) {
+export function CustomerTrustForm({ initial }: { initial: AdminCustomerTrustSettings }) {
   const id = useId();
   const [pending, startTransition] = useTransition();
   const [cap, setCap] = useState(pesos(initial.goodsCapCentavos));
@@ -45,7 +45,7 @@ export function CustomerTrustForm({ initial }: { initial: CustomerTrustSettings 
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  const input: CustomerTrustSettings = {
+  const input: AdminCustomerTrustSettings = {
     goodsCapCentavos: pesoInputToCentavos(cap),
     untilDelivered: wholeNumber(until),
     wrongPinFlagReports: wholeNumber(pins),

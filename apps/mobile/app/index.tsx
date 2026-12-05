@@ -17,6 +17,7 @@ export default function EntryRedirect() {
     profileLoading,
     profileError,
     refreshProfile,
+    signOut,
   } = useAuth();
   const placeState = useCustomerPlace();
   const flavor = getAppFlavor();
@@ -55,7 +56,7 @@ export default function EntryRedirect() {
   // couldn't be read decides nothing: offer a retry, never the Name step.
   const gate = profileGate({ loading: profileLoading, profile });
   if (gate.kind !== "step") {
-    return <ProfileRetry message={profileError} onRetry={() => void refreshProfile()} />;
+    return <ProfileRetry message={profileError} onRetry={() => void refreshProfile()} onSignOut={() => void signOut()} />;
   }
   if (gate.name || gate.consent) {
     return <Redirect href="/(auth)/name" />;

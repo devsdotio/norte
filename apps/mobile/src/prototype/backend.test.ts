@@ -104,8 +104,22 @@ describe("prototype backend: new-customer cap (F1.2)", () => {
       category: "grocery",
       estimatedGoodsCentavos: 80_000,
       dropoffLandmark: "Plaza",
-      settlementMode: SettlementMode.CustomerPrefundRider,
+      settlementMode: SettlementMode.CustomerPaidSeller,
     });
     expect(created.errand?.goodsCapCentavos).toBeNull();
+  });
+
+  it("refuses customer_prefund_rider like the server", async () => {
+    const dropoff = { lng: 124.0045, lat: 11.0505 };
+    const quote = (await proto.quoteDelivery({ kind: RequestKind.Pabili, dropoff, estimatedGoodsCentavos: 10_000 })).quote;
+    const created = await proto.createPabiliErrand({
+      quoteId: quote!.id,
+      description: "Groceries",
+      category: "grocery",
+      estimatedGoodsCentavos: 10_000,
+      dropoffLandmark: "Plaza",
+      settlementMode: SettlementMode.CustomerPrefundRider,
+    });
+    expect(created.error).toBe("This payment option isn't available yet.");
   });
 });

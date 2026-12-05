@@ -7,7 +7,7 @@
 | Flow | Must work |
 |------|-----------|
 | **Norte Pabili** | Request → pick rider → rider confirm → buy → receipt → deliver → COD settlement |
-| **Settlement** | Auto `rider_fronts_cod` under float; UI path to `customer_prefund_rider` when over cap |
+| **Settlement** | Auto `rider_fronts_cod` under float; over the new-customer cap the customer pays the store themselves (`customer_paid_seller`); the server refuses `customer_prefund_rider` until F6.2 (ADR-033) |
 | **Norte Padeliver** | Pickup/drop-off; `customer_paid_seller`; delivery fee only |
 | **Rider** | KYC, tier, declare cash on hand, toggles online, accept/decline |
 | **Trust** | Chat, ratings, basic admin KYC queue |

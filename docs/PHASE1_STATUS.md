@@ -1,6 +1,6 @@
 # Phase 1 (Bogo) — implementation status
 
-**Last updated:** 2026-12-05 · **Branch snapshot:** `docs/pilot-hardening` (staging + PR 18 map UI)
+**Last updated:** 2026-12-05 · **Branch snapshot:** `feat/F1.2-customer-trust`
 
 Canonical feature IDs: `docs/FEATURES.md`. Who is working on what right now: `docs/team/WORKBOARD.md`. Concept-PDF differences: `docs/BLUEPRINT_ALIGNMENT.md`. Locked numbers: `docs/PHASE1_LOCKED.md`. Sprint order: `docs/ROADMAP.md`. **Can we run the pilot yet?** `docs/PILOT_CHECKLIST.md`. Current build order: `docs/plans/pilot-hardening.md`.
 

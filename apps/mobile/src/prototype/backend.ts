@@ -34,6 +34,7 @@ import {
   validateCustomerName,
   validateRiderIdentity,
   type CustomerTrustSettings,
+  isOverGoodsCap,
   type KycDocumentKind,
   type LatLng,
   type RiderIdentityInput,
@@ -41,7 +42,6 @@ import {
   type VehicleTier,
 } from "@norte/shared";
 
-import { isOverGoodsCap } from "../features/rider/over-cap";
 import { pesoFromCentavos } from "../features/shared/money";
 import type { CustomerAddress } from "@/lib/customer-address";
 import type { CreditLedgerRow, CreditSummary, TopupRequestRow, TopupSettings } from "@/lib/rider-credit";
@@ -481,6 +481,8 @@ export async function fetchCustomerTrust(): Promise<{ settings: CustomerTrustSet
 
 /** Same refusal as `customer_order_gate` on the server. */
 function protoStarterCapError(settlementMode: SettlementMode, goodsCentavos: number): string | null {
+  // Same as the server (ADR-033): no prefund until F6.2, for every customer.
+  if (settlementMode === SettlementMode.CustomerPrefundRider) return "This payment option isn't available yet.";
   if (settlementMode !== SettlementMode.RiderFrontsCod) return null;
   const limit = newCustomerGoodsLimit(protoDeliveredCount(), PROTO_TRUST_SETTINGS);
   if (limit === null || goodsCentavos <= limit) return null;

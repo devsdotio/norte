@@ -5,12 +5,13 @@ import {
   nextRiderStatus,
   phpToCentavos,
   type PinKind,
+  isOverGoodsCap,
 } from "@norte/shared";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
 import { RiderJobsView } from "@/features/rider/RiderJobsView";
-import { isOverGoodsCap, overCapConfirmMessage } from "@/features/rider/over-cap";
+import { overCapConfirmMessage } from "@/features/rider/over-cap";
 import { confirmAction } from "@/lib/confirm";
 import type { ErrandRow } from "@/lib/errands";
 import { sampleErrandCustomer, sampleIncomingJobs } from "@/prototype/mocks";

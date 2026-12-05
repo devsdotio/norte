@@ -1,27 +1,10 @@
-import { PHASE1_BOGO, SettlementMode, phpToCentavos } from "@norte/shared";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("./supabase", () => ({ supabase: {} }));
 vi.mock("@/prototype/backend", () => ({}));
 vi.mock("@/prototype/mode", () => ({ PROTOTYPE_MODE: false }));
 
-import { defaultPaymentChoice, newCustomerCapHint } from "./customer-trust";
-
-const CAP = phpToCentavos(PHASE1_BOGO.newCustomerGoodsCapPhp);
-
-describe("defaultPaymentChoice", () => {
-  it("keeps cash on delivery at the limit", () => {
-    expect(defaultPaymentChoice(CAP, CAP)).toBe(SettlementMode.RiderFrontsCod);
-  });
-
-  it("suggests paying the store over the limit", () => {
-    expect(defaultPaymentChoice(CAP + 1, CAP)).toBe(SettlementMode.CustomerPaidSeller);
-  });
-
-  it("keeps cash on delivery once the customer has no limit", () => {
-    expect(defaultPaymentChoice(CAP * 100, null)).toBe(SettlementMode.RiderFrontsCod);
-  });
-});
+import { newCustomerCapHint } from "./customer-trust";
 
 describe("newCustomerCapHint", () => {
   it("names the cap and the number of errands, like the server", () => {

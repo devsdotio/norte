@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { saveCustomerTrustSettings, type CustomerTrustSettings } from "@/lib/admin/credit";
+import { saveCustomerTrustSettings, type AdminCustomerTrustSettings } from "@/lib/admin/credit";
 import { setCustomerStatus } from "@/lib/admin/customers";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
@@ -33,6 +33,6 @@ export async function reinstateCustomerAction(customerId: string): Promise<Custo
 }
 
 /** New-customer limit and the wrong-pin flag (`admin_set_customer_trust_settings`). */
-export async function saveCustomerTrustSettingsAction(input: CustomerTrustSettings): Promise<CustomerActionResult> {
+export async function saveCustomerTrustSettingsAction(input: AdminCustomerTrustSettings): Promise<CustomerActionResult> {
   return run(() => saveCustomerTrustSettings(input), ["/settings", "/customers", "/errands"]);
 }
