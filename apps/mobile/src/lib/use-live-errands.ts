@@ -16,6 +16,20 @@ function filterString(filter: LiveErrandFilter): string {
   return `rider_id=eq.${filter.riderId}`;
 }
 
+let nextSubscription = 0;
+
+/**
+ * The Realtime channel name for one subscription. supabase-js hands back the
+ * existing channel when a name is reused, and adding callbacks to a channel
+ * that is already subscribed throws. Two hooks watch the same rider (jobs list
+ * and pick alert), and a remounted screen resubscribes before the old channel
+ * has left the client (removeChannel waits for the server), so every
+ * subscription gets its own number.
+ */
+export function liveErrandsTopic(filterKey: string, subscription: number): string {
+  return `errands:${filterKey}:${subscription}`;
+}
+
 /**
  * Calls `onChange` whenever a watched errand changes, and when the app comes
  * back to the foreground (a change may have been missed while it was away).
@@ -43,7 +57,7 @@ export function useLiveErrands(
   useEffect(() => {
     if (!key || PROTOTYPE_MODE) return;
     const channel = supabase
-      .channel(`errands:${key}`)
+      .channel(liveErrandsTopic(key, nextSubscription++))
       .on("postgres_changes", { event: "*", schema: "public", table: "errands", filter: key }, () =>
         callback.current(),
       )
