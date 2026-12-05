@@ -17,7 +17,7 @@
 - F6.3 / F6.4 / F7.6 · `feat/F6.3-rider-credit` · P4 rider commission credit (ADR-028) built: ledger, GCash top-up + admin Top-ups page, Riders → Adjust, Settings, rider Commission credit screen, online/accept guards, hold → charge / release · merged (PR 25); migrations on hosted 2026-12-04 · ops still to set Norte GCash in Settings and give riders credit. Then P6, P7, P8 in order, each its own PR
 - F3.3 / F2.9 · `feat/F3.3-fare-guards` · started 2026-12-04 · P6: fare guards (pins in zone, short-trip minimum, max distance, no-store fee), Pabili service fee by budget band (ADR-029), revoke old `create_errand` from apps · built + tested (SQL 545 on hosted, rolled back) · merged (PR 26) · migration `20251204180000` on hosted 2026-12-04
 - F3.4 · `feat/F3.4-proof-of-delivery` (stacked on PR 26) · started 2026-12-04 · P7: drop-off photo before settling, rider "Pin was wrong" report, ops review in web-admin · built + tested (SQL on hosted, rolled back) · merged (PR 27) · migration `20251204190000` on hosted 2026-12-04
-- F3.1 / F3.4 · `feat/F3.1-padeliver-form` · started 2026-12-04 · P8: Padeliver customer form (pickup + drop-off pins, quote, order), rider pickup flow, optional seller-paid proof · built, PR into staging · migration `20251205090000` to hosted after merge
+- ~~F3.1 / F3.4 · `feat/F3.1-padeliver-form`~~ · P8 Padeliver form, rider pickup flow, optional seller-paid proof · merged (PR 28) · migration `20251205090000` on hosted 2026-12-05 · not yet tried on a phone
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
