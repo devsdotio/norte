@@ -61,6 +61,8 @@ export function CancelCaseResolveControl({
         outcome,
         needsAmount ? phpToCentavos(amountPhp) : null,
         note,
+        // Not the customer's fault until the form asks (F1.2 admin question, next task).
+        false,
       );
       if (result.error) {
         setError(result.error);

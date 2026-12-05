@@ -34,8 +34,9 @@ export async function resolveCancelCaseAction(
   outcome: string,
   paidBackCentavos: number | null,
   note: string,
+  customerAtFault: boolean,
 ): Promise<ErrandActionResult> {
-  return run(() => resolveCancelCase({ caseId, outcome, paidBackCentavos, note }));
+  return run(() => resolveCancelCase({ caseId, outcome, paidBackCentavos, note, customerAtFault }));
 }
 
 /** Close a "Pin was wrong" report (ADR-031). */

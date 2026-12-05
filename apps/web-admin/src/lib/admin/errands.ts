@@ -163,6 +163,8 @@ export async function resolveCancelCase(input: {
   outcome: string;
   paidBackCentavos: number | null;
   note: string;
+  /** F1.2: was the cancel the customer's fault (no-show, fake order)? Required. */
+  customerAtFault: boolean;
 }): Promise<void> {
   const admin = await assertAdmin();
   const { error } = await createServiceClient().rpc("admin_resolve_cancel_case", {
@@ -171,6 +173,7 @@ export async function resolveCancelCase(input: {
     p_outcome: input.outcome,
     p_paid_back_centavos: input.paidBackCentavos,
     p_note: input.note.trim() || null,
+    p_customer_at_fault: input.customerAtFault,
   });
 
   if (error) {
