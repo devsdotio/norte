@@ -274,3 +274,18 @@ The customer places the pins, so the server must not trust them blindly.
 - Device tokens in `push_tokens` (one row per device, owner-only RLS); sending happens server-side (Edge Function or database trigger → queue), never from the other user's phone.
 - **Live status in the app** via Supabase Realtime on the user's own errand rows (`docs/SCALABILITY.md` limits apply): customers while their errand or Activity is on screen; an online rider holds one channel while Norte is open, which alerts them to picks (buzz + open Jobs). Push covers the app being closed or in the background. Built: part 1 (Realtime, F5.6); push not yet.
 - GPS stays **foreground only** (BLUEPRINT T1): the rider keeps Norte open while online; a push opens the app for an offer.
+
+## ADR-033 — Customer trust: light sign-up, starter cap, track record, suspend
+
+**Status:** Accepted (2026-12-05) — built on `feat/F1.2-customer-trust` (migrations `20251206090000`–`20251206120000`; SQL tests `customer_profile_trust`, `customer_starter_cap`, `customer_over_cap_receipts`, `customer_track_record`); **not on hosted yet**. Spec: `docs/superpowers/specs/2026-12-05-customer-registration-trust-design.md`.
+
+The loss to guard against is a fake **Pabili with `rider_fronts_cod`**: the rider spends their own cash and nobody is at the door (that cash counts as spent, `PAYMENTS.md`). We limit what a new customer can put at risk instead of verifying customers.
+
+- **Light sign-up, no customer KYC:** Phone → code → name (2–60 chars) + privacy consent → saved place. Written only by `customer_complete_profile`; the version must match `CUSTOMER_PRIVACY_VERSION`. A rider account keeps its locked name and is asked for consent only. The notice text in the app is a draft (launch blocker, `COMPLIANCE.md`).
+- **Starter cap:** until a customer has **2** delivered errands, a `rider_fronts_cod` Pabili over **₱300** of items is refused by `create_errand` / `create_errand_v2` (`customer_order_gate`). The numbers live in `payment_settings` (ops-editable); `PHASE1_BOGO` holds the defaults. The cap is **per errand**, not a total across open errands (open question). Over the cap the customer can choose **"I'll pay the store myself"** (`customer_paid_seller`; F2.4 partial; service fee still charged). A seller proof can't be attached to a Pabili yet (the RPC is Padeliver-only).
+- **Over-cap receipts:** the errand stores the cap in force (`goods_cap_centavos`). A rider submitting a receipt over it must confirm (`p_confirm_over_cap`); the confirmation is stamped (`receipt_over_cap_confirmed_at`) and shown to ops. The receipt is not refused.
+- **Riders see the record:** `rider_errand_customer` returns name, delivered count and no-shows, only to the rider on that errand. Wrong-pin reports are not shown to riders.
+- **Suspend, by a person:** `admin_set_customer_status` (reason ≥ 10 chars, logged in `customer_status_events`). A suspended customer can't create errands; an errand already confirmed still settles. No automatic suspension.
+- **No-shows:** when resolving a "to settle" case, ops answers "Was this the customer's fault?" (`errand_cancel_cases.customer_at_fault`). Only `true` counts; rider drops and ops cancels don't unless ops says so. Cases resolved before the migration count as not at fault.
+- **Wrong-pin threshold** (flag a customer after N reports) moves to `payment_settings.wrong_pin_flag_reports`; the shared constant stays as the default.
+- Trust state changes only through SECURITY DEFINER RPCs (ADR-016); the apps write no trust tables.
