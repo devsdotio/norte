@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -29,6 +29,12 @@ type AppScreenProps = {
   bottomBar?: React.ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /**
+   * Scrolls back to the top whenever this changes to a new truthy value (e.g.
+   * a token set with each error), so a Notice at the top of the content is
+   * seen after tapping the bottom action.
+   */
+  scrollToTopOn?: unknown;
 };
 
 /** Only the sections visible on arrival animate; the rest are simply there. */
@@ -46,10 +52,21 @@ export function AppScreen({
   bottomBar,
   refreshing,
   onRefresh,
+  scrollToTopOn,
 }: AppScreenProps) {
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const scrollY = useRef(new Animated.Value(0)).current;
+  const scrollRef = useRef<React.ElementRef<typeof Animated.ScrollView>>(null);
+
+  useEffect(() => {
+    if (!scrollToTopOn) return;
+    // Jump, not glide: when the content above has just collapsed, a scroll
+    // event can be dropped (seen on web) and leave the header parallax at the
+    // old offset, so the value is reset to match as well.
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    scrollY.setValue(0);
+  }, [scrollToTopOn, scrollY]);
 
   // Where the strip sits in the content; it pins once scrolled up to the
   // status bar: translateY = max(0, scrollY - pinAt), all on the native driver.
@@ -116,11 +133,13 @@ export function AppScreen({
     >
       <StatusBar style="light" />
       <Animated.ScrollView
+        ref={scrollRef}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="never"
         decelerationRate="normal"
-        scrollEventThrottle={16}        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
           useNativeDriver: true,
         })}
         contentContainerStyle={{ paddingBottom: (bottomBar ? 112 : space.xxxl) + insets.bottom }}

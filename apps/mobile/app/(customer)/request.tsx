@@ -88,7 +88,19 @@ export default function PabiliRequestScreen() {
   const quoteSeq = useRef(0);
 
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Each error gets a fresh token, so the screen scrolls up to it even when the
+  // same message is shown again.
+  const [errorState, setErrorState] = useState<{ message: string; token: number } | null>(null);
+  const error = errorState?.message ?? null;
+  const setError = useCallback(
+    (message: string | null) => setErrorState(message ? { message, token: Date.now() } : null),
+    [],
+  );
+  // An error is about the form as it was when Create was tapped: once the
+  // customer changes anything (types, pins, picks), it no longer applies.
+  useEffect(() => {
+    setErrorState(null);
+  }, [description, budget, dropoff, category, pickupHint, dropoffPin, storeMode, storePin, sellerShot, sellerNote]);
   const [created, setCreated] = useState<ErrandRow | null>(null);
   const [riders, setRiders] = useState<NearbyRider[] | null>(null);
   const [matching, setMatching] = useState(false);
@@ -527,6 +539,7 @@ export default function PabiliRequestScreen() {
         busy={busy}
         refreshing={refreshing}
         error={error}
+        errorToken={errorState?.token}
         riderError={riderError}
         onCreate={() => void onCreate()}
         onRefreshStatus={onRefreshStatus}
