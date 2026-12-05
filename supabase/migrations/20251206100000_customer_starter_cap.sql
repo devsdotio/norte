@@ -12,6 +12,8 @@
 --     null = no cap) so riders and the receipt check see the same number.
 -- A suspended customer (20251206090000) cannot create errands; errands already
 -- under way still run to the end.
+-- customer_prefund_rider is refused for every customer until prefund
+-- verification exists (F6.2).
 -- payment_settings.wrong_pin_flag_reports is read by a later F1.2 migration.
 
 -- ---------------------------------------------------------------------------
@@ -100,6 +102,13 @@ begin
     where p.id = p_customer_id and p.customer_status = 'suspended'
   ) then
     raise exception 'Your account is on hold. Contact Norte support.';
+  end if;
+
+  -- Nothing verifies a prefund yet (F6.2) and door settlement collects no goods
+  -- on this mode, so a rider who bought the goods would never be repaid. Refused
+  -- for every customer, new or not, until F6.2 lands.
+  if p_settlement_mode = 'customer_prefund_rider' then
+    raise exception 'This payment option isn''t available yet.';
   end if;
 
   if p_kind is distinct from 'pabili' or p_settlement_mode is distinct from 'rider_fronts_cod' then

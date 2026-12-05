@@ -124,6 +124,10 @@ select is((pg_temp.errand('cap paid seller')).goods_cap_centavos, null::bigint,
 select lives_ok($$select pg_temp.create_errand('bogo-city', 'padeliver', 'customer_paid_seller', 0, 'Plaza', 'cap padeliver')$$,
   'cap_skips_padeliver: a new customer can send a Padeliver');
 select is((pg_temp.errand('cap padeliver')).goods_cap_centavos, null::bigint, 'cap_skips_padeliver: no cap recorded');
+select throws_ok($$select pg_temp.create_errand('bogo-city', 'pabili', 'customer_prefund_rider', 10000, 'Plaza', 'prefund new')$$,
+  'This payment option isn''t available yet.', 'prefund_refused_for_new_customer');
+select is((select count(*)::int from public.errands where description = 'prefund new'), 0,
+  'prefund_refused_for_new_customer: no errand created');
 
 -- 3. Cancelled errands do not count --------------------------------------------------------
 select public.customer_cancel_errand(pg_temp.eid('cap exact'));
@@ -172,6 +176,8 @@ select lives_ok($$select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fro
   'cap_lifted_after_two_delivered: a ₱1,000 COD Pabili is allowed');
 select is((pg_temp.errand('cap lifted')).goods_cap_centavos, null::bigint,
   'cap_lifted_after_two_delivered: no cap recorded');
+select throws_ok($$select pg_temp.create_errand('bogo-city', 'pabili', 'customer_prefund_rider', 100000, 'Plaza', 'prefund established')$$,
+  'This payment option isn''t available yet.', 'prefund_refused_for_established_customer: 2 delivered is not enough');
 select public.customer_cancel_errand(pg_temp.eid('cap lifted'));
 reset role;
 select public.admin_set_customer_trust_settings('00000000-0000-4000-8000-0000000012a1', 30000, 3, 2);
@@ -194,6 +200,11 @@ select is((select used_at from public.delivery_quotes where id = (select id from
 select lives_ok($$select public.create_errand_v2((select id from q_ok), 'rider_fronts_cod', 30000, 'Plaza', 'v2 exact')$$,
   'cap_allows_exact_cap: create_errand_v2');
 select is((pg_temp.errand('v2 exact')).goods_cap_centavos, 30000::bigint, 'cap_records_goods_cap_on_errand: create_errand_v2');
+create temp table q_prefund as select * from public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 20000);
+select throws_ok($$select public.create_errand_v2((select id from q_prefund), 'customer_prefund_rider', 20000, 'Plaza', 'v2 prefund')$$,
+  'This payment option isn''t available yet.', 'prefund_refused_v2: create_errand_v2 refuses customer_prefund_rider');
+select is((select used_at from public.delivery_quotes where id = (select id from q_prefund)), null::timestamptz,
+  'prefund_refused_v2: the quote stays unused');
 
 -- 7. Suspension ---------------------------------------------------------------------------------
 select pg_temp.confirm('00000000-0000-4000-8000-0000000012c2', 'suspended mid-errand', 10000);
