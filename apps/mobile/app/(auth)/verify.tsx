@@ -9,26 +9,30 @@ import { Button, ErrorText } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { maskPhoneE164 } from "@/lib/phone";
 import { getAppFlavor } from "@/lib/flavor";
-import { fetchDefaultCustomerAddress, hasSkippedPlace } from "@/lib/customer-address";
+import { shouldOfferPlaceStep } from "@/lib/customer-address";
+import { fetchOwnCustomerProfile, needsProfileStep } from "@/lib/customer-profile";
 import { haptics } from "@/lib/haptics";
 import { font, Icon } from "@/components/kit";
 
 const CODE_LENGTH = 6;
 
-/** New customers (no saved place, not skipped) go to Location; others go Home. */
+/**
+ * Customers without a name or with no consent to the current privacy notice
+ * go to Name (F1.2); then new customers (no saved place, not skipped) go to
+ * Location; others go Home.
+ */
 async function nextCustomerStep(
   userId: string | undefined,
-): Promise<"/(auth)/location" | "/(customer)/(tabs)"> {
+): Promise<"/(auth)/name" | "/(auth)/location" | "/(customer)/(tabs)"> {
+  if (!userId) return "/(auth)/name";
   try {
-    const [{ address }, skipped] = await Promise.all([
-      fetchDefaultCustomerAddress(),
-      userId ? hasSkippedPlace(userId) : Promise.resolve(false),
-    ]);
-    return address || skipped ? "/(customer)/(tabs)" : "/(auth)/location";
+    const step = needsProfileStep(await fetchOwnCustomerProfile(userId));
+    if (step.name || step.consent) return "/(auth)/name";
   } catch {
-    // If the check fails, offer the step; it can still be skipped.
-    return "/(auth)/location";
+    // If the check fails, ask: the Name step loads the profile again.
+    return "/(auth)/name";
   }
+  return (await shouldOfferPlaceStep(userId)) ? "/(auth)/location" : "/(customer)/(tabs)";
 }
 const RESEND_SECONDS = 30;
 

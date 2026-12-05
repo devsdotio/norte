@@ -18,6 +18,8 @@ async function run(action: () => Promise<void>): Promise<ErrandActionResult> {
   } finally {
     revalidatePath("/errands");
     revalidatePath("/");
+    // Settling a case can add a no-show; pin reviews change the customer flag.
+    revalidatePath("/customers");
   }
 }
 
@@ -34,8 +36,9 @@ export async function resolveCancelCaseAction(
   outcome: string,
   paidBackCentavos: number | null,
   note: string,
+  customerAtFault: boolean,
 ): Promise<ErrandActionResult> {
-  return run(() => resolveCancelCase({ caseId, outcome, paidBackCentavos, note }));
+  return run(() => resolveCancelCase({ caseId, outcome, paidBackCentavos, note, customerAtFault }));
 }
 
 /** Close a "Pin was wrong" report (ADR-031). */

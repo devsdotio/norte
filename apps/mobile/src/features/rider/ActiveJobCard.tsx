@@ -2,6 +2,7 @@ import {
   ErrandStatus,
   canReportWrongPin,
   centavosToPhp,
+  doorGoodsCentavos,
   nextRiderStatus,
   reportablePins,
   type PinKind,
@@ -19,11 +20,13 @@ import {
   space,
   type,
 } from "@/components/kit";
-import type { ErrandRow } from "@/lib/errands";
+import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 
 import { ADVANCE_LABEL, STATUS_LABEL, jobStepFor, jobSteps } from "./catalog";
+import { CustomerLine } from "./CustomerLine";
 import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
+import { newCustomerSpendLine } from "./over-cap";
 
 import { pesoFromCentavos as peso } from "@/features/shared/money";
 
@@ -38,6 +41,7 @@ export type ReceiptForm = {
 
 export type SettleForm = {
   dueCentavos: number;
+  /** Receipt goods collected at the door (0 when the customer paid the store). */
   receiptGoodsCentavos: number;
   tipCentavos: number;
   cash: string;
@@ -77,6 +81,8 @@ type ActiveJobCardProps = {
   dropoff: DropoffForm;
   pinReport: PinReportForm;
   sellerProof?: SellerProofView | null;
+  /** F1.2 — the customer's name and track record; null until loaded or if hidden. */
+  customer?: ErrandCustomer | null;
 };
 
 /** A job in progress: tracker, then the one action its stage needs. */
@@ -90,9 +96,16 @@ export function ActiveJobCard({
   dropoff,
   pinReport,
   sellerProof,
+  customer,
 }: ActiveJobCardProps) {
   const next = nextRiderStatus(job.status, job.kind);
   const isPabili = job.kind === "pabili";
+  // Goods are collected at the door only on a rider-fronted Pabili.
+  const estDoorGoods = doorGoodsCentavos({
+    kind: job.kind,
+    settlementMode: job.settlementMode,
+    goodsCentavos: job.estimatedGoodsCentavos,
+  });
   const pinsLeft = reportablePins(job.kind, job.pickupPoint != null).filter(
     (pin) => !pinReport.reported.includes(pin),
   );
@@ -104,7 +117,11 @@ export function ActiveJobCard({
         <Text style={styles.title} numberOfLines={3}>
           {job.description ?? (isPabili ? "Pabili request" : "Padeliver request")}
         </Text>
+        <CustomerLine customer={customer} />
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
+        {job.goodsCapCentavos != null ? (
+          <JobInfo icon="alert-circle-outline">{newCustomerSpendLine(job.goodsCapCentavos)}</JobInfo>
+        ) : null}
         {!isPabili && job.pickupHint ? <JobInfo icon="cube-outline">{job.pickupHint}</JobInfo> : null}
         {sellerProof ? (
           <JobInfo icon="receipt-outline">
@@ -116,7 +133,7 @@ export function ActiveJobCard({
         ) : null}
         {job.status !== ErrandStatus.InTransit ? (
           <JobInfo icon="cash-outline">
-            {`Est. collect at door ${peso(job.estimatedGoodsCentavos + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+            {`Est. collect at door ${peso(estDoorGoods + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
           </JobInfo>
         ) : null}
       </View>
@@ -180,7 +197,9 @@ export function ActiveJobCard({
           />
           <Text style={styles.stageTitle}>Cash at the door</Text>
           <View>
-            {isPabili ? <SummaryRow label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} /> : null}
+            {isPabili && settle.receiptGoodsCentavos > 0 ? (
+              <SummaryRow label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} />
+            ) : null}
             <SummaryRow label="Delivery" value={peso(job.deliveryFeeCentavos)} />
             {job.serviceFeeCentavos > 0 ? (
               <SummaryRow label="Service fee" value={peso(job.serviceFeeCentavos)} />

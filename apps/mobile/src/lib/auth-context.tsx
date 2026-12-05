@@ -13,6 +13,8 @@ import { PROTO_USER_ID } from "@/prototype/backend";
 import { PROTOTYPE_MODE, protoDelay } from "@/prototype/mode";
 
 import { clearPlaceSkipped } from "./customer-address";
+import { fetchOwnCustomerProfile, type CustomerProfile } from "./customer-profile";
+import { getAppFlavor } from "./flavor";
 import { supabase, supabaseConfigured } from "./supabase";
 import { friendlyOtpVerifyError, friendlyPhoneAuthError, toE164Philippines } from "./phone";
 
@@ -34,6 +36,17 @@ function prototypeSession(e164: string): Session {
   } as Session;
 }
 
+/** The profile, or the reason it couldn't be read ("couldn't read" is not "missing"). */
+async function readProfile(
+  userId: string,
+): Promise<{ profile: CustomerProfile; error?: undefined } | { profile?: undefined; error: string }> {
+  try {
+    return { profile: await fetchOwnCustomerProfile(userId) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "We couldn't load your account." };
+  }
+}
+
 type AuthContextValue = {
   session: Session | null;
   user: User | null;
@@ -45,6 +58,22 @@ type AuthContextValue = {
     token: string,
   ) => Promise<{ error?: string; userId?: string }>;
   signOut: () => Promise<void>;
+  /**
+   * Customer flavor: the signed-in person's `display_name` and
+   * `customer_privacy_version` (F1.2). `null` while loading or if it couldn't
+   * be read; see `profileLoading` and `profileError`. Use `profileGate()`
+   * to decide the Name step: an unread profile is never a missing one.
+   */
+  profile: CustomerProfile | null;
+  /** True until the profile for the signed-in customer has been read (or failed). */
+  profileLoading: boolean;
+  /** Why the last read failed; cleared by a successful read. */
+  profileError: string | null;
+  /**
+   * Read the profile again: after the Name step or an Account edit saved, or
+   * as Retry after a failed read. A failed refresh keeps the last good profile.
+   */
+  refreshProfile: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -52,6 +81,12 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<CustomerProfile | null>(null);
+  const [profileLoadedFor, setProfileLoadedFor] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  // Only the customer app asks for a name and privacy consent (riders order
+  // through it too); the rider app never reads this.
+  const profileUserId = getAppFlavor() === "customer" ? (session?.user.id ?? null) : null;
 
   useEffect(() => {
     if (PROTOTYPE_MODE || !supabaseConfigured) {
@@ -72,6 +107,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sub.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    setProfile(null);
+    setProfileError(null);
+    setProfileLoadedFor(null);
+    if (!profileUserId) return;
+    let cancelled = false;
+    void readProfile(profileUserId).then((next) => {
+      if (cancelled) return;
+      setProfile(next.profile ?? null);
+      setProfileError(next.error ?? null);
+      setProfileLoadedFor(profileUserId);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profileUserId]);
+
+  const refreshProfile = useCallback(async () => {
+    if (!profileUserId) return;
+    // With no profile yet (a Retry), show loading again while it reads.
+    if (!profile) setProfileLoadedFor(null);
+    const next = await readProfile(profileUserId);
+    if (next.profile) setProfile(next.profile);
+    setProfileError(next.error ?? null);
+    setProfileLoadedFor(profileUserId);
+  }, [profileUserId, profile]);
 
   const sendPhoneOtp = useCallback(async (localPhone: string) => {
     const e164 = toE164Philippines(localPhone);
@@ -136,8 +198,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sendPhoneOtp,
       verifyPhoneOtp,
       signOut,
+      profile,
+      profileLoading: !!profileUserId && profileLoadedFor !== profileUserId,
+      profileError,
+      refreshProfile,
     }),
-    [session, loading, sendPhoneOtp, verifyPhoneOtp, signOut],
+    [
+      session,
+      loading,
+      sendPhoneOtp,
+      verifyPhoneOtp,
+      signOut,
+      profile,
+      profileUserId,
+      profileLoadedFor,
+      profileError,
+      refreshProfile,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -21,6 +21,10 @@ export const PHASE1_BOGO = {
   shortTripMeters: 150,
   /** Customers with this many wrong-pin reports from riders are flagged for ops review (ADR-031). */
   wrongPinFlagReports: 2,
+  /** New customers: max goods value (PHP) per errand until they have enough delivered errands (F1.2). */
+  newCustomerGoodsCapPhp: 300,
+  /** Delivered errands after which the new-customer goods cap lifts (F1.2). */
+  newCustomerUntilDelivered: 2,
   floatReserveMultiplier: DEFAULT_FLOAT_RESERVE_MULTIPLIER,
   tierCashCapPhp: { ...DEFAULT_TIER_CASH_CAP_PHP },
   /** Platform commission on delivery fee only during pilot */

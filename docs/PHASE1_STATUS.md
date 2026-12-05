@@ -1,6 +1,6 @@
 # Phase 1 (Bogo) — implementation status
 
-**Last updated:** 2026-12-04 · **Branch snapshot:** `docs/pilot-hardening` (staging + PR 18 map UI)
+**Last updated:** 2026-12-05 · **Branch snapshot:** `feat/F1.2-customer-trust`
 
 Canonical feature IDs: `docs/FEATURES.md`. Who is working on what right now: `docs/team/WORKBOARD.md`. Concept-PDF differences: `docs/BLUEPRINT_ALIGNMENT.md`. Locked numbers: `docs/PHASE1_LOCKED.md`. Sprint order: `docs/ROADMAP.md`. **Can we run the pilot yet?** `docs/PILOT_CHECKLIST.md`. Current build order: `docs/plans/pilot-hardening.md`.
 
@@ -51,7 +51,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **36 files**, head `20251205090000_padeliver_seller_proof.sql`; **all 36 applied to hosted** `NorteExpress` (`db push --linked`; `20251205090000` Padeliver seller proof pushed 2026-12-05 after PR 28 merged)
+- [x] `supabase/migrations/*.sql` in repo — **40 files**, head `20251206120000_customer_track_record.sql`; **the 4 customer-trust migrations (`20251206090000`–`20251206120000`, F1.2 / F1.11) are NOT on hosted yet**; the first 36 are applied to hosted `NorteExpress` (`db push --linked`; `20251205090000` Padeliver seller proof pushed 2026-12-05 after PR 28 merged)
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
@@ -70,7 +70,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
 | F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization; needs Phone provider + real SMS vendor |
-| F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding (name, tier) + `ensure_user_profile`. Customers set a saved place (barangay + landmark, optional in-zone GPS point) as sign-up step 3 — `customer_addresses` + `save_customer_address` (ADR-023); skippable. Customer name/profile editing absent |
+| F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding (name, tier) + `ensure_user_profile`. Customers set a saved place (barangay + landmark, optional in-zone GPS point) as sign-up step 3 — `customer_addresses` + `save_customer_address` (ADR-023); skippable. **Customer name + privacy consent built** (branch `feat/F1.2-customer-trust`, `20251206090000`, SQL `customer_profile_trust`): sign-up is Phone → Code → Name → Place; `customer_complete_profile` stores the name (2–60 chars) and the accepted privacy version; Account → "Your name" edits it (consent isn't re-asked). A rider account (name already locked) is asked for consent only. A profile that can't be read shows "Try again", not the Name step. The in-app privacy notice text is a **draft** — final text is a launch blocker (`docs/COMPLIANCE.md`). Not on hosted, not tried on a phone |
 | F1.3 | Vehicle tier | ✅ | Rider onboarding tier step; tier drives float caps and matching |
 | F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft`; queue flags license/plate/OR/CR/photo reuse across accounts, including rejected riders (advisory, ADR-017). Uploads go through the `kyc-upload` Edge Function: bytes are sniffed and re-encoded to JPEG (EXIF/GPS stripped), and the bucket rejects client writes (ADR-018) |
 | F1.5 | Selfie liveness | 🔧 | Every KYC image is captured in-app (front lens for the selfie, rear for documents; no gallery uploads) and ops compares the selfie to the license; no automated liveness/spoof detection and no pre-shift recheck |
@@ -79,6 +79,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | F1.8 | One account per person, trust lock | 🔧 | `20251202090000`: government ID / license / plate claimed at submit (`rider_unique_claims`), server KYC gate on online/cash/accept, rider writes via RPC only, locked while pending/approved/suspended, ops transitions via `admin_*` RPCs with a stored remark history (`rider_kyc_events`). Rider identity screen and admin reject-with-reason are built; admin suspend (with reason) / reinstate and remark history are on web-admin Riders, and riders see their own history on the review screen; on hosted |
 | F1.9 | Rider profile & edit requests | ⬜ | ADR-022. Submitting an edit request takes the rider offline until ops decides |
 | F1.10 | Admin "Send back" | 🔧 | Built on `feat/F1.10-admin-send-back`: `admin_set_rider_status` allows pending → resubmit with a reason (≥ 10 chars), pinned to the submission on screen; it clears `kyc_submitted_at` so a stale tab can't approve or reject over it; logs `sent_back` (migration `20251204110000`, SQL `admin_send_back`). KYC queue: **Send back** button, reason pre-filled with the missing photos, "Missing: … send back" hint. On hosted 2026-12-04; not yet clicked through in the admin UI |
+| F1.11 | Customer trust | 🔧 | **Built on `feat/F1.2-customer-trust`** (ADR-033; migrations `20251206090000`–`20251206120000`, **not on hosted**; SQL `customer_profile_trust`, `customer_starter_cap`, `customer_over_cap_receipts`, `customer_track_record`): (1) a **starter cap** — a `rider_fronts_cod` Pabili over ₱300 of items is refused for a customer with fewer than 2 delivered errands; the cap is stored on the errand (`goods_cap_centavos`), **per errand, not a total across open errands (open question)**; Padeliver and pay-the-store are not capped. (2) **Over-cap receipts**: the rider sees "New customer: spend up to ₱300", and a receipt over it needs an explicit confirm (`receipt_over_cap_confirmed_at`; ops sees "Over new-customer limit"). (3) **Track record for riders**: name + "New customer" / "N delivered" (+ no-shows) from `rider_errand_customer`, only for the rider on that errand; live Fastest-rider offers (F2.8) will need the same line. (4) **Suspend**: `admin_set_customer_status` (reason ≥ 10 chars, logged in `customer_status_events`); a suspended customer cannot create an errand, but an errand already confirmed still settles. (5) **No-shows**: ops answers "Was this the customer's fault?" when settling a "to settle" case (`customer_at_fault`; cases settled before the migration count as not at fault). (6) web-admin **Customers** page (`admin_customers`: counts, flagged wrong-pin customers, suspend/reinstate; riders who never ordered are left out) and Settings → New customers (cap, delivered count, wrong-pin threshold). Not tried on a phone or in the browser |
 
 ### 1.2 Norte Pabili
 
@@ -87,7 +88,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | F2.1 | Create request | 🔧 | Request form (`app/(customer)/request.tsx`) (description, category, budget, drop-off + store pins) quotes first and orders with `create_errand_v2` (PR 18). **No photo attachment**; no Padeliver form |
 | F2.2 | Pick rider | 🔧 | Nearby list from `match_riders_nearby` (distance, tier, available float) matched at the errand's pins; per-rider fees via `quote_rider_fees` + `customer_select_rider_v2` on the rider basis. Rider name/avatar not exposed; the picked rider is alerted while Norte is open (F5.6 part 1), not yet with the app closed |
 | F2.3 | Accept / decline / timeout | ✅ | Rider **Incoming jobs**: accept (reserves float) / decline + 5-min countdown; stale picks swept every minute by `expire_stale_rider_confirms()` via pg_cron, manual RPC still available |
-| F2.4 | Settlement mode UI | ⬜ | `resolveSettlementMode` runs in the customer form with float treated as infinite; no visible choice, no over-float/prefund warning |
+| F2.4 | Settlement mode UI | 🔧 | **Pay-the-store choice built** (branch `feat/F1.2-customer-trust`, not on hosted): the Pabili form offers "Rider pays, I pay the rider" (`rider_fronts_cod`, default) and "I'll pay the store myself" (`customer_paid_seller`); over the new-customer cap it pre-selects the second. Shared `doorGoodsCentavos` (`@norte/shared`) makes a pay-the-store Pabili show and collect delivery + service fee only, never the goods, in the form, tracker and rider cards. **Gap:** a pay-the-store Pabili cannot attach a seller proof yet (`customer_attach_seller_proof` is Padeliver-only; needs a migration). Still open: over-float warning, prefund (`customer_prefund_rider`) |
 | F2.5 | Receipt capture | ✅ | `rider_submit_receipt` (photo + actual goods total, bucket `errand-receipts`); the photo is taken with the in-app camera only, no gallery (2026-12-04, like KYC) moves purchasing → in_transit; customer sees total, door amount and a signed-URL photo |
 | F2.7 | Store directory | 🚫 | Phase 2. The customer home tab shows a mock store list with fictional sample data (`apps/mobile/src/features/stores/data.ts`); not connected to Supabase |
 | F2.8 | Fastest rider | ⬜ | ADR-027: offer to the closest eligible riders, first to accept wins |
@@ -161,7 +162,9 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 - Only "Pick my rider"; no Fastest rider — F2.8
 - Seller-paid proof not shown in web-admin yet (customer + rider see it)
 - Padeliver: no cargo size (F3.2); not yet tried on a phone
-- Pabili requests cannot attach photos (F2.1) and the customer cannot choose a settlement mode (F2.4)
+- Pabili requests cannot attach photos (F2.1); the customer can choose rider-pays or pay-the-store (F2.4 partial) but not prefund, and cannot attach a seller proof to a Pabili
+- Customer trust (F1.11): the starter cap is **per errand**, so a new customer can hold several ₱300 cash-on-delivery Pabili errands at once; whether to cap the total across open errands is an open question for the developer
+- Customer trust migrations, mobile and admin screens are built but **not on hosted** and not tried on a phone or in the browser
 - Pilot success metrics in `docs/PILOT.md` cannot be measured yet (no trip-duration or dispute reporting)
 
 **Engineering**
@@ -198,6 +201,6 @@ Build order from `docs/plans/pilot-hardening.md` (each its own PR to `staging`):
 7. **F3.4** proof of delivery + "Pin was wrong".
 8. **F3.1** Padeliver form.
 
-After that: F2.4 settlement-mode selector, F6.5 receipt mismatch, F6.2 prefund, F5.5 chat, F7.1–F7.3 safety, Google Routes (ADR-030) once billing exists.
+After that: F1.11 follow-ups (final privacy notice text, per-customer total cap decision, seller proof on pay-the-store Pabili), F2.4 over-float warning and prefund, F6.5 receipt mismatch, F6.2 prefund, F5.5 chat, F7.1–F7.3 safety, Google Routes (ADR-030) once billing exists.
 
 When a row moves to ✅, update **`docs/FEATURES.md`** in the same PR.

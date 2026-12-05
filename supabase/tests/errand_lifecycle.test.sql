@@ -35,6 +35,12 @@ select public.admin_set_zone_fare('00000000-0000-4000-8000-0000000000a5',
 -- Data already on this database must not show up in counts (rolled back).
 update public.rider_presence set online = false;
 update public.errands set confirm_expires_at = null where confirm_expires_at is not null;
+-- Fixture (F1.2, 20251206100000): customer e1 already has 2 delivered errands, so the
+-- new-customer goods cap (₱300 COD Pabili) does not apply to the ₱1,000 budget below.
+insert into public.errands (zone_id, customer_id, kind, status, settlement_mode, dropoff_landmark)
+select z.id, '00000000-0000-4000-8000-0000000000e1', 'padeliver', 'delivered', 'customer_paid_seller', 'test fixture history'
+from public.service_zones as z, generate_series(1, 2)
+where z.slug = 'bogo-city';
 insert into public.rider_profiles (profile_id, vehicle_tier, kyc_status) values
   ('00000000-0000-4000-8000-0000000000d1', 2, 'approved'),
   ('00000000-0000-4000-8000-0000000000d2', 1, 'approved');

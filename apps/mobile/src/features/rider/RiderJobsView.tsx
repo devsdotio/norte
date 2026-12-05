@@ -12,7 +12,7 @@ import {
   StatTile,
   space,
 } from "@/components/kit";
-import type { ErrandRow } from "@/lib/errands";
+import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 import type { PinKind } from "@norte/shared";
 
 import {
@@ -41,6 +41,8 @@ export type RiderJobsViewProps = {
   settleFor: (job: ErrandRow) => SettleForm;
   dropoffFor: (job: ErrandRow) => DropoffForm;
   pinReportFor: (job: ErrandRow) => PinReportForm;
+  /** F1.2 — the customer's name and track record per job, once loaded. */
+  customerFor?: (job: ErrandRow) => ErrandCustomer | null;
   /** Padeliver seller-paid proof, when the customer added one. */
   sellerProofFor?: (job: ErrandRow) => SellerProofView | null;
   /** The job whose "Pin was wrong" dialog is open. */
@@ -90,6 +92,7 @@ export function RiderJobsView(p: RiderJobsViewProps) {
                 dropoff={p.dropoffFor(job)}
                 pinReport={p.pinReportFor(job)}
                 sellerProof={p.sellerProofFor?.(job) ?? null}
+                customer={p.customerFor?.(job) ?? null}
               />
             ))}
           </View>
@@ -128,6 +131,7 @@ export function RiderJobsView(p: RiderJobsViewProps) {
               <IncomingJobCard
                 key={job.id}
                 job={job}
+                customer={p.customerFor?.(job) ?? null}
                 remaining={secondsLeft(job.confirmExpiresAt, p.nowMs)}
                 acting={p.actingId === job.id}
                 locked={p.actingId != null}

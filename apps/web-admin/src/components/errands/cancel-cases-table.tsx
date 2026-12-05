@@ -4,7 +4,7 @@ import { errandStatusLabel } from "@norte/shared";
 import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
 
 import { CancelCaseResolveControl } from "./cancel-case-resolve-control";
-import { peso } from "./errands-table";
+import { CustomerLink, OverCapBadge, peso } from "./errands-table";
 
 /**
  * "To settle": Pabili errands cancelled after the rider started shopping with
@@ -40,7 +40,9 @@ export function CancelCasesTable({ rows }: { rows: CancelCaseRow[] }) {
               <span className="font-semibold">{row.riderName}</span>
               {row.riderPhone ? <span className="block text-xs text-ink-muted">{row.riderPhone}</span> : null}
             </td>
-            <td className="text-ink-muted">{row.customerName}</td>
+            <td>
+              <CustomerLink id={row.customerId} name={row.customerName} />
+            </td>
             <td className="text-ink-muted">{row.dropoffLandmark}</td>
             <td>
               {row.receiptGoodsCentavos != null ? (
@@ -56,6 +58,7 @@ export function CancelCasesTable({ rows }: { rows: CancelCaseRow[] }) {
                   <span className="block text-xs text-ink-muted">budget; no receipt sent</span>
                 </>
               )}
+              {row.overCapConfirmedAt ? <OverCapBadge /> : null}
             </td>
             <td className="text-right">
               <CancelCaseResolveControl

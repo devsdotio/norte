@@ -77,9 +77,9 @@ grant execute on function pg_temp.job(text, text, text, bigint, text) to public;
 -- 1. Who can do what ----------------------------------------------------------------------
 select ok(not has_function_privilege('authenticated', 'public.release_errand_float_on_cancel(uuid, uuid)', 'execute'),
   'apps cannot call the release helper');
-select ok(not has_function_privilege('authenticated', 'public.admin_resolve_cancel_case(uuid, uuid, text, bigint, text)', 'execute'),
+select ok(not has_function_privilege('authenticated', 'public.admin_resolve_cancel_case(uuid, uuid, text, bigint, text, boolean)', 'execute'),
   'apps cannot settle a case');
-select ok(has_function_privilege('service_role', 'public.admin_resolve_cancel_case(uuid, uuid, text, bigint, text)', 'execute'),
+select ok(has_function_privilege('service_role', 'public.admin_resolve_cancel_case(uuid, uuid, text, bigint, text, boolean)', 'execute'),
   'web-admin (service role) can settle a case');
 select ok(not has_table_privilege('authenticated', 'public.errand_cancel_cases', 'insert')
           and not has_table_privilege('authenticated', 'public.errand_cancel_cases', 'update'),
@@ -182,7 +182,7 @@ select public.rider_advance_errand(pg_temp.eid('gc admin order'), 'purchasing');
 select public.cancel_active_errand(pg_temp.eid('gc admin order'));
 reset role;
 select throws_ok(
-  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b4', (pg_temp.case_for('gc admin order')).id, 'nothing_bought', null, null)$$,
+  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b4', (pg_temp.case_for('gc admin order')).id, 'nothing_bought', null, null, false)$$,
   '42501', 'You cannot settle an errand you are part of.', 'an admin cannot settle a case they are part of');
 
 -- The table refuses a half-settled row even from a privileged writer.
@@ -192,36 +192,36 @@ select throws_ok(
 
 -- 6. Ops settles a case -----------------------------------------------------------------------
 select throws_ok(
-  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b1', (pg_temp.case_for('gc shopping')).id, 'nothing_bought', null, null)$$,
+  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b1', (pg_temp.case_for('gc shopping')).id, 'nothing_bought', null, null, false)$$,
   '42501', 'admin required', 'a non-admin cannot settle');
 select throws_ok(
-  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b3', (pg_temp.case_for('gc shopping')).id, 'lost', null, null)$$,
+  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b3', (pg_temp.case_for('gc shopping')).id, 'lost', null, null, false)$$,
   '22023', null, 'an unknown outcome is refused');
 select throws_ok(
-  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b3', (pg_temp.case_for('gc shopping')).id, 'rider_paid_back', null, null)$$,
+  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b3', (pg_temp.case_for('gc shopping')).id, 'rider_paid_back', null, null, false)$$,
   '22023', null, '"Rider paid back" needs an amount');
 select throws_ok(
-  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b3', (pg_temp.case_for('gc shopping')).id, 'rider_kept_goods', 5000, null)$$,
+  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b3', (pg_temp.case_for('gc shopping')).id, 'rider_kept_goods', 5000, null, false)$$,
   '22023', null, 'other outcomes take no amount');
 select throws_ok(
-  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b3', gen_random_uuid(), 'nothing_bought', null, null)$$,
+  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b3', gen_random_uuid(), 'nothing_bought', null, null, false)$$,
   'P0001', 'case not found', 'an unknown case is refused');
 select is((pg_temp.case_for('gc shopping')).status, 'open', 'refusals leave the case open');
 
 select is(
   (select status from public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b3',
-     (pg_temp.case_for('gc on the way')).id, 'rider_paid_back', 8000, '  Paid in cash at the office  ')),
+     (pg_temp.case_for('gc on the way')).id, 'rider_paid_back', 8000, '  Paid in cash at the office  ', false)),
   'resolved', 'ops settles: rider paid back ₱80');
 select is((pg_temp.case_for('gc on the way')).paid_back_centavos, 8000::bigint, 'the amount is kept');
 select is((pg_temp.case_for('gc on the way')).resolution_note, 'Paid in cash at the office', 'the note is trimmed');
 select is((pg_temp.case_for('gc on the way')).resolved_by, '00000000-0000-4000-8000-0000000000b3'::uuid,
   'and who settled it');
 select throws_like(
-  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b3', (pg_temp.case_for('gc on the way')).id, 'nothing_bought', null, null)$$,
+  $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b3', (pg_temp.case_for('gc on the way')).id, 'nothing_bought', null, null, false)$$,
   '%already settled%', 'a settled case cannot be settled again');
 select is(
   (select outcome from public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b3',
-     (pg_temp.case_for('gc shopping')).id, 'rider_kept_goods', null, null)),
+     (pg_temp.case_for('gc shopping')).id, 'rider_kept_goods', null, null, false)),
   'rider_kept_goods', 'a case can be settled with no note');
 select is(pg_temp.declared(), 140000::bigint, 'settling does not change declared cash (the rider re-declares)');
 

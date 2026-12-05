@@ -36,7 +36,7 @@ type Pin =
   | { state: "denied" };
 
 /**
- * Customer place (ADR-023). Sign-up step 3 by default; `?edit=1` opens it from
+ * Customer place (ADR-023). Sign-up step 4 by default; `?edit=1` opens it from
  * Home to change the saved place (no tracker, no skip, Cancel goes back).
  */
 export default function LocationScreen() {
@@ -149,7 +149,7 @@ export default function LocationScreen() {
       tag={editing ? "Riders use this for every errand." : "Pabili and Padeliver in Bogo City."}
       headline={editing && place ? "Change your\nplace" : "Where do\nwe deliver?"}
       steps={editing ? undefined : authStepsFor("customer")}
-      step={2}
+      step={3}
       title="Your place"
       subtitle="Tell riders how to find you the way you'd tell a neighbour: your barangay and a landmark."
       footer={

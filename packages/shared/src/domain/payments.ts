@@ -35,6 +35,21 @@ export function commissionOnDeliveryCentavos(
 }
 
 /**
+ * Goods the customer pays the rider for at the door: only on a `rider_fronts_cod`
+ * Pabili (the rider bought them). Pay-the-store, prefunded and Padeliver errands: 0.
+ * Mirrors `rider_settle_errand`. Feed the result to `doorSettlementDueCentavos`.
+ */
+export function doorGoodsCentavos(input: {
+  kind: RequestKind;
+  settlementMode: SettlementMode;
+  goodsCentavos: number;
+}): number {
+  return input.kind === RequestKind.Pabili && input.settlementMode === SettlementMode.RiderFrontsCod
+    ? input.goodsCentavos
+    : 0;
+}
+
+/**
  * F2.6 — cash the customer owes at the door, in centavos.
  * Goods are only collected for `rider_fronts_cod` Pabili (prefunded goods are already paid).
  */

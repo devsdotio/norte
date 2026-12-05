@@ -15,6 +15,12 @@ insert into public.rider_profiles (profile_id, vehicle_tier, kyc_status) values
   ('00000000-0000-4000-8000-0000000006dd', 2, 'approved');
 insert into public.rider_credit_ledger (rider_id, entry, amount_centavos, actor_id, reason)
 values ('00000000-0000-4000-8000-0000000006dd', 'adjustment', 100000, '00000000-0000-4000-8000-0000000006dd', 'test fixture credit');
+-- Fixture (F1.2, 20251206100000): customer cc already has 2 delivered errands, so the
+-- new-customer goods cap (₱300 COD Pabili) does not apply to the budgets below.
+insert into public.errands (zone_id, customer_id, kind, status, settlement_mode, dropoff_landmark)
+select z.id, '00000000-0000-4000-8000-0000000006cc', 'padeliver', 'delivered', 'customer_paid_seller', 'test fixture history'
+from public.service_zones as z, generate_series(1, 2)
+where z.slug = 'bogo-city';
 update public.rider_presence set online = false;
 update public.rider_presence set
   online = true,

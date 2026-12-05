@@ -6,6 +6,7 @@ import {
   computeFloatReservePhp,
   computePlatformCommissionOnDeliveryPhp,
   doorChangeCentavos,
+  doorGoodsCentavos,
   doorSettlementDueCentavos,
   effectiveCashLimitPhp,
   resolveSettlementMode,
@@ -117,6 +118,22 @@ describe("door settlement (F2.6)", () => {
     expect(
       doorSettlementDueCentavos({ goodsCentavos: 0, deliveryFeeCentavos: 5_500 }),
     ).toBe(5_500);
+  });
+
+  it("collects goods only on a rider-fronts-COD Pabili (F2.4)", () => {
+    const goodsCentavos = 42_000;
+    expect(
+      doorGoodsCentavos({ kind: RequestKind.Pabili, settlementMode: SettlementMode.RiderFrontsCod, goodsCentavos }),
+    ).toBe(42_000);
+    expect(
+      doorGoodsCentavos({ kind: RequestKind.Pabili, settlementMode: SettlementMode.CustomerPaidSeller, goodsCentavos }),
+    ).toBe(0);
+    expect(
+      doorGoodsCentavos({ kind: RequestKind.Pabili, settlementMode: SettlementMode.CustomerPrefundRider, goodsCentavos }),
+    ).toBe(0);
+    expect(
+      doorGoodsCentavos({ kind: RequestKind.Padeliver, settlementMode: SettlementMode.CustomerPaidSeller, goodsCentavos }),
+    ).toBe(0);
   });
 
   it("returns change but never a negative amount", () => {

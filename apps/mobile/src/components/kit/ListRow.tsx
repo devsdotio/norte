@@ -17,6 +17,8 @@ type ListRowProps = {
   divider?: boolean;
   danger?: boolean;
   disabled?: boolean;
+  /** What pressing the row does, when the label doesn't say (e.g. "Edit your name"). */
+  accessibilityHint?: string;
 };
 
 /** One line of a list card ("↻ Repeat last order"). */
@@ -30,6 +32,7 @@ export function ListRow({
   divider = true,
   danger,
   disabled,
+  accessibilityHint,
 }: ListRowProps) {
   const content = (
     <>
@@ -58,6 +61,7 @@ export function ListRow({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={detail ? `${label}, ${detail}` : label}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
       disabled={disabled}

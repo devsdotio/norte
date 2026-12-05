@@ -3,9 +3,11 @@ import {
   RequestKind,
   formatPlace,
   isErrandOpen,
+  defaultPaymentChoice,
+  newCustomerGoodsLimit,
   phpToCentavos,
   quoteIsFresh,
-  resolveSettlementMode,
+  SettlementMode,
   type LatLng,
 } from "@norte/shared";
 import { router, useLocalSearchParams } from "expo-router";
@@ -16,8 +18,15 @@ import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
 import type { StoreMode } from "@/features/customer/DeliverySection";
 import { PinPickerModal } from "@/features/map/PinPickerModal";
 import { usePabiliList } from "@/features/stores/pabili-list";
+import { useAuth } from "@/lib/auth-context";
 import { confirmAction } from "@/lib/confirm";
 import { useCustomerPlace } from "@/lib/customer-place-context";
+import {
+  fetchCustomerTrust,
+  newCustomerCapHint,
+  type CustomerTrust,
+  type PabiliPaymentChoice,
+} from "@/lib/customer-trust";
 import { haptics } from "@/lib/haptics";
 import { useLiveErrands } from "@/lib/use-live-errands";
 import {
@@ -110,6 +119,32 @@ export default function PabiliRequestScreen() {
     const php = Number.parseFloat(budget.replace(/,/g, ""));
     return Number.isFinite(php) && php > 0 ? phpToCentavos(php) : null;
   }, [budget]);
+
+  // F1.2 — a new customer's cash-on-delivery limit. If it can't load, no hint;
+  // create_errand_v2 still enforces the limit and its refusal is shown as written.
+  const { session } = useAuth();
+  const customerId = session?.user.id ?? null;
+  const [trust, setTrust] = useState<CustomerTrust | null>(null);
+  const loadTrust = useCallback(async () => {
+    if (!customerId || padeliver) return;
+    try {
+      setTrust(await fetchCustomerTrust(customerId));
+    } catch {
+      setTrust(null);
+    }
+  }, [customerId, padeliver]);
+  useEffect(() => {
+    void loadTrust();
+  }, [loadTrust]);
+  const goodsLimit = trust ? newCustomerGoodsLimit(trust.deliveredCount, trust.settings) : null;
+
+  // F2.4 (partial) — who pays the store. Re-suggested only when the budget crosses
+  // the limit, so the customer's own choice survives further typing.
+  const [paymentChoice, setPaymentChoice] = useState<PabiliPaymentChoice>(SettlementMode.RiderFrontsCod);
+  const suggestedChoice = defaultPaymentChoice(budgetCentavos ?? 0, goodsLimit);
+  useEffect(() => {
+    setPaymentChoice(suggestedChoice);
+  }, [suggestedChoice]);
 
   /** Ask the server for a fee; only the newest request's answer is kept. */
   const requestQuote = useCallback(async (): Promise<DeliveryQuote | null> => {
@@ -258,6 +293,12 @@ export default function PabiliRequestScreen() {
       setDropoffProof(null);
     }
   }, []);
+
+  // A delivered errand counts towards lifting the new-customer limit.
+  const createdDelivered = created?.status === ErrandStatus.Delivered;
+  useEffect(() => {
+    if (createdDelivered) void loadTrust();
+  }, [createdDelivered, loadTrust]);
 
   function onRefreshStatus() {
     if (created) void reloadErrand(created.id, false);
@@ -424,14 +465,9 @@ export default function PabiliRequestScreen() {
       return;
     }
 
-    // F2.4 (settlement mode UI) lands later; the pilot default is rider-fronts-COD.
-    const settlementMode = resolveSettlementMode({
-      requestKind: RequestKind.Pabili,
-      estimatedGoodsPhp: budgetPhp,
-      riderAvailableFloatPhp: Number.POSITIVE_INFINITY,
-      requiresAdvancePayment: false,
-      customerPrefersPrefund: false,
-    });
+    // The customer's choice; the server re-checks it (new-customer limit, F1.2).
+    // Pay-the-store has no seller-proof upload yet: that is Padeliver-only for now.
+    const settlementMode = paymentChoice;
 
     setBusy(true);
     setError(null);
@@ -490,6 +526,11 @@ export default function PabiliRequestScreen() {
           onRemoveScreenshot: () => setSellerShot(null),
           note: sellerNote,
           onNote: setSellerNote,
+        }}
+        payment={{
+          choice: paymentChoice,
+          onChoice: setPaymentChoice,
+          capHint: trust && goodsLimit !== null ? newCustomerCapHint(trust.settings) : null,
         }}
         form={{
           description,
