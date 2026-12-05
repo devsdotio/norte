@@ -60,9 +60,15 @@ export default function CustomerHomeScreen() {
         >
           <View style={styles.promo}>
             <View style={styles.promoText}>
-              <View style={styles.promoRow}>
-                <Text style={styles.promoBig}>{`₱${PHASE1_BOGO.deliveryFeeBasePhp}`}</Text>
-                <Text style={styles.promoTag}>{"flat\ndelivery"}</Text>
+              {/* "From": the fee is set per zone by ops (flat, per km or bands), so
+                  the base is the floor, never a promise of a flat price (ADR-026). */}
+              <View
+                style={styles.promoRow}
+                accessible
+                accessibilityLabel={`Delivery from ${peso(PHASE1_BOGO.deliveryFeeBasePhp)}`}
+              >
+                <Text style={styles.promoTag}>{"Delivery\nfrom"}</Text>
+                <Text style={styles.promoBig}>{peso(PHASE1_BOGO.deliveryFeeBasePhp)}</Text>
               </View>
               <Text style={styles.promoSub}>Any Pabili in Bogo City proper. Your rider shops, you pay at the door.</Text>
             </View>

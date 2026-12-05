@@ -12,7 +12,11 @@ type PickCardProps = {
   onRemove: () => void;
 };
 
-/** One suggested item: icon, name, unit, approx price and an add / stepper control. */
+/**
+ * One suggested item: icon, name, unit, approx price, then a full-width
+ * control: "Add" until it is in the list, then a stepper. The price sits on its
+ * own line so it never crowds the stepper in a two-column grid.
+ */
 export function PickCard({ pick, qty, onAdd, onRemove }: PickCardProps) {
   return (
     <Card style={styles.card}>
@@ -23,10 +27,12 @@ export function PickCard({ pick, qty, onAdd, onRemove }: PickCardProps) {
         {pick.name}
       </Text>
       {pick.unit ? <Text style={styles.unit}>{pick.unit}</Text> : null}
+      <Text style={styles.price} accessibilityLabel={`About ${peso(pick.approxPhp)}`}>
+        {`~${peso(pick.approxPhp)}`}
+      </Text>
       <View style={styles.footer}>
-        <Text style={styles.price}>{`~${peso(pick.approxPhp)}`}</Text>
         {qty === 0 ? (
-          <RoundButton icon="add" label={`Add ${pick.name} to Pabili list`} onPress={onAdd} accent />
+          <AddButton label={`Add ${pick.name} to Pabili list`} onPress={onAdd} />
         ) : (
           <View style={styles.stepper}>
             <RoundButton icon="remove" label={`Remove one ${pick.name}`} onPress={onRemove} />
@@ -38,6 +44,26 @@ export function PickCard({ pick, qty, onAdd, onRemove }: PickCardProps) {
         )}
       </View>
     </Card>
+  );
+}
+
+function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const press = usePressDepth({ maxTilt: 0, sink: 0.96 });
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      onPressIn={press.onPressIn}
+      onPressOut={press.onPressOut}
+      onLayout={press.onLayout}
+      hitSlop={6}
+    >
+      <Animated.View style={[styles.add, press.style]}>
+        <Icon name="add" size={18} color={color.graphite} />
+        <Text style={styles.addLabel}>Add</Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -95,23 +121,39 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: color.textMuted,
   },
-  footer: {
-    marginTop: "auto",
-    paddingTop: space.sm,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.xs,
-  },
   price: {
     ...type.label,
     fontFamily: font.extrabold,
     color: color.text,
+    marginTop: space.xs,
+  },
+  footer: {
+    marginTop: "auto",
+    paddingTop: space.sm,
+  },
+  // Same height as the stepper, so a card keeps its size when an item is added.
+  // A soft tint, not solid coral: a grid of solid coral buttons would compete
+  // with the screen's one call to action, the Pabili list bar (ADR-024).
+  add: {
+    height: TOUCH - 12,
+    borderRadius: (TOUCH - 12) / 2,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.xs,
+    backgroundColor: color.coralSoft,
+    boxShadow: depth.chip,
+    backgroundImage: sheen.light,
+  },
+  addLabel: {
+    ...type.label,
+    fontFamily: font.bold,
+    color: color.graphite,
   },
   stepper: {
     flexDirection: "row",
     alignItems: "center",
-    gap: space.xs,
+    justifyContent: "space-between",
   },
   qty: {
     ...type.label,

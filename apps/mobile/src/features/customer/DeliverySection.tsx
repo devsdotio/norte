@@ -2,7 +2,7 @@ import { PHASE1_BOGO, centavosToPhp, formatDistance, type LatLng } from "@norte/
 import { useMemo } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-import { Card, Chip, KitButton, ListRow, color, radius, space, type } from "@/components/kit";
+import { Card, KitButton, ListRow, OptionCard, color, radius, space, type } from "@/components/kit";
 import type { DeliveryQuote } from "@/lib/delivery-quote";
 import type { MapPin } from "@/features/map/map-html";
 import { NorteMap } from "@/features/map/NorteMap";
@@ -48,15 +48,17 @@ export function DeliverySection(p: DeliverySectionProps) {
 
         {p.padeliver ? null : (
         <View style={styles.storeChoice} accessibilityRole="radiogroup">
-          <Chip
-            label="Any nearby store"
+          <OptionCard
             icon="storefront-outline"
+            title="Any nearby store"
+            detail="Your rider picks a store near you"
             selected={p.storeMode === "any"}
             onPress={() => p.onStoreMode("any")}
           />
-          <Chip
-            label="Pin the store"
+          <OptionCard
             icon="pin-outline"
+            title="Pin the store"
+            detail="Choose exactly where your rider buys"
             selected={p.storeMode === "pin"}
             onPress={() => p.onStoreMode("pin")}
           />
@@ -93,9 +95,8 @@ export function DeliverySection(p: DeliverySectionProps) {
 }
 
 function FeeLine(p: DeliverySectionProps) {
-  if (!p.dropoffPin) {
-    return <Text style={styles.muted}>Pin your drop-off to see the delivery fee.</Text>;
-  }
+  // The drop-off row already says the pin is needed for the fee.
+  if (!p.dropoffPin) return null;
   if (p.storeMode === "pin" && !p.storePin) {
     return <Text style={styles.muted}>{p.padeliver ? "Pin the pickup" : "Pin the store"} to see the delivery fee.</Text>;
   }
@@ -150,7 +151,7 @@ function FeeLine(p: DeliverySectionProps) {
 }
 
 const styles = StyleSheet.create({
-  storeChoice: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  storeChoice: { gap: space.sm },
   preview: { height: 160, borderRadius: radius.md },
   feeBox: {
     gap: space.xs,
