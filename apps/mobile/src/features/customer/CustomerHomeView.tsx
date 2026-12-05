@@ -1,4 +1,13 @@
-import { ErrandStatus, SELLER_PROOF_NOTE_MAX_CHARS, SettlementMode, centavosToPhp } from "@norte/shared";
+import {
+  ErrandStatus,
+  RequestKind,
+  SELLER_PROOF_NOTE_MAX_CHARS,
+  SettlementMode,
+  centavosToPhp,
+  doorGoodsCentavos,
+  doorSettlementDueCentavos,
+  phpToCentavos,
+} from "@norte/shared";
 import { ScrollView, View } from "react-native";
 
 import {
@@ -95,16 +104,29 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
   const quote = p.delivery.quote;
   const feePhp = quote ? centavosToPhp(quote.feeCentavos) : null;
   const hasBudget = Number.isFinite(budgetPhp) && budgetPhp > 0;
-  // Total = budget + the quoted fee; nothing is guessed before the server prices it.
+  // What is paid at the door, by the server's rule: the budget only when the rider
+  // fronts it, plus the quoted fees. Nothing is guessed before the server prices it.
   const estimate =
-    feePhp == null
+    quote == null || feePhp == null
       ? undefined
-      : quote?.fareBasis === "rider_store_dropoff"
+      : quote.fareBasis === "rider_store_dropoff"
         ? `+ from ${peso(feePhp)}`
         : p.padeliver
           ? peso(feePhp)
           : hasBudget
-          ? peso(budgetPhp + feePhp)
+          ? peso(
+              centavosToPhp(
+                doorSettlementDueCentavos({
+                  goodsCentavos: doorGoodsCentavos({
+                    kind: RequestKind.Pabili,
+                    settlementMode: p.payment?.choice ?? SettlementMode.RiderFrontsCod,
+                    goodsCentavos: phpToCentavos(budgetPhp),
+                  }),
+                  deliveryFeeCentavos: quote.feeCentavos,
+                  serviceFeeCentavos: quote.serviceFeeCentavos,
+                }),
+              ),
+            )
           : `+ ${peso(feePhp)} delivery`;
   const hasActive = p.errand != null && ACTIVE_STATUSES.includes(p.errand.status);
   const paysStore = p.payment?.choice === SettlementMode.CustomerPaidSeller;

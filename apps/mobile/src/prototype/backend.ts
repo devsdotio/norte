@@ -19,6 +19,7 @@ import {
   canEditKyc,
   computeDeliveryFeeCentavos,
   defaultFareConfig,
+  doorGoodsCentavos,
   doorSettlementDueCentavos,
   estimateRoadMeters,
   haversineMeters,
@@ -777,7 +778,11 @@ export async function settleErrand(input: {
   if (!errand) return { error: "That job no longer exists." };
   if (!store.dropoffProofs.has(errand.id)) return { error: "Take the drop-off photo before you collect payment." };
   const due = doorSettlementDueCentavos({
-    goodsCentavos: store.receipts.get(errand.id)?.goodsTotalCentavos ?? 0,
+    goodsCentavos: doorGoodsCentavos({
+      kind: errand.kind,
+      settlementMode: errand.settlementMode,
+      goodsCentavos: store.receipts.get(errand.id)?.goodsTotalCentavos ?? 0,
+    }),
     deliveryFeeCentavos: errand.deliveryFeeCentavos,
     serviceFeeCentavos: errand.serviceFeeCentavos,
     tipCentavos: input.tipCentavos,

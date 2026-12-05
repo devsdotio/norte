@@ -465,6 +465,7 @@ export default function PabiliRequestScreen() {
     }
 
     // The customer's choice; the server re-checks it (new-customer limit, F1.2).
+    // Pay-the-store has no seller-proof upload yet: that is Padeliver-only for now.
     const settlementMode = paymentChoice;
 
     setBusy(true);
