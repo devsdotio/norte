@@ -9,6 +9,7 @@ import { LogOut, Package, Plus } from "lucide-react";
 import { signOutAdmin } from "@/app/(admin)/auth-actions";
 import { Button } from "@/components/ui/button";
 import { CountBadge } from "@/components/ui/badge";
+import { Wordmark } from "@/components/ui/wordmark";
 
 import { useNavPending } from "./navigation-pending";
 
@@ -24,6 +25,11 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/*
+ * White floating rail — the desk-sized twin of the mobile floating tab bar:
+ * wordmark, navigation (Electric Blue for where you are), today's pilot
+ * numbers on a graphite tile, then who's signed in.
+ */
 export function Sidebar({ displayName = "Admin", kycBadge, topupBadge }: SidebarProps) {
   const pathname = usePathname();
   const { pendingHref, navigate } = useNavPending();
@@ -31,18 +37,10 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge }: Sidebar
   const current = pendingHref ?? pathname;
 
   return (
-    <aside className="sticky top-2.5 flex h-[calc(100vh-1.25rem)] w-[13.5rem] shrink-0 flex-col overflow-y-auto rounded-3xl bg-surface-card bg-sheen-light p-3 shadow-float">
-      <div className="mb-4 flex items-center gap-3 px-1.5 pt-1">
-        <div
-          aria-hidden
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-primary bg-sheen-dark text-sm font-bold text-primary-fg shadow-button-primary"
-        >
-          {displayName.slice(0, 1).toUpperCase()}
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs text-ink-muted">Hello,</p>
-          <p className="truncate text-sm font-semibold text-ink">{displayName}</p>
-        </div>
+    <aside className="sticky top-2.5 m-2.5 mr-0 flex h-[calc(100vh-1.25rem)] w-[14rem] shrink-0 flex-col overflow-y-auto rounded-3xl bg-surface-card bg-sheen-light p-3 shadow-float">
+      <div className="flex items-center justify-between px-2 pb-5 pt-2">
+        <Wordmark className="text-ink" />
+        <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-ink">Admin</span>
       </div>
 
       <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
@@ -63,14 +61,21 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge }: Sidebar
                 if (item.href !== pathname) navigate(item.href);
               }}
               className={cn(
-                "flex min-h-touch items-center gap-3 rounded-2xl px-3 text-sm font-medium",
+                "group flex min-h-touch items-center gap-3 rounded-2xl px-2 text-sm font-medium",
                 "transition-[background-color,color,box-shadow,transform] duration-fast active:scale-[0.98]",
                 active
                   ? "bg-info bg-sheen-blue text-info-fg shadow-button-blue"
                   : "text-ink-muted hover:bg-surface-muted hover:text-ink",
               )}
             >
-              <Icon aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />
+              <span
+                className={cn(
+                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-colors duration-fast",
+                  active ? "bg-white/15" : "bg-surface-muted text-ink-muted group-hover:bg-surface-card group-hover:text-info",
+                )}
+              >
+                <Icon aria-hidden className="h-[17px] w-[17px]" strokeWidth={2} />
+              </span>
               <span className="flex-1">{item.label}</span>
               {badge != null && badge > 0 ? (
                 <>
@@ -84,15 +89,28 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge }: Sidebar
       </nav>
 
       <div className="mt-4 rounded-2xl bg-graphite bg-sheen-dark p-4 text-white shadow-dark-card">
-        <div className="mb-3 flex items-center gap-2 text-xs font-medium text-graphite-fg">
-          <Package aria-hidden className="h-4 w-4" />
+        <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-white">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-graphite-raised text-accent shadow-tile">
+            <Package aria-hidden className="h-3.5 w-3.5" />
+          </span>
           Today&apos;s pilot
         </div>
-        <ul className="space-y-1 text-[11px] text-graphite-fg">
-          <li>Zone: {PHASE1_BOGO.zoneSlug}</li>
-          <li>Delivery base: ₱{PHASE1_BOGO.deliveryFeeBasePhp}</li>
-          <li>Commission: {PHASE1_BOGO.commissionRateOnDelivery * 100}% on fee</li>
-        </ul>
+        <dl className="space-y-1.5 text-[11px]">
+          <div className="flex justify-between gap-2">
+            <dt className="text-graphite-muted">Zone</dt>
+            <dd className="truncate font-semibold text-graphite-fg">{PHASE1_BOGO.zoneSlug}</dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-graphite-muted">Delivery base</dt>
+            <dd className="font-semibold tabular-nums text-graphite-fg">₱{PHASE1_BOGO.deliveryFeeBasePhp}</dd>
+          </div>
+          <div className="flex justify-between gap-2">
+            <dt className="text-graphite-muted">Commission</dt>
+            <dd className="font-semibold tabular-nums text-graphite-fg">
+              {PHASE1_BOGO.commissionRateOnDelivery * 100}% on fee
+            </dd>
+          </div>
+        </dl>
         <p className="mt-3 text-[10px] text-graphite-muted">{adminPilotTagline}</p>
         {/* Not wired yet: say so instead of a button that silently does nothing. */}
         <Button
@@ -100,7 +118,7 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge }: Sidebar
           size="sm"
           disabled
           title="Creating errands from admin is not available yet"
-          className="mt-4 w-full"
+          className="mt-3 w-full"
         >
           New errand
           <Plus aria-hidden />
@@ -108,12 +126,23 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge }: Sidebar
         </Button>
       </div>
 
-      <form action={signOutAdmin} className="mt-4">
-        <Button type="submit" variant="outline" className="w-full">
-          <LogOut aria-hidden />
-          Sign out
-        </Button>
-      </form>
+      <div className="mt-3 flex items-center gap-2.5 rounded-2xl bg-surface-muted/70 p-2 shadow-well">
+        <div
+          aria-hidden
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary bg-sheen-dark text-sm font-bold text-primary-fg shadow-button-primary"
+        >
+          {displayName.slice(0, 1).toUpperCase()}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] text-ink-muted">Hello,</p>
+          <p className="truncate text-sm font-semibold text-ink">{displayName}</p>
+        </div>
+        <form action={signOutAdmin}>
+          <Button type="submit" variant="quiet" size="sm" title="Sign out" aria-label="Sign out" className="px-2">
+            <LogOut aria-hidden />
+          </Button>
+        </form>
+      </div>
     </aside>
   );
 }

@@ -37,10 +37,35 @@ export default async function RidersPage() {
 
   const online = rows.filter((row) => row.online).length;
   const approved = rows.filter((row) => row.kycStatus === "approved").length;
+  const lowCredit =
+    credit && minOnlineCentavos != null
+      ? rows.filter((row) => {
+          const balance = credit?.get(row.id);
+          return balance != null && balance.availableCentavos < (minOnlineCentavos ?? 0);
+        }).length
+      : null;
 
   return (
     <>
-      <AdminHeader section="Fleet" title="Riders" />
+      <AdminHeader
+        section="Fleet"
+        title="Riders"
+        stats={
+          loadError
+            ? undefined
+            : [
+                { label: "Riders", value: String(rows.length), note: "all profiles" },
+                { label: "Online now", value: String(online), note: "sharing location" },
+                { label: "Approved", value: String(approved), note: "KYC approved" },
+                {
+                  label: "Low credit",
+                  value: lowCredit == null ? "—" : String(lowCredit),
+                  note: "below the minimum to go online",
+                  tone: lowCredit ? "accent" : "default",
+                },
+              ]
+        }
+      />
       <Card>
         <CardTitle className="mb-1">Riders &amp; float</CardTitle>
         <p className="mb-2 text-xs text-ink-muted">

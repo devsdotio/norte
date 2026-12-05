@@ -11,6 +11,7 @@ import {
   type PaymentSettings,
   type TopupRow,
 } from "@/lib/admin/credit";
+import { peso } from "@/components/credit/money";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 export default async function TopupsPage() {
@@ -33,7 +34,28 @@ export default async function TopupsPage() {
 
   return (
     <>
-      <AdminHeader section="Money" title="Top-ups" />
+      <AdminHeader
+        section="Money"
+        title="Top-ups"
+        stats={
+          loadError
+            ? undefined
+            : [
+                {
+                  label: "Waiting",
+                  value: String(pending.length),
+                  note: `${peso(pending.reduce((sum, row) => sum + row.amountCentavos, 0))} to check`,
+                  tone: pending.length > 0 ? "accent" : "default",
+                },
+                { label: "Recently reviewed", value: String(reviewed.length), note: "approved or rejected" },
+                {
+                  label: "GCash top-ups",
+                  value: topupsOpen ? "Open" : "Closed",
+                  note: topupsOpen ? "riders can send" : "set Norte GCash in Settings",
+                },
+              ]
+        }
+      />
 
       {loadError ? (
         <Notice tone="danger" title="Couldn't load top-ups">

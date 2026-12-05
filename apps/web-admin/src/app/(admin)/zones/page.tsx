@@ -37,7 +37,23 @@ export default async function ZonesPage() {
 
   return (
     <>
-      <AdminHeader section="Config" title="Zones & fares" />
+      <AdminHeader
+        section="Config"
+        title="Zones & fares"
+        stats={
+          loadError
+            ? undefined
+            : [
+                { label: "Service zones", value: String(rows.length), note: "Phase 1: Bogo only" },
+                { label: "Enabled", value: String(rows.filter((row) => row.enabled).length), note: "taking errands" },
+                {
+                  label: "Commission",
+                  value: `${PHASE1_BOGO.commissionRateOnDelivery * 100}%`,
+                  note: "of each delivery fee",
+                },
+              ]
+        }
+      />
 
       <Card>
         <CardTitle className="mb-1">Service zones</CardTitle>
