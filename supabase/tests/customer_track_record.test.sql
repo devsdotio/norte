@@ -145,7 +145,7 @@ select is((pg_temp.track('00000000-0000-4000-8000-0000000015c1')).wrong_pin_repo
 select is(
   (select row(t.delivered_count, t.at_fault_cancel_count, t.wrong_pin_reports)::text
    from pg_temp.track('00000000-0000-4000-8000-0000000015c2') as t),
-  '(0,0,0)', 'rider_drop_not_counted_by_default: a customer with no history has zero of everything');
+  '(0,0,0)', 'a customer with no errands has zero delivered, zero no-shows and zero wrong-pin reports');
 select is(
   (select count(*)::int from public.errand_cancel_cases
    where customer_id = '00000000-0000-4000-8000-0000000015c1' and customer_at_fault is false),
@@ -198,6 +198,18 @@ select is(
   (select count(*)::int from public.admin_customers('00000000-0000-4000-8000-0000000015a1') as c
    where c.id = '00000000-0000-4000-8000-0000000015a1'),
   0, 'admin_customers_lists_counts: an admin with no errands is not a customer');
+select is(
+  (select count(*)::int from public.admin_customers('00000000-0000-4000-8000-0000000015a1') as c
+   where c.id = '00000000-0000-4000-8000-0000000015d2'),
+  0, 'admin_customers_lists_counts: a rider who has never ordered is not listed (riders keep role customer)');
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-0000000015d2');
+select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'tr rider orders');
+reset role;
+select is(
+  (select count(*)::int from public.admin_customers('00000000-0000-4000-8000-0000000015a1') as c
+   where c.id = '00000000-0000-4000-8000-0000000015d2'),
+  1, 'admin_customers_lists_counts: a rider who has ordered an errand is listed');
 
 select * from finish();
 rollback;

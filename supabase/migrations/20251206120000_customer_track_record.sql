@@ -182,8 +182,10 @@ grant execute on function public.rider_errand_customer(uuid) to authenticated;
 -- ---------------------------------------------------------------------------
 -- 5. admin_customers — web-admin list (service role only)
 -- ---------------------------------------------------------------------------
--- Customers: role 'customer', or anyone who has ordered an errand (an admin or
--- rider who also orders). Counts are aggregated once, not per row.
+-- Customers: role 'customer' without a rider_profiles row, or anyone who has
+-- ordered an errand (an admin or rider who also orders). Riders keep the
+-- default role 'customer', so without the rider_profiles check every rider
+-- would be listed. Counts are aggregated once, not per row.
 create or replace function public.admin_customers(p_admin_id uuid)
 returns table (
   id uuid,
@@ -233,7 +235,11 @@ begin
   left join errand_counts as ec on ec.customer_id = p.id
   left join fault_counts as fc on fc.customer_id = p.id
   left join pin_counts as pc on pc.customer_id = p.id
-  where p.role = 'customer' or ec.customer_id is not null
+  where (
+      p.role = 'customer'
+      and not exists (select 1 from public.rider_profiles as rp where rp.profile_id = p.id)
+    )
+    or ec.customer_id is not null
   order by p.created_at desc;
 end;
 $$;
