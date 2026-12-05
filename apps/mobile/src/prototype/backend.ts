@@ -8,6 +8,7 @@
  * Nothing here touches the network. State resets when the app reloads.
  */
 import {
+  CUSTOMER_PRIVACY_VERSION,
   ErrandStatus,
   KYC_CONSENT_VERSION,
   KycDocumentReviewStatus,
@@ -27,6 +28,7 @@ import {
   pricingMeters,
   serviceFeeCentavos,
   tierCapForVehicle,
+  validateCustomerName,
   validateRiderIdentity,
   type KycDocumentKind,
   type LatLng,
@@ -834,4 +836,32 @@ export async function saveCustomerAddress(input: {
     location: input.coords ?? null,
   };
   return { address: protoPlace };
+}
+
+// ---------------------------------------------------------------------------
+// Customer name and privacy consent (F1.2)
+// ---------------------------------------------------------------------------
+
+let protoPrivacyVersion: string | null = null;
+
+export async function fetchOwnCustomerProfile(): Promise<{
+  displayName: string;
+  privacyVersion: string | null;
+}> {
+  await protoDelay(200);
+  return { displayName: store.displayName ?? "", privacyVersion: protoPrivacyVersion };
+}
+
+/** Mirrors customer_complete_profile: null keeps the name; consent is always the current version. */
+export async function completeCustomerProfile(input: { displayName: string | null }): Promise<void> {
+  await protoDelay();
+  if (input.displayName !== null) {
+    const checked = validateCustomerName(input.displayName);
+    if (!checked.ok) throw new Error(checked.error);
+    if (store.identity && checked.name !== store.displayName) {
+      throw new Error("Your name is locked to your verified rider account.");
+    }
+    store.displayName = checked.name;
+  }
+  protoPrivacyVersion = CUSTOMER_PRIVACY_VERSION;
 }

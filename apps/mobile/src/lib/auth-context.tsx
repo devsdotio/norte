@@ -13,6 +13,8 @@ import { PROTO_USER_ID } from "@/prototype/backend";
 import { PROTOTYPE_MODE, protoDelay } from "@/prototype/mode";
 
 import { clearPlaceSkipped } from "./customer-address";
+import { fetchOwnCustomerProfile, type CustomerProfile } from "./customer-profile";
+import { getAppFlavor } from "./flavor";
 import { supabase, supabaseConfigured } from "./supabase";
 import { friendlyOtpVerifyError, friendlyPhoneAuthError, toE164Philippines } from "./phone";
 
@@ -34,6 +36,15 @@ function prototypeSession(e164: string): Session {
   } as Session;
 }
 
+/** The profile, or `null` if it couldn't be read (the Name step then asks for both). */
+async function readProfile(userId: string): Promise<CustomerProfile | null> {
+  try {
+    return await fetchOwnCustomerProfile(userId);
+  } catch {
+    return null;
+  }
+}
+
 type AuthContextValue = {
   session: Session | null;
   user: User | null;
@@ -45,6 +56,16 @@ type AuthContextValue = {
     token: string,
   ) => Promise<{ error?: string; userId?: string }>;
   signOut: () => Promise<void>;
+  /**
+   * Customer flavor: the signed-in person's `display_name` and
+   * `customer_privacy_version` (F1.2). `null` while loading or if it couldn't
+   * be read; see `profileLoading`.
+   */
+  profile: CustomerProfile | null;
+  /** True until the profile for the signed-in customer has been read (or failed). */
+  profileLoading: boolean;
+  /** Read the profile again, e.g. after the Name step or an Account edit saved. */
+  refreshProfile: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -52,6 +73,11 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<CustomerProfile | null>(null);
+  const [profileLoadedFor, setProfileLoadedFor] = useState<string | null>(null);
+  // Only the customer app asks for a name and privacy consent (riders order
+  // through it too); the rider app never reads this.
+  const profileUserId = getAppFlavor() === "customer" ? (session?.user.id ?? null) : null;
 
   useEffect(() => {
     if (PROTOTYPE_MODE || !supabaseConfigured) {
@@ -72,6 +98,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sub.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (!profileUserId) {
+      setProfile(null);
+      setProfileLoadedFor(null);
+      return;
+    }
+    let cancelled = false;
+    void readProfile(profileUserId).then((next) => {
+      if (cancelled) return;
+      setProfile(next);
+      setProfileLoadedFor(profileUserId);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profileUserId]);
+
+  const refreshProfile = useCallback(async () => {
+    if (!profileUserId) return;
+    const next = await readProfile(profileUserId);
+    setProfile(next);
+    setProfileLoadedFor(profileUserId);
+  }, [profileUserId]);
 
   const sendPhoneOtp = useCallback(async (localPhone: string) => {
     const e164 = toE164Philippines(localPhone);
@@ -136,8 +186,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sendPhoneOtp,
       verifyPhoneOtp,
       signOut,
+      profile,
+      profileLoading: !!profileUserId && profileLoadedFor !== profileUserId,
+      refreshProfile,
     }),
-    [session, loading, sendPhoneOtp, verifyPhoneOtp, signOut],
+    [
+      session,
+      loading,
+      sendPhoneOtp,
+      verifyPhoneOtp,
+      signOut,
+      profile,
+      profileUserId,
+      profileLoadedFor,
+      refreshProfile,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

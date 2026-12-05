@@ -1,0 +1,57 @@
+import { CUSTOMER_PRIVACY_VERSION } from "@norte/shared";
+
+import { friendlyError } from "./friendly-errors";
+import { supabase } from "./supabase";
+import * as proto from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
+
+/** The signed-in person's own name and privacy consent (F1.2). */
+export type CustomerProfile = {
+  displayName: string;
+  privacyVersion: string | null;
+};
+
+/**
+ * What the sign-up Name step still has to ask. Name and consent are checked
+ * separately: a consent-only save (a named rider account) leaves the name as
+ * it was, so "consent recorded" never means "profile complete".
+ */
+export function needsProfileStep(p: {
+  displayName: string;
+  privacyVersion: string | null;
+}): { name: boolean; consent: boolean } {
+  return {
+    name: p.displayName.trim() === "",
+    consent: p.privacyVersion !== CUSTOMER_PRIVACY_VERSION,
+  };
+}
+
+/** Reads the caller's own profiles row (RLS: profiles_select_own). */
+export async function fetchOwnCustomerProfile(userId: string): Promise<CustomerProfile> {
+  if (PROTOTYPE_MODE) return proto.fetchOwnCustomerProfile();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("display_name, customer_privacy_version")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error) throw new Error(friendlyError(error.message));
+  const row = data as { display_name: string | null; customer_privacy_version: string | null } | null;
+  return {
+    displayName: row?.display_name ?? "",
+    privacyVersion: row?.customer_privacy_version ?? null,
+  };
+}
+
+/**
+ * Saves the name and records consent to the current privacy notice.
+ * `displayName: null` keeps the current name (consent only, e.g. a rider whose
+ * name is locked to their verified identity). Throws a readable message.
+ */
+export async function completeCustomerProfile(input: { displayName: string | null }): Promise<void> {
+  if (PROTOTYPE_MODE) return proto.completeCustomerProfile(input);
+  const { error } = await supabase.rpc("customer_complete_profile", {
+    p_display_name: input.displayName,
+    p_privacy_version: CUSTOMER_PRIVACY_VERSION,
+  });
+  if (error) throw new Error(friendlyError(error.message, "Couldn't save your name. Try again."));
+}

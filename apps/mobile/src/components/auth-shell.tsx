@@ -24,9 +24,12 @@ import { Icon, type IconName } from "./kit/Icon";
 import { useReducedMotion } from "./kit/motion";
 import { depth, font, sheen } from "./kit/theme";
 
-/** Sign-up steps: customers finish by saving a place (ADR-023); riders go on to registration. */
+/**
+ * Sign-up steps: customers give a name and accept the privacy notice (F1.2),
+ * then save a place (ADR-023); riders go on to registration.
+ */
 export function authStepsFor(flavor: AppFlavor): readonly string[] {
-  return flavor === "customer" ? ["Phone", "Code", "Location"] : ["Phone", "Code"];
+  return flavor === "customer" ? ["Phone", "Code", "Name", "Location"] : ["Phone", "Code"];
 }
 
 type AuthShellProps = {
