@@ -98,6 +98,8 @@ export async function submitErrandReceipt(input: {
   fileUri: string;
   mimeType: string;
   goodsTotalCentavos: number;
+  /** F1.2 — the rider confirmed a total over the new customer's goods cap. */
+  confirmOverCap?: boolean;
 }): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string }> {
   if (PROTOTYPE_MODE) return proto.submitErrandReceipt(input);
   const mimeType = resolveKycMime(input.fileUri, input.mimeType);
@@ -124,6 +126,7 @@ export async function submitErrandReceipt(input: {
     p_storage_path: path,
     p_mime_type: mimeType,
     p_goods_total_centavos: input.goodsTotalCentavos,
+    p_confirm_over_cap: input.confirmOverCap ?? false,
   });
 
   if (error) {
