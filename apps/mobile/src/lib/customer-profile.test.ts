@@ -5,7 +5,7 @@ vi.mock("./supabase", () => ({ supabase: {} }));
 vi.mock("@/prototype/backend", () => ({}));
 vi.mock("@/prototype/mode", () => ({ PROTOTYPE_MODE: false }));
 
-import { needsProfileStep } from "./customer-profile";
+import { needsProfileStep, profileGate } from "./customer-profile";
 
 describe("needsProfileStep", () => {
   it("asks a new customer for a name and consent", () => {
@@ -45,5 +45,30 @@ describe("needsProfileStep", () => {
     expect(
       needsProfileStep({ displayName: "", privacyVersion: CUSTOMER_PRIVACY_VERSION }),
     ).toEqual({ name: true, consent: false });
+  });
+});
+
+describe("profileGate", () => {
+  it("waits while the profile is loading", () => {
+    expect(profileGate({ loading: true, profile: null })).toEqual({ kind: "loading" });
+  });
+
+  it("decides no step for a profile that couldn't be read", () => {
+    expect(profileGate({ loading: false, profile: null })).toEqual({ kind: "unknown" });
+  });
+
+  it("asks for name and consent when the row has neither", () => {
+    expect(
+      profileGate({ loading: false, profile: { displayName: "", privacyVersion: null } }),
+    ).toEqual({ kind: "step", name: true, consent: true });
+  });
+
+  it("asks nothing once the profile is complete", () => {
+    expect(
+      profileGate({
+        loading: false,
+        profile: { displayName: "Maria", privacyVersion: CUSTOMER_PRIVACY_VERSION },
+      }),
+    ).toEqual({ kind: "step", name: false, consent: false });
   });
 });

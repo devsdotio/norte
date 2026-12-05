@@ -36,12 +36,14 @@ function prototypeSession(e164: string): Session {
   } as Session;
 }
 
-/** The profile, or `null` if it couldn't be read (the Name step then asks for both). */
-async function readProfile(userId: string): Promise<CustomerProfile | null> {
+/** The profile, or the reason it couldn't be read ("couldn't read" is not "missing"). */
+async function readProfile(
+  userId: string,
+): Promise<{ profile: CustomerProfile; error?: undefined } | { profile?: undefined; error: string }> {
   try {
-    return await fetchOwnCustomerProfile(userId);
-  } catch {
-    return null;
+    return { profile: await fetchOwnCustomerProfile(userId) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "We couldn't load your account." };
   }
 }
 
@@ -59,12 +61,18 @@ type AuthContextValue = {
   /**
    * Customer flavor: the signed-in person's `display_name` and
    * `customer_privacy_version` (F1.2). `null` while loading or if it couldn't
-   * be read; see `profileLoading`.
+   * be read; see `profileLoading` and `profileError`. Use `profileGate()`
+   * to decide the Name step: an unread profile is never a missing one.
    */
   profile: CustomerProfile | null;
   /** True until the profile for the signed-in customer has been read (or failed). */
   profileLoading: boolean;
-  /** Read the profile again, e.g. after the Name step or an Account edit saved. */
+  /** Why the last read failed; cleared by a successful read. */
+  profileError: string | null;
+  /**
+   * Read the profile again: after the Name step or an Account edit saved, or
+   * as Retry after a failed read. A failed refresh keeps the last good profile.
+   */
   refreshProfile: () => Promise<void>;
 };
 
@@ -75,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [profileLoadedFor, setProfileLoadedFor] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   // Only the customer app asks for a name and privacy consent (riders order
   // through it too); the rider app never reads this.
   const profileUserId = getAppFlavor() === "customer" ? (session?.user.id ?? null) : null;
@@ -100,15 +109,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!profileUserId) {
-      setProfile(null);
-      setProfileLoadedFor(null);
-      return;
-    }
+    setProfile(null);
+    setProfileError(null);
+    setProfileLoadedFor(null);
+    if (!profileUserId) return;
     let cancelled = false;
     void readProfile(profileUserId).then((next) => {
       if (cancelled) return;
-      setProfile(next);
+      setProfile(next.profile ?? null);
+      setProfileError(next.error ?? null);
       setProfileLoadedFor(profileUserId);
     });
     return () => {
@@ -118,10 +127,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = useCallback(async () => {
     if (!profileUserId) return;
+    // With no profile yet (a Retry), show loading again while it reads.
+    if (!profile) setProfileLoadedFor(null);
     const next = await readProfile(profileUserId);
-    setProfile(next);
+    if (next.profile) setProfile(next.profile);
+    setProfileError(next.error ?? null);
     setProfileLoadedFor(profileUserId);
-  }, [profileUserId]);
+  }, [profileUserId, profile]);
 
   const sendPhoneOtp = useCallback(async (localPhone: string) => {
     const e164 = toE164Philippines(localPhone);
@@ -188,6 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       profile,
       profileLoading: !!profileUserId && profileLoadedFor !== profileUserId,
+      profileError,
       refreshProfile,
     }),
     [
@@ -199,6 +212,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       profileUserId,
       profileLoadedFor,
+      profileError,
       refreshProfile,
     ],
   );

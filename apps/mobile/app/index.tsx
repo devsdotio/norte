@@ -2,13 +2,22 @@ import { Redirect } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 
 import { useAuth } from "@/lib/auth-context";
-import { needsProfileStep } from "@/lib/customer-profile";
+import { ProfileRetry } from "@/features/customer/ProfileRetry";
+import { profileGate } from "@/lib/customer-profile";
 import { useCustomerPlace } from "@/lib/customer-place-context";
 import { getAppFlavor } from "@/lib/flavor";
 import { brandColors } from "@norte/shared";
 
 export default function EntryRedirect() {
-  const { session, loading: authLoading, supabaseConfigured, profile, profileLoading } = useAuth();
+  const {
+    session,
+    loading: authLoading,
+    supabaseConfigured,
+    profile,
+    profileLoading,
+    profileError,
+    refreshProfile,
+  } = useAuth();
   const placeState = useCustomerPlace();
   const flavor = getAppFlavor();
   const loading = authLoading || (!!session && (placeState.loading || profileLoading));
@@ -43,12 +52,12 @@ export default function EntryRedirect() {
   }
 
   // Name and privacy consent come before the place (F1.2). A profile that
-  // couldn't be read also goes to the Name step, which asks for both.
-  if (!profile) {
-    return <Redirect href="/(auth)/name" />;
+  // couldn't be read decides nothing: offer a retry, never the Name step.
+  const gate = profileGate({ loading: profileLoading, profile });
+  if (gate.kind !== "step") {
+    return <ProfileRetry message={profileError} onRetry={() => void refreshProfile()} />;
   }
-  const profileStep = needsProfileStep(profile);
-  if (profileStep.name || profileStep.consent) {
+  if (gate.name || gate.consent) {
     return <Redirect href="/(auth)/name" />;
   }
 

@@ -21,6 +21,7 @@ export default function AccountScreen() {
             label={name || "Add your name"}
             detail="Riders see this when they deliver to you."
             right={<Text style={styles.edit}>Edit</Text>}
+            accessibilityHint="Edit your name"
             onPress={() => router.push({ pathname: "/(auth)/name", params: { edit: "1" } })}
             divider={false}
           />

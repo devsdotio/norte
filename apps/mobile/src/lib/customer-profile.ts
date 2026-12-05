@@ -26,6 +26,23 @@ export function needsProfileStep(p: {
   };
 }
 
+export type ProfileGate =
+  | { kind: "loading" }
+  /** The profile couldn't be read: decide nothing, offer a retry. */
+  | { kind: "unknown" }
+  | { kind: "step"; name: boolean; consent: boolean };
+
+/**
+ * Whether the app can decide the Name step yet. A row that exists but has no
+ * name is "missing" (ask); a read that failed is "unknown" (retry) and must
+ * never be treated as missing, or a returning customer would be asked again.
+ */
+export function profileGate(s: { loading: boolean; profile: CustomerProfile | null }): ProfileGate {
+  if (s.loading) return { kind: "loading" };
+  if (!s.profile) return { kind: "unknown" };
+  return { kind: "step", ...needsProfileStep(s.profile) };
+}
+
 /** Reads the caller's own profiles row (RLS: profiles_select_own). */
 export async function fetchOwnCustomerProfile(userId: string): Promise<CustomerProfile> {
   if (PROTOTYPE_MODE) return proto.fetchOwnCustomerProfile();

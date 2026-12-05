@@ -1,4 +1,9 @@
-import { brandColors, graphiteColors, validateCustomerName } from "@norte/shared";
+import {
+  CUSTOMER_NAME_MAX_CHARS,
+  brandColors,
+  graphiteColors,
+  validateCustomerName,
+} from "@norte/shared";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
@@ -8,7 +13,7 @@ import { font, Icon } from "@/components/kit";
 import { Button, ErrorText, Field, FieldLabel } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { shouldOfferPlaceStep } from "@/lib/customer-address";
-import { completeCustomerProfile, needsProfileStep } from "@/lib/customer-profile";
+import { completeCustomerProfile, profileGate } from "@/lib/customer-profile";
 import { getAppFlavor } from "@/lib/flavor";
 import { haptics } from "@/lib/haptics";
 
@@ -22,31 +27,44 @@ export default function NameScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ edit?: string }>();
   const editing = params.edit === "1";
-  const { user, profile, profileLoading, refreshProfile } = useAuth();
+  const { user, profile, profileLoading, profileError, refreshProfile } = useAuth();
 
   const [name, setName] = useState(editing ? (profile?.displayName ?? "") : "");
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [completing, setCompleting] = useState(false);
+  // Show the name rule once the person has left the field.
+  const [nameTouched, setNameTouched] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   // What to ask is decided once the profile is known, and kept: saving
   // refreshes the profile, and the form must not change under the
   // completion animation.
   const [step, setStep] = useState<{ name: boolean; consent: boolean } | null>(null);
 
+  const gate = profileGate({ loading: profileLoading, profile });
+
   useEffect(() => {
-    if (step || profileLoading) return;
-    // A profile that couldn't be read: ask for both.
-    setStep(profile ? needsProfileStep(profile) : { name: true, consent: true });
-  }, [step, profile, profileLoading]);
+    // Only a profile that was read decides the step; an unread one offers a retry.
+    if (step || gate.kind !== "step") return;
+    setStep({ name: gate.name, consent: gate.consent });
+  }, [step, gate]);
 
   if (getAppFlavor() !== "customer") return <Redirect href="/(rider)/gate" />;
 
   const waiting = !editing && !step;
+  const unreadable = waiting && gate.kind === "unknown";
   const askName = editing || (step?.name ?? true);
   const askConsent = !editing;
   const checked = validateCustomerName(name);
   const ready = (!askName || checked.ok) && (!askConsent || agreed);
+  const nameError = askName && nameTouched && !checked.ok ? checked.error : null;
+
+  async function onRetry() {
+    setRetrying(true);
+    await refreshProfile();
+    setRetrying(false);
+  }
 
   function leave() {
     if (router.canGoBack()) router.back();
@@ -124,7 +142,18 @@ export default function NameScreen() {
         </>
       }
     >
-      {waiting ? (
+      {unreadable ? (
+        <View style={styles.retry}>
+          <ErrorText>{profileError ?? "We couldn't load your account. Check your internet and try again."}</ErrorText>
+          <Button
+            label="Try again"
+            icon="refresh"
+            variant="ghost"
+            onPress={() => void onRetry()}
+            loading={retrying}
+          />
+        </View>
+      ) : waiting ? (
         <View style={styles.loading}>
           <ActivityIndicator color={brandColors.sunsetCoral} />
         </View>
@@ -145,10 +174,15 @@ export default function NameScreen() {
                 autoCapitalize="words"
                 autoComplete="name"
                 textContentType="name"
-                maxLength={80}
+                maxLength={CUSTOMER_NAME_MAX_CHARS}
                 returnKeyType="done"
-                onSubmitEditing={() => Keyboard.dismiss()}
+                onBlur={() => setNameTouched(true)}
+                onSubmitEditing={() => {
+                  setNameTouched(true);
+                  Keyboard.dismiss();
+                }}
               />
+              {nameError ? <ErrorText>{nameError}</ErrorText> : null}
             </>
           ) : null}
 
@@ -193,6 +227,10 @@ function ConsentBox({ checked, onChange }: { checked: boolean; onChange: (next: 
 }
 
 const styles = StyleSheet.create({
+  retry: {
+    marginBottom: 12,
+    gap: 8,
+  },
   loading: {
     minHeight: 96,
     alignItems: "center",
