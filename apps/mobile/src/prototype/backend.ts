@@ -25,11 +25,14 @@ import {
   isLicenseExpired,
   missingSubmitKycKinds,
   missingVehicleFields,
+  newCustomerGoodsLimit,
+  phpToCentavos,
   pricingMeters,
   serviceFeeCentavos,
   tierCapForVehicle,
   validateCustomerName,
   validateRiderIdentity,
+  type CustomerTrustSettings,
   type KycDocumentKind,
   type LatLng,
   type RiderIdentityInput,
@@ -37,6 +40,7 @@ import {
   type VehicleTier,
 } from "@norte/shared";
 
+import { pesoFromCentavos } from "../features/shared/money";
 import type { CustomerAddress } from "@/lib/customer-address";
 import type { CreditLedgerRow, CreditSummary, TopupRequestRow, TopupSettings } from "@/lib/rider-credit";
 import type { DeliveryQuote, RiderFeeQuote } from "@/lib/delivery-quote";
@@ -457,6 +461,34 @@ function tick(errand: ErrandRow): ErrandRow {
   return next;
 }
 
+/** F1.2 — the pilot defaults stand in for `payment_settings`. */
+const PROTO_TRUST_SETTINGS: CustomerTrustSettings = {
+  goodsCapCentavos: phpToCentavos(PHASE1_BOGO.newCustomerGoodsCapPhp),
+  untilDelivered: PHASE1_BOGO.newCustomerUntilDelivered,
+};
+
+function protoDeliveredCount(): number {
+  return [...store.errands.values()].map(tick).filter((e) => e.status === ErrandStatus.Delivered).length;
+}
+
+export async function fetchCustomerTrust(): Promise<{ settings: CustomerTrustSettings; deliveredCount: number }> {
+  await protoDelay(150);
+  return { settings: PROTO_TRUST_SETTINGS, deliveredCount: protoDeliveredCount() };
+}
+
+/** Same refusal as `customer_order_gate` on the server. */
+function protoStarterCapError(settlementMode: SettlementMode, goodsCentavos: number): string | null {
+  if (settlementMode !== SettlementMode.RiderFrontsCod) return null;
+  const limit = newCustomerGoodsLimit(protoDeliveredCount(), PROTO_TRUST_SETTINGS);
+  if (limit === null || goodsCentavos <= limit) return null;
+  const { untilDelivered } = PROTO_TRUST_SETTINGS;
+  return (
+    `New customers can order up to ${pesoFromCentavos(limit)} of items with cash on delivery ` +
+    `until ${untilDelivered} ${untilDelivered === 1 ? "errand is" : "errands are"} delivered. ` +
+    "Choose 'I'll pay the store myself' to order more."
+  );
+}
+
 /* Delivery quotes (F3.3): same pricing rule as the server, default fare. */
 // Sample service fee bands so the prototype shows the fee (the pilot default is none).
 const PROTO_FARE = {
@@ -584,6 +616,8 @@ export async function createPabiliErrand(input: {
   if (!quote) return { error: "That fee quote was not found. Check the fee again." };
   if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
   if (Date.parse(quote.expiresAt) < Date.now()) return { error: "That fee quote expired. Check the fee again." };
+  const capError = protoStarterCapError(input.settlementMode, input.estimatedGoodsCentavos);
+  if (capError) return { error: capError };
   // Same rule as create_errand_v2 (ADR-029).
   const serviceFee = serviceFeeCentavos(PROTO_FARE.serviceFeeBands, input.estimatedGoodsCentavos);
   if (serviceFee !== quote.serviceFeeCentavos) {
@@ -612,11 +646,18 @@ export async function createPabiliErrand(input: {
 }
 
 export async function matchNearbyRiders(input: {
+  kind: RequestKind;
+  settlementMode: SettlementMode;
   estimatedGoodsCentavos: number;
 }): Promise<{ riders?: NearbyRider[]; error?: string }> {
   await protoDelay(1_200);
-  // Same rule as the server: only riders who can front the budget.
-  return { riders: SAMPLE_RIDERS.filter((r) => r.availableFloatCentavos >= input.estimatedGoodsCentavos) };
+  // Same rule as the server: only a rider-fronts-COD Pabili needs riders who can front the budget.
+  const fronts = input.kind === RequestKind.Pabili && input.settlementMode === SettlementMode.RiderFrontsCod;
+  return {
+    riders: fronts
+      ? SAMPLE_RIDERS.filter((r) => r.availableFloatCentavos >= input.estimatedGoodsCentavos)
+      : SAMPLE_RIDERS,
+  };
 }
 
 export async function selectRider(errandId: string): Promise<{ errand?: ErrandRow; error?: string }> {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { friendlyError } from "./friendly-errors";
 
@@ -50,6 +50,30 @@ describe("friendlyError", () => {
       "The photo didn't upload. Please take it again.",
     ]) {
       expect(friendlyError(message)).toBe(message);
+    }
+  });
+
+  it("shows the new-customer limit and on-hold refusals as written, in production builds too (F1.2)", async () => {
+    const messages = [
+      "New customers can order up to ₱300 of items with cash on delivery until 2 errands are delivered. Choose 'I'll pay the store myself' to order more.",
+      "New customers can order up to ₱1,500.50 of items with cash on delivery until 1 errand is delivered. Choose 'I'll pay the store myself' to order more.",
+      "Your account is on hold. Contact Norte support.",
+    ];
+    for (const message of messages) {
+      expect(friendlyError(message)).toBe(message);
+    }
+    // A release build (no __DEV__) hides unrecognised text; these must still get through.
+    vi.resetModules();
+    vi.stubGlobal("__DEV__", false);
+    try {
+      const prod = await import("./friendly-errors");
+      expect(prod.friendlyError("some_internal_error()")).toBe("Something didn't go through. Please try again.");
+      for (const message of messages) {
+        expect(prod.friendlyError(message)).toBe(message);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
     }
   });
 

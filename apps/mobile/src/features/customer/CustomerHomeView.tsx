@@ -1,4 +1,4 @@
-import { ErrandStatus, SELLER_PROOF_NOTE_MAX_CHARS, centavosToPhp } from "@norte/shared";
+import { ErrandStatus, SELLER_PROOF_NOTE_MAX_CHARS, SettlementMode, centavosToPhp } from "@norte/shared";
 import { ScrollView, View } from "react-native";
 
 import {
@@ -10,12 +10,14 @@ import {
   HeaderBadge,
   KitButton,
   Notice,
+  OptionCard,
   Section,
   TextField,
   color,
   space,
 } from "@/components/kit";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
+import type { PabiliPaymentChoice } from "@/lib/customer-trust";
 import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
 
 import { CATEGORIES, peso } from "./catalog";
@@ -44,6 +46,13 @@ export type CustomerHomeViewProps = {
     onRemoveScreenshot: () => void;
     note: string;
     onNote: (v: string) => void;
+  };
+  /** Pabili: who pays the store (F2.4 partial) and the new-customer limit hint (F1.2). */
+  payment?: {
+    choice: PabiliPaymentChoice;
+    onChoice: (v: PabiliPaymentChoice) => void;
+    /** Shown under the budget while the new-customer limit applies. */
+    capHint: string | null;
   };
   form: {
     description: string;
@@ -98,6 +107,17 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           ? peso(budgetPhp + feePhp)
           : `+ ${peso(feePhp)} delivery`;
   const hasActive = p.errand != null && ACTIVE_STATUSES.includes(p.errand.status);
+  const paysStore = p.payment?.choice === SettlementMode.CustomerPaidSeller;
+  const budgetHint =
+    p.payment?.capHint ??
+    (paysStore
+      ? "What the items cost, so your rider knows what to pick up."
+      : "Your rider fronts this and you pay the receipt total at the door.");
+  // Riders only front the budget on a cash-on-delivery Pabili.
+  const ridersFront =
+    p.errand != null &&
+    p.errand.kind !== "padeliver" &&
+    p.errand.settlementMode === SettlementMode.RiderFrontsCod;
 
   return (
     <AppScreen
@@ -152,14 +172,10 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         <Section
           key="riders"
           title="Pick a rider"
-          hint={
-            p.errand.kind === "padeliver"
-              ? "Online nearby and verified."
-              : "Online nearby, verified, and able to front your budget."
-          }
+          hint={ridersFront ? "Online nearby, verified, and able to front your budget." : "Online nearby and verified."}
         >
           <RiderPicker
-            showFloat={p.errand.kind !== "padeliver"}
+            showFloat={ridersFront}
             riders={p.riders}
             matching={p.matching}
             selectingId={p.selectingId}
@@ -206,7 +222,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               value={form.budget}
               onChangeText={form.onBudget}
               placeholder="850"
-              hint="Your rider fronts this and you pay the receipt total at the door."
+              hint={budgetHint}
             />
             )}
             <TextField
@@ -228,6 +244,27 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           </View>
         </Card>
       </Section>
+
+      {!p.padeliver && p.payment ? (
+        <Section key="payment" title="Paying for the items">
+          <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
+            <OptionCard
+              icon="cash-outline"
+              title="Rider pays, I pay the rider"
+              detail="Your rider buys the items. You pay the receipt total at the door."
+              selected={p.payment.choice === SettlementMode.RiderFrontsCod}
+              onPress={() => p.payment?.onChoice(SettlementMode.RiderFrontsCod)}
+            />
+            <OptionCard
+              icon="storefront-outline"
+              title="I'll pay the store myself"
+              detail="You pay the store directly. Your rider picks up the items and delivers them."
+              selected={paysStore}
+              onPress={() => p.payment?.onChoice(SettlementMode.CustomerPaidSeller)}
+            />
+          </View>
+        </Section>
+      ) : null}
 
       {p.padeliver && p.sellerProof ? (
         <Section
