@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-04 · by Rendyll with Claude Code (pilot hardening decided: ADR-027…032, `docs/PILOT_CHECKLIST.md`)
+**Last updated:** 2026-12-05 · by Rendyll with Claude Code (customer trust merged, PR 32; migrations on hosted)
 
 ## Dev A — Rendyll · in progress
 
@@ -18,7 +18,8 @@
 - F3.3 / F2.9 · `feat/F3.3-fare-guards` · started 2026-12-04 · P6: fare guards (pins in zone, short-trip minimum, max distance, no-store fee), Pabili service fee by budget band (ADR-029), revoke old `create_errand` from apps · built + tested (SQL 545 on hosted, rolled back) · merged (PR 26) · migration `20251204180000` on hosted 2026-12-04
 - F3.4 · `feat/F3.4-proof-of-delivery` (stacked on PR 26) · started 2026-12-04 · P7: drop-off photo before settling, rider "Pin was wrong" report, ops review in web-admin · built + tested (SQL on hosted, rolled back) · merged (PR 27) · migration `20251204190000` on hosted 2026-12-04
 - ~~F3.1 / F3.4 · `feat/F3.1-padeliver-form`~~ · P8 Padeliver form, rider pickup flow, optional seller-paid proof · merged (PR 28) · migration `20251205090000` on hosted 2026-12-05 · not yet tried on a phone
-- F7.x admin UI · `feat/admin-ui-refresh` · started 2026-12-05 · web-admin visual pass to match the mobile kit (graphite page headers, stat tiles), dashboard charts on Recharts · no behaviour, schema or RPC changes
+- ~~F7.x admin UI · `feat/admin-ui-refresh`~~ · merged to staging (PR 30) · started 2026-12-05 · web-admin visual pass to match the mobile kit (graphite page headers, stat tiles), dashboard charts on Recharts · no behaviour, schema or RPC changes
+- ~~F1.2 / F1.11 / F2.4 (partial) · `feat/F1.2-customer-trust`~~ · merged to staging (PR 32) 2026-12-05 · customer name + privacy consent, ₱300 starter cap with "I'll pay the store myself", rider-visible track record, customer suspend + no-show marking (ADR-033) · 4 migrations `20251206090000`–`20251206120000` **on hosted** 2026-12-05 · **next: redeploy web-admin from staging, then ship the mobile build** · not tried on a phone or in the browser · open: final privacy notice text (launch blocker), per-customer total cap vs per errand, seller proof on pay-the-store Pabili
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
@@ -66,6 +67,9 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-05 · Rendyll · Customer trust (F1.2 / F1.11 / F2.4 partial, PR 32): name + privacy consent, ₱300 starter cap, rider track record, admin Customers page; migrations on hosted
+- 2026-12-05 · Rendyll · Realtime fix: rider errands channel crash (PR 31)
+- 2026-12-05 · Rendyll · Admin UI refresh, dashboard charts (PR 30)
 - 2026-12-03 · Torresypther · Rider registration: ID number formatted per ID type, sample placeholders, pending-review dialog after submit, step-strip / a11y fixes
 - 2026-12-03 · Torresypther · Hosted: applied `20251202120000_customer_addresses`, `20251203090000`, `20251203100000`; `kyc-upload` v2 (accepts `vehicle_photo`)
 - 2026-12-03 · Torresypther · F1.7 unit photo for every tier, make/model/color dropped (`90f22c7`)

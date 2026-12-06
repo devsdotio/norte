@@ -4,6 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import { readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
 import { supabase } from "./supabase";
 import { friendlyError } from "./friendly-errors";
+import { riderErrorKind, type RiderErrorKind } from "./rider-errors";
 import { Platform } from "react-native";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
@@ -98,7 +99,9 @@ export async function submitErrandReceipt(input: {
   fileUri: string;
   mimeType: string;
   goodsTotalCentavos: number;
-}): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string }> {
+  /** F1.2 — the rider confirmed a total over the new customer's goods cap. */
+  confirmOverCap?: boolean;
+}): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string; kind?: RiderErrorKind }> {
   if (PROTOTYPE_MODE) return proto.submitErrandReceipt(input);
   const mimeType = resolveKycMime(input.fileUri, input.mimeType);
   const path = receiptPath(input.errandId, mimeType);
@@ -124,10 +127,13 @@ export async function submitErrandReceipt(input: {
     p_storage_path: path,
     p_mime_type: mimeType,
     p_goods_total_centavos: input.goodsTotalCentavos,
+    p_confirm_over_cap: input.confirmOverCap ?? false,
   });
 
   if (error) {
-    return { error: friendlyError(error.message) };
+    // Read the raw token first: friendlyError hides unknown tokens in production.
+    const kind = riderErrorKind(error.message);
+    return kind ? { error: friendlyError(error.message), kind } : { error: friendlyError(error.message) };
   }
   if (!data) {
     return { error: "We couldn't save the receipt. Please try again." };

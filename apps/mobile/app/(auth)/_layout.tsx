@@ -7,6 +7,7 @@ export default function AuthLayout() {
     <Stack screenOptions={{ headerShown: false, animation: "none" }}>
       <Stack.Screen name="phone" options={{ title: "Sign in" }} />
       <Stack.Screen name="verify" options={{ title: "Verify code" }} />
+      <Stack.Screen name="name" options={{ title: "Your name", gestureEnabled: false }} />
       <Stack.Screen name="location" options={{ title: "Your place", gestureEnabled: false }} />
     </Stack>
   );

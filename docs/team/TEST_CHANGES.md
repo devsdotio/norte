@@ -9,6 +9,10 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-05 · `supabase/tests/cancel_goods_cases.test.sql` · "apps cannot settle a case", "web-admin (service role) can settle a case" and every `admin_resolve_cancel_case` call · `admin_resolve_cancel_case` gained a required `p_customer_at_fault boolean` (F1.2, 20251206120000; the five-argument version is dropped). The two privilege checks name the six-argument signature, and each call passes `false` as the new last argument; titles, inputs and expected results otherwise unchanged
+
+- 2026-12-05 · `supabase/tests/{errand_lifecycle,fare_guards_service_fee}.test.sql` · fixtures only · a customer with fewer than 2 delivered errands can now ask for at most ₱300 of goods on a rider-fronted COD Pabili (F1.2, 20251206100000), and these files' customers (e1, cc) order ₱600–₱1,000. Setup inserts 2 delivered Padeliver errands for that customer (rolled back); no assertion changed
+
 - 2026-12-04 · `packages/shared/src/domain/kyc-events.test.ts` · "matches the rider_kyc_events check constraint" · title unchanged; the constraint gains `sent_back` (F1.10, 20251204110000), so the expected list does too
 
 - 2026-12-03 · `apps/mobile/src/lib/multipart.test.ts` · "keeps a large file intact" · title and check unchanged (every byte must match); compares with `Buffer.compare` instead of a deep `toEqual` over 300k elements, which took ~3 s and hit the 5 s timeout on a loaded machine
@@ -33,3 +37,6 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 - 2026-12-04 · `supabase/tests/delivery_quotes.test.sql` · "… needs sign-in" (privilege list) · `quote_delivery` gained a trailing `p_estimated_goods_centavos` (ADR-029, 20251204180000), so the checked signature ends in `bigint`; same check
 - 2026-12-04 · `supabase/tests/{errand_lifecycle,rider_credit,fare_guards_service_fee}.test.sql` · fixtures only · settling now needs a drop-off photo (ADR-031, 20251204190000). Each file defines `pg_temp.dropoff_photo` (writes the `job_proofs` row the upload + RPC would) and calls it right before the first settle; no assertion changed
 - 2026-12-04 · `apps/mobile/src/lib/kyc-capture.test.ts` · "never opens the photo library (camera only for rider evidence)" · title and rider checks unchanged; exempts `src/lib/customer-gallery.ts` alone, the Padeliver customer's payment screenshot picker (F3.4, decided with Rendyll 2026-12-04: a screenshot can only come from the gallery). Every other file must still never open the library
+- 2026-12-05 · `apps/mobile/src/prototype/backend.test.ts` · "records no cap when the customer pays the store" · title unchanged; the errand now uses `customer_paid_seller` (what the test means), since the server and prototype refuse `customer_prefund_rider` until F6.2 (ADR-033). Added "refuses customer_prefund_rider like the server"
+- 2026-12-05 · `apps/mobile/src/features/rider/over-cap.test.ts` · "is over only when the errand has a cap and the total is above it" · moved unchanged to `packages/shared/src/domain/customer-trust.test.ts` with `isOverGoodsCap` (non-negotiable 1)
+- 2026-12-05 · `apps/mobile/src/lib/customer-trust.test.ts` · "keeps cash on delivery at the limit", "suggests paying the store over the limit", "keeps cash on delivery once the customer has no limit" · moved unchanged to `packages/shared/src/domain/customer-trust.test.ts` with `defaultPaymentChoice` (non-negotiable 1)

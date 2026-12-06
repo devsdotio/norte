@@ -8,6 +8,7 @@ import {
   type ErrandStatus,
 } from "@norte/shared";
 import { ClipboardList } from "lucide-react";
+import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/notice";
@@ -20,6 +21,27 @@ export function peso(centavos: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+}
+
+/** Links a customer's name to their row on the Customers page (F1.2). */
+export function CustomerLink({ id, name }: { id: string; name: string }) {
+  return (
+    <Link
+      href={`/customers?highlight=${encodeURIComponent(id)}`}
+      className="font-semibold text-ink underline-offset-2 hover:text-info-ink hover:underline"
+    >
+      {name}
+    </Link>
+  );
+}
+
+/** The rider confirmed a receipt above the new-customer limit (`receipt_over_cap_confirmed_at`). */
+export function OverCapBadge() {
+  return (
+    <Badge tone="warning" className="mt-1 flex w-fit">
+      Over new-customer limit
+    </Badge>
+  );
 }
 
 export function ErrandsTable({
@@ -80,7 +102,9 @@ export function ErrandsTable({
                   </a>
                 ) : null}
               </td>
-              <td className="font-semibold">{row.customerName}</td>
+              <td>
+                <CustomerLink id={row.customerId} name={row.customerName} />
+              </td>
               <td className="text-ink-muted">
                 {row.riderName ?? (
                   <span className="text-xs text-ink-subtle">Not assigned</span>
@@ -88,6 +112,7 @@ export function ErrandsTable({
               </td>
               <td className="text-ink-muted">
                 {peso(row.estimatedGoodsCentavos)}
+                {row.overCapConfirmedAt ? <OverCapBadge /> : null}
               </td>
               <td className="text-ink-muted">{peso(row.deliveryFeeCentavos)}</td>
               <td className="text-ink-muted">{row.dropoffLandmark}</td>

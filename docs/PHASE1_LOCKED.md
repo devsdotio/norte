@@ -36,7 +36,8 @@
 | Fastest rider | Offer to the closest **5** eligible riders within **5 km**; offer lasts **45 s**; first accept wins; no taker → widen to the zone match radius (8 km) once → back to the pick list. Only on the store → drop-off fare basis. **Not built** — add these numbers to `pilot-bogo.ts` with F2.8 |
 | Rider decline / timeout (Pick my rider) | Customer **re-picks** (no auto-assign) — `riderConfirmTimeoutSeconds`: **300** (5 min) |
 | Settlement modes | `rider_fronts_cod` \| `customer_prefund_rider` \| `customer_paid_seller` |
-| Proof of delivery (ADR-031) | Built. Drop-off photo (in-app camera) before settling, both services. "Pin was wrong": fee stays locked; a customer with **2** reports (`PHASE1_BOGO.wrongPinFlagReports`) is flagged for ops review |
+| Proof of delivery (ADR-031) | Built. Drop-off photo (in-app camera) before settling, both services. "Pin was wrong": fee stays locked; a customer with **2** reports (`PHASE1_BOGO.wrongPinFlagReports`, now also `payment_settings.wrong_pin_flag_reports`, ops-editable) is flagged for ops review |
+| New-customer starter cap (ADR-033) | Built. A `rider_fronts_cod` Pabili over **₱300** of items (`PHASE1_BOGO.newCustomerGoodsCapPhp`) is refused until the customer has **2** delivered errands (`newCustomerUntilDelivered`). Both are defaults; the live values are in `payment_settings` and ops edits them in Settings → New customers. Per errand, not a total. Padeliver and "I'll pay the store myself" are never capped |
 | Alerts (ADR-032) | Expo push for offers, picks, status changes, top-ups, KYC decisions |
 
 ## Auth & trust (Phase 1)
@@ -44,6 +45,8 @@
 | Item | Value |
 |------|--------|
 | Sign-in | **Phone OTP only** (social deferred) |
+| Customer registration (F1.2) | Phone → code → **name** (2–60 characters, shown to riders) + **privacy consent** → saved place (skippable). No ID, selfie or birthdate for customers (ADR-033) |
+| Customer suspension | Ops suspends or reinstates with a reason (≥ 10 chars); a suspended customer sees only "Your account is on hold. Contact Norte support." |
 | Rider verification (F1.4/F1.5) | **Every KYC image** (ID, license front/back, OR/CR, selfie) is captured in-app with the camera — gallery uploads are blocked. Ops compares the selfie to the license front; vendor liveness / face-match → Phase 2 |
 | Rider KYC documents (F1.4) | Gov ID, license **front + back**, vehicle **OR + CR**, selfie. **Every tier** also takes a **unit photo** on the Unit step (ops reads make, model and color from it). Tiers 2–4 type plate, OR/CR numbers and license number + expiry; tier 1 (bicycle/e-bike) needs ID + selfie + unit photo only. **Planned (F1.7, ADR-021):** + Barangay Clearance for tier 1, + NBI/Police Clearance for tiers 2–4 |
 | One account per rider (F1.8) | One phone, one government ID number, one license number, one plate. Blocked by the database at submit (ADR-022) |
@@ -53,6 +56,8 @@
 | UI language | **English**; strings externalized for future Cebuano/Bisaya |
 
 ## Prefund rollout
+
+`customer_prefund_rider` is refused by the server for every customer until prefund verification exists (F6.2, ADR-033). The rows below are the plan, not what works today; over the new-customer cap the app offers "I'll pay the store myself" (`customer_paid_seller`) instead.
 
 | Sprint | Behavior |
 |--------|----------|

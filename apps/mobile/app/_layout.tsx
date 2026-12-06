@@ -47,6 +47,7 @@ export default function RootLayout() {
           <Stack.Screen name="(customer)" options={{ headerShown: false }} />
           <Stack.Screen name="(rider)" options={{ headerShown: false }} />
           <Stack.Screen name="prototype" options={{ headerShown: false }} />
+          <Stack.Screen name="privacy" options={{ headerShown: false, animation: "slide_from_right" }} />
         </Stack>
       </CustomerPlaceProvider>
     </AuthProvider>

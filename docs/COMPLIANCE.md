@@ -6,6 +6,7 @@ Not legal advice—use with local counsel and LGU requirements.
 
 - [ ] NPC registration / privacy policy (RA 10173)
 - [~] Consent flows — KYC image + selfie consent recorded in-app (`rider_profiles.kyc_consent_at`, version `KYC_CONSENT_VERSION`); location consent is the OS permission prompt; marketing consent absent
+- [~] Customer privacy consent (F1.2, ADR-033) — recorded in-app at sign-up (`profiles.customer_privacy_accepted_at`, `customer_privacy_version`, version `CUSTOMER_PRIVACY_VERSION`, set only by `customer_complete_profile`). **The notice text in the app (`CUSTOMER_PRIVACY_NOTICE`) is a draft: the final text, reviewed against RA 10173, is a pilot-launch blocker.** Customer names are shown to the assigned rider and to ops only
 - [x] Map attribution: every map shows "© OpenStreetMap contributors" (ODbL, OpenFreeMap tiles, ADR-025) — expanded attribution in `apps/mobile/src/features/map/map-html.ts`, checked by its test
 - [ ] Errand pickup/drop-off points (ADR-026): stored on the errand for pricing and disputes; only the customer, the assigned rider and ops can read them; quotes purged after 30 days
 - [x] KYC images are decoded and re-encoded server-side (`kyc-upload`); EXIF/GPS and other capture metadata never reach storage

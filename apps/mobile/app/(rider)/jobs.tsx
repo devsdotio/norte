@@ -1,15 +1,18 @@
 import {
   ErrandStatus,
   centavosToPhp,
+  doorGoodsCentavos,
   doorSettlementDueCentavos,
   nextRiderStatus,
   phpToCentavos,
   type PinKind,
+  isOverGoodsCap,
 } from "@norte/shared";
 import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { RiderJobsView } from "@/features/rider/RiderJobsView";
+import { overCapConfirmMessage } from "@/features/rider/over-cap";
 import { useAuth } from "@/lib/auth-context";
 import { useRiderArea } from "@/lib/use-rider-area";
 import { confirmAction } from "@/lib/confirm";
@@ -37,8 +40,11 @@ import {
   advanceErrand,
   declineErrand,
   fetchActiveErrands,
+  fetchErrand,
+  fetchErrandCustomer,
   fetchIncomingErrands,
   settleErrand,
+  type ErrandCustomer,
   type ErrandRow,
 } from "@/lib/errands";
 import { useLiveErrands } from "@/lib/use-live-errands";
@@ -70,6 +76,10 @@ export default function RiderJobsScreen() {
   const [pinBusy, setPinBusy] = useState(false);
   // F3.4 — what the customer said about paying the seller, per Padeliver job.
   const [sellerProofs, setSellerProofs] = useState<Record<string, SellerProof>>({});
+  // F1.2 — who each job is for. Fetched once per job: live updates reload the
+  // lists often, and the track record doesn't change mid-errand.
+  const [customers, setCustomers] = useState<Record<string, ErrandCustomer | null>>({});
+  const customersAsked = useRef<Set<string>>(new Set());
   // Approved riders, or one finishing an errand after being suspended.
   const allowed = useRiderArea(user?.id, ["home", "jobs"]);
 
@@ -96,6 +106,21 @@ export default function RiderJobsScreen() {
     const activeRows = active.errands ?? [];
     setJobs(incoming.errands ?? []);
     setActiveJobs(activeRows);
+
+    const newIds = [...(incoming.errands ?? []), ...activeRows]
+      .map((row) => row.id)
+      .filter((id) => !customersAsked.current.has(id));
+    newIds.forEach((id) => customersAsked.current.add(id));
+    void Promise.all(
+      newIds.map(async (id) => [id, await fetchErrandCustomer(id)] as const),
+    ).then((found) => {
+      const known = found.filter(([id, customer]) => {
+        // Nothing back (offline, or not readable yet): ask again on the next load.
+        if (!customer) customersAsked.current.delete(id);
+        return customer != null;
+      });
+      if (known.length > 0) setCustomers((prev) => ({ ...prev, ...Object.fromEntries(known) }));
+    });
 
     const totals: Record<string, number> = {};
     const photos: Record<string, boolean> = {};
@@ -193,6 +218,14 @@ export default function RiderJobsScreen() {
     setReceiptImage(capture.photo);
   }
 
+  function askOverCap(capCentavos: number): Promise<boolean> {
+    return confirmAction({
+      title: "Over the new-customer limit",
+      message: overCapConfirmMessage(capCentavos),
+      confirmLabel: "Submit receipt",
+    });
+  }
+
   async function onSubmitReceipt(job: ErrandRow) {
     const totalPhp = Number.parseFloat(receiptAmount.replace(/,/g, ""));
     if (!Number.isFinite(totalPhp) || totalPhp <= 0) {
@@ -204,15 +237,43 @@ export default function RiderJobsScreen() {
       return;
     }
 
+    const goodsTotalCentavos = phpToCentavos(totalPhp);
+    // F1.2 — over a new customer's cap: ask before anything is uploaded.
+    let confirmOverCap = false;
+    const cap = job.goodsCapCentavos;
+    if (cap != null && isOverGoodsCap(goodsTotalCentavos, cap)) {
+      if (!(await askOverCap(cap))) return;
+      confirmOverCap = true;
+    }
+
     setReceiptJobId(job.id);
     setReceiptBusy(true);
     setError(null);
-    const result = await submitErrandReceipt({
-      errandId: job.id,
-      fileUri: receiptImage.uri,
-      mimeType: receiptImage.mimeType,
-      goodsTotalCentavos: phpToCentavos(totalPhp),
-    });
+    const send = (confirmed: boolean) =>
+      submitErrandReceipt({
+        errandId: job.id,
+        fileUri: receiptImage.uri,
+        mimeType: receiptImage.mimeType,
+        goodsTotalCentavos,
+        confirmOverCap: confirmed,
+      });
+    let result = await send(confirmOverCap);
+
+    if (result.kind === "over_limit" && !confirmOverCap) {
+      // This screen's cap was out of date: read the errand's cap, ask, retry.
+      const fresh = await fetchErrand(job.id);
+      const freshCap = fresh.errand?.goodsCapCentavos ?? null;
+      if (freshCap == null) {
+        setReceiptBusy(false);
+        setError(result.error ?? "We couldn't save the receipt. Please try again.");
+        return;
+      }
+      if (!(await askOverCap(freshCap))) {
+        setReceiptBusy(false);
+        return;
+      }
+      result = await send(true);
+    }
     setReceiptBusy(false);
 
     if (result.error) {
@@ -284,10 +345,18 @@ export default function RiderJobsScreen() {
     return Number.isFinite(tipPhp) && tipPhp > 0 ? phpToCentavos(tipPhp) : 0;
   }
 
+  /** Receipt goods collected at the door: only on a rider-fronted Pabili (F2.4). */
+  function doorGoodsFor(job: ErrandRow): number {
+    return doorGoodsCentavos({
+      kind: job.kind,
+      settlementMode: job.settlementMode,
+      goodsCentavos: receiptTotals[job.id] ?? 0,
+    });
+  }
+
   function dueCentavosFor(job: ErrandRow): number {
-    const goods = job.kind === "pabili" ? (receiptTotals[job.id] ?? 0) : 0;
     return doorSettlementDueCentavos({
-      goodsCentavos: goods,
+      goodsCentavos: doorGoodsFor(job),
       deliveryFeeCentavos: job.deliveryFeeCentavos,
       serviceFeeCentavos: job.serviceFeeCentavos,
       tipCentavos: tipCentavos(),
@@ -375,7 +444,7 @@ export default function RiderJobsScreen() {
       })}
       settleFor={(job) => ({
         dueCentavos: dueCentavosFor(job),
-        receiptGoodsCentavos: job.kind === "pabili" ? (receiptTotals[job.id] ?? 0) : 0,
+        receiptGoodsCentavos: doorGoodsFor(job),
         tipCentavos: tipCentavos(),
         cash: cashCollected,
         onCash: setCashCollected,
@@ -390,6 +459,7 @@ export default function RiderJobsScreen() {
         busy: dropoffBusyId === job.id,
       })}
       pinReportFor={(job) => ({ reported: reportedPins(job), onOpen: () => setPinJob(job) })}
+      customerFor={(job) => customers[job.id] ?? null}
       sellerProofFor={(job) => {
         const proof = sellerProofs[job.id];
         if (!proof) return null;

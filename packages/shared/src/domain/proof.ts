@@ -60,8 +60,11 @@ export function needsDropoffPhoto(status: ErrandStatus, hasDropoffPhoto: boolean
 }
 
 /** Customers with this many wrong-pin reports (any errand) are flagged for ops review. */
-export function customerNeedsPinReview(reportCount: number): boolean {
-  return reportCount >= PHASE1_BOGO.wrongPinFlagReports;
+export function customerNeedsPinReview(
+  reportCount: number,
+  threshold: number = PHASE1_BOGO.wrongPinFlagReports,
+): boolean {
+  return reportCount >= threshold;
 }
 
 /**

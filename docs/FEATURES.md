@@ -13,7 +13,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
 | F1.1 | Phone OTP & social sign-in | All | 1 | [~] |
-| F1.2 | Unified role & profile (customer / rider); customer saved place at sign-up | All | 1 | [~] |
+| F1.2 | Unified role & profile (customer / rider); customer saved place, name and privacy consent at sign-up | All | 1 | [~] |
 | F1.3 | Vehicle tier registration (1–4) | Rider | 1 | [x] |
 | F1.4 | KYC & vehicle document upload | Rider | 1 | [x] |
 | F1.5 | Selfie liveness & pre-shift check | Rider | 1 | [~] |
@@ -22,6 +22,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F1.8 | One rider account per person; server KYC gates; details locked under review and after approval — ADR-022 | Rider / Admin | 1 | [~] |
 | F1.9 | Rider profile: verified selfie as photo, read-only details, edit requests reviewed by admin — ADR-022 | Rider / Admin | 1 | [ ] |
 | F1.10 | Admin "Send back" for a pending application (reason) + missing required photos shown in the KYC queue | Admin | 1 | [~] |
+| F1.11 | Customer trust: starter cap, track record, suspend — ADR-033 | Customer / Rider / Admin | 1 | [~] |
 
 ## 1.2 Norte Pabili (pasabuy)
 
@@ -30,7 +31,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F2.1 | Create Pabili request (list, photos, category, estimated budget) | Customer | 1 | [~] |
 | F2.2 | Pick rider from nearby eligible list (float + tier filter) | Customer | 1 | [~] |
 | F2.3 | Rider accept / decline with confirm timeout | Rider | 1 | [x] |
-| F2.4 | Settlement mode selector & eligibility (`PAYMENTS.md`) | Customer / System | 1 | [ ] |
+| F2.4 | Settlement mode selector & eligibility (`PAYMENTS.md`) — pay-the-store choice on Pabili built; over-float warning and prefund open | Customer / System | 1 | [~] |
 | F2.5 | Receipt capture & purchased status | Rider | 1 | [x] |
 | F2.6 | Door settlement (goods actual + delivery fee; COD) | Customer / Rider | 1 | [x] |
 | F2.7 | Optional store directory (no full menu) | Customer | 2 | [ ] |

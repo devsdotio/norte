@@ -42,3 +42,17 @@ export function friendlyRiderKycError(message: string | null | undefined): strin
   if (isRiderSentence(raw)) return raw;
   return IS_DEV ? raw : GENERIC;
 }
+
+/** Server refusals the rider screens act on instead of only showing a message. */
+export type RiderErrorKind = "over_limit";
+
+/**
+ * F1.2 — recognise a refusal from its raw server token. Check the raw
+ * `error.message` before `friendlyError` rewrites it (production builds turn
+ * unknown tokens into a generic line).
+ */
+export function riderErrorKind(message: string | null | undefined): RiderErrorKind | null {
+  const raw = (message ?? "").trim();
+  if (raw === "over_new_customer_cap") return "over_limit";
+  return null;
+}

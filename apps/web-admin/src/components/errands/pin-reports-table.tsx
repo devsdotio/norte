@@ -4,6 +4,7 @@ import type { PinReportRow } from "@/lib/admin/pin-reports";
 import { Badge } from "@/components/ui/badge";
 import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
 
+import { CustomerLink } from "./errands-table";
 import { PinReportReviewControl } from "./pin-report-review-control";
 
 function mapLink(point: LatLng): string {
@@ -55,7 +56,7 @@ export function PinReportsTable({ rows }: { rows: PinReportRow[] }) {
               {row.riderPhone ? <span className="block text-xs text-ink-muted">{row.riderPhone}</span> : null}
             </td>
             <td>
-              <span className="font-semibold">{row.customerName}</span>
+              <CustomerLink id={row.customerId} name={row.customerName} />
               {row.customerPhone ? (
                 <span className="block text-xs text-ink-muted">{row.customerPhone}</span>
               ) : null}

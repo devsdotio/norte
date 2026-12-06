@@ -8,6 +8,7 @@
  * Nothing here touches the network. State resets when the app reloads.
  */
 import {
+  CUSTOMER_PRIVACY_VERSION,
   ErrandStatus,
   KYC_CONSENT_VERSION,
   KycDocumentReviewStatus,
@@ -18,16 +19,22 @@ import {
   canEditKyc,
   computeDeliveryFeeCentavos,
   defaultFareConfig,
+  doorGoodsCentavos,
   doorSettlementDueCentavos,
   estimateRoadMeters,
   haversineMeters,
   isLicenseExpired,
   missingSubmitKycKinds,
   missingVehicleFields,
+  newCustomerGoodsLimit,
+  phpToCentavos,
   pricingMeters,
   serviceFeeCentavos,
   tierCapForVehicle,
+  validateCustomerName,
   validateRiderIdentity,
+  type CustomerTrustSettings,
+  isOverGoodsCap,
   type KycDocumentKind,
   type LatLng,
   type RiderIdentityInput,
@@ -35,11 +42,13 @@ import {
   type VehicleTier,
 } from "@norte/shared";
 
+import { pesoFromCentavos } from "../features/shared/money";
 import type { CustomerAddress } from "@/lib/customer-address";
 import type { CreditLedgerRow, CreditSummary, TopupRequestRow, TopupSettings } from "@/lib/rider-credit";
 import type { DeliveryQuote, RiderFeeQuote } from "@/lib/delivery-quote";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
-import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+import type { ErrandCustomer, ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+import type { RiderErrorKind } from "@/lib/rider-errors";
 import type { RiderKycDocumentRow } from "@/lib/kyc-upload";
 import type { RiderPresenceRow } from "@/lib/rider-presence";
 import type { RiderProfileRow } from "@/lib/rider-profile";
@@ -47,7 +56,7 @@ import type { RiderKycEvent } from "@/lib/rider-events";
 import type { RiderVehicleDetails } from "@/lib/rider-vehicle";
 
 import { protoDelay } from "./mode";
-import { SAMPLE_RIDERS, sampleIncomingJobs } from "./mocks";
+import { SAMPLE_RIDERS, sampleErrandCustomer, sampleIncomingJobs } from "./mocks";
 
 export const PROTO_USER_ID = "prototype-user";
 export const PROTO_ZONE_ID = "prototype-zone-bogo";
@@ -455,6 +464,36 @@ function tick(errand: ErrandRow): ErrandRow {
   return next;
 }
 
+/** F1.2 — the pilot defaults stand in for `payment_settings`. */
+const PROTO_TRUST_SETTINGS: CustomerTrustSettings = {
+  goodsCapCentavos: phpToCentavos(PHASE1_BOGO.newCustomerGoodsCapPhp),
+  untilDelivered: PHASE1_BOGO.newCustomerUntilDelivered,
+};
+
+function protoDeliveredCount(): number {
+  return [...store.errands.values()].map(tick).filter((e) => e.status === ErrandStatus.Delivered).length;
+}
+
+export async function fetchCustomerTrust(): Promise<{ settings: CustomerTrustSettings; deliveredCount: number }> {
+  await protoDelay(150);
+  return { settings: PROTO_TRUST_SETTINGS, deliveredCount: protoDeliveredCount() };
+}
+
+/** Same refusal as `customer_order_gate` on the server. */
+function protoStarterCapError(settlementMode: SettlementMode, goodsCentavos: number): string | null {
+  // Same as the server (ADR-033): no prefund until F6.2, for every customer.
+  if (settlementMode === SettlementMode.CustomerPrefundRider) return "This payment option isn't available yet.";
+  if (settlementMode !== SettlementMode.RiderFrontsCod) return null;
+  const limit = newCustomerGoodsLimit(protoDeliveredCount(), PROTO_TRUST_SETTINGS);
+  if (limit === null || goodsCentavos <= limit) return null;
+  const { untilDelivered } = PROTO_TRUST_SETTINGS;
+  return (
+    `New customers can order up to ${pesoFromCentavos(limit)} of items with cash on delivery ` +
+    `until ${untilDelivered} ${untilDelivered === 1 ? "errand is" : "errands are"} delivered. ` +
+    "Choose 'I'll pay the store myself' to order more."
+  );
+}
+
 /* Delivery quotes (F3.3): same pricing rule as the server, default fare. */
 // Sample service fee bands so the prototype shows the fee (the pilot default is none).
 const PROTO_FARE = {
@@ -563,6 +602,7 @@ export async function createPadeliverErrand(input: {
     distanceMeters: quote.distanceMeters,
     pickupPoint: quote.pickup,
     dropoffPoint: quote.dropoff,
+    goodsCapCentavos: null,
   };
   store.errands.set(errand.id, errand);
   return { errand };
@@ -582,6 +622,8 @@ export async function createPabiliErrand(input: {
   if (!quote) return { error: "That fee quote was not found. Check the fee again." };
   if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
   if (Date.parse(quote.expiresAt) < Date.now()) return { error: "That fee quote expired. Check the fee again." };
+  const capError = protoStarterCapError(input.settlementMode, input.estimatedGoodsCentavos);
+  if (capError) return { error: capError };
   // Same rule as create_errand_v2 (ADR-029).
   const serviceFee = serviceFeeCentavos(PROTO_FARE.serviceFeeBands, input.estimatedGoodsCentavos);
   if (serviceFee !== quote.serviceFeeCentavos) {
@@ -604,17 +646,29 @@ export async function createPabiliErrand(input: {
     distanceMeters: quote.distanceMeters,
     pickupPoint: quote.pickup,
     dropoffPoint: quote.dropoff,
+    // Same as create_errand_v2: the cap is recorded on a new customer's rider-fronted Pabili.
+    goodsCapCentavos:
+      input.settlementMode === SettlementMode.RiderFrontsCod
+        ? newCustomerGoodsLimit(protoDeliveredCount(), PROTO_TRUST_SETTINGS)
+        : null,
   };
   store.errands.set(errand.id, errand);
   return { errand };
 }
 
 export async function matchNearbyRiders(input: {
+  kind: RequestKind;
+  settlementMode: SettlementMode;
   estimatedGoodsCentavos: number;
 }): Promise<{ riders?: NearbyRider[]; error?: string }> {
   await protoDelay(1_200);
-  // Same rule as the server: only riders who can front the budget.
-  return { riders: SAMPLE_RIDERS.filter((r) => r.availableFloatCentavos >= input.estimatedGoodsCentavos) };
+  // Same rule as the server: only a rider-fronts-COD Pabili needs riders who can front the budget.
+  const fronts = input.kind === RequestKind.Pabili && input.settlementMode === SettlementMode.RiderFrontsCod;
+  return {
+    riders: fronts
+      ? SAMPLE_RIDERS.filter((r) => r.availableFloatCentavos >= input.estimatedGoodsCentavos)
+      : SAMPLE_RIDERS,
+  };
 }
 
 export async function selectRider(errandId: string): Promise<{ errand?: ErrandRow; error?: string }> {
@@ -706,12 +760,25 @@ export async function advanceErrand(errandId: string, toStatus: ErrandStatus): P
   return { errand: update(errandId, { status: toStatus }) };
 }
 
+/** F1.2 — the customer's name and track record (`rider_errand_customer`), sample data. */
+export async function fetchErrandCustomer(errandId: string): Promise<ErrandCustomer | null> {
+  await protoDelay(200);
+  const errand = store.errands.get(errandId);
+  return errand ? sampleErrandCustomer(errand.goodsCapCentavos) : null;
+}
+
 export async function submitErrandReceipt(input: {
   errandId: string;
   goodsTotalCentavos: number;
-}): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string }> {
+  confirmOverCap?: boolean;
+}): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string; kind?: RiderErrorKind }> {
   await protoDelay(900);
   if (!(input.goodsTotalCentavos > 0)) return { error: "Enter the total printed on the receipt." };
+  // Same refusal as rider_submit_receipt.
+  const cap = store.errands.get(input.errandId)?.goodsCapCentavos ?? null;
+  if (isOverGoodsCap(input.goodsTotalCentavos, cap) && !input.confirmOverCap) {
+    return { error: "This receipt is over the new customer's limit. Confirm it to continue.", kind: "over_limit" };
+  }
   store.receipts.set(input.errandId, {
     id: nextId("receipt"),
     errandId: input.errandId,
@@ -734,7 +801,11 @@ export async function settleErrand(input: {
   if (!errand) return { error: "That job no longer exists." };
   if (!store.dropoffProofs.has(errand.id)) return { error: "Take the drop-off photo before you collect payment." };
   const due = doorSettlementDueCentavos({
-    goodsCentavos: store.receipts.get(errand.id)?.goodsTotalCentavos ?? 0,
+    goodsCentavos: doorGoodsCentavos({
+      kind: errand.kind,
+      settlementMode: errand.settlementMode,
+      goodsCentavos: store.receipts.get(errand.id)?.goodsTotalCentavos ?? 0,
+    }),
     deliveryFeeCentavos: errand.deliveryFeeCentavos,
     serviceFeeCentavos: errand.serviceFeeCentavos,
     tipCentavos: input.tipCentavos,
@@ -834,4 +905,32 @@ export async function saveCustomerAddress(input: {
     location: input.coords ?? null,
   };
   return { address: protoPlace };
+}
+
+// ---------------------------------------------------------------------------
+// Customer name and privacy consent (F1.2)
+// ---------------------------------------------------------------------------
+
+let protoPrivacyVersion: string | null = null;
+
+export async function fetchOwnCustomerProfile(): Promise<{
+  displayName: string;
+  privacyVersion: string | null;
+}> {
+  await protoDelay(200);
+  return { displayName: store.displayName ?? "", privacyVersion: protoPrivacyVersion };
+}
+
+/** Mirrors customer_complete_profile: null keeps the name; consent is always the current version. */
+export async function completeCustomerProfile(input: { displayName: string | null }): Promise<void> {
+  await protoDelay();
+  if (input.displayName !== null) {
+    const checked = validateCustomerName(input.displayName);
+    if (!checked.ok) throw new Error(checked.error);
+    if (store.identity && checked.name !== store.displayName) {
+      throw new Error("Your name is locked to your verified rider account.");
+    }
+    store.displayName = checked.name;
+  }
+  protoPrivacyVersion = CUSTOMER_PRIVACY_VERSION;
 }

@@ -1,4 +1,4 @@
-import { isTopupStatus, type TopupStatus } from "@norte/shared";
+import { PHASE1_BOGO, isTopupStatus, phpToCentavos, type TopupStatus } from "@norte/shared";
 
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -205,6 +205,62 @@ export async function savePaymentSettings(input: {
     p_min_online_credit_centavos: input.minOnlineCreditCentavos,
     p_topup_min_centavos: input.topupMinCentavos,
     p_topup_max_centavos: input.topupMaxCentavos,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+/** New-customer trust numbers on `payment_settings` (F1.2, 20251206100000). */
+export type AdminCustomerTrustSettings = {
+  goodsCapCentavos: number;
+  untilDelivered: number;
+  wrongPinFlagReports: number;
+};
+
+/** The pilot defaults (`PHASE1_BOGO`), used when the settings row can't be read. */
+export const DEFAULT_CUSTOMER_TRUST: AdminCustomerTrustSettings = {
+  goodsCapCentavos: phpToCentavos(PHASE1_BOGO.newCustomerGoodsCapPhp),
+  untilDelivered: PHASE1_BOGO.newCustomerUntilDelivered,
+  wrongPinFlagReports: PHASE1_BOGO.wrongPinFlagReports,
+};
+
+export async function fetchCustomerTrustSettings(): Promise<AdminCustomerTrustSettings> {
+  await assertAdmin();
+  const { data, error } = await createServiceClient()
+    .from("payment_settings")
+    .select("new_customer_goods_cap_centavos, new_customer_until_delivered, wrong_pin_flag_reports")
+    .eq("id", true)
+    .single();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return {
+    goodsCapCentavos: Number(data.new_customer_goods_cap_centavos),
+    untilDelivered: Number(data.new_customer_until_delivered),
+    wrongPinFlagReports: Number(data.wrong_pin_flag_reports),
+  };
+}
+
+/** Wrong-pin reports that flag a customer; the shared default if settings can't be read. */
+export async function fetchWrongPinThreshold(): Promise<number> {
+  try {
+    return (await fetchCustomerTrustSettings()).wrongPinFlagReports;
+  } catch {
+    return DEFAULT_CUSTOMER_TRUST.wrongPinFlagReports;
+  }
+}
+
+/** Saved through `admin_set_customer_trust_settings`, which checks the same ranges. */
+export async function saveCustomerTrustSettings(input: AdminCustomerTrustSettings): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_set_customer_trust_settings", {
+    p_admin_id: admin.userId,
+    p_goods_cap_centavos: input.goodsCapCentavos,
+    p_until_delivered: input.untilDelivered,
+    p_wrong_pin_flag_reports: input.wrongPinFlagReports,
   });
 
   if (error) {

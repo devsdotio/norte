@@ -1,4 +1,12 @@
-import { ErrandStatus, centavosToPhp, customerCancelPath, doorSettlementDueCentavos } from "@norte/shared";
+import {
+  ErrandStatus,
+  RequestKind,
+  SettlementMode,
+  centavosToPhp,
+  customerCancelPath,
+  doorGoodsCentavos,
+  doorSettlementDueCentavos,
+} from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -39,14 +47,17 @@ export function ErrandTracker({
   onOpenDropoffPhoto,
 }: ErrandTrackerProps) {
   const goods = receipt ? receipt.goodsTotalCentavos : errand.estimatedGoodsCentavos;
+  // Goods are due to the rider only when they fronted them (rider_settle_errand).
   const dueAtDoor = doorSettlementDueCentavos({
-    goodsCentavos: goods,
+    goodsCentavos: doorGoodsCentavos({ kind: errand.kind, settlementMode: errand.settlementMode, goodsCentavos: goods }),
     deliveryFeeCentavos: errand.deliveryFeeCentavos,
     serviceFeeCentavos: errand.serviceFeeCentavos,
   });
   const canCancel = customerCancelPath(errand.status) != null;
   // F3.1 — Padeliver: no goods; the customer pays the delivery fee at the door.
   const isPadeliver = errand.kind === "padeliver";
+  // F2.4 — the customer paid the store; the rider only collects the fees.
+  const paysStore = errand.kind === RequestKind.Pabili && errand.settlementMode === SettlementMode.CustomerPaidSeller;
   const cancelled = errand.status === ErrandStatus.Cancelled;
 
   return (
@@ -74,7 +85,9 @@ export function ErrandTracker({
           {errand.description ?? (isPadeliver ? "Padeliver" : "Pabili")}
         </Text>
         <View style={styles.divider} />
-        {isPadeliver ? null : (
+        {isPadeliver ? null : paysStore ? (
+          <SummaryRow label="Items" value="You pay the store" />
+        ) : (
           <SummaryRow
             label={receipt ? "Goods (receipt)" : "Estimated goods"}
             value={peso(centavosToPhp(goods))}
@@ -86,7 +99,7 @@ export function ErrandTracker({
         ) : null}
         <SummaryRow
           strong
-          label={receipt ? "Pay at the door" : "Estimated total"}
+          label={receipt || paysStore ? "Pay at the door" : "Estimated total"}
           value={peso(centavosToPhp(dueAtDoor))}
         />
 
