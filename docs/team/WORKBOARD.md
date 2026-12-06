@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-06 · by Torresypther with Claude Code (staging merged into `xyp-frontend`)
+**Last updated:** 2026-12-06 · by Torresypther with Claude Code (tab bar committed on `xyp-frontend`)
 
 ## Dev A — Rendyll · in progress
 
@@ -28,6 +28,7 @@
 - ~~F3.3 fare zones · `xyp-frontend`~~ · dropped 2026-12-04 when staging was merged: staging's per-zone fare config + quotes (ADR-025/026) kept instead; our ₱55 / 3 km + ₱7/km can be set as a per-km zone fare in the Zones editor
 - F1.7 unit photo · `xyp-frontend` · committed (`90f22c7`), not pushed · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · **on hosted** 2026-12-03 (see below) · SQL tests not run (no Docker)
 - Customer app UI · `xyp-frontend` · staging (to PR 33) merged in 2026-12-06 (`4cc218b`), not pushed · Request screen hides the form while an errand is active, now with the pay-the-store choice · not checked in the app
+- Tab bar · `xyp-frontend` · committed (`ede529b`), not pushed · only the active tab is labelled, in blue · next: PR `xyp-frontend` → `staging` (52 commits) · not checked in the app
 
 ## Up next (shared, ordered)
 
@@ -68,6 +69,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-06 · Torresypther · Tab bar: active tab labelled in blue, others icon-only (`ede529b`, not pushed)
 - 2026-12-06 · Torresypther · Merged staging (customer trust, PR 32–33) into `xyp-frontend`; Request-screen conflict resolved
 
 - 2026-12-05 · Rendyll · Customer trust (F1.2 / F1.11 / F2.4 partial, PR 32): name + privacy consent, ₱300 starter cap, rider track record, admin Customers page; migrations on hosted
