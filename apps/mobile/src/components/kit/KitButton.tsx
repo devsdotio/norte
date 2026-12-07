@@ -124,10 +124,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: font.bold,
   },
+  // The amount on a button ("~₱400"): full colour so it reads as part of the
+  // action, one step lighter than the label so the label still leads.
   trailing: {
     ...type.label,
     fontSize: 16,
-    fontFamily: font.medium,
-    opacity: 0.75,
+    fontFamily: font.semibold,
   },
 });

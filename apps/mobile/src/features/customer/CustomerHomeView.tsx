@@ -85,6 +85,8 @@ export type CustomerHomeViewProps = {
   busy: boolean;
   refreshing: boolean;
   error: string | null;
+  /** Changes with every new error; the screen scrolls up to show it. */
+  errorToken?: number;
   riderError: string | null;
   onCreate: () => void;
   onRefreshStatus: () => void;
@@ -129,6 +131,10 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             )
           : `+ ${peso(feePhp)} delivery`;
   const hasActive = p.errand != null && ACTIVE_STATUSES.includes(p.errand.status);
+  // While an errand is under way the screen follows it: no order form and no
+  // Create button, so a second order isn't placed by accident. Once it is
+  // delivered or cancelled, the form comes back for the next one.
+  const showForm = !hasActive;
   const paysStore = p.payment?.choice === SettlementMode.CustomerPaidSeller;
   const budgetHint =
     p.payment?.capHint ??
@@ -145,12 +151,17 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
     <AppScreen
       stickyColor={color.blue}
       refreshing={p.refreshing}
+      // Up to a new error, or to a new errand: the form above it collapses, so
+      // the old scroll offset would leave the page part-way down.
+      scrollToTopOn={p.errorToken ?? (hasActive ? p.errand?.id : undefined)}
       onRefresh={p.errand ? p.onRefreshStatus : undefined}
       header={
         <AppHeader
           tone="blue"
           eyebrow={p.padeliver ? "Padeliver · Bogo City" : "Pabili · Bogo City"}
-          title={p.padeliver ? "What are we picking up?" : "What do you need?"}
+          title={
+            showForm ? (p.padeliver ? "What are we picking up?" : "What do you need?") : "Request placed"
+          }
           onBack={p.onBack}
           right={
             hasActive ? (
@@ -158,6 +169,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             ) : undefined
           }
         >
+          {showForm ? (
           <TextField
             icon="search"
             value={form.description}
@@ -166,12 +178,15 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             accessibilityLabel={p.padeliver ? "What to pick up" : "What to buy"}
             multiline
           />
+          ) : null}
         </AppHeader>
       }
       bottomBar={
-        <BottomBar>
-          <KitButton variant="accent" label="Create request" trailing={estimate} onPress={p.onCreate} loading={p.busy} />
-        </BottomBar>
+        showForm ? (
+          <BottomBar>
+            <KitButton variant="accent" label="Create request" trailing={estimate} onPress={p.onCreate} loading={p.busy} />
+          </BottomBar>
+        ) : undefined
       }
     >
       {p.error ? <Notice key="error">{p.error}</Notice> : null}
@@ -207,7 +222,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </Section>
       ) : null}
 
-      {p.padeliver ? null : (
+      {p.padeliver || !showForm ? null : (
       <Section key="category" title="Category">
         <ScrollView
           horizontal
@@ -229,10 +244,13 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       </Section>
       )}
 
-      <Section key="delivery" title="Delivery" hint="The fee is worked out from your pins and fixed when you order.">
-        <DeliverySection {...p.delivery} />
-      </Section>
+      {showForm ? (
+        <Section key="delivery" title="Delivery" hint="The fee is worked out from your pins and fixed when you order.">
+          <DeliverySection {...p.delivery} />
+        </Section>
+      ) : null}
 
+      {showForm ? (
       <Section key="details" title="Details">
         <Card>
           <View style={{ gap: space.lg }}>
@@ -266,8 +284,9 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           </View>
         </Card>
       </Section>
+      ) : null}
 
-      {!p.padeliver && p.payment ? (
+      {showForm && !p.padeliver && p.payment ? (
         <Section key="payment" title="Paying for the items">
           <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
             <OptionCard
@@ -288,7 +307,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </Section>
       ) : null}
 
-      {p.padeliver && p.sellerProof ? (
+      {showForm && p.padeliver && p.sellerProof ? (
         <Section
           key="seller-proof"
           title="Already paid the seller? (optional)"

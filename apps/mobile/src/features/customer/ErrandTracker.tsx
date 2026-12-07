@@ -151,7 +151,6 @@ const styles = StyleSheet.create({
   },
   status: {
     ...type.title,
-    fontStyle: "italic",
     color: color.white,
     marginTop: space.xs,
   },

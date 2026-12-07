@@ -1,10 +1,10 @@
 import type { BottomTabBarProps } from "expo-router/tabs";
 import { useEffect, useRef } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
 import { SPRING, useReducedMotion, usePressDepth } from "./motion";
-import { color, depth, sheen, radius, space, type } from "./theme";
+import { color, depth, font, sheen, radius, space, type } from "./theme";
 
 export type TabItem = {
   label: string;
@@ -24,8 +24,8 @@ const CENTER_SIZE = 60;
 
 /**
  * White bottom bar with rounded top corners and a raised coral action in
- * the middle. Every tab has an icon and a short label (iOS); the active tab
- * shows a filled icon and a darker label that springs up slightly.
+ * the middle. Inactive tabs show only an outline icon; the active tab shows
+ * its filled icon in blue with its label beneath.
  * Use as `<Tabs tabBar={(props) => <FloatingTabBar {...props} items={…} center="…" />}>`.
  */
 export function FloatingTabBar({
@@ -82,6 +82,9 @@ function useFocusSpring(focused: boolean) {
 
 type TabProps = { item: TabItem; focused: boolean; onPress: () => void };
 
+/** Height of the label line; inactive icons drop by half of it to sit centred. */
+const LABEL_LINE = 16;
+
 function Tab({ item, focused, onPress }: TabProps) {
   const press = usePressDepth({ maxTilt: 0, sink: 0.88 });
   const on = useFocusSpring(focused);
@@ -100,25 +103,43 @@ function Tab({ item, focused, onPress }: TabProps) {
     >
       <Animated.View style={[styles.tabInner, press.style]}>
         <Animated.View
-          style={{
-            transform: [
-              { translateY: on.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) },
-            ],
-          }}
+          style={[
+            styles.iconSlot,
+            {
+              transform: [
+                {
+                  translateY: on.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [(LABEL_LINE + 2) / 2, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
         >
           <Icon
             name={focused ? item.iconActive : item.icon}
             size={24}
-            color={focused ? color.text : color.textSubtle}
+            color={focused ? color.blue : color.textMuted}
           />
         </Animated.View>
-        <Text
-          style={[styles.tabLabel, focused && styles.tabLabelOn]}
+        {/* Only the active tab is labelled; the label keeps its space so the
+            bar never changes height, and the tab's name is always read out. */}
+        <Animated.Text
+          style={[
+            styles.tabLabel,
+            {
+              opacity: on,
+              transform: [{ translateY: on.interpolate({ inputRange: [0, 1], outputRange: [-4, 0] }) }],
+            },
+          ]}
           numberOfLines={1}
           maxFontSizeMultiplier={1.3}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
         >
           {item.label}
-        </Text>
+        </Animated.Text>
       </Animated.View>
     </Pressable>
   );
@@ -181,15 +202,19 @@ const styles = StyleSheet.create({
   },
   tabInner: {
     alignItems: "center",
-    gap: 3,
+    gap: 2,
+  },
+  iconSlot: {
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
   },
   tabLabel: {
     ...type.micro,
-    // textMuted (~5.9:1 on white); textSubtle was ~3.4:1, too faint at 11pt.
-    color: color.textMuted,
-  },
-  tabLabelOn: {
-    color: color.text,
+    lineHeight: LABEL_LINE,
+    fontFamily: font.bold,
+    // Electric Blue on white is ~4.9:1, enough for an 11pt bold label.
+    color: color.blue,
   },
   centerSlot: {
     flex: 1,

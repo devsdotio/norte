@@ -1,0 +1,51 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mobile-web-customer",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@norte/mobile",
+        "exec",
+        "cross-env",
+        "EXPO_PUBLIC_APP_FLAVOR=customer",
+        "EXPO_OFFLINE=1",
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8083"
+      ],
+      "port": 8083
+    },
+    {
+      "name": "mobile-web-rider",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@norte/mobile",
+        "exec",
+        "cross-env",
+        "EXPO_PUBLIC_APP_FLAVOR=rider",
+        "EXPO_OFFLINE=1",
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8084"
+      ],
+      "port": 8084
+    },
+    {
+      "name": "web-admin",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@norte/web-admin",
+        "dev"
+      ],
+      "port": 3001
+    }
+  ]
+}
