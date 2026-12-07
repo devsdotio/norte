@@ -43,7 +43,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 
 | ID | Scenario | What goes wrong | Expected behaviour | Test | Status |
 |----|----------|-----------------|--------------------|------|--------|
-| P1 | A new RPC ships callable by `anon` or every signed-in user | Anyone changes trust or money state | Every function has an expected grant; missing entry fails CI | matrix | ⬜ |
+| P1 | A new RPC ships callable by `anon` or every signed-in user | Anyone changes trust or money state | Every function has an expected grant; missing entry fails CI | SQL `permission_matrix` | ✅ |
 | P2 | Customer reads another customer's errand, receipt or drop-off photo | Privacy breach | RLS owner-only; storage policies | SQL (various) + matrix | 🔶 |
 | P3 | Rider sees a customer's record for a job that isn't theirs | Privacy breach | `rider_errand_customer` answers only the errand's rider | SQL `customer_track_record` | ✅ |
 | P4 | Pending, suspended or locked rider accepts a job | Unverified rider carries cash | KYC and status gates in accept RPCs (ADR-018) | SQL `rider_trust_lock` | ✅ |
