@@ -178,7 +178,7 @@ The redesigned mobile and admin UI is built on Electric Blue `#3760F8`, **Sunset
 
 ## ADR-025 — Free maps: OpenFreeMap tiles, distance estimated in the database
 
-**Status:** Accepted (2026-12-03) — built (distance in the database on hosted; app map in PR 18). Supersedes ADR-003. Replaces an earlier draft that chose Google Maps Platform: Google needs a billing account (a $30 prepayment for this account) even for the map itself, so it moves to the upgrade path.
+**Status:** Accepted (2026-12-03) — built (distance in the database on hosted; app map in PR 18). Supersedes ADR-003. **Map part superseded by ADR-035 (2026-12-07):** the app moves to Google maps, and OpenFreeMap stays only as the fallback when the monthly map limit is reached. The PostGIS estimate stays as the free first quote (ADR-036). Replaces an earlier draft that chose Google Maps Platform: Google needs a billing account (a $30 prepayment for this account) even for the map itself, so it moves to the upgrade path.
 
 Norte's maps cost nothing and need no account, card or API key.
 
@@ -248,7 +248,7 @@ A Pabili rider carries cash and risk for the goods. Ops can add a **service fee 
 
 ## ADR-030 — Road distance: Google Routes once billing exists; straight line until then
 
-**Status:** Accepted (2026-12-04) — not built. Amends ADR-025's upgrade path.
+**Status:** Accepted (2026-12-04) — not built. Amends ADR-025's upgrade path. **Detailed by ADR-036 (2026-12-07):** when the lookup happens, cost cuts, limits and fallbacks.
 
 - **Now:** distance stays straight line × zone road factor in PostGIS (ADR-025), `distance_source = 'estimate'`. Ops tunes `road_factor_permille` per zone by comparing quotes with real trips.
 - **Next:** when Norte has a Google billing account, an Edge Function asks **Google Routes** (Compute Routes, distance only; 10,000 free calls a month) for the road distance and records `distance_source = 'google'` on the same quote. Any failure or timeout falls back to the estimate. Quotes for the same rounded pins are cached.
@@ -290,3 +290,108 @@ The loss to guard against is a fake **Pabili with `rider_fronts_cod`**: the ride
 - **Wrong-pin threshold** (flag a customer after N reports) moves to `payment_settings.wrong_pin_flag_reports`; the shared constant stays as the default.
 - Trust state changes only through SECURITY DEFINER RPCs (ADR-016); the apps write no trust tables.
 - **Deploy order:** (a) `npx supabase db push --linked` the 4 migrations `20251206090000`–`20251206120000`; (b) deploy web-admin straight after (the old admin's 5-arg `admin_resolve_cancel_case` is dropped); (c) ship the mobile build after that (the new mobile reads `goods_cap_centavos` and `customer_privacy_version` and calls `rider_submit_receipt` with `p_confirm_over_cap`). The old mobile build keeps working after the migrations.
+
+## ADR-034 — Test strategy v2: permission matrix, property, race and device tests
+
+**Status:** Accepted (2026-12-07) — not built. Amends ADR-012. Spec: `docs/superpowers/specs/2026-12-07-test-hardening-design.md`. First of three builds (tests → ordering v2 → rewards).
+
+- **Permission matrix** (`supabase/tests/permission_matrix.test.sql`): every `public` function and table grant has an expected answer per role, and a new one without an entry fails CI. Behaviour checks per actor cover every trust/money RPC and every client-callable RPC. A hole it finds is fixed with a migration after an `rls-reviewer` pass, never tested around.
+- **Property tests** (fast-check, shared only) for fare, door total, starter cap and later rewards. A generated SQL fixture compares `fare_for_distance()` with the shared function; CI regenerates it and fails on drift. Where they disagree, SQL is correct.
+- **Race tests** (`scripts/e2e/races.mjs`, local stack): double accept, quote reuse, double receipt, cancel vs settle, double top-up approval.
+- **Whole flows:** HTTP flows on every PR (`scripts/e2e/flows/`). Nightly **Maestro** (Android customer and rider builds via `expo prebuild` + Gradle, no EAS) and **Playwright** (web-admin), all on a **fresh local Supabase stack in CI**, with test phones and fixed codes in the local `config.toml` only. No shared test project; real data is never touched. One automatic retry; failing twice is a failure.
+- **Lint in CI**, blocking, recommended presets (+ `no-floating-promises` in shared).
+- **`docs/RISK_SCENARIOS.md`**: real-life cases, each tied to the test that proves it.
+
+## ADR-035 — Google maps in the app, inside the existing WebView
+
+**Status:** Accepted (2026-12-07) — not built. Supersedes ADR-025's map part. Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.
+
+The developer wants the map Angkas and Move It use, and Google store search needs a Google map: Google's terms forbid showing Places results on a non-Google map.
+
+- The map component keeps rendering in `react-native-webview` (still Expo Go, no native SDK) but switches from MapLibre/OpenFreeMap to the **Google Maps JavaScript API**, on mobile and web-admin. `MapsProvider` in `@norte/shared` stays the seam.
+- **Cost rules:**
+  - a map appears only where a pin is placed or checked (order pin step, store pin check, the rider's active job);
+  - lists, cards and history show text only;
+  - one load per screen visit;
+  - riders navigate with a free "Open in Google Maps" deep link;
+  - web-admin loads a map only when ops opens an errand or store.
+- **Monthly map-load limit** set by ops, counted by a small RPC. Past it the component falls back to OpenFreeMap and Google store search is switched off, so no Google content is ever shown on a non-Google map.
+- **Two keys:** a browser key restricted to Norte's app and admin origins (Maps JS, Places), and a server key held only by Edge Functions (Routes, Places).
+
+## ADR-036 — Road distance: one Google Routes lookup at Continue, with limits and fallbacks
+
+**Status:** Accepted (2026-12-07) — not built. Details ADR-030. Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.
+
+- While pins move, quotes stay the free PostGIS **estimate**, shown as "about ₱X".
+- On **Continue**, the Edge Function `road-quote` looks up the road distance (Routes `computeRoutes`, two-wheeler where available, distance only). A service-role RPC `apply_road_distance` then re-prices the same quote on its own fare version (`distance_source = 'google'`).
+- The customer sees the real fee and confirms it before picking a rider. It is locked from then on (ADR-026). The rider's actual route never changes it.
+- **No lookup** for flat-fee zones, pins under 150 m (straight line), or "anywhere" orders.
+- **The rider → store leg stays an estimate**, so the rider pick stays one step.
+- **Road distance over the zone maximum** is refused ("This trip is too long for Norte by road").
+- **Cache** per rounded pin pair (~50 m) for as long as Google's terms allow; otherwise for the quote's life.
+- **Limits:** a monthly Routes limit set by ops, and the per-customer quote rate (30 an hour). At a limit, or on any Google error or timeout, the quote keeps the estimate, and ops sees how often.
+- Self-hosted OSRM stays the plan if Google costs grow.
+
+## ADR-037 — Store list and search; "anywhere" is the default Pabili
+
+**Status:** Accepted (2026-12-07) — not built. Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.
+
+- The Pabili form's first choice is **"Kahit saan, basta tama ang item"** ("Anywhere, as long as the item is right"): no store pin, the zone's `no_store_fee`, and the rider buys within the zone's distance of the drop-off.
+- **"A specific store"** opens a search with:
+  - the customer's recent stores first;
+  - then Norte's own `stores` table (free database search);
+  - then, only on tap and when nothing fits, **"Search Google Maps"** (Places Autocomplete with session tokens, via the Edge Function `place-search`; 20 a day per customer and a monthly limit);
+  - then "Is the pin right? Drag to fix."
+- **The `stores` table** has `status` `listed | pending | hidden` and `source` `ops | customer | google`. A store a customer adds is `pending`: usable by them at once, and shown to everyone only after ops lists it in the web-admin New stores queue.
+- Norte stores `google_place_id` plus the confirmed name and pin, not Google's address text (to confirm against the Places terms).
+- `stores` is the seed of the merchant side later (`docs/MODULES.md`). Errands get a nullable `store_id`.
+
+## ADR-038 — In-errand chat; out-of-stock items settled in chat; cancel by agreement
+
+**Status:** Accepted (2026-12-07) — not built (F5.5). Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.
+
+- **One thread per errand.** It opens when the rider accepts and is read-only after delivery or cancel.
+- **Messages:** text and in-app camera photos (private bucket). Inserts go only through an RPC that checks the sender is the errand's customer or rider. Phone numbers are not shown.
+- Ops can read threads for disputes. Report a message → an ops queue. Rate-limited sending. Realtime uses one topic per subscription (PR 31 lesson).
+- **Out of stock:** the rider messages the customer from the store. They agree on a substitute (photo), skipping the item, or another store; the fee stays as quoted. A quick-reply chip helps. There's no per-order setting.
+- **Cancel by agreement (item not available):**
+  - the rider asks; the customer must confirm in the app;
+  - only while shopping and before any receipt;
+  - it releases the float and commission holds, has no cancel case, and isn't counted against the customer;
+  - it is recorded on the rider for ops.
+
+## ADR-039 — Rewards, referrals and a monthly reward budget
+
+**Status:** Accepted (2026-12-07) — not built. Amends ADR-028 (ledger entries). Pulls promos from F8.5 into Phase 1 (merchant paid placement stays Phase 2). Spec: `docs/superpowers/specs/2026-12-07-rewards-ratings-design.md`.
+
+Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are small and run on a **monthly budget set by ops**.
+
+- **Customers:**
+  - welcome ₱20 off the first 2 errands;
+  - come back ₱10 off within 7 days of a delivery;
+  - every 10th counted errand free delivery (up to ₱60);
+  - refer a friend ₱20 each;
+  - ops promo codes for Facebook.
+  One reward per errand, best applied by the server; discounts come off the delivery fee only.
+- **Riders:**
+  - every 20 counted jobs, the next 3 jobs have no commission;
+  - 15 counted jobs a week (Mon–Sun, Asia/Manila) earns ₱50 credit;
+  - a rider referral code/QR (₱20 per referred customer's first counted errand, including when that rider delivers it, at most 10 a month);
+  - suki priority in the picker (3+ counted errands, or signed up with the rider's code);
+  - "Top rider" badge (ADR-040).
+- **The rider is made whole** for a customer discount with `promo` credit (new ledger entries `promo`, `bonus`, `commission_waived`). Commission is still 12% of the full fee. Promo and bonus credit is tracked apart from top-ups so it can be **cashed out later** when payouts exist. It counts as available credit now. Riders see "₱35 cash + ₱20 credit" before accepting.
+- **Lifecycle:** the quote previews a reward; `create_errand_v2` reserves it (refused with "check the fee again" if it's gone); delivery spends it; cancel releases it.
+- **Budget:** issuing commits face value to the month under a lock; expiry releases it. When the budget is used up, no new rewards are issued and promo codes stop; already-issued rewards still work.
+- **Counted errands:** a drop-off photo, Pabili goods ≥ ₱50, at most 2 a day per customer–rider pair, and neither side suspended. Set once at settle (`reward_counted`). Only counted errands earn rewards; a discount already promised is honoured.
+- All numbers are ops-set and versioned; the client never sends a discount (ADR-016).
+
+## ADR-040 — Ratings and rider fault on cancel cases
+
+**Status:** Accepted (2026-12-07) — not built (F7.3). Spec: `docs/superpowers/specs/2026-12-07-rewards-ratings-design.md`.
+
+- Customer and rider rate each other 1–5 stars after a **delivered** errand, once each, within 7 days, with an optional comment.
+- **Blind:** the other side sees only averages; comments are seen by ops only.
+- Averages show in the picker after 5 ratings; riders see the customer's average next to the track record (ADR-033).
+- **"Top rider":** average ≥ 4.7 over the last 30 ratings, at least 20 ratings, and no rider-at-fault cancels in 30 days (all ops-set).
+- **Rider fault:** resolving a cancel case also asks "Was this the rider's fault?" (`errand_cancel_cases.rider_at_fault`). Earlier cases count as not at fault.
+- Ratings of 2 stars or below go to an ops list; ops decides any action, and nothing is automatic.

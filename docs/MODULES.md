@@ -26,6 +26,8 @@ Norte must add **Sakay**, new settlement rules, zones, and partner APIs without 
 | **padeliver** | `padeliver` | 1 | `RequestKind.Padeliver` |
 | **rides** | sakay, barkada | 2 | extend enums + new schemas folder |
 | **zones** | config | 1 | `serviceZoneSchema`, `PHASE1_BOGO` → `zones/bogo.ts` later |
+| **stores** | `stores` table (planned, ADR-037) | 1 | Store list + search for Pabili. **Merchant seed:** a later merchant module adds an owner, menu and order queue to these rows instead of a new store table |
+| **rewards** | `reward_rules`, `customer_rewards`, credit ledger entries (planned, ADR-039) | 1 | Reward choice and math in `@norte/shared`; reserve/spend/release by `job_kind` + `job_id` so rides can earn rewards later |
 
 ## Shared job services (ADR-027, 028, 031)
 

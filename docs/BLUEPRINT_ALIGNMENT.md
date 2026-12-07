@@ -56,7 +56,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 | B2 | Payment gateway | PayMongo **or** Xendit | Xendit (ADR-004); manual GCash proof first (ADR-013) | **DECIDED — repo**; PayMongo noted as fallback if Xendit onboarding stalls |
 | B3 | Driver prepaid wallet | ₱200–₱500, auto-deduct per cash trip | Prepaid **commission credit**: GCash top-up (reference number) approved by admin, ₱200 to go online, commission held at accept and deducted at delivery (F6.3, F7.6) — **server built**, screens next; separate from float (ADR-009) | **DECIDED** (ADR-028, 2026-12-04), gap |
 | B4 | COD "abono" caps per tier | Yes | Tier float caps ₱500 / ₱1,500 / ₱2,500 / ₱5,000 + 110% reserve | ALIGNED (repo is the concrete version) |
-| B5 | Merchant SaaS: zero setup fee, paid home-feed placement, promos/vouchers | Phase 1 | Not planned for Phase 1 | **DECIDED — repo**; F8.5 in Phase 2 |
+| B5 | Merchant SaaS: zero setup fee, paid home-feed placement, promos/vouchers | Phase 1 | Customer and rider **rewards and promo codes** now Phase 1 (ADR-039, F9); merchant paid placement and merchant promos stay Phase 2 (F8.5); the `stores` list (ADR-037) is the merchant seed | **DECIDED — repo**, updated 2026-12-07 |
 | B6 | Settlement modes, receipt capture, receipt mismatch (F2.4–F2.6, F6.5) | Not in PDF | Core of repo | **DECIDED — repo** (needed for pasabuy) |
 
 ### Vehicle tiers & KYC
@@ -79,7 +79,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 | T2 | Matching inputs | Tier, radius, **wallet balance** | Zone, distance, KYC, toggles, tier float, settlement mode (`match_riders_nearby`); planned: credit ≥ the job's commission (ADR-028) | ALIGNED; credit check lands with F6.3 |
 | T3 | Mobile libraries | NativeWind, Reanimated, Gesture Handler, FlashList, Zustand, TanStack Query, RHF, MMKV/SQLite, maps, task-manager, notifications, Sentry | Not installed yet; docs previously implied they were | **DECIDED — PDF as target**; `ARCHITECTURE.md` now marks each as installed vs target |
 | T4 | Admin portal | "Admin & Merchant Portal", shadcn/ui, heatmaps | Admin only, hand-rolled UI, no heatmaps | **DECIDED — repo** for Phase 1 (merchant portal = F8.6); shadcn + heatmaps = target |
-| T5 | Maps vendor | Google Maps Platform or Mapbox/OpenRouteService | OpenFreeMap (OpenStreetMap) tiles; distance estimated in PostGIS (ADR-025); Google Routes road distance once billing exists (ADR-030); openrouteservice free tier ruled out (non-commercial) | **DECIDED** — OpenStreetMap map, Google Routes later |
+| T5 | Maps vendor | Google Maps Platform or Mapbox/OpenRouteService | OpenFreeMap built (ADR-025); **moving to Google maps in the same WebView with cost limits and an OpenFreeMap fallback (ADR-035)**; road distance by Google Routes at Continue (ADR-036) | **DECIDED** — Google maps (2026-12-07) |
 | T6 | SMS | Semaphore / Twilio | **Semaphore** chosen 2026-12-01, not wired (`OPEN_QUESTIONS.md` #1, F1.1) | **DECIDED**, gap |
 | T7 | Sign-in | Phone OTP **& social** | Phone OTP only; social deferred | **DECIDED — repo** for pilot |
 | T8 | Build/CI | EAS + Sentry | GitHub Actions (typecheck + tests); no `eas.json`, no Sentry | ALIGNED, gap |
@@ -101,7 +101,7 @@ The PDF and `FEATURES.md` share IDs but not always meanings. Repo IDs are canoni
 | PDF ID | PDF meaning | Repo ID / meaning |
 |--------|-------------|-------------------|
 | F1.1–F1.6 | Auth, roles, tiers, KYC, liveness, tiered approval | Same IDs, same meanings (scope per K1/K2/K4/T7) |
-| F2.1 | Store & eatery discovery | repo F2.1 = **create Pabili request**; discovery ≈ repo F2.7 (Phase 2) |
+| F2.1 | Store & eatery discovery | repo F2.1 = **create Pabili request**; discovery ≈ repo F2.7 store list (Phase 1, ADR-037; no menus) |
 | F2.2 | Menu, inventory, modifiers | none (repo F2.2 = pick rider) |
 | F2.3 | Persistent cart & checkout | none (repo F2.3 = rider accept/decline) |
 | F2.4 | Merchant order queue & prep timer | none (repo F2.4 = settlement mode) |
@@ -141,3 +141,4 @@ Status: **DECIDED — repo** order (ADR-019); Pabili is ~75% built.
 | 2026-12-01 | K1, K2 | Barangay Clearance + vehicle photos (T1), NBI/Police Clearance (T2–4) planned as F1.7 (ADR-021) | Developer |
 | 2026-12-03 | T5, B1 | OpenFreeMap maps, distance estimated in the database (ADR-025; Google dropped: billing prepayment); delivery fee distance-based and configured per zone (ADR-026) | Developer |
 | 2026-12-03 | K1, K2 | Unit photo for every tier on the Unit step; make/model/color no longer typed (ADR-021 update) | Developer |
+| 2026-12-07 | T5, B5 | Google maps in the app (ADR-035) and Google road distance (ADR-036); rewards and promo codes in Phase 1 (ADR-039); store list as the merchant seed (ADR-037); merchants still later | Developer |

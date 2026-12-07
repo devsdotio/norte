@@ -2,6 +2,10 @@
 
 Aligned with `docs/PILOT.md` and `docs/PAYMENTS.md`. Live status: **`docs/PHASE1_STATUS.md`**.
 
+## Next — design round 2026-12-07
+
+Specs approved in `docs/superpowers/specs/2026-12-07-*`. Build order: **test hardening** (ADR-034) → **Pabili ordering v2** (Google maps, road distance, store list + search, in-errand chat; ADR-035–038) → **rewards and ratings** (F9.1–F9.4, F7.3; ADR-039/040).
+
 ## Now — pilot hardening (2026-12-04)
 
 Order and reasons in **`docs/plans/pilot-hardening.md`**; pass/fail in **`docs/PILOT_CHECKLIST.md`**. It pulls these items ahead of the sprints below: F1.10 send back → F1.1 SMS → F5.6 push + live status → F6.3/F6.4/F7.6 commission credit → F2.8 fastest rider → F3.3 guards + F2.9 service fee → F3.4 proof of delivery → F3.1 Padeliver form.
@@ -37,4 +41,4 @@ Order and reasons in **`docs/plans/pilot-hardening.md`**; pass/fail in **`docs/P
 
 ## Phase 2
 
-- F4.x passenger; F2.7 optional store directory; multi-municipality zones
+- F4.x passenger; F2.7 store list moved to Phase 1 (ADR-037), merchant menus/orders still Phase 2; multi-municipality zones

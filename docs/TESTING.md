@@ -35,12 +35,13 @@ Existing tests are the record of what already works. When you change anything:
 
 | Layer | Tool (target) | What |
 |-------|----------------|------|
-| Domain | **Vitest** (`packages/shared`) | `resolveSettlementMode`, float, Zod schemas, `PHASE1_BOGO` |
+| Domain | **Vitest** (`packages/shared`) + **fast-check** property tests (planned, ADR-034) | `resolveSettlementMode`, float, Zod schemas, `PHASE1_BOGO`; fare, door total, cap and reward math over generated inputs, mirrored against SQL by a generated fixture |
 | Edge Functions | Vitest + Supabase local | float reserve/release, idempotent Xendit webhook, accept errand race |
-| Database / RLS | Supabase local + SQL tests | customer/rider/admin row access; match RPC smoke |
+| Database / RLS | Supabase local + SQL tests | customer/rider/admin row access; match RPC smoke. **Planned (ADR-034):** `permission_matrix.test.sql` — every `public` function/table grant has an expected answer per role (a new one without an entry fails), plus per-actor behaviour checks for trust/money and client-callable RPCs |
+| Races (planned, ADR-034) | `scripts/e2e/races.mjs`, local stack, parallel clients | double accept, quote reuse, double receipt, cancel vs settle, double top-up approval |
 | Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod |
-| Web admin | Vitest + Playwright (later) | KYC queue smoke |
-| E2E | Detox / Maestro (post-MVP) | Pabili happy path on staging |
+| Web admin | Vitest + **Playwright** (planned, nightly, ADR-034) | KYC queue, Customers suspend/reinstate, cancel cases, Settings |
+| E2E | HTTP flows on every PR (`scripts/e2e/flows/`, planned) + **Maestro** nightly (Android customer and rider builds via `expo prebuild` + Gradle, emulator) — all on a **fresh local Supabase stack in CI**, test phones with fixed codes in the local `config.toml` only; no shared test project (ADR-034) | Pabili (COD, pay the store), Padeliver, cancel → "to settle", over-cap receipt, suspend |
 
 ## Commands
 
@@ -68,7 +69,9 @@ Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `check
 | **Public repo** | Unlimited Linux minutes |
 | **Private repo (GitHub Free)** | 2,000 min/month — this job is typically **&lt;5 min** per run |
 
-**Not in CI yet:** `pnpm lint` (web-admin prompts for ESLint setup; mobile/shared need eslint config). Run lint locally until configured.
+**Not in CI yet:** `pnpm lint` (web-admin prompts for ESLint setup; mobile/shared need eslint config). Run lint locally until configured. **Planned (ADR-034):** lint blocks PRs, recommended presets plus `no-floating-promises` in shared; existing warnings in a one-time baseline.
+
+**Retries (planned):** race and device flows get one automatic retry; failing twice is a failure, never silently quarantined. Real-life cases and the test that covers each: **`docs/RISK_SCENARIOS.md`**.
 
 Optional on GitHub: **branch protection** → require status check **CI / verify** before merge.
 

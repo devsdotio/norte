@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-06 · by Torresypther with Claude Code (tab bar committed on `xyp-frontend`)
+**Last updated:** 2026-12-07 · by Rendyll with Claude Code (design round: tests, Pabili ordering v2, rewards — ADR-034…040)
 
 ## Dev A — Rendyll · in progress
 
@@ -20,6 +20,10 @@
 - ~~F3.1 / F3.4 · `feat/F3.1-padeliver-form`~~ · P8 Padeliver form, rider pickup flow, optional seller-paid proof · merged (PR 28) · migration `20251205090000` on hosted 2026-12-05 · not yet tried on a phone
 - ~~F7.x admin UI · `feat/admin-ui-refresh`~~ · merged to staging (PR 30) · started 2026-12-05 · web-admin visual pass to match the mobile kit (graphite page headers, stat tiles), dashboard charts on Recharts · no behaviour, schema or RPC changes
 - ~~F1.2 / F1.11 / F2.4 (partial) · `feat/F1.2-customer-trust`~~ · merged to staging (PR 32) 2026-12-05 · customer name + privacy consent, ₱300 starter cap with "I'll pay the store myself", rider-visible track record, customer suspend + no-show marking (ADR-033) · 4 migrations `20251206090000`–`20251206120000` **on hosted** 2026-12-05 · **next: redeploy web-admin from staging, then ship the mobile build** · not tried on a phone or in the browser · open: final privacy notice text (launch blocker), per-customer total cap vs per errand, seller proof on pay-the-store Pabili
+- Design round 2026-12-07 · `docs/design-round-2026-12-07` · specs approved (`docs/superpowers/specs/2026-12-07-*`), ADR-034…040, docs updated, `docs/RISK_SCENARIOS.md` · build order, each its own plan and PRs:
+  1. **Test hardening** (ADR-034) · claimed, next
+  2. **Pabili ordering v2** (F3.1 Google maps, F3.3 road distance, F2.7 store list, F5.5 chat; ADR-035–038) · claimed · **touches the Pabili form (`request.tsx`): coordinate with Dev B's Request-screen work on `xyp-frontend` before starting**
+  3. **Rewards and ratings** (F9.1–F9.4, F7.3; ADR-039/040) · claimed
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
