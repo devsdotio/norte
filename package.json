@@ -11,6 +11,9 @@
     "test:scripts": "node --test scripts/check-tests.test.mjs",
     "test:db": "supabase test db",
     "test:e2e": "node scripts/e2e/rider-flow.mjs",
+    "test:e2e:flows": "node scripts/e2e/flows/run.mjs",
+    "test:e2e:races": "node scripts/e2e/races.mjs",
+    "test:e2e:seed": "node scripts/e2e/seed-devices.mjs",
     "check:tests": "node scripts/check-tests.mjs",
     "setup:ai": "node scripts/ai-setup.mjs",
     "test:db:hosted": "node scripts/test-db-hosted.mjs"
