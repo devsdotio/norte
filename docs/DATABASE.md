@@ -108,11 +108,30 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `push_tokens` | Expo push token per device: `profile_id`, `token` (unique), `platform`, `last_seen_at`; owner-only RLS |
 | `zone_service_fee_bands` | Versioned Pabili service-fee bands per zone (`up_to_goods_centavos`, `fee_centavos`), like `zone_fare_config` (ADR-029); quotes and errands gain `service_fee_centavos` |
 
+### 3c. Maps, stores, rewards (planned, ADR-035–040)
+
+| Table | Purpose |
+|-------|---------|
+| `route_distance_cache` | Road distance per (origin, destination rounded to ~50 m, travel mode): meters, source, fetched at. Lifetime per Google's terms. Service-role only |
+| maps usage counters | Monthly counts of map loads, Routes and Places calls against the limits ops sets on the settings row; `record_map_load` RPC |
+| `stores` | Zone, name, category, location, landmark, hours, `status` (`listed`/`pending`/`hidden`), `source` (`ops`/`customer`/`google`), `google_place_id`, created/checked by. Read: `listed` in zone + own `pending`; writes by RPC. Merchant seed (`MODULES.md`). `errands.store_id` nullable |
+| `reward_rules` | Versioned reward settings (amounts, counts, expiries, budget) like `zone_fare_config` |
+| `customer_rewards` | Issued vouchers: kind, amount, `issued`/`reserved`/`spent`/`released`/`expired`, errand reference, expires_at |
+| `promo_codes`, `promo_code_uses` | Ops codes (amount, expiry, max uses, new-only); one use per customer |
+| `referral_codes` | One per customer and rider; `profiles.referred_by` (one referrer) |
+| `rider_reward_progress` | Milestone and weekly counts, free jobs left |
+| `reward_budget_months` | Committed and spent per month; locked when issuing |
+| `ratings` | One per (errand, rater); stars, comment (ops-only), created_at |
+| `errands.reward_counted` | Set once at settle by the counted-errand checks |
+| `errand_cancel_cases.rider_at_fault` | Ops answer, like `customer_at_fault` |
+
+`rider_credit_ledger.entry` widens to `promo`, `bonus`, `commission_waived` (ADR-039).
+
 ### 4. Messaging (Phase 1 lean)
 
 | Table | Purpose |
 |-------|---------|
-| `errand_messages` | Trip-scoped chat; varchar body, `created_at` |
+| `errand_messages` | Trip-scoped chat (ADR-038, planned): sender, body, camera photo path (private bucket), `created_at`, read-at. Open from rider accept until delivered/cancelled; inserts only via `send_errand_message`; readable by the errand's customer, rider and ops. Reports in a separate table |
 
 Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips to cold storage when volume warrants (see lifecycle).
 

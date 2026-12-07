@@ -61,7 +61,7 @@ in the PR of the feature that first needs it, not speculatively.
 | SMS OTP | Semaphore or Twilio | TBD in `OPEN_QUESTIONS.md` |
 | Push | Expo push via `expo-notifications` (ADR-032, F5.6, not built) | |
 | Payments | **Xendit** | Webhooks → ledger in Postgres |
-| Maps/routing | **OpenFreeMap** tiles (no key); distance = PostGIS straight line × zone road factor in `quote_delivery`; Google Routes later (ADR-030); self-hosted OSRM optional | `MapsProvider` in shared package |
+| Maps/routing | **OpenFreeMap** tiles (no key); distance = PostGIS straight line × zone road factor in `quote_delivery`; planned: Google maps in the same web view + Google Routes road distance at Continue, OpenFreeMap as fallback (ADR-035/036); self-hosted OSRM optional | `MapsProvider` in shared package |
 | Monitoring | Sentry | Mobile + web |
 
 ## Geographic rollout

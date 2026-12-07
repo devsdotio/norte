@@ -15,7 +15,7 @@
 
 ## Out of scope (defer)
 
-- Full merchant menus / in-app store catalogs (F2.7 optional directory only later).
+- Full merchant menus / in-app store catalogs (later). The F2.7 store list for picking where to buy is Phase 1 (ADR-037).
 - Sakay / Barkada (Phase 2).
 - Multi-municipality 4th district (enable zones after Bogo stable).
 
