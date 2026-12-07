@@ -44,11 +44,11 @@ feature adds a new way to fail, and update the status when a test lands.**
 | ID | Scenario | What goes wrong | Expected behaviour | Test | Status |
 |----|----------|-----------------|--------------------|------|--------|
 | P1 | A new RPC ships callable by `anon` or every signed-in user | Anyone changes trust or money state | Every function has an expected grant; missing entry fails CI | SQL `permission_matrix` | ✅ |
-| P2 | Customer reads another customer's errand, receipt or drop-off photo | Privacy breach | RLS owner-only; storage policies | SQL (various) + matrix | 🔶 |
+| P2 | Customer reads another customer's errand, receipt or drop-off photo | Privacy breach | RLS owner-only; storage policies | SQL `permission_actors` (RLS reads per actor, 10 tables + private buckets) | ✅ |
 | P3 | Rider sees a customer's record for a job that isn't theirs | Privacy breach | `rider_errand_customer` answers only the errand's rider | SQL `customer_track_record` | ✅ |
 | P4 | Pending, suspended or locked rider accepts a job | Unverified rider carries cash | KYC and status gates in accept RPCs (ADR-018) | SQL `rider_trust_lock` | ✅ |
 | P5 | Suspended customer places an order | Repeat fake orders | `customer_order_gate` refuses | SQL `customer_profile_trust`, `customer_starter_cap` | ✅ |
-| P6 | Non-admin calls an `admin_*` RPC through service role with someone else's id | Privilege escalation | `assert_admin_actor` / inline check | SQL (various) + matrix | 🔶 |
+| P6 | Non-admin calls an `admin_*` RPC through service role with someone else's id | Privilege escalation | `assert_admin_actor` / inline check refuses a non-admin `p_admin_id`; web-admin must pass the signed-in admin's own id (the DB cannot tell a forged admin id from service role) | SQL `permission_actors` (every `admin_*`: notadm and signed-in callers refused, state unchanged) | ✅ |
 | P7 | Customer writes trust columns on their own profile | Self-unsuspend, fake consent | Column grants + guard trigger | SQL `customer_profile_trust` | ✅ |
 | P8 | Someone outside the errand reads or writes its chat (planned, ADR-038) | Harassment, leaks | Insert RPC checks sender; RLS read | SQL (planned) | ⬜ |
 | P9 | Rider reads customers' phone numbers through chat or job views | Off-app contact, harassment | Phones not exposed in chat; job views minimal | matrix (planned) | ⬜ |
