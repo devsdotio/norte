@@ -88,11 +88,15 @@ function privacyVersion() {
   return m[1];
 }
 
-export async function makeCustomer(phone, name = "Test Customer") {
-  const u = await makeUser(phone);
+/** Name + privacy consent for a signed-in user `{ t, id }`, as the customer app's first screen does. */
+export async function completeCustomerProfile(u, name = "Test Customer") {
   const x = await rpc(u.t, "customer_complete_profile", { p_display_name: name, p_privacy_version: privacyVersion() });
-  if (x.status >= 300) throw new Error(`makeCustomer ${phone}: profile ${JSON.stringify(x)}`);
+  if (x.status >= 300) throw new Error(`customer profile ${u.id}: ${JSON.stringify(x)}`);
   return u;
+}
+
+export async function makeCustomer(phone, name = "Test Customer") {
+  return completeCustomerProfile(await makeUser(phone), name);
 }
 
 function crc(buf) { let c = ~0; for (const x of buf) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; }
@@ -150,14 +154,20 @@ async function ensureKycAdmin() {
  * PHP 1,500, DEFAULT_TIER_CASH_CAP_PHP in shared). PHP 1,500 covers the largest float the races and flows
  * reserve: ceil(PHP 300 x 1.1) = PHP 330 (over-cap-receipt).
  */
-export async function makeReadyRider(phone, { tier = 2, cashPhp = 1500, creditCentavos = 100000 } = {}) {
-  // A failed attempt must not stay cached, or every later rider would fail with it.
-  adminForKyc ??= ensureKycAdmin().catch((e) => { adminForKyc = undefined; throw e; });
-  const ad = await adminForKyc;
-  const u = await makeUser(phone);
+export async function makeReadyRider(phone, opts = {}) {
+  return readyRider(await makeUser(phone), phone, opts);
+}
+
+const riderStep = (phone) => (name, x) => { if (x.status >= 300) throw new Error(`rider ${phone}: ${name} ${JSON.stringify(x)}`); return x; };
+
+/**
+ * Registers a signed-in user `{ t, id }` as a rider on `phone` and submits complete KYC (identity,
+ * unit, every photo). The application is left pending, as a new rider's is.
+ */
+export async function submitRiderKyc(u, phone, { tier = 2 } = {}) {
   const d = phone.replace(/\D/g, "");
   const seed = Number(d.slice(-3)) % 200;
-  const step = (name, x) => { if (x.status >= 300) throw new Error(`makeReadyRider ${phone}: ${name} ${JSON.stringify(x)}`); return x; };
+  const step = riderStep(phone);
 
   step("register", await rpc(u.t, "rider_register", { p_vehicle_tier: tier }));
   step("consent", await rpc(u.t, "rider_accept_kyc_consent", { p_version: "2026-12-01" }));
@@ -169,6 +179,24 @@ export async function makeReadyRider(phone, { tier = 2, cashPhp = 1500, creditCe
   step("vehicle", await rpc(u.t, "rider_save_vehicle", vehicleArgs("E2E " + d.slice(-6), "N01-" + d.slice(-8))));
   for (const [i, k] of ALL_KINDS.entries()) step("upload " + k, await upload(u.t, k, seed + i));
   step("submit", await rpc(u.t, "rider_submit_kyc"));
+  return u;
+}
+
+/** A user on a fresh phone who submits complete KYC; left pending for review. */
+export async function makePendingRider(phone, opts = {}) {
+  return submitRiderKyc(await makeUser(phone), phone, opts);
+}
+
+/**
+ * makeReadyRider for a user who is already signed in (`{ t, id }`, e.g. from login() on a test_otp
+ * phone, since the device tests sign in by OTP).
+ */
+export async function readyRider(u, phone, { tier = 2, cashPhp = 1500, creditCentavos = 100000 } = {}) {
+  // A failed attempt must not stay cached, or every later rider would fail with it.
+  adminForKyc ??= ensureKycAdmin().catch((e) => { adminForKyc = undefined; throw e; });
+  const ad = await adminForKyc;
+  const step = riderStep(phone);
+  await submitRiderKyc(u, phone, { tier });
 
   const sub = (await riderRow(u.id)).kyc_submitted_at;
   for (const k of ALL_KINDS) step("review " + k, await srpc("admin_review_kyc_document", { p_admin_id: ad.id, p_rider_id: u.id, p_kind: k, p_approve: true, p_note: null, p_submitted_at: sub }));

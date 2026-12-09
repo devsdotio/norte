@@ -1,0 +1,83 @@
+# Nightly browser checks: web-admin (Playwright) on a fresh local Supabase stack seeded by
+# scripts/e2e/seed-devices.mjs. See docs/TESTING.md. A failed run opens an issue.
+
+name: Nightly e2e
+
+on:
+  schedule:
+    - cron: "0 18 * * *" # 02:00 Asia/Manila
+  workflow_dispatch:
+  # TEMP: remove before merge (test-hardening Task 12)
+  push:
+    branches: [feat/test-hardening]
+
+concurrency:
+  group: nightly-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_CLI: supabase
+      CI: "true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.118.0
+
+      - name: Start local Supabase
+        run: supabase start -x logflare,vector,studio,mailpit,imgproxy,supavisor,realtime,postgres-meta
+
+      - name: Seed users, KYC, errands and a case to settle
+        run: node scripts/e2e/seed-devices.mjs
+
+      - name: Install Chromium
+        run: pnpm --filter @norte/web-admin exec playwright install --with-deps chromium
+
+      - name: Playwright (web-admin)
+        run: pnpm --filter @norte/web-admin e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-admin
+          path: |
+            apps/web-admin/playwright-report
+            apps/web-admin/test-results
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Open an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh issue create --repo "${{ github.repository }}"
+          --title "Nightly e2e failed: admin"
+          --body "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

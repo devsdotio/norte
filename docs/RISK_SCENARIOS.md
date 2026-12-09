@@ -97,7 +97,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 |----|----------|-----------------|--------------------|------|--------|
 | A1 | Fare typo (₱5,500 instead of ₱55) | Huge fees | Ranges checked in the admin RPC; new version, old errands untouched | SQL `fares` | 🔶 |
 | A2 | Starter cap set to 0 or the delivered threshold to 0 | Everyone blocked or nobody capped | Ranges in `admin_set_customer_trust_settings` | SQL `customer_starter_cap` | ✅ |
-| A3 | Suspending the wrong customer | Honest user blocked | Reason required, event log, reinstate | SQL `customer_profile_trust`; flow `suspend` (suspend → order refused, confirmed errand still settles, reinstate → orders again); pw pending | 🔶 |
+| A3 | Suspending the wrong customer | Honest user blocked | Reason required, event log, reinstate | SQL `customer_profile_trust`; flow `suspend` (suspend → order refused, confirmed errand still settles, reinstate → orders again); pw nightly `admin.spec.ts` (suspend with a reason, then reinstate, status label checked after reload) | ✅ |
 | A4 | Cancel case resolved with the wrong fault answer | Unfair record | Answer logged with who/when; ops can see history | SQL `customer_track_record`; flow `cancel-to-settle` (answer saved with who/when, counted in `customer_track_record`, `admin_customers` and the rider view) | 🔶 |
 | A5 | Reward budget set too high or too low (planned) | Overspend or no rewards | Budget report; issued rewards still honoured | SQL (planned) | ⬜ |
 
