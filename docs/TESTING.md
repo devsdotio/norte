@@ -41,7 +41,7 @@ Existing tests are the record of what already works. When you change anything:
 | Races (ADR-034) | `scripts/e2e/races.mjs` (`pnpm test:e2e:races`), local stack, two calls at once, HTTP result + DB end state, one retry with new actors | pick vs pick + accept, quote reuse, expired quote, double receipt, cancel vs settle, double top-up approval |
 | Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod |
 | Web admin | Vitest + **Playwright** (planned, nightly, ADR-034) | KYC queue, Customers suspend/reinstate, cancel cases, Settings |
-| E2E | HTTP flows on every PR (`scripts/e2e/flows/`, planned) + **Maestro** nightly (Android customer and rider builds via `expo prebuild` + Gradle, emulator) — all on a **fresh local Supabase stack in CI**, test phones with fixed codes in the local `config.toml` only; no shared test project (ADR-034) | Pabili (COD, pay the store), Padeliver, cancel → "to settle", over-cap receipt, suspend |
+| E2E | HTTP flows on every PR (`scripts/e2e/flows/run.mjs`, `pnpm test:e2e:flows`; each flow asserts the door total, commission ledger, credit and float at the end) + **Maestro** nightly (Android customer and rider builds via `expo prebuild` + Gradle, emulator) — all on a **fresh local Supabase stack in CI**, test phones with fixed codes in the local `config.toml` only; no shared test project (ADR-034) | Pabili (COD, pay the store), Padeliver, cancel → "to settle", over-cap receipt, suspend |
 
 ## Commands
 
@@ -54,6 +54,7 @@ npx supabase test db      # SQL tests in supabase/tests (local stack, needs Dock
 pnpm test:db:hosted       # same tests on the linked hosted project, in a transaction that is never committed (no Docker)
 pnpm test:e2e             # rider flow over HTTP — FRESH local stack only, it creates users
 pnpm test:e2e:races       # concurrency races — local stack, after test:e2e (phones 6399902xxxxx)
+pnpm test:e2e:flows       # whole-flow tests — local stack, after the races (phones 6399903xxxxx); add a flow name to run one
 ```
 
 ## CI (GitHub Actions)
@@ -63,7 +64,7 @@ Workflow: **`.github/workflows/ci.yml`** runs on:
 - **Push** to `main` or `staging`
 - **Pull requests** (skips when the diff is **markdown-only**, to save free minutes)
 
-Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs` → `scripts/e2e/races.mjs`.
+Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs` → `scripts/e2e/races.mjs` → `scripts/e2e/flows/run.mjs`.
 
 | Plan | Cost |
 |------|------|

@@ -83,3 +83,8 @@ jobs:
         run: node scripts/e2e/races.mjs
         env:
           SUPABASE_CLI: supabase
+
+      - name: Whole-flow tests
+        run: node scripts/e2e/flows/run.mjs
+        env:
+          SUPABASE_CLI: supabase
