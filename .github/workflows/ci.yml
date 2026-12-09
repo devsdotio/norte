@@ -51,6 +51,9 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Generated fare cases are up to date
+        run: node scripts/gen-fare-cases.mjs --check
+
   # Migrations apply from zero, then supabase/tests/*.sql and the HTTP flow.
   database:
     runs-on: ubuntu-latest
