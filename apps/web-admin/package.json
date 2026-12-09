@@ -6,7 +6,7 @@
     "dev": "node ../../node_modules/next/dist/bin/next dev --port 3001",
     "build": "node ../../node_modules/next/dist/bin/next build",
     "start": "node ../../node_modules/next/dist/bin/next start --port 3001",
-    "lint": "next lint",
+    "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "vitest run src"
   },
@@ -23,6 +23,7 @@
     "tailwind-merge": "^2.6.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3",
     "@norte/typescript-config": "workspace:*",
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.1",

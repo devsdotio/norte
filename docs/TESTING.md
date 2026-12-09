@@ -71,7 +71,7 @@ Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `check
 | **Public repo** | Unlimited Linux minutes |
 | **Private repo (GitHub Free)** | 2,000 min/month — this job is typically **&lt;5 min** per run |
 
-**Not in CI yet:** `pnpm lint` (web-admin prompts for ESLint setup; mobile/shared need eslint config). Run lint locally until configured. **Planned (ADR-034):** lint blocks PRs, recommended presets plus `no-floating-promises` in shared; existing warnings in a one-time baseline.
+**Lint is in CI (ADR-034):** `pnpm lint` runs in the verify job after typecheck. Errors block PRs; recommended presets plus `no-floating-promises` in `packages/shared`. Existing warnings are in a one-time baseline, `docs/team/LINT_BASELINE.md` — do not add new ones.
 
 **Retries:** race and device flows get one automatic retry (`scripts/e2e/races.mjs` does; device flows when they land); failing twice is a failure, never silently quarantined. Real-life cases and the test that covers each: **`docs/RISK_SCENARIOS.md`**.
 

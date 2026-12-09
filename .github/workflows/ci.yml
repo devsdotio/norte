@@ -1,5 +1,5 @@
-# Free-tier CI: typecheck + domain tests (~2–5 min/run on Ubuntu).
-# See docs/TESTING.md — lint is local-only until ESLint is configured in apps.
+# Free-tier CI: typecheck + lint + domain tests (~2–5 min/run on Ubuntu).
+# See docs/TESTING.md — lint errors block; existing warnings are listed in docs/team/LINT_BASELINE.md.
 
 name: CI
 
@@ -42,6 +42,9 @@ jobs:
 
       - name: Typecheck
         run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
 
       - name: Existing tests still in place
         run: |
