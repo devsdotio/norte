@@ -5,7 +5,13 @@
 # pick opened it (use-pick-alert).
 appId: ${APP_ID}
 ---
-# The entry screen shows a spinner first: wait for a screen we know.
+# A cold release start on the swiftshader emulator can be slow, and a system dialog may cover the
+# app: wait a first while, close any dialog, then wait again (120 s in all at most).
+- extendedWaitUntil:
+    visible: "Send code|Incoming jobs|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
+    timeout: 60000
+    optional: true
+- runFlow: dismiss-system-dialogs.yaml
 - extendedWaitUntil:
     visible: "Send code|Incoming jobs|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
     timeout: 60000

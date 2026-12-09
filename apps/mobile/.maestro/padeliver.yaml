@@ -9,6 +9,8 @@ name: Padeliver from order to delivered
 # A different customer from customer-pabili.yaml: start signed out.
 - launchApp:
     appId: com.norte.customer
+    permissions:
+      all: allow
     clearState: true
 - runFlow:
     file: subflows/sign-in.yaml

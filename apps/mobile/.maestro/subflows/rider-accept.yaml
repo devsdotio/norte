@@ -6,6 +6,8 @@ appId: com.norte.rider
 ---
 - launchApp:
     appId: com.norte.rider
+    permissions:
+      all: allow
 - runFlow:
     file: sign-in.yaml
     env:

@@ -8,6 +8,8 @@ name: Customer Pabili to waiting for rider
 ---
 - launchApp:
     appId: com.norte.customer
+    permissions:
+      all: allow
     clearState: true
 - runFlow:
     file: subflows/sign-in.yaml

@@ -5,9 +5,11 @@ appId: com.norte.customer
 ---
 - launchApp:
     appId: com.norte.customer
+    permissions:
+      all: allow
 - extendedWaitUntil:
     visible: "Popular near you"
-    timeout: 60000
+    timeout: 120000
 - tapOn: "Activity"
 - extendedWaitUntil:
     visible: "Delivered · .*"
