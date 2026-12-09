@@ -57,10 +57,10 @@ feature adds a new way to fail, and update the status when a test lands.**
 
 | ID | Scenario | What goes wrong | Expected behaviour | Test | Status |
 |----|----------|-----------------|--------------------|------|--------|
-| N1 | No signal at the drop-off | Rider can't settle | Clear retry; nothing half-saved; settle is one RPC | unit (retry) + maestro | ⬜ |
+| N1 | No signal at the drop-off | Rider can't settle | Clear retry; nothing half-saved; settle is one RPC | unit (retry) + maestro | 🔶 |
 | N2 | App killed during receipt or photo upload | Lost photo or a duplicate receipt | Upload then RPC; RPC idempotent per errand | race `receipt submitted twice` | ✅ |
 | N3 | Double tap on Accept, Settle or Submit | Duplicate actions | Busy state in app; server refuses the second call | race `receipt submitted twice`, `two riders confirm one pick`, `one quote used for two errands` + unit; no race yet for the same rider tapping Accept or Settle twice | 🔶 |
-| N4 | Quote expires while the form is open | Order refused | App re-quotes on expiry (`quoteIsFresh`) | unit | 🔶 |
+| N4 | Quote expires while the form is open | Order refused | App re-quotes on expiry (`quoteIsFresh`) | unit | ✅ |
 | N5 | Realtime drops or two screens watch the same errands | Stale status, crash | One topic per subscription; refresh on foreground (PR 31) | unit `use-live-errands`, SQL `errands_realtime` | ✅ |
 | N6 | Old app version after a migration | Every read fails | Deploy order: migrations → admin → mobile; additive columns; defaults for new RPC args (ADR-033) | flow `scripts/e2e/flows/` (every flow runs against the migrated schema; four-argument `rider_submit_receipt` calls rely on the `p_confirm_over_cap` default); no old-app device run yet | 🔶 |
 | N7 | Phone clock set wrong | Expired/valid times shown wrong | Server times decide; app shows relative times from server | — | ⬜ |
@@ -74,7 +74,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 | O2 | Google monthly limit reached (planned) | Surprise bill, or ordering stops | Estimate + OpenFreeMap map; Google search off | Edge + unit (planned) | ⬜ |
 | O3 | Places search abused by one user (planned) | Limit exhausted for everyone | 20 a day per customer | Edge (planned) | ⬜ |
 | O4 | SMS code doesn't arrive (F1.1) | Can't sign in | Resend with cooldown; support contact | — | ⬜ |
-| O5 | Supabase or the network is down | App errors | Friendly error, retry; no local money state | unit `friendly-errors` | 🔶 |
+| O5 | Supabase or the network is down | App errors | Friendly error, retry; no local money state | unit `friendly-errors` | ✅ |
 | O6 | OpenFreeMap is down | Map blank | Pins still enterable as landmarks; Google is the main map once ADR-035 ships | — | 📋 |
 
 ## Misuse and collusion

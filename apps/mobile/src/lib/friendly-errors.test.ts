@@ -4,7 +4,7 @@ import { friendlyError } from "./friendly-errors";
 
 describe("friendlyError", () => {
   it("turns connection and sign-in failures into plain words", () => {
-    expect(friendlyError("TypeError: Network request failed")).toMatch(/check your internet/i);
+    expect(friendlyError("TypeError: Network request failed")).toMatch(/check your signal/i);
     expect(friendlyError("not authenticated")).toMatch(/signed out/i);
   });
 
@@ -71,6 +71,22 @@ describe("friendlyError", () => {
       for (const message of messages) {
         expect(prod.friendlyError(message)).toBe(message);
       }
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
+
+  it("friendlyError shows the no-connection sentence in production builds", async () => {
+    const sentence = "No connection. Check your signal and try again.";
+    vi.resetModules();
+    vi.stubGlobal("__DEV__", false);
+    try {
+      const prod = await import("./friendly-errors");
+      expect(prod.friendlyError("TypeError: Network request failed")).toBe(sentence);
+      expect(prod.friendlyError("Failed to fetch")).toBe(sentence);
+      expect(prod.friendlyError("Request timed out")).toBe(sentence);
+      expect(prod.friendlyError(sentence)).toBe(sentence);
     } finally {
       vi.unstubAllGlobals();
       vi.resetModules();
