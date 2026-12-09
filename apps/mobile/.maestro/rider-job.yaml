@@ -1,6 +1,7 @@
 # Rider accepts the customer's Pabili from customer-pabili.yaml, photographs a receipt, delivers,
 # photographs the drop-off and settles; the customer then sees it Delivered.
-# env: RIDER_PHONE (number after +63).
+# Resumable: each one-shot step runs only if the job is at that stage, so a retry continues where
+# the last attempt stopped. env: RIDER_PHONE (number after +63).
 appId: com.norte.rider
 name: Rider completes the Pabili
 ---
@@ -10,31 +11,49 @@ name: Rider completes the Pabili
       RIDER_PHONE: ${RIDER_PHONE}
 
 # Pabili: confirmed → shopping → receipt (moves it to in transit).
+- runFlow:
+    file: subflows/rider-advance.yaml
+    env:
+      LABEL: "Start shopping"
+
+# Receipt, if the job is still shopping. The photo is held in memory until Submit, so a retry
+# takes it again.
 - scrollUntilVisible:
-    element: "Start shopping"
-    direction: DOWN
-    timeout: 30000
-- tapOn: "Start shopping"
-- scrollUntilVisible:
-    element:
-      id: "receipt-total"
-    direction: DOWN
-    timeout: 30000
-- tapOn:
-    id: "receipt-total"
-# Under the new customer's ₱300 limit, so no over-limit question.
-- inputText: "240"
-- hideKeyboard
+    element: "Jobs"
+    direction: UP
+    timeout: 10000
+    optional: true
 - scrollUntilVisible:
     element: "Take receipt photo"
     direction: DOWN
-- tapOn: "Take receipt photo"
-- runFlow: subflows/camera-photo.yaml
-- scrollUntilVisible:
-    element: "Photo taken. Retake it"
-    direction: DOWN
     timeout: 30000
-- tapOn: "Submit receipt & head out"
+    optional: true
+- runFlow:
+    when:
+      visible: "Take receipt photo"
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "receipt-total"
+          direction: UP
+      - tapOn:
+          id: "receipt-total"
+      # Under the new customer's ₱300 limit, so no over-limit question.
+      - inputText: "240"
+      - hideKeyboard
+      - scrollUntilVisible:
+          element: "Take receipt photo"
+          direction: DOWN
+      - tapOn: "Take receipt photo"
+      - runFlow: subflows/camera-photo.yaml
+      - scrollUntilVisible:
+          element: "Photo taken. Retake it"
+          direction: DOWN
+          timeout: 30000
+      - tapOn: "Submit receipt & head out"
+      - extendedWaitUntil:
+          notVisible: "Submit receipt & head out"
+          timeout: 60000
 
 - runFlow: subflows/rider-dropoff-settle.yaml
 - runFlow: subflows/customer-sees-delivered.yaml

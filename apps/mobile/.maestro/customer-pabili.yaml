@@ -1,6 +1,8 @@
 # Customer places a Pabili (₱250 budget) and picks the seeded rider.
 # env: CUSTOMER_PHONE (number after +63). Seeded by scripts/e2e/seed-devices.mjs; the device rider
 # is the only online rider. Run before rider-job.yaml, which accepts this errand.
+# Resumable: a retry reopens the errand from Activity if it was already placed, and picks the
+# rider only if it is still waiting for one.
 appId: com.norte.customer
 name: Customer Pabili to waiting for rider
 ---
@@ -13,57 +15,69 @@ name: Customer Pabili to waiting for rider
       APP_ID: com.norte.customer
       PHONE_LOCAL: ${CUSTOMER_PHONE}
 - runFlow: subflows/customer-home.yaml
+- runFlow:
+    file: subflows/customer-open-errand.yaml
+    env:
+      DESCRIPTION: "Maestro Pabili 2 kg rice"
 
-# Home → "Describe any errand" opens the Pabili form (app/(customer)/request.tsx).
-- scrollUntilVisible:
-    element: "Describe any errand"
-    direction: DOWN
-- tapOn: "Describe any errand"
-- extendedWaitUntil:
-    visible: "What do you need\\?"
-    timeout: 15000
-- tapOn: "What to buy"
-- inputText: "Maestro Pabili 2 kg rice"
-- hideKeyboard
+# No errand in progress yet: place it.
+- runFlow:
+    when:
+      notVisible: "Request placed"
+    commands:
+      # Home → "Describe any errand" opens the Pabili form (app/(customer)/request.tsx).
+      - tapOn: "Home"
+      - scrollUntilVisible:
+          element: "Describe any errand"
+          direction: DOWN
+      - tapOn: "Describe any errand"
+      - extendedWaitUntil:
+          visible: "What do you need\\?"
+          timeout: 15000
+      - tapOn: "What to buy"
+      - inputText: "Maestro Pabili 2 kg rice"
+      - hideKeyboard
+      # Drop-off pin: the picker opens on the Bogo map centre with the pin fixed in the middle
+      # (PinPickerModal), so confirming places it at the centre. The store stays "Any nearby store".
+      - tapOn: "Pin your drop-off"
+      - extendedWaitUntil:
+          visible: "Confirm pin"
+          timeout: 15000
+      - tapOn: "Confirm pin"
+      - extendedWaitUntil:
+          visible: "Drop-off pinned"
+          timeout: 15000
+      - scrollUntilVisible:
+          element:
+            id: "request-budget"
+          direction: DOWN
+      - tapOn:
+          id: "request-budget"
+      - inputText: "250"
+      - hideKeyboard
+      - scrollUntilVisible:
+          element:
+            id: "request-dropoff-landmark"
+          direction: DOWN
+      - tapOn:
+          id: "request-dropoff-landmark"
+      - inputText: "Blue gate beside Bogo Plaza"
+      - hideKeyboard
+      - tapOn: "Create request"
+      - extendedWaitUntil:
+          visible: "Request placed"
+          timeout: 30000
 
-# Drop-off pin: the picker opens on the Bogo map centre with the pin fixed in the middle
-# (PinPickerModal), so confirming places it at the centre. The store stays "Any nearby store".
-- tapOn: "Pin your drop-off"
-- extendedWaitUntil:
-    visible: "Confirm pin"
-    timeout: 15000
-- tapOn: "Confirm pin"
-- extendedWaitUntil:
-    visible: "Drop-off pinned"
-    timeout: 15000
-
-- scrollUntilVisible:
-    element:
-      id: "request-budget"
-    direction: DOWN
-- tapOn:
-    id: "request-budget"
-- inputText: "250"
-- hideKeyboard
-- scrollUntilVisible:
-    element:
-      id: "request-dropoff-landmark"
-    direction: DOWN
-- tapOn:
-    id: "request-dropoff-landmark"
-- inputText: "Blue gate beside Bogo Plaza"
-- hideKeyboard
-
-- tapOn: "Create request"
-# The errand is created; the seeded rider is listed under "Pick a rider".
-- extendedWaitUntil:
-    visible: "Request placed"
-    timeout: 30000
-- scrollUntilVisible:
-    element: "Select"
-    direction: DOWN
-    timeout: 30000
-- tapOn: "Select"
+# Still waiting for a rider (new errand, or an earlier pick ran out): pick the seeded rider.
+- runFlow:
+    when:
+      visible: "Pick a rider"
+    commands:
+      - scrollUntilVisible:
+          element: "Select"
+          direction: DOWN
+          timeout: 30000
+      - tapOn: "Select"
 - scrollUntilVisible:
     element: "Waiting for the rider to confirm"
     direction: UP

@@ -77,16 +77,22 @@ Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm 
 
 ### Nightly e2e (`.github/workflows/nightly-e2e.yml`)
 
-Runs every night at 02:00 Manila and on demand (`gh workflow run nightly-e2e.yml --ref <branch>`). Two jobs, each on its own fresh local stack seeded by `node scripts/e2e/seed-devices.mjs`:
+Runs on a schedule and on demand (`gh workflow run nightly-e2e.yml --ref <branch>`, which runs both jobs). **admin** runs every night at 02:00 Manila; **mobile** only on Monday and Thursday at 02:30 Manila (its own cron). The repo is private (2,000 free Actions minutes a month), and two release builds plus an emulator run cost far more than the admin job. Two jobs, each on its own fresh local stack seeded by `node scripts/e2e/seed-devices.mjs` (mobile seeds after its builds, just before the emulator run):
 
 - **admin**: Playwright against web-admin (`apps/web-admin/e2e`).
-- **mobile**: builds the customer and rider release APKs (one `expo prebuild --platform android --clean` per flavor, then `./gradlew assembleRelease`, signed with the debug keystore, Supabase URL `http://10.0.2.2:54321` and the local anon key; `NORTE_E2E_CLEARTEXT=1` lets only this build use http, see `apps/mobile/app.config.ts`), boots an API 34 emulator whose back camera is the virtual scene, and runs `scripts/e2e/maestro-android.sh`: `customer-pabili.yaml` → `rider-job.yaml` → `padeliver.yaml`, in that order (the rider accepts the customer's errand), each retried once.
+- **mobile**: builds the customer and rider release APKs (one `expo prebuild --platform android --clean` per flavor, then `./gradlew assembleRelease`, signed with the debug keystore, Supabase URL `http://10.0.2.2:54321` and the local anon key; `NORTE_E2E_CLEARTEXT=1` lets only this build use http, see `apps/mobile/app.config.ts`), boots an API 34 emulator whose back camera is the virtual scene, and runs `scripts/e2e/maestro-android.sh`: `customer-pabili.yaml` → `rider-job.yaml` → `padeliver.yaml`, in that order (the rider accepts the customer's errand), each retried once. All three run even if one fails: `rider-job` is skipped when `customer-pabili` failed, since it needs that errand, and the script exits non-zero if any flow failed.
+
+**Retries resume rather than restart.** The customer flows first open an errand still in progress from Activity, matched by its description, rather than placing a second one, and pick a rider only while it is waiting for one. Each rider step (Accept, Start shopping / Head to pickup, Picked up, receipt, drop-off photo, settle) runs only if the job is at that stage. Limits:
+
+- The receipt photo is held in the app's memory until Submit, so a retry takes it again.
+- A pick the rider doesn't accept within five minutes goes back to the customer. A `rider-job` retry after that can't continue: the customer flow has to pick again. The failure then shows as no "Delivered" row in Activity.
+- An errand that ended (delivered or cancelled) in a failed attempt is not reused: a `padeliver` retry then places and completes a new one.
 
 A failing job uploads its report (Playwright's, or Maestro's `maestro-out/` with screenshots) and opens one issue per job, "Nightly e2e failed: admin" or "Nightly e2e failed: mobile"; later failures comment on the open issue.
 
 **Seeded credentials are per run.** The seed writes them to `scripts/e2e/.seed.json` (git-ignored): the admin's generated email and password, and the device phones (customer, rider, Padeliver customer). The device phones sign in with code `123456` (`[auth.sms.test_otp]` in the local `supabase/config.toml` only). Nothing is shared between runs or with the hosted project.
 
-**Run one Maestro flow locally** (Android emulator running, both APKs built as above and installed, [Maestro](https://maestro.dev) installed):
+**Run one Maestro flow locally**. You need an Android emulator running, both APKs built as above and installed, and [Maestro](https://maestro.dev) installed:
 
 ```bash
 npx supabase start && node scripts/e2e/seed-devices.mjs

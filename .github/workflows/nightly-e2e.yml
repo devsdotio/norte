@@ -6,14 +6,18 @@ name: Nightly e2e
 
 on:
   schedule:
-    - cron: "0 18 * * *" # 02:00 Asia/Manila
+    - cron: "0 18 * * *" # admin: daily, 02:00 Asia/Manila
+    # mobile: Mon and Thu 02:30 Asia/Manila only. The repo is private (2,000 free minutes a month)
+    # and two release builds plus an emulator run cost far more than the admin job.
+    - cron: "30 18 * * 0,3"
   workflow_dispatch:
   # TEMP: remove before merge (test-hardening Task 12)
   push:
     branches: [feat/test-hardening]
 
 concurrency:
-  group: nightly-e2e-${{ github.ref }}
+  # Per schedule, so the mobile cron never cancels the admin one.
+  group: nightly-e2e-${{ github.ref }}-${{ github.event.schedule }}
   cancel-in-progress: true
 
 permissions:
@@ -22,6 +26,8 @@ permissions:
 
 jobs:
   admin:
+    # Each schedule runs its own job; dispatch and push run both.
+    if: github.event_name != 'schedule' || github.event.schedule == '0 18 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -94,6 +100,7 @@ jobs:
   # Android customer and rider apps (release APKs against the local stack) driven by Maestro on
   # an emulator: apps/mobile/.maestro, run by scripts/e2e/maestro-android.sh.
   mobile:
+    if: github.event_name != 'schedule' || github.event.schedule == '30 18 * * 0,3'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
@@ -131,17 +138,19 @@ jobs:
       - name: Start local Supabase
         run: supabase start -x logflare,vector,studio,mailpit,imgproxy,supavisor,realtime,postgres-meta
 
-      - name: Seed users, KYC, errands and a case to settle
-        run: node scripts/e2e/seed-devices.mjs
-
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
+      # v3's default packages ("tools platform-tools") include the removed "tools" package, which
+      # fails sdkmanager. Gradle installs the platform, build tools and NDK it needs; the emulator
+      # runner installs the emulator and system image.
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -173,6 +182,10 @@ jobs:
             echo "::endgroup::"
           done
           ls -la dist
+
+      # Seeded just before the emulator run, so its state isn't as old as the builds.
+      - name: Seed users, KYC, errands and a case to settle
+        run: node scripts/e2e/seed-devices.mjs
 
       - name: Enable KVM
         run: |

@@ -5,7 +5,9 @@
 #
 #   bash scripts/e2e/maestro-android.sh
 #
-# Each flow is retried once. Maestro's output goes to maestro-out/ (uploaded when the job fails).
+# Each flow is retried once; a retry resumes from where the errand is (the flows check state).
+# Every flow runs even if an earlier one failed (rider-job is skipped when customer-pabili
+# failed: it needs that errand); the script exits non-zero if any failed. Maestro's output goes to maestro-out/ (uploaded when the job fails).
 set -euo pipefail
 
 OUT="${MAESTRO_OUT:-maestro-out}"
@@ -36,11 +38,14 @@ export PATH="$PATH:$HOME/.maestro/bin"
 maestro --version
 
 # Phones are stored as 63XXXXXXXXXX; the app's field takes the part after +63.
-local_part() { jq -r ".$1" "$SEED" | sed 's/^63//'; }
+local_part() { jq -er ".$1" "$SEED" | sed 's/^63//'; }
+CUSTOMER_PHONE="$(local_part customerPhone)"
+RIDER_PHONE="$(local_part riderPhone)"
+PADELIVER_PHONE="$(local_part padeliverCustomerPhone)"
 ENV_ARGS=(
-  -e "CUSTOMER_PHONE=$(local_part customerPhone)"
-  -e "RIDER_PHONE=$(local_part riderPhone)"
-  -e "PADELIVER_PHONE=$(local_part padeliverCustomerPhone)"
+  -e "CUSTOMER_PHONE=$CUSTOMER_PHONE"
+  -e "RIDER_PHONE=$RIDER_PHONE"
+  -e "PADELIVER_PHONE=$PADELIVER_PHONE"
 )
 
 run_flow() {
@@ -61,6 +66,17 @@ run_flow() {
 }
 
 # Order matters: rider-job accepts the errand customer-pabili creates.
-run_flow customer-pabili
-run_flow rider-job
-run_flow padeliver
+failed=()
+if run_flow customer-pabili; then
+  run_flow rider-job || failed+=(rider-job)
+else
+  failed+=(customer-pabili)
+  echo "::warning::Skipping rider-job: it needs the errand customer-pabili creates"
+fi
+run_flow padeliver || failed+=(padeliver)
+
+if [ ${#failed[@]} -gt 0 ]; then
+  echo "::error::Maestro flows failed: ${failed[*]}"
+  exit 1
+fi
+echo "All Maestro flows passed."

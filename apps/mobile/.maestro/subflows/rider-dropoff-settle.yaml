@@ -1,26 +1,54 @@
 # Rider app, job in transit: drop-off photo, exact cash, complete (ADR-031: photo before settling).
+# Resumable: the photo is saved on the server as soon as it is taken ("Photo saved. Retake it"
+# after a reload), so a retry only takes it again if it is missing; settling is skipped when the
+# job is no longer in transit.
 appId: com.norte.rider
 ---
 - scrollUntilVisible:
-    element: "Take drop-off photo"
+    element: "Jobs"
+    direction: UP
+    timeout: 10000
+    optional: true
+- scrollUntilVisible:
+    element: "Take drop-off photo|Photo saved. Retake it"
     direction: DOWN
     timeout: 60000
-- tapOn: "Take drop-off photo"
-- runFlow: camera-photo.yaml
-- scrollUntilVisible:
-    element: "Photo saved. Retake it"
-    direction: DOWN
-    timeout: 60000
-- scrollUntilVisible:
-    element: "Exact ₱.*"
-    direction: DOWN
-- tapOn: "Exact ₱.*"
+    optional: true
+- runFlow:
+    when:
+      visible: "Take drop-off photo"
+    commands:
+      - tapOn: "Take drop-off photo"
+      - runFlow: camera-photo.yaml
+      - scrollUntilVisible:
+          element: "Photo saved. Retake it"
+          direction: DOWN
+          timeout: 60000
 - scrollUntilVisible:
     element: "Confirm cash & complete"
     direction: DOWN
-- tapOn: "Confirm cash & complete"
-# Settled: the job leaves "In progress" (rider_settle_errand moves it to delivered).
-- extendedWaitUntil:
-    notVisible: "Confirm cash & complete"
     timeout: 30000
-- assertVisible: "No requests yet"
+    optional: true
+- runFlow:
+    when:
+      visible: "Confirm cash & complete"
+    commands:
+      # "Exact ₱…" sits above the button and fills in the amount due.
+      - scrollUntilVisible:
+          element: "Exact ₱.*"
+          direction: UP
+      - tapOn: "Exact ₱.*"
+      - scrollUntilVisible:
+          element: "Confirm cash & complete"
+          direction: DOWN
+      - tapOn: "Confirm cash & complete"
+# Settled: rider_settle_errand moves the job to delivered, so its in-transit stage is gone.
+- scrollUntilVisible:
+    element: "Jobs"
+    direction: UP
+    timeout: 10000
+    optional: true
+- extendedWaitUntil:
+    notVisible: "Cash at the door"
+    timeout: 30000
+- assertNotVisible: "Confirm cash & complete"
