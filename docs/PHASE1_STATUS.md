@@ -55,6 +55,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
+- [x] Test layers (ADR-034, `feat/test-hardening`): SQL permission matrix + per-actor tests, fast-check property tests, `scripts/e2e` races and whole-flow HTTP tests on every PR, nightly Playwright (admin, daily) and Maestro (mobile, Mon/Thu; first green run 48302428624), lint in CI with a warning ratchet (`--max-warnings` mobile 168, web-admin 2, shared 0; `docs/team/LINT_BASELINE.md`), `docs/RISK_SCENARIOS.md`
 - [x] SQL tests run on hosted inside a rolled-back transaction (`pnpm test:db:hosted`, 331 assertions, 2026-12-03); CI runs them on a local stack plus `scripts/e2e/rider-flow.mjs`
 - [x] pg_cron on hosted: `expire-stale-rider-confirms` (every minute), `purge-delivery-quotes` (daily 03:17)
 - [ ] `apps/mobile/.env` and `apps/web-admin/.env` set (`README.md` → Environment)
@@ -143,7 +144,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 ## What is solid today
 
 - [x] Docs + `PHASE1_BOGO` + ADRs
-- [x] Tests — `pnpm test`: **173** in `@norte/shared` + **44** in mobile; SQL: **331** assertions (hosted, rolled back); CI also runs the rider sign-up flow end to end
+- [x] Tests — `pnpm test`: **478** in `@norte/shared` + **93** in mobile + **23** in web-admin; SQL: **331** assertions (hosted, rolled back); CI also runs the rider sign-up flow end to end
 - [x] Postgres: zones, profiles, rider trust/float, errand lifecycle with float reserve/release, receipts, settlements, status events, versioned zone fares, single-use delivery quotes
 - [x] Authorization hardening: no client writes for trust/money state; toggles/tier/KYC ops-managed; internal RPCs revoked from `PUBLIC`; one active errand per rider (`20251129100000`, `20251129110000`, ADR-016)
 - [x] Mobile customer: phone OTP (test codes) → Pabili form with map pins and a locked quote → nearby riders → pick → status (manual refresh) → receipt + door amount

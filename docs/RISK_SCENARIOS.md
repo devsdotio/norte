@@ -11,7 +11,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 | Short name | Layer |
 |------------|-------|
 | SQL | `supabase/tests/*.test.sql` |
-| matrix | the planned `permission_matrix.test.sql` |
+| matrix | `supabase/tests/permission_matrix.test.sql` |
 | race | `scripts/e2e/races.mjs` (CI `database` job) |
 | flow | `scripts/e2e/` HTTP flows: `rider-flow.mjs` and the whole-flow tests in `scripts/e2e/flows/` (CI `database` job). They pick the rider with `customer_select_rider`, the path the app uses for flat and store → drop-off fares; a `customer_select_rider_v2` flow is a follow-up for when a zone uses a rider-basis fare |
 | prop | fast-check property tests in shared |
@@ -57,7 +57,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 
 | ID | Scenario | What goes wrong | Expected behaviour | Test | Status |
 |----|----------|-----------------|--------------------|------|--------|
-| N1 | No signal at the drop-off | Rider can't settle | Clear retry; nothing half-saved; settle is one RPC | unit (retry) + maestro nightly (`apps/mobile/.maestro/rider-job.yaml`, `padeliver.yaml`: photo, then settle); ✅ after the first green `mobile` run | 🔶 |
+| N1 | No signal at the drop-off | Rider can't settle | Clear retry; nothing half-saved; settle is one RPC | unit (retry) + maestro nightly (`apps/mobile/.maestro/rider-job.yaml`, `padeliver.yaml`: camera photo, then settle; run via `scripts/e2e/maestro-android.sh`; all three flows green on the nightly of commit `7a301b9`, run 48302428624) | ✅ |
 | N2 | App killed during receipt or photo upload | Lost photo or a duplicate receipt | Upload then RPC; RPC idempotent per errand | race `receipt submitted twice` | ✅ |
 | N3 | Double tap on Accept, Settle or Submit | Duplicate actions | Busy state in app; server refuses the second call | race `receipt submitted twice`, `two riders confirm one pick`, `one quote used for two errands` + unit; no race yet for the same rider tapping Accept or Settle twice | 🔶 |
 | N4 | Quote expires while the form is open | Order refused | App re-quotes on expiry (`quoteIsFresh`) | unit | ✅ |
@@ -97,7 +97,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 |----|----------|-----------------|--------------------|------|--------|
 | A1 | Fare typo (₱5,500 instead of ₱55) | Huge fees | Ranges checked in the admin RPC; new version, old errands untouched | SQL `fares` | 🔶 |
 | A2 | Starter cap set to 0 or the delivered threshold to 0 | Everyone blocked or nobody capped | Ranges in `admin_set_customer_trust_settings` | SQL `customer_starter_cap` | ✅ |
-| A3 | Suspending the wrong customer | Honest user blocked | Reason required, event log, reinstate | SQL `customer_profile_trust`; flow `suspend` (suspend → order refused, confirmed errand still settles, reinstate → orders again); pw nightly `admin.spec.ts` (suspend with a reason, then reinstate, status label checked after reload) | ✅ |
+| A3 | Suspending the wrong customer | Honest user blocked | Reason required, event log, reinstate | SQL `customer_profile_trust`; flow `suspend` (suspend → order refused, confirmed errand still settles, reinstate → orders again); pw nightly `apps/web-admin/e2e/admin.spec.ts` (suspend with a reason, then reinstate, status label checked after reload) | ✅ |
 | A4 | Cancel case resolved with the wrong fault answer | Unfair record | Answer logged with who/when; ops can see history | SQL `customer_track_record`; flow `cancel-to-settle` (answer saved with who/when, counted in `customer_track_record`, `admin_customers` and the rider view) | 🔶 |
 | A5 | Reward budget set too high or too low (planned) | Overspend or no rewards | Budget report; issued rewards still honoured | SQL (planned) | ⬜ |
 

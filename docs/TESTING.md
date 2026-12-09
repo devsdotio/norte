@@ -35,9 +35,9 @@ Existing tests are the record of what already works. When you change anything:
 
 | Layer | Tool (target) | What |
 |-------|----------------|------|
-| Domain | **Vitest** (`packages/shared`) + **fast-check** property tests (planned, ADR-034) | `resolveSettlementMode`, float, Zod schemas, `PHASE1_BOGO`; fare, door total, cap and reward math over generated inputs, mirrored against SQL by a generated fixture |
+| Domain | **Vitest** (`packages/shared`) + **fast-check** property tests (`*.property.test.ts`, ADR-034) | `resolveSettlementMode`, float, Zod schemas, `PHASE1_BOGO`; fare, door total, cap and reward math over generated inputs, mirrored against SQL by a generated fixture |
 | Edge Functions | Vitest + Supabase local | float reserve/release, idempotent Xendit webhook, accept errand race |
-| Database / RLS | Supabase local + SQL tests | customer/rider/admin row access; match RPC smoke. **Planned (ADR-034):** `permission_matrix.test.sql` — every `public` function/table grant has an expected answer per role (a new one without an entry fails), plus per-actor behaviour checks for trust/money and client-callable RPCs |
+| Database / RLS | Supabase local + SQL tests | customer/rider/admin row access; match RPC smoke. `permission_matrix.test.sql` (ADR-034): — every `public` function/table grant has an expected answer per role (a new one without an entry fails), plus per-actor behaviour checks for trust/money and client-callable RPCs |
 | Races (ADR-034) | `scripts/e2e/races.mjs` (`pnpm test:e2e:races`), local stack, two calls at once, HTTP result + DB end state, one retry with new actors | pick vs pick + accept, quote reuse, expired quote, double receipt, cancel vs settle, double top-up approval |
 | Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod |
 | Web admin | Vitest + **Playwright** nightly (`apps/web-admin/e2e`, `.github/workflows/nightly-e2e.yml`; fresh local stack seeded by `scripts/e2e/seed-devices.mjs`, ADR-034) | KYC queue, Customers suspend/reinstate, cancel cases, Settings |
@@ -55,6 +55,9 @@ pnpm test:db:hosted       # same tests on the linked hosted project, in a transa
 pnpm test:e2e             # rider flow over HTTP — FRESH local stack only, it creates users
 pnpm test:e2e:races       # concurrency races — local stack, after test:e2e (phones 6399902xxxxx)
 pnpm test:e2e:flows       # whole-flow tests — local stack, after the races (phones 6399903xxxxx); add a flow name to run one
+pnpm test:e2e:seed        # seed the nightly device/admin users into a local stack (writes scripts/e2e/.seed.json)
+node scripts/gen-fare-cases.mjs          # regenerate the fare cases the SQL test `fares_generated` compares against shared
+node scripts/gen-fare-cases.mjs --check  # fail if the generated fixture is stale (CI)
 ```
 
 ## CI (GitHub Actions)

@@ -11,9 +11,6 @@ on:
     # and two release builds plus an emulator run cost far more than the admin job.
     - cron: "30 18 * * 0,3"
   workflow_dispatch:
-  # TEMP: remove before merge (test-hardening Task 12)
-  push:
-    branches: [feat/test-hardening]
 
 concurrency:
   # Per schedule, so the mobile cron never cancels the admin one.
@@ -26,7 +23,7 @@ permissions:
 
 jobs:
   admin:
-    # Each schedule runs its own job; dispatch and push run both.
+    # Each schedule runs its own job; dispatch runs both.
     if: github.event_name != 'schedule' || github.event.schedule == '0 18 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 30
