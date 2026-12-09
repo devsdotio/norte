@@ -64,6 +64,10 @@ name: Padeliver from order to delivered
           id: "request-dropoff-landmark"
       - inputText: "Green door near Bogo Plaza"
       - hideKeyboard
+      - scrollUntilVisible:
+          element:
+            text: "Create request"
+          timeout: 30000
       - tapOn: "Create request"
       - extendedWaitUntil:
           visible: "Request placed"

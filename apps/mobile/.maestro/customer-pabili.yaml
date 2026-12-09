@@ -65,6 +65,10 @@ name: Customer Pabili to waiting for rider
           id: "request-dropoff-landmark"
       - inputText: "Blue gate beside Bogo Plaza"
       - hideKeyboard
+      - scrollUntilVisible:
+          element:
+            text: "Create request"
+          timeout: 30000
       - tapOn: "Create request"
       - extendedWaitUntil:
           visible: "Request placed"
