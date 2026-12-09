@@ -138,6 +138,15 @@ jobs:
       - name: Start local Supabase
         run: supabase start -x logflare,vector,studio,mailpit,imgproxy,supavisor,realtime,postgres-meta
 
+      # Two release builds plus a 6 GB emulator data partition don't fit the runner's free disk
+      # (first run: emulator refused, 6.3 GB free of 7.4 GB needed). Drop toolchains this job never uses.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell
+          df -h /
+
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
@@ -179,9 +188,11 @@ jobs:
               EXPO_PUBLIC_APP_FLAVOR="$flavor" ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
             )
             cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "dist/norte-$flavor.apk"
+            rm -rf apps/mobile/android
             echo "::endgroup::"
           done
           ls -la dist
+          df -h /
 
       # Seeded just before the emulator run, so its state isn't as old as the builds.
       - name: Seed users, KYC, errands and a case to settle
