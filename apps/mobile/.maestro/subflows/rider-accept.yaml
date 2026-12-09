@@ -25,10 +25,11 @@ appId: com.norte.rider
 - extendedWaitUntil:
     notVisible: "Loading jobs…"
     timeout: 60000
-# A fresh pick lists Accept near the top of Jobs (no job in progress above it).
+# A fresh pick lists Accept near the top of Jobs (no job in progress above it). Wait up to 60 s
+# for a late pick; on a retry the job is already accepted and this wait just times out.
 - extendedWaitUntil:
     visible: "Accept"
-    timeout: 15000
+    timeout: 60000
     optional: true
 - runFlow:
     when:
