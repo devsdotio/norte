@@ -72,7 +72,7 @@ Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `check
 
 **Not in CI yet:** `pnpm lint` (web-admin prompts for ESLint setup; mobile/shared need eslint config). Run lint locally until configured. **Planned (ADR-034):** lint blocks PRs, recommended presets plus `no-floating-promises` in shared; existing warnings in a one-time baseline.
 
-**Retries (planned):** race and device flows get one automatic retry; failing twice is a failure, never silently quarantined. Real-life cases and the test that covers each: **`docs/RISK_SCENARIOS.md`**.
+**Retries:** race and device flows get one automatic retry (`scripts/e2e/races.mjs` does; device flows when they land); failing twice is a failure, never silently quarantined. Real-life cases and the test that covers each: **`docs/RISK_SCENARIOS.md`**.
 
 Optional on GitHub: **branch protection** → require status check **CI / verify** before merge.
 

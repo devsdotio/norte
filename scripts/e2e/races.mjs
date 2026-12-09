@@ -6,6 +6,11 @@
 //
 // Runs on a local stack after rider-flow.mjs (same CI job, same stack), so it does not ask for a
 // fresh stack and reads only its own errands, riders and top-ups. Phones: 6399902xxxxx.
+// Leaves one permanent change on the shared stack: if payment_settings has no GCash details, the
+// top-up race sets them (top-ups are refused without them); the other settings are kept as they were.
+//
+// Credit arithmetic: c = commission = round(delivery fee × 0.12). Accept writes hold −c; cancel writes
+// release +c; settle writes release +c and commission −c. Credit baselines are taken BEFORE accept.
 //   SUPABASE_WORKDIR=<dir> SUPABASE_DB_CONTAINER=supabase_db_<project> pnpm test:e2e:races
 import { api, bogoPins, check, failures, makeAdmin, makeCustomer, makeReadyRider, png, rpc, srpc, stack } from "./lib.mjs";
 const { psql } = stack();
@@ -40,6 +45,7 @@ const orderBody = (quoteId, description) => ({
   p_quote_id: quoteId, p_settlement_mode: "rider_fronts_cod", p_estimated_goods_centavos: GOODS,
   p_dropoff_landmark: "Plaza", p_description: description,
 });
+const commissionOf = (errandId) => Number(psql(`select round(delivery_fee_centavos * 0.12)::bigint from public.errands where id = '${errandId}'`));
 const order = async (c, description) => need("create errand", await rpc(c.t, "create_errand_v2", orderBody(await quote(c), description))).j.id;
 
 /** Storage API upload by the rider; the bucket policies need the errand in the right status. */
@@ -55,14 +61,15 @@ async function errandAt(to) {
   const r = await makeReadyRider(phone());
   const id = await order(c, `race ${to}`);
   need("pick", await rpc(c.t, "customer_select_rider", { p_errand_id: id, p_rider_id: r.id }));
+  const credit0 = Number(sumCredit(r.id)); // before the accept-time hold
   need("accept", await rpc(r.t, "rider_accept_errand", { p_errand_id: id }));
   need("purchasing", await rpc(r.t, "rider_advance_errand", { p_errand_id: id, p_to_status: "purchasing" }));
-  if (to === "purchasing") return { c, r, id };
+  if (to === "purchasing") return { c, r, id, credit0 };
   const receipt = await photo(r.t, "errand-receipts", id, "receipt.png");
   need("receipt", await rpc(r.t, "rider_submit_receipt", { p_errand_id: id, p_storage_path: receipt, p_mime_type: "image/png", p_goods_total_centavos: GOODS }));
   const dropoff = await photo(r.t, "job-proofs", id, "dropoff.png");
   need("drop-off proof", await rpc(r.t, "rider_submit_dropoff_proof", { p_errand_id: id, p_storage_path: dropoff, p_mime_type: "image/png" }));
-  return { c, r, id };
+  return { c, r, id, credit0 };
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -87,6 +94,8 @@ async function twoRidersOnePick() {
   const [status, riderId, errandFloat] = psql(`select status || '|' || coalesce(rider_id::text, '') || '|' || reserved_float_centavos from public.errands where id = '${id}'`).split("|");
   const [wCash, wReserved] = presence(w.id).split("|");
   const winnerHolds = psql(`select count(*) from public.rider_credit_ledger where job_id = '${id}' and entry = 'hold' and rider_id = '${w.id}'`);
+  const c1 = commissionOf(id);
+  const wCredit = Number(sumCredit(w.id)), wCredit0 = Number(before[w.id][1]);
   const loserJobRows = psql(`select count(*) from public.rider_credit_ledger where job_id = '${id}' and rider_id = '${l.id}'`);
   return [
     ["exactly one pick wins", one(picks), show(picks)],
@@ -94,6 +103,8 @@ async function twoRidersOnePick() {
     ["errand confirmed with the winning rider", status === "confirmed" && riderId === w.id, `${status} ${riderId}`],
     ["winner reserved the float once", errandFloat === String(FLOAT) && Number(wReserved) === FLOAT && wCash === before[w.id][0].split("|")[0], `${errandFloat} ${wCash}|${wReserved}`],
     ["winner holds one commission", winnerHolds === "1", winnerHolds],
+    // before[] was taken before the picks, so before any hold: one hold = −c.
+    ["winner's credit = baseline − hold", c1 > 0 && wCredit === wCredit0 - c1, `${wCredit0} -> ${wCredit} (c ${c1})`],
     ["loser's float untouched", presence(l.id) === before[l.id][0], `${before[l.id][0]} -> ${presence(l.id)}`],
     ["loser's credit untouched", loserJobRows === "0" && sumCredit(l.id) === before[l.id][1], `${loserJobRows} rows, ${before[l.id][1]} -> ${sumCredit(l.id)}`],
   ];
@@ -129,7 +140,7 @@ async function expiredQuoteRefused() {
 }
 
 async function receiptTwice() {
-  const { r, id } = await errandAt("purchasing");
+  const { r, id, credit0 } = await errandAt("purchasing");
   const path = await photo(r.t, "errand-receipts", id, "receipt.png");
   const body = { p_errand_id: id, p_storage_path: path, p_mime_type: "image/png", p_goods_total_centavos: GOODS };
   const rs = await Promise.all([1, 2].map(() => rpc(r.t, "rider_submit_receipt", body)));
@@ -143,12 +154,12 @@ async function receiptTwice() {
     ["errand in transit", status === "in_transit", status],
     ["one float hold", errandFloat === String(FLOAT) && reserved === String(FLOAT), `${errandFloat} ${reserved}`],
     ["one commission hold, nothing released", holds.hold === 1 && !holds.release && !holds.commission, show(holds)],
+    ["credit = pre-accept baseline − one hold", Number(sumCredit(r.id)) === credit0 - commissionOf(id), `${credit0} -> ${sumCredit(r.id)}`],
   ];
 }
 
 async function cancelAndSettle() {
-  const { r, id } = await errandAt("in_transit");
-  const creditBefore = Number(sumCredit(r.id));
+  const { r, id, credit0 } = await errandAt("in_transit");
   const [due, commission] = psql(`select ${GOODS} + delivery_fee_centavos + service_fee_centavos || '|' || round(delivery_fee_centavos * 0.12)::bigint from public.errands where id = '${id}'`).split("|").map(Number);
   const [cancel, settle] = await Promise.all([
     rpc(r.t, "cancel_active_errand", { p_errand_id: id }),
@@ -167,7 +178,8 @@ async function cancelAndSettle() {
     // Settle turns the hold into the charge (release + commission); cancel only releases it.
     ["hold released once; charged only if delivered", e.hold === 1 && e.release === 1 && (e.commission ?? 0) === (delivered ? 1 : 0), show(e)],
     ["settlement or cancel case, not both", settlements === (delivered ? "1" : "0") && cases === (delivered ? "0" : "1"), `${settlements} settlements, ${cases} cases`],
-    ["credit balance right and not negative", creditAfter >= 0 && creditAfter === creditBefore - (delivered ? commission : 0), `${creditBefore} -> ${creditAfter}`],
+    // From the pre-accept baseline: cancel nets hold + release = 0; settle nets hold + release + commission = −c.
+    ["credit balance right and not negative", creditAfter >= 0 && creditAfter === credit0 - (delivered ? commission : 0), `${credit0} -> ${creditAfter} (c ${commission})`],
     ["float released", errandFloat === "0" && reserved === "0", `${errandFloat} ${reserved}`],
   ];
 }

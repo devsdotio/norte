@@ -63,14 +63,15 @@ export async function login(phone) {
 }
 
 const runPassword = randomBytes(12).toString("hex");
+// Setup helpers (makeUser, makeAdmin, makeCustomer, makeReadyRider) throw on failure and never call
+// check(), so a caller that retries (races.mjs) doesn't count a setup failure it recovered from.
+
 /** Confirmed phone user via the GoTrue admin API, signed in with a per-run password. Any phone works. */
 export async function makeUser(phone) {
   const { service } = stack();
   const c = await api("/auth/v1/admin/users", { token: service, key: service, body: { phone, password: runPassword, phone_confirm: true } });
   const s = await api("/auth/v1/token?grant_type=password", { body: { phone, password: runPassword } });
-  const ok = c.status < 300 && !!s.j.access_token;
-  check(`makeUser ${phone.slice(-4)}`, ok, JSON.stringify([c, s.j]));
-  if (!ok) throw new Error(`makeUser ${phone} failed`);
+  if (c.status >= 300 || !s.j.access_token) throw new Error(`makeUser ${phone} failed: ${JSON.stringify([c, s.j])}`);
   return { t: s.j.access_token, id: s.j.user?.id };
 }
 
@@ -90,7 +91,7 @@ function privacyVersion() {
 export async function makeCustomer(phone, name = "Test Customer") {
   const u = await makeUser(phone);
   const x = await rpc(u.t, "customer_complete_profile", { p_display_name: name, p_privacy_version: privacyVersion() });
-  check(`customer profile ${phone.slice(-4)}`, x.status < 300, JSON.stringify(x));
+  if (x.status >= 300) throw new Error(`makeCustomer ${phone}: profile ${JSON.stringify(x)}`);
   return u;
 }
 
@@ -121,10 +122,32 @@ export const bogoPins = () => ({
   store: { lng: BOGO_CENTER.lng + 0.006, lat: BOGO_CENTER.lat },
 });
 
+const KYC_ADMIN_PHONE = "639990000000";
 let adminForKyc;
+/**
+ * Id of the shared reviewing admin (KYC reviews and credit are srpc calls with p_admin_id, so no token).
+ * Reuses the admin if an earlier script or process on this stack made it; creates it otherwise.
+ */
+async function ensureKycAdmin() {
+  const { psql: q } = stack();
+  const find = () => q(`select u.id from auth.users as u join public.profiles as p on p.id = u.id where u.phone = '${KYC_ADMIN_PHONE}' and p.role = 'admin'`);
+  const found = find();
+  if (found) return { id: found };
+  try {
+    return { id: (await makeAdmin(KYC_ADMIN_PHONE)).id };
+  } catch (e) {
+    // Another process may have made it a moment ago (or the user exists without the admin role).
+    q(`update public.profiles set role = 'admin' where id = (select id from auth.users where phone = '${KYC_ADMIN_PHONE}')`);
+    const again = find();
+    if (again) return { id: again };
+    throw e;
+  }
+}
+
 /** A rider who can accept a PHP 2,000 Pabili: approved KYC, credit, declared cash, online in Bogo. */
 export async function makeReadyRider(phone, { tier = 2, cashPhp = 2000, creditCentavos = 100000 } = {}) {
-  adminForKyc ??= makeAdmin("639990000000");
+  // A failed attempt must not stay cached, or every later rider would fail with it.
+  adminForKyc ??= ensureKycAdmin().catch((e) => { adminForKyc = undefined; throw e; });
   const ad = await adminForKyc;
   const u = await makeUser(phone);
   const d = phone.replace(/\D/g, "");
