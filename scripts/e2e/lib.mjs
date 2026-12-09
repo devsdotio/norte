@@ -156,7 +156,11 @@ export async function makeReadyRider(phone, { tier = 2, cashPhp = 2000, creditCe
 
   step("register", await rpc(u.t, "rider_register", { p_vehicle_tier: tier }));
   step("consent", await rpc(u.t, "rider_accept_kyc_consent", { p_version: "2026-12-01" }));
-  step("identity", await rpc(u.t, "rider_save_identity", { p_first_name: "Test", p_middle_name: null, p_last_name: "Rider" + d.slice(-4), p_birthdate: "1990-01-01", p_government_id_type: "philsys", p_government_id_number: "E2E" + d }));
+  // rider_name_is_valid (20251203090000) refuses digits and symbols, so the phone's last six digits
+  // become letters (0→a … 9→j): one name per phone. ID, plate and licence numbers keep digits:
+  // kyc_match_key allows [A-Za-z0-9 ./-] and they stay unique per phone (rider_unique_claims).
+  const letters = d.slice(-6).replace(/\d/g, (x) => "abcdefghij"[Number(x)]);
+  step("identity", await rpc(u.t, "rider_save_identity", { p_first_name: "Test", p_middle_name: null, p_last_name: "Rider " + letters[0].toUpperCase() + letters.slice(1), p_birthdate: "1990-01-01", p_government_id_type: "philsys", p_government_id_number: "E2E" + d }));
   step("vehicle", await rpc(u.t, "rider_save_vehicle", vehicleArgs("E2E " + d.slice(-6), "N01-" + d.slice(-8))));
   for (const [i, k] of ALL_KINDS.entries()) step("upload " + k, await upload(u.t, k, seed + i));
   step("submit", await rpc(u.t, "rider_submit_kyc"));
