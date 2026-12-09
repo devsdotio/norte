@@ -19,7 +19,7 @@
 | Tier 3 cap | ₱2,500 |
 | Tier 4 cap | ₱5,000 |
 | Float reserve on accept | **110%** of estimated goods |
-| Delivery fee | **Distance-based, set per zone by ops** in web-admin (ADR-026): flat, per-km or distance bands; distance basis store → drop-off or rider → store → drop-off. Fixed by a server quote before the customer commits. **Default for every zone: flat ₱55, store → drop-off** until ops changes it |
+| Delivery fee | **Distance-based, set per zone by ops** in web-admin (ADR-026): flat, per-km or distance bands; distance basis store → drop-off or rider → store → drop-off. Fixed by a server quote before the customer commits. **Bogo (locked 2026-12-09): per-km, ₱5 base + ₱2/km**, set by ops on hosted. The migration seed still starts every zone (local and CI stacks, which the tests rely on) at **flat ₱55, store → drop-off** until ops changes it |
 | Maps | **OpenFreeMap** tiles in MapLibre GL JS (web view in the app), no key or account; distance = straight line × zone road factor, computed in the database (ADR-025). Built. **Planned:** Google maps in the same web view and Google Routes road distance at Continue, with limits and an OpenFreeMap fallback (ADR-035/036; see "Maps and road distance" below) |
 | Quote guards (ADR-031) | Built: pins inside the zone; zone max distance (default 20 km); store/pickup ↔ drop-off under **150 m** (`PHASE1_BOGO.shortTripMeters`) prices as a **0 m trip** (never below the zone minimum); quote valid **10 min**, single use, bound to its pins; "any nearby store" = zone `no_store_fee`; no errand without a quote (`create_errand` revoked from the apps) |
 | Pabili service fee (ADR-029) | Built. By item-budget band (the fee of the highest band the budget is over), per zone on the fare version, set by ops; **100% to the rider**, no commission. Default **no bands = ₱0**. Charged on every Pabili, `customer_paid_seller` too (decided 2026-12-05); never on Padeliver. Limits: 10 bands, fee ≤ ₱1,000, band start ≤ ₱100,000 |
@@ -81,4 +81,4 @@
 
 SMS provider (Semaphore chosen, not wired), Supabase region, GitHub CODEOWNERS handles, who owns Norte's GCash account for rider top-ups.
 
-> **Note 2026-12-09:** the flat ₱55 above is the migration seed (local and CI stacks; tests rely on it). Hosted Bogo intentionally uses a distance-based fare, **₱5 base + ₱2/km**, set by ops in web-admin (ADR-026). The locked value is left as written; confirm with the developer whether to re-lock.
+> **Note 2026-12-09:** the developer re-locked the Bogo delivery fee as per-km, **₱5 base + ₱2/km**, matching hosted (set by ops in web-admin, ADR-026). The flat ₱55 is now only the migration seed. `PHASE1_BOGO.deliveryFeeBasePhp` (55) still feeds the "Delivery from ₱55" labels in the customer app and the web-admin sidebar; those need to follow the zone's fare config (follow-up).

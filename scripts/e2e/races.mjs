@@ -8,7 +8,7 @@
 //
 // Phones: 6399902 + run tag + 3 digits; the tag is one no earlier run on this stack used.
 // Runs on a local stack after rider-flow.mjs (same CI job, same stack), so it does not ask for a
-// fresh stack and reads only its own errands, riders and top-ups..
+// fresh stack and reads only its own errands, riders and top-ups.
 // Leaves one permanent change on the shared stack: if payment_settings has no GCash details, the
 // top-up race sets them (top-ups are refused without them); the other settings are kept as they were.
 //
