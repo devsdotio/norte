@@ -1,0 +1,88 @@
+# A second customer places a Padeliver and picks the seeded rider; the rider picks it up,
+# delivers, photographs the drop-off and settles; the customer sees it Delivered.
+# env: PADELIVER_PHONE and RIDER_PHONE (numbers after +63). Runs after rider-job.yaml.
+appId: com.norte.customer
+name: Padeliver from order to delivered
+---
+# A different customer from customer-pabili.yaml: start signed out.
+- launchApp:
+    appId: com.norte.customer
+    clearState: true
+- runFlow:
+    file: subflows/sign-in.yaml
+    env:
+      APP_ID: com.norte.customer
+      PHONE_LOCAL: ${PADELIVER_PHONE}
+- runFlow: subflows/customer-home.yaml
+
+- tapOn: "Services"
+- extendedWaitUntil:
+    visible: "Padeliver"
+    timeout: 15000
+- tapOn: "Padeliver"
+- extendedWaitUntil:
+    visible: "What are we picking up\\?"
+    timeout: 15000
+- tapOn: "What to pick up"
+- inputText: "Maestro Padeliver 1 small box"
+- hideKeyboard
+
+# Both pickers open on the Bogo map centre. Pickup on the drop-off spot prices as the zone's
+# shortest trip (pins under 150 m apart, ADR-031), which is all this flow needs.
+- tapOn: "Pin your drop-off"
+- extendedWaitUntil:
+    visible: "Confirm pin"
+    timeout: 15000
+- tapOn: "Confirm pin"
+- extendedWaitUntil:
+    visible: "Drop-off pinned"
+    timeout: 15000
+- tapOn: "Pin the pickup"
+- extendedWaitUntil:
+    visible: "Confirm pin"
+    timeout: 15000
+- tapOn: "Confirm pin"
+- extendedWaitUntil:
+    visible: "Pickup pinned"
+    timeout: 15000
+
+- scrollUntilVisible:
+    element:
+      id: "request-dropoff-landmark"
+    direction: DOWN
+- tapOn:
+    id: "request-dropoff-landmark"
+- inputText: "Green door near Bogo Plaza"
+- hideKeyboard
+
+- tapOn: "Create request"
+- extendedWaitUntil:
+    visible: "Request placed"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Select"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Select"
+- scrollUntilVisible:
+    element: "Waiting for the rider to confirm"
+    direction: UP
+    timeout: 30000
+
+# Rider: confirmed → picking up → in transit, then drop-off photo and settle.
+- runFlow:
+    file: subflows/rider-accept.yaml
+    env:
+      RIDER_PHONE: ${RIDER_PHONE}
+- scrollUntilVisible:
+    element: "Head to pickup"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Head to pickup"
+- scrollUntilVisible:
+    element: "Picked up. Head to customer"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Picked up. Head to customer"
+- runFlow: subflows/rider-dropoff-settle.yaml
+- runFlow: subflows/customer-sees-delivered.yaml

@@ -1,0 +1,21 @@
+# Rider app: sign in if needed, open Jobs and accept the job a customer picked this rider for.
+# env: RIDER_PHONE (number after +63).
+appId: com.norte.rider
+---
+- launchApp:
+    appId: com.norte.rider
+- runFlow:
+    file: sign-in.yaml
+    env:
+      APP_ID: com.norte.rider
+      PHONE_LOCAL: ${RIDER_PHONE}
+# Home may already have opened Jobs on its own (a new pick, use-pick-alert).
+- runFlow:
+    when:
+      visible: "Incoming jobs"
+    commands:
+      - tapOn: "Incoming jobs"
+- extendedWaitUntil:
+    visible: "Accept"
+    timeout: 60000
+- tapOn: "Accept"

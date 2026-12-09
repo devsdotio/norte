@@ -1,0 +1,26 @@
+# Rider app, job in transit: drop-off photo, exact cash, complete (ADR-031: photo before settling).
+appId: com.norte.rider
+---
+- scrollUntilVisible:
+    element: "Take drop-off photo"
+    direction: DOWN
+    timeout: 60000
+- tapOn: "Take drop-off photo"
+- runFlow: camera-photo.yaml
+- scrollUntilVisible:
+    element: "Photo saved. Retake it"
+    direction: DOWN
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Exact ₱.*"
+    direction: DOWN
+- tapOn: "Exact ₱.*"
+- scrollUntilVisible:
+    element: "Confirm cash & complete"
+    direction: DOWN
+- tapOn: "Confirm cash & complete"
+# Settled: the job leaves "In progress" (rider_settle_errand moves it to delivered).
+- extendedWaitUntil:
+    notVisible: "Confirm cash & complete"
+    timeout: 30000
+- assertVisible: "No requests yet"

@@ -41,7 +41,7 @@ Existing tests are the record of what already works. When you change anything:
 | Races (ADR-034) | `scripts/e2e/races.mjs` (`pnpm test:e2e:races`), local stack, two calls at once, HTTP result + DB end state, one retry with new actors | pick vs pick + accept, quote reuse, expired quote, double receipt, cancel vs settle, double top-up approval |
 | Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod |
 | Web admin | Vitest + **Playwright** nightly (`apps/web-admin/e2e`, `.github/workflows/nightly-e2e.yml`; fresh local stack seeded by `scripts/e2e/seed-devices.mjs`, ADR-034) | KYC queue, Customers suspend/reinstate, cancel cases, Settings |
-| E2E | HTTP flows on every PR (`scripts/e2e/flows/run.mjs`, `pnpm test:e2e:flows`; each flow asserts the door total, commission ledger, credit and float at the end) + **Maestro** nightly (Android customer and rider builds via `expo prebuild` + Gradle, emulator) — all on a **fresh local Supabase stack in CI**, test phones with fixed codes in the local `config.toml` only; no shared test project (ADR-034) | Pabili (COD, pay the store), Padeliver, cancel → "to settle", over-cap receipt, suspend |
+| E2E | HTTP flows on every PR (`scripts/e2e/flows/run.mjs`, `pnpm test:e2e:flows`; each flow asserts the door total, commission ledger, credit and float at the end) + **Maestro** nightly (`apps/mobile/.maestro`: Android customer and rider release builds via `expo prebuild` + Gradle, emulator) — all on a **fresh local Supabase stack in CI**, test phones with fixed codes in the local `config.toml` only; no shared test project (ADR-034) | Pabili (COD, pay the store), Padeliver, cancel → "to settle", over-cap receipt, suspend |
 
 ## Commands
 
@@ -73,7 +73,30 @@ Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm 
 
 **Lint is in CI (ADR-034):** `pnpm lint` runs in the verify job after typecheck. Errors block PRs; recommended presets plus `no-floating-promises` in `packages/shared`. Existing warnings are in a one-time baseline, `docs/team/LINT_BASELINE.md` — do not add new ones.
 
-**Retries:** race and device flows get one automatic retry (`scripts/e2e/races.mjs` does; device flows when they land); failing twice is a failure, never silently quarantined. Real-life cases and the test that covers each: **`docs/RISK_SCENARIOS.md`**.
+**Retries:** race and device flows get one automatic retry (`scripts/e2e/races.mjs` and `scripts/e2e/maestro-android.sh` do); failing twice is a failure, never silently quarantined. Real-life cases and the test that covers each: **`docs/RISK_SCENARIOS.md`**.
+
+### Nightly e2e (`.github/workflows/nightly-e2e.yml`)
+
+Runs every night at 02:00 Manila and on demand (`gh workflow run nightly-e2e.yml --ref <branch>`). Two jobs, each on its own fresh local stack seeded by `node scripts/e2e/seed-devices.mjs`:
+
+- **admin**: Playwright against web-admin (`apps/web-admin/e2e`).
+- **mobile**: builds the customer and rider release APKs (one `expo prebuild --platform android --clean` per flavor, then `./gradlew assembleRelease`, signed with the debug keystore, Supabase URL `http://10.0.2.2:54321` and the local anon key; `NORTE_E2E_CLEARTEXT=1` lets only this build use http, see `apps/mobile/app.config.ts`), boots an API 34 emulator whose back camera is the virtual scene, and runs `scripts/e2e/maestro-android.sh`: `customer-pabili.yaml` → `rider-job.yaml` → `padeliver.yaml`, in that order (the rider accepts the customer's errand), each retried once.
+
+A failing job uploads its report (Playwright's, or Maestro's `maestro-out/` with screenshots) and opens one issue per job, "Nightly e2e failed: admin" or "Nightly e2e failed: mobile"; later failures comment on the open issue.
+
+**Seeded credentials are per run.** The seed writes them to `scripts/e2e/.seed.json` (git-ignored): the admin's generated email and password, and the device phones (customer, rider, Padeliver customer). The device phones sign in with code `123456` (`[auth.sms.test_otp]` in the local `supabase/config.toml` only). Nothing is shared between runs or with the hosted project.
+
+**Run one Maestro flow locally** (Android emulator running, both APKs built as above and installed, [Maestro](https://maestro.dev) installed):
+
+```bash
+npx supabase start && node scripts/e2e/seed-devices.mjs
+adb emu geo fix 124.0057 11.0517          # GPS in Bogo
+maestro test -e CUSTOMER_PHONE=9171234567 apps/mobile/.maestro/customer-pabili.yaml
+# rider-job.yaml needs RIDER_PHONE=9171234568; padeliver.yaml needs PADELIVER_PHONE=9171234569 and RIDER_PHONE
+bash scripts/e2e/maestro-android.sh       # all three in order, with retries (APKs in dist/)
+```
+
+Phones go without the 63 prefix (the app's field already shows +63). Run `rider-job` right after `customer-pabili`: a rider has five minutes to accept a pick.
 
 Optional on GitHub: **branch protection** → require status check **CI / verify** before merge.
 

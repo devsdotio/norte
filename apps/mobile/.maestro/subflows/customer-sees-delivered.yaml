@@ -1,0 +1,14 @@
+# Customer app (still signed in): the errand shows as Delivered in Activity.
+# The tracker's step bar always lists a "Delivered" step, so check the Activity row's status line
+# ("Delivered · ₱… delivery · date", app/(customer)/(tabs)/activity.tsx) instead.
+appId: com.norte.customer
+---
+- launchApp:
+    appId: com.norte.customer
+- extendedWaitUntil:
+    visible: "Popular near you"
+    timeout: 60000
+- tapOn: "Activity"
+- extendedWaitUntil:
+    visible: "Delivered · .*"
+    timeout: 30000

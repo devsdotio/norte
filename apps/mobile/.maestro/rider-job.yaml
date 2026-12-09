@@ -1,0 +1,40 @@
+# Rider accepts the customer's Pabili from customer-pabili.yaml, photographs a receipt, delivers,
+# photographs the drop-off and settles; the customer then sees it Delivered.
+# env: RIDER_PHONE (number after +63).
+appId: com.norte.rider
+name: Rider completes the Pabili
+---
+- runFlow:
+    file: subflows/rider-accept.yaml
+    env:
+      RIDER_PHONE: ${RIDER_PHONE}
+
+# Pabili: confirmed → shopping → receipt (moves it to in transit).
+- scrollUntilVisible:
+    element: "Start shopping"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Start shopping"
+- scrollUntilVisible:
+    element:
+      id: "receipt-total"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: "receipt-total"
+# Under the new customer's ₱300 limit, so no over-limit question.
+- inputText: "240"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Take receipt photo"
+    direction: DOWN
+- tapOn: "Take receipt photo"
+- runFlow: subflows/camera-photo.yaml
+- scrollUntilVisible:
+    element: "Photo taken. Retake it"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Submit receipt & head out"
+
+- runFlow: subflows/rider-dropoff-settle.yaml
+- runFlow: subflows/customer-sees-delivered.yaml

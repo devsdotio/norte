@@ -1,0 +1,26 @@
+# Signs in by SMS code when the phone screen shows; does nothing when the app is already signed in.
+# env: PHONE_LOCAL = the number after +63 (e.g. 9171234567). Code 123456 is the local stack's
+# [auth.sms.test_otp] code (supabase/config.toml).
+appId: ${APP_ID}
+---
+# The entry screen shows a spinner first: wait for a screen we know.
+- extendedWaitUntil:
+    visible: "Send code|Incoming jobs|Skip for now|Popular near you|Continue"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Send code"
+    commands:
+      - tapOn: "Mobile number"
+      - inputText: ${PHONE_LOCAL}
+      - hideKeyboard
+      - tapOn: "Send code"
+      - extendedWaitUntil:
+          visible: "Enter the code"
+          timeout: 30000
+      - tapOn: "Verification code, 6 digits"
+      # The 6th digit verifies on its own (app/(auth)/verify.tsx).
+      - inputText: "123456"
+      - extendedWaitUntil:
+          visible: "Incoming jobs|Skip for now|Popular near you|Continue"
+          timeout: 60000

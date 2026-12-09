@@ -57,7 +57,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 
 | ID | Scenario | What goes wrong | Expected behaviour | Test | Status |
 |----|----------|-----------------|--------------------|------|--------|
-| N1 | No signal at the drop-off | Rider can't settle | Clear retry; nothing half-saved; settle is one RPC | unit (retry) + maestro | 🔶 |
+| N1 | No signal at the drop-off | Rider can't settle | Clear retry; nothing half-saved; settle is one RPC | unit (retry) + maestro nightly (`apps/mobile/.maestro/rider-job.yaml`, `padeliver.yaml`: photo, then settle); ✅ after the first green `mobile` run | 🔶 |
 | N2 | App killed during receipt or photo upload | Lost photo or a duplicate receipt | Upload then RPC; RPC idempotent per errand | race `receipt submitted twice` | ✅ |
 | N3 | Double tap on Accept, Settle or Submit | Duplicate actions | Busy state in app; server refuses the second call | race `receipt submitted twice`, `two riders confirm one pick`, `one quote used for two errands` + unit; no race yet for the same rider tapping Accept or Settle twice | 🔶 |
 | N4 | Quote expires while the form is open | Order refused | App re-quotes on expiry (`quoteIsFresh`) | unit | ✅ |

@@ -1,4 +1,5 @@
 import type { ExpoConfig, ConfigContext } from "expo/config";
+import { withAndroidManifest } from "expo/config-plugins";
 
 type AppFlavor = "customer" | "rider";
 
@@ -28,7 +29,21 @@ const byFlavor = {
 const active =
   flavor in byFlavor ? byFlavor[flavor as keyof typeof byFlavor] : byFlavor.customer;
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
+/**
+ * Nightly e2e only (.github/workflows/nightly-e2e.yml, job `mobile`): the release APK talks to the
+ * local Supabase stack over plain http://10.0.2.2, which Android blocks unless cleartext is allowed.
+ * Off unless NORTE_E2E_CLEARTEXT=1 at prebuild, so normal builds are unchanged.
+ */
+function withE2eCleartext(cfg: ExpoConfig): ExpoConfig {
+  if (process.env.NORTE_E2E_CLEARTEXT !== "1") return cfg;
+  return withAndroidManifest(cfg, (mod) => {
+    const app = mod.modResults.manifest.application?.[0];
+    if (app) app.$["android:usesCleartextTraffic"] = "true";
+    return mod;
+  });
+}
+
+export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
   ...config,
   name: active.name,
   slug: active.slug,
