@@ -13,7 +13,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 | SQL | `supabase/tests/*.test.sql` |
 | matrix | the planned `permission_matrix.test.sql` |
 | race | `scripts/e2e/races.mjs` (CI `database` job) |
-| flow | `scripts/e2e/` HTTP flows: `rider-flow.mjs` and the whole-flow tests in `scripts/e2e/flows/` (CI `database` job) |
+| flow | `scripts/e2e/` HTTP flows: `rider-flow.mjs` and the whole-flow tests in `scripts/e2e/flows/` (CI `database` job). They pick the rider with `customer_select_rider`, the path the app uses for flat and store → drop-off fares; a `customer_select_rider_v2` flow is a follow-up for when a zone uses a rider-basis fare |
 | prop | fast-check property tests in shared |
 | unit | Vitest |
 | maestro / pw | nightly device and admin flows |
@@ -62,7 +62,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 | N3 | Double tap on Accept, Settle or Submit | Duplicate actions | Busy state in app; server refuses the second call | race `receipt submitted twice`, `two riders confirm one pick`, `one quote used for two errands` + unit; no race yet for the same rider tapping Accept or Settle twice | 🔶 |
 | N4 | Quote expires while the form is open | Order refused | App re-quotes on expiry (`quoteIsFresh`) | unit | 🔶 |
 | N5 | Realtime drops or two screens watch the same errands | Stale status, crash | One topic per subscription; refresh on foreground (PR 31) | unit `use-live-errands`, SQL `errands_realtime` | ✅ |
-| N6 | Old app version after a migration | Every read fails | Deploy order: migrations → admin → mobile; additive columns; defaults for new RPC args (ADR-033) | flow `scripts/e2e/flows/` (every flow runs against the migrated schema with old-build calls: 4-argument `rider_submit_receipt` through the `p_confirm_over_cap` default, `customer_select_rider`); no old-app device run yet | 🔶 |
+| N6 | Old app version after a migration | Every read fails | Deploy order: migrations → admin → mobile; additive columns; defaults for new RPC args (ADR-033) | flow `scripts/e2e/flows/` (every flow runs against the migrated schema; four-argument `rider_submit_receipt` calls rely on the `p_confirm_over_cap` default); no old-app device run yet | 🔶 |
 | N7 | Phone clock set wrong | Expired/valid times shown wrong | Server times decide; app shows relative times from server | — | ⬜ |
 | N8 | Profile can't be read at launch | User stuck on a screen | "Try again" + "Sign out" (ProfileRetry) | unit `customer-profile` | ✅ |
 

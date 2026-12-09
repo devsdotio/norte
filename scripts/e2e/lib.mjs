@@ -144,8 +144,13 @@ async function ensureKycAdmin() {
   }
 }
 
-/** A rider who can accept a PHP 2,000 Pabili: approved KYC, credit, declared cash, online in Bogo. */
-export async function makeReadyRider(phone, { tier = 2, cashPhp = 2000, creditCentavos = 100000 } = {}) {
+/**
+ * A rider ready to accept: approved KYC, credit, declared cash, online in Bogo.
+ * Declared cash must not exceed the tier cap (rider_update_declared_cash; tier_cap_centavos: tier 2 =
+ * PHP 1,500, DEFAULT_TIER_CASH_CAP_PHP in shared). PHP 1,500 covers the largest float the races and flows
+ * reserve: ceil(PHP 300 x 1.1) = PHP 330 (over-cap-receipt).
+ */
+export async function makeReadyRider(phone, { tier = 2, cashPhp = 1500, creditCentavos = 100000 } = {}) {
   // A failed attempt must not stay cached, or every later rider would fail with it.
   adminForKyc ??= ensureKycAdmin().catch((e) => { adminForKyc = undefined; throw e; });
   const ad = await adminForKyc;

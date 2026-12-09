@@ -1,6 +1,6 @@
 // Pabili, rider fronts the cash (COD): ₱250 budget for a new customer, ₱240 receipt, settled at the door.
 import { makeCustomer, makeReadyRider, rpc } from "../lib.mjs";
-import { advance, dropoffProof, expect, floatFor, ledger, must, order, pickAndAccept, presence, receipt, refused, settleAndCheck, show, sumCredit } from "./errand.mjs";
+import { advance, dropoffProof, expect, floatFor, ledger, must, order, pickAndAccept, presence, receipt, settleAndCheck, show, sumCredit } from "./errand.mjs";
 
 const GOODS = 25000, RECEIPT = 24000, NEW_CUSTOMER_CAP = 30000, FEE = 5500;
 
@@ -12,7 +12,9 @@ export default async function pabiliCod({ phones }) {
   expect("₱250 COD under the new-customer cap, cap recorded", e.goods_cap_centavos === NEW_CUSTOMER_CAP, e);
   expect("Bogo delivery fee is ₱55", e.delivery_fee_centavos === FEE, e.delivery_fee_centavos);
   // Why the flows pick with customer_select_rider and not _v2: the seeded fare is store → drop-off.
-  refused("per-rider fees only exist for a rider-basis fare", await rpc(c.t, "quote_rider_fees", { p_errand_id: e.id }), /does not depend on the rider/);
+  // A plain check, not a Stop: if a rider-basis fare appears this only fails here, the flow still runs.
+  const riderFees = await rpc(c.t, "quote_rider_fees", { p_errand_id: e.id });
+  expect("per-rider fees only exist for a rider-basis fare", riderFees.status >= 300 && /does not depend on the rider/.test(riderFees.j?.message ?? ""), riderFees);
 
   const credit0 = sumCredit(r.id), reserved0 = presence(r.id).reserved; // before the accept-time hold
   const accepted = await pickAndAccept(c, r, e.id);
