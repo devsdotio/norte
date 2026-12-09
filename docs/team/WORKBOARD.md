@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-09 · by Torresypther with Claude Code (new logo mark, in progress)
+**Last updated:** 2026-12-09 · by Torresypther with Claude Code (logo + splash committed `7ee62b1`, not pushed)
 
 ## Dev A — Rendyll · in progress
 
@@ -32,7 +32,7 @@
 - ~~F3.3 fare zones · `xyp-frontend`~~ · dropped 2026-12-04 when staging was merged: staging's per-zone fare config + quotes (ADR-025/026) kept instead; our ₱55 / 3 km + ₱7/km can be set as a per-km zone fare in the Zones editor
 - F1.7 unit photo · `xyp-frontend` · committed (`90f22c7`), not pushed · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · **on hosted** 2026-12-03 (see below) · SQL tests not run (no Docker)
 - Customer app UI · `xyp-frontend` · staging (to PR 33) merged in 2026-12-06 (`4cc218b`), not pushed · Request screen hides the form while an errand is active, now with the pay-the-store choice · not checked in the app
-- Logo + splash · `xyp-frontend` · in progress, not committed · winged-F mark in Electric Blue (`packages/shared/src/brand/logo.ts`, assets, app icons) wired into the mobile auth hero, splash and the admin sidebar/login · adds `react-native-svg` + `expo-splash-screen` · animated launch splash built (`docs/superpowers/plans/2026-12-09-splash-screen.md`), tests green, needs a device check · log `sessions/2026-12-09-torresypther-logo.md`
+- Logo + splash · `xyp-frontend` · committed `7ee62b1`, not pushed · winged-F mark in Electric Blue (`packages/shared/src/brand/logo.ts`, assets, app icons) wired into the mobile auth hero, splash and the admin sidebar/login · adds `react-native-svg` + `expo-splash-screen` · animated launch splash built (`docs/superpowers/plans/2026-12-09-splash-screen.md`); splash → sign-in flight hand-off and header lockup checked by the developer on a phone (Expo Go); native splash/icons still need a dev build · log `sessions/2026-12-09-torresypther-logo.md`
 - Tab bar · `xyp-frontend` · committed (`ede529b`), not pushed · only the active tab is labelled, in blue · next: PR `xyp-frontend` → `staging` (52 commits) · not checked in the app
 
 ## Up next (shared, ordered)
@@ -74,6 +74,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-09 · Torresypther · Winged-F logo + launch splash (draw → converge → fly into the sign-in header), committed `7ee62b1`
 - 2026-12-06 · Torresypther · Tab bar: active tab labelled in blue, others icon-only (`ede529b`, not pushed)
 - 2026-12-06 · Torresypther · Merged staging (customer trust, PR 32–33) into `xyp-frontend`; Request-screen conflict resolved
 

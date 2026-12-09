@@ -41,10 +41,11 @@ Replace the placeholder brand with the user's winged-"F" logo, recoloured to the
 ## Not done / loose ends
 - The logo wiring from the interrupted agent now passes typecheck and tests, but only the splash code got a fresh review.
 - Device checks still to do (dev build; Expo Go can't show the native splash): cold start on Android and iOS, slow network → spinner after 2.5 s, Reduce motion → still frame, sign out → no replay, rider gate → still blue frame, stutter on a low-end Android (fallback: Reanimated).
-- Nothing has been checked on a device yet. A native build is needed for the new icons and splash; Expo Go shows only the in-app mark.
+- Checked on the developer's phone in Expo Go: the splash finishes, flies into the sign-in header and the lockup is aligned. A native build is still needed for the new icons and the native splash.
+- Committed on `xyp-frontend` as `7ee62b1` (developer asked); not pushed, no PR. `apps/web-admin/tsconfig.tsbuildinfo` (build cache) left uncommitted.
 
 ## Verification
-- `pnpm --filter @norte/shared test`: 233 passed, and typecheck is clean (reported by the agent). Full repo: `pnpm typecheck` passes; `pnpm test` passes (shared 236, mobile 97, web-admin 23); `pnpm check:tests` OK (239 existing tests in place). Splash seen running in a static web export of the app (draws, fills, wordmark + tagline, then on to sign-in).
+- `pnpm --filter @norte/shared test`: 233 passed, and typecheck is clean (reported by the agent). Full repo: `pnpm typecheck` passes; `pnpm test` passes (shared 236, mobile 97, web-admin 23); `pnpm check:tests` OK (239 existing tests in place). Splash seen running in a static web export of the app (draws, fills, wordmark + tagline, then on to sign-in). Final state: shared 237, mobile 109, web-admin 23 passed; `check:tests` OK (239).
 
 ## For Rendyll
 - New dependency `react-native-svg` in `apps/mobile`, so run `pnpm install` after pulling. Use `LogoMark` / `logoVariants` from `@norte/shared`; don't copy the path data.
