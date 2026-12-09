@@ -80,3 +80,5 @@
 ## Still not locked (see `OPEN_QUESTIONS.md`)
 
 SMS provider (Semaphore chosen, not wired), Supabase region, GitHub CODEOWNERS handles, who owns Norte's GCash account for rider top-ups.
+
+> **Note 2026-12-09:** the flat ₱55 above is the migration seed (local and CI stacks; tests rely on it). Hosted Bogo intentionally uses a distance-based fare, **₱5 base + ₱2/km**, set by ops in web-admin (ADR-026). The locked value is left as written; confirm with the developer whether to re-lock.

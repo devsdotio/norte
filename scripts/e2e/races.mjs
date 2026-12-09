@@ -2,10 +2,13 @@
 //
 // Each race starts two RPC calls together (Promise.all) and checks both the HTTP results and the
 // end state in the database. Every race uses its own customer and riders, so one failure does not
-// cascade, and a failed race is run once more with new actors (printed as RETRY <name>).
+// cascade. A race whose SETUP failed (a thrown error before the checks, e.g. a refused fixture call) is
+// run once more with new actors (::warning::RETRY <name> (setup)). A failed invariant or assertion
+// fails at once, never retried: a retry could hide an intermittent money bug.
 //
+// Phones: 6399902 + run tag + 3 digits; the tag is one no earlier run on this stack used.
 // Runs on a local stack after rider-flow.mjs (same CI job, same stack), so it does not ask for a
-// fresh stack and reads only its own errands, riders and top-ups. Phones: 6399902xxxxx.
+// fresh stack and reads only its own errands, riders and top-ups..
 // Leaves one permanent change on the shared stack: if payment_settings has no GCash details, the
 // top-up race sets them (top-ups are refused without them); the other settings are kept as they were.
 //
@@ -19,11 +22,21 @@ const GOODS = 10000; // ₱100 budget: under the ₱300 new-customer cap, well i
 const FLOAT = Math.ceil((GOODS * 11) / 10); // float_reserve_centavos(): ceil(goods × 1.1)
 
 let n = 0;
-const phone = () => "6399902" + String(++n).padStart(5, "0");
+/** Two-digit tag no earlier run on this stack used (phones restart at 001 every run). */
+function freeTag() {
+  const start = Math.floor(Date.now() / 1000) % 100;
+  for (let k = 0; k < 100; k++) {
+    const tag = String((start + k) % 100).padStart(2, "0");
+    if (psql(`select count(*) from auth.users where phone like '6399902${tag}___'`) === "0") return tag;
+  }
+  throw new Error("No free phone tag left for 6399902xxxxx on this stack. Use a fresh stack.");
+}
+const tag = freeTag();
+const phone = () => "6399902" + tag + String(++n).padStart(3, "0");
 const won = (r) => r.status < 300;
 const one = (rs) => rs.filter(won).length === 1;
 const show = (x) => JSON.stringify(x);
-/** Setup step: throws on a refusal, so the race is retried with new actors. */
+/** Setup step: throws on a refusal; a thrown error is a setup failure and is retried with new actors. */
 const need = (name, x) => { if (!won(x)) throw new Error(`${name}: ${show(x)}`); return x; };
 
 const sumCredit = (id) => psql(`select coalesce(sum(amount_centavos), 0) from public.rider_credit_ledger where rider_id = '${id}'`);
@@ -207,14 +220,14 @@ async function topupApprovedTwice() {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Runner: one check per race; a failed race runs once more with new actors; two failures count once.
+// Runner: one check per race. Only a setup failure (thrown) is retried, once, with new actors.
 // ---------------------------------------------------------------------------------------------------
 async function race(name, fn) {
   for (let attempt = 1; ; attempt++) {
-    let facts;
-    try { facts = await fn(); } catch (e) { facts = [["setup", false, String(e?.message ?? e)]]; }
+    let facts, setupFailed = false;
+    try { facts = await fn(); } catch (e) { setupFailed = true; facts = [["setup", false, String(e?.message ?? e)]]; }
     const bad = facts.filter(([, ok]) => !ok).map(([label, , detail]) => `${label}: ${detail}`);
-    if (bad.length && attempt === 1) { console.log(`RETRY ${name}`, show(bad)); continue; }
+    if (setupFailed && attempt === 1) { console.log(`::warning::RETRY ${name} (setup)`, show(bad)); continue; }
     for (const [label, ok] of facts) console.log(`     ${ok ? "+" : "-"} ${label}`);
     check(name, bad.length === 0, show(bad));
     return;

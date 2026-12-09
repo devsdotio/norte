@@ -49,7 +49,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 | P4 | Pending, suspended or locked rider accepts a job | Unverified rider carries cash | KYC and status gates in accept RPCs (ADR-018) | SQL `rider_trust_lock` | ✅ |
 | P5 | Suspended customer places an order | Repeat fake orders | `customer_order_gate` refuses | SQL `customer_profile_trust`, `customer_starter_cap` | ✅ |
 | P6 | Non-admin calls an `admin_*` RPC through service role with someone else's id | Privilege escalation | `assert_admin_actor` / inline check refuses a non-admin `p_admin_id`; web-admin must pass the signed-in admin's own id (the DB cannot tell a forged admin id from service role) | SQL `permission_actors` (every `admin_*`: notadm and signed-in callers refused, state unchanged) | ✅ |
-| P7 | Customer writes trust columns on their own profile | Self-unsuspend, fake consent | Column grants + guard trigger | SQL `customer_profile_trust` | ✅ |
+| P7 | Customer writes trust columns on their own profile | Self-unsuspend, fake consent | Column grants + guard trigger | SQL `customer_profile_trust`. **Gap:** the device sign-up screen (name + privacy consent) isn't driven by Maestro; the seed completes the profile | ✅ |
 | P8 | Someone outside the errand reads or writes its chat (planned, ADR-038) | Harassment, leaks | Insert RPC checks sender; RLS read | SQL (planned) | ⬜ |
 | P9 | Rider reads customers' phone numbers through chat or job views | Off-app contact, harassment | Phones not exposed in chat; job views minimal | matrix (planned) | ⬜ |
 
@@ -57,10 +57,10 @@ feature adds a new way to fail, and update the status when a test lands.**
 
 | ID | Scenario | What goes wrong | Expected behaviour | Test | Status |
 |----|----------|-----------------|--------------------|------|--------|
-| N1 | No signal at the drop-off | Rider can't settle | Clear retry; nothing half-saved; settle is one RPC | unit (retry) + maestro nightly (`apps/mobile/.maestro/rider-job.yaml`, `padeliver.yaml`: camera photo, then settle; run via `scripts/e2e/maestro-android.sh`; all three flows green on the nightly of commit `7a301b9`, run 48302428624) | ✅ |
-| N2 | App killed during receipt or photo upload | Lost photo or a duplicate receipt | Upload then RPC; RPC idempotent per errand | race `receipt submitted twice` | ✅ |
+| N1 | No signal at the drop-off | Rider can't settle | Clear retry; nothing half-saved; settle is one RPC | unit (retry) + maestro nightly (`apps/mobile/.maestro/rider-job.yaml`, `padeliver.yaml`: camera photo, then settle; run via `scripts/e2e/maestro-android.sh`; all three flows green on the nightly of commit `7a301b9`, run 48302428624); covered: error classification and wording (unit), the second receipt is refused (race). **Gap:** no test cuts the network mid-errand | 🔶 |
+| N2 | App killed during receipt or photo upload | Lost photo or a duplicate receipt | Upload then RPC; RPC idempotent per errand | race `receipt submitted twice` (double-receipt refusal only). **Gap:** a killed app or a lost photo is untested; nothing kills the app between the upload and the RPC | 🔶 |
 | N3 | Double tap on Accept, Settle or Submit | Duplicate actions | Busy state in app; server refuses the second call | race `receipt submitted twice`, `two riders confirm one pick`, `one quote used for two errands` + unit; no race yet for the same rider tapping Accept or Settle twice | 🔶 |
-| N4 | Quote expires while the form is open | Order refused | App re-quotes on expiry (`quoteIsFresh`) | unit | ✅ |
+| N4 | Quote expires while the form is open | Order refused | App re-quotes on expiry (`quoteIsFresh`) | unit `network-errors.test.ts` (the `quoteIsFresh` predicate at the 30 s margin). **Gap:** nothing re-requests a quote end to end; SQL covers the server refusing an expired quote | 🔶 |
 | N5 | Realtime drops or two screens watch the same errands | Stale status, crash | One topic per subscription; refresh on foreground (PR 31) | unit `use-live-errands`, SQL `errands_realtime` | ✅ |
 | N6 | Old app version after a migration | Every read fails | Deploy order: migrations → admin → mobile; additive columns; defaults for new RPC args (ADR-033) | flow `scripts/e2e/flows/` (every flow runs against the migrated schema; four-argument `rider_submit_receipt` calls rely on the `p_confirm_over_cap` default); no old-app device run yet | 🔶 |
 | N7 | Phone clock set wrong | Expired/valid times shown wrong | Server times decide; app shows relative times from server | — | ⬜ |

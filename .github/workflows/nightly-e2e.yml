@@ -34,6 +34,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Scheduled runs start from the default branch (main); test staging, where features merge.
+          ref: ${{ github.event_name == 'schedule' && 'staging' || github.ref }}
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -107,11 +110,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Scheduled runs start from the default branch (main); test staging, where features merge.
+          ref: ${{ github.event_name == 'schedule' && 'staging' || github.ref }}
 
-      # Supabase images, the Android SDK and emulator image and two Gradle builds don't fit the
-      # runner's free disk otherwise.
+      # Supabase images, the Android SDK and emulator image, two Gradle builds and a 6 GB emulator data
+      # partition don't fit the runner's free disk otherwise (first run: emulator refused, 6.3 GB free of
+      # 7.4 GB needed). Drop toolchains this job never uses.
       - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell
+          df -h /
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -134,15 +145,6 @@ jobs:
 
       - name: Start local Supabase
         run: supabase start -x logflare,vector,studio,mailpit,imgproxy,supavisor,realtime,postgres-meta
-
-      # Two release builds plus a 6 GB emulator data partition don't fit the runner's free disk
-      # (first run: emulator refused, 6.3 GB free of 7.4 GB needed). Drop toolchains this job never uses.
-      - name: Free disk space
-        run: |
-          df -h /
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell
-          df -h /
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4

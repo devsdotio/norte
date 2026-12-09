@@ -85,6 +85,8 @@ trap 'kill "$GEO_PID" 2>/dev/null || true' EXIT
 
 export MAESTRO_CLI_NO_ANALYTICS=1
 export MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
+# Pinned to the version of the last green nightly (run 48302428624); bump it on purpose.
+export MAESTRO_VERSION=2.13.0
 curl -fsSL "https://get.maestro.mobile.dev" | bash
 export PATH="$PATH:$HOME/.maestro/bin"
 maestro --version

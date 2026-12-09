@@ -27,6 +27,6 @@
 
 ## Fare (starting point)
 
-- Delivery fee **₱55** (locked) — see `docs/PHASE1_LOCKED.md`.
+- Delivery fee: seeded default **₱55** flat (locked); hosted Bogo runs ₱5 + ₱2/km, set by ops 2026-12-09 — see `docs/PHASE1_LOCKED.md`.
 
 Details: `docs/PAYMENTS.md`.

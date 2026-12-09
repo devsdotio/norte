@@ -193,6 +193,7 @@ password_requirements = ""
 # rp_id = "localhost"
 # rp_origins = ["http://127.0.0.1:3000"]
 
+# LOCAL ONLY (raised for CI/device tests): never run `supabase config push`, it would put these on the hosted project.
 [auth.rate_limit]
 # Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
 email_sent = 2
@@ -267,6 +268,7 @@ template = "Your code is {{ .Code }}"
 max_frequency = "5s"
 
 # Use pre-defined map of phone number to OTP for testing (local `supabase start` only).
+# LOCAL ONLY: fixed codes would let anyone sign in on hosted. Never run `supabase config push`.
 # Keys: E.164 without '+', e.g. 639171234567 for +639171234567
 [auth.sms.test_otp]
 # All use 123456. Two uses, each on its own fresh stack:

@@ -32,7 +32,7 @@ describe("quote expiry", () => {
   const expiresAt = "2026-12-07T10:10:00.000Z";
   const at = (offsetMs: number) => new Date(Date.parse(expiresAt) + offsetMs);
 
-  it("quote is re-requested after expiry", () => {
+  it("quoteIsFresh turns false 30 s before the quote expires", () => {
     // request.tsx re-quotes whenever quoteIsFresh is false; 30 s margin for the request to land.
     expect(quoteIsFresh(expiresAt, at(-31_000))).toBe(true);
     expect(quoteIsFresh(expiresAt, at(-29_000))).toBe(false);
