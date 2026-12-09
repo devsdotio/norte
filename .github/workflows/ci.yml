@@ -78,3 +78,8 @@ jobs:
         run: node scripts/e2e/rider-flow.mjs
         env:
           SUPABASE_CLI: supabase
+
+      - name: Concurrency races
+        run: node scripts/e2e/races.mjs
+        env:
+          SUPABASE_CLI: supabase

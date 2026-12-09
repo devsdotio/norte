@@ -12,7 +12,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 |------------|-------|
 | SQL | `supabase/tests/*.test.sql` |
 | matrix | the planned `permission_matrix.test.sql` |
-| race | the planned `scripts/e2e/races.mjs` |
+| race | `scripts/e2e/races.mjs` (CI `database` job) |
 | flow | `scripts/e2e/` HTTP flows |
 | prop | fast-check property tests in shared |
 | unit | Vitest |
@@ -28,13 +28,13 @@ feature adds a new way to fail, and update the status when a test lands.**
 | M4 | Pay-the-store Pabili shows goods due at the door | Customer pays twice | `doorGoodsCentavos`: goods only for `pabili` + `rider_fronts_cod` | unit (shared, mobile) | ✅ |
 | M5 | Rider fronts more than their declared cash | Rider can't pay the store | Float reserve on accept, tier caps (ADR-009) | SQL `errand_lifecycle` | ✅ |
 | M6 | Commission held but never charged or released | Rider credit wrong | Hold → charge on delivery, release on cancel (ADR-028) | SQL `rider_credit` | ✅ |
-| M7 | Hold released twice (cancel and settle at once) | Free credit | One wins; ledger sums never go negative | race | ⬜ |
+| M7 | Hold released twice (cancel and settle at once) | Free credit | One wins; ledger sums never go negative | race `cancel and settle at once` | ✅ |
 | M8 | New customer orders ₱3,000 COD and disappears | Rider loses cash | ₱300 starter cap until 2 delivered (ADR-033) | SQL `customer_starter_cap` | ✅ |
 | M9 | Receipt total over the new-customer cap | Rider fronts beyond the cap unknowingly | Rider must confirm; errand stamped | SQL `customer_over_cap_receipts` | ✅ |
 | M10 | Cancelled after the rider bought goods | Rider out of pocket, nothing recorded | "To settle" case, money counted spent | SQL `cancel_goods_cases` | ✅ |
 | M11 | Receipt photo from another day or store | Inflated goods total | Camera-only receipt; ops sees photo; mismatch flow F6.5 | — | ⬜ |
 | M12 | Same GCash reference used for two top-ups | Credit for nothing | Reference claimable once; admin approves | SQL `rider_credit` | ✅ |
-| M13 | Top-up approved twice by a double click | Double credit | One ledger row | race | ⬜ |
+| M13 | Top-up approved twice by a double click | Double credit | One ledger row | race `top-up approved twice` | ✅ |
 | M14 | Reward used on two errands (planned, ADR-039) | Budget leak | Reserve on create, spend on delivery, release on cancel | SQL + race (planned) | ⬜ |
 | M15 | Two errands claim the last of the reward budget | Overspend | Budget committed under a lock | race (planned) | ⬜ |
 | M16 | Discount leaves the rider short at the door | Rider earns less | Promo credit equals the discount; commission on the full fee | SQL (planned) | ⬜ |
@@ -58,8 +58,8 @@ feature adds a new way to fail, and update the status when a test lands.**
 | ID | Scenario | What goes wrong | Expected behaviour | Test | Status |
 |----|----------|-----------------|--------------------|------|--------|
 | N1 | No signal at the drop-off | Rider can't settle | Clear retry; nothing half-saved; settle is one RPC | unit (retry) + maestro | ⬜ |
-| N2 | App killed during receipt or photo upload | Lost photo or a duplicate receipt | Upload then RPC; RPC idempotent per errand | race (double receipt) | ⬜ |
-| N3 | Double tap on Accept, Settle or Submit | Duplicate actions | Busy state in app; server refuses the second call | race + unit | 🔶 |
+| N2 | App killed during receipt or photo upload | Lost photo or a duplicate receipt | Upload then RPC; RPC idempotent per errand | race `receipt submitted twice` | ✅ |
+| N3 | Double tap on Accept, Settle or Submit | Duplicate actions | Busy state in app; server refuses the second call | race `receipt submitted twice`, `two riders confirm one pick`, `one quote used for two errands` + unit; no race yet for the same rider tapping Accept or Settle twice | 🔶 |
 | N4 | Quote expires while the form is open | Order refused | App re-quotes on expiry (`quoteIsFresh`) | unit | 🔶 |
 | N5 | Realtime drops or two screens watch the same errands | Stale status, crash | One topic per subscription; refresh on foreground (PR 31) | unit `use-live-errands`, SQL `errands_realtime` | ✅ |
 | N6 | Old app version after a migration | Every read fails | Deploy order: migrations → admin → mobile; additive columns; defaults for new RPC args (ADR-033) | flow | 🔶 |

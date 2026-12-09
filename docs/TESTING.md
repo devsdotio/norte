@@ -38,7 +38,7 @@ Existing tests are the record of what already works. When you change anything:
 | Domain | **Vitest** (`packages/shared`) + **fast-check** property tests (planned, ADR-034) | `resolveSettlementMode`, float, Zod schemas, `PHASE1_BOGO`; fare, door total, cap and reward math over generated inputs, mirrored against SQL by a generated fixture |
 | Edge Functions | Vitest + Supabase local | float reserve/release, idempotent Xendit webhook, accept errand race |
 | Database / RLS | Supabase local + SQL tests | customer/rider/admin row access; match RPC smoke. **Planned (ADR-034):** `permission_matrix.test.sql` — every `public` function/table grant has an expected answer per role (a new one without an entry fails), plus per-actor behaviour checks for trust/money and client-callable RPCs |
-| Races (planned, ADR-034) | `scripts/e2e/races.mjs`, local stack, parallel clients | double accept, quote reuse, double receipt, cancel vs settle, double top-up approval |
+| Races (ADR-034) | `scripts/e2e/races.mjs` (`pnpm test:e2e:races`), local stack, two calls at once, HTTP result + DB end state, one retry with new actors | pick vs pick + accept, quote reuse, expired quote, double receipt, cancel vs settle, double top-up approval |
 | Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod |
 | Web admin | Vitest + **Playwright** (planned, nightly, ADR-034) | KYC queue, Customers suspend/reinstate, cancel cases, Settings |
 | E2E | HTTP flows on every PR (`scripts/e2e/flows/`, planned) + **Maestro** nightly (Android customer and rider builds via `expo prebuild` + Gradle, emulator) — all on a **fresh local Supabase stack in CI**, test phones with fixed codes in the local `config.toml` only; no shared test project (ADR-034) | Pabili (COD, pay the store), Padeliver, cancel → "to settle", over-cap receipt, suspend |
@@ -53,6 +53,7 @@ pnpm check:tests          # no existing test was removed, renamed or skipped
 npx supabase test db      # SQL tests in supabase/tests (local stack, needs Docker)
 pnpm test:db:hosted       # same tests on the linked hosted project, in a transaction that is never committed (no Docker)
 pnpm test:e2e             # rider flow over HTTP — FRESH local stack only, it creates users
+pnpm test:e2e:races       # concurrency races — local stack, after test:e2e (phones 6399902xxxxx)
 ```
 
 ## CI (GitHub Actions)
@@ -62,7 +63,7 @@ Workflow: **`.github/workflows/ci.yml`** runs on:
 - **Push** to `main` or `staging`
 - **Pull requests** (skips when the diff is **markdown-only**, to save free minutes)
 
-Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs`.
+Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs` → `scripts/e2e/races.mjs`.
 
 | Plan | Cost |
 |------|------|
