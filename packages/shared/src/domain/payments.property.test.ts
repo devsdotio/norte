@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import { describe, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { RequestKind, SettlementMode } from "./enums";
 import {
   PILOT_PLATFORM_COMMISSION_RATE,
@@ -63,12 +63,15 @@ describe("commissionOnDeliveryCentavos (properties)", () => {
           Number.isInteger(c) &&
           c >= 0 &&
           c <= fee &&
-          Math.abs(c * 100 - fee * 12) <= 50 &&
-          PILOT_PLATFORM_COMMISSION_RATE === 0.12
+          Math.abs(c * 100 - fee * 12) <= 50
         );
       }),
       RUNS,
     );
+  });
+
+  it("uses the locked 12% pilot rate", () => {
+    expect(PILOT_PLATFORM_COMMISSION_RATE).toBe(0.12);
   });
 
   it("never decreases as the fee grows", () => {

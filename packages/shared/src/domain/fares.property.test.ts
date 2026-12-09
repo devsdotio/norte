@@ -1,16 +1,10 @@
 import * as fc from "fast-check";
 import { describe, it } from "vitest";
-import { arbFareConfig, arbMeters } from "../test/arbitraries";
-import { PricingModel, computeDeliveryFeeCentavos, type FareConfig } from "./fares";
+import { arbFareConfig, arbMeters, arbMonotoneFareConfig } from "../test/arbitraries";
+import { PricingModel, computeDeliveryFeeCentavos } from "./fares";
 
 const RUNS = { numRuns: 300 };
 const arbConfigAndMeters = arbFareConfig().chain((config) => fc.tuple(fc.constant(config), arbMeters(config)));
-
-// Band fees are free-form, so a longer trip can legitimately cost less on a bands zone.
-// Monotonicity only holds when ops enter non-decreasing band fees.
-function feesNeverFallWithDistance(c: FareConfig): boolean {
-  return c.bands.every((b, i) => i === 0 || b.feeCentavos >= c.bands[i - 1]!.feeCentavos);
-}
 
 describe("computeDeliveryFeeCentavos (properties)", () => {
   it("is null beyond the max distance", () => {
@@ -46,20 +40,17 @@ describe("computeDeliveryFeeCentavos (properties)", () => {
     );
   });
 
+  // Band fees are free-form, so only configs with non-decreasing band fees are monotone.
   it("never decreases as the distance grows", () => {
+    const arbPair = arbMonotoneFareConfig().chain((c) => fc.tuple(fc.constant(c), arbMeters(c), arbMeters(c)));
     fc.assert(
-      fc.property(
-        arbFareConfig().filter(feesNeverFallWithDistance),
-        fc.nat(120_000),
-        fc.nat(120_000),
-        (c, a, b) => {
-          const [lo, hi] = a <= b ? [a, b] : [b, a];
-          const near = computeDeliveryFeeCentavos(c, lo);
-          const far = computeDeliveryFeeCentavos(c, hi);
-          if (near === null || far === null) return true;
-          return near <= far;
-        },
-      ),
+      fc.property(arbPair, ([c, a, b]) => {
+        const [lo, hi] = a <= b ? [a, b] : [b, a];
+        const near = computeDeliveryFeeCentavos(c, lo);
+        const far = computeDeliveryFeeCentavos(c, hi);
+        fc.pre(near !== null && far !== null);
+        return near! <= far!;
+      }),
       RUNS,
     );
   });
