@@ -40,7 +40,7 @@ Existing tests are the record of what already works. When you change anything:
 | Database / RLS | Supabase local + SQL tests | customer/rider/admin row access; match RPC smoke. **Planned (ADR-034):** `permission_matrix.test.sql` — every `public` function/table grant has an expected answer per role (a new one without an entry fails), plus per-actor behaviour checks for trust/money and client-callable RPCs |
 | Races (ADR-034) | `scripts/e2e/races.mjs` (`pnpm test:e2e:races`), local stack, two calls at once, HTTP result + DB end state, one retry with new actors | pick vs pick + accept, quote reuse, expired quote, double receipt, cancel vs settle, double top-up approval |
 | Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod |
-| Web admin | Vitest + **Playwright** (planned, nightly, ADR-034) | KYC queue, Customers suspend/reinstate, cancel cases, Settings |
+| Web admin | Vitest + **Playwright** nightly (`apps/web-admin/e2e`, `.github/workflows/nightly-e2e.yml`; fresh local stack seeded by `scripts/e2e/seed-devices.mjs`, ADR-034) | KYC queue, Customers suspend/reinstate, cancel cases, Settings |
 | E2E | HTTP flows on every PR (`scripts/e2e/flows/run.mjs`, `pnpm test:e2e:flows`; each flow asserts the door total, commission ledger, credit and float at the end) + **Maestro** nightly (Android customer and rider builds via `expo prebuild` + Gradle, emulator) — all on a **fresh local Supabase stack in CI**, test phones with fixed codes in the local `config.toml` only; no shared test project (ADR-034) | Pabili (COD, pay the store), Padeliver, cancel → "to settle", over-cap receipt, suspend |
 
 ## Commands

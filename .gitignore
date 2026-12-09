@@ -53,3 +53,4 @@ graphify-out/
 scripts/e2e/.seed.json
 apps/web-admin/test-results/
 apps/web-admin/playwright-report/
+apps/web-admin/e2e/.auth/

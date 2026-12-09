@@ -1,44 +1,12 @@
 // web-admin against a local stack seeded by scripts/e2e/seed-devices.mjs (see playwright.config.ts).
-// Runs in file order on one worker: later tests don't depend on earlier ones, except that each one
-// changes the seeded state it checks.
-import { readFileSync } from "node:fs";
-import path from "node:path";
+// The specs reuse the session auth.setup.ts saved (the sign-in itself is signin.spec.ts). They run
+// in file order on one worker, and each is safe to retry once (playwright.config.ts `retries: 1`).
+import { expect, test } from "@playwright/test";
 
-import { expect, test, type Page } from "@playwright/test";
-
-type Seed = {
-  adminEmail: string;
-  adminPassword: string;
-  pendingRiderIdNumber: string;
-  deliveredCustomerName: string;
-  toSettleCustomerName: string;
-};
-
-let cached: Seed | undefined;
-function seed(): Seed {
-  cached ??= JSON.parse(readFileSync(path.resolve(__dirname, "../../../scripts/e2e/.seed.json"), "utf8")) as Seed;
-  return cached;
-}
-
-/** Email + password sign-in (app/login/login-form.tsx), then the page at `to`. */
-async function signIn(page: Page, to = "/") {
-  const s = seed();
-  await page.goto("/login");
-  await page.getByLabel("Email", { exact: true }).fill(s.adminEmail);
-  await page.getByLabel("Password", { exact: true }).fill(s.adminPassword);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
-  if (to !== "/") await page.goto(to);
-}
-
-test("admin signs in", async ({ page }) => {
-  await signIn(page);
-  await expect(page).not.toHaveURL(/\/login/);
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-});
+import { seed } from "./helpers";
 
 test("KYC queue shows the pending rider and approves a document", async ({ page }) => {
-  await signIn(page, "/kyc");
+  await page.goto("/kyc");
   await expect(page.getByRole("heading", { level: 1, name: "KYC queue" })).toBeVisible();
 
   // One card per rider (components/kyc/kyc-queue-table.tsx); the seeded rider's ID number is on it.
@@ -62,7 +30,7 @@ test("KYC queue shows the pending rider and approves a document", async ({ page 
 });
 
 test("Customers: suspend with a reason, then reinstate", async ({ page }) => {
-  await signIn(page, "/customers");
+  await page.goto("/customers");
   const row = page
     .getByRole("region", { name: "Customers", exact: true })
     .getByRole("row")
@@ -70,7 +38,13 @@ test("Customers: suspend with a reason, then reinstate", async ({ page }) => {
   await expect(row).toHaveCount(1);
   // Status badge (components/customers/customers-table.tsx), from the server, not the optimistic state.
   const status = row.getByRole("cell").nth(2);
-  await expect(status).toHaveText("Active");
+  await expect(status).toHaveText(/^(Active|Suspended)$/);
+
+  // A retry after a failure mid-test may find the customer still suspended: reinstate first.
+  if ((await status.textContent())?.trim() === "Suspended") {
+    await row.getByRole("button", { name: "Reinstate" }).click();
+    await expect(status).toHaveText("Active");
+  }
 
   await row.getByRole("button", { name: "Suspend", exact: true }).click();
   await row.getByLabel("Reason for suspending this customer").fill("E2E: repeated fake orders reported by riders");
@@ -86,9 +60,17 @@ test("Customers: suspend with a reason, then reinstate", async ({ page }) => {
 });
 
 test("Errands: resolve the to-settle case with customer at fault", async ({ page }) => {
-  await signIn(page, "/errands");
+  await page.goto("/errands");
   const cases = page.getByRole("region", { name: "Cancelled errands to settle" });
-  const row = cases.getByRole("row").filter({ hasText: seed().toSettleCustomerName });
+  // The seed opens two cases, so a retry still finds one; take the first one still open.
+  const seeded = new RegExp(seed().toSettleCustomerNames.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"));
+  const first = cases.getByRole("row").filter({ hasText: seeded }).first();
+  await expect(first).toBeVisible();
+  const name = (await first.getByRole("link").first().textContent())?.trim() ?? "";
+  expect(seed().toSettleCustomerNames).toContain(name);
+  // `row` re-resolves inside the cases region, so the cancelled errand in the recent-errands table
+  // below never counts.
+  const row = cases.getByRole("row").filter({ hasText: name });
   await expect(row).toHaveCount(1);
 
   // components/errands/cancel-case-resolve-control.tsx
@@ -100,8 +82,7 @@ test("Errands: resolve the to-settle case with customer at fault", async ({ page
   await row.getByLabel("Note (optional)").fill("E2E: customer did not answer at the door");
   await row.getByRole("button", { name: "Save", exact: true }).click();
 
-  // The case leaves the open list (the card disappears when it was the last one). `row` re-resolves
-  // inside the cases region, so the cancelled errand in the recent-errands table below doesn't count.
+  // The case leaves the open list (the card disappears when it was the last one).
   await expect(row).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Errands" })).toBeVisible();
@@ -109,7 +90,7 @@ test("Errands: resolve the to-settle case with customer at fault", async ({ page
 });
 
 test("Settings: save new-customer trust numbers", async ({ page }) => {
-  await signIn(page, "/settings");
+  await page.goto("/settings");
   // components/settings/customer-trust-form.tsx; the page has a second form with its own Save.
   const cap = page.getByLabel("Cash-on-delivery item limit (₱)");
   const until = page.getByLabel("Until this many delivered errands");

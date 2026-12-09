@@ -269,7 +269,9 @@ max_frequency = "5s"
 # Use pre-defined map of phone number to OTP for testing (local `supabase start` only).
 # Keys: E.164 without '+', e.g. 639171234567 for +639171234567
 [auth.sms.test_otp]
-# 4567/4568 riders, 4569 admin, 4570 customer — all use 123456
+# All use 123456. Two uses, each on its own fresh stack:
+#   scripts/e2e/rider-flow.mjs (ci.yml): 4567/4568 riders, 4569 admin, 4570 rider
+#   scripts/e2e/seed-devices.mjs (nightly-e2e.yml, device tests): 4567 customer, 4568 rider, 4569 Padeliver customer
 639171234567 = "123456"
 639171234568 = "123456"
 639171234569 = "123456"

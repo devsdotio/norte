@@ -6,6 +6,8 @@ import path from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
 
+import { ADMIN_STATE } from "./e2e/helpers";
+
 const ROOT = path.resolve(__dirname, "../..");
 const CLI = process.env.SUPABASE_CLI ?? "npx supabase";
 
@@ -26,6 +28,9 @@ function localStack(): Record<string, string> {
 }
 
 const local = localStack();
+if (process.env.CI && !local.API_URL) {
+  throw new Error("No local Supabase stack (`supabase status` failed). Start it and seed it before the e2e run.");
+}
 if (local.API_URL && !/^http:\/\/(127\.0\.0\.1|localhost):/.test(local.API_URL)) {
   throw new Error("web-admin e2e runs against a local Supabase stack only.");
 }
@@ -45,7 +50,16 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    // Signs in once and warms the pages up. No trace or screenshot: it types the admin password.
+    { name: "setup", testMatch: /\.setup\.ts$/, use: { trace: "off", screenshot: "off", video: "off" } },
+    {
+      name: "chromium",
+      testMatch: /\.spec\.ts$/,
+      dependencies: ["setup"],
+      use: { ...devices["Desktop Chrome"], storageState: ADMIN_STATE },
+    },
+  ],
   webServer: {
     command: "pnpm --filter @norte/web-admin dev",
     url: "http://localhost:3001/login",

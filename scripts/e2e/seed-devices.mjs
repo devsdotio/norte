@@ -9,7 +9,8 @@
 //     only to scripts/e2e/.seed.json (git-ignored); never printed;
 //   - a pending rider with complete KYC submitted (KYC queue);
 //   - a customer with one delivered Padeliver errand (Customers: suspend / reinstate);
-//   - an open "to settle" case: a Pabili the rider cancelled after the receipt (Errands);
+//   - two open "to settle" cases: Pabilis the rider cancelled after the receipt (Errands; two, so the
+//     Playwright retry still finds an open one);
 //   - for the device tests, users on the [auth.sms.test_otp] phones, signed in by OTP like the app:
 //     customer 639171234567, ready rider 639171234568, Padeliver customer 639171234569.
 import { randomBytes } from "node:crypto";
@@ -25,14 +26,16 @@ const PHONES = {
   pendingRider: "639990400001",
   deliveryRider: "639990400002",
   deliveredCustomer: "639990400003",
-  toSettleCustomer: "639990400004",
+  toSettleCustomerA: "639990400004",
+  toSettleCustomerB: "639990400005",
   deviceCustomer: "639171234567",
   deviceRider: "639171234568",
   devicePadeliverCustomer: "639171234569",
 };
 const NAMES = {
   deliveredCustomer: "Seed Delivered Customer",
-  toSettleCustomer: "Seed No-show Customer",
+  toSettleCustomerA: "Seed No-show Customer A",
+  toSettleCustomerB: "Seed No-show Customer B",
   deviceCustomer: "Device Customer",
   devicePadeliverCustomer: "Device Padeliver Customer",
 };
@@ -76,13 +79,21 @@ async function main() {
   must("rider settles", await rpc(r.t, "rider_settle_errand", { p_errand_id: e1.id, p_cash_collected_centavos: doorDue(errand(e1.id), 0) }));
   must("errand delivered", { status: 200, j: errand(e1.id) }, errand(e1.id)?.status === "delivered");
 
-  const c2 = await makeCustomer(PHONES.toSettleCustomer, NAMES.toSettleCustomer);
-  const e2 = await order(c2, { goods: 10000, description: "seed to settle" });
-  await pickAndAccept(c2, r, e2.id);
-  await advance(r, e2.id, "purchasing");
-  await receipt(r, e2.id, 9000);
-  must("rider cancels after the receipt", await rpc(r.t, "cancel_active_errand", { p_errand_id: e2.id }));
-  must("open cancel case", { status: 200, j: cancelCase(e2.id) }, cancelCase(e2.id)?.status === "open");
+  // Each case takes ₱90 off the rider's declared cash (₱1,500); the next float is ₱110.
+  const caseIds = [];
+  for (const key of ["toSettleCustomerA", "toSettleCustomerB"]) {
+    const c = await makeCustomer(PHONES[key], NAMES[key]);
+    const e = await order(c, { goods: 10000, description: "seed to settle" });
+    await pickAndAccept(c, r, e.id);
+    await advance(r, e.id, "purchasing");
+    await receipt(r, e.id, 9000);
+    must("rider cancels after the receipt", await rpc(r.t, "cancel_active_errand", { p_errand_id: e.id }));
+    must("open cancel case", { status: 200, j: cancelCase(e.id) }, cancelCase(e.id)?.status === "open");
+    caseIds.push(cancelCase(e.id).id);
+  }
+  // Offline, so the device rider is the only one a device customer can pick.
+  must("seed rider goes offline", await rpc(r.t, "rider_set_online", { p_online: false }));
+  console.log("ok   delivered errand and two cases to settle");
 
   await completeCustomerProfile(await otpUser(PHONES.deviceCustomer), NAMES.deviceCustomer);
   await readyRider(await otpUser(PHONES.deviceRider), PHONES.deviceRider);
@@ -100,8 +111,8 @@ async function main() {
     pendingRiderIdNumber: "E2E" + PHONES.pendingRider,
     deliveredCustomerName: NAMES.deliveredCustomer,
     deliveredCustomerPhone: PHONES.deliveredCustomer,
-    toSettleCustomerName: NAMES.toSettleCustomer,
-    toSettleCaseId: cancelCase(e2.id).id,
+    toSettleCustomerNames: [NAMES.toSettleCustomerA, NAMES.toSettleCustomerB],
+    toSettleCaseIds: caseIds,
   }, null, 2) + "\n", { mode: 0o600 });
   console.log("Seeded. Wrote scripts/e2e/.seed.json");
 }
