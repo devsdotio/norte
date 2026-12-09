@@ -123,6 +123,40 @@ through `font` in `apps/mobile/src/components/kit/theme.ts` — one family per w
 
 ### Logo & usage
 
-Winged-circle emblem (three stacked layers: Volt Lime + Lavender Mist wing sweeps over an Electric Blue base) — blueprint description; final assets pending and will follow the ADR-024 palette.
-App icon: full-color emblem centered on a Midnight Ink squircle, no wordmark. 1-color black/white versions for
-receipts, uniforms, box stencils. **Final assets pending** — placeholder Expo icons in `apps/mobile/assets`.
+The mark is the **winged-F emblem**: three stacked layers (top wing, middle wing, base drop) whose thin swooshes
+are gaps, always drawn in **one colour** (ADR-024 palette):
+
+| Variant | Fill | Use on |
+|---------|------|--------|
+| `color` | Electric Blue `#3760F8` | White / light surfaces (admin sidebar, admin login form) |
+| `onBlue` | White | Electric Blue surfaces (mobile sign-in hero, launch splash and loading screen, app icon) |
+| `onDark` | White | Graphite Navy surfaces (admin login brand panel) |
+| `mono` | `currentColor` | Receipts, uniforms, box stencils — inherits the text colour |
+
+Lockup: mark, then the "norte" wordmark with the Sunset Coral dot; the mark is ~1.3× the wordmark's cap height and
+sits on its baseline. Next to the wordmark the mark is decorative (screen readers hear "norte" once); alone it is
+labelled "Norte".
+
+**App icon:** white mark centred on Electric Blue, no wordmark (Android adaptive icon background `#3760F8`; admin
+favicon `apps/web-admin/src/app/icon.svg` is the same on a rounded square).
+
+Source of truth: path data and variants in `packages/shared/src/brand/logo.ts` (`logoMark`, `logoVariants`,
+`logoSvg`); static SVGs in `packages/shared/src/brand/assets/`. Apps render the paths — mobile
+`apps/mobile/src/components/kit/logo.tsx` (`<LogoMark>`, react-native-svg), admin
+`apps/web-admin/src/components/ui/logo-mark.tsx` and `wordmark.tsx` — never a copied bitmap.
+
+**Launch splash** ("B spring, gentle"; spec `docs/superpowers/specs/2026-12-09-splash-screen-design.md`): the native
+splash is plain Electric Blue (`expo-splash-screen`, no image). The app then draws the white mark's outline piece by
+piece on springs and fills each piece in place (no per-piece pop, so nothing snaps once the outlines meet). The emblem
+stands alone, 150 pt wide and optically centred, with no wordmark or tagline
+(revised 2026-12-09). Each outline draws both ways from the far side and closes in the corner where the three pieces
+meet (`logoMark.corner`), ~0.9 s per piece, 0.2 s apart, then fills. Each outline is clipped to its own piece, so
+the lines never overlap and trace exactly the final silhouette. The finished emblem keeps drifting toward the
+viewer, then hands off to the first screen, which has already loaded underneath (`SplashOverlay` in the root layout).
+Into sign-in, the emblem flies and shrinks into the header logo (0.62 s), the blue drops away unseen (the hero is the same
+blue), the form sheet slides up from the bottom edge and "norte" slides out beside the logo: no fade. Into any other screen,
+the emblem zooms through as the splash fades (0.45 s). The splash itself lasts 2 s.
+It plays **once per cold start** and holds its last frame until sign-in is ready (a coral spinner joins after 2.5 s);
+later waits (e.g. the rider gate) show the still frame (`LaunchLoading`). Reduce motion → the still frame at once.
+Spring values: `uiMotion.splash` (`packages/shared/src/brand/design-tokens.ts`); timing:
+`apps/mobile/src/lib/splash-timeline.ts`; components: `apps/mobile/src/components/splash/`.

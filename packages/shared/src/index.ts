@@ -1,4 +1,5 @@
 export * from "./brand/tokens";
+export * from "./brand/logo";
 export * from "./brand/design-tokens";
 export * from "./brand/status-tones";
 export * from "./config/pilot-bogo";

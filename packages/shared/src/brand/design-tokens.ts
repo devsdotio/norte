@@ -172,12 +172,47 @@ export const uiMotion = {
     select: { speed: 20, bounciness: 9 },
     settle: { speed: 14, bounciness: 4 },
   },
+  /**
+   * Launch splash ("B spring, gentle", docs/superpowers/specs/2026-12-09-splash-screen-design.md):
+   * the logo outline draws with physical springs (stiffness / damping, mass 1) for Animated.spring.
+   */
+  splash: {
+    /** ms between the three logo pieces starting to draw (top, middle, base). */
+    stagger: 200,
+    /** A piece fills once its draw spring is this fraction of the way to settling (≈ the outline has fully closed). */
+    closeFraction: 0.85,
+    /** Outline width at rest and at peak speed, in logo viewBox units. */
+    strokeRest: 13,
+    strokePeak: 27,
+    /** Outline draw: a soft spring that traces each piece over ~0.9 s and lands without overshoot. */
+    draw: { stiffness: 55, damping: 13, mass: 1 },
+    /** The whole mark springs in from 90%. */
+    mark: { stiffness: 140, damping: 15, mass: 1, from: 0.9 },
+    /** After the animation, ms of holding before a spinner appears. */
+    waitSpinnerAfter: 2500,
+    /** Length of the splash on a smooth run, in ms: draw, fill, then the finished emblem holds. */
+    totalMs: 2000,
+    /** Once the last piece closes, the emblem keeps easing toward the viewer (to this scale) until the end. */
+    drift: 1.03,
+    /**
+     * Hand-off: the splash zooms through and fades over the next screen (already drawn underneath). The curve
+     * (cubic-bezier x1, y1, x2, y2) starts at the drift's speed, so the motion never stops, and speeds up at the end.
+     */
+    exit: { duration: 450, scaleTo: 1.2, curve: [0.44, 0.05, 0.9, 0.6] },
+    /**
+     * Hand-off into a screen with the logo in its header (sign-in): the emblem flies and shrinks into that logo
+     * while the screen's sheet rises underneath. Eases in and out (cubic-bezier) so it leaves and lands softly.
+     */
+    flight: { duration: 620, curve: [0.6, 0.05, 0.25, 1] },
+  },
   /** Live-dot / badge breathing period (ms). */
   pulse: 1800,
 } as const;
 
 /** CSS `cubic-bezier()` for a uiMotion easing. */
-export function cssEasing(curve: readonly [number, number, number, number]): string {
+export function cssEasing(
+  curve: readonly [number, number, number, number],
+): string {
   return `cubic-bezier(${curve.join(", ")})`;
 }
 
@@ -298,7 +333,8 @@ export const uiSheen = {
   dark: "linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 55%)",
   blue: "linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 60%)",
   lavender: "linear-gradient(180deg, #F7F6FF 0%, #EFEEFD 100%)",
-  coral: "linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 60%)",
+  coral:
+    "linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 60%)",
 } as const;
 
 /* ----------------------------------------------------------------- helpers */
@@ -307,7 +343,8 @@ export const uiSheen = {
 export function toRgbChannels(hex: string): string {
   const h = hex.replace("#", "");
   const full = h.length === 3 ? h.replace(/./g, (c) => c + c) : h;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) throw new Error(`Not a hex colour: ${hex}`);
+  if (!/^[0-9a-fA-F]{6}$/.test(full))
+    throw new Error(`Not a hex colour: ${hex}`);
   return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)).join(" ");
 }
 

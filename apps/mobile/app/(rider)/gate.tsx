@@ -1,8 +1,8 @@
-import { brandColors, nextRiderStep, type RiderStep } from "@norte/shared";
+import { nextRiderStep, type RiderStep } from "@norte/shared";
 import { Redirect, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
 
+import { LaunchLoading } from "@/components/launch-loading";
 import { useAuth } from "@/lib/auth-context";
 import { fetchKycDocuments } from "@/lib/kyc-upload";
 import { fetchRiderIdentity } from "@/lib/rider-identity";
@@ -75,18 +75,7 @@ export default function RiderGateScreen() {
   }
 
   if (authLoading || checking) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          backgroundColor: brandColors.graphiteNavy,
-        }}
-      >
-        <ActivityIndicator size="large" color={brandColors.sunsetCoral} />
-      </View>
-    );
+    return <LaunchLoading />;
   }
 
   if (error) {

@@ -11,7 +11,12 @@ import {
   uiSpace,
   uiTone,
 } from "./design-tokens";
-import { errandStatusLabel, errandStatusTone, kycStatusTone, toneFor } from "./status-tones";
+import {
+  errandStatusLabel,
+  errandStatusTone,
+  kycStatusTone,
+  toneFor,
+} from "./status-tones";
 import { ErrandStatus, KycStatus } from "../domain/enums";
 
 const AA = 4.5;
@@ -63,22 +68,57 @@ describe("design tokens — motion", () => {
   it("keeps transitions short and ordered", () => {
     const d = uiMotion.duration;
     expect(d.instant).toBeLessThanOrEqual(100);
-    expect(d.instant < d.fast && d.fast < d.base && d.base < d.slow && d.slow <= d.enter).toBe(true);
+    expect(
+      d.instant < d.fast &&
+        d.fast < d.base &&
+        d.base < d.slow &&
+        d.slow <= d.enter,
+    ).toBe(true);
     expect(d.enter).toBeLessThanOrEqual(400);
   });
 
   it("keeps a full stagger under half a second", () => {
-    expect(uiMotion.stagger * uiMotion.staggerMax + uiMotion.duration.enter).toBeLessThanOrEqual(650);
+    expect(
+      uiMotion.stagger * uiMotion.staggerMax + uiMotion.duration.enter,
+    ).toBeLessThanOrEqual(650);
+  });
+
+  it("keeps the splash springs gentle", () => {
+    const { draw, mark } = uiMotion.splash;
+    for (const s of [draw, mark]) {
+      const ratio = s.damping / (2 * Math.sqrt(s.stiffness * s.mass));
+      expect(ratio).toBeGreaterThan(0.45);
+      expect(ratio).toBeLessThan(1);
+    }
+    expect(mark.from).toBe(0.9);
+  });
+
+  it("orders splash stroke widths", () => {
+    const s = uiMotion.splash;
+    expect(s.strokeRest).toBe(13);
+    expect(s.strokePeak).toBe(27);
+    expect(s.strokeRest).toBeLessThan(s.strokePeak);
+    expect(s.closeFraction).toBeGreaterThan(0);
+    expect(s.closeFraction).toBeLessThan(1);
   });
 
   it("formats easings for CSS", () => {
-    expect(cssEasing(uiMotion.easing.out)).toBe("cubic-bezier(0.16, 1, 0.3, 1)");
+    expect(cssEasing(uiMotion.easing.out)).toBe(
+      "cubic-bezier(0.16, 1, 0.3, 1)",
+    );
   });
 });
 
 describe("design tokens — depth", () => {
   it("gives every raised surface a bevel (inset layers)", () => {
-    for (const key of ["card", "lifted", "float", "buttonPrimary", "buttonAccent", "buttonBlue"] as const) {
+    for (const key of [
+      "card",
+      "lifted",
+      "float",
+      "buttonPrimary",
+      "buttonAccent",
+      "buttonBlue",
+    ] as const) {
       expect(uiDepth[key]).toContain("inset");
     }
   });
@@ -101,7 +141,8 @@ describe("status tones", () => {
       expect(uiTone[errandStatusTone[s]]).toBeDefined();
       expect(errandStatusLabel[s]).toBeTruthy();
     }
-    for (const s of Object.values(KycStatus)) expect(uiTone[kycStatusTone[s]]).toBeDefined();
+    for (const s of Object.values(KycStatus))
+      expect(uiTone[kycStatusTone[s]]).toBeDefined();
   });
 
   it("shows trouble as danger", () => {

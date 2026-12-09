@@ -180,7 +180,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 - `scripts/e2e/rider-flow.mjs` stops at "rider goes online" — no errand, quote, accept, receipt or settlement steps
 - Git remote is still `devsdotio/sugo` after the `norte` rename; `supabase/config.toml` sets `site_url` to port **3000** while web-admin runs on **3001**
 - No `eas.json`, no Sentry; the map has not been tried on a phone yet
-- Palette: Sunset Coral (ADR-024) with Figtree in tokens, web-admin and mobile; logo assets pending
+- Palette: Sunset Coral (ADR-024) with Figtree in tokens, web-admin and mobile; logo (winged-F, Electric Blue) and animated launch splash in place 2026-12-09 — native splash and new icons still to be checked on a device build
 
 **Ops / compliance**
 

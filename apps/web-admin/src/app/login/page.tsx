@@ -67,7 +67,7 @@ function BrandPanel() {
       />
       <Rings />
 
-      <Wordmark className="relative text-white" />
+      <Wordmark variant="onDark" className="relative text-white" />
 
       <div className="relative">
         <StatusCard />

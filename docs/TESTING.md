@@ -39,9 +39,12 @@ Existing tests are the record of what already works. When you change anything:
 | Edge Functions | Vitest + Supabase local | float reserve/release, idempotent Xendit webhook, accept errand race |
 | Database / RLS | Supabase local + SQL tests | customer/rider/admin row access; match RPC smoke. **Planned (ADR-034):** `permission_matrix.test.sql` — every `public` function/table grant has an expected answer per role (a new one without an entry fails), plus per-actor behaviour checks for trust/money and client-callable RPCs |
 | Races (planned, ADR-034) | `scripts/e2e/races.mjs`, local stack, parallel clients | double accept, quote reuse, double receipt, cancel vs settle, double top-up approval |
-| Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod |
+| Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod, splash timing (`splash-timeline.test.ts`) |
 | Web admin | Vitest + **Playwright** (planned, nightly, ADR-034) | KYC queue, Customers suspend/reinstate, cancel cases, Settings |
 | E2E | HTTP flows on every PR (`scripts/e2e/flows/`, planned) + **Maestro** nightly (Android customer and rider builds via `expo prebuild` + Gradle, emulator) — all on a **fresh local Supabase stack in CI**, test phones with fixed codes in the local `config.toml` only; no shared test project (ADR-034) | Pabili (COD, pay the store), Padeliver, cancel → "to settle", over-cap receipt, suspend |
+
+Each package has its own `vitest.config.ts`, so Vitest never picks up a `vite.config.ts` from a parent folder
+(a stray one in the home folder broke the mobile and admin suites before 2026-12-09).
 
 ## Commands
 

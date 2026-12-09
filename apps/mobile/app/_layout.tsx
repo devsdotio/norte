@@ -7,11 +7,18 @@ import {
   useFonts,
 } from "@expo-google-fonts/figtree";
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
+import { useCallback } from "react";
+import { View } from "react-native";
 
+import { SplashOverlay } from "@/components/splash/SplashOverlay";
 import { AuthProvider } from "@/lib/auth-context";
 import { CustomerPlaceProvider } from "@/lib/customer-place-context";
 import { brandColors } from "@norte/shared";
+
+// Keep the blue native splash up until the fonts are in and the first frame has laid out (Expo: call at module scope).
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 export default function RootLayout() {
   // Figtree is the brand typeface (see `font` in components/kit/theme). Keys must match `font`.
@@ -23,33 +30,57 @@ export default function RootLayout() {
     Figtree_800ExtraBold,
   });
 
+  const ready = fontsLoaded || !!fontError;
+  // Hand over from the native splash only once our first frame is laid out (the index screen draws on blue), so
+  // there's no flash. The root stays Graphite Navy so fades between navy screens never show blue through.
+  const onRootLayout = useCallback(() => {
+    if (ready) void SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
+
   // Hold the first frame until the fonts are ready; on a load error, fall back to the system font.
-  if (!fontsLoaded && !fontError) return null;
+  if (!ready) return null;
 
   return (
-    <AuthProvider>
-      <CustomerPlaceProvider>
-        <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            // Every route draws its own header (AppHeader / auth hero).
-            headerShown: false,
-            headerStyle: { backgroundColor: brandColors.graphiteNavy },
-            headerTintColor: brandColors.white,
-            headerShadowVisible: false,
-            contentStyle: { backgroundColor: brandColors.graphiteNavy },
-            // Between whole areas (sign-in → Home) a short fade, not a slide.
-            animation: "fade",
-          }}
-        >
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-          <Stack.Screen name="(customer)" options={{ headerShown: false }} />
-          <Stack.Screen name="(rider)" options={{ headerShown: false }} />
-          <Stack.Screen name="prototype" options={{ headerShown: false }} />
-          <Stack.Screen name="privacy" options={{ headerShown: false, animation: "slide_from_right" }} />
-        </Stack>
-      </CustomerPlaceProvider>
-    </AuthProvider>
+    <View
+      style={{ flex: 1, backgroundColor: brandColors.graphiteNavy }}
+      onLayout={onRootLayout}
+    >
+      <AuthProvider>
+        <CustomerPlaceProvider>
+          <StatusBar style="light" />
+          <Stack
+            screenOptions={{
+              // Every route draws its own header (AppHeader / auth hero).
+              headerShown: false,
+              headerStyle: { backgroundColor: brandColors.graphiteNavy },
+              headerTintColor: brandColors.white,
+              headerShadowVisible: false,
+              contentStyle: { backgroundColor: brandColors.graphiteNavy },
+              // Between whole areas (sign-in → Home) a short fade, not a slide.
+              animation: "fade",
+            }}
+          >
+            <Stack.Screen
+              name="index"
+              // The launch splash draws on Electric Blue; other screens keep Graphite Navy.
+              options={{
+                headerShown: false,
+                contentStyle: { backgroundColor: brandColors.electricBlue },
+              }}
+            />
+            <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+            <Stack.Screen name="(customer)" options={{ headerShown: false }} />
+            <Stack.Screen name="(rider)" options={{ headerShown: false }} />
+            <Stack.Screen name="prototype" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="privacy"
+              options={{ headerShown: false, animation: "slide_from_right" }}
+            />
+          </Stack>
+          {/* Over everything once per cold start; the first route draws underneath it. */}
+          <SplashOverlay />
+        </CustomerPlaceProvider>
+      </AuthProvider>
+    </View>
   );
 }

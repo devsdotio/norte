@@ -1,17 +1,16 @@
 import { Redirect } from "expo-router";
-import { ActivityIndicator, View } from "react-native";
 
+import { LaunchLoading } from "@/components/launch-loading";
 import { useAuth } from "@/lib/auth-context";
 import { ProfileRetry } from "@/features/customer/ProfileRetry";
 import { profileGate } from "@/lib/customer-profile";
 import { useCustomerPlace } from "@/lib/customer-place-context";
 import { getAppFlavor } from "@/lib/flavor";
-import { brandColors } from "@norte/shared";
+import { useLaunchReady } from "@/lib/launch-ready";
 
 export default function EntryRedirect() {
   const {
     session,
-    loading: authLoading,
     supabaseConfigured,
     profile,
     profileLoading,
@@ -21,27 +20,19 @@ export default function EntryRedirect() {
   } = useAuth();
   const placeState = useCustomerPlace();
   const flavor = getAppFlavor();
-  const loading = authLoading || (!!session && (placeState.loading || profileLoading));
+  // The launch splash (SplashOverlay, in the root layout) covers this screen until the same condition holds.
+  const loading = !useLaunchReady();
 
   if (!supabaseConfigured) {
     return (
-      <Redirect href={{ pathname: "/(auth)/phone", params: { config: "missing" } }} />
+      <Redirect
+        href={{ pathname: "/(auth)/phone", params: { config: "missing" } }}
+      />
     );
   }
 
   if (loading) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          backgroundColor: brandColors.graphiteNavy,
-        }}
-      >
-        <ActivityIndicator size="large" color={brandColors.sunsetCoral} />
-      </View>
-    );
+    return <LaunchLoading />;
   }
 
   if (!session) {
@@ -56,7 +47,13 @@ export default function EntryRedirect() {
   // couldn't be read decides nothing: offer a retry, never the Name step.
   const gate = profileGate({ loading: profileLoading, profile });
   if (gate.kind !== "step") {
-    return <ProfileRetry message={profileError} onRetry={() => void refreshProfile()} onSignOut={() => void signOut()} />;
+    return (
+      <ProfileRetry
+        message={profileError}
+        onRetry={() => void refreshProfile()}
+        onSignOut={() => void signOut()}
+      />
+    );
   }
   if (gate.name || gate.consent) {
     return <Redirect href="/(auth)/name" />;

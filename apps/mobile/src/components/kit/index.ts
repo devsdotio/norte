@@ -22,6 +22,7 @@ export { FloatingTabBar, type TabItem } from "./FloatingTabBar";
 export { Icon, type IconName } from "./Icon";
 export { KitButton } from "./KitButton";
 export { ListRow } from "./ListRow";
+export { LogoMark } from "./logo";
 export { Section } from "./Section";
 export { TextField } from "./TextField";
 export { FadeIn, useReducedMotion, usePressDepth, usePulse } from "./motion";

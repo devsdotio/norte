@@ -92,7 +92,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 | D1 | Palette | Electric Blue `#3760F8`, Volt Lime `#D2FC5A`, Midnight Ink `#17161C`, Lavender Mist `#DAD9FB` | Electric Blue `#3760F8`, **Sunset Coral `#FF7A59`**, **Graphite Navy `#12141F`**, Lavender Mist `#DAD9FB` (`packages/shared/src/brand/tokens.ts`, web-admin, mobile) | **DECIDED — repo** (ADR-024 supersedes ADR-020's palette; Rendyll to confirm) |
 | D2 | Service accent colors | Food = Lime, Padala = Blue, Sakay = Lavender, Barkada = Ink | Follows the ADR-024 palette; ADR-020 accents not adopted | **DECIDED — repo** (ADR-024) |
 | D3 | Typography | **Figtree** everywhere (ExtraBold display, −0.03em) | Figtree in web-admin and mobile (loaded in `apps/mobile/app/_layout.tsx`) | **DECIDED — PDF** (ADR-020), applied |
-| D4 | Logo | Winged-circle emblem, app icon on Midnight Ink squircle; final assets pending | Placeholder Expo icons | gap — waiting on assets |
+| D4 | Logo | Winged-circle emblem, app icon on Midnight Ink squircle; final assets pending | Winged-F mark in one colour (Electric Blue on light, white on blue/navy); app icon = white mark on Electric Blue; blue launch splash with the outline drawn in (`packages/shared/src/brand/logo.ts`, PRODUCT.md → Logo & usage) | **DECIDED — repo** (2026-12-09, the developer's mark and colours) |
 
 ### Feature-ID map (PDF → repo)
 
