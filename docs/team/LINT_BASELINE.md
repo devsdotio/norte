@@ -6,6 +6,12 @@
 
 Total at baseline: 170 warnings, 0 errors. `packages/shared` is clean (`no-floating-promises` is an error there).
 
+## Ratchet
+
+Each package's `lint` script has `--max-warnings <count>` (mobile 168, web-admin 2, shared 0), so CI fails
+if a new warning appears. When you fix warnings, lower that number in the package's `package.json` to the new
+total (run `pnpm --filter <pkg> lint` to see it) and update the rows below in the same PR.
+
 ## Why these are warnings
 
 The React Compiler-era rules from `eslint-plugin-react-hooks` v7 (`react-hooks/refs`,

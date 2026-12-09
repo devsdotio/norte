@@ -64,7 +64,7 @@ Workflow: **`.github/workflows/ci.yml`** runs on:
 - **Push** to `main` or `staging`
 - **Pull requests** (skips when the diff is **markdown-only**, to save free minutes)
 
-Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs` → `scripts/e2e/races.mjs` → `scripts/e2e/flows/run.mjs`.
+Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm lint` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs` → `scripts/e2e/races.mjs` → `scripts/e2e/flows/run.mjs`.
 
 | Plan | Cost |
 |------|------|
