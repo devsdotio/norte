@@ -11,6 +11,20 @@ import type { RiderEventRow, RiderListRow } from "@/lib/admin/riders";
 
 import { RiderStatusControl } from "./rider-status-control";
 
+/** Online needs a location under 5 minutes old, as matching does (ADR-032). */
+function PresenceBadge({ presence }: { presence: RiderListRow["presence"] }) {
+  if (presence === "online") return <Badge tone="success">Online</Badge>;
+  if (presence === "offline") return <Badge tone="neutral">Offline</Badge>;
+  return (
+    <div>
+      <Badge tone="warning">No location</Badge>
+      <p className="mt-1 max-w-[12rem] text-xs text-ink-muted">
+        Marked online, but no location for over 5 minutes, so it gets no jobs.
+      </p>
+    </div>
+  );
+}
+
 const tierLabel: Record<number, string> = {
   1: "Micro",
   2: "Moto",
@@ -145,7 +159,7 @@ export function RidersTable({
                 ) : null}
               </td>
               <td>
-                <Badge tone={row.online ? "success" : "neutral"}>{row.online ? "Online" : "Offline"}</Badge>
+                <PresenceBadge presence={row.presence} />
               </td>
               <td className="text-ink-muted">{services(row)}</td>
               <td className="text-ink-muted">{peso(row.declaredCentavos)}</td>

@@ -35,7 +35,7 @@ export default async function RidersPage() {
     }
   }
 
-  const online = rows.filter((row) => row.online).length;
+  const online = rows.filter((row) => row.presence === "online").length;
   const approved = rows.filter((row) => row.kycStatus === "approved").length;
   const lowCredit =
     credit && minOnlineCentavos != null
@@ -55,7 +55,7 @@ export default async function RidersPage() {
             ? undefined
             : [
                 { label: "Riders", value: String(rows.length), note: "all profiles" },
-                { label: "Online now", value: String(online), note: "sharing location" },
+                { label: "Online now", value: String(online), note: "location in the last 5 min" },
                 { label: "Approved", value: String(approved), note: "KYC approved" },
                 {
                   label: "Low credit",
