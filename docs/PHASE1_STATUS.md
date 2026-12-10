@@ -174,6 +174,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 - `supabase/functions/` holds only `kyc-upload` — no push sender, Xendit webhook or routing function yet
 - KYC photos are shrunk to 1280 px on the phone so `kyc-upload` fits hosted Edge Function limits (ADR-018); not yet tested on a device
 - Rider location is foreground-only; a rider whose phone locks drops out of matching after ~5 minutes (accepted for the pilot, ADR-032)
+- Web-admin counts and labels a rider "Online" from the online flag alone, while matching also needs a location under 5 minutes old; on hosted (2026-12-10) a rider shows Online with a last ping from 2026-12-06
 - Fee distance is straight line × road factor (Google Routes later, ADR-030); fare guards built (zone, max distance, no-store fee, 150 m rule, ADR-031) and the old `create_errand` revoked from apps (`20251204180000`)
 - KYC retention has no deactivation flag or purge job — the 12-month policy is documented, not enforced
 - Camera-only capture blocks gallery reuse but is **not** liveness: a photo of a photo can still pass a manual check; face-match stays Phase 2

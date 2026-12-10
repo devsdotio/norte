@@ -15,7 +15,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 |---|---|---|---|---|
 | R1 | A new rider signs up with their own phone number and a real SMS code | ❌ test codes only; no SMS provider wired | Phone | F1.1 |
 | R2 | Registers: picks tier, profile, in-app document photos, unit photo, consent, submits; one account per person enforced | ✅ | E2E `rider-flow.mjs`, SQL `kyc_review`, `rider_trust_lock` | F1.3, F1.4, F1.7, F1.8 |
-| R3 | Admin reviews each document with remarks; approves, **sends back** or rejects; the rider sees why | ⚠️ Send back built and on hosted (F1.10, SQL `admin_send_back`); not yet clicked through in admin | Admin + Phone | F1.10 |
+| R3 | Admin reviews each document with remarks; approves, **sends back** or rejects; the rider sees why | ⚠️ Send back built and on hosted (F1.10, SQL `admin_send_back`); not yet clicked through in admin (2026-12-10: hosted KYC queue empty, so nothing to send back; needs a test rider who submits) | Admin + Phone | F1.10 |
 | R4 | Tops up commission credit (amount + GCash reference number); admin approves; balance shows in the app | ✅ built (SQL `rider_credit`, prototype checked); not yet on a phone with hosted | SQL + Admin + Phone | F6.3, F7.6 |
 | R5 | Goes online only when approved **and** credit ≥ ₱200; location shared while online; declares cash on hand | ✅ server refuses under ₱200 (SQL `rider_credit`); Home shows the balance and what to top up | SQL + Phone | F5.1, F6.1, F6.3 |
 | R6 | Is alerted at once (push) when picked or offered a job — both "Pick my rider" and "Fastest rider" | ⚠️ with Norte open: a pick buzzes and opens Jobs (F5.6 part 1); no push with the app closed yet; no Fastest rider | Phone | F5.6, F2.8 |
@@ -40,11 +40,11 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 
 | # | Check — passes when… | State | How checked | Feature |
 |---|---|---|---|---|
-| O1 | Sets the zone fare and sees a preview; new quotes use it, old errands keep theirs | ✅ | Admin + SQL `fares` | F7.5 |
-| O2 | Approves top-ups and adjusts credit with a reason; every change is logged | ✅ Top-ups page, Riders → Adjust, Settings (SQL `rider_credit`); not yet clicked through on hosted | Admin + SQL | F7.6 |
-| O3 | Sees wrong-pin reports and proof photos for a disputed errand | ⚠️ web-admin Errands lists open wrong-pin reports (pin vs rider location, customer flag, mark reviewed) and links drop-off photos (SQL `proof_of_delivery`); not yet checked in the browser | Admin | F3.4 |
-| O4 | Cancels a stuck errand with a reason; the rider's float is released and the reason logged | ⚠️ Built (`admin_cancel_errand`, SQL test); not yet clicked in admin | Admin + SQL `admin_cancel_errand` | F7.4 |
-| O5 | A Pabili cancelled after the rider paid shows under **To settle**; ops records the outcome (paid back + amount, kept goods, returned, nothing bought) | ⚠️ Built (`errand_cancel_cases`, SQL test); not yet clicked in admin | Admin + SQL `cancel_goods_cases` | F7.4 |
+| O1 | Sets the zone fare and sees a preview; new quotes use it, old errands keep theirs | ✅ hosted Zones page checked 2026-12-10: Bogo ₱5 first 2 km + ₱2/km to 20 km, preview right. **No Pabili service-fee bands set on hosted**, so no service fee is charged until ops adds them | Admin + SQL `fares` | F7.5 |
+| O2 | Approves top-ups and adjusts credit with a reason; every change is logged | ✅ Top-ups page, Riders → Adjust, Settings (SQL `rider_credit`). Hosted pages load (2026-12-10; one top-up approved 2026-12-04). **Hosted Settings differ from `PHASE1_LOCKED.md`:** minimum credit to go online is ₱10 (locked ₱200), and the Norte GCash account looks like a test entry | Admin + SQL | F7.6 |
+| O3 | Sees wrong-pin reports and proof photos for a disputed errand | ⚠️ web-admin Errands lists open wrong-pin reports (pin vs rider location, customer flag, mark reviewed) and links drop-off photos (SQL `proof_of_delivery`); hosted Errands page checked 2026-12-10: drop-off photo links on 2 delivered errands, 0 wrong-pin reports so the review action is untried | Admin | F3.4 |
+| O4 | Cancels a stuck errand with a reason; the rider's float is released and the reason logged | ⚠️ Built (`admin_cancel_errand`, SQL test); not yet clicked in admin (2026-12-10: no open errand on hosted to cancel) | Admin + SQL `admin_cancel_errand` | F7.4 |
+| O5 | A Pabili cancelled after the rider paid shows under **To settle**; ops records the outcome (paid back + amount, kept goods, returned, nothing bought) | ⚠️ Built (`errand_cancel_cases`, SQL test); not yet clicked in admin (2026-12-10: To settle is 0 on hosted) | Admin + SQL `cancel_goods_cases` | F7.4 |
 
 ## Order of work
 

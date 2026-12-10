@@ -1,6 +1,5 @@
 import {
   centavosToPhp,
-  computeDeliveryFeeCentavos,
   describeFare,
   distanceBasisLabels,
   PHASE1_BOGO,
@@ -122,10 +121,8 @@ export default async function ZonesPage() {
                 </p>
 
                 <Notice tone="info" className="mb-4">
-                  Until distance quotes go live in the app, new errands are charged this fare&apos;s
-                  fee for the shortest distance
-                  {` (₱${centavosToPhp(computeDeliveryFeeCentavos(zone.current.config, 0) ?? 0).toLocaleString("en-PH")})`}.
-                  Distance pricing applies from then on; errands already priced always keep their fee.
+                  New quotes use this fare as soon as you save it. Errands already priced always keep
+                  their fee.
                 </Notice>
 
                 <FareEditor zoneId={row.id} zoneName={row.name} initial={zone.current.config} />
