@@ -137,7 +137,7 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251206120000_customer_track_record.sql` (40 files, all on hosted).
+Migrations live in `supabase/migrations/`; head is `20251210090000_nearby_riders_preview.sql` (42 files, all on hosted; `20251207090000_permission_fixes.sql` comes from `main`).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
@@ -146,6 +146,7 @@ Migrations live in `supabase/migrations/`; head is `20251206120000_customer_trac
 | Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000`, `20251204140000` (`admin_cancel_errand`: ops cancels any open errand with a reason, releases float; service role only, F7.4), `20251204150000` (`errand_cancel_cases`: fronted goods on a cancel after shopping started count as spent and open a case for ops) |
 | Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`, `20251203090000` (save-time validation), `20251203100000` (unit photo), `20251204110000` (admin send back: pending → resubmit, `sent_back` event, F1.10); cron job `20251129150000`, `20251202100000` |
 | Customer trust (ADR-033; on hosted 2026-12-05) | `customer_status_events`; columns on `profiles`, `payment_settings`, `errands`, `errand_cancel_cases` | `20251206090000` (name, privacy consent, status; `customer_complete_profile`, `admin_set_customer_status`), `20251206100000` (starter cap: `customer_order_gate` called by `create_errand` / `create_errand_v2`, `admin_set_customer_trust_settings`), `20251206110000` (`rider_submit_receipt` takes `p_confirm_over_cap`; refuses an over-cap total without it), `20251206120000` (`customer_at_fault`; `customer_track_record` internal; `rider_errand_customer` for the picked rider; `admin_customers`) |
+| Home map preview (F5.2; on hosted 2026-12-10) | — (read-only RPC) | `20251210090000` (`nearby_riders_preview(zone, lng, lat)`: online approved riders within 5 km as ~250 m cells with counts, no ids; origin snapped to the grid and the cut made cell-to-cell; only cells of 2+ riders get a position, `total` counts all; fix from `last_location_at` in the last 10 min; `authenticated` only) |
 | **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages`; planned by ADR-027/032: `job_offers`, `push_tokens` | — |
 | Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are built; the app uses `create_errand_v2`; the old `create_errand` is **service_role only** since `20251204180000` (ADR-031). Same migration: `zone_fare_config.service_fee_bands` (jsonb `[{over_centavos, fee_centavos}]`, ADR-029), `delivery_quotes.goods_centavos` + `service_fee_centavos`, `errands.service_fee_centavos`, `errand_settlements.service_fee_centavos`; helpers `pricing_meters()` (under 150 m prices as 0 m) and `service_fee_for_goods()` (internal) | — |
 
