@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-10 · by Rendyll with Claude Code (staging check started: status docs refreshed, staging → main PR, by-hand checks; logo + splash merged to staging, PR 39)
+**Last updated:** 2026-12-10 · by Rendyll with Claude Code (staging promoted to main, PR 41; F1.1 SMS hook started)
 
 ## Dev A — Rendyll · in progress
 
@@ -25,6 +25,7 @@
   2. **Pabili ordering v2** (F3.1 Google maps, F3.3 road distance, F2.7 store list, F5.5 chat; ADR-035–038) · claimed · **touches the Pabili form (`request.tsx`): coordinate with Dev B's Request-screen work on `xyp-frontend` before starting**
   3. **Rewards and ratings** (F9.1–F9.4, F7.3; ADR-039/040) · claimed
 - Staging check · `docs/staging-check-2026-12-10` · started 2026-12-10 · no new features: refresh stale status docs, open `staging` → `main` (starts nightly e2e), redeploy web-admin from staging, click through `PILOT_CHECKLIST.md` in admin + app
+- F1.1 · `feat/F1.1-semaphore-sms-hook` · started 2026-12-10 · P2 real SMS OTP: Supabase Send SMS Hook → Semaphore Edge Function, built and tested without credits; goes live once Semaphore credits + sender name are in place
 - F7.5 follow-up · not started · Bogo fare locked per-km ₱5 + ₱2/km (2026-12-09, `PHASE1_LOCKED.md`), but "Delivery from ₱55" still shows in the customer app (home banner, store page, `StoreCard`) and the web-admin sidebar, read from `PHASE1_BOGO.deliveryFeeBasePhp`; make them follow the zone's fare config
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
