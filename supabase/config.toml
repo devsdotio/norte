@@ -193,6 +193,7 @@ password_requirements = ""
 # rp_id = "localhost"
 # rp_origins = ["http://127.0.0.1:3000"]
 
+# LOCAL ONLY (raised for CI/device tests): never run `supabase config push`, it would put these on the hosted project.
 [auth.rate_limit]
 # Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
 email_sent = 2
@@ -203,7 +204,9 @@ anonymous_users = 30
 # Number of sessions that can be refreshed in a 5 minute interval per IP address.
 token_refresh = 150
 # Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
-sign_in_sign_ups = 30
+# Local stack only (CI and dev): one CI job signs in every e2e actor from one IP: rider-flow (4),
+# races (~13, ~25 with retries) and the HTTP flows (~20), well over 30 in 5 minutes. Hosted keeps its own limit.
+sign_in_sign_ups = 300
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
 token_verifications = 30
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
@@ -265,9 +268,12 @@ template = "Your code is {{ .Code }}"
 max_frequency = "5s"
 
 # Use pre-defined map of phone number to OTP for testing (local `supabase start` only).
+# LOCAL ONLY: fixed codes would let anyone sign in on hosted. Never run `supabase config push`.
 # Keys: E.164 without '+', e.g. 639171234567 for +639171234567
 [auth.sms.test_otp]
-# 4567/4568 riders, 4569 admin, 4570 customer — all use 123456
+# All use 123456. Two uses, each on its own fresh stack:
+#   scripts/e2e/rider-flow.mjs (ci.yml): 4567/4568 riders, 4569 admin, 4570 rider
+#   scripts/e2e/seed-devices.mjs (nightly-e2e.yml, device tests): 4567 customer, 4568 rider, 4569 Padeliver customer
 639171234567 = "123456"
 639171234568 = "123456"
 639171234569 = "123456"

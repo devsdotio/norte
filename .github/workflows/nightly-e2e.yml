@@ -1,0 +1,245 @@
+# Nightly browser and device checks on a fresh local Supabase stack seeded by
+# scripts/e2e/seed-devices.mjs: web-admin (Playwright) and the Android apps (Maestro). See
+# docs/TESTING.md. A failed job opens an issue.
+
+name: Nightly e2e
+
+on:
+  schedule:
+    - cron: "0 18 * * *" # admin: daily, 02:00 Asia/Manila
+    # mobile: Mon and Thu 02:30 Asia/Manila only. The repo is private (2,000 free minutes a month)
+    # and two release builds plus an emulator run cost far more than the admin job.
+    - cron: "30 18 * * 0,3"
+  workflow_dispatch:
+
+concurrency:
+  # Per schedule, so the mobile cron never cancels the admin one.
+  group: nightly-e2e-${{ github.ref }}-${{ github.event.schedule }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  admin:
+    # Each schedule runs its own job; dispatch runs both.
+    if: github.event_name != 'schedule' || github.event.schedule == '0 18 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_CLI: supabase
+      CI: "true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Scheduled runs start from the default branch (main); test staging, where features merge.
+          ref: ${{ github.event_name == 'schedule' && 'staging' || github.ref }}
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.118.0
+
+      - name: Start local Supabase
+        run: supabase start -x logflare,vector,studio,mailpit,imgproxy,supavisor,realtime,postgres-meta
+
+      - name: Seed users, KYC, errands and a case to settle
+        run: node scripts/e2e/seed-devices.mjs
+
+      - name: Install Chromium
+        run: pnpm --filter @norte/web-admin exec playwright install --with-deps chromium
+
+      - name: Playwright (web-admin)
+        run: pnpm --filter @norte/web-admin e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-admin
+          path: |
+            apps/web-admin/playwright-report
+            apps/web-admin/test-results
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # One open issue per failing job: later failures comment on it instead of opening duplicates.
+      - name: Open or update the failure issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TITLE: "Nightly e2e failed: admin"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          number=$(gh issue list --repo "$REPO" --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq "map(select(.title == \"$TITLE\")) | .[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$REPO" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --repo "$REPO" --title "$TITLE" --body "$RUN_URL"
+          fi
+
+  # Android customer and rider apps (release APKs against the local stack) driven by Maestro on
+  # an emulator: apps/mobile/.maestro, run by scripts/e2e/maestro-android.sh.
+  mobile:
+    if: github.event_name != 'schedule' || github.event.schedule == '30 18 * * 0,3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SUPABASE_CLI: supabase
+      CI: "true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Scheduled runs start from the default branch (main); test staging, where features merge.
+          ref: ${{ github.event_name == 'schedule' && 'staging' || github.ref }}
+
+      # Supabase images, the Android SDK and emulator image, two Gradle builds and a 6 GB emulator data
+      # partition don't fit the runner's free disk otherwise (first run: emulator refused, 6.3 GB free of
+      # 7.4 GB needed). Drop toolchains this job never uses.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell
+          df -h /
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.118.0
+
+      - name: Start local Supabase
+        run: supabase start -x logflare,vector,studio,mailpit,imgproxy,supavisor,realtime,postgres-meta
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # v3's default packages ("tools platform-tools") include the removed "tools" package, which
+      # fails sdkmanager. Gradle installs the platform, build tools and NDK it needs; the emulator
+      # runner installs the emulator and system image.
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # One prebuild per flavor (different package ids, so both install side by side). Release
+      # builds sign with the debug keystore (Expo's template default). EXPO_PUBLIC_* are inlined
+      # when Gradle bundles the JS, so they are set for prebuild and Gradle alike. The emulator
+      # reaches the host's stack at 10.0.2.2; NORTE_E2E_CLEARTEXT lets the release APK use http
+      # (app.config.ts, off for every other build).
+      - name: Build customer and rider APKs
+        env:
+          EXPO_PUBLIC_PROTOTYPE: "0"
+          EXPO_PUBLIC_SUPABASE_URL: http://10.0.2.2:54321
+          NORTE_E2E_CLEARTEXT: "1"
+        run: |
+          EXPO_PUBLIC_SUPABASE_ANON_KEY="$(supabase status -o env | sed -n 's/^ANON_KEY="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p')"
+          if [ -z "$EXPO_PUBLIC_SUPABASE_ANON_KEY" ]; then echo "No ANON_KEY from supabase status" >&2; exit 1; fi
+          export EXPO_PUBLIC_SUPABASE_ANON_KEY
+          mkdir -p dist
+          for flavor in customer rider; do
+            echo "::group::Build $flavor"
+            (
+              cd apps/mobile
+              EXPO_PUBLIC_APP_FLAVOR="$flavor" npx expo prebuild --platform android --clean --no-install
+              cd android
+              EXPO_PUBLIC_APP_FLAVOR="$flavor" ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+            )
+            cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "dist/norte-$flavor.apk"
+            rm -rf apps/mobile/android
+            echo "::endgroup::"
+          done
+          ls -la dist
+          df -h /
+
+      # Seeded just before the emulator run, so its state isn't as old as the builds.
+      - name: Seed users, KYC, errands and a case to settle
+        run: node scripts/e2e/seed-devices.mjs
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The back camera is the emulator's virtual scene, so the in-app camera (receipt and
+      # drop-off photos) takes a real picture. Flows are retried once (maestro-android.sh).
+      - name: Maestro (Android emulator)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back virtualscene
+          disable-animations: true
+          script: bash scripts/e2e/maestro-android.sh
+
+      - name: Upload Maestro output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-output-mobile
+          path: maestro-out
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # One open issue per failing job: later failures comment on it instead of opening duplicates.
+      - name: Open or update the failure issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TITLE: "Nightly e2e failed: mobile"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          number=$(gh issue list --repo "$REPO" --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq "map(select(.title == \"$TITLE\")) | .[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$REPO" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --repo "$REPO" --title "$TITLE" --body "$RUN_URL"
+          fi

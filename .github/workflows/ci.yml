@@ -1,5 +1,5 @@
-# Free-tier CI: typecheck + domain tests (~2–5 min/run on Ubuntu).
-# See docs/TESTING.md — lint is local-only until ESLint is configured in apps.
+# Free-tier CI: typecheck + lint + domain tests (~2–5 min/run on Ubuntu).
+# See docs/TESTING.md — lint errors block; existing warnings are listed in docs/team/LINT_BASELINE.md.
 
 name: CI
 
@@ -43,6 +43,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Lint
+        run: pnpm lint
+
       - name: Existing tests still in place
         run: |
           node --test scripts/check-tests.test.mjs
@@ -50,6 +53,9 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      - name: Generated fare cases are up to date
+        run: node scripts/gen-fare-cases.mjs --check
 
   # Migrations apply from zero, then supabase/tests/*.sql and the HTTP flow.
   database:
@@ -73,5 +79,15 @@ jobs:
 
       - name: Rider flow end to end
         run: node scripts/e2e/rider-flow.mjs
+        env:
+          SUPABASE_CLI: supabase
+
+      - name: Concurrency races
+        run: node scripts/e2e/races.mjs
+        env:
+          SUPABASE_CLI: supabase
+
+      - name: Whole-flow tests
+        run: node scripts/e2e/flows/run.mjs
         env:
           SUPABASE_CLI: supabase

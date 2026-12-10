@@ -1,5 +1,4 @@
 import { ErrandStatus, phpToCentavos, type LatLng } from "@norte/shared";
-import { router, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
@@ -10,7 +9,6 @@ import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
 import {
   CUSTOMER_FLOW,
-  SAMPLE_PHONE,
   SAMPLE_RECEIPT,
   SAMPLE_RIDERS,
   sampleErrand,
