@@ -1,0 +1,273 @@
+import { shouldAskForUnlock } from "@norte/shared";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { AppState, Platform } from "react-native";
+
+import { PROTOTYPE_MODE } from "@/prototype/mode";
+
+import { appLockStore, type PinCheck } from "./app-lock-store";
+import { useAuth } from "./auth-context";
+import { authenticateBiometric } from "./biometrics";
+
+/**
+ * App lock (F1.12, ADR-042): PIN or fingerprint/face instead of a new SMS code on a phone that is
+ * already signed in. UI only — everything under the lock keeps running (location, live updates).
+ * Off on web and in prototype mode.
+ */
+export const appLockSupported = Platform.OS !== "web" && !PROTOTYPE_MODE;
+
+export type AppLockStatus = "unknown" | "off" | "locked" | "unlocked";
+
+type AppLockValue = {
+  status: AppLockStatus;
+  hasLock: boolean;
+  biometrics: boolean;
+  unlockWithPin(pin: string): Promise<PinCheck>;
+  unlockWithBiometrics(): Promise<boolean>;
+  setupPin(pin: string): Promise<void>;
+  changePin(current: string, next: string): Promise<PinCheck>;
+  removeLock(pin: string): Promise<PinCheck>;
+  setBiometricsEnabled(on: boolean): Promise<void>;
+  forgotPin(): Promise<void>;
+  refresh(): Promise<void>;
+};
+
+/** Why the last sign-out happened, for the phone screen to explain once. */
+let signOutReason: "pin" | null = null;
+export function consumeSignOutReason(): "pin" | null {
+  const reason = signOutReason;
+  signOutReason = null;
+  return reason;
+}
+
+const AppLockContext = createContext<AppLockValue | null>(null);
+
+export function AppLockProvider({ children }: { children: ReactNode }) {
+  const { session, loading, signOut } = useAuth();
+  const userId = appLockSupported ? (session?.user.id ?? null) : null;
+
+  // This user's lock as last read; anything for another user (or none yet) counts as not read.
+  const [lock, setLock] = useState<{
+    userId: string;
+    hasLock: boolean;
+    biometrics: boolean;
+    status: "locked" | "unlocked";
+  } | null>(null);
+  // Ask at launch only when a session was restored; a sign-in during this run was just proven by SMS.
+  const launch = useRef<{ hadSession: boolean; asked: boolean } | null>(null);
+  const backgroundedAt = useRef<number | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!userId) return;
+    const rec = await appLockStore.getLock(userId).catch(() => null);
+    setLock((prev) => ({
+      userId,
+      hasLock: !!rec,
+      biometrics: !!rec?.biometrics,
+      status: prev?.userId === userId ? prev.status : "unlocked",
+    }));
+  }, [userId]);
+
+  // Read this user's lock when the session changes.
+  useEffect(() => {
+    if (!appLockSupported || loading) return;
+    if (!launch.current)
+      launch.current = { hadSession: !!userId, asked: false };
+    if (!userId) return;
+    const cold = launch.current.hadSession && !launch.current.asked;
+    launch.current.asked = true;
+    let cancelled = false;
+    void appLockStore
+      .getLock(userId)
+      .catch(() => null)
+      .then((rec) => {
+        if (cancelled) return;
+        const ask = shouldAskForUnlock({
+          hasLock: !!rec,
+          coldStart: cold,
+          backgroundedAtMs: null,
+          nowMs: Date.now(),
+        });
+        setLock({
+          userId,
+          hasLock: !!rec,
+          biometrics: !!rec?.biometrics,
+          status: ask ? "locked" : "unlocked",
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, loading]);
+
+  // Lock again after time away.
+  useEffect(() => {
+    if (!userId) return;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "background") {
+        if (backgroundedAt.current == null) backgroundedAt.current = Date.now();
+        return;
+      }
+      if (state !== "active") return;
+      const away = backgroundedAt.current;
+      backgroundedAt.current = null;
+      void appLockStore.getLock(userId).then((rec) => {
+        if (
+          !shouldAskForUnlock({
+            hasLock: !!rec,
+            coldStart: false,
+            backgroundedAtMs: away,
+            nowMs: Date.now(),
+          })
+        )
+          return;
+        setLock((prev) =>
+          prev?.userId === userId && prev.status === "unlocked"
+            ? { ...prev, status: "locked" }
+            : prev,
+        );
+      });
+    });
+    return () => sub.remove();
+  }, [userId]);
+
+  const signOutForPin = useCallback(async () => {
+    signOutReason = "pin";
+    await signOut({ scope: "local" });
+  }, [signOut]);
+
+  const checked = useCallback(
+    async (pin: string): Promise<PinCheck> => {
+      if (!userId) return { ok: false, attemptsLeft: 0, signOut: true };
+      const result = await appLockStore.checkPin(userId, pin);
+      if (!result.ok && result.signOut) await signOutForPin();
+      return result;
+    },
+    [userId, signOutForPin],
+  );
+
+  const markUnlocked = useCallback(() => {
+    setLock((prev) => (prev ? { ...prev, status: "unlocked" } : prev));
+  }, []);
+
+  const unlockWithPin = useCallback(
+    async (pin: string) => {
+      const result = await checked(pin);
+      if (result.ok) markUnlocked();
+      return result;
+    },
+    [checked, markUnlocked],
+  );
+
+  const unlockWithBiometrics = useCallback(async () => {
+    if (!userId) return false;
+    const ok = await authenticateBiometric("Unlock Norte");
+    if (ok) {
+      await appLockStore.resetFailures(userId);
+      markUnlocked();
+    }
+    return ok;
+  }, [userId, markUnlocked]);
+
+  const setupPin = useCallback(
+    async (pin: string) => {
+      if (!userId) return;
+      await appLockStore.setPin(userId, pin);
+      await refresh();
+    },
+    [userId, refresh],
+  );
+
+  const changePin = useCallback(
+    async (current: string, next: string) => {
+      const result = await checked(current);
+      if (result.ok && userId) {
+        await appLockStore.setPin(userId, next);
+        await refresh();
+      }
+      return result;
+    },
+    [checked, userId, refresh],
+  );
+
+  const removeLock = useCallback(
+    async (pin: string) => {
+      const result = await checked(pin);
+      if (result.ok && userId) {
+        await appLockStore.clearLock(userId);
+        await appLockStore.markOffered(userId);
+        await refresh();
+      }
+      return result;
+    },
+    [checked, userId, refresh],
+  );
+
+  const setBiometricsEnabled = useCallback(
+    async (on: boolean) => {
+      if (!userId) return;
+      await appLockStore.setBiometrics(userId, on);
+      await refresh();
+    },
+    [userId, refresh],
+  );
+
+  const forgotPin = useCallback(async () => {
+    await signOut({ scope: "local" });
+  }, [signOut]);
+
+  const current = lock && lock.userId === userId ? lock : null;
+  const status: AppLockStatus = !appLockSupported
+    ? "off"
+    : loading
+      ? "unknown"
+      : !userId
+        ? "off"
+        : (current?.status ?? "unknown");
+
+  const value = useMemo<AppLockValue>(
+    () => ({
+      status,
+      hasLock: current?.hasLock ?? false,
+      biometrics: current?.biometrics ?? false,
+      unlockWithPin,
+      unlockWithBiometrics,
+      setupPin,
+      changePin,
+      removeLock,
+      setBiometricsEnabled,
+      forgotPin,
+      refresh,
+    }),
+    [
+      status,
+      current,
+      unlockWithPin,
+      unlockWithBiometrics,
+      setupPin,
+      changePin,
+      removeLock,
+      setBiometricsEnabled,
+      forgotPin,
+      refresh,
+    ],
+  );
+
+  return (
+    <AppLockContext.Provider value={value}>{children}</AppLockContext.Provider>
+  );
+}
+
+export function useAppLock(): AppLockValue {
+  const ctx = useContext(AppLockContext);
+  if (!ctx) throw new Error("useAppLock must be used within AppLockProvider");
+  return ctx;
+}

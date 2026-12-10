@@ -12,6 +12,7 @@ import {
 import { PROTO_USER_ID } from "@/prototype/backend";
 import { PROTOTYPE_MODE, protoDelay } from "@/prototype/mode";
 
+import { appLockStore } from "./app-lock-store";
 import { clearPlaceSkipped } from "./customer-address";
 import { fetchOwnCustomerProfile, type CustomerProfile } from "./customer-profile";
 import { getAppFlavor } from "./flavor";
@@ -57,7 +58,8 @@ type AuthContextValue = {
     e164Phone: string,
     token: string,
   ) => Promise<{ error?: string; userId?: string }>;
-  signOut: () => Promise<void>;
+  /** `scope: "local"` signs out this phone only (app lock: too many wrong PINs, forgot PIN). */
+  signOut: (options?: { scope?: "global" | "local" }) => Promise<void>;
   /**
    * Customer flavor: the signed-in person's `display_name` and
    * `customer_privacy_version` (F1.2). `null` while loading or if it couldn't
@@ -175,19 +177,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) {
       return { error: friendlyOtpVerifyError(error.message) };
     }
+    // A fresh SMS sign-in starts the app lock over (F1.12): an old PIN left on this phone no longer counts.
+    if (data.user?.id) await appLockStore.clearLock(data.user.id).catch(() => undefined);
     return { userId: data.user?.id };
   }, []);
 
-  const signOut = useCallback(async () => {
-    // A skipped Location step is offered again on the next sign-in.
-    const userId = session?.user.id;
-    if (userId) await clearPlaceSkipped(userId);
-    if (PROTOTYPE_MODE) {
-      setSession(null);
-      return;
-    }
-    await supabase.auth.signOut();
-  }, [session]);
+  const signOut = useCallback(
+    async (options?: { scope?: "global" | "local" }) => {
+      // A skipped Location step is offered again on the next sign-in; the app lock is set up again too.
+      const userId = session?.user.id;
+      if (userId) await clearPlaceSkipped(userId);
+      if (PROTOTYPE_MODE) {
+        setSession(null);
+        return;
+      }
+      if (userId) await appLockStore.clearLock(userId).catch(() => undefined);
+      await supabase.auth.signOut({ scope: options?.scope ?? "global" });
+    },
+    [session],
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({

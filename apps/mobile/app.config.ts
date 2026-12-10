@@ -73,6 +73,8 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
           "Norte opens the camera so you can photograph your ID, license, OR/CR and take your verification selfie inside the app. Gallery uploads are not accepted.",
       },
     ],
+    // App lock (F1.12, ADR-042). Face ID needs a development build; Expo Go only has fingerprint and PIN.
+    ["expo-local-authentication", { faceIDPermission: "Allow Norte to use Face ID to unlock the app." }],
   ],
   experiments: {
     typedRoutes: true,

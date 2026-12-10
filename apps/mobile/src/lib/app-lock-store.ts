@@ -8,9 +8,15 @@ import { secureStore, type KeyValueStore } from "./encrypted-storage";
  * PIN (never the PIN), whether fingerprint/face is on, and the wrong-PIN count, which survives
  * restarts so killing the app doesn't reset it. Deleted on sign-out.
  */
-export type LockRecord = { pinHash: string; salt: string; biometrics: boolean; failed: number };
+export type LockRecord = {
+  pinHash: string;
+  salt: string;
+  biometrics: boolean;
+  failed: number;
+};
 
-export type PinCheck = { ok: true } | { ok: false; attemptsLeft: number; signOut: boolean };
+export type PinCheck =
+  { ok: true } | { ok: false; attemptsLeft: number; signOut: boolean };
 
 const lockKey = (userId: string) => `norte.lock.${userId}`;
 const offeredKey = (userId: string) => `norte.lockOffered.${userId}`;
@@ -28,14 +34,21 @@ export function createAppLockStore(deps: {
     if (!raw) return null;
     try {
       const rec = JSON.parse(raw) as Partial<LockRecord>;
-      if (typeof rec.pinHash !== "string" || typeof rec.salt !== "string") return null;
-      return { pinHash: rec.pinHash, salt: rec.salt, biometrics: rec.biometrics === true, failed: Number(rec.failed) || 0 };
+      if (typeof rec.pinHash !== "string" || typeof rec.salt !== "string")
+        return null;
+      return {
+        pinHash: rec.pinHash,
+        salt: rec.salt,
+        biometrics: rec.biometrics === true,
+        failed: Number(rec.failed) || 0,
+      };
     } catch {
       return null;
     }
   }
 
-  const save = (userId: string, rec: LockRecord) => secure.setItem(lockKey(userId), JSON.stringify(rec));
+  const save = (userId: string, rec: LockRecord) =>
+    secure.setItem(lockKey(userId), JSON.stringify(rec));
 
   return {
     getLock,
@@ -45,7 +58,12 @@ export function createAppLockStore(deps: {
       if (problem) throw new Error(problem);
       const salt = randomHex(16);
       const prev = await getLock(userId);
-      await save(userId, { pinHash: await hash(salt, pin), salt, biometrics: prev?.biometrics ?? false, failed: 0 });
+      await save(userId, {
+        pinHash: await hash(salt, pin),
+        salt,
+        biometrics: prev?.biometrics ?? false,
+        failed: 0,
+      });
     },
 
     async checkPin(userId: string, pin: string): Promise<PinCheck> {
@@ -58,7 +76,11 @@ export function createAppLockStore(deps: {
         await save(userId, { ...rec, failed: 0 });
         return { ok: true };
       }
-      return { ok: false, attemptsLeft: wrong.attemptsLeft, signOut: wrong.signOut };
+      return {
+        ok: false,
+        attemptsLeft: wrong.attemptsLeft,
+        signOut: wrong.signOut,
+      };
     },
 
     async resetFailures(userId: string): Promise<void> {
@@ -88,10 +110,12 @@ export function createAppLockStore(deps: {
 
 export type AppLockStore = ReturnType<typeof createAppLockStore>;
 
-const toHex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+const toHex = (bytes: Uint8Array) =>
+  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
 export const appLockStore: AppLockStore = createAppLockStore({
   secure: secureStore,
-  sha256Hex: (text) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text),
+  sha256Hex: (text) =>
+    Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text),
   randomHex: (n) => toHex(Crypto.getRandomBytes(n)),
 });
