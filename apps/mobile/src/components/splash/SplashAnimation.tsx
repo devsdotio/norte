@@ -79,7 +79,7 @@ type PieceValues = {
 export function SplashAnimation({
   onFinished,
   background = true,
-  scaleProbe,
+  scaleProbeRef,
 }: {
   onFinished: () => void;
   /**
@@ -87,7 +87,7 @@ export function SplashAnimation({
    * first if the animation was cut short (e.g. by the safety cap on a slow device), so the flight starts from the
    * emblem's true size. Answers at once, without a native round trip.
    */
-  scaleProbe?: React.MutableRefObject<(() => Promise<number>) | null>;
+  scaleProbeRef?: React.MutableRefObject<(() => Promise<number>) | null>;
   /** Off when the splash overlay draws the blue itself. */
   background?: boolean;
 }) {
@@ -114,11 +114,11 @@ export function SplashAnimation({
   // True once every animation, the scale springs included, has completed on its own.
   const ranToEnd = useRef(false);
   useEffect(() => {
-    if (!scaleProbe) return;
+    if (!scaleProbeRef) return;
     // Never ask the native driver for the value (its callback can fail to fire on Android's new architecture, which
     // left the splash stuck). If the animation ran to the end, the scale is known exactly; if it was cut short, set
     // the scale to its end value so the known number is also the true one.
-    scaleProbe.current = () => {
+    scaleProbeRef.current = () => {
       if (!ranToEnd.current) {
         markScale.stopAnimation();
         drift.stopAnimation();
@@ -128,9 +128,9 @@ export function SplashAnimation({
       return Promise.resolve(s.drift);
     };
     return () => {
-      scaleProbe.current = null;
+      scaleProbeRef.current = null;
     };
-  }, [scaleProbe, markScale, drift, s.drift]);
+  }, [scaleProbeRef, markScale, drift, s.drift]);
   const finished = useRef(onFinished);
   finished.current = onFinished;
 

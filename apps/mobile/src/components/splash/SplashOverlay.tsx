@@ -196,7 +196,7 @@ export function SplashOverlay() {
       <SplashAnimation
         onFinished={onFinished}
         background={false}
-        scaleProbe={scaleProbe}
+        scaleProbeRef={scaleProbe}
       />
     );
 
