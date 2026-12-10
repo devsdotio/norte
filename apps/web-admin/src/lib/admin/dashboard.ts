@@ -1,3 +1,5 @@
+import { RIDER_LOCATION_FRESH_MS } from "@norte/shared";
+
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -58,7 +60,9 @@ export async function fetchDashboardSummary(): Promise<DashboardSummary> {
     supabase
       .from("rider_presence")
       .select("*", { count: "exact", head: true })
-      .eq("online", true),
+      .eq("online", true)
+      // As matching does (ADR-032): online only with a location under 5 minutes old.
+      .gt("last_location_at", new Date(now.getTime() - RIDER_LOCATION_FRESH_MS).toISOString()),
     supabase
       .from("rider_profiles")
       .select("*", { count: "exact", head: true })

@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-10 · by Rendyll with Claude Code (test hardening merged, PR 36; Bogo fare locked per-km)
+**Last updated:** 2026-12-10 · by Rendyll with Claude Code (staging check started: status docs refreshed, staging → main PR, by-hand checks; logo + splash merged to staging, PR 39)
 
 ## Dev A — Rendyll · in progress
 
@@ -24,6 +24,7 @@
   1. ~~**Test hardening** (ADR-034)~~ · **merged to staging (PR 36) 2026-12-10**: permission matrix + per-actor SQL, property tests, races, HTTP flows on every PR, nightly Playwright (admin, daily) and Maestro (mobile, Mon/Thu; scheduled runs start only once `nightly-e2e.yml` is on `main` and check out `staging`, until then run it with `workflow_dispatch`), lint ratchet (`--max-warnings` mobile 168, web-admin 2, shared 0; `docs/team/LINT_BASELINE.md`), `docs/RISK_SCENARIOS.md` · adds migration `20251207090000_permission_fixes.sql` (revokes EXECUTE on 35 internal triggers/helpers, found by SQL `permission_matrix`) · **on hosted** 2026-12-10 · next: get `nightly-e2e.yml` onto `main` so the schedule starts
   2. **Pabili ordering v2** (F3.1 Google maps, F3.3 road distance, F2.7 store list, F5.5 chat; ADR-035–038) · claimed · **touches the Pabili form (`request.tsx`): coordinate with Dev B's Request-screen work on `xyp-frontend` before starting**
   3. **Rewards and ratings** (F9.1–F9.4, F7.3; ADR-039/040) · claimed
+- Staging check · `docs/staging-check-2026-12-10` · started 2026-12-10 · no new features: refresh stale status docs, open `staging` → `main` (starts nightly e2e), redeploy web-admin from staging, click through `PILOT_CHECKLIST.md` in admin + app
 - F7.5 follow-up · not started · Bogo fare locked per-km ₱5 + ₱2/km (2026-12-09, `PHASE1_LOCKED.md`), but "Delivery from ₱55" still shows in the customer app (home banner, store page, `StoreCard`) and the web-admin sidebar, read from `PHASE1_BOGO.deliveryFeeBasePhp`; make them follow the zone's fare config
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
@@ -75,6 +76,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-10 · Rendyll · Merged Dev B's winged-F logo + launch splash into staging (PR 39); `xyp-frontend` has nothing left that staging lacks
 - 2026-12-10 · Rendyll · Test hardening (ADR-034, PR 36): permission matrix, wrong-actor SQL, property + generated fare tests, races, whole-flow scripts, lint ratchet, nightly Playwright + Maestro; migration `20251207090000` on hosted. Bogo delivery fee locked per-km ₱5 + ₱2/km (`PHASE1_LOCKED.md`)
 - 2026-12-09 · Torresypther · Winged-F logo + launch splash (draw → converge → fly into the sign-in header), committed `7ee62b1`
 
