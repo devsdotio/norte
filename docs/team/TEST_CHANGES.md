@@ -9,6 +9,8 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-10 · `apps/mobile/.maestro/subflows/sign-in.yaml`, `apps/mobile/.maestro/subflows/customer-home.yaml` · sign-in and customer Home subflows · riders must set a PIN after sign-in and enter it after each relaunch, and new customers see a "Protect your account" offer after the place step (F1.12, ADR-042); the subflows set/enter PIN 2580, tap "Not now" on the fingerprint offer and "Skip" on the customer offer. Assertions unchanged
+
 - 2026-12-05 · `supabase/tests/cancel_goods_cases.test.sql` · "apps cannot settle a case", "web-admin (service role) can settle a case" and every `admin_resolve_cancel_case` call · `admin_resolve_cancel_case` gained a required `p_customer_at_fault boolean` (F1.2, 20251206120000; the five-argument version is dropped). The two privilege checks name the six-argument signature, and each call passes `false` as the new last argument; titles, inputs and expected results otherwise unchanged
 
 - 2026-12-05 · `supabase/tests/{errand_lifecycle,fare_guards_service_fee}.test.sql` · fixtures only · a customer with fewer than 2 delivered errands can now ask for at most ₱300 of goods on a rider-fronted COD Pabili (F1.2, 20251206100000), and these files' customers (e1, cc) order ₱600–₱1,000. Setup inserts 2 delivered Padeliver errands for that customer (rolled back); no assertion changed

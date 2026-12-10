@@ -1,5 +1,5 @@
 import { brandColors, graphiteColors } from "@norte/shared";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -15,6 +15,24 @@ import { PinPad } from "./PinPad";
  * Full-screen app lock over the router (F1.12, ADR-042). The screens underneath stay mounted, so
  * location sharing and live updates keep running while it shows.
  */
+/**
+ * The app's screens while the lock shows: still mounted and running, but hidden from screen readers
+ * (Android has no accessibilityViewIsModal), so nothing under the lock can be read or tapped.
+ */
+export function HideWhileLocked({ children }: { children: ReactNode }) {
+  const { status } = useAppLock();
+  const hidden = status === "locked" || status === "unknown";
+  return (
+    <View
+      style={styles.fill}
+      importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+      accessibilityElementsHidden={hidden}
+    >
+      {children}
+    </View>
+  );
+}
+
 export function LockScreen() {
   const { status } = useAppLock();
   if (status === "unknown")
@@ -106,6 +124,7 @@ function Locked() {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   root: {
     backgroundColor: brandColors.graphiteNavy,
     zIndex: 1000,

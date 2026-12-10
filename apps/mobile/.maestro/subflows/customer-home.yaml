@@ -1,5 +1,5 @@
 # After sign-in: the Name step if shown (seeded customers have a name and consent, so normally
-# not), then skips the optional place step, and ends on customer Home.
+# not), then skips the optional place step and the app lock offer (F1.12), and ends on customer Home.
 appId: com.norte.customer
 ---
 - runFlow:
@@ -27,6 +27,14 @@ appId: com.norte.customer
       visible: "Skip for now"
     commands:
       - tapOn: "Skip for now"
+      - extendedWaitUntil:
+          visible: "Protect your account|Popular near you"
+          timeout: 30000
+- runFlow:
+    when:
+      visible: "Protect your account"
+    commands:
+      - tapOn: "Skip"
 - extendedWaitUntil:
     visible: "Popular near you"
     timeout: 30000
