@@ -14,6 +14,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | # | Check — passes when… | State | How checked | Feature |
 |---|---|---|---|---|
 | R1 | A new rider signs up with their own phone number and a real SMS code | ❌ test codes only; no SMS provider wired | Phone | F1.1 |
+| R1a | The rider sets a PIN right after sign-up; reopening the app asks for the PIN or fingerprint, not a new code; 5 wrong PINs signs out | ⚠️ built (F1.12, ADR-042), Vitest for the rules; not yet tried on a phone | Phone | F1.12 |
 | R2 | Registers: picks tier, profile, in-app document photos, unit photo, consent, submits; one account per person enforced | ✅ | E2E `rider-flow.mjs`, SQL `kyc_review`, `rider_trust_lock` | F1.3, F1.4, F1.7, F1.8 |
 | R3 | Admin reviews each document with remarks; approves, **sends back** or rejects; the rider sees why | ⚠️ Send back built and on hosted (F1.10, SQL `admin_send_back`); not yet clicked through in admin (2026-12-10: hosted KYC queue empty, so nothing to send back; needs a test rider who submits) | Admin + Phone | F1.10 |
 | R4 | Tops up commission credit (amount + GCash reference number); admin approves; balance shows in the app | ✅ built (SQL `rider_credit`, prototype checked); not yet on a phone with hosted | SQL + Admin + Phone | F6.3, F7.6 |
@@ -28,6 +29,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | # | Check — passes when… | State | How checked | Feature |
 |---|---|---|---|---|
 | C1 | Signs up with their own phone number and a real SMS code; saves a place | ⚠️ works with test codes only | Phone | F1.1, F1.2 |
+| C1a | Is offered "Protect your account" once after sign-up; can skip, or set a PIN and turn it off later in Account | ⚠️ built (F1.12); not yet tried on a phone | Phone | F1.12 |
 | C2 | Sets drop-off (and store) by map pin or saved place | ⚠️ built for Pabili (PR 18), checked in a browser; not yet tried on a phone | Phone | F3.1 |
 | C3 | Sees the delivery fee (and service fee) quoted by the server and locked before ordering; can't order without a quote | ✅ quote + lock + zone/max-distance/no-store guards, 150 m rule, service fee by budget band; no-quote path closed (SQL `fare_guards_service_fee`). Not yet checked on a phone | SQL `delivery_quotes`, `fares`, `fare_guards_service_fee` | F3.3, F2.9 |
 | C4 | Chooses **Pick my rider** (list with each rider's fee) or **Fastest rider** | ⚠️ pick list only | SQL + Phone | F2.2, F2.8 |
