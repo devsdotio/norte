@@ -7,6 +7,9 @@ import { PROTOTYPE_MODE } from "@/prototype/mode";
 import { supabase } from "./supabase";
 import { friendlyError } from "./friendly-errors";
 
+// Prototype mode keeps the customer's name, consent and place across reloads (AsyncStorage works on web too).
+if (PROTOTYPE_MODE) proto.setPrototypeStorage(AsyncStorage);
+
 /** A customer's saved place (ADR-023). */
 export type CustomerAddress = {
   id: string;

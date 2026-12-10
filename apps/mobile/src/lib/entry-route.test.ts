@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { entryRoute, RIDER_STEP_HREFS, type EntryState } from "./entry-route";
+import { entryRoute, needsPlaceStep, RIDER_STEP_HREFS, type EntryState } from "./entry-route";
 
 const customer: EntryState = {
   flavor: "customer",
@@ -90,5 +90,21 @@ describe("entryRoute", () => {
         entryRoute({ ...rider, profile: { kind: "unknown" }, place: { loading: true, needsPlace: true } }),
       ).toEqual({ kind: "go", href: "/(rider)/home" });
     });
+  });
+});
+
+describe("needsPlaceStep", () => {
+  const base = { signedIn: true, loading: false, hasPlace: false, skipped: false, readFailed: false };
+
+  it("asks only when the place is known to be missing", () => {
+    expect(needsPlaceStep(base)).toBe(true);
+    expect(needsPlaceStep({ ...base, hasPlace: true })).toBe(false);
+    expect(needsPlaceStep({ ...base, skipped: true })).toBe(false);
+    expect(needsPlaceStep({ ...base, loading: true })).toBe(false);
+    expect(needsPlaceStep({ ...base, signedIn: false })).toBe(false);
+  });
+
+  it("does not ask again when the saved place couldn't be read", () => {
+    expect(needsPlaceStep({ ...base, readFailed: true })).toBe(false);
   });
 });

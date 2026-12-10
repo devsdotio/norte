@@ -76,3 +76,18 @@ export function entryRoute(s: EntryState): EntryRoute {
 function go(href: EntryHref): EntryRoute {
   return { kind: "go", href };
 }
+
+/**
+ * Whether to ask for the saved place (sign-up step 3). Only when it is known to be missing: not while it loads, not
+ * when the customer skipped it, and not when it couldn't be read (a network error is not "no place"; asking again
+ * would make a returning customer re-enter a place they already saved).
+ */
+export function needsPlaceStep(s: {
+  signedIn: boolean;
+  loading: boolean;
+  hasPlace: boolean;
+  skipped: boolean;
+  readFailed: boolean;
+}): boolean {
+  return s.signedIn && !s.loading && !s.hasPlace && !s.skipped && !s.readFailed;
+}
