@@ -271,3 +271,27 @@ export function useAppLock(): AppLockValue {
   if (!ctx) throw new Error("useAppLock must be used within AppLockProvider");
   return ctx;
 }
+
+/**
+ * After a customer's sign-up steps: offer "Protect your account" once (F1.12). Only the sign-up path
+ * asks, so customers who signed up before the lock shipped aren't stopped on their next open.
+ */
+export async function nextAfterSignUp(
+  userId: string | undefined,
+): Promise<"/(auth)/protect" | "/(customer)/(tabs)"> {
+  if (!appLockSupported || !userId) return "/(customer)/(tabs)";
+  try {
+    const [lock, offered] = await Promise.all([
+      appLockStore.getLock(userId),
+      appLockStore.hasOffered(userId),
+    ]);
+    return !lock && !offered ? "/(auth)/protect" : "/(customer)/(tabs)";
+  } catch {
+    return "/(customer)/(tabs)";
+  }
+}
+
+/** The customer answered the offer (Set a PIN or Skip); it isn't shown again on this phone. */
+export async function markAppLockOffered(userId: string): Promise<void> {
+  await appLockStore.markOffered(userId).catch(() => undefined);
+}

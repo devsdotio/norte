@@ -3,6 +3,7 @@ import { Redirect, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 
 import { LaunchLoading } from "@/components/launch-loading";
+import { appLockSupported, useAppLock } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
 import { fetchKycDocuments } from "@/lib/kyc-upload";
 import { fetchRiderIdentity } from "@/lib/rider-identity";
@@ -20,6 +21,7 @@ const TARGET_HREFS: Record<RiderStep, Href> = {
 
 export default function RiderGateScreen() {
   const { user, session, loading: authLoading } = useAuth();
+  const appLock = useAppLock();
   const [checking, setChecking] = useState(true);
   const [target, setTarget] = useState<RiderStep>("tier");
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +74,14 @@ export default function RiderGateScreen() {
 
   if (!authLoading && !session) {
     return <Redirect href="/(auth)/phone" />;
+  }
+
+  // Riders must lock the app before onboarding or Home (F1.12, ADR-042).
+  if (appLockSupported && session && appLock.status === "unknown") {
+    return <LaunchLoading />;
+  }
+  if (appLockSupported && session && !appLock.hasLock) {
+    return <Redirect href={"/(auth)/set-pin?mode=required" as Href} />;
   }
 
   if (authLoading || checking) {
