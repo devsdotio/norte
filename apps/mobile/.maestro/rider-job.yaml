@@ -50,6 +50,10 @@ name: Rider completes the Pabili
           element: "Photo taken. Retake it"
           direction: DOWN
           timeout: 30000
+      - scrollUntilVisible:
+          element: "Submit receipt & head out"
+          direction: DOWN
+          timeout: 30000
       - tapOn: "Submit receipt & head out"
       - extendedWaitUntil:
           notVisible: "Submit receipt & head out"
