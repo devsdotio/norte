@@ -9,7 +9,7 @@
 //       verified; a wrong code is refused; a test number still skips the hook.
 //
 //   SUPABASE_CLI=<cmd> SUPABASE_EDGE_CONTAINER=supabase_edge_runtime_<project>
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { randomInt } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -34,13 +34,19 @@ if (process.argv.includes("--enable")) {
 const { api, check, failures } = await import("./lib.mjs");
 const CONTAINER = process.env.SUPABASE_EDGE_CONTAINER ?? "supabase_edge_runtime_norte";
 
+/** The function container's output; the runtime writes function logs to stdout or stderr. */
+function containerLogs() {
+  const r = spawnSync("docker", ["logs", CONTAINER], { encoding: "utf8" });
+  if (r.error) throw r.error;
+  return `${r.stdout ?? ""}\n${r.stderr ?? ""}`;
+}
+
 /** The code log mode printed for this number, waiting up to `ms` for it. */
 async function codeFromLogs(phone, ms = 20_000) {
   const pattern = new RegExp(`log mode: code for ${phone} is (\\d+)`, "g");
   const until = Date.now() + ms;
   while (Date.now() < until) {
-    const logs = execFileSync("docker", ["logs", CONTAINER], { stdio: ["ignore", "pipe", "pipe"] });
-    const all = [...logs.toString().matchAll(pattern)];
+    const all = [...containerLogs().matchAll(pattern)];
     if (all.length) return all.at(-1)[1];
     await new Promise((r) => setTimeout(r, 500));
   }
@@ -55,6 +61,11 @@ check("non-test number: Auth accepts the code request (hook answered)", asked.st
 
 const code = asked.status === 200 ? await codeFromLogs(phone) : null;
 check("the send-sms function received the code from Auth", /^\d{6}$/.test(code ?? ""), `docker logs ${CONTAINER}`);
+if (!code) {
+  // Show what the function printed, so a failure says why (log mode only runs on CI/local stacks).
+  const tail = containerLogs().split("\n").filter((l) => /send-sms|error|boot/i.test(l)).slice(-40);
+  console.log(`--- ${CONTAINER} (send-sms lines) ---\n${tail.join("\n") || "(none)"}`);
+}
 
 if (code) {
   const wrong = String((Number(code) + 1) % 1_000_000).padStart(6, "0");
