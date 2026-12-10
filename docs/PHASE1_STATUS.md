@@ -59,7 +59,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 - [x] SQL tests run on hosted inside a rolled-back transaction (`pnpm test:db:hosted`; re-run 2026-12-09 with `--with-migration`, all files green); CI runs them on a local stack plus `scripts/e2e/rider-flow.mjs`
 - [x] pg_cron on hosted: `expire-stale-rider-confirms` (every minute), `purge-delivery-quotes` (daily 03:17)
 - [ ] `apps/mobile/.env` and `apps/web-admin/.env` set (`README.md` → Environment)
-- [ ] SMS OTP provider chosen and tested (`docs/OPEN_QUESTIONS.md` #1)
+- [ ] Real SMS live on hosted — Semaphore chosen; `send-sms` hook built and tested in CI in log mode (ADR-041), **off on hosted** until Semaphore credits + an approved sender name (README → Real SMS)
 - [ ] `supabase/seed.sql` dev fixtures (test customer + approved rider) — file exists but is empty
 
 ---
@@ -70,7 +70,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization; needs Phone provider + real SMS vendor |
+| F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization. **Real SMS built** (ADR-041, `feat/F1.1-semaphore-sms-hook`): Auth's Send SMS Hook → `supabase/functions/send-sms` → Semaphore; 18 unit tests (`pnpm test:functions`) and CI runs real Auth → hook → code → verify in log mode. **Off on hosted** until Semaphore has credits and an approved sender name; go-live steps in README → Real SMS |
 | F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding (name, tier) + `ensure_user_profile`. Customers set a saved place (barangay + landmark, optional in-zone GPS point) as sign-up step 3 — `customer_addresses` + `save_customer_address` (ADR-023); skippable. **Customer name + privacy consent built** (branch `feat/F1.2-customer-trust`, `20251206090000`, SQL `customer_profile_trust`): sign-up is Phone → Code → Name → Place; `customer_complete_profile` stores the name (2–60 chars) and the accepted privacy version; Account → "Your name" edits it (consent isn't re-asked). A rider account (name already locked) is asked for consent only. A profile that can't be read shows "Try again", not the Name step. The in-app privacy notice text is a **draft** — final text is a launch blocker (`docs/COMPLIANCE.md`). Not on hosted, not tried on a phone |
 | F1.3 | Vehicle tier | ✅ | Rider onboarding tier step; tier drives float caps and matching |
 | F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft`; queue flags license/plate/OR/CR/photo reuse across accounts, including rejected riders (advisory, ADR-017). Uploads go through the `kyc-upload` Edge Function: bytes are sniffed and re-encoded to JPEG (EXIF/GPS stripped), and the bucket rejects client writes (ADR-018) |
@@ -158,7 +158,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 **Product** (pilot blockers are tracked in `docs/PILOT_CHECKLIST.md`)
 
-- Real SMS OTP not wired (test codes only) — F1.1
+- Real SMS built but off on hosted (test codes only until Semaphore credits + sender name) — F1.1, ADR-041
 - Riders aren't alerted to picks with Norte closed (push, F5.6 part 2); live status, Activity and Cancel are built (part 1)
 - Commission credit (F6.3) needs ops to set Norte's GCash in Settings before riders can top up; until then ops adds credit from the Riders page
 - Only "Pick my rider"; no Fastest rider — F2.8
@@ -171,7 +171,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 **Engineering**
 
-- `supabase/functions/` holds only `kyc-upload` — no push sender, Xendit webhook or routing function yet
+- `supabase/functions/` holds `kyc-upload` and `send-sms` (F1.1) — no push sender, Xendit webhook or routing function yet
 - KYC photos are shrunk to 1280 px on the phone so `kyc-upload` fits hosted Edge Function limits (ADR-018); not yet tested on a device
 - Rider location is foreground-only; a rider whose phone locks drops out of matching after ~5 minutes (accepted for the pilot, ADR-032)
 - Fee distance is straight line × road factor (Google Routes later, ADR-030); fare guards built (zone, max distance, no-store fee, 150 m rule, ADR-031) and the old `create_errand` revoked from apps (`20251204180000`)

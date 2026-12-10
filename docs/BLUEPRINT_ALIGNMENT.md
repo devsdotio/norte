@@ -80,7 +80,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 | T3 | Mobile libraries | NativeWind, Reanimated, Gesture Handler, FlashList, Zustand, TanStack Query, RHF, MMKV/SQLite, maps, task-manager, notifications, Sentry | Not installed yet; docs previously implied they were | **DECIDED — PDF as target**; `ARCHITECTURE.md` now marks each as installed vs target |
 | T4 | Admin portal | "Admin & Merchant Portal", shadcn/ui, heatmaps | Admin only, hand-rolled UI, no heatmaps | **DECIDED — repo** for Phase 1 (merchant portal = F8.6); shadcn + heatmaps = target |
 | T5 | Maps vendor | Google Maps Platform or Mapbox/OpenRouteService | OpenFreeMap built (ADR-025); **moving to Google maps in the same WebView with cost limits and an OpenFreeMap fallback (ADR-035)**; road distance by Google Routes at Continue (ADR-036) | **DECIDED** — Google maps (2026-12-07) |
-| T6 | SMS | Semaphore / Twilio | **Semaphore** chosen 2026-12-01, not wired (`OPEN_QUESTIONS.md` #1, F1.1) | **DECIDED**, gap |
+| T6 | SMS | Semaphore / Twilio | **Semaphore** chosen 2026-12-01; Send SMS Hook built 2026-12-10 (ADR-041), off on hosted until credits (`OPEN_QUESTIONS.md` #1, F1.1) | **DECIDED**, gap |
 | T7 | Sign-in | Phone OTP **& social** | Phone OTP only; social deferred | **DECIDED — repo** for pilot |
 | T8 | Build/CI | EAS + Sentry | GitHub Actions (typecheck + tests); no `eas.json`, no Sentry | ALIGNED, gap |
 | T9 | Geography | Bogo as an example of regional hubs | Bogo zone, then 4th District via `service_zones` | ALIGNED |

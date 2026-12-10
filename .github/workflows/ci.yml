@@ -57,6 +57,24 @@ jobs:
       - name: Generated fare cases are up to date
         run: node scripts/gen-fare-cases.mjs --check
 
+  # Edge Function logic (supabase/functions/*/…test.ts). Plain TypeScript with no dependencies,
+  # run by Node's own test runner, which needs Node 22.18+ to strip types (.nvmrc is 20).
+  functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Edge Function tests
+        run: npm run test:functions
+
   # Migrations apply from zero, then supabase/tests/*.sql and the HTTP flow.
   database:
     runs-on: ubuntu-latest
@@ -70,6 +88,13 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: 2.118.0
+
+      # F1.1: Auth calls the send-sms function for non-test numbers; log mode texts nothing.
+      - name: SMS hook secret
+        run: echo "SEND_SMS_HOOK_SECRETS=v1,whsec_$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
+      - name: Turn on the SMS hook in log mode
+        run: node scripts/e2e/sms-hook.mjs --enable
 
       - name: Start local Supabase
         run: supabase start -x logflare,vector,studio,mailpit,imgproxy,supavisor,realtime,postgres-meta
@@ -89,5 +114,10 @@ jobs:
 
       - name: Whole-flow tests
         run: node scripts/e2e/flows/run.mjs
+        env:
+          SUPABASE_CLI: supabase
+
+      - name: Real SMS hook end to end (log mode)
+        run: node scripts/e2e/sms-hook.mjs
         env:
           SUPABASE_CLI: supabase
