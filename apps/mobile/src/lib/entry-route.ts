@@ -1,0 +1,78 @@
+import type { RiderStep } from "@norte/shared";
+
+import type { ProfileGate } from "./customer-profile";
+import type { AppFlavor } from "./flavor";
+
+/**
+ * Where a person belongs when the app opens or a sign-in step finishes. The one place this is decided: the entry
+ * redirect, the launch splash (it waits until this is known), and the Code and Name steps all read it, so a returning
+ * user goes straight from the splash to their screen and a new one walks the steps without a detour or a re-fetch.
+ */
+
+export type EntryHref =
+  | "/(auth)/phone"
+  | "/(auth)/name"
+  | "/(auth)/location"
+  | "/(customer)/(tabs)"
+  | "/(rider)/gate"
+  | "/(rider)/onboarding/tier"
+  | "/(rider)/onboarding/profile"
+  | "/(rider)/onboarding/documents"
+  | "/(rider)/onboarding/vehicle"
+  | "/(rider)/onboarding/review"
+  | "/(rider)/home";
+
+export const RIDER_STEP_HREFS: Record<RiderStep, EntryHref> = {
+  tier: "/(rider)/onboarding/tier",
+  profile: "/(rider)/onboarding/profile",
+  documents: "/(rider)/onboarding/documents",
+  vehicle: "/(rider)/onboarding/vehicle",
+  review: "/(rider)/onboarding/review",
+  home: "/(rider)/home",
+};
+
+export type RiderEntry =
+  | { kind: "loading" }
+  | { kind: "step"; step: RiderStep }
+  /** The rider's state couldn't be read: the gate screen reads it again and shows what went wrong. */
+  | { kind: "unknown" };
+
+export type EntryState = {
+  flavor: AppFlavor;
+  authLoading: boolean;
+  signedIn: boolean;
+  /** Customer flavor: name + privacy consent (F1.2). */
+  profile: ProfileGate;
+  /** Customer flavor: saved place (ADR-023). */
+  place: { loading: boolean; needsPlace: boolean };
+  /** Rider flavor: the next registration step. */
+  rider: RiderEntry;
+};
+
+export type EntryRoute =
+  /** Still loading: keep the splash (or the current step's completion) up. */
+  | { kind: "wait" }
+  /** Signed in, but the profile couldn't be read: offer a retry, never the Name step. */
+  | { kind: "retry" }
+  | { kind: "go"; href: EntryHref };
+
+export function entryRoute(s: EntryState): EntryRoute {
+  if (s.authLoading) return { kind: "wait" };
+  if (!s.signedIn) return go("/(auth)/phone");
+
+  if (s.flavor === "rider") {
+    if (s.rider.kind === "loading") return { kind: "wait" };
+    return go(s.rider.kind === "step" ? RIDER_STEP_HREFS[s.rider.step] : "/(rider)/gate");
+  }
+
+  // Name and privacy consent come before the place (F1.2).
+  if (s.profile.kind === "loading" || s.place.loading) return { kind: "wait" };
+  if (s.profile.kind === "unknown") return { kind: "retry" };
+  if (s.profile.name || s.profile.consent) return go("/(auth)/name");
+  if (s.place.needsPlace) return go("/(auth)/location");
+  return go("/(customer)/(tabs)");
+}
+
+function go(href: EntryHref): EntryRoute {
+  return { kind: "go", href };
+}

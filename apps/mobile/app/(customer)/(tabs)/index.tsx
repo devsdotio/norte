@@ -50,6 +50,7 @@ export default function CustomerHomeScreen() {
       header={
         <AppHeader
           tone="blue"
+          brand
           eyebrow={place ? "Delivering to" : "Set your drop-off"}
           eyebrowIcon="location"
           title={place ? `Brgy. ${place.barangay}` : "Bogo City"}

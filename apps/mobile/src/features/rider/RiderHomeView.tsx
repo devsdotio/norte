@@ -90,6 +90,7 @@ export function RiderHomeView(p: RiderHomeViewProps) {
       onRefresh={p.onRefresh}
       header={
         <AppHeader
+          brand
           eyebrow={r ? `Tier ${r.tier} rider` : "Rider"}
           title={
             p.online ? "You're online" : r && !r.kycApproved ? "Not verified yet" : "You're offline"

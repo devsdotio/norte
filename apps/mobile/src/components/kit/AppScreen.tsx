@@ -10,6 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
+import { useHeldBySplash } from "../splash/useSplashCatch";
 import { FadeIn, staggerDelay, useReducedMotion } from "./motion";
 import { color, space } from "./theme";
 
@@ -125,6 +126,8 @@ export function AppScreen({
       };
 
   const sections = React.Children.toArray(children).filter(Boolean);
+  // Under the launch splash, the sections wait and rise in step with its exit instead of finishing unseen.
+  const held = useHeldBySplash();
 
   return (
     <KeyboardAvoidingView
@@ -172,6 +175,7 @@ export function AppScreen({
               <FadeIn
                 key={(child as React.ReactElement).key ?? i}
                 delay={staggerDelay(i, 60)}
+                hold={held}
               >
                 {child}
               </FadeIn>

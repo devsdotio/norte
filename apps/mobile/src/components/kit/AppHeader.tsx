@@ -2,7 +2,9 @@ import type React from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useSplashCatch } from "../splash/useSplashCatch";
 import { Icon } from "./Icon";
+import { LogoMark } from "./logo";
 import { TOUCH, color, depth, sheen, font, radius, space, type } from "./theme";
 
 type AppHeaderProps = {
@@ -30,7 +32,15 @@ type AppHeaderProps = {
    * `stickyHeader`: square bottom, no shadow, the strip draws the edge.
    */
   attached?: boolean;
+  /**
+   * Shows the Norte mark above the title, on a person's home screen. On a cold start straight into this screen (a
+   * returning user), the launch splash's emblem flies into it.
+   */
+  brand?: boolean;
 };
+
+/** Brand mark width in the header; about the eyebrow line's height plus a little. */
+const BRAND_MARK_WIDTH = 30;
 
 /** Graphite Navy block with rounded bottom corners. */
 export function AppHeader({
@@ -44,9 +54,12 @@ export function AppHeader({
   children,
   tone = "graphite",
   attached = false,
+  brand = false,
 }: AppHeaderProps) {
   const blue = tone === "blue";
   const insets = useSafeAreaInsets();
+  // Home is not all blue, so the splash's blue fades while its emblem lands here.
+  const splash = useSplashCatch("differs", brand);
 
   return (
     <View
@@ -68,6 +81,21 @@ export function AppHeader({
           <Icon name="arrow-back" size={18} color={color.white} />
           <Text style={styles.backText}>Back</Text>
         </Pressable>
+      ) : null}
+
+      {brand ? (
+        <View style={styles.brandRow}>
+          <View
+            ref={splash.markRef}
+            collapsable={false}
+            style={!splash.logoShown && styles.hidden}
+          >
+            <LogoMark variant={blue ? "onBlue" : "onDark"} size={BRAND_MARK_WIDTH} decorative />
+          </View>
+          <Text style={styles.brandWord} maxFontSizeMultiplier={1.3} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            norte
+          </Text>
+        </View>
       ) : null}
 
       <View style={styles.titleRow}>
@@ -171,6 +199,21 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: radius.xl,
     borderBottomRightRadius: radius.xl,
     boxShadow: depth.header,
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    marginBottom: space.md,
+  },
+  brandWord: {
+    fontFamily: font.extrabold,
+    fontSize: 20,
+    letterSpacing: -0.4,
+    color: color.white,
+  },
+  hidden: {
+    opacity: 0,
   },
   eyebrowBlue: {
     // White on Electric Blue (~5:1); the graphite eyebrow grey is too faint here.

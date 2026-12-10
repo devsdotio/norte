@@ -113,19 +113,3 @@ export async function clearPlaceSkipped(userId: string): Promise<void> {
   protoSkipped.delete(userId);
   await AsyncStorage.removeItem(skipKey(userId)).catch(() => undefined);
 }
-
-/**
- * Sign-up: whether to offer the Location step next (no saved place, not
- * skipped). If the check fails, offer it; it can still be skipped.
- */
-export async function shouldOfferPlaceStep(userId: string | undefined): Promise<boolean> {
-  try {
-    const [{ address }, skipped] = await Promise.all([
-      fetchDefaultCustomerAddress(),
-      userId ? hasSkippedPlace(userId) : Promise.resolve(false),
-    ]);
-    return !address && !skipped;
-  } catch {
-    return true;
-  }
-}

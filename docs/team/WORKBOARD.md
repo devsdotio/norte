@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-09 · by Torresypther with Claude Code (logo + splash committed `7ee62b1`, not pushed)
+**Last updated:** 2026-12-10 · by Torresypther with Claude Code (auth flow + splash → Home hand-off, UI/UX plan; uncommitted)
 
 ## Dev A — Rendyll · in progress
 
@@ -33,6 +33,8 @@
 - F1.7 unit photo · `xyp-frontend` · committed (`90f22c7`), not pushed · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · **on hosted** 2026-12-03 (see below) · SQL tests not run (no Docker)
 - Customer app UI · `xyp-frontend` · staging (to PR 33) merged in 2026-12-06 (`4cc218b`), not pushed · Request screen hides the form while an errand is active, now with the pay-the-store choice · not checked in the app
 - Logo + splash · `xyp-frontend` · committed `7ee62b1`, not pushed · winged-F mark in Electric Blue (`packages/shared/src/brand/logo.ts`, assets, app icons) wired into the mobile auth hero, splash and the admin sidebar/login · adds `react-native-svg` + `expo-splash-screen` · animated launch splash built (`docs/superpowers/plans/2026-12-09-splash-screen.md`); splash → sign-in flight hand-off and header lockup checked by the developer on a phone (Expo Go); native splash/icons still need a dev build · log `sessions/2026-12-09-torresypther-logo.md`
+- Auth flow + splash → Home · `xyp-frontend` · done locally, not committed · one entry rule (`src/lib/entry-route.ts`) for launch, Code and Name steps; riders skip the gate; signed-in launch flies the splash into the Home header mark · not checked on a phone · log `sessions/2026-12-10-torresypther-auth-flow-splash.md`
+- UI/UX plan · `docs/plans/2026-12-10-ui-ux-enhancements.md` · W1–W6 from 3 audits · **needs both devs on D1–D5** before W1.1/W1.2/W4.6
 - Tab bar · `xyp-frontend` · committed (`ede529b`), not pushed · only the active tab is labelled, in blue · next: PR `xyp-frontend` → `staging` (52 commits) · not checked in the app
 
 ## Up next (shared, ordered)

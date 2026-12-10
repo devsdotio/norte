@@ -9,38 +9,22 @@ import { Button, ErrorText } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { maskPhoneE164 } from "@/lib/phone";
 import { getAppFlavor } from "@/lib/flavor";
-import { shouldOfferPlaceStep } from "@/lib/customer-address";
-import { fetchOwnCustomerProfile, needsProfileStep } from "@/lib/customer-profile";
 import { haptics } from "@/lib/haptics";
+import { useAdvance } from "@/lib/use-advance";
 import { font, Icon } from "@/components/kit";
 
 const CODE_LENGTH = 6;
 
-/**
- * Customers without a name or with no consent to the current privacy notice
- * go to Name (F1.2); then new customers (no saved place, not skipped) go to
- * Location; others go Home.
- */
-async function nextCustomerStep(
-  userId: string | undefined,
-): Promise<"/(auth)/name" | "/(auth)/location" | "/(customer)/(tabs)"> {
-  if (!userId) return "/(auth)/name";
-  try {
-    const step = needsProfileStep(await fetchOwnCustomerProfile(userId));
-    if (step.name || step.consent) return "/(auth)/name";
-  } catch {
-    // If the check fails, ask: the Name step loads the profile again.
-    return "/(auth)/name";
-  }
-  return (await shouldOfferPlaceStep(userId)) ? "/(auth)/location" : "/(customer)/(tabs)";
-}
 const RESEND_SECONDS = 30;
 
 export default function VerifyScreen() {
   const router = useRouter();
   const { phone } = useLocalSearchParams<{ phone: string }>();
-  const { sendPhoneOtp, verifyPhoneOtp } = useAuth();
+  const { sendPhoneOtp, verifyPhoneOtp, refreshProfile } = useAuth();
   const isRider = getAppFlavor() === "rider";
+  // Where to go next is the app's one entry rule (name, place, rider step or Home), read from the account state
+  // the app loads anyway as the session arrives: no second fetch, and no detour through the entry screen.
+  const { advance, stuck } = useAdvance("/(auth)/verify");
 
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +33,7 @@ export default function VerifyScreen() {
   const [completing, setCompleting] = useState(false);
   const [resending, setResending] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
+  const verified = completing || !!stuck;
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -59,7 +44,7 @@ export default function VerifyScreen() {
   async function verify(value: string) {
     // One verification at a time: the 6th digit auto-verifies, and a tap on
     // "Verify code" meanwhile used to start a second one (and a second finish).
-    if (completing || loading) return;
+    if (verified || loading) return;
     if (!phone) {
       setError("Missing phone — go back and request a new code.");
       return;
@@ -79,20 +64,23 @@ export default function VerifyScreen() {
     // Location starts without a keyboard; close it while the step completes.
     Keyboard.dismiss();
     setCompleting(true);
-    // Work out the next step during the completion animation, then go there
-    // directly. (Going via "/" left the sign-in screens and flashed the
-    // entry spinner before redirecting: the "page refresh" between steps.)
-    const [next] = await Promise.all([
-      isRider ? Promise.resolve("/(rider)/gate" as const) : nextCustomerStep(result.userId),
-      new Promise((resolve) => setTimeout(resolve, STEP_COMPLETE_MS)),
-    ]);
-    router.replace(next);
+    // Let the step's completion play, then move on as soon as the account has loaded (usually already).
+    await new Promise((resolve) => setTimeout(resolve, STEP_COMPLETE_MS));
+    advance();
+  }
+
+  /** Signed in, but the account didn't load in time: read it again and carry on. */
+  async function onContinue() {
+    setLoading(true);
+    await refreshProfile();
+    setLoading(false);
+    advance();
   }
 
   function onChangeCode(value: string) {
     setCode(value);
     if (error) setError(null);
-    if (value.length === CODE_LENGTH && !loading) void verify(value);
+    if (value.length === CODE_LENGTH && !loading && !verified) void verify(value);
   }
 
   async function onResend() {
@@ -115,8 +103,8 @@ export default function VerifyScreen() {
 
   return (
     <AuthShell
-      completing={completing}
-      progress={code.length / CODE_LENGTH}
+      completing={verified}
+      progress={verified ? 1 : code.length / CODE_LENGTH}
       tag={isRider ? "Take Pabili and Padeliver jobs in Bogo City." : "Pabili and Padeliver in Bogo City."}
       headline={"Check your\nmessages."}
       heroArt="sms"
@@ -131,20 +119,24 @@ export default function VerifyScreen() {
         length={CODE_LENGTH}
         error={!!error}
       />
-      {error ? <ErrorText>{error}</ErrorText> : null}
+      {error || stuck ? <ErrorText>{(error ?? stuck) as string}</ErrorText> : null}
       {notice ? (
         <Text accessibilityLiveRegion="polite" style={styles.notice}>
           {notice}
         </Text>
       ) : null}
 
-      <Button
-        label="Verify code"
-        icon="checkmark"
-        onPress={() => verify(code)}
-        loading={loading}
-        disabled={code.length < CODE_LENGTH}
-      />
+      {stuck ? (
+        <Button label="Continue" icon="arrow-forward" onPress={() => void onContinue()} loading={loading} />
+      ) : (
+        <Button
+          label="Verify code"
+          icon="checkmark"
+          onPress={() => verify(code)}
+          loading={loading || completing}
+          disabled={code.length < CODE_LENGTH}
+        />
+      )}
 
       <View style={styles.row}>
         <Pressable
