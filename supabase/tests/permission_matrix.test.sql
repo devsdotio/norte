@@ -1,0 +1,231 @@
+-- Permission matrix (RISK_SCENARIOS P1): every public function has an expected audience, and its
+-- EXECUTE grants for anon / authenticated / service_role match it; SECURITY DEFINER functions pin
+-- search_path; every public table has RLS on and no anon writes. Run with: pnpm test:db
+--
+-- Adding a function? Add a row to expected_fn below, or fn_all_listed fails.
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
+select no_plan();
+
+-- class: 'client'   = authenticated may execute, anon may not
+--        'service'  = service_role only (admin_* and server-side helpers)
+--        'internal' = nobody outside the database (triggers, helpers called by other functions)
+--        'public'   = anon may execute (expected: none today)
+create temp table expected_fn (name text primary key, class text not null check (class in ('client','service','internal','public')));
+grant select on expected_fn to public;
+
+insert into expected_fn (name, class) values
+  -- service: web-admin calls these through createServiceClient()
+  ('admin_adjust_rider_credit', 'service'),
+  ('admin_cancel_errand', 'service'),
+  ('admin_customers', 'service'),
+  ('admin_release_rider_claims', 'service'),
+  ('admin_resolve_cancel_case', 'service'),
+  ('admin_review_kyc_document', 'service'),
+  ('admin_review_pin_report', 'service'),
+  ('admin_review_topup', 'service'),
+  ('admin_rider_credit_balances', 'service'),
+  ('admin_set_customer_status', 'service'),
+  ('admin_set_customer_trust_settings', 'service'),
+  ('admin_set_payment_settings', 'service'),
+  ('admin_set_rider_status', 'service'),
+  ('admin_set_zone_fare', 'service'),
+  ('assert_admin_profile', 'service'),
+  ('create_errand', 'service'),               -- old create path, revoked from apps (ADR-031); tests call it as service_role
+  ('expire_stale_rider_confirms', 'service'),  -- cron job
+  ('kyc_record_upload', 'service'),            -- kyc-upload Edge Function, service key
+  ('purge_delivery_quotes', 'service'),        -- cron job
+  ('set_profile_role', 'service'),             -- ops-only role change; refuses anyone but service_role/postgres
+  -- client: the mobile app calls these with the signed-in user's JWT
+  ('cancel_active_errand', 'client'),
+  ('create_errand_v2', 'client'),
+  ('customer_attach_seller_proof', 'client'),
+  ('customer_cancel_errand', 'client'),
+  ('customer_complete_profile', 'client'),
+  ('customer_expire_rider_confirm', 'client'), -- customer RPC by design (20251127170000); no app caller today
+  ('customer_select_rider', 'client'),
+  ('customer_select_rider_v2', 'client'),
+  ('customer_zone_at', 'client'),              -- helper, but the app calls it (customer-address.ts)
+  ('ensure_user_profile', 'client'),           -- customer RPC by design (20251128120000); no app caller today
+  ('match_riders_nearby', 'client'),           -- helper, but the app calls it (errands.ts)
+  ('quote_delivery', 'client'),
+  ('quote_rider_fees', 'client'),
+  ('rider_accept_errand', 'client'),
+  ('rider_accept_kyc_consent', 'client'),
+  ('rider_advance_errand', 'client'),
+  ('rider_credit_summary', 'client'),
+  ('rider_decline_errand', 'client'),
+  ('rider_errand_customer', 'client'),
+  ('rider_register', 'client'),
+  ('rider_report_wrong_pin', 'client'),
+  ('rider_request_topup', 'client'),
+  ('rider_save_identity', 'client'),
+  ('rider_save_vehicle', 'client'),
+  ('rider_set_online', 'client'),
+  ('rider_set_service_toggles', 'client'),
+  ('rider_settle_errand', 'client'),
+  ('rider_submit_dropoff_proof', 'client'),
+  ('rider_submit_kyc', 'client'),
+  ('rider_submit_receipt', 'client'),
+  ('rider_update_declared_cash', 'client'),
+  ('rider_update_location', 'client'),
+  ('save_customer_address', 'client'),
+  -- internal: trigger functions
+  ('ensure_rider_presence_row', 'internal'),
+  ('errands_rider_fee_lock', 'internal'),
+  ('handle_new_user', 'internal'),
+  ('profiles_guard_customer_trust', 'internal'),
+  ('profiles_lock_rider_name', 'internal'),
+  ('profiles_prevent_self_role_change', 'internal'),
+  ('rider_credit_ledger_append_only', 'internal'),
+  ('rider_profiles_force_offline', 'internal'),
+  ('rider_profiles_guard_protected_columns', 'internal'),
+  ('set_updated_at', 'internal'),
+  ('zone_fare_config_append_only', 'internal'),
+  -- internal: helpers only other functions call
+  ('assert_admin_actor', 'internal'),          -- admin_* call it as owner; 20251204160000 revokes it from service_role too
+  ('assert_quote_rate', 'internal'),
+  ('commission_for_delivery_fee', 'internal'),
+  ('credit_release_job_hold', 'internal'),
+  ('customer_order_gate', 'internal'),
+  ('customer_track_record', 'internal'),
+  ('estimate_road_meters', 'internal'),
+  ('fare_for_config', 'internal'),
+  ('fare_for_distance', 'internal'),            -- called by fare_for_config
+  ('float_reserve_centavos', 'internal'),
+  ('kyc_match_key', 'internal'),
+  ('log_errand_status_event', 'internal'),
+  ('log_rider_kyc_event', 'internal'),
+  ('point_or_null', 'internal'),
+  ('pricing_meters', 'internal'),
+  ('release_errand_float', 'internal'),
+  ('release_errand_float_on_cancel', 'internal'),
+  ('rider_assert_approved', 'internal'),
+  ('rider_assert_kyc_complete', 'internal'),
+  ('rider_assert_phone_verified', 'internal'),
+  ('rider_available_float_centavos', 'internal'), -- called by match_riders_nearby; apps use @norte/shared
+  ('rider_credit_available_centavos', 'internal'),
+  ('rider_credit_lock', 'internal'),
+  ('rider_kyc_is_editable', 'internal'),
+  ('rider_lock_editable', 'internal'),
+  ('rider_name_is_valid', 'internal'),
+  ('rider_required_kyc_kinds', 'internal'),
+  ('rider_sync_display_name', 'internal'),
+  ('rider_take_claims', 'internal'),
+  ('service_fee_for_goods', 'internal'),
+  ('tier_cap_centavos', 'internal'),
+  ('zone_current_fare', 'internal');
+
+-- One report row per function overload (by oid) in public, extension-owned functions excluded.
+-- ok = listed and its grants match the class rule. Both fn_grants_match and the probe use it.
+create function pg_temp.fn_grant_report()
+returns table (sig text, cls text, anon_x boolean, auth_x boolean, svc_x boolean, ok boolean)
+language sql stable as $$
+  with fns as (
+    select p.oid, p.proname::text as name, p.oid::regprocedure::text as sig
+    from pg_catalog.pg_proc as p
+    join pg_catalog.pg_namespace as n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and not exists (
+        select 1 from pg_catalog.pg_depend as d
+        where d.classid = 'pg_catalog.pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
+  ), g as (
+    select f.sig, e.class as cls,
+      has_function_privilege('anon', f.oid, 'EXECUTE') as anon_x,
+      has_function_privilege('authenticated', f.oid, 'EXECUTE') as auth_x,
+      has_function_privilege('service_role', f.oid, 'EXECUTE') as svc_x
+    from fns as f left join expected_fn as e on e.name = f.name
+  )
+  select g.sig, g.cls, g.anon_x, g.auth_x, g.svc_x,
+    coalesce((g.anon_x, g.auth_x, g.svc_x) = case g.cls
+      when 'client'   then (false, true,  true)
+      when 'service'  then (false, false, true)
+      when 'internal' then (false, false, false)
+      when 'public'   then (true,  true,  true)
+    end, false) as ok
+  from g;
+$$;
+
+-- fn_all_listed: a function nobody classified fails here (P1).
+select is(
+  (select coalesce(array_agg(r.sig order by r.sig), '{}') from pg_temp.fn_grant_report() as r where r.cls is null),
+  '{}'::text[],
+  'fn_all_listed: every public function has a row in expected_fn (array shows the missing ones)');
+
+-- fn_no_stale_rows: renamed or dropped functions leave no rows behind.
+select is(
+  (select coalesce(array_agg(e.name order by e.name), '{}') from expected_fn as e
+   where not exists (select 1 from pg_catalog.pg_proc as p
+                     where p.pronamespace = 'public'::regnamespace and p.proname = e.name)),
+  '{}'::text[],
+  'fn_no_stale_rows: every expected_fn row names an existing public function (array shows stale rows)');
+
+-- fn_grants_match: each overload's grants equal its class rule.
+select is(
+  (select coalesce(array_agg(format('%s [%s] anon=%s auth=%s service=%s', r.sig, r.cls, r.anon_x, r.auth_x, r.svc_x)
+                             order by r.sig), '{}')
+   from pg_temp.fn_grant_report() as r where r.cls is not null and not r.ok),
+  '{}'::text[],
+  'fn_grants_match: EXECUTE for anon/authenticated/service_role matches the class (array shows mismatches)');
+
+select is(
+  (select count(*)::int from pg_temp.fn_grant_report() as r where r.anon_x),
+  0, 'fn_grants_match: no public function is executable by anon (class public is unused)');
+
+-- definer_has_search_path: SECURITY DEFINER functions pin an empty search_path.
+select is(
+  (select coalesce(array_agg(p.oid::regprocedure::text order by 1), '{}')
+   from pg_catalog.pg_proc as p
+   where p.pronamespace = 'public'::regnamespace and p.prosecdef
+     and not (coalesce(p.proconfig, '{}') && array['search_path=""', 'search_path=']::text[])),
+  '{}'::text[],
+  'definer_has_search_path: every SECURITY DEFINER function sets search_path = '''' (array shows offenders)');
+
+-- rls_on_every_table / no_anon_table_writes
+select is(
+  (select coalesce(array_agg(c.relname::text order by 1), '{}')
+   from pg_catalog.pg_class as c
+   where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and not c.relrowsecurity
+     and not exists (select 1 from pg_catalog.pg_depend as d
+                     where d.classid = 'pg_catalog.pg_class'::regclass and d.objid = c.oid and d.deptype = 'e')),
+  '{}'::text[],
+  'rls_on_every_table: every public table has row level security on (array shows offenders)');
+
+select is(
+  (select coalesce(array_agg(c.relname::text order by 1), '{}')
+   from pg_catalog.pg_class as c
+   where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm', 'f')
+     and has_table_privilege('anon', c.oid, 'INSERT,UPDATE,DELETE')),
+  '{}'::text[],
+  'no_anon_table_writes: anon cannot insert, update or delete any public table (array shows offenders)');
+
+-- Internal trigger functions still fire for writers without EXECUTE on them (Postgres checks
+-- EXECUTE only when the trigger is created): service_role writes a profiles row directly.
+insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at) values
+  ('00000000-0000-4000-8000-00000000a7c1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000171', now());
+set local role service_role;
+select lives_ok(
+  $$update public.profiles set display_name = 'Matrix Probe' where id = '00000000-0000-4000-8000-00000000a7c1'$$,
+  'internal triggers: a service_role write on profiles fires its triggers without EXECUTE on them');
+reset role;
+select is(
+  (select display_name from public.profiles where id = '00000000-0000-4000-8000-00000000a7c1'),
+  'Matrix Probe', 'internal triggers: the service_role write landed');
+
+-- sweep_catches_default_grant (Review Focus 1): a new function shipped with Postgres' default
+-- grant (EXECUTE to PUBLIC, as for a function created by a role without our altered default
+-- privileges) is reported both as unlisted and as anon-executable by the same report.
+create function public.zz_probe() returns int language sql as 'select 1';
+grant execute on function public.zz_probe() to public;
+select ok(
+  exists (select 1 from pg_temp.fn_grant_report() as r
+          where r.sig = 'zz_probe()' and r.cls is null and r.anon_x and not r.ok),
+  'sweep_catches_default_grant: zz_probe is reported unlisted, anon-executable and not ok');
+select ok(
+  (select 'zz_probe()' = any(array_agg(r.sig)) from pg_temp.fn_grant_report() as r where r.cls is null),
+  'sweep_catches_default_grant: the fn_all_listed query would list zz_probe');
+drop function public.zz_probe();
+
+select * from finish();
+rollback;

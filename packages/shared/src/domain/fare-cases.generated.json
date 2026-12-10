@@ -1,0 +1,1418 @@
+[
+  {
+    "name": "random 1: flat at 9 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29993,"includedMeters":9606,"perKmCentavos":2655,"bands":[],"minFeeCentavos":19098,"maxFeeCentavos":19098,"roundingStepCentavos":8,"maxDistanceMeters":20000},
+    "meters": 9,
+    "fee": 19098
+  },
+  {
+    "name": "random 2: per_km at 1009 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":5,"includedMeters":1810,"perKmCentavos":2032,"bands":[],"minFeeCentavos":2,"maxFeeCentavos":2,"roundingStepCentavos":1,"maxDistanceMeters":1008},
+    "meters": 1009,
+    "fee": null
+  },
+  {
+    "name": "random 3: per_km at 1001 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29991,"includedMeters":13,"perKmCentavos":9,"bands":[],"minFeeCentavos":15081,"maxFeeCentavos":15081,"roundingStepCentavos":1,"maxDistanceMeters":1000},
+    "meters": 1001,
+    "fee": null
+  },
+  {
+    "name": "random 4: per_km at 7 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":28071,"includedMeters":7988,"perKmCentavos":2304,"bands":[],"minFeeCentavos":1,"maxFeeCentavos":1,"roundingStepCentavos":5044,"maxDistanceMeters":1000},
+    "meters": 7,
+    "fee": 1
+  },
+  {
+    "name": "random 5: flat at 98494 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29998,"includedMeters":7969,"perKmCentavos":4822,"bands":[],"minFeeCentavos":19991,"maxFeeCentavos":19991,"roundingStepCentavos":100,"maxDistanceMeters":98493},
+    "meters": 98494,
+    "fee": null
+  },
+  {
+    "name": "random 6: flat at 10 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":12,"includedMeters":9325,"perKmCentavos":0,"bands":[],"minFeeCentavos":18333,"maxFeeCentavos":18333,"roundingStepCentavos":10000,"maxDistanceMeters":20000},
+    "meters": 10,
+    "fee": 18333
+  },
+  {
+    "name": "random 7: bands at 5 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29995,"includedMeters":5,"perKmCentavos":1757,"bands":[{"upToMeters":20000,"feeCentavos":29989}],"minFeeCentavos":14730,"maxFeeCentavos":14730,"roundingStepCentavos":9991,"maxDistanceMeters":20000},
+    "meters": 5,
+    "fee": 14730
+  },
+  {
+    "name": "random 8: per_km at 6 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":4,"includedMeters":6119,"perKmCentavos":12,"bands":[],"minFeeCentavos":5542,"maxFeeCentavos":null,"roundingStepCentavos":1211,"maxDistanceMeters":81482},
+    "meters": 6,
+    "fee": 5542
+  },
+  {
+    "name": "random 9: bands at 3992 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":15354,"includedMeters":3992,"perKmCentavos":3587,"bands":[{"upToMeters":72477,"feeCentavos":26259}],"minFeeCentavos":15159,"maxFeeCentavos":15159,"roundingStepCentavos":10000,"maxDistanceMeters":72477},
+    "meters": 3992,
+    "fee": 15159
+  },
+  {
+    "name": "random 10: flat at 20001 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":13715,"includedMeters":4354,"perKmCentavos":1478,"bands":[],"minFeeCentavos":8964,"maxFeeCentavos":8964,"roundingStepCentavos":1,"maxDistanceMeters":20000},
+    "meters": 20001,
+    "fee": null
+  },
+  {
+    "name": "random 11: flat at 45849 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29997,"includedMeters":1077,"perKmCentavos":4990,"bands":[],"minFeeCentavos":9019,"maxFeeCentavos":19199,"roundingStepCentavos":11,"maxDistanceMeters":40860},
+    "meters": 45849,
+    "fee": null
+  },
+  {
+    "name": "random 12: bands at 6877 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":6,"includedMeters":11,"perKmCentavos":3911,"bands":[{"upToMeters":5,"feeCentavos":21064},{"upToMeters":9,"feeCentavos":7518},{"upToMeters":2719,"feeCentavos":0},{"upToMeters":4360,"feeCentavos":11626},{"upToMeters":8291,"feeCentavos":15830},{"upToMeters":10371,"feeCentavos":22744},{"upToMeters":12038,"feeCentavos":16056},{"upToMeters":12040,"feeCentavos":29992}],"minFeeCentavos":8041,"maxFeeCentavos":8041,"roundingStepCentavos":500,"maxDistanceMeters":12040},
+    "meters": 6877,
+    "fee": 8041
+  },
+  {
+    "name": "random 13: flat at 3 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":5,"includedMeters":3,"perKmCentavos":1608,"bands":[],"minFeeCentavos":13896,"maxFeeCentavos":13896,"roundingStepCentavos":3625,"maxDistanceMeters":1000},
+    "meters": 3,
+    "fee": 13896
+  },
+  {
+    "name": "random 14: flat at 13406 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":6254,"includedMeters":6,"perKmCentavos":1945,"bands":[],"minFeeCentavos":12,"maxFeeCentavos":35848,"roundingStepCentavos":6,"maxDistanceMeters":20000},
+    "meters": 13406,
+    "fee": 6258
+  },
+  {
+    "name": "random 15: flat at 3758 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":19421,"includedMeters":3758,"perKmCentavos":1431,"bands":[],"minFeeCentavos":15129,"maxFeeCentavos":65124,"roundingStepCentavos":100,"maxDistanceMeters":20000},
+    "meters": 3758,
+    "fee": 19500
+  },
+  {
+    "name": "random 16: flat at 8 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29991,"includedMeters":7985,"perKmCentavos":0,"bands":[],"minFeeCentavos":18864,"maxFeeCentavos":18864,"roundingStepCentavos":368,"maxDistanceMeters":100000},
+    "meters": 8,
+    "fee": 18864
+  },
+  {
+    "name": "random 17: per_km at 3389 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":20749,"includedMeters":6052,"perKmCentavos":3129,"bands":[],"minFeeCentavos":0,"maxFeeCentavos":0,"roundingStepCentavos":500,"maxDistanceMeters":1000},
+    "meters": 3389,
+    "fee": null
+  },
+  {
+    "name": "random 18: per_km at 8526 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29997,"includedMeters":9258,"perKmCentavos":2905,"bands":[],"minFeeCentavos":10469,"maxFeeCentavos":null,"roundingStepCentavos":500,"maxDistanceMeters":20000},
+    "meters": 8526,
+    "fee": 30000
+  },
+  {
+    "name": "random 19: bands at 9997 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":8959,"includedMeters":9997,"perKmCentavos":4260,"bands":[{"upToMeters":1006,"feeCentavos":745}],"minFeeCentavos":9980,"maxFeeCentavos":9980,"roundingStepCentavos":100,"maxDistanceMeters":1006},
+    "meters": 9997,
+    "fee": null
+  },
+  {
+    "name": "random 20: per_km at 2321 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":11521,"includedMeters":6537,"perKmCentavos":8,"bands":[],"minFeeCentavos":3172,"maxFeeCentavos":3172,"roundingStepCentavos":100,"maxDistanceMeters":1000},
+    "meters": 2321,
+    "fee": null
+  },
+  {
+    "name": "random 21: flat at 5652 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":14,"includedMeters":5652,"perKmCentavos":4531,"bands":[],"minFeeCentavos":19986,"maxFeeCentavos":19993,"roundingStepCentavos":1,"maxDistanceMeters":1001},
+    "meters": 5652,
+    "fee": null
+  },
+  {
+    "name": "random 22: bands at 0 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":17945,"includedMeters":9879,"perKmCentavos":4989,"bands":[{"upToMeters":791,"feeCentavos":6116},{"upToMeters":51281,"feeCentavos":784},{"upToMeters":68737,"feeCentavos":17289},{"upToMeters":68752,"feeCentavos":27671}],"minFeeCentavos":19104,"maxFeeCentavos":19104,"roundingStepCentavos":100,"maxDistanceMeters":68752},
+    "meters": 0,
+    "fee": 19104
+  },
+  {
+    "name": "random 23: per_km at 21536 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":20795,"includedMeters":7023,"perKmCentavos":1342,"bands":[],"minFeeCentavos":16875,"maxFeeCentavos":16875,"roundingStepCentavos":100,"maxDistanceMeters":100000},
+    "meters": 21536,
+    "fee": 16875
+  },
+  {
+    "name": "random 24: per_km at 5506 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":22562,"includedMeters":9791,"perKmCentavos":2827,"bands":[],"minFeeCentavos":18342,"maxFeeCentavos":18346,"roundingStepCentavos":1,"maxDistanceMeters":1006},
+    "meters": 5506,
+    "fee": null
+  },
+  {
+    "name": "random 25: bands at 0 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29991,"includedMeters":8368,"perKmCentavos":2,"bands":[{"upToMeters":3,"feeCentavos":287},{"upToMeters":499,"feeCentavos":3926},{"upToMeters":528,"feeCentavos":29999},{"upToMeters":700,"feeCentavos":23045},{"upToMeters":770,"feeCentavos":29991},{"upToMeters":1000,"feeCentavos":16118}],"minFeeCentavos":12267,"maxFeeCentavos":62258,"roundingStepCentavos":100,"maxDistanceMeters":1000},
+    "meters": 0,
+    "fee": 12267
+  },
+  {
+    "name": "random 26: bands at 8 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":15973,"includedMeters":2843,"perKmCentavos":1,"bands":[{"upToMeters":17707,"feeCentavos":16000},{"upToMeters":23533,"feeCentavos":28799},{"upToMeters":31398,"feeCentavos":0},{"upToMeters":36661,"feeCentavos":19983}],"minFeeCentavos":10640,"maxFeeCentavos":10640,"roundingStepCentavos":500,"maxDistanceMeters":36661},
+    "meters": 8,
+    "fee": 10640
+  },
+  {
+    "name": "random 27: per_km at 36041 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":28278,"includedMeters":9987,"perKmCentavos":3665,"bands":[],"minFeeCentavos":6130,"maxFeeCentavos":54591,"roundingStepCentavos":1560,"maxDistanceMeters":100000},
+    "meters": 36041,
+    "fee": 54591
+  },
+  {
+    "name": "random 28: flat at 664 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":10,"includedMeters":1455,"perKmCentavos":3886,"bands":[],"minFeeCentavos":2968,"maxFeeCentavos":2968,"roundingStepCentavos":100,"maxDistanceMeters":1000},
+    "meters": 664,
+    "fee": 2968
+  },
+  {
+    "name": "random 29: per_km at 20001 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":19068,"includedMeters":8161,"perKmCentavos":862,"bands":[],"minFeeCentavos":14,"maxFeeCentavos":9847,"roundingStepCentavos":10000,"maxDistanceMeters":20000},
+    "meters": 20001,
+    "fee": null
+  },
+  {
+    "name": "random 30: per_km at 100001 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":6403,"includedMeters":7059,"perKmCentavos":4998,"bands":[],"minFeeCentavos":15397,"maxFeeCentavos":null,"roundingStepCentavos":10000,"maxDistanceMeters":100000},
+    "meters": 100001,
+    "fee": null
+  },
+  {
+    "name": "random 31: per_km at 0 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":27251,"includedMeters":13,"perKmCentavos":2585,"bands":[],"minFeeCentavos":14877,"maxFeeCentavos":14877,"roundingStepCentavos":9243,"maxDistanceMeters":6937},
+    "meters": 0,
+    "fee": 14877
+  },
+  {
+    "name": "random 32: per_km at 0 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":26290,"includedMeters":8072,"perKmCentavos":4999,"bands":[],"minFeeCentavos":4453,"maxFeeCentavos":4453,"roundingStepCentavos":500,"maxDistanceMeters":20000},
+    "meters": 0,
+    "fee": 4453
+  },
+  {
+    "name": "random 33: bands at 1 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":26838,"includedMeters":1,"perKmCentavos":4990,"bands":[{"upToMeters":99579,"feeCentavos":7073}],"minFeeCentavos":728,"maxFeeCentavos":728,"roundingStepCentavos":388,"maxDistanceMeters":99579},
+    "meters": 1,
+    "fee": 728
+  },
+  {
+    "name": "random 34: per_km at 3157 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":15461,"includedMeters":3157,"perKmCentavos":1594,"bands":[],"minFeeCentavos":8,"maxFeeCentavos":8,"roundingStepCentavos":10000,"maxDistanceMeters":3302},
+    "meters": 3157,
+    "fee": 8
+  },
+  {
+    "name": "random 35: per_km at 0 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":5,"includedMeters":1859,"perKmCentavos":2236,"bands":[],"minFeeCentavos":3407,"maxFeeCentavos":3407,"roundingStepCentavos":1,"maxDistanceMeters":1000},
+    "meters": 0,
+    "fee": 3407
+  },
+  {
+    "name": "random 36: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29779,"includedMeters":3616,"perKmCentavos":4636,"bands":[],"minFeeCentavos":9560,"maxFeeCentavos":9563,"roundingStepCentavos":8570,"maxDistanceMeters":20000},
+    "meters": 0,
+    "fee": 9563
+  },
+  {
+    "name": "random 37: per_km at 96113 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":14,"includedMeters":5262,"perKmCentavos":238,"bands":[],"minFeeCentavos":12,"maxFeeCentavos":13,"roundingStepCentavos":6626,"maxDistanceMeters":96113},
+    "meters": 96113,
+    "fee": 13
+  },
+  {
+    "name": "random 38: bands at 7 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":3215,"includedMeters":7,"perKmCentavos":4,"bands":[{"upToMeters":2065,"feeCentavos":1609},{"upToMeters":4419,"feeCentavos":3},{"upToMeters":4747,"feeCentavos":11},{"upToMeters":6193,"feeCentavos":18049},{"upToMeters":13556,"feeCentavos":17235},{"upToMeters":15646,"feeCentavos":21456},{"upToMeters":15759,"feeCentavos":0},{"upToMeters":17626,"feeCentavos":2838},{"upToMeters":20000,"feeCentavos":11}],"minFeeCentavos":14779,"maxFeeCentavos":14779,"roundingStepCentavos":2242,"maxDistanceMeters":20000},
+    "meters": 7,
+    "fee": 14779
+  },
+  {
+    "name": "random 39: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":1260,"includedMeters":3880,"perKmCentavos":4999,"bands":[],"minFeeCentavos":6,"maxFeeCentavos":49998,"roundingStepCentavos":4396,"maxDistanceMeters":32538},
+    "meters": 0,
+    "fee": 4396
+  },
+  {
+    "name": "random 40: flat at 1000 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":3,"includedMeters":1166,"perKmCentavos":3,"bands":[],"minFeeCentavos":14,"maxFeeCentavos":null,"roundingStepCentavos":1,"maxDistanceMeters":1000},
+    "meters": 1000,
+    "fee": 14
+  },
+  {
+    "name": "random 41: per_km at 45039 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":4162,"includedMeters":4762,"perKmCentavos":1,"bands":[],"minFeeCentavos":6,"maxFeeCentavos":11276,"roundingStepCentavos":10000,"maxDistanceMeters":63977},
+    "meters": 45039,
+    "fee": 10000
+  },
+  {
+    "name": "random 42: flat at 9592 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29986,"includedMeters":9992,"perKmCentavos":4996,"bands":[],"minFeeCentavos":19986,"maxFeeCentavos":19986,"roundingStepCentavos":7473,"maxDistanceMeters":20000},
+    "meters": 9592,
+    "fee": 19986
+  },
+  {
+    "name": "random 43: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":23783,"includedMeters":0,"perKmCentavos":126,"bands":[],"minFeeCentavos":4337,"maxFeeCentavos":4337,"roundingStepCentavos":10000,"maxDistanceMeters":1000},
+    "meters": 0,
+    "fee": 4337
+  },
+  {
+    "name": "random 44: bands at 3 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":2206,"includedMeters":7913,"perKmCentavos":12,"bands":[{"upToMeters":1046,"feeCentavos":6134},{"upToMeters":14051,"feeCentavos":7212},{"upToMeters":19127,"feeCentavos":12},{"upToMeters":19356,"feeCentavos":29991},{"upToMeters":20000,"feeCentavos":24478}],"minFeeCentavos":16522,"maxFeeCentavos":66513,"roundingStepCentavos":1,"maxDistanceMeters":20000},
+    "meters": 3,
+    "fee": 16522
+  },
+  {
+    "name": "random 45: flat at 8 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":27270,"includedMeters":5190,"perKmCentavos":1345,"bands":[],"minFeeCentavos":7058,"maxFeeCentavos":7058,"roundingStepCentavos":4766,"maxDistanceMeters":100000},
+    "meters": 8,
+    "fee": 7058
+  },
+  {
+    "name": "random 46: flat at 9 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":60,"includedMeters":4192,"perKmCentavos":2946,"bands":[],"minFeeCentavos":18424,"maxFeeCentavos":49949,"roundingStepCentavos":10000,"maxDistanceMeters":1000},
+    "meters": 9,
+    "fee": 18424
+  },
+  {
+    "name": "random 47: flat at 1000 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":22683,"includedMeters":8150,"perKmCentavos":3707,"bands":[],"minFeeCentavos":7881,"maxFeeCentavos":12328,"roundingStepCentavos":1673,"maxDistanceMeters":1000},
+    "meters": 1000,
+    "fee": 12328
+  },
+  {
+    "name": "random 48: flat at 11581 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":21068,"includedMeters":1,"perKmCentavos":10,"bands":[],"minFeeCentavos":4787,"maxFeeCentavos":45772,"roundingStepCentavos":100,"maxDistanceMeters":14636},
+    "meters": 11581,
+    "fee": 21100
+  },
+  {
+    "name": "random 49: flat at 61011 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":3315,"includedMeters":5382,"perKmCentavos":4996,"bands":[],"minFeeCentavos":569,"maxFeeCentavos":13102,"roundingStepCentavos":9999,"maxDistanceMeters":56017},
+    "meters": 61011,
+    "fee": null
+  },
+  {
+    "name": "random 50: bands at 12 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":18853,"includedMeters":12,"perKmCentavos":4992,"bands":[{"upToMeters":10928,"feeCentavos":9},{"upToMeters":11817,"feeCentavos":21902},{"upToMeters":41884,"feeCentavos":7424},{"upToMeters":42135,"feeCentavos":2224},{"upToMeters":72716,"feeCentavos":5111},{"upToMeters":72895,"feeCentavos":16274},{"upToMeters":97924,"feeCentavos":893},{"upToMeters":100000,"feeCentavos":13190}],"minFeeCentavos":19399,"maxFeeCentavos":19399,"roundingStepCentavos":500,"maxDistanceMeters":100000},
+    "meters": 12,
+    "fee": 19399
+  },
+  {
+    "name": "random 51: flat at 7 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29989,"includedMeters":9977,"perKmCentavos":4575,"bands":[],"minFeeCentavos":3809,"maxFeeCentavos":49336,"roundingStepCentavos":6295,"maxDistanceMeters":1000},
+    "meters": 7,
+    "fee": 31475
+  },
+  {
+    "name": "random 52: bands at 9988 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":1,"includedMeters":9988,"perKmCentavos":1,"bands":[{"upToMeters":364,"feeCentavos":11},{"upToMeters":1004,"feeCentavos":10}],"minFeeCentavos":18985,"maxFeeCentavos":18992,"roundingStepCentavos":2645,"maxDistanceMeters":1004},
+    "meters": 9988,
+    "fee": null
+  },
+  {
+    "name": "random 53: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":8579,"includedMeters":8432,"perKmCentavos":1533,"bands":[],"minFeeCentavos":8697,"maxFeeCentavos":8697,"roundingStepCentavos":3450,"maxDistanceMeters":100000},
+    "meters": 0,
+    "fee": 8697
+  },
+  {
+    "name": "random 54: per_km at 1000 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29990,"includedMeters":7309,"perKmCentavos":4345,"bands":[],"minFeeCentavos":6,"maxFeeCentavos":6,"roundingStepCentavos":1,"maxDistanceMeters":1000},
+    "meters": 1000,
+    "fee": 6
+  },
+  {
+    "name": "random 55: bands at 790 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":12,"includedMeters":248,"perKmCentavos":4992,"bands":[{"upToMeters":29767,"feeCentavos":7},{"upToMeters":65856,"feeCentavos":28299}],"minFeeCentavos":5946,"maxFeeCentavos":5948,"roundingStepCentavos":9995,"maxDistanceMeters":65856},
+    "meters": 790,
+    "fee": 5948
+  },
+  {
+    "name": "random 56: bands at 70455 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29989,"includedMeters":1,"perKmCentavos":3754,"bands":[{"upToMeters":5392,"feeCentavos":8},{"upToMeters":9832,"feeCentavos":6553},{"upToMeters":9924,"feeCentavos":29235},{"upToMeters":11771,"feeCentavos":29992},{"upToMeters":34764,"feeCentavos":11080},{"upToMeters":40589,"feeCentavos":15711},{"upToMeters":52383,"feeCentavos":14948},{"upToMeters":52453,"feeCentavos":6},{"upToMeters":64755,"feeCentavos":29994},{"upToMeters":70454,"feeCentavos":915}],"minFeeCentavos":6130,"maxFeeCentavos":null,"roundingStepCentavos":1,"maxDistanceMeters":70454},
+    "meters": 70455,
+    "fee": null
+  },
+  {
+    "name": "random 57: per_km at 0 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":11,"includedMeters":681,"perKmCentavos":1688,"bands":[],"minFeeCentavos":6686,"maxFeeCentavos":null,"roundingStepCentavos":7255,"maxDistanceMeters":20000},
+    "meters": 0,
+    "fee": 7255
+  },
+  {
+    "name": "random 58: bands at 94040 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":22946,"includedMeters":3548,"perKmCentavos":8,"bands":[{"upToMeters":1129,"feeCentavos":12294},{"upToMeters":3287,"feeCentavos":21434},{"upToMeters":4205,"feeCentavos":29989},{"upToMeters":63221,"feeCentavos":29665},{"upToMeters":76431,"feeCentavos":29998},{"upToMeters":91499,"feeCentavos":29994},{"upToMeters":94040,"feeCentavos":29991}],"minFeeCentavos":11,"maxFeeCentavos":27426,"roundingStepCentavos":10000,"maxDistanceMeters":94040},
+    "meters": 94040,
+    "fee": 27426
+  },
+  {
+    "name": "random 59: flat at 11 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":14997,"includedMeters":9993,"perKmCentavos":2708,"bands":[],"minFeeCentavos":11154,"maxFeeCentavos":11154,"roundingStepCentavos":8121,"maxDistanceMeters":100000},
+    "meters": 11,
+    "fee": 11154
+  },
+  {
+    "name": "random 60: per_km at 11 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":537,"includedMeters":3,"perKmCentavos":3913,"bands":[],"minFeeCentavos":12398,"maxFeeCentavos":12398,"roundingStepCentavos":500,"maxDistanceMeters":20000},
+    "meters": 11,
+    "fee": 12398
+  },
+  {
+    "name": "random 61: bands at 99990 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":6,"includedMeters":12,"perKmCentavos":6,"bands":[{"upToMeters":5505,"feeCentavos":8927},{"upToMeters":13092,"feeCentavos":29997},{"upToMeters":27657,"feeCentavos":6724},{"upToMeters":37190,"feeCentavos":29997},{"upToMeters":37892,"feeCentavos":5},{"upToMeters":40235,"feeCentavos":29465},{"upToMeters":49714,"feeCentavos":8127},{"upToMeters":62785,"feeCentavos":19402},{"upToMeters":99990,"feeCentavos":28683}],"minFeeCentavos":16434,"maxFeeCentavos":16434,"roundingStepCentavos":6154,"maxDistanceMeters":99990},
+    "meters": 99990,
+    "fee": 16434
+  },
+  {
+    "name": "random 62: bands at 68836 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":10,"includedMeters":11,"perKmCentavos":12,"bands":[{"upToMeters":2402,"feeCentavos":1717},{"upToMeters":4426,"feeCentavos":28256},{"upToMeters":20761,"feeCentavos":16529},{"upToMeters":21953,"feeCentavos":8},{"upToMeters":71130,"feeCentavos":14860},{"upToMeters":89641,"feeCentavos":5}],"minFeeCentavos":13,"maxFeeCentavos":null,"roundingStepCentavos":8,"maxDistanceMeters":89641},
+    "meters": 68836,
+    "fee": 14864
+  },
+  {
+    "name": "random 63: per_km at 72226 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":7586,"includedMeters":0,"perKmCentavos":4249,"bands":[],"minFeeCentavos":12462,"maxFeeCentavos":12462,"roundingStepCentavos":6058,"maxDistanceMeters":100000},
+    "meters": 72226,
+    "fee": 12462
+  },
+  {
+    "name": "random 64: flat at 67346 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":27969,"includedMeters":517,"perKmCentavos":3444,"bands":[],"minFeeCentavos":2,"maxFeeCentavos":2,"roundingStepCentavos":8708,"maxDistanceMeters":67346},
+    "meters": 67346,
+    "fee": 2
+  },
+  {
+    "name": "random 65: per_km at 11 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":14745,"includedMeters":11,"perKmCentavos":563,"bands":[],"minFeeCentavos":19992,"maxFeeCentavos":45753,"roundingStepCentavos":10000,"maxDistanceMeters":100000},
+    "meters": 11,
+    "fee": 20000
+  },
+  {
+    "name": "random 66: bands at 4867 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":18509,"includedMeters":4867,"perKmCentavos":498,"bands":[{"upToMeters":4983,"feeCentavos":6118},{"upToMeters":11070,"feeCentavos":29996},{"upToMeters":11215,"feeCentavos":7},{"upToMeters":20000,"feeCentavos":3465}],"minFeeCentavos":14514,"maxFeeCentavos":14514,"roundingStepCentavos":500,"maxDistanceMeters":20000},
+    "meters": 4867,
+    "fee": 14514
+  },
+  {
+    "name": "random 67: per_km at 6783 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":6,"includedMeters":336,"perKmCentavos":4675,"bands":[],"minFeeCentavos":1,"maxFeeCentavos":13,"roundingStepCentavos":1,"maxDistanceMeters":6782},
+    "meters": 6783,
+    "fee": null
+  },
+  {
+    "name": "random 68: per_km at 0 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":23464,"includedMeters":2,"perKmCentavos":2420,"bands":[],"minFeeCentavos":4060,"maxFeeCentavos":34564,"roundingStepCentavos":1766,"maxDistanceMeters":40915},
+    "meters": 0,
+    "fee": 24724
+  },
+  {
+    "name": "random 69: per_km at 8958 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":4433,"includedMeters":7243,"perKmCentavos":2284,"bands":[],"minFeeCentavos":14410,"maxFeeCentavos":14410,"roundingStepCentavos":100,"maxDistanceMeters":20000},
+    "meters": 8958,
+    "fee": 14410
+  },
+  {
+    "name": "random 70: bands at 67331 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":4761,"includedMeters":6016,"perKmCentavos":0,"bands":[{"upToMeters":28749,"feeCentavos":7547},{"upToMeters":37441,"feeCentavos":2041},{"upToMeters":52181,"feeCentavos":8},{"upToMeters":52757,"feeCentavos":29665},{"upToMeters":67330,"feeCentavos":13559}],"minFeeCentavos":19994,"maxFeeCentavos":28707,"roundingStepCentavos":16,"maxDistanceMeters":67330},
+    "meters": 67331,
+    "fee": null
+  },
+  {
+    "name": "random 71: bands at 4 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":12410,"includedMeters":52,"perKmCentavos":4988,"bands":[{"upToMeters":726,"feeCentavos":29999},{"upToMeters":3048,"feeCentavos":11},{"upToMeters":8376,"feeCentavos":22692},{"upToMeters":11551,"feeCentavos":28499},{"upToMeters":13004,"feeCentavos":3083},{"upToMeters":13131,"feeCentavos":7695},{"upToMeters":14177,"feeCentavos":29137},{"upToMeters":18056,"feeCentavos":23712},{"upToMeters":20000,"feeCentavos":15735}],"minFeeCentavos":1814,"maxFeeCentavos":1814,"roundingStepCentavos":3160,"maxDistanceMeters":20000},
+    "meters": 4,
+    "fee": 1814
+  },
+  {
+    "name": "random 72: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":3022,"includedMeters":9989,"perKmCentavos":456,"bands":[],"minFeeCentavos":8155,"maxFeeCentavos":null,"roundingStepCentavos":4,"maxDistanceMeters":100000},
+    "meters": 0,
+    "fee": 8155
+  },
+  {
+    "name": "random 73: per_km at 6943 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29996,"includedMeters":6943,"perKmCentavos":680,"bands":[],"minFeeCentavos":14223,"maxFeeCentavos":14223,"roundingStepCentavos":1,"maxDistanceMeters":1000},
+    "meters": 6943,
+    "fee": null
+  },
+  {
+    "name": "random 74: flat at 67888 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29995,"includedMeters":8069,"perKmCentavos":280,"bands":[],"minFeeCentavos":19826,"maxFeeCentavos":19826,"roundingStepCentavos":500,"maxDistanceMeters":67888},
+    "meters": 67888,
+    "fee": 19826
+  },
+  {
+    "name": "random 75: per_km at 11422 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":7,"includedMeters":1961,"perKmCentavos":4834,"bands":[],"minFeeCentavos":1561,"maxFeeCentavos":1561,"roundingStepCentavos":9628,"maxDistanceMeters":11421},
+    "meters": 11422,
+    "fee": null
+  },
+  {
+    "name": "random 76: per_km at 64608 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":12722,"includedMeters":711,"perKmCentavos":9,"bands":[],"minFeeCentavos":8919,"maxFeeCentavos":32648,"roundingStepCentavos":500,"maxDistanceMeters":64536},
+    "meters": 64608,
+    "fee": null
+  },
+  {
+    "name": "random 77: flat at 1 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":18306,"includedMeters":9855,"perKmCentavos":131,"bands":[],"minFeeCentavos":5663,"maxFeeCentavos":5663,"roundingStepCentavos":10,"maxDistanceMeters":1006},
+    "meters": 1,
+    "fee": 5663
+  },
+  {
+    "name": "random 78: per_km at 7 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":18878,"includedMeters":4,"perKmCentavos":1959,"bands":[],"minFeeCentavos":19836,"maxFeeCentavos":19836,"roundingStepCentavos":100,"maxDistanceMeters":100000},
+    "meters": 7,
+    "fee": 19836
+  },
+  {
+    "name": "random 79: per_km at 52635 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":19929,"includedMeters":12,"perKmCentavos":3520,"bands":[],"minFeeCentavos":3024,"maxFeeCentavos":53020,"roundingStepCentavos":9996,"maxDistanceMeters":52634},
+    "meters": 52635,
+    "fee": null
+  },
+  {
+    "name": "random 80: bands at 11 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":1563,"includedMeters":5931,"perKmCentavos":4870,"bands":[{"upToMeters":13476,"feeCentavos":14},{"upToMeters":37005,"feeCentavos":25455},{"upToMeters":40256,"feeCentavos":30000},{"upToMeters":42799,"feeCentavos":28050},{"upToMeters":46040,"feeCentavos":29993},{"upToMeters":46841,"feeCentavos":9251},{"upToMeters":62167,"feeCentavos":25370},{"upToMeters":71091,"feeCentavos":14},{"upToMeters":75803,"feeCentavos":15930},{"upToMeters":100000,"feeCentavos":7}],"minFeeCentavos":10545,"maxFeeCentavos":null,"roundingStepCentavos":100,"maxDistanceMeters":100000},
+    "meters": 11,
+    "fee": 10545
+  },
+  {
+    "name": "random 81: flat at 24620 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":15510,"includedMeters":6871,"perKmCentavos":4990,"bands":[],"minFeeCentavos":8955,"maxFeeCentavos":8955,"roundingStepCentavos":1,"maxDistanceMeters":100000},
+    "meters": 24620,
+    "fee": 8955
+  },
+  {
+    "name": "random 82: bands at 1555 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":181,"includedMeters":3,"perKmCentavos":1757,"bands":[{"upToMeters":1000,"feeCentavos":24634}],"minFeeCentavos":435,"maxFeeCentavos":435,"roundingStepCentavos":8656,"maxDistanceMeters":1000},
+    "meters": 1555,
+    "fee": null
+  },
+  {
+    "name": "random 83: per_km at 63078 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":9422,"includedMeters":617,"perKmCentavos":30,"bands":[],"minFeeCentavos":6353,"maxFeeCentavos":6353,"roundingStepCentavos":4,"maxDistanceMeters":62186},
+    "meters": 63078,
+    "fee": null
+  },
+  {
+    "name": "random 84: flat at 88400 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":18442,"includedMeters":5993,"perKmCentavos":2113,"bands":[],"minFeeCentavos":6423,"maxFeeCentavos":6430,"roundingStepCentavos":1,"maxDistanceMeters":100000},
+    "meters": 88400,
+    "fee": 6430
+  },
+  {
+    "name": "random 85: per_km at 24042 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":25476,"includedMeters":13,"perKmCentavos":4163,"bands":[],"minFeeCentavos":17528,"maxFeeCentavos":17539,"roundingStepCentavos":10000,"maxDistanceMeters":100000},
+    "meters": 24042,
+    "fee": 17539
+  },
+  {
+    "name": "random 86: bands at 30801 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29994,"includedMeters":3131,"perKmCentavos":3406,"bands":[{"upToMeters":7672,"feeCentavos":29996},{"upToMeters":22949,"feeCentavos":19159},{"upToMeters":23189,"feeCentavos":29996},{"upToMeters":30625,"feeCentavos":12522}],"minFeeCentavos":19987,"maxFeeCentavos":19987,"roundingStepCentavos":10000,"maxDistanceMeters":30625},
+    "meters": 30801,
+    "fee": null
+  },
+  {
+    "name": "random 87: per_km at 52853 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":10006,"includedMeters":13,"perKmCentavos":2,"bands":[],"minFeeCentavos":4150,"maxFeeCentavos":4150,"roundingStepCentavos":1775,"maxDistanceMeters":52852},
+    "meters": 52853,
+    "fee": null
+  },
+  {
+    "name": "random 88: bands at 12464 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":13,"includedMeters":4800,"perKmCentavos":4990,"bands":[{"upToMeters":6811,"feeCentavos":14},{"upToMeters":8514,"feeCentavos":26244},{"upToMeters":60160,"feeCentavos":8565},{"upToMeters":62522,"feeCentavos":11477},{"upToMeters":71680,"feeCentavos":29993},{"upToMeters":99995,"feeCentavos":9}],"minFeeCentavos":4,"maxFeeCentavos":4,"roundingStepCentavos":100,"maxDistanceMeters":99995},
+    "meters": 12464,
+    "fee": 4
+  },
+  {
+    "name": "random 89: flat at 6868 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":3,"includedMeters":9988,"perKmCentavos":0,"bands":[],"minFeeCentavos":10855,"maxFeeCentavos":10857,"roundingStepCentavos":9477,"maxDistanceMeters":6867},
+    "meters": 6868,
+    "fee": null
+  },
+  {
+    "name": "random 90: per_km at 1520 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":12102,"includedMeters":1520,"perKmCentavos":5,"bands":[],"minFeeCentavos":19991,"maxFeeCentavos":53284,"roundingStepCentavos":13,"maxDistanceMeters":16327},
+    "meters": 1520,
+    "fee": 19991
+  },
+  {
+    "name": "random 91: bands at 66 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29987,"includedMeters":9469,"perKmCentavos":6,"bands":[{"upToMeters":8553,"feeCentavos":27276},{"upToMeters":9721,"feeCentavos":28972},{"upToMeters":19000,"feeCentavos":29975},{"upToMeters":20000,"feeCentavos":29747}],"minFeeCentavos":14344,"maxFeeCentavos":null,"roundingStepCentavos":100,"maxDistanceMeters":20000},
+    "meters": 66,
+    "fee": 27300
+  },
+  {
+    "name": "random 92: per_km at 2875 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":26165,"includedMeters":2875,"perKmCentavos":9,"bands":[],"minFeeCentavos":15329,"maxFeeCentavos":35445,"roundingStepCentavos":500,"maxDistanceMeters":99996},
+    "meters": 2875,
+    "fee": 26500
+  },
+  {
+    "name": "random 93: bands at 0 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":14068,"includedMeters":9991,"perKmCentavos":1,"bands":[{"upToMeters":245,"feeCentavos":29995},{"upToMeters":270,"feeCentavos":20321},{"upToMeters":580,"feeCentavos":18765},{"upToMeters":1000,"feeCentavos":16110}],"minFeeCentavos":8785,"maxFeeCentavos":8785,"roundingStepCentavos":1,"maxDistanceMeters":1000},
+    "meters": 0,
+    "fee": 8785
+  },
+  {
+    "name": "random 94: bands at 31570 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":10616,"includedMeters":9402,"perKmCentavos":3659,"bands":[{"upToMeters":1548,"feeCentavos":4},{"upToMeters":18098,"feeCentavos":4802},{"upToMeters":31569,"feeCentavos":3168}],"minFeeCentavos":14,"maxFeeCentavos":48624,"roundingStepCentavos":1,"maxDistanceMeters":31569},
+    "meters": 31570,
+    "fee": null
+  },
+  {
+    "name": "random 95: flat at 12522 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":5,"includedMeters":9997,"perKmCentavos":5,"bands":[],"minFeeCentavos":19999,"maxFeeCentavos":null,"roundingStepCentavos":10000,"maxDistanceMeters":56578},
+    "meters": 12522,
+    "fee": 19999
+  },
+  {
+    "name": "random 96: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":22044,"includedMeters":6,"perKmCentavos":1927,"bands":[],"minFeeCentavos":9249,"maxFeeCentavos":9249,"roundingStepCentavos":1102,"maxDistanceMeters":1015},
+    "meters": 0,
+    "fee": 9249
+  },
+  {
+    "name": "random 97: flat at 23492 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":7,"includedMeters":3413,"perKmCentavos":12,"bands":[],"minFeeCentavos":7,"maxFeeCentavos":7,"roundingStepCentavos":4900,"maxDistanceMeters":65843},
+    "meters": 23492,
+    "fee": 7
+  },
+  {
+    "name": "random 98: per_km at 1001 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":24562,"includedMeters":4,"perKmCentavos":3238,"bands":[],"minFeeCentavos":9,"maxFeeCentavos":26887,"roundingStepCentavos":64,"maxDistanceMeters":1000},
+    "meters": 1001,
+    "fee": null
+  },
+  {
+    "name": "random 99: bands at 8 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":14,"includedMeters":4167,"perKmCentavos":4990,"bands":[{"upToMeters":4841,"feeCentavos":18586},{"upToMeters":24044,"feeCentavos":28626},{"upToMeters":24046,"feeCentavos":9531}],"minFeeCentavos":4,"maxFeeCentavos":4,"roundingStepCentavos":1,"maxDistanceMeters":24046},
+    "meters": 8,
+    "fee": 4
+  },
+  {
+    "name": "random 100: per_km at 22760 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29485,"includedMeters":3,"perKmCentavos":809,"bands":[],"minFeeCentavos":3419,"maxFeeCentavos":53404,"roundingStepCentavos":1,"maxDistanceMeters":77697},
+    "meters": 22760,
+    "fee": 47896
+  },
+  {
+    "name": "random 101: flat at 20001 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":16860,"includedMeters":9991,"perKmCentavos":2977,"bands":[],"minFeeCentavos":1150,"maxFeeCentavos":1163,"roundingStepCentavos":100,"maxDistanceMeters":20000},
+    "meters": 20001,
+    "fee": null
+  },
+  {
+    "name": "random 102: flat at 20000 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":2238,"includedMeters":4392,"perKmCentavos":613,"bands":[],"minFeeCentavos":11259,"maxFeeCentavos":11259,"roundingStepCentavos":10000,"maxDistanceMeters":20000},
+    "meters": 20000,
+    "fee": 11259
+  },
+  {
+    "name": "random 103: flat at 16404 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":0,"includedMeters":4754,"perKmCentavos":3292,"bands":[],"minFeeCentavos":7823,"maxFeeCentavos":15627,"roundingStepCentavos":5630,"maxDistanceMeters":20114},
+    "meters": 16404,
+    "fee": 7823
+  },
+  {
+    "name": "random 104: per_km at 48111 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":2949,"includedMeters":5,"perKmCentavos":2966,"bands":[],"minFeeCentavos":14509,"maxFeeCentavos":61855,"roundingStepCentavos":500,"maxDistanceMeters":43117},
+    "meters": 48111,
+    "fee": null
+  },
+  {
+    "name": "random 105: bands at 84511 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":8928,"includedMeters":2385,"perKmCentavos":2725,"bands":[{"upToMeters":62292,"feeCentavos":15211},{"upToMeters":64668,"feeCentavos":22345},{"upToMeters":67588,"feeCentavos":14},{"upToMeters":73237,"feeCentavos":6},{"upToMeters":79407,"feeCentavos":7},{"upToMeters":83465,"feeCentavos":27626}],"minFeeCentavos":17053,"maxFeeCentavos":17053,"roundingStepCentavos":7526,"maxDistanceMeters":83465},
+    "meters": 84511,
+    "fee": null
+  },
+  {
+    "name": "random 106: per_km at 25614 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29832,"includedMeters":8701,"perKmCentavos":4042,"bands":[],"minFeeCentavos":8315,"maxFeeCentavos":31988,"roundingStepCentavos":3050,"maxDistanceMeters":100000},
+    "meters": 25614,
+    "fee": 31988
+  },
+  {
+    "name": "random 107: per_km at 0 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":15914,"includedMeters":8,"perKmCentavos":603,"bands":[],"minFeeCentavos":10600,"maxFeeCentavos":25090,"roundingStepCentavos":1,"maxDistanceMeters":20000},
+    "meters": 0,
+    "fee": 15914
+  },
+  {
+    "name": "random 108: per_km at 5504 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":14,"includedMeters":5504,"perKmCentavos":1147,"bands":[],"minFeeCentavos":19994,"maxFeeCentavos":69985,"roundingStepCentavos":500,"maxDistanceMeters":100000},
+    "meters": 5504,
+    "fee": 19994
+  },
+  {
+    "name": "random 109: bands at 3407 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":26208,"includedMeters":8,"perKmCentavos":3957,"bands":[{"upToMeters":315,"feeCentavos":12534},{"upToMeters":951,"feeCentavos":1740},{"upToMeters":1012,"feeCentavos":11}],"minFeeCentavos":12190,"maxFeeCentavos":14241,"roundingStepCentavos":10000,"maxDistanceMeters":1012},
+    "meters": 3407,
+    "fee": null
+  },
+  {
+    "name": "random 110: per_km at 40781 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29091,"includedMeters":5215,"perKmCentavos":2851,"bands":[],"minFeeCentavos":19991,"maxFeeCentavos":38979,"roundingStepCentavos":8847,"maxDistanceMeters":67375},
+    "meters": 40781,
+    "fee": 38979
+  },
+  {
+    "name": "random 111: bands at 10 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":17336,"includedMeters":9996,"perKmCentavos":1230,"bands":[{"upToMeters":100000,"feeCentavos":18568}],"minFeeCentavos":10248,"maxFeeCentavos":null,"roundingStepCentavos":500,"maxDistanceMeters":100000},
+    "meters": 10,
+    "fee": 19000
+  },
+  {
+    "name": "random 112: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":13,"includedMeters":6448,"perKmCentavos":3959,"bands":[],"minFeeCentavos":17353,"maxFeeCentavos":17353,"roundingStepCentavos":1,"maxDistanceMeters":20000},
+    "meters": 0,
+    "fee": 17353
+  },
+  {
+    "name": "random 113: flat at 98963 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":22436,"includedMeters":4712,"perKmCentavos":2,"bands":[],"minFeeCentavos":4360,"maxFeeCentavos":28885,"roundingStepCentavos":500,"maxDistanceMeters":93976},
+    "meters": 98963,
+    "fee": null
+  },
+  {
+    "name": "random 114: bands at 20001 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":22798,"includedMeters":2,"perKmCentavos":1136,"bands":[{"upToMeters":149,"feeCentavos":16857},{"upToMeters":4547,"feeCentavos":7588},{"upToMeters":5472,"feeCentavos":6530},{"upToMeters":7786,"feeCentavos":29618},{"upToMeters":9143,"feeCentavos":7},{"upToMeters":18395,"feeCentavos":26262},{"upToMeters":19851,"feeCentavos":5202},{"upToMeters":20000,"feeCentavos":26370}],"minFeeCentavos":781,"maxFeeCentavos":37621,"roundingStepCentavos":9992,"maxDistanceMeters":20000},
+    "meters": 20001,
+    "fee": null
+  },
+  {
+    "name": "random 115: bands at 32906 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":5,"includedMeters":1585,"perKmCentavos":399,"bands":[{"upToMeters":10991,"feeCentavos":19561},{"upToMeters":14547,"feeCentavos":29998},{"upToMeters":14915,"feeCentavos":29097},{"upToMeters":27829,"feeCentavos":3500},{"upToMeters":30806,"feeCentavos":17315},{"upToMeters":30986,"feeCentavos":22021},{"upToMeters":32396,"feeCentavos":2270},{"upToMeters":32906,"feeCentavos":16354}],"minFeeCentavos":16287,"maxFeeCentavos":16287,"roundingStepCentavos":4,"maxDistanceMeters":32906},
+    "meters": 32906,
+    "fee": 16287
+  },
+  {
+    "name": "random 116: per_km at 47315 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":19897,"includedMeters":5944,"perKmCentavos":3476,"bands":[],"minFeeCentavos":7536,"maxFeeCentavos":7536,"roundingStepCentavos":3072,"maxDistanceMeters":100000},
+    "meters": 47315,
+    "fee": 7536
+  },
+  {
+    "name": "random 117: bands at 12522 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":10,"includedMeters":7581,"perKmCentavos":4995,"bands":[{"upToMeters":1369,"feeCentavos":22522},{"upToMeters":2572,"feeCentavos":15112},{"upToMeters":6233,"feeCentavos":11714},{"upToMeters":7102,"feeCentavos":9},{"upToMeters":7838,"feeCentavos":13031},{"upToMeters":12780,"feeCentavos":2433},{"upToMeters":15715,"feeCentavos":24469},{"upToMeters":19906,"feeCentavos":16923},{"upToMeters":20000,"feeCentavos":15595}],"minFeeCentavos":16925,"maxFeeCentavos":16925,"roundingStepCentavos":10000,"maxDistanceMeters":20000},
+    "meters": 12522,
+    "fee": 16925
+  },
+  {
+    "name": "random 118: bands at 4 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29996,"includedMeters":255,"perKmCentavos":12,"bands":[{"upToMeters":25698,"feeCentavos":23781},{"upToMeters":45914,"feeCentavos":0},{"upToMeters":66375,"feeCentavos":11409},{"upToMeters":67014,"feeCentavos":1201},{"upToMeters":76531,"feeCentavos":18721},{"upToMeters":77787,"feeCentavos":2342},{"upToMeters":100000,"feeCentavos":29998}],"minFeeCentavos":11879,"maxFeeCentavos":32819,"roundingStepCentavos":8527,"maxDistanceMeters":100000},
+    "meters": 4,
+    "fee": 25581
+  },
+  {
+    "name": "random 119: per_km at 100000 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":4306,"includedMeters":1,"perKmCentavos":1686,"bands":[],"minFeeCentavos":10779,"maxFeeCentavos":null,"roundingStepCentavos":100,"maxDistanceMeters":100000},
+    "meters": 100000,
+    "fee": 173000
+  },
+  {
+    "name": "random 120: flat at 34006 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":16526,"includedMeters":4410,"perKmCentavos":4592,"bands":[],"minFeeCentavos":2,"maxFeeCentavos":28787,"roundingStepCentavos":100,"maxDistanceMeters":35934},
+    "meters": 34006,
+    "fee": 16600
+  },
+  {
+    "name": "random 121: per_km at 20000 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":9713,"includedMeters":13,"perKmCentavos":3173,"bands":[],"minFeeCentavos":18783,"maxFeeCentavos":18783,"roundingStepCentavos":6524,"maxDistanceMeters":20000},
+    "meters": 20000,
+    "fee": 18783
+  },
+  {
+    "name": "random 122: per_km at 9990 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29998,"includedMeters":9990,"perKmCentavos":2973,"bands":[],"minFeeCentavos":14633,"maxFeeCentavos":14633,"roundingStepCentavos":1847,"maxDistanceMeters":90326},
+    "meters": 9990,
+    "fee": 14633
+  },
+  {
+    "name": "random 123: bands at 902 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":14929,"includedMeters":902,"perKmCentavos":3880,"bands":[{"upToMeters":109,"feeCentavos":27564},{"upToMeters":510,"feeCentavos":21574},{"upToMeters":1008,"feeCentavos":11248}],"minFeeCentavos":9,"maxFeeCentavos":5649,"roundingStepCentavos":7595,"maxDistanceMeters":1008},
+    "meters": 902,
+    "fee": 5649
+  },
+  {
+    "name": "random 124: flat at 67164 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":15989,"includedMeters":6025,"perKmCentavos":4430,"bands":[],"minFeeCentavos":5785,"maxFeeCentavos":50252,"roundingStepCentavos":1,"maxDistanceMeters":67163},
+    "meters": 67164,
+    "fee": null
+  },
+  {
+    "name": "random 125: per_km at 1004 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":7860,"includedMeters":5342,"perKmCentavos":10,"bands":[],"minFeeCentavos":411,"maxFeeCentavos":34705,"roundingStepCentavos":1,"maxDistanceMeters":1003},
+    "meters": 1004,
+    "fee": null
+  },
+  {
+    "name": "random 126: flat at 2902 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":11,"includedMeters":9996,"perKmCentavos":4993,"bands":[],"minFeeCentavos":2970,"maxFeeCentavos":39978,"roundingStepCentavos":2897,"maxDistanceMeters":20000},
+    "meters": 2902,
+    "fee": 2970
+  },
+  {
+    "name": "random 127: per_km at 99990 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":11637,"includedMeters":4811,"perKmCentavos":3842,"bands":[],"minFeeCentavos":17560,"maxFeeCentavos":17560,"roundingStepCentavos":5004,"maxDistanceMeters":99989},
+    "meters": 99990,
+    "fee": null
+  },
+  {
+    "name": "random 128: bands at 31187 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":11770,"includedMeters":9993,"perKmCentavos":2548,"bands":[{"upToMeters":18376,"feeCentavos":8788},{"upToMeters":21419,"feeCentavos":17796},{"upToMeters":78792,"feeCentavos":2255},{"upToMeters":83559,"feeCentavos":9301}],"minFeeCentavos":18442,"maxFeeCentavos":18442,"roundingStepCentavos":1274,"maxDistanceMeters":83559},
+    "meters": 31187,
+    "fee": 18442
+  },
+  {
+    "name": "random 129: per_km at 20001 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":10806,"includedMeters":4132,"perKmCentavos":4835,"bands":[],"minFeeCentavos":6,"maxFeeCentavos":6,"roundingStepCentavos":6375,"maxDistanceMeters":20000},
+    "meters": 20001,
+    "fee": null
+  },
+  {
+    "name": "random 130: bands at 691 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29151,"includedMeters":8579,"perKmCentavos":11,"bands":[{"upToMeters":1569,"feeCentavos":29996},{"upToMeters":3433,"feeCentavos":21753},{"upToMeters":4440,"feeCentavos":11445},{"upToMeters":7398,"feeCentavos":15454},{"upToMeters":11153,"feeCentavos":8609},{"upToMeters":15462,"feeCentavos":17554},{"upToMeters":15632,"feeCentavos":29995},{"upToMeters":16545,"feeCentavos":4256},{"upToMeters":20000,"feeCentavos":13001}],"minFeeCentavos":19987,"maxFeeCentavos":19987,"roundingStepCentavos":9996,"maxDistanceMeters":20000},
+    "meters": 691,
+    "fee": 19987
+  },
+  {
+    "name": "random 131: flat at 5960 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":12487,"includedMeters":13,"perKmCentavos":4105,"bands":[],"minFeeCentavos":14026,"maxFeeCentavos":null,"roundingStepCentavos":500,"maxDistanceMeters":8636},
+    "meters": 5960,
+    "fee": 14026
+  },
+  {
+    "name": "random 132: per_km at 1449 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":9683,"includedMeters":1248,"perKmCentavos":3222,"bands":[],"minFeeCentavos":13915,"maxFeeCentavos":13915,"roundingStepCentavos":10000,"maxDistanceMeters":9777},
+    "meters": 1449,
+    "fee": 13915
+  },
+  {
+    "name": "random 133: bands at 1003 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":26830,"includedMeters":624,"perKmCentavos":7,"bands":[{"upToMeters":55,"feeCentavos":12802},{"upToMeters":801,"feeCentavos":20777},{"upToMeters":1003,"feeCentavos":926}],"minFeeCentavos":7108,"maxFeeCentavos":7108,"roundingStepCentavos":1,"maxDistanceMeters":1003},
+    "meters": 1003,
+    "fee": 7108
+  },
+  {
+    "name": "random 134: per_km at 0 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":619,"includedMeters":6726,"perKmCentavos":1,"bands":[],"minFeeCentavos":9288,"maxFeeCentavos":null,"roundingStepCentavos":500,"maxDistanceMeters":1000},
+    "meters": 0,
+    "fee": 9288
+  },
+  {
+    "name": "random 135: flat at 46864 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":20049,"includedMeters":9991,"perKmCentavos":11,"bands":[],"minFeeCentavos":9842,"maxFeeCentavos":49981,"roundingStepCentavos":100,"maxDistanceMeters":45322},
+    "meters": 46864,
+    "fee": null
+  },
+  {
+    "name": "random 136: bands at 0 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":3,"includedMeters":3275,"perKmCentavos":4943,"bands":[{"upToMeters":2041,"feeCentavos":26730},{"upToMeters":6041,"feeCentavos":3950},{"upToMeters":8760,"feeCentavos":8804}],"minFeeCentavos":19826,"maxFeeCentavos":45822,"roundingStepCentavos":1234,"maxDistanceMeters":8760},
+    "meters": 0,
+    "fee": 27148
+  },
+  {
+    "name": "random 137: flat at 22356 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":23482,"includedMeters":835,"perKmCentavos":1143,"bands":[],"minFeeCentavos":19995,"maxFeeCentavos":19995,"roundingStepCentavos":500,"maxDistanceMeters":62901},
+    "meters": 22356,
+    "fee": 19995
+  },
+  {
+    "name": "random 138: per_km at 1330 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":18220,"includedMeters":1330,"perKmCentavos":2404,"bands":[],"minFeeCentavos":19997,"maxFeeCentavos":29770,"roundingStepCentavos":500,"maxDistanceMeters":100000},
+    "meters": 1330,
+    "fee": 19997
+  },
+  {
+    "name": "random 139: bands at 37592 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":3565,"includedMeters":5394,"perKmCentavos":4115,"bands":[{"upToMeters":37093,"feeCentavos":15044},{"upToMeters":100000,"feeCentavos":23264}],"minFeeCentavos":8479,"maxFeeCentavos":8479,"roundingStepCentavos":10000,"maxDistanceMeters":100000},
+    "meters": 37592,
+    "fee": 8479
+  },
+  {
+    "name": "random 140: flat at 1016 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29999,"includedMeters":5,"perKmCentavos":221,"bands":[],"minFeeCentavos":19258,"maxFeeCentavos":40328,"roundingStepCentavos":1,"maxDistanceMeters":100000},
+    "meters": 1016,
+    "fee": 29999
+  },
+  {
+    "name": "random 141: flat at 10564 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":296,"includedMeters":7133,"perKmCentavos":617,"bands":[],"minFeeCentavos":14,"maxFeeCentavos":40231,"roundingStepCentavos":560,"maxDistanceMeters":11546},
+    "meters": 10564,
+    "fee": 560
+  },
+  {
+    "name": "random 142: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":5383,"includedMeters":3875,"perKmCentavos":4768,"bands":[],"minFeeCentavos":15499,"maxFeeCentavos":null,"roundingStepCentavos":9992,"maxDistanceMeters":20000},
+    "meters": 0,
+    "fee": 15499
+  },
+  {
+    "name": "random 143: bands at 1016 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":21476,"includedMeters":3965,"perKmCentavos":7,"bands":[{"upToMeters":178,"feeCentavos":9},{"upToMeters":213,"feeCentavos":29988},{"upToMeters":491,"feeCentavos":11346},{"upToMeters":519,"feeCentavos":11780},{"upToMeters":764,"feeCentavos":23847},{"upToMeters":768,"feeCentavos":19444},{"upToMeters":896,"feeCentavos":29994},{"upToMeters":1016,"feeCentavos":1744}],"minFeeCentavos":5,"maxFeeCentavos":10,"roundingStepCentavos":100,"maxDistanceMeters":1016},
+    "meters": 1016,
+    "fee": 10
+  },
+  {
+    "name": "random 144: per_km at 66943 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":8010,"includedMeters":6,"perKmCentavos":3711,"bands":[],"minFeeCentavos":1653,"maxFeeCentavos":51639,"roundingStepCentavos":100,"maxDistanceMeters":100000},
+    "meters": 66943,
+    "fee": 51639
+  },
+  {
+    "name": "random 145: flat at 2069 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":8,"includedMeters":2069,"perKmCentavos":2982,"bands":[],"minFeeCentavos":0,"maxFeeCentavos":37877,"roundingStepCentavos":8457,"maxDistanceMeters":1000},
+    "meters": 2069,
+    "fee": null
+  },
+  {
+    "name": "random 146: bands at 1015 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29593,"includedMeters":9987,"perKmCentavos":2257,"bands":[{"upToMeters":469,"feeCentavos":26066},{"upToMeters":780,"feeCentavos":3640},{"upToMeters":1014,"feeCentavos":13}],"minFeeCentavos":16794,"maxFeeCentavos":22974,"roundingStepCentavos":500,"maxDistanceMeters":1014},
+    "meters": 1015,
+    "fee": null
+  },
+  {
+    "name": "random 147: bands at 5561 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":26185,"includedMeters":5561,"perKmCentavos":1297,"bands":[{"upToMeters":34,"feeCentavos":11638},{"upToMeters":425,"feeCentavos":13},{"upToMeters":689,"feeCentavos":5},{"upToMeters":1000,"feeCentavos":0}],"minFeeCentavos":15163,"maxFeeCentavos":15163,"roundingStepCentavos":10000,"maxDistanceMeters":1000},
+    "meters": 5561,
+    "fee": null
+  },
+  {
+    "name": "random 148: flat at 62598 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":20648,"includedMeters":4458,"perKmCentavos":3116,"bands":[],"minFeeCentavos":18863,"maxFeeCentavos":18863,"roundingStepCentavos":7202,"maxDistanceMeters":62597},
+    "meters": 62598,
+    "fee": null
+  },
+  {
+    "name": "random 149: bands at 20001 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":2407,"includedMeters":9996,"perKmCentavos":4296,"bands":[{"upToMeters":1022,"feeCentavos":26105},{"upToMeters":4747,"feeCentavos":10868},{"upToMeters":7881,"feeCentavos":1},{"upToMeters":9000,"feeCentavos":24588},{"upToMeters":9473,"feeCentavos":26178},{"upToMeters":11787,"feeCentavos":7248},{"upToMeters":12561,"feeCentavos":1},{"upToMeters":17988,"feeCentavos":6},{"upToMeters":20000,"feeCentavos":10980}],"minFeeCentavos":19287,"maxFeeCentavos":null,"roundingStepCentavos":898,"maxDistanceMeters":20000},
+    "meters": 20001,
+    "fee": null
+  },
+  {
+    "name": "random 150: flat at 14 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":17170,"includedMeters":9120,"perKmCentavos":1074,"bands":[],"minFeeCentavos":19762,"maxFeeCentavos":19762,"roundingStepCentavos":100,"maxDistanceMeters":23673},
+    "meters": 14,
+    "fee": 19762
+  },
+  {
+    "name": "random 151: bands at 3 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":10302,"includedMeters":3,"perKmCentavos":287,"bands":[{"upToMeters":202,"feeCentavos":25653},{"upToMeters":282,"feeCentavos":0},{"upToMeters":486,"feeCentavos":10590},{"upToMeters":762,"feeCentavos":29992},{"upToMeters":807,"feeCentavos":25194},{"upToMeters":944,"feeCentavos":6383},{"upToMeters":980,"feeCentavos":18019},{"upToMeters":1000,"feeCentavos":29379}],"minFeeCentavos":5418,"maxFeeCentavos":20998,"roundingStepCentavos":10000,"maxDistanceMeters":1000},
+    "meters": 3,
+    "fee": 20998
+  },
+  {
+    "name": "random 152: per_km at 1005 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29997,"includedMeters":2,"perKmCentavos":1284,"bands":[],"minFeeCentavos":1409,"maxFeeCentavos":1409,"roundingStepCentavos":500,"maxDistanceMeters":1004},
+    "meters": 1005,
+    "fee": null
+  },
+  {
+    "name": "random 153: flat at 9988 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":18916,"includedMeters":9988,"perKmCentavos":3246,"bands":[],"minFeeCentavos":2674,"maxFeeCentavos":2674,"roundingStepCentavos":100,"maxDistanceMeters":1000},
+    "meters": 9988,
+    "fee": null
+  },
+  {
+    "name": "random 154: per_km at 2 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":9711,"includedMeters":9653,"perKmCentavos":1995,"bands":[],"minFeeCentavos":2406,"maxFeeCentavos":47048,"roundingStepCentavos":1,"maxDistanceMeters":1011},
+    "meters": 2,
+    "fee": 9711
+  },
+  {
+    "name": "random 155: bands at 20000 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":5056,"includedMeters":9994,"perKmCentavos":3871,"bands":[{"upToMeters":13533,"feeCentavos":12701},{"upToMeters":20000,"feeCentavos":29998}],"minFeeCentavos":17020,"maxFeeCentavos":null,"roundingStepCentavos":9073,"maxDistanceMeters":20000},
+    "meters": 20000,
+    "fee": 36292
+  },
+  {
+    "name": "random 156: flat at 1684 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":16447,"includedMeters":1283,"perKmCentavos":2827,"bands":[],"minFeeCentavos":19999,"maxFeeCentavos":null,"roundingStepCentavos":4427,"maxDistanceMeters":20000},
+    "meters": 1684,
+    "fee": 19999
+  },
+  {
+    "name": "random 157: per_km at 20000 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":14661,"includedMeters":9988,"perKmCentavos":2586,"bands":[],"minFeeCentavos":19995,"maxFeeCentavos":19995,"roundingStepCentavos":10000,"maxDistanceMeters":20000},
+    "meters": 20000,
+    "fee": 19995
+  },
+  {
+    "name": "random 158: bands at 9689 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":15769,"includedMeters":8608,"perKmCentavos":3929,"bands":[{"upToMeters":62848,"feeCentavos":1000}],"minFeeCentavos":13624,"maxFeeCentavos":13628,"roundingStepCentavos":500,"maxDistanceMeters":62848},
+    "meters": 9689,
+    "fee": 13624
+  },
+  {
+    "name": "random 159: bands at 86194 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":21323,"includedMeters":8917,"perKmCentavos":1621,"bands":[{"upToMeters":100000,"feeCentavos":127}],"minFeeCentavos":7497,"maxFeeCentavos":null,"roundingStepCentavos":1,"maxDistanceMeters":100000},
+    "meters": 86194,
+    "fee": 7497
+  },
+  {
+    "name": "random 160: bands at 1 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":13,"includedMeters":1,"perKmCentavos":3156,"bands":[{"upToMeters":1694,"feeCentavos":26719},{"upToMeters":4078,"feeCentavos":4},{"upToMeters":5993,"feeCentavos":22366},{"upToMeters":7394,"feeCentavos":5},{"upToMeters":12210,"feeCentavos":13695},{"upToMeters":14308,"feeCentavos":23209},{"upToMeters":17926,"feeCentavos":29989},{"upToMeters":19640,"feeCentavos":26345},{"upToMeters":20000,"feeCentavos":9}],"minFeeCentavos":11824,"maxFeeCentavos":11824,"roundingStepCentavos":500,"maxDistanceMeters":20000},
+    "meters": 1,
+    "fee": 11824
+  },
+  {
+    "name": "random 161: per_km at 33346 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":11781,"includedMeters":9996,"perKmCentavos":2251,"bands":[],"minFeeCentavos":10061,"maxFeeCentavos":41036,"roundingStepCentavos":100,"maxDistanceMeters":100000},
+    "meters": 33346,
+    "fee": 41036
+  },
+  {
+    "name": "random 162: per_km at 17546 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":17609,"includedMeters":4830,"perKmCentavos":2017,"bands":[],"minFeeCentavos":14401,"maxFeeCentavos":14401,"roundingStepCentavos":1,"maxDistanceMeters":20000},
+    "meters": 17546,
+    "fee": 14401
+  },
+  {
+    "name": "random 163: per_km at 3 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":26332,"includedMeters":6,"perKmCentavos":1474,"bands":[],"minFeeCentavos":322,"maxFeeCentavos":322,"roundingStepCentavos":100,"maxDistanceMeters":51997},
+    "meters": 3,
+    "fee": 322
+  },
+  {
+    "name": "random 164: bands at 13 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":3233,"includedMeters":5544,"perKmCentavos":3207,"bands":[{"upToMeters":100000,"feeCentavos":29997}],"minFeeCentavos":505,"maxFeeCentavos":3586,"roundingStepCentavos":10000,"maxDistanceMeters":100000},
+    "meters": 13,
+    "fee": 3586
+  },
+  {
+    "name": "random 165: flat at 33598 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":11458,"includedMeters":1759,"perKmCentavos":3446,"bands":[],"minFeeCentavos":17851,"maxFeeCentavos":null,"roundingStepCentavos":500,"maxDistanceMeters":29754},
+    "meters": 33598,
+    "fee": null
+  },
+  {
+    "name": "random 166: per_km at 18671 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":14282,"includedMeters":1253,"perKmCentavos":692,"bands":[],"minFeeCentavos":19989,"maxFeeCentavos":60794,"roundingStepCentavos":500,"maxDistanceMeters":18671},
+    "meters": 18671,
+    "fee": 26500
+  },
+  {
+    "name": "random 167: per_km at 99992 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":30000,"includedMeters":9994,"perKmCentavos":973,"bands":[],"minFeeCentavos":4209,"maxFeeCentavos":4209,"roundingStepCentavos":500,"maxDistanceMeters":99991},
+    "meters": 99992,
+    "fee": null
+  },
+  {
+    "name": "random 168: flat at 1346 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":11073,"includedMeters":1,"perKmCentavos":3208,"bands":[],"minFeeCentavos":19998,"maxFeeCentavos":19998,"roundingStepCentavos":500,"maxDistanceMeters":1671},
+    "meters": 1346,
+    "fee": 19998
+  },
+  {
+    "name": "random 169: flat at 78321 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":21843,"includedMeters":9204,"perKmCentavos":4804,"bands":[],"minFeeCentavos":16622,"maxFeeCentavos":59481,"roundingStepCentavos":1,"maxDistanceMeters":78321},
+    "meters": 78321,
+    "fee": 21843
+  },
+  {
+    "name": "random 170: per_km at 20001 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":6,"includedMeters":9679,"perKmCentavos":1439,"bands":[],"minFeeCentavos":10942,"maxFeeCentavos":10942,"roundingStepCentavos":500,"maxDistanceMeters":20000},
+    "meters": 20001,
+    "fee": null
+  },
+  {
+    "name": "random 171: per_km at 2064 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":23450,"includedMeters":1862,"perKmCentavos":3,"bands":[],"minFeeCentavos":18931,"maxFeeCentavos":18931,"roundingStepCentavos":8133,"maxDistanceMeters":1015},
+    "meters": 2064,
+    "fee": null
+  },
+  {
+    "name": "random 172: per_km at 3601 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":2944,"includedMeters":3814,"perKmCentavos":6,"bands":[],"minFeeCentavos":3054,"maxFeeCentavos":17754,"roundingStepCentavos":9035,"maxDistanceMeters":65372},
+    "meters": 3601,
+    "fee": 9035
+  },
+  {
+    "name": "random 173: flat at 1141 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":8627,"includedMeters":6369,"perKmCentavos":7,"bands":[],"minFeeCentavos":13573,"maxFeeCentavos":13583,"roundingStepCentavos":100,"maxDistanceMeters":1016},
+    "meters": 1141,
+    "fee": null
+  },
+  {
+    "name": "random 174: flat at 1001 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":7502,"includedMeters":4218,"perKmCentavos":4805,"bands":[],"minFeeCentavos":5566,"maxFeeCentavos":null,"roundingStepCentavos":9182,"maxDistanceMeters":1000},
+    "meters": 1001,
+    "fee": null
+  },
+  {
+    "name": "random 175: bands at 69660 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":27174,"includedMeters":2825,"perKmCentavos":1244,"bands":[{"upToMeters":6390,"feeCentavos":3},{"upToMeters":24447,"feeCentavos":11947},{"upToMeters":27406,"feeCentavos":2},{"upToMeters":70680,"feeCentavos":29995},{"upToMeters":84360,"feeCentavos":17767},{"upToMeters":88551,"feeCentavos":24567},{"upToMeters":89915,"feeCentavos":13313},{"upToMeters":100000,"feeCentavos":23187}],"minFeeCentavos":0,"maxFeeCentavos":15343,"roundingStepCentavos":9231,"maxDistanceMeters":100000},
+    "meters": 69660,
+    "fee": 15343
+  },
+  {
+    "name": "random 176: per_km at 14 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":12803,"includedMeters":9990,"perKmCentavos":1192,"bands":[],"minFeeCentavos":11256,"maxFeeCentavos":35419,"roundingStepCentavos":1812,"maxDistanceMeters":26761},
+    "meters": 14,
+    "fee": 14496
+  },
+  {
+    "name": "random 177: per_km at 15839 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":6662,"includedMeters":3511,"perKmCentavos":1577,"bands":[],"minFeeCentavos":4954,"maxFeeCentavos":4954,"roundingStepCentavos":100,"maxDistanceMeters":86282},
+    "meters": 15839,
+    "fee": 4954
+  },
+  {
+    "name": "random 178: per_km at 28114 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":20754,"includedMeters":9486,"perKmCentavos":1954,"bands":[],"minFeeCentavos":6275,"maxFeeCentavos":6275,"roundingStepCentavos":62,"maxDistanceMeters":91899},
+    "meters": 28114,
+    "fee": 6275
+  },
+  {
+    "name": "random 179: per_km at 0 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":16645,"includedMeters":2,"perKmCentavos":504,"bands":[],"minFeeCentavos":11586,"maxFeeCentavos":11586,"roundingStepCentavos":10000,"maxDistanceMeters":1000},
+    "meters": 0,
+    "fee": 11586
+  },
+  {
+    "name": "random 180: flat at 9855 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29959,"includedMeters":735,"perKmCentavos":4040,"bands":[],"minFeeCentavos":13424,"maxFeeCentavos":null,"roundingStepCentavos":6203,"maxDistanceMeters":99993},
+    "meters": 9855,
+    "fee": 31015
+  },
+  {
+    "name": "random 181: per_km at 1004 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":12909,"includedMeters":5750,"perKmCentavos":1066,"bands":[],"minFeeCentavos":16817,"maxFeeCentavos":49992,"roundingStepCentavos":10000,"maxDistanceMeters":1004},
+    "meters": 1004,
+    "fee": 20000
+  },
+  {
+    "name": "random 182: per_km at 29699 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":13,"includedMeters":1,"perKmCentavos":2634,"bands":[],"minFeeCentavos":5,"maxFeeCentavos":47654,"roundingStepCentavos":7596,"maxDistanceMeters":83594},
+    "meters": 29699,
+    "fee": 47654
+  },
+  {
+    "name": "random 183: per_km at 107 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":2282,"includedMeters":1448,"perKmCentavos":339,"bands":[],"minFeeCentavos":9510,"maxFeeCentavos":9524,"roundingStepCentavos":9247,"maxDistanceMeters":1000},
+    "meters": 107,
+    "fee": 9510
+  },
+  {
+    "name": "random 184: flat at 20842 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":5147,"includedMeters":3899,"perKmCentavos":739,"bands":[],"minFeeCentavos":0,"maxFeeCentavos":49993,"roundingStepCentavos":6506,"maxDistanceMeters":73754},
+    "meters": 20842,
+    "fee": 6506
+  },
+  {
+    "name": "random 185: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":11,"includedMeters":8659,"perKmCentavos":4798,"bands":[],"minFeeCentavos":4742,"maxFeeCentavos":4742,"roundingStepCentavos":100,"maxDistanceMeters":15564},
+    "meters": 0,
+    "fee": 4742
+  },
+  {
+    "name": "random 186: per_km at 2622 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":27830,"includedMeters":2622,"perKmCentavos":7,"bands":[],"minFeeCentavos":10525,"maxFeeCentavos":59984,"roundingStepCentavos":100,"maxDistanceMeters":1013},
+    "meters": 2622,
+    "fee": null
+  },
+  {
+    "name": "random 187: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":28316,"includedMeters":7447,"perKmCentavos":660,"bands":[],"minFeeCentavos":10,"maxFeeCentavos":32266,"roundingStepCentavos":5186,"maxDistanceMeters":20000},
+    "meters": 0,
+    "fee": 31116
+  },
+  {
+    "name": "random 188: bands at 1009 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":28113,"includedMeters":9996,"perKmCentavos":10,"bands":[{"upToMeters":51,"feeCentavos":11381},{"upToMeters":279,"feeCentavos":9},{"upToMeters":1008,"feeCentavos":23856}],"minFeeCentavos":3833,"maxFeeCentavos":null,"roundingStepCentavos":7015,"maxDistanceMeters":1008},
+    "meters": 1009,
+    "fee": null
+  },
+  {
+    "name": "random 189: per_km at 104997 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":1692,"includedMeters":7631,"perKmCentavos":299,"bands":[],"minFeeCentavos":19991,"maxFeeCentavos":null,"roundingStepCentavos":100,"maxDistanceMeters":100000},
+    "meters": 104997,
+    "fee": null
+  },
+  {
+    "name": "random 190: per_km at 38637 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":15132,"includedMeters":9988,"perKmCentavos":2271,"bands":[],"minFeeCentavos":8874,"maxFeeCentavos":8874,"roundingStepCentavos":5266,"maxDistanceMeters":100000},
+    "meters": 38637,
+    "fee": 8874
+  },
+  {
+    "name": "random 191: flat at 16904 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":23112,"includedMeters":9346,"perKmCentavos":2697,"bands":[],"minFeeCentavos":19986,"maxFeeCentavos":19986,"roundingStepCentavos":3757,"maxDistanceMeters":50012},
+    "meters": 16904,
+    "fee": 19986
+  },
+  {
+    "name": "random 192: flat at 100000 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":24150,"includedMeters":2406,"perKmCentavos":4222,"bands":[],"minFeeCentavos":2,"maxFeeCentavos":2,"roundingStepCentavos":500,"maxDistanceMeters":100000},
+    "meters": 100000,
+    "fee": 2
+  },
+  {
+    "name": "random 193: bands at 20001 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":14322,"includedMeters":8759,"perKmCentavos":10,"bands":[{"upToMeters":6551,"feeCentavos":4702},{"upToMeters":8794,"feeCentavos":12069},{"upToMeters":12131,"feeCentavos":17413},{"upToMeters":12186,"feeCentavos":27958},{"upToMeters":15409,"feeCentavos":22992},{"upToMeters":17634,"feeCentavos":18099},{"upToMeters":20000,"feeCentavos":29241}],"minFeeCentavos":5369,"maxFeeCentavos":5369,"roundingStepCentavos":100,"maxDistanceMeters":20000},
+    "meters": 20001,
+    "fee": null
+  },
+  {
+    "name": "random 194: per_km at 11 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":10454,"includedMeters":11,"perKmCentavos":3678,"bands":[],"minFeeCentavos":4,"maxFeeCentavos":null,"roundingStepCentavos":1,"maxDistanceMeters":20000},
+    "meters": 11,
+    "fee": 10454
+  },
+  {
+    "name": "random 195: bands at 5094 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":5435,"includedMeters":11,"perKmCentavos":2,"bands":[{"upToMeters":2,"feeCentavos":7524},{"upToMeters":57,"feeCentavos":16128},{"upToMeters":692,"feeCentavos":22618},{"upToMeters":815,"feeCentavos":14794},{"upToMeters":848,"feeCentavos":1},{"upToMeters":971,"feeCentavos":29989},{"upToMeters":1000,"feeCentavos":28646}],"minFeeCentavos":19996,"maxFeeCentavos":null,"roundingStepCentavos":216,"maxDistanceMeters":1000},
+    "meters": 5094,
+    "fee": null
+  },
+  {
+    "name": "random 196: per_km at 1001 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":27981,"includedMeters":1892,"perKmCentavos":484,"bands":[],"minFeeCentavos":17453,"maxFeeCentavos":30215,"roundingStepCentavos":1,"maxDistanceMeters":1000},
+    "meters": 1001,
+    "fee": null
+  },
+  {
+    "name": "random 197: per_km at 3802 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":8952,"includedMeters":3802,"perKmCentavos":3305,"bands":[],"minFeeCentavos":12062,"maxFeeCentavos":46387,"roundingStepCentavos":1233,"maxDistanceMeters":1000},
+    "meters": 3802,
+    "fee": null
+  },
+  {
+    "name": "random 198: bands at 76519 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29998,"includedMeters":7069,"perKmCentavos":696,"bands":[{"upToMeters":7649,"feeCentavos":17808},{"upToMeters":14444,"feeCentavos":22321},{"upToMeters":57613,"feeCentavos":13734},{"upToMeters":68515,"feeCentavos":8},{"upToMeters":76518,"feeCentavos":12118}],"minFeeCentavos":9943,"maxFeeCentavos":20420,"roundingStepCentavos":100,"maxDistanceMeters":76518},
+    "meters": 76519,
+    "fee": null
+  },
+  {
+    "name": "random 199: flat at 66691 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":12,"includedMeters":7,"perKmCentavos":3986,"bands":[],"minFeeCentavos":3,"maxFeeCentavos":24820,"roundingStepCentavos":2207,"maxDistanceMeters":100000},
+    "meters": 66691,
+    "fee": 2207
+  },
+  {
+    "name": "random 200: flat at 5 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":151,"includedMeters":7413,"perKmCentavos":0,"bands":[],"minFeeCentavos":6,"maxFeeCentavos":6,"roundingStepCentavos":5929,"maxDistanceMeters":100000},
+    "meters": 5,
+    "fee": 6
+  },
+  {
+    "name": "edge flat 1: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29993,"includedMeters":9606,"perKmCentavos":2655,"bands":[],"minFeeCentavos":19098,"maxFeeCentavos":19098,"roundingStepCentavos":8,"maxDistanceMeters":20000},
+    "meters": 0,
+    "fee": 19098
+  },
+  {
+    "name": "edge flat 1: flat at 9606 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29993,"includedMeters":9606,"perKmCentavos":2655,"bands":[],"minFeeCentavos":19098,"maxFeeCentavos":19098,"roundingStepCentavos":8,"maxDistanceMeters":20000},
+    "meters": 9606,
+    "fee": 19098
+  },
+  {
+    "name": "edge flat 1: flat at 20000 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29993,"includedMeters":9606,"perKmCentavos":2655,"bands":[],"minFeeCentavos":19098,"maxFeeCentavos":19098,"roundingStepCentavos":8,"maxDistanceMeters":20000},
+    "meters": 20000,
+    "fee": 19098
+  },
+  {
+    "name": "edge flat 1: flat at 20001 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29993,"includedMeters":9606,"perKmCentavos":2655,"bands":[],"minFeeCentavos":19098,"maxFeeCentavos":19098,"roundingStepCentavos":8,"maxDistanceMeters":20000},
+    "meters": 20001,
+    "fee": null
+  },
+  {
+    "name": "edge per_km 1: per_km at 0 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":5,"includedMeters":1810,"perKmCentavos":2032,"bands":[],"minFeeCentavos":2,"maxFeeCentavos":2,"roundingStepCentavos":1,"maxDistanceMeters":1008},
+    "meters": 0,
+    "fee": 2
+  },
+  {
+    "name": "edge per_km 1: per_km at 1810 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":5,"includedMeters":1810,"perKmCentavos":2032,"bands":[],"minFeeCentavos":2,"maxFeeCentavos":2,"roundingStepCentavos":1,"maxDistanceMeters":1008},
+    "meters": 1810,
+    "fee": null
+  },
+  {
+    "name": "edge per_km 1: per_km at 1008 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":5,"includedMeters":1810,"perKmCentavos":2032,"bands":[],"minFeeCentavos":2,"maxFeeCentavos":2,"roundingStepCentavos":1,"maxDistanceMeters":1008},
+    "meters": 1008,
+    "fee": 2
+  },
+  {
+    "name": "edge per_km 1: per_km at 1009 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":5,"includedMeters":1810,"perKmCentavos":2032,"bands":[],"minFeeCentavos":2,"maxFeeCentavos":2,"roundingStepCentavos":1,"maxDistanceMeters":1008},
+    "meters": 1009,
+    "fee": null
+  },
+  {
+    "name": "edge per_km 2: per_km at 0 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29991,"includedMeters":13,"perKmCentavos":9,"bands":[],"minFeeCentavos":15081,"maxFeeCentavos":15081,"roundingStepCentavos":1,"maxDistanceMeters":1000},
+    "meters": 0,
+    "fee": 15081
+  },
+  {
+    "name": "edge per_km 2: per_km at 13 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29991,"includedMeters":13,"perKmCentavos":9,"bands":[],"minFeeCentavos":15081,"maxFeeCentavos":15081,"roundingStepCentavos":1,"maxDistanceMeters":1000},
+    "meters": 13,
+    "fee": 15081
+  },
+  {
+    "name": "edge per_km 2: per_km at 1000 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29991,"includedMeters":13,"perKmCentavos":9,"bands":[],"minFeeCentavos":15081,"maxFeeCentavos":15081,"roundingStepCentavos":1,"maxDistanceMeters":1000},
+    "meters": 1000,
+    "fee": 15081
+  },
+  {
+    "name": "edge per_km 2: per_km at 1001 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":29991,"includedMeters":13,"perKmCentavos":9,"bands":[],"minFeeCentavos":15081,"maxFeeCentavos":15081,"roundingStepCentavos":1,"maxDistanceMeters":1000},
+    "meters": 1001,
+    "fee": null
+  },
+  {
+    "name": "edge per_km 3: per_km at 0 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":28071,"includedMeters":7988,"perKmCentavos":2304,"bands":[],"minFeeCentavos":1,"maxFeeCentavos":1,"roundingStepCentavos":5044,"maxDistanceMeters":1000},
+    "meters": 0,
+    "fee": 1
+  },
+  {
+    "name": "edge per_km 3: per_km at 7988 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":28071,"includedMeters":7988,"perKmCentavos":2304,"bands":[],"minFeeCentavos":1,"maxFeeCentavos":1,"roundingStepCentavos":5044,"maxDistanceMeters":1000},
+    "meters": 7988,
+    "fee": null
+  },
+  {
+    "name": "edge per_km 3: per_km at 1000 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":28071,"includedMeters":7988,"perKmCentavos":2304,"bands":[],"minFeeCentavos":1,"maxFeeCentavos":1,"roundingStepCentavos":5044,"maxDistanceMeters":1000},
+    "meters": 1000,
+    "fee": 1
+  },
+  {
+    "name": "edge per_km 3: per_km at 1001 m",
+    "config": {"pricingModel":"per_km","baseFeeCentavos":28071,"includedMeters":7988,"perKmCentavos":2304,"bands":[],"minFeeCentavos":1,"maxFeeCentavos":1,"roundingStepCentavos":5044,"maxDistanceMeters":1000},
+    "meters": 1001,
+    "fee": null
+  },
+  {
+    "name": "edge flat 2: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29998,"includedMeters":7969,"perKmCentavos":4822,"bands":[],"minFeeCentavos":19991,"maxFeeCentavos":19991,"roundingStepCentavos":100,"maxDistanceMeters":98493},
+    "meters": 0,
+    "fee": 19991
+  },
+  {
+    "name": "edge flat 2: flat at 7969 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29998,"includedMeters":7969,"perKmCentavos":4822,"bands":[],"minFeeCentavos":19991,"maxFeeCentavos":19991,"roundingStepCentavos":100,"maxDistanceMeters":98493},
+    "meters": 7969,
+    "fee": 19991
+  },
+  {
+    "name": "edge flat 2: flat at 98493 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29998,"includedMeters":7969,"perKmCentavos":4822,"bands":[],"minFeeCentavos":19991,"maxFeeCentavos":19991,"roundingStepCentavos":100,"maxDistanceMeters":98493},
+    "meters": 98493,
+    "fee": 19991
+  },
+  {
+    "name": "edge flat 2: flat at 98494 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":29998,"includedMeters":7969,"perKmCentavos":4822,"bands":[],"minFeeCentavos":19991,"maxFeeCentavos":19991,"roundingStepCentavos":100,"maxDistanceMeters":98493},
+    "meters": 98494,
+    "fee": null
+  },
+  {
+    "name": "edge flat 3: flat at 0 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":12,"includedMeters":9325,"perKmCentavos":0,"bands":[],"minFeeCentavos":18333,"maxFeeCentavos":18333,"roundingStepCentavos":10000,"maxDistanceMeters":20000},
+    "meters": 0,
+    "fee": 18333
+  },
+  {
+    "name": "edge flat 3: flat at 9325 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":12,"includedMeters":9325,"perKmCentavos":0,"bands":[],"minFeeCentavos":18333,"maxFeeCentavos":18333,"roundingStepCentavos":10000,"maxDistanceMeters":20000},
+    "meters": 9325,
+    "fee": 18333
+  },
+  {
+    "name": "edge flat 3: flat at 20000 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":12,"includedMeters":9325,"perKmCentavos":0,"bands":[],"minFeeCentavos":18333,"maxFeeCentavos":18333,"roundingStepCentavos":10000,"maxDistanceMeters":20000},
+    "meters": 20000,
+    "fee": 18333
+  },
+  {
+    "name": "edge flat 3: flat at 20001 m",
+    "config": {"pricingModel":"flat","baseFeeCentavos":12,"includedMeters":9325,"perKmCentavos":0,"bands":[],"minFeeCentavos":18333,"maxFeeCentavos":18333,"roundingStepCentavos":10000,"maxDistanceMeters":20000},
+    "meters": 20001,
+    "fee": null
+  },
+  {
+    "name": "edge bands 1: bands at 0 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29995,"includedMeters":5,"perKmCentavos":1757,"bands":[{"upToMeters":20000,"feeCentavos":29989}],"minFeeCentavos":14730,"maxFeeCentavos":14730,"roundingStepCentavos":9991,"maxDistanceMeters":20000},
+    "meters": 0,
+    "fee": 14730
+  },
+  {
+    "name": "edge bands 1: bands at 5 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29995,"includedMeters":5,"perKmCentavos":1757,"bands":[{"upToMeters":20000,"feeCentavos":29989}],"minFeeCentavos":14730,"maxFeeCentavos":14730,"roundingStepCentavos":9991,"maxDistanceMeters":20000},
+    "meters": 5,
+    "fee": 14730
+  },
+  {
+    "name": "edge bands 1: bands at 20000 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29995,"includedMeters":5,"perKmCentavos":1757,"bands":[{"upToMeters":20000,"feeCentavos":29989}],"minFeeCentavos":14730,"maxFeeCentavos":14730,"roundingStepCentavos":9991,"maxDistanceMeters":20000},
+    "meters": 20000,
+    "fee": 14730
+  },
+  {
+    "name": "edge bands 1: bands at 20001 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":29995,"includedMeters":5,"perKmCentavos":1757,"bands":[{"upToMeters":20000,"feeCentavos":29989}],"minFeeCentavos":14730,"maxFeeCentavos":14730,"roundingStepCentavos":9991,"maxDistanceMeters":20000},
+    "meters": 20001,
+    "fee": null
+  },
+  {
+    "name": "edge bands 2: bands at 0 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":15354,"includedMeters":3992,"perKmCentavos":3587,"bands":[{"upToMeters":72477,"feeCentavos":26259}],"minFeeCentavos":15159,"maxFeeCentavos":15159,"roundingStepCentavos":10000,"maxDistanceMeters":72477},
+    "meters": 0,
+    "fee": 15159
+  },
+  {
+    "name": "edge bands 2: bands at 3992 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":15354,"includedMeters":3992,"perKmCentavos":3587,"bands":[{"upToMeters":72477,"feeCentavos":26259}],"minFeeCentavos":15159,"maxFeeCentavos":15159,"roundingStepCentavos":10000,"maxDistanceMeters":72477},
+    "meters": 3992,
+    "fee": 15159
+  },
+  {
+    "name": "edge bands 2: bands at 72477 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":15354,"includedMeters":3992,"perKmCentavos":3587,"bands":[{"upToMeters":72477,"feeCentavos":26259}],"minFeeCentavos":15159,"maxFeeCentavos":15159,"roundingStepCentavos":10000,"maxDistanceMeters":72477},
+    "meters": 72477,
+    "fee": 15159
+  },
+  {
+    "name": "edge bands 2: bands at 72478 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":15354,"includedMeters":3992,"perKmCentavos":3587,"bands":[{"upToMeters":72477,"feeCentavos":26259}],"minFeeCentavos":15159,"maxFeeCentavos":15159,"roundingStepCentavos":10000,"maxDistanceMeters":72477},
+    "meters": 72478,
+    "fee": null
+  },
+  {
+    "name": "edge bands 3: bands at 0 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":6,"includedMeters":11,"perKmCentavos":3911,"bands":[{"upToMeters":5,"feeCentavos":21064},{"upToMeters":9,"feeCentavos":7518},{"upToMeters":2719,"feeCentavos":0},{"upToMeters":4360,"feeCentavos":11626},{"upToMeters":8291,"feeCentavos":15830},{"upToMeters":10371,"feeCentavos":22744},{"upToMeters":12038,"feeCentavos":16056},{"upToMeters":12040,"feeCentavos":29992}],"minFeeCentavos":8041,"maxFeeCentavos":8041,"roundingStepCentavos":500,"maxDistanceMeters":12040},
+    "meters": 0,
+    "fee": 8041
+  },
+  {
+    "name": "edge bands 3: bands at 11 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":6,"includedMeters":11,"perKmCentavos":3911,"bands":[{"upToMeters":5,"feeCentavos":21064},{"upToMeters":9,"feeCentavos":7518},{"upToMeters":2719,"feeCentavos":0},{"upToMeters":4360,"feeCentavos":11626},{"upToMeters":8291,"feeCentavos":15830},{"upToMeters":10371,"feeCentavos":22744},{"upToMeters":12038,"feeCentavos":16056},{"upToMeters":12040,"feeCentavos":29992}],"minFeeCentavos":8041,"maxFeeCentavos":8041,"roundingStepCentavos":500,"maxDistanceMeters":12040},
+    "meters": 11,
+    "fee": 8041
+  },
+  {
+    "name": "edge bands 3: bands at 12040 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":6,"includedMeters":11,"perKmCentavos":3911,"bands":[{"upToMeters":5,"feeCentavos":21064},{"upToMeters":9,"feeCentavos":7518},{"upToMeters":2719,"feeCentavos":0},{"upToMeters":4360,"feeCentavos":11626},{"upToMeters":8291,"feeCentavos":15830},{"upToMeters":10371,"feeCentavos":22744},{"upToMeters":12038,"feeCentavos":16056},{"upToMeters":12040,"feeCentavos":29992}],"minFeeCentavos":8041,"maxFeeCentavos":8041,"roundingStepCentavos":500,"maxDistanceMeters":12040},
+    "meters": 12040,
+    "fee": 8041
+  },
+  {
+    "name": "edge bands 3: bands at 12041 m",
+    "config": {"pricingModel":"bands","baseFeeCentavos":6,"includedMeters":11,"perKmCentavos":3911,"bands":[{"upToMeters":5,"feeCentavos":21064},{"upToMeters":9,"feeCentavos":7518},{"upToMeters":2719,"feeCentavos":0},{"upToMeters":4360,"feeCentavos":11626},{"upToMeters":8291,"feeCentavos":15830},{"upToMeters":10371,"feeCentavos":22744},{"upToMeters":12038,"feeCentavos":16056},{"upToMeters":12040,"feeCentavos":29992}],"minFeeCentavos":8041,"maxFeeCentavos":8041,"roundingStepCentavos":500,"maxDistanceMeters":12040},
+    "meters": 12041,
+    "fee": null
+  }
+]

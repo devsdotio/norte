@@ -3,55 +3,9 @@
 // Creates users, so it only runs against a FRESH local stack:
 //   SUPABASE_WORKDIR=<dir> SUPABASE_DB_CONTAINER=supabase_db_<project> pnpm test:e2e
 // Defaults to this repo's stack. See docs/TESTING.md.
-import { execFileSync, execSync } from "node:child_process";
-import { deflateSync } from "node:zlib";
-const WORKDIR = process.env.SUPABASE_WORKDIR ?? ".";
-const DB = process.env.SUPABASE_DB_CONTAINER ?? "supabase_db_norte";
-const CLI = process.env.SUPABASE_CLI ?? "npx supabase";
-const psql = (sql) =>
-  execFileSync("docker", ["exec", "-i", DB, "psql", "-U", "postgres", "-qtA"], { input: sql })
-    .toString()
-    .trim();
-
-const env = Object.fromEntries(
-  execSync(CLI + ' status -o env --workdir "' + WORKDIR + '"', { stdio: ["ignore", "pipe", "ignore"] })
-    .toString().split("\n").map((l) => l.match(/^(\w+)="?(.*?)"?\r?$/)).filter(Boolean).map((m) => [m[1], m[2]]));
-const URL_ = env.API_URL, ANON = env.ANON_KEY, SERVICE = env.SERVICE_ROLE_KEY;
-if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(URL_ ?? "")) throw new Error("Local Supabase only.");
-if (psql("select count(*) from public.rider_profiles") !== "0") {
-  throw new Error("This stack already has riders. Use a fresh one (docs/TESTING.md).");
-}
-let failed = 0;
-const check = (name, ok, extra = "") => { if (!ok) failed++; console.log(ok ? "ok  " : "FAIL", name, ok ? "" : extra); };
-async function api(path, { token = ANON, key = ANON, method = "POST", body, raw, headers = {} } = {}) {
-  const r = await fetch(URL_ + path, { method, headers: { apikey: key, Authorization: `Bearer ${token}`, ...(raw ? {} : { "Content-Type": "application/json" }), ...headers }, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)) });
-  const t = await r.text(); let j; try { j = JSON.parse(t); } catch { j = t; }
-  return { status: r.status, j };
-}
-const rpc = (t, fn, body = {}) => api(`/rest/v1/rpc/${fn}`, { token: t, body });
-const srpc = (fn, body) => api(`/rest/v1/rpc/${fn}`, { token: SERVICE, key: SERVICE, body });
-async function login(phone) {
-  const a = await api("/auth/v1/otp", { body: { phone, create_user: true } });
-  const b = await api("/auth/v1/verify", { body: { phone, token: "123456", type: "sms" } });
-  check(`OTP login ${phone.slice(-4)}`, a.status === 200 && !!b.j.access_token, JSON.stringify([a, b.j]));
-  return { t: b.j.access_token, id: b.j.user?.id };
-}
-function crc(buf) { let c = ~0; for (const x of buf) { c ^= x; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; }
-function png(seed, w = 400, h = 400) {
-  const rows = Buffer.alloc((w * 3 + 1) * h, seed);
-  for (let y = 0; y < h; y++) rows[y * (w * 3 + 1)] = 0;
-  const chunk = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]); const l = Buffer.alloc(4), c = Buffer.alloc(4); l.writeUInt32BE(d.length); c.writeUInt32BE(crc(b)); return Buffer.concat([l, b, c]); };
-  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
-}
-async function upload(t, kind, seed, w, h) {
-  const f = new FormData(); f.append("kind", kind); f.append("file", new Blob([png(seed, w, h)], { type: "image/png" }), "x.png");
-  return api("/functions/v1/kyc-upload", { token: t, raw: f });
-}
-// Every tier also photographs its unit (`vehicle_photo`, 20251203100000).
-const KINDS = ["government_id", "drivers_license_front", "drivers_license_back", "vehicle_or", "vehicle_cr", "selfie"];
-const ALL_KINDS = [...KINDS, "vehicle_photo"];
-const rider = async (id) => (await api(`/rest/v1/rider_profiles?profile_id=eq.${id}&select=*`, { token: SERVICE, key: SERVICE, method: "GET" })).j[0];
+import { ALL_KINDS, KINDS, api, check, failures, freshStack, login, riderRow as rider, rpc, srpc, stack, upload, vehicleArgs as veh } from "./lib.mjs";
+const { anon: ANON, service: SERVICE, psql } = stack();
+freshStack("select count(*) from public.rider_profiles");
 
 const anon = await rpc(ANON, "release_errand_float", { p_errand_id: crypto.randomUUID() });
 check("signed-out call to release_errand_float refused", anon.status >= 400, JSON.stringify(anon));
@@ -64,7 +18,6 @@ check("self-insert approved refused", (await api("/rest/v1/rider_profiles", { to
 let x = await rpc(r1.t, "rider_register", { p_vehicle_tier: 2 }); check("register", x.status === 200, JSON.stringify(x));
 x = await rpc(r1.t, "rider_accept_kyc_consent", { p_version: "2026-12-01" }); check("consent", x.status < 300, JSON.stringify(x));
 x = await rpc(r1.t, "rider_save_identity", { p_first_name: "Juan", p_middle_name: null, p_last_name: "Cruz", p_birthdate: "1990-01-01", p_government_id_type: "philsys", p_government_id_number: "1234-5678-9012" }); check("identity", x.status < 300, JSON.stringify(x));
-const veh = (plate, lic) => ({ p_plate_number: plate, p_or_number: "OR1", p_cr_number: "CR1", p_make: "Honda", p_model: "Click", p_color: "Black", p_franchise_number: null, p_engine_number: null, p_chassis_number: null, p_license_number: lic, p_license_expiry: "2031-01-01" });
 x = await rpc(r1.t, "rider_save_vehicle", veh("GAB 1234", "N01-23-456789")); check("vehicle", x.status < 300, JSON.stringify(x));
 for (const [i, k] of KINDS.entries()) { x = await upload(r1.t, k, 20 + i); check("upload " + k, x.status === 200, JSON.stringify(x)); }
 x = await rpc(r1.t, "rider_submit_kyc"); check("submit refused without the unit photo", x.status >= 400 && /vehicle_photo/.test(x.j.message), JSON.stringify(x));
@@ -112,5 +65,6 @@ await rpc(r3.t, "rider_save_identity", { p_first_name: "Bea", p_middle_name: nul
 await upload(r3.t, "government_id", 101); await upload(r3.t, "selfie", 102); await upload(r3.t, "vehicle_photo", 103);
 const race = await Promise.all([rpc(r2.t, "rider_submit_kyc"), rpc(r3.t, "rider_submit_kyc")]);
 check("concurrent submits: exactly one wins", race.filter((r) => r.status < 300).length === 1, JSON.stringify(race));
+const failed = failures();
 console.log(failed ? `${failed} FAILED` : "ALL OK");
 process.exit(failed ? 1 : 0);

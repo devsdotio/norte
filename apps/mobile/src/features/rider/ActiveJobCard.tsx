@@ -160,6 +160,7 @@ export function ActiveJobCard({
           <Text style={styles.stageHint}>Photograph the store receipt, then head to the customer.</Text>
           <TextField
             label="Receipt total"
+            testID="receipt-total"
             prefix="₱"
             keyboardType="decimal-pad"
             value={receipt.amount}

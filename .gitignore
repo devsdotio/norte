@@ -48,3 +48,9 @@ GoogleService-Info.plist
 
 # graphify — knowledge graph is rebuilt locally per dev (free, ~30s); not committed to avoid 2 MB merge conflicts
 graphify-out/
+
+# E2E: seeded credentials (scripts/e2e/seed-devices.mjs) and Playwright output
+scripts/e2e/.seed.json
+apps/web-admin/test-results/
+apps/web-admin/playwright-report/
+apps/web-admin/e2e/.auth/

@@ -77,9 +77,9 @@ export function NorteMap(props: NorteMapProps) {
   onCenter.current = props.onCenterChange;
 
   // Built once per mount: a new html string would reload the page.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const html = useMemo(
     () => buildMapHtml({ center: initialCenter, zoom: initialZoom ?? 15, interactive, colors: PIN_COLORS }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initial centre/zoom are read once per mount on purpose
     [interactive],
   );
 
@@ -91,7 +91,6 @@ export function NorteMap(props: NorteMapProps) {
 
   useEffect(() => {
     if (ready) send({ cmd: "setPins", pins: pins ?? [], fit: fitPins });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, pins, fitPins]);
 
   function onMessage(event: WebViewMessageEvent) {
