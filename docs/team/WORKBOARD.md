@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-07 · by Rendyll with Claude Code (design round: tests, Pabili ordering v2, rewards — ADR-034…040)
+**Last updated:** 2026-12-10 · by Rendyll with Claude Code (test hardening merged, PR 36; Bogo fare locked per-km)
 
 ## Dev A — Rendyll · in progress
 
@@ -21,9 +21,10 @@
 - ~~F7.x admin UI · `feat/admin-ui-refresh`~~ · merged to staging (PR 30) · started 2026-12-05 · web-admin visual pass to match the mobile kit (graphite page headers, stat tiles), dashboard charts on Recharts · no behaviour, schema or RPC changes
 - ~~F1.2 / F1.11 / F2.4 (partial) · `feat/F1.2-customer-trust`~~ · merged to staging (PR 32) 2026-12-05 · customer name + privacy consent, ₱300 starter cap with "I'll pay the store myself", rider-visible track record, customer suspend + no-show marking (ADR-033) · 4 migrations `20251206090000`–`20251206120000` **on hosted** 2026-12-05 · **next: redeploy web-admin from staging, then ship the mobile build** · not tried on a phone or in the browser · open: final privacy notice text (launch blocker), per-customer total cap vs per errand, seller proof on pay-the-store Pabili
 - Design round 2026-12-07 · `docs/design-round-2026-12-07` · specs approved (`docs/superpowers/specs/2026-12-07-*`), ADR-034…040, docs updated, `docs/RISK_SCENARIOS.md` · build order, each its own plan and PRs:
-  1. **Test hardening** (ADR-034) · **built** on `feat/test-hardening` (PR awaiting approval): permission matrix + per-actor SQL, property tests, races, HTTP flows on every PR, nightly Playwright (admin, daily) and Maestro (mobile, Mon/Thu; scheduled runs start only once `nightly-e2e.yml` is on `main` and check out `staging`, until then run it with `workflow_dispatch`), lint ratchet (`--max-warnings` mobile 168, web-admin 2, shared 0; `docs/team/LINT_BASELINE.md`), `docs/RISK_SCENARIOS.md` · adds migration `20251207090000_permission_fixes.sql` (revokes EXECUTE on 35 internal triggers/helpers, found by SQL `permission_matrix`) · **not yet on hosted: needs `npx supabase db push --linked` after the PR is approved**
+  1. ~~**Test hardening** (ADR-034)~~ · **merged to staging (PR 36) 2026-12-10**: permission matrix + per-actor SQL, property tests, races, HTTP flows on every PR, nightly Playwright (admin, daily) and Maestro (mobile, Mon/Thu; scheduled runs start only once `nightly-e2e.yml` is on `main` and check out `staging`, until then run it with `workflow_dispatch`), lint ratchet (`--max-warnings` mobile 168, web-admin 2, shared 0; `docs/team/LINT_BASELINE.md`), `docs/RISK_SCENARIOS.md` · adds migration `20251207090000_permission_fixes.sql` (revokes EXECUTE on 35 internal triggers/helpers, found by SQL `permission_matrix`) · **on hosted** 2026-12-10 · next: get `nightly-e2e.yml` onto `main` so the schedule starts
   2. **Pabili ordering v2** (F3.1 Google maps, F3.3 road distance, F2.7 store list, F5.5 chat; ADR-035–038) · claimed · **touches the Pabili form (`request.tsx`): coordinate with Dev B's Request-screen work on `xyp-frontend` before starting**
   3. **Rewards and ratings** (F9.1–F9.4, F7.3; ADR-039/040) · claimed
+- F7.5 follow-up · not started · Bogo fare locked per-km ₱5 + ₱2/km (2026-12-09, `PHASE1_LOCKED.md`), but "Delivery from ₱55" still shows in the customer app (home banner, store page, `StoreCard`) and the web-admin sidebar, read from `PHASE1_BOGO.deliveryFeeBasePhp`; make them follow the zone's fare config
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
@@ -72,6 +73,8 @@
 - CODEOWNERS / CONTRIBUTING still have placeholder handles
 
 ## Recently finished (last ~2 weeks, newest first)
+
+- 2026-12-10 · Rendyll · Test hardening (ADR-034, PR 36): permission matrix, wrong-actor SQL, property + generated fare tests, races, whole-flow scripts, lint ratchet, nightly Playwright + Maestro; migration `20251207090000` on hosted. Bogo delivery fee locked per-km ₱5 + ₱2/km (`PHASE1_LOCKED.md`)
 
 - 2026-12-06 · Torresypther · Tab bar: active tab labelled in blue, others icon-only (`ede529b`, not pushed)
 - 2026-12-06 · Torresypther · Merged staging (customer trust, PR 32–33) into `xyp-frontend`; Request-screen conflict resolved
