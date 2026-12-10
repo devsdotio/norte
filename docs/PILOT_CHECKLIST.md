@@ -4,7 +4,7 @@ The pass/fail checks that must all pass before real riders and customers use Nor
 what "pass" means, how it is checked, and which feature delivers it. Feature status lives in
 `PHASE1_STATUS.md`; this file only answers **"can we run the pilot yet?"**
 
-**State:** ✅ passes today · ⚠️ partly · ❌ not yet. Last checked **2026-12-04** (code + hosted DB).
+**State:** ✅ passes today · ⚠️ partly · ❌ not yet. Last checked **2026-12-10** (code + hosted DB; nothing yet checked by hand on a phone or in hosted admin).
 
 **How checked:** **SQL** = pgTAP on hosted (`pnpm test:db:hosted`) · **E2E** = `scripts/e2e/*` ·
 **Phone** = by hand in the app (`live:rider` / `live:customer`) · **Admin** = by hand in web-admin.
@@ -19,7 +19,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | R4 | Tops up commission credit (amount + GCash reference number); admin approves; balance shows in the app | ✅ built (SQL `rider_credit`, prototype checked); not yet on a phone with hosted | SQL + Admin + Phone | F6.3, F7.6 |
 | R5 | Goes online only when approved **and** credit ≥ ₱200; location shared while online; declares cash on hand | ✅ server refuses under ₱200 (SQL `rider_credit`); Home shows the balance and what to top up | SQL + Phone | F5.1, F6.1, F6.3 |
 | R6 | Is alerted at once (push) when picked or offered a job — both "Pick my rider" and "Fastest rider" | ⚠️ with Norte open: a pick buzzes and opens Jobs (F5.6 part 1); no push with the app closed yet; no Fastest rider | Phone | F5.6, F2.8 |
-| R7 | Accepts or declines within the window; can't hold two active jobs; accept checks float **and** credit | ⚠️ window, one-job and float work; no credit check | SQL `errand_lifecycle` | F2.3, F6.3 |
+| R7 | Accepts or declines within the window; can't hold two active jobs; accept checks float **and** credit | ✅ window, one-job, float and credit checks; accept is refused without credit for the commission (SQL `rider_credit`). Not yet checked on a phone | SQL `errand_lifecycle`, `rider_credit` | F2.3, F6.3 |
 | R8 | Pabili: buys, takes the receipt photo in the app (camera only, no gallery) + actual total; customer sees the door amount | ✅ | SQL + Phone | F2.5 |
 | R9 | Takes a drop-off photo, collects cash, settles; commission is deducted from credit | ✅ drop-off photo required before settling (SQL `proof_of_delivery`); commission held at accept and charged at delivery (SQL `rider_credit`). Not yet checked on a phone | SQL + Phone | F2.6, F3.4, F6.3 |
 
@@ -33,7 +33,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | C4 | Chooses **Pick my rider** (list with each rider's fee) or **Fastest rider** | ⚠️ pick list only | SQL + Phone | F2.2, F2.8 |
 | C5 | Follows the errand live (status updates without refreshing) and finds it later in Activity | ⚠️ built (Realtime + Activity list, F5.6 part 1, SQL `errands_realtime`); not yet tried on a phone | Phone | F5.6 |
 | C6 | Cancels before pickup | ⚠️ Cancel button until the rider starts shopping (F5.6); the server refuses a customer cancel once shopping starts (`20251204130000`, SQL `errands_realtime`); not yet tried on a phone | SQL + Phone | F5.6 |
-| C7 | Sees the receipt and the door total (goods + delivery fee + service fee + tip) | ⚠️ no service fee yet | Phone | F2.5, F2.6, F2.9 |
+| C7 | Sees the receipt and the door total (goods + delivery fee + service fee + tip) | ⚠️ built: quote and tracker show the service fee and door total (P6); not yet checked on a phone | Phone | F2.5, F2.6, F2.9 |
 | C8 | Books a Padeliver: pickup + drop-off pins, item details, quoted fee | ⚠️ built (P8, SQL `padeliver`); not yet clicked through in the app or tried on a phone | Phone | F3.1, F3.3 |
 
 ## Ops

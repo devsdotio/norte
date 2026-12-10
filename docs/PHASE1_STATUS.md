@@ -1,6 +1,6 @@
 # Phase 1 (Bogo) — implementation status
 
-**Last updated:** 2026-12-05 · **Branch snapshot:** `staging` (PR 32 customer trust merged)
+**Last updated:** 2026-12-10 · **Branch snapshot:** `staging` (PR 39 logo + splash merged; staging check 2026-12-10)
 
 Canonical feature IDs: `docs/FEATURES.md`. Who is working on what right now: `docs/team/WORKBOARD.md`. Concept-PDF differences: `docs/BLUEPRINT_ALIGNMENT.md`. Locked numbers: `docs/PHASE1_LOCKED.md`. Sprint order: `docs/ROADMAP.md`. **Can we run the pilot yet?** `docs/PILOT_CHECKLIST.md`. Current build order: `docs/plans/pilot-hardening.md`.
 
@@ -21,9 +21,9 @@ Canonical feature IDs: `docs/FEATURES.md`. Who is working on what right now: `do
 
 | Sprint | Theme | Repo readiness |
 |--------|--------|----------------|
-| **1** | Foundation & trust | **~90%** — KYC v2 (per-document review, unit photo, in-app selfie), one account per rider, admin auth, float; real SMS, admin "Send back", automated liveness and tiered approval open |
-| **2** | Pabili core loop | **~80%** — happy path works with map pins and a locked distance fee; push alerts, live status, commission credit, Fastest rider, settlement-mode UI and mismatch flow open |
-| **3** | Padeliver & prefund | **~15%** — database and quotes support Padeliver; no form, no proof of delivery, no prefund |
+| **1** | Foundation & trust | **~92%** — KYC v2 (per-document review, unit photo, in-app selfie), one account per rider, admin auth, float, admin "Send back", customer name + consent + starter cap; real SMS, automated liveness and tiered approval open |
+| **2** | Pabili core loop | **~88%** — happy path with map pins, a locked distance fee, fare guards + service fee, live status, Activity, cancel and commission credit; push with the app closed, Fastest rider, prefund and the mismatch flow open |
+| **3** | Padeliver & prefund | **~55%** — Padeliver form, rider pickup flow, drop-off proof photo and "Pin was wrong" built (P7, P8); no cargo size, no prefund |
 | **4** | Safety & launch | **0%** product |
 
 **Current milestone:** pilot hardening — `docs/plans/pilot-hardening.md` (decided 2026-12-04, ADR-027…032), tracked by `docs/PILOT_CHECKLIST.md`.
@@ -174,11 +174,11 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 - `supabase/functions/` holds only `kyc-upload` — no push sender, Xendit webhook or routing function yet
 - KYC photos are shrunk to 1280 px on the phone so `kyc-upload` fits hosted Edge Function limits (ADR-018); not yet tested on a device
 - Rider location is foreground-only; a rider whose phone locks drops out of matching after ~5 minutes (accepted for the pilot, ADR-032)
-- Fee distance is straight line × road factor (Google Routes later, ADR-030); fare guards partly built (zone, max distance, no-store fee; the 150 m rule is not, ADR-031); old `create_errand` still callable
+- Fee distance is straight line × road factor (Google Routes later, ADR-030); fare guards built (zone, max distance, no-store fee, 150 m rule, ADR-031) and the old `create_errand` revoked from apps (`20251204180000`)
 - KYC retention has no deactivation flag or purge job — the 12-month policy is documented, not enforced
 - Camera-only capture blocks gallery reuse but is **not** liveness: a photo of a photo can still pass a manual check; face-match stays Phase 2
 - `supabase/seed.sql` is empty, so `db reset` yields no test customer/rider
-- `scripts/e2e/rider-flow.mjs` stops at "rider goes online" — no errand, quote, accept, receipt or settlement steps
+- `scripts/e2e/rider-flow.mjs` stops at "rider goes online"; whole errands (Pabili COD and pay-store, Padeliver, cancel to settle, over-cap receipt, suspend) are covered by `scripts/e2e/flows/` on every PR (ADR-034)
 - Git remote is still `devsdotio/sugo` after the `norte` rename; `supabase/config.toml` sets `site_url` to port **3000** while web-admin runs on **3001**
 - No `eas.json`, no Sentry; the map has not been tried on a phone yet
 - Palette: Sunset Coral (ADR-024) with Figtree in tokens, web-admin and mobile; logo (winged-F, Electric Blue) and animated launch splash in place 2026-12-09 — native splash and new icons still to be checked on a device build
