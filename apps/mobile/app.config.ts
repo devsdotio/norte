@@ -57,6 +57,9 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
   },
   plugins: [
     "expo-router",
+    // Plain blue native splash (brandColors.electricBlue, packages/shared/src/brand/tokens.ts); the logo draws in-app
+    // afterwards (src/components/splash/SplashAnimation.tsx). No image, so the drawing starts from an empty screen.
+    ["expo-splash-screen", { backgroundColor: "#3760F8" }],
     [
       "expo-location",
       {
@@ -80,7 +83,8 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
   },
   android: {
     adaptiveIcon: {
-      backgroundColor: "#1D4ED8",
+      // Electric Blue (brandColors.electricBlue, packages/shared/src/brand/tokens.ts): white mark on blue.
+      backgroundColor: "#3760F8",
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",

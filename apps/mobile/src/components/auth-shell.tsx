@@ -1,9 +1,10 @@
-import { brandColors, graphiteColors } from "@norte/shared";
+import { brandColors, graphiteColors, logoMark } from "@norte/shared";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Animated,
+  Easing,
   Keyboard,
   KeyboardAvoidingView,
   LayoutAnimation,
@@ -18,19 +19,46 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { AppFlavor } from "@/lib/flavor";
+import {
+  getSplashHandoff,
+  registerSplashTarget,
+  type Rect,
+} from "@/lib/splash-handoff";
 
 import { HeroArtifact, type HeroArtifactKind } from "./hero-artifacts";
 import { Icon, type IconName } from "./kit/Icon";
+import { LogoMark } from "./kit/logo";
+import { useSplashHandoff } from "./splash/useSplashHandoff";
 import { useReducedMotion } from "./kit/motion";
-import { depth, font, sheen } from "./kit/theme";
+import { depth, font, sheen, space } from "./kit/theme";
 
 /**
  * Sign-up steps: customers give a name and accept the privacy notice (F1.2),
  * then save a place (ADR-023); riders go on to registration.
  */
 export function authStepsFor(flavor: AppFlavor): readonly string[] {
-  return flavor === "customer" ? ["Phone", "Code", "Name", "Location"] : ["Phone", "Code"];
+  return flavor === "customer"
+    ? ["Phone", "Code", "Name", "Location"]
+    : ["Phone", "Code"];
 }
+
+/** Hero wordmark: Figtree ExtraBold; the mark is ~1.3x its cap height (~0.7em). */
+const WORDMARK_SIZE = 26;
+const WORDMARK_MARK_WIDTH = Math.round(
+  WORDMARK_SIZE * 0.7 * 1.3 * logoMark.aspectRatio,
+);
+/** Gap between the text box bottom and the Figtree baseline at WORDMARK_SIZE. */
+const WORDMARK_BASELINE = 7;
+/** Figtree's x-height (lowercase letters without ascenders), in em. Measured: 13 px at 26 px. */
+const FIGTREE_X_HEIGHT = 0.5;
+/**
+ * "norte" is all lowercase, so its visual body is the x-height band, not the cap height. Centre the mark on that band:
+ * the mark then reaches a little above the "t" and a little below the baseline, evenly, instead of standing on the
+ * baseline and towering over the word. Lift above the text box bottom, in px.
+ */
+const WORDMARK_MARK_LIFT =
+  WORDMARK_BASELINE -
+  (WORDMARK_MARK_WIDTH / logoMark.aspectRatio - WORDMARK_SIZE * FIGTREE_X_HEIGHT) / 2;
 
 type AuthShellProps = {
   /** Short line under the headline, e.g. what the app does. */
@@ -118,10 +146,23 @@ export function AuthShell({
   const continuing = useRef(
     mountedShells > 0 || Date.now() - lastShellUnmount < CONTINUE_WINDOW_MS,
   ).current;
+  // First screen under the launch splash? Then the splash hands off into this shell: its emblem flies into the
+  // header logo, so the entrance waits for the splash to leave and the sheet slides up instead of fading.
+  const handoff = useSplashHandoff();
+  const fromSplash = useRef(
+    !continuing && getSplashHandoff() === "covering",
+  ).current;
+  const splashGone = handoff !== "covering";
+  // The header logo shows once the emblem has landed on it (or straight away without a splash).
+  const logoShown = !fromSplash || handoff === "landed" || handoff === "none";
+  const markRef = useRef<React.ComponentRef<typeof View>>(null);
+  const wordIn = useRef(new Animated.Value(fromSplash ? 0 : 1)).current;
   const heroIn = useRef(new Animated.Value(continuing ? 1 : 0)).current;
   const sheetIn = useRef(new Animated.Value(continuing ? 1 : 0)).current;
   // Only the step's own content (hero text, sheet body) moves between steps.
-  const contentIn = useRef(new Animated.Value(continuing && !reduce ? 0 : 1)).current;
+  const contentIn = useRef(
+    new Animated.Value(continuing && !reduce ? 0 : 1),
+  ).current;
 
   useEffect(() => {
     mountedShells += 1;
@@ -146,8 +187,36 @@ export function AuthShell({
     }).start();
   }, [continuing, reduce, contentIn]);
 
+  // Tell the splash where the header logo is, so its emblem can fly into it.
+  useEffect(() => {
+    if (!fromSplash) return;
+    return registerSplashTarget(
+      () =>
+        new Promise<Rect | null>((resolve) => {
+          const node = markRef.current;
+          if (!node) return resolve(null);
+          node.measureInWindow((x, y, width, height) =>
+            resolve({ x, y, width, height }),
+          );
+        }),
+    );
+  }, [fromSplash]);
+
+  // "norte" slides out from behind the logo as the emblem lands on it.
+  useEffect(() => {
+    if (!fromSplash || !logoShown) return;
+    Animated.timing(wordIn, {
+      toValue: 1,
+      duration: 260,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [fromSplash, logoShown, wordIn]);
+
   useEffect(() => {
     if (continuing) return;
+    // Under the splash, hold the entrance until it starts to leave, then play it in step with the flight.
+    if (fromSplash && !splashGone) return;
     let cancelled = false;
 
     AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
@@ -170,7 +239,9 @@ export function AuthShell({
           toValue: 1,
           useNativeDriver: true,
           stiffness: 150,
-          damping: 17,
+          // After the splash the sheet travels the whole screen height, so any overshoot would lift it off the
+          // bottom edge: land it without one (damping ratio just over 1).
+          damping: fromSplash ? 26 : 17,
           mass: 1,
         }),
       ]).start();
@@ -179,15 +250,28 @@ export function AuthShell({
     return () => {
       cancelled = true;
     };
-  }, [continuing, heroIn, sheetIn]);
+  }, [continuing, fromSplash, splashGone, heroIn, sheetIn]);
 
   // Hero content shows when both the first-visit entrance and the step-change
   // fade are done; multiplying keeps either animation from overriding the other.
-  const heroContentIn = useRef(Animated.multiply(heroIn, contentIn) as unknown as Animated.Value).current;
+  const heroContentIn = useRef(
+    Animated.multiply(heroIn, contentIn) as unknown as Animated.Value,
+  ).current;
 
   const rise = (v: Animated.Value, distance: number) => ({
-    opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: "clamp" }),
-    transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] }) }],
+    opacity: v.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, 1],
+      extrapolate: "clamp",
+    }),
+    transform: [
+      {
+        translateY: v.interpolate({
+          inputRange: [0, 1],
+          outputRange: [distance, 0],
+        }),
+      },
+    ],
   });
 
   return (
@@ -211,14 +295,20 @@ export function AuthShell({
             },
           ]}
         >
-          <Animated.View style={[styles.topRow, rise(heroIn, 8)]}>
+          {/* After the splash the row stays put: the emblem lands on the logo, so it must not move. */}
+          <Animated.View
+            style={[styles.topRow, !fromSplash && rise(heroIn, 8)]}
+          >
             {heroBack ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Back to ${heroBack.label}`}
                 onPress={heroBack.onPress}
                 hitSlop={8}
-                style={({ pressed }) => [styles.heroBack, pressed && styles.heroBackPressed]}
+                style={({ pressed }) => [
+                  styles.heroBack,
+                  pressed && styles.heroBackPressed,
+                ]}
               >
                 <Icon name="chevron-back" size={22} color={brandColors.white} />
                 <Text style={styles.heroBackText} maxFontSizeMultiplier={1.4}>
@@ -227,20 +317,50 @@ export function AuthShell({
               </Pressable>
             ) : (
               <View style={styles.wordmarkRow}>
-                <Text
-                  style={styles.wordmark}
-                  accessibilityRole="header"
-                  maxFontSizeMultiplier={1.2}
+                <View
+                  ref={markRef}
+                  collapsable={false}
+                  style={[styles.wordmarkMark, !logoShown && styles.hidden]}
                 >
-                  norte
-                </Text>
-                <View style={styles.wordmarkDot} />
+                  <LogoMark
+                    variant="onBlue"
+                    size={WORDMARK_MARK_WIDTH}
+                    decorative
+                  />
+                </View>
+                <Animated.View
+                  style={[
+                    styles.wordmarkRow,
+                    {
+                      opacity: wordIn,
+                      transform: [
+                        {
+                          translateX: wordIn.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [-10, 0],
+                          }),
+                        },
+                      ],
+                    },
+                  ]}
+                >
+                  <Text
+                    style={styles.wordmark}
+                    accessibilityRole="header"
+                    maxFontSizeMultiplier={1.2}
+                  >
+                    norte
+                  </Text>
+                  <View style={styles.wordmarkDot} />
+                </Animated.View>
               </View>
             )}
           </Animated.View>
           {/* The step's object sits in the hero's free space; dropped on short screens. */}
           {heroArt && !keyboardOpen && windowHeight >= 720 ? (
-            <Animated.View style={[styles.heroArtifact, rise(heroContentIn, 12)]}>
+            <Animated.View
+              style={[styles.heroArtifact, rise(heroContentIn, 12)]}
+            >
               <HeroArtifact kind={heroArt} />
             </Animated.View>
           ) : null}
@@ -267,7 +387,19 @@ export function AuthShell({
           style={[
             styles.sheet,
             { paddingBottom: footer ? 20 : insets.bottom + 28 },
-            rise(sheetIn, 40),
+            // After the splash the sheet slides up from the bottom edge (no fade); otherwise it rises in.
+            fromSplash
+              ? {
+                  transform: [
+                    {
+                      translateY: sheetIn.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [windowHeight, 0],
+                      }),
+                    },
+                  ],
+                }
+              : rise(sheetIn, 40),
           ]}
         >
           {steps ? (
@@ -280,24 +412,37 @@ export function AuthShell({
             />
           ) : null}
           <Animated.View style={rise(contentIn, 10)}>
-          <Text accessibilityRole="header" style={styles.title} maxFontSizeMultiplier={1.6}>
-            {title}
-          </Text>
-          <Text style={styles.subtitle}>{subtitle}</Text>
-          {children}
-          {footnote ? (
-            <View style={styles.footnoteRow}>
-              {footnoteIcon ? (
-                <Icon name={footnoteIcon} size={16} color={graphiteColors.textMuted} />
-              ) : null}
-              <Text style={styles.footnote}>{footnote}</Text>
-            </View>
-          ) : null}
+            <Text
+              accessibilityRole="header"
+              style={styles.title}
+              maxFontSizeMultiplier={1.6}
+            >
+              {title}
+            </Text>
+            <Text style={styles.subtitle}>{subtitle}</Text>
+            {children}
+            {footnote ? (
+              <View style={styles.footnoteRow}>
+                {footnoteIcon ? (
+                  <Icon
+                    name={footnoteIcon}
+                    size={16}
+                    color={graphiteColors.textMuted}
+                  />
+                ) : null}
+                <Text style={styles.footnote}>{footnote}</Text>
+              </View>
+            ) : null}
           </Animated.View>
         </Animated.View>
       </ScrollView>
       {footer ? (
-        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>
+        <View
+          style={[
+            styles.footer,
+            { paddingBottom: Math.max(insets.bottom, 12) + 8 },
+          ]}
+        >
           {footer}
         </View>
       ) : null}
@@ -331,14 +476,20 @@ function useKeyboardOpen(reduce: boolean): boolean {
         },
       });
     };
-    const show = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", (e) => {
-      ease(e.duration);
-      setOpen(true);
-    });
-    const hide = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", (e) => {
-      ease(e.duration);
-      setOpen(false);
-    });
+    const show = Keyboard.addListener(
+      ios ? "keyboardWillShow" : "keyboardDidShow",
+      (e) => {
+        ease(e.duration);
+        setOpen(true);
+      },
+    );
+    const hide = Keyboard.addListener(
+      ios ? "keyboardWillHide" : "keyboardDidHide",
+      (e) => {
+        ease(e.duration);
+        setOpen(false);
+      },
+    );
     return () => {
       show.remove();
       hide.remove();
@@ -387,10 +538,10 @@ function StepTracker({
           i < step
             ? "done"
             : i === step
-                ? completing
-                  ? "completing"
-                  : "current"
-                : "upcoming";
+              ? completing
+                ? "completing"
+                : "current"
+              : "upcoming";
         return (
           <Segment
             key={name}
@@ -422,9 +573,7 @@ function Segment({
   const complete = state === "done" || state === "completing";
   const typed = Math.min(Math.max(progress, 0), 1) * TYPING_MAX;
   // fill: 0..1 width of the line; check: 0..1 pop of the node's check; ring: current node pulse.
-  const fill = useRef(
-    new Animated.Value(state === "done" ? 1 : 0),
-  ).current;
+  const fill = useRef(new Animated.Value(state === "done" ? 1 : 0)).current;
   const check = useRef(new Animated.Value(state === "done" ? 1 : 0)).current;
 
   // Completion: the line springs to the end and the node pops into a check.
@@ -475,13 +624,18 @@ function Segment({
     return () => anim.stop();
   }, [state, typed, reduce, fill]);
 
-
   const current = state === "current";
   const active = current || state === "completing";
   return (
     <View style={styles.segment}>
       <View style={styles.segmentRow}>
-        <View style={[styles.node, active && styles.nodeCurrent, complete && styles.nodeDoneBase]}>
+        <View
+          style={[
+            styles.node,
+            active && styles.nodeCurrent,
+            complete && styles.nodeDoneBase,
+          ]}
+        >
           {complete ? (
             <Animated.View
               style={[
@@ -489,12 +643,21 @@ function Segment({
                 {
                   opacity: check,
                   transform: [
-                    { scale: check.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) },
+                    {
+                      scale: check.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0.3, 1],
+                      }),
+                    },
                   ],
                 },
               ]}
             >
-              <Icon name="checkmark" size={14} color={brandColors.graphiteNavy} />
+              <Icon
+                name="checkmark"
+                size={14}
+                color={brandColors.graphiteNavy}
+              />
             </Animated.View>
           ) : null}
           <Text
@@ -593,8 +756,16 @@ const styles = StyleSheet.create({
     marginTop: 20,
     marginRight: 4,
   },
+  hidden: {
+    opacity: 0,
+  },
+  wordmarkMark: {
+    marginRight: space.sm,
+    // Centred on the lowercase letters (see WORDMARK_MARK_LIFT); the coral dot stays on the baseline.
+    marginBottom: WORDMARK_MARK_LIFT,
+  },
   wordmark: {
-    fontSize: 26,
+    fontSize: WORDMARK_SIZE,
     fontFamily: font.extrabold,
     letterSpacing: -1,
     color: brandColors.white,
@@ -605,7 +776,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     backgroundColor: brandColors.sunsetCoral,
     marginLeft: 4,
-    marginBottom: 7,
+    marginBottom: WORDMARK_BASELINE,
   },
   tag: {
     marginTop: 12,
@@ -627,7 +798,8 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     backgroundColor: brandColors.graphiteNavy,
     // Lit top lip so the form reads as scrolling underneath the bar.
-    boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 -14px 20px -14px rgba(0, 0, 0, 0.55)",
+    boxShadow:
+      "inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 -14px 20px -14px rgba(0, 0, 0, 0.55)",
   },
   sheet: {
     marginTop: -32,
