@@ -1,7 +1,10 @@
 import {
+  GOVERNMENT_ID_NUMBER_MAX_CHARS,
   GovernmentIdType,
   VehicleTier,
   canEditKyc,
+  formatGovernmentIdNumber,
+  governmentIdNumberFormats,
   governmentIdNumberHints,
   governmentIdTypeLabels,
   validateRiderIdentity,
@@ -10,12 +13,35 @@ import {
 } from "@norte/shared";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { Text } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
-import { Button, Choice, ErrorText, Field, Screen, Subtitle, Title } from "@/components/ui";
+import {
+  AppScreen,
+  BottomBar,
+  Card,
+  Chip,
+  DateField,
+  KitButton,
+  ListRow,
+  Notice,
+  Section,
+  TextField,
+  color,
+  space,
+} from "@/components/kit";
+import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import {
+  useOnboardingDraft,
+  useOnboardingNav,
+} from "@/features/rider/onboarding-flow";
+import { TIER } from "@/features/shared/tiers";
 import { useAuth } from "@/lib/auth-context";
+import { friendlyRiderKycError } from "@/lib/rider-errors";
+import { PHASE1_BOGO } from "@norte/shared";
 import { fetchRiderIdentity, saveRiderIdentity } from "@/lib/rider-identity";
 import { fetchOwnRiderProfile, registerRider } from "@/lib/rider-profile";
+
+const THIS_YEAR = new Date().getFullYear();
 
 const ID_OPTIONS = Object.values(GovernmentIdType).map((value) => ({
   value,
@@ -36,15 +62,27 @@ function parseTier(raw: string | string[] | undefined): VehicleTier | null {
   return n >= 1 && n <= 4 ? (n as VehicleTier) : null;
 }
 
+/**
+ * Rider registration step 2 (F1.8 / ADR-022): legal name, birthdate and one
+ * government ID. Registers the draft with the tier chosen on the previous
+ * step, then saves the identity; both lock once the rider submits.
+ */
 export default function RiderProfileScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ tier?: string }>();
   const { user } = useAuth();
   const chosenTier = parseTier(params.tier);
+  const draft = useOnboardingDraft();
+  const nav = useOnboardingNav();
+  // What the rider typed here before leaving the step wins over the saved copy.
+  const typed = draft.get().identity;
 
-  const [values, setValues] = useState<RiderIdentityInput>(EMPTY);
+  const [values, setValues] = useState<RiderIdentityInput>(typed ?? EMPTY);
   const [errors, setErrors] = useState<RiderIdentityErrors>({});
   const [error, setError] = useState<string | null>(null);
+  const [tier, setTier] = useState<VehicleTier | null>(
+    chosenTier ?? draft.get().tier ?? null,
+  );
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -62,133 +100,235 @@ export default function RiderProfileScreen() {
         router.replace("/(rider)/onboarding/review" as Href);
         return;
       }
-      if (identity) setValues(identity);
+      if (identity && !draft.get().identity) setValues(identity);
+      if (!chosenTier && !draft.get().tier && profile)
+        setTier(profile.vehicleTier);
       setLoading(false);
     })().catch((err: unknown) => {
       if (cancelled) return;
-      setError(err instanceof Error ? err.message : "Could not load your details.");
+      setError(
+        friendlyRiderKycError(err instanceof Error ? err.message : null),
+      );
       setLoading(false);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [user, router]);
+  }, [user, router, chosenTier, draft]);
 
-  function set<K extends keyof RiderIdentityInput>(field: K, value: RiderIdentityInput[K]) {
-    setValues((current) => ({ ...current, [field]: value }));
+  function set<K extends keyof RiderIdentityInput>(
+    field: K,
+    value: RiderIdentityInput[K],
+  ) {
+    setValues((current) => {
+      const next = { ...current, [field]: value };
+      draft.patch({ identity: next });
+      return next;
+    });
     setErrors((current) => ({ ...current, [field]: undefined }));
+  }
+
+  /** A new ID type re-formats what was typed, so the number keeps that card's shape. */
+  function chooseIdType(next: GovernmentIdType) {
+    setValues((current) => {
+      const updated = {
+        ...current,
+        governmentIdType: next,
+        governmentIdNumber: formatGovernmentIdNumber(
+          next,
+          current.governmentIdNumber,
+        ),
+      };
+      draft.patch({ identity: updated });
+      return updated;
+    });
+    setErrors((current) => ({
+      ...current,
+      governmentIdType: undefined,
+      governmentIdNumber: undefined,
+    }));
   }
 
   async function onSave() {
     const nextErrors = validateRiderIdentity(values);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      setError("Check the highlighted fields.");
+      return;
+    }
 
     setError(null);
     setSaving(true);
     // No tier in the route means the rider came back to edit an existing draft.
     const registered = chosenTier ? await registerRider(chosenTier) : {};
-    const result = registered.error ? registered : await saveRiderIdentity(values);
+    const result = registered.error
+      ? registered
+      : await saveRiderIdentity(values);
     setSaving(false);
 
     if (result.error) {
       setError(result.error);
       return;
     }
-    router.replace("/(rider)/onboarding/documents");
+    nav.goTo("Documents");
   }
+
+  const header = onboardingHeader({
+    step: "Profile",
+    title: "Your details",
+    onBack: () => nav.backFrom("Profile", tier),
+  });
 
   if (loading) {
     return (
-      <Screen>
-        <Title>Your details</Title>
-        <Subtitle>Loading…</Subtitle>
-      </Screen>
+      <AppScreen {...header}>
+        <ActivityIndicator
+          color={color.text}
+          style={{ marginTop: space.xxl }}
+        />
+      </AppScreen>
     );
   }
 
+  const idType = values.governmentIdType;
+  const idHint = idType ? governmentIdNumberHints[idType] : null;
+  const idDigitsOnly = idType
+    ? governmentIdNumberFormats[idType].digitsOnly
+    : false;
+  const tierInfo = tier ? TIER[tier] : null;
+
   return (
-    <Screen>
-      <Title>Your details</Title>
-      <Subtitle>
-        Copy these exactly from your ID. One person can hold one rider account, and these details
-        are locked once you submit.
-      </Subtitle>
+    <AppScreen
+      {...header}
+      bottomBar={
+        <BottomBar>
+          <KitButton
+            label="Continue to documents"
+            icon="arrow-forward"
+            onPress={() => void onSave()}
+            loading={saving}
+          />
+        </BottomBar>
+      }
+    >
+      {error ? <Notice>{error}</Notice> : null}
 
-      <Field
-        label="First name"
-        value={values.firstName}
-        onChangeText={(v) => set("firstName", v)}
-        autoCapitalize="words"
-        autoComplete="given-name"
-        error={errors.firstName}
-      />
-      <Field
-        label="Middle name (optional)"
-        value={values.middleName ?? ""}
-        onChangeText={(v) => set("middleName", v)}
-        autoCapitalize="words"
-      />
-      <Field
-        label="Last name"
-        value={values.lastName}
-        onChangeText={(v) => set("lastName", v)}
-        autoCapitalize="words"
-        autoComplete="family-name"
-        error={errors.lastName}
-      />
-      <Field
-        label="Birthdate"
-        value={values.birthdate}
-        onChangeText={(v) => set("birthdate", v)}
-        placeholder="YYYY-MM-DD"
-        keyboardType="numbers-and-punctuation"
-        maxLength={10}
-        error={errors.birthdate}
-      />
-      <Text style={{ color: "#E2E8F0", fontSize: 16, fontWeight: "600", marginTop: 8 }}>
-        Your government ID
-      </Text>
-      <Text style={{ color: "#94A3B8", fontSize: 13, lineHeight: 18, marginTop: 4, marginBottom: 12 }}>
-        Pick the one ID you will photograph next. Its number must match the photo — it is how we
-        make sure each person has only one rider account.
-      </Text>
-      <Choice
-        label="Which ID? (pick one)"
-        options={ID_OPTIONS}
-        value={values.governmentIdType}
-        onChange={(v) => set("governmentIdType", v)}
-        error={errors.governmentIdType}
-      />
-      <Field
-        label={
-          values.governmentIdType
-            ? governmentIdNumberHints[values.governmentIdType].label
-            : "ID number (pick an ID first)"
-        }
-        placeholder={
-          values.governmentIdType
-            ? `e.g. ${governmentIdNumberHints[values.governmentIdType].example}`
-            : undefined
-        }
-        editable={values.governmentIdType != null}
-        value={values.governmentIdNumber}
-        onChangeText={(v) => set("governmentIdNumber", v)}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        maxLength={60}
-        error={errors.governmentIdNumber}
-      />
-      {values.governmentIdType && !errors.governmentIdNumber ? (
-        <Text style={{ color: "#94A3B8", fontSize: 13, marginTop: -6, marginBottom: 12 }}>
-          {governmentIdNumberHints[values.governmentIdType].where}
-        </Text>
+      <Section
+        title="Name and birthdate"
+        hint="Copy these exactly from your ID. One person can hold one rider account, and these lock once you submit."
+      >
+        <Card>
+          <View style={{ gap: space.lg }}>
+            <TextField
+              label="First name"
+              icon="person-outline"
+              placeholder="e.g. Juan"
+              value={values.firstName}
+              onChangeText={(v) => set("firstName", v)}
+              autoCapitalize="words"
+              autoComplete="given-name"
+              textContentType="givenName"
+              error={errors.firstName}
+            />
+            <TextField
+              label="Middle name (optional)"
+              placeholder="e.g. Santos"
+              hint="Leave blank if your ID has none."
+              value={values.middleName ?? ""}
+              onChangeText={(v) => set("middleName", v)}
+              autoCapitalize="words"
+              textContentType="middleName"
+              error={errors.middleName}
+            />
+            <TextField
+              label="Last name"
+              placeholder="e.g. Dela Cruz"
+              value={values.lastName}
+              onChangeText={(v) => set("lastName", v)}
+              autoCapitalize="words"
+              autoComplete="family-name"
+              textContentType="familyName"
+              error={errors.lastName}
+            />
+            <DateField
+              label="Birthdate"
+              value={values.birthdate}
+              onChange={(v) => set("birthdate", v)}
+              minYear={THIS_YEAR - 100}
+              maxYear={THIS_YEAR - PHASE1_BOGO.riderMinAgeYears}
+              defaultYear={THIS_YEAR - 25}
+              placeholder="Choose your birthday"
+              hint={`As on your ID. Riders must be ${PHASE1_BOGO.riderMinAgeYears} or older.`}
+              error={errors.birthdate}
+            />
+          </View>
+        </Card>
+      </Section>
+
+      <Section
+        title="Government ID"
+        hint="Pick the one ID you'll photograph next. Its number must match the photo — that's how we keep one account per person."
+      >
+        <View
+          accessibilityRole="radiogroup"
+          style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}
+        >
+          {ID_OPTIONS.map((option) => (
+            <Chip
+              key={option.value}
+              icon="card-outline"
+              label={option.label}
+              selected={values.governmentIdType === option.value}
+              onPress={() => chooseIdType(option.value)}
+            />
+          ))}
+        </View>
+        {errors.governmentIdType ? (
+          <Notice>{errors.governmentIdType}</Notice>
+        ) : null}
+        <View style={{ marginTop: space.lg }}>
+          <TextField
+            label={idHint ? idHint.label : "ID number"}
+            icon="keypad-outline"
+            placeholder={
+              idHint ? `e.g. ${idHint.example}` : "Choose an ID above"
+            }
+            editable={idType != null}
+            value={values.governmentIdNumber}
+            onChangeText={(v) =>
+              set(
+                "governmentIdNumber",
+                idType ? formatGovernmentIdNumber(idType, v) : v,
+              )
+            }
+            autoCapitalize="characters"
+            autoCorrect={false}
+            spellCheck={false}
+            keyboardType={idDigitsOnly ? "number-pad" : "default"}
+            // The formatter trims to the card's length; a tight maxLength here
+            // would count stripped characters (a typed "No.") on web.
+            maxLength={GOVERNMENT_ID_NUMBER_MAX_CHARS}
+            error={errors.governmentIdNumber}
+            hint={idHint?.where}
+          />
+        </View>
+      </Section>
+
+      {tierInfo && tier ? (
+        <Section title="Vehicle">
+          <Card flush>
+            <ListRow
+              icon={tierInfo.icon}
+              iconTone="coral"
+              label={`Tier ${tier} · ${tierInfo.label}`}
+              detail="Change it on the previous step"
+              divider={false}
+              onPress={() => nav.backFrom("Profile", tier)}
+            />
+          </Card>
+        </Section>
       ) : null}
-
-      {error ? <ErrorText>{error}</ErrorText> : null}
-
-      <Button label="Save and continue" onPress={() => void onSave()} loading={saving} />
-    </Screen>
+    </AppScreen>
   );
 }

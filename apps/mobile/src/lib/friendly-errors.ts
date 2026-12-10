@@ -1,0 +1,78 @@
+import { classifyNetworkError, NO_CONNECTION_MESSAGE } from "./network-errors";
+
+/** React Native sets __DEV__; under Node (Vitest) fall back to NODE_ENV. */
+const IS_DEV =
+  typeof __DEV__ !== "undefined" ? __DEV__ : process.env.NODE_ENV !== "production";
+
+const GENERIC = "Something didn't go through. Please try again.";
+
+/**
+ * Server and network messages for errands, places, receipts and going online,
+ * rewritten as what the customer or rider can do next. Rider registration has
+ * its own list in `rider-errors.ts`.
+ */
+const KNOWN: readonly [RegExp, string][] = [
+  // Connection and sign-in
+  [/not authenticated|jwt|refresh token|auth user not found/i,
+    "You've been signed out. Please sign in again."],
+
+  // Customer: places and requests
+  [/choose a barangay from the list/i, "Please pick your barangay from the list."],
+  [/pin your drop-off/i, "Pin your drop-off on the map first, so we can work out the delivery fee."],
+  [/lng and lat/i, "We couldn't read your location. Try pinning it again."],
+  [/invalid or disabled zone|zone not found|outside this errand zone/i,
+    "Norte doesn't deliver to that spot yet. We're in Bogo City for now."],
+  [/estimated goods required/i, "Add a rough total for your items so your rider knows how much to bring."],
+  [/cannot select self/i, "You can't pick yourself as the rider."],
+  [/rider (not online|is outside)/i, "That rider just went offline. Please pick another one."],
+  [/rider already has an active errand/i, "That rider is busy with another errand. Please pick another one."],
+  [/rider does not accept (pabili|padeliver)/i, "That rider doesn't take this kind of errand. Please pick another one."],
+  [/rider insufficient float|insufficient float to accept/i,
+    "That rider can't cover the cost of your items right now. Please pick another one."],
+  [/rider_credit_topups_reference_idx/i, "That GCash reference number was already sent."],
+  [/rider insufficient credit/i, "That rider can't take this errand right now. Please pick another one."],
+  [/errand not awaiting (rider|confirm)/i, "This errand has already moved on. Pull down to see the latest."],
+  [/confirm window expired/i, "The time to confirm has passed. Please send the request again."],
+  [/confirm window still active/i, "The customer still has time to confirm. Please wait a moment."],
+  [/cannot cancel/i, "This errand can't be cancelled anymore. Pull down to see the latest."],
+  [/errand not found/i, "We couldn't find that errand. It may have been cancelled."],
+
+  // Rider: running an errand
+  [/rider not approved|must be approved first/i, "Your rider account needs to be approved first."],
+  [/go online before/i, "Go online first, then try again."],
+  [/zone_id required/i, "We couldn't find your area. Please try going online again."],
+  [/declared cash exceeds tier cap|reserved float exceeds/i,
+    "That's more cash than your rider tier allows. Enter a smaller amount."],
+  [/receipt required before settlement/i, "Add a photo of the receipt before you collect payment."],
+  [/unsupported receipt image type/i, "That photo type isn't supported. Please use a JPG or PNG."],
+  [/cash collected is below/i, "The cash collected is less than the amount due. Check the amount."],
+  [/cash collected required|goods total required/i, "Enter the amount first."],
+  [/tip cannot be negative/i, "The tip can't be less than zero."],
+  [/invalid status transition|errand not in (transit|purchasing)/i,
+    "This errand has already moved on. Pull down to see the latest."],
+
+  // Anything that reads like a database rule
+  [/violates|value too long|invalid input syntax|out of range|duplicate key|permission denied|42501/i,
+    "Some details don't look right. Check them and try again."],
+];
+
+/** A sentence our own server already writes for people: capitalised, ends with a full stop, no code. */
+function isPlainSentence(message: string): boolean {
+  return /^[A-Z][^]*[.!?]$/.test(message.trim()) && !/[_(){}]/.test(message);
+}
+
+/**
+ * Turns a server or network error into plain words for customers and riders.
+ * `fallback` replaces the generic line when the message isn't recognised.
+ */
+export function friendlyError(message: string | null | undefined, fallback: string = GENERIC): string {
+  const raw = (message ?? "").trim();
+  if (!raw) return fallback;
+  const net = classifyNetworkError(raw);
+  if (net === "offline" || net === "timeout") return NO_CONNECTION_MESSAGE;
+  for (const [pattern, text] of KNOWN) {
+    if (pattern.test(raw)) return text;
+  }
+  if (isPlainSentence(raw)) return raw;
+  return IS_DEV ? raw : fallback;
+}

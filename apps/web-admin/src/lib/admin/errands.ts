@@ -6,11 +6,14 @@ export type ErrandListRow = {
   kind: string;
   status: string;
   createdAt: string;
+  customerId: string;
   customerName: string;
   riderName: string | null;
   estimatedGoodsCentavos: number;
   deliveryFeeCentavos: number;
   dropoffLandmark: string;
+  /** F1.2: the rider confirmed a receipt over the new-customer limit. */
+  overCapConfirmedAt: string | null;
 };
 
 type ProfileJoin = { display_name: string | null; phone: string | null };
@@ -40,6 +43,8 @@ export async function fetchRecentErrands(limit = 50): Promise<ErrandListRow[]> {
       kind,
       status,
       created_at,
+      customer_id,
+      receipt_over_cap_confirmed_at,
       estimated_goods_centavos,
       delivery_fee_centavos,
       dropoff_landmark,
@@ -65,11 +70,127 @@ export async function fetchRecentErrands(limit = 50): Promise<ErrandListRow[]> {
       kind: row.kind as string,
       status: row.status as string,
       createdAt: row.created_at as string,
+      customerId: row.customer_id as string,
       customerName: displayName(customer, "Customer"),
       riderName: rider ? displayName(rider, "Rider") : null,
       estimatedGoodsCentavos: Number(row.estimated_goods_centavos ?? 0),
       deliveryFeeCentavos: Number(row.delivery_fee_centavos ?? 0),
       dropoffLandmark: row.dropoff_landmark as string,
+      overCapConfirmedAt: (row.receipt_over_cap_confirmed_at as string | null) ?? null,
     };
   });
+}
+
+/**
+ * Ops cancels an open errand (F7.4, `admin_cancel_errand`): releases the rider's
+ * reserved float and logs the reason, which the customer and rider can read.
+ */
+export async function cancelErrandAsAdmin(errandId: string, note: string): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_cancel_errand", {
+    p_admin_id: admin.userId,
+    p_errand_id: errandId,
+    p_note: note.trim(),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+export type CancelCaseRow = {
+  id: string;
+  errandId: string;
+  cancelledFrom: string;
+  createdAt: string;
+  riderName: string;
+  riderPhone: string | null;
+  customerId: string;
+  customerName: string;
+  dropoffLandmark: string;
+  /** F1.2: the rider confirmed a receipt over the new-customer limit. */
+  overCapConfirmedAt: string | null;
+  receiptGoodsCentavos: number | null;
+  budgetGoodsCentavos: number;
+  assumedSpentCentavos: number;
+};
+
+/**
+ * Open "to settle" cases (20251204150000): a Pabili the rider paid for was
+ * cancelled after shopping started. Oldest first — the longest-waiting rider on top.
+ */
+export async function fetchOpenCancelCases(): Promise<CancelCaseRow[]> {
+  await assertAdmin();
+  const { data, error } = await createServiceClient()
+    .from("errand_cancel_cases")
+    .select(
+      `
+      id,
+      errand_id,
+      customer_id,
+      cancelled_from,
+      created_at,
+      receipt_goods_centavos,
+      budget_goods_centavos,
+      assumed_spent_centavos,
+      errand:errands!errand_cancel_cases_errand_id_fkey ( dropoff_landmark, receipt_over_cap_confirmed_at ),
+      rider:profiles!errand_cancel_cases_rider_id_fkey ( display_name, phone ),
+      customer:profiles!errand_cancel_cases_customer_id_fkey ( display_name, phone )
+    `,
+    )
+    .eq("status", "open")
+    .order("created_at", { ascending: true })
+    .limit(100);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return (data ?? []).map((row) => {
+    const rider = normalizeProfileJoin(row.rider as ProfileJoin | ProfileJoin[] | null);
+    const customer = normalizeProfileJoin(row.customer as ProfileJoin | ProfileJoin[] | null);
+    type ErrandJoin = { dropoff_landmark: string; receipt_over_cap_confirmed_at: string | null };
+    const errandJoin = row.errand as ErrandJoin | ErrandJoin[] | null;
+    const errand = Array.isArray(errandJoin) ? errandJoin[0] : errandJoin;
+    return {
+      id: row.id as string,
+      errandId: row.errand_id as string,
+      cancelledFrom: row.cancelled_from as string,
+      createdAt: row.created_at as string,
+      riderName: displayName(rider, "Rider"),
+      riderPhone: rider?.phone ?? null,
+      customerId: row.customer_id as string,
+      customerName: displayName(customer, "Customer"),
+      dropoffLandmark: errand?.dropoff_landmark ?? "",
+      overCapConfirmedAt: errand?.receipt_over_cap_confirmed_at ?? null,
+      receiptGoodsCentavos:
+        row.receipt_goods_centavos == null ? null : Number(row.receipt_goods_centavos),
+      budgetGoodsCentavos: Number(row.budget_goods_centavos ?? 0),
+      assumedSpentCentavos: Number(row.assumed_spent_centavos ?? 0),
+    };
+  });
+}
+
+/** Ops closes a case with what happened (`admin_resolve_cancel_case`). */
+export async function resolveCancelCase(input: {
+  caseId: string;
+  outcome: string;
+  paidBackCentavos: number | null;
+  note: string;
+  /** F1.2: was the cancel the customer's fault (no-show, fake order)? Required. */
+  customerAtFault: boolean;
+}): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_resolve_cancel_case", {
+    p_admin_id: admin.userId,
+    p_case_id: input.caseId,
+    p_outcome: input.outcome,
+    p_paid_back_centavos: input.paidBackCentavos,
+    p_note: input.note.trim() || null,
+    p_customer_at_fault: input.customerAtFault,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
 }

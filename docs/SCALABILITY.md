@@ -40,15 +40,19 @@ There is **no** custom Kubernetes requirement for Phase 1–2 if the above rules
 | **List my errands** | p95 &lt; 150ms | Index `(customer_id, created_at DESC)`; paginate 20 |
 | **Rider location on map** | Smooth UX, low DB load | Throttle updates; presence row only (see `DATABASE.md`) |
 | **Xendit webhook** | Idempotent, fast 200 | Unique idempotency key; async status reconcile |
+| **Fastest-rider offer (F2.8)** | Offers out p95 < 1 s | One RPC picks ≤ 5 riders from the nearby query and inserts `job_offers`; pushes sent after commit (queue / Edge Function), never inside the transaction; first accept wins under a row lock |
+| **Credit check (F6.3)** | Adds < 20 ms to accept and to the rider list | Sum over each candidate rider's whole ledger (index-only scan on `(rider_id, created_at) include (amount)`); it grows with every job, so add a per-rider balance snapshot when it shows in `EXPLAIN` (Tier 2+) |
 
 ## Realtime strategy
 
 Supabase Realtime is convenient but **not** infinite scale.
 
-1. **Subscribe narrowly** — customer: active errand channel only; rider: own presence + active errand.
+1. **Subscribe narrowly** (F5.6, `useLiveErrands`) — customer: one channel only while their errand screen or the Activity tab is on screen; online rider: **one** channel on their own errands (`rider_id`) while Norte is open, which is the pick alert until push ships and stays cheap after (one per online rider). Only `errands` is on Realtime; every event just triggers a normal select.
 2. **Do not** broadcast all rider locations to all customers.
 3. **Throttle** location patches server-side if clients misbehave (rate limit RPC).
 4. **Fallback:** polling presence every 10s on weak networks (`F5.4`) instead of permanent Realtime.
+5. **Push for alerts with the app closed (ADR-032):** Expo push reaches a rider whose app is closed or in the background; Realtime covers only an open app.
+6. **Keep `errands` updates meaningful:** each update now wakes the customer's and rider's screens. `quote_rider_fees` stamps `rider_fees_quoted_at` on the errand (at most every 3 s) — low volume today; move that stamp off `errands` if it shows up in Realtime usage.
 
 **Tier 2+:** If connection count approaches plan limits, prefer **polling + REST** for non-critical screens and reserve Realtime for in-trip tracking only.
 
@@ -57,6 +61,7 @@ Supabase Realtime is convenient but **not** infinite scale.
 | Data | Cache where | TTL | Invalidate |
 |------|-------------|-----|------------|
 | `service_zones` / fare config | Edge Function memory or CDN | 5–15 min | On admin zone update |
+| Map tiles | OpenFreeMap CDN + the device cache | Per tile headers | — |
 | Static reference (tier caps default) | App bundle via `@norte/shared` | App release | New release |
 | Nearby riders | **Do not** cache long in pilot | — | Stale float is a payment risk |
 | Session / JWT | Client secure storage | Supabase session | Logout |
@@ -70,6 +75,10 @@ Implement progressively:
 | Endpoint / action | Pilot limit |
 |-------------------|-------------|
 | Create errand | e.g. 10 / hour / customer |
+| Delivery quote (`quote_delivery`) | 30 / hour / customer (cheap today: PostGIS only). With Google Routes (ADR-030): cache by rounded pins, fall back to the estimate on errors, Cloud budget alert at $1; 10,000 free calls/month |
+| Fastest-rider request | One open offer round per errand; at most 2 rounds (widen once) |
+| Top-up request | e.g. 5 pending / rider; screenshot size capped |
+| Push sends | Batched via the Expo push API (≤ 100 per request); expired tokens deleted on `DeviceNotRegistered` |
 | OTP / sign-in | Supabase Auth defaults + provider limits |
 | Location update RPC | e.g. 4 / minute / rider min |
 | Admin export | Auth + audit log |

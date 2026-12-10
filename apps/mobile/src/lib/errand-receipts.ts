@@ -3,6 +3,11 @@ import * as ImagePicker from "expo-image-picker";
 
 import { readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
 import { supabase } from "./supabase";
+import { friendlyError } from "./friendly-errors";
+import { riderErrorKind, type RiderErrorKind } from "./rider-errors";
+import { Platform } from "react-native";
+import * as proto from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 const BUCKET = "errand-receipts";
 
@@ -37,32 +42,51 @@ function receiptPath(errandId: string, mime: string): string {
   return `${errandId}/${Date.now()}-${suffix}.${extensionForMime(mime)}`;
 }
 
+/** What a receipt capture returned: the photo, nothing (rider backed out), or no camera access. */
+export type ReceiptCapture = { photo: PickedReceiptImage } | { cancelled: true } | { error: string };
+
 /**
- * F2.5 — pick the photo of the store receipt.
+ * F2.5 — photograph the store receipt with the in-app camera.
  *
- * Receipts are not identity evidence, so the gallery is allowed here. KYC
- * images are camera-only (`captureKycPhoto` in `./kyc-upload`).
+ * Camera only, like KYC (`captureKycPhoto` in `./kyc-upload`): the receipt total
+ * decides what the customer pays at the door, so it must be a photo taken on
+ * the spot, never an old or edited picture from the gallery.
  */
-export async function pickErrandReceiptImage(): Promise<PickedReceiptImage | null> {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+export async function captureErrandReceiptPhoto(): Promise<ReceiptCapture> {
+  return captureCameraPhoto("the receipt");
+}
+
+/**
+ * Camera-only capture for errand photos (receipt, drop-off proof, ADR-031).
+ * `subject` finishes "Norte needs your camera to photograph …".
+ */
+export async function captureCameraPhoto(subject: string): Promise<ReceiptCapture> {
+  // Prototype on web: no camera, so a tap stands in for the capture.
+  if (PROTOTYPE_MODE && Platform.OS === "web") return { photo: await proto.simulatedCapture() };
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
-    return null;
+    return {
+      error: `Norte needs your camera to photograph ${subject}. Allow camera access in your phone's Settings, then try again.`,
+    };
   }
 
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const result = await ImagePicker.launchCameraAsync({
     mediaTypes: ["images"],
+    cameraType: ImagePicker.CameraType.back,
     quality: 0.85,
     allowsEditing: false,
   });
 
   if (result.canceled || !result.assets[0]) {
-    return null;
+    return { cancelled: true };
   }
 
   const asset = result.assets[0];
   return {
-    uri: asset.uri,
-    mimeType: resolveKycMime(asset.uri, asset.mimeType ?? asset.type),
+    photo: {
+      uri: asset.uri,
+      mimeType: resolveKycMime(asset.uri, asset.mimeType ?? asset.type),
+    },
   };
 }
 
@@ -75,7 +99,10 @@ export async function submitErrandReceipt(input: {
   fileUri: string;
   mimeType: string;
   goodsTotalCentavos: number;
-}): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string }> {
+  /** F1.2 — the rider confirmed a total over the new customer's goods cap. */
+  confirmOverCap?: boolean;
+}): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string; kind?: RiderErrorKind }> {
+  if (PROTOTYPE_MODE) return proto.submitErrandReceipt(input);
   const mimeType = resolveKycMime(input.fileUri, input.mimeType);
   const path = receiptPath(input.errandId, mimeType);
 
@@ -83,7 +110,7 @@ export async function submitErrandReceipt(input: {
   try {
     arrayBuffer = await readFileAsArrayBuffer(input.fileUri);
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Could not read the receipt photo." };
+    return { error: e instanceof Error ? e.message : "We couldn't open that receipt photo. Please take it again." };
   }
 
   const { error: storageError } = await supabase.storage.from(BUCKET).upload(path, arrayBuffer, {
@@ -100,13 +127,16 @@ export async function submitErrandReceipt(input: {
     p_storage_path: path,
     p_mime_type: mimeType,
     p_goods_total_centavos: input.goodsTotalCentavos,
+    p_confirm_over_cap: input.confirmOverCap ?? false,
   });
 
   if (error) {
-    return { error: error.message };
+    // Read the raw token first: friendlyError hides unknown tokens in production.
+    const kind = riderErrorKind(error.message);
+    return kind ? { error: friendlyError(error.message), kind } : { error: friendlyError(error.message) };
   }
   if (!data) {
-    return { error: "Receipt was not recorded." };
+    return { error: "We couldn't save the receipt. Please try again." };
   }
 
   const row = data as { id: string; status: string };
@@ -117,6 +147,7 @@ export async function submitErrandReceipt(input: {
 export async function fetchErrandReceipt(
   errandId: string,
 ): Promise<{ receipt?: ErrandReceiptRow | null; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.fetchErrandReceipt(errandId);
   const { data, error } = await supabase
     .from("errand_receipts")
     .select("id, errand_id, storage_path, mime_type, goods_total_centavos, created_at")
@@ -124,7 +155,7 @@ export async function fetchErrandReceipt(
     .maybeSingle();
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   if (!data) {
     return { receipt: null };
@@ -147,12 +178,13 @@ export async function fetchErrandReceipt(
 export async function receiptSignedUrl(
   storagePath: string,
 ): Promise<{ url?: string; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.receiptSignedUrl();
   const { data, error } = await supabase.storage
     .from(BUCKET)
     .createSignedUrl(storagePath, 60 * 60);
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   return { url: data?.signedUrl };
 }

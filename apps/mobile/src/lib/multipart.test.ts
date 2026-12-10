@@ -37,7 +37,8 @@ describe("buildMultipartBody", () => {
     const bytes = new Uint8Array(300_000).map((_, i) => (i * 31) % 256);
     const file = (await parse({ kind: "vehicle_or" }, bytes)).get("file") as File;
     expect(file.size).toBe(bytes.length);
-    expect(new Uint8Array(await file.arrayBuffer())).toEqual(bytes);
+    // Byte comparison: a deep toEqual over 300k elements takes seconds and times out under load.
+    expect(Buffer.compare(Buffer.from(await file.arrayBuffer()), Buffer.from(bytes))).toBe(0);
   });
 
   it("uses a new boundary each time", () => {

@@ -1,0 +1,608 @@
+import {
+  ErrandStatus,
+  RequestKind,
+  formatPlace,
+  isErrandOpen,
+  defaultPaymentChoice,
+  newCustomerGoodsLimit,
+  phpToCentavos,
+  quoteIsFresh,
+  SettlementMode,
+  type LatLng,
+} from "@norte/shared";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Linking } from "react-native";
+
+import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
+import type { StoreMode } from "@/features/customer/DeliverySection";
+import { PinPickerModal } from "@/features/map/PinPickerModal";
+import { usePabiliList } from "@/features/stores/pabili-list";
+import { useAuth } from "@/lib/auth-context";
+import { confirmAction } from "@/lib/confirm";
+import { useCustomerPlace } from "@/lib/customer-place-context";
+import {
+  fetchCustomerTrust,
+  newCustomerCapHint,
+  type CustomerTrust,
+  type PabiliPaymentChoice,
+} from "@/lib/customer-trust";
+import { haptics } from "@/lib/haptics";
+import { useLiveErrands } from "@/lib/use-live-errands";
+import {
+  quoteDelivery,
+  quoteRiderFees,
+  selectRiderAtFee,
+  type DeliveryQuote,
+} from "@/lib/delivery-quote";
+import {
+  fetchErrandReceipt,
+  receiptSignedUrl,
+  type ErrandReceiptRow,
+} from "@/lib/errand-receipts";
+import {
+  attachSellerProof,
+  fetchDropoffProof,
+  proofSignedUrl,
+  type DropoffProof,
+} from "@/lib/job-proofs";
+import { pickSellerScreenshot } from "@/lib/customer-gallery";
+import {
+  cancelErrand,
+  createPabiliErrand,
+  createPadeliverErrand,
+  fetchErrand,
+  matchNearbyRiders,
+  selectRider,
+  type ErrandRow,
+  type NearbyRider,
+  type PabiliCategory,
+} from "@/lib/errands";
+import { readRiderGps } from "@/lib/rider-location";
+
+/** Wait this long after a pin moves before asking for a new fee. */
+const QUOTE_DEBOUNCE_MS = 400;
+
+export default function PabiliRequestScreen() {
+  const list = usePabiliList();
+  // `errand`: open an existing errand (from Activity, or after creating one).
+  const params = useLocalSearchParams<{ store?: string; errand?: string; kind?: string }>();
+  // F3.1 — `kind=padeliver` opens the Padeliver form (from the Services tab).
+  const padeliver = params.kind === RequestKind.Padeliver;
+  const kind = padeliver ? RequestKind.Padeliver : RequestKind.Pabili;
+  // Prefill from the store page's Pabili list, when there is one.
+  const fromList = list.count > 0;
+  const [description, setDescription] = useState(() => (fromList ? list.describe() : ""));
+  const [category, setCategory] = useState<PabiliCategory>(() => list.store?.category ?? "grocery");
+  const [budget, setBudget] = useState(() => (fromList ? String(list.approxTotalPhp) : ""));
+  const { place } = useCustomerPlace();
+  const savedDropoff = place ? formatPlace(place) : "";
+  const [dropoff, setDropoff] = useState(savedDropoff);
+  const [pickupHint, setPickupHint] = useState(() =>
+    fromList ? (list.store?.name ?? "") : (params.store ?? ""),
+  );
+
+  // F3.3 — pins and the server's fee
+  const [dropoffPin, setDropoffPin] = useState<LatLng | null>(place?.location ?? null);
+  // Padeliver always needs a pickup pin.
+  const [storeMode, setStoreMode] = useState<StoreMode>(padeliver ? "pin" : "any");
+  // Padeliver seller-paid proof (F3.4), sent after the order is placed.
+  const [sellerShot, setSellerShot] = useState<{ uri: string; mimeType: string } | null>(null);
+  const [sellerNote, setSellerNote] = useState("");
+  const [storePin, setStorePin] = useState<LatLng | null>(null);
+  const [picking, setPicking] = useState<"dropoff" | "pickup" | null>(null);
+  const [quote, setQuote] = useState<DeliveryQuote | null>(null);
+  const [quoting, setQuoting] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const quoteSeq = useRef(0);
+
+  const [busy, setBusy] = useState(false);
+  // Each error gets a fresh token, so the screen scrolls up to it even when the
+  // same message is shown again.
+  const [errorState, setErrorState] = useState<{ message: string; token: number } | null>(null);
+  const error = errorState?.message ?? null;
+  const setError = useCallback(
+    (message: string | null) => setErrorState(message ? { message, token: Date.now() } : null),
+    [],
+  );
+  // An error is about the form as it was when Create was tapped: once the
+  // customer changes anything (types, pins, picks), it no longer applies.
+  useEffect(() => {
+    setErrorState(null);
+  }, [description, budget, dropoff, category, pickupHint, dropoffPin, storeMode, storePin, sellerShot, sellerNote]);
+  const [created, setCreated] = useState<ErrandRow | null>(null);
+  const [riders, setRiders] = useState<NearbyRider[] | null>(null);
+  const [matching, setMatching] = useState(false);
+  const [selectingId, setSelectingId] = useState<string | null>(null);
+  const [riderError, setRiderError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
+  const [dropoffProof, setDropoffProof] = useState<DropoffProof | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+
+  // The saved place loads after the first render: use its pin if none is set yet.
+  useEffect(() => {
+    if (place?.location) setDropoffPin((current) => current ?? place.location);
+  }, [place]);
+
+  const storeReady = storeMode === "any" || storePin != null;
+  // The budget prices the service fee into the quote (ADR-029); null until it's a real amount.
+  const budgetCentavos = useMemo(() => {
+    const php = Number.parseFloat(budget.replace(/,/g, ""));
+    return Number.isFinite(php) && php > 0 ? phpToCentavos(php) : null;
+  }, [budget]);
+
+  // F1.2 — a new customer's cash-on-delivery limit. If it can't load, no hint;
+  // create_errand_v2 still enforces the limit and its refusal is shown as written.
+  const { session } = useAuth();
+  const customerId = session?.user.id ?? null;
+  const [trust, setTrust] = useState<CustomerTrust | null>(null);
+  const loadTrust = useCallback(async () => {
+    if (!customerId || padeliver) return;
+    try {
+      setTrust(await fetchCustomerTrust(customerId));
+    } catch {
+      setTrust(null);
+    }
+  }, [customerId, padeliver]);
+  useEffect(() => {
+    void loadTrust();
+  }, [loadTrust]);
+  const goodsLimit = trust ? newCustomerGoodsLimit(trust.deliveredCount, trust.settings) : null;
+
+  // F2.4 (partial) — who pays the store. Re-suggested only when the budget crosses
+  // the limit, so the customer's own choice survives further typing.
+  const [paymentChoice, setPaymentChoice] = useState<PabiliPaymentChoice>(SettlementMode.RiderFrontsCod);
+  const suggestedChoice = defaultPaymentChoice(budgetCentavos ?? 0, goodsLimit);
+  useEffect(() => {
+    setPaymentChoice(suggestedChoice);
+  }, [suggestedChoice]);
+
+  /** Ask the server for a fee; only the newest request's answer is kept. */
+  const requestQuote = useCallback(async (): Promise<DeliveryQuote | null> => {
+    if (!dropoffPin || !storeReady) return null;
+    const seq = ++quoteSeq.current;
+    setQuoting(true);
+    setQuoteError(null);
+    const result = await quoteDelivery({
+      kind,
+      dropoff: dropoffPin,
+      pickup: storeMode === "pin" ? storePin : null,
+      estimatedGoodsCentavos: padeliver ? null : budgetCentavos,
+    });
+    if (seq !== quoteSeq.current) return null;
+    setQuoting(false);
+    if (result.error || !result.quote) {
+      setQuote(null);
+      setQuoteError(result.error ?? "We couldn't work out the delivery fee. Please try again.");
+      return null;
+    }
+    setQuote(result.quote);
+    return result.quote;
+  }, [dropoffPin, storeMode, storePin, storeReady, budgetCentavos, kind, padeliver]);
+
+  // A pin, the store choice or the budget changed: the old fee no longer applies.
+  useEffect(() => {
+    quoteSeq.current++;
+    setQuote(null);
+    setQuoteError(null);
+    setQuoting(false);
+    if (!dropoffPin || !storeReady) return;
+    const timer = setTimeout(() => void requestQuote(), QUOTE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [dropoffPin, storeReady, requestQuote]);
+
+  const loadRiders = useCallback(async (errand: ErrandRow) => {
+    setMatching(true);
+    setRiderError(null);
+    setRiders(null);
+
+    // Riders near the store (or the drop-off); the phone's GPS only for older errands.
+    let origin: LatLng | null = errand.pickupPoint ?? errand.dropoffPoint;
+    if (!origin) {
+      const gps = await readRiderGps();
+      if (!gps.coords) {
+        setMatching(false);
+        setRiderError(gps.error ?? "We couldn't get your location. Please try again.");
+        return;
+      }
+      origin = gps.coords;
+    }
+
+    const [result, fees] = await Promise.all([
+      matchNearbyRiders({
+        lng: origin.lng,
+        lat: origin.lat,
+        kind: errand.kind,
+        settlementMode: errand.settlementMode,
+        estimatedGoodsCentavos: errand.estimatedGoodsCentavos,
+        // Per-rider fees (rider_store_dropoff) are checked in quoteRiderFees instead.
+        deliveryFeeCentavos: errand.fareBasis === "rider_store_dropoff" ? null : errand.deliveryFeeCentavos,
+      }),
+      errand.fareBasis === "rider_store_dropoff" ? quoteRiderFees(errand.id) : Promise.resolve(null),
+    ]);
+    setMatching(false);
+
+    if (result.error) {
+      setRiderError(result.error);
+      return;
+    }
+    if (fees?.error) {
+      setRiderError(fees.error);
+      return;
+    }
+    let list = result.riders ?? [];
+    if (fees?.fees) {
+      // Rider basis: only riders the server priced can be picked, at that fee.
+      const byRider = new Map(fees.fees.map((f) => [f.riderId, f]));
+      list = list.flatMap((r) => {
+        const fee = byRider.get(r.riderId);
+        return fee ? [{ ...r, feeCentavos: fee.feeCentavos, feeQuoteId: fee.quoteId }] : [];
+      });
+    }
+    setRiders(list);
+  }, []);
+
+  // Reload riders when the errand or its status changes, not on every live reload.
+  const createdRef = useRef(created);
+  createdRef.current = created;
+  useEffect(() => {
+    const errand = createdRef.current;
+    if (!errand || errand.status !== ErrandStatus.AwaitingRider) return;
+    void loadRiders(errand);
+  }, [created?.id, created?.status, loadRiders]);
+
+  async function onSelectRider(riderId: string) {
+    if (!created) return;
+    const rider = riders?.find((r) => r.riderId === riderId);
+    setSelectingId(riderId);
+    setRiderError(null);
+    const result = rider?.feeQuoteId
+      ? await selectRiderAtFee(created.id, rider.feeQuoteId)
+      : await selectRider(created.id, riderId);
+    setSelectingId(null);
+    if (result.error) {
+      setRiderError(result.error);
+      return;
+    }
+    if (result.errand) {
+      setCreated(result.errand);
+      setRiders(null);
+    }
+  }
+
+  /** Re-read the errand. `quiet`: a live update or opening it, so no spinner. */
+  const reloadErrand = useCallback(async (errandId: string, quiet: boolean) => {
+    if (!quiet) {
+      setRefreshing(true);
+      setRiderError(null);
+    }
+    const result = await fetchErrand(errandId);
+    if (!quiet) setRefreshing(false);
+    if (result.error) {
+      if (!quiet) setRiderError(result.error);
+      return;
+    }
+    if (!result.errand) return;
+    setCreated(result.errand);
+
+    if (
+      result.errand.kind === RequestKind.Pabili &&
+      (result.errand.status === ErrandStatus.InTransit ||
+        result.errand.status === ErrandStatus.Delivered)
+    ) {
+      const receiptResult = await fetchErrandReceipt(result.errand.id);
+      if (!receiptResult.error) {
+        setReceipt(receiptResult.receipt ?? null);
+      }
+    }
+
+    // ADR-031: the rider's drop-off photo, once delivered.
+    if (result.errand.status === ErrandStatus.Delivered) {
+      const proofResult = await fetchDropoffProof(result.errand.id);
+      if (!proofResult.error) setDropoffProof(proofResult.proof ?? null);
+    } else {
+      setDropoffProof(null);
+    }
+  }, []);
+
+  // A delivered errand counts towards lifting the new-customer limit.
+  const createdDelivered = created?.status === ErrandStatus.Delivered;
+  useEffect(() => {
+    if (createdDelivered) void loadTrust();
+  }, [createdDelivered, loadTrust]);
+
+  function onRefreshStatus() {
+    if (created) void reloadErrand(created.id, false);
+  }
+
+  // Opened from Activity (or the app restarted on this screen): load that errand.
+  useEffect(() => {
+    if (params.errand) void reloadErrand(params.errand, true);
+  }, [params.errand, reloadErrand]);
+
+  // F5.6 — status changes arrive live while the errand is open on screen.
+  const liveId = created && isErrandOpen(created.status) ? created.id : null;
+  useLiveErrands(liveId ? { errandId: liveId } : null, () => {
+    if (liveId) void reloadErrand(liveId, true);
+  });
+
+  async function onCancelErrand() {
+    if (!created) return;
+    const sure = await confirmAction({
+      title: "Cancel this errand?",
+      message:
+        created.status === ErrandStatus.Confirmed
+          ? "Your rider has accepted but hasn't started shopping. They'll see it's cancelled. You can't undo this."
+          : "No rider will take it. You can't undo this.",
+      confirmLabel: "Cancel errand",
+      destructive: true,
+    });
+    if (!sure) return;
+    setCancelling(true);
+    setRiderError(null);
+    const result = await cancelErrand(created);
+    setCancelling(false);
+    if (result.error) {
+      haptics.error();
+      setRiderError(result.error);
+      // The status may have moved on (the rider started): show the latest.
+      void reloadErrand(created.id, true);
+      return;
+    }
+    haptics.success();
+    if (result.errand) setCreated(result.errand);
+    setRiders(null);
+  }
+
+  async function onOpenDropoffPhoto() {
+    if (!dropoffProof) return;
+    const result = await proofSignedUrl(dropoffProof.storagePath);
+    if (result.error || !result.url) {
+      setRiderError(result.error ?? "We couldn't open the photo. Please try again.");
+      return;
+    }
+    await Linking.openURL(result.url);
+  }
+
+  async function onOpenReceipt() {
+    if (!receipt) return;
+    const result = await receiptSignedUrl(receipt.storagePath);
+    if (result.error || !result.url) {
+      setRiderError(result.error ?? "We couldn't open the receipt. Please try again.");
+      return;
+    }
+    await Linking.openURL(result.url);
+  }
+
+  async function onPickSellerShot() {
+    setError(null);
+    const picked = await pickSellerScreenshot();
+    if ("error" in picked) {
+      setError(picked.error);
+      return;
+    }
+    if ("cancelled" in picked) return;
+    setSellerShot(picked);
+  }
+
+  /** F3.1 — Padeliver: pickup pin, what to pick up, drop-off; optional seller proof. */
+  async function onCreatePadeliver() {
+    const text = description.trim();
+    const landmark = dropoff.trim();
+    if (text.length < 3) {
+      setError("Tell us what to pick up, at least 3 characters, e.g. \"1 small box\".");
+      return;
+    }
+    if (!storePin) {
+      setError("Pin the pickup on the map so we can work out the delivery fee.");
+      return;
+    }
+    if (!dropoffPin) {
+      setError("Pin your drop-off on the map so we can work out the delivery fee.");
+      return;
+    }
+    if (!landmark) {
+      setError("Add a drop-off landmark so your rider can find the exact door.");
+      return;
+    }
+
+    setBusy(true);
+    setError(null);
+    const usable = quote && quoteIsFresh(quote.expiresAt) ? quote : await requestQuote();
+    if (!usable) {
+      setBusy(false);
+      setError("The delivery fee isn't ready yet. Check the Delivery section and try again.");
+      return;
+    }
+    const result = await createPadeliverErrand({
+      quoteId: usable.id,
+      description: text,
+      dropoffLandmark: landmark,
+      pickupHint: pickupHint.trim() || undefined,
+    });
+    if (result.error || !result.errand) {
+      setBusy(false);
+      setError(result.error ?? "Your request didn't go through. Please try again.");
+      setQuote(null);
+      void requestQuote();
+      return;
+    }
+
+    // The order is placed; the proof follows. A failed upload doesn't undo the order.
+    if (sellerShot || sellerNote.trim()) {
+      const proof = await attachSellerProof({ errandId: result.errand.id, screenshot: sellerShot, note: sellerNote });
+      if (proof.error) {
+        setRiderError(`Your request is placed, but the seller proof didn't save: ${proof.error}`);
+      }
+    }
+    setBusy(false);
+    setCreated(result.errand);
+    router.setParams({ errand: result.errand.id });
+    setReceipt(null);
+    setDropoffProof(null);
+    setDescription("");
+    setDropoff(savedDropoff);
+    setPickupHint("");
+    setStorePin(null);
+    setSellerShot(null);
+    setSellerNote("");
+    setQuote(null);
+  }
+
+  async function onCreate() {
+    if (padeliver) return onCreatePadeliver();
+    const text = description.trim();
+    const landmark = dropoff.trim();
+    const budgetPhp = Number.parseFloat(budget.replace(/,/g, ""));
+
+    if (text.length < 3) {
+      setError("Tell us what to buy, at least 3 characters, e.g. \"2 kg rice\".");
+      return;
+    }
+    if (!Number.isFinite(budgetPhp) || budgetPhp <= 0) {
+      setError("Add an estimated budget in pesos so we can match a rider who can front it.");
+      return;
+    }
+    if (!dropoffPin) {
+      setError("Pin your drop-off on the map so we can work out the delivery fee.");
+      return;
+    }
+    if (!storeReady) {
+      setError("Pin the store on the map, or choose \"Any nearby store\".");
+      return;
+    }
+    if (!landmark) {
+      setError("Add a drop-off landmark so your rider can find the exact door.");
+      return;
+    }
+
+    // The customer's choice; the server re-checks it (new-customer limit, F1.2).
+    // Pay-the-store has no seller-proof upload yet: that is Padeliver-only for now.
+    const settlementMode = paymentChoice;
+
+    setBusy(true);
+    setError(null);
+    // A quote lasts 10 minutes and works once: get a fresh one if needed.
+    // It must also be priced for this budget (the service fee depends on it).
+    const usable =
+      quote && quoteIsFresh(quote.expiresAt) && quote.goodsCentavos === phpToCentavos(budgetPhp)
+        ? quote
+        : await requestQuote();
+    if (!usable) {
+      setBusy(false);
+      setError("The delivery fee isn't ready yet. Check the Delivery section and try again.");
+      return;
+    }
+    const result = await createPabiliErrand({
+      quoteId: usable.id,
+      description: text,
+      category,
+      estimatedGoodsCentavos: phpToCentavos(budgetPhp),
+      dropoffLandmark: landmark,
+      pickupHint: pickupHint.trim() || undefined,
+      settlementMode,
+    });
+    setBusy(false);
+
+    if (result.error) {
+      setError(result.error);
+      // The quote may be spent or stale now; price again for the next try.
+      setQuote(null);
+      void requestQuote();
+      return;
+    }
+    setCreated(result.errand ?? null);
+    // Keep the errand on screen if the app reloads; Activity links here the same way.
+    if (result.errand) router.setParams({ errand: result.errand.id });
+    list.clear();
+    setReceipt(null);
+    setDropoffProof(null);
+    setDescription("");
+    setBudget("");
+    setDropoff(savedDropoff);
+    setPickupHint("");
+    setStorePin(null);
+    setStoreMode("any");
+    setQuote(null);
+  }
+
+  return (
+    <>
+      <CustomerHomeView
+        onBack={() => router.back()}
+        padeliver={padeliver}
+        sellerProof={{
+          screenshotAdded: sellerShot != null,
+          onPickScreenshot: () => void onPickSellerShot(),
+          onRemoveScreenshot: () => setSellerShot(null),
+          note: sellerNote,
+          onNote: setSellerNote,
+        }}
+        payment={{
+          choice: paymentChoice,
+          onChoice: setPaymentChoice,
+          capHint: trust && goodsLimit !== null ? newCustomerCapHint(trust.settings) : null,
+        }}
+        form={{
+          description,
+          onDescription: setDescription,
+          category,
+          onCategory: setCategory,
+          budget,
+          onBudget: setBudget,
+          dropoff,
+          onDropoff: setDropoff,
+          pickupHint,
+          onPickupHint: setPickupHint,
+        }}
+        delivery={{
+          dropoffPin,
+          storeMode,
+          storePin,
+          onStoreMode: (mode) => {
+            setStoreMode(mode);
+            if (mode === "pin" && !storePin) setPicking("pickup");
+          },
+          onPickDropoff: () => setPicking("dropoff"),
+          onPickStore: () => setPicking("pickup"),
+          quote,
+          quoting,
+          quoteError,
+          onRetryQuote: () => void requestQuote(),
+          padeliver,
+        }}
+        errand={created}
+        receipt={receipt}
+        riders={riders}
+        matching={matching}
+        selectingId={selectingId}
+        busy={busy}
+        refreshing={refreshing}
+        error={error}
+        errorToken={errorState?.token}
+        riderError={riderError}
+        onCreate={() => void onCreate()}
+        onRefreshStatus={onRefreshStatus}
+        cancelling={cancelling}
+        onCancelErrand={() => void onCancelErrand()}
+        onOpenReceipt={() => void onOpenReceipt()}
+        onOpenDropoffPhoto={dropoffProof ? () => void onOpenDropoffPhoto() : undefined}
+        onSelectRider={(id) => void onSelectRider(id)}
+        onReloadRiders={() => created && void loadRiders(created)}
+      />
+      <PinPickerModal
+        visible={picking != null}
+        kind={picking ?? "dropoff"}
+        title={picking === "pickup" ? (padeliver ? "Pin the pickup" : "Pin the store") : "Pin your drop-off"}
+        initial={picking === "pickup" ? (storePin ?? dropoffPin) : dropoffPin}
+        onClose={() => setPicking(null)}
+        onConfirm={(point) => {
+          if (picking === "pickup") setStorePin(point);
+          else setDropoffPin(point);
+          setPicking(null);
+        }}
+      />
+    </>
+  );
+}

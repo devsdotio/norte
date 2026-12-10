@@ -1,8 +1,10 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { safeNextPath } from "@/lib/safe-redirect";
 import { UserRole } from "@norte/shared";
 import { redirect } from "next/navigation";
+import { friendlyAdminError } from "@/lib/friendly-error";
 
 export type LoginState = {
   error?: string;
@@ -17,14 +19,14 @@ export async function signInWithEmail(
   const nextPath = String(formData.get("next") ?? "/").trim() || "/";
 
   if (!email || !password) {
-    return { error: "Enter email and password." };
+    return { error: "Please enter your email and password." };
   }
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyAdminError(error.message, "We couldn't sign you in. Please try again.") };
   }
 
   const {
@@ -32,7 +34,7 @@ export async function signInWithEmail(
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { error: "Sign-in failed." };
+    return { error: "We couldn't sign you in. Please try again." };
   }
 
   const { data: profile } = await supabase
@@ -45,9 +47,9 @@ export async function signInWithEmail(
     await supabase.auth.signOut();
     return {
       error:
-        "This account is not an admin. Ask ops to set profiles.role = 'admin' in Supabase.",
+        "This account doesn't have admin access. Ask the Norte team to give you access.",
     };
   }
 
-  redirect(nextPath.startsWith("/") ? nextPath : "/");
+  redirect(safeNextPath(nextPath));
 }

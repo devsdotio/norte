@@ -1,5 +1,9 @@
+import { RIDER_LOCATION_FRESH_MS } from "@norte/shared";
+
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
+
+import { errandsPerDay, manilaDayStart, type ErrandsPerDay } from "./dashboard-series";
 
 export const DASHBOARD_WINDOW_DAYS = 7;
 
@@ -24,9 +28,11 @@ export type DashboardSummary = {
   goodsCentavos: number;
   onlineRiders: number;
   pendingKyc: number;
+  /** Errands created per Manila day and kind, oldest first, one entry per day. */
+  perDay: ErrandsPerDay[];
 };
 
-type ErrandDbRow = { status: string; delivery_fee_centavos: number };
+type ErrandDbRow = { status: string; kind: string; created_at: string; delivery_fee_centavos: number };
 type SettlementDbRow = {
   goods_centavos: number;
   delivery_fee_centavos: number;
@@ -37,14 +43,15 @@ type SettlementDbRow = {
 export async function fetchDashboardSummary(): Promise<DashboardSummary> {
   await assertAdmin();
   const supabase = createServiceClient();
-  const since = new Date(
-    Date.now() - DASHBOARD_WINDOW_DAYS * 24 * 60 * 60 * 1000,
-  ).toISOString();
+  const now = new Date();
+  // The last 7 Bogo calendar days, today included, so the totals and the
+  // per-day chart count the same errands.
+  const since = manilaDayStart(now, DASHBOARD_WINDOW_DAYS - 1).toISOString();
 
   const [errandsResult, settlementsResult, onlineResult, kycResult] = await Promise.all([
     supabase
       .from("errands")
-      .select("status, delivery_fee_centavos")
+      .select("status, kind, created_at, delivery_fee_centavos")
       .gte("created_at", since),
     supabase
       .from("errand_settlements")
@@ -53,7 +60,9 @@ export async function fetchDashboardSummary(): Promise<DashboardSummary> {
     supabase
       .from("rider_presence")
       .select("*", { count: "exact", head: true })
-      .eq("online", true),
+      .eq("online", true)
+      // As matching does (ADR-032): online only with a location under 5 minutes old.
+      .gt("last_location_at", new Date(now.getTime() - RIDER_LOCATION_FRESH_MS).toISOString()),
     supabase
       .from("rider_profiles")
       .select("*", { count: "exact", head: true })
@@ -99,5 +108,6 @@ export async function fetchDashboardSummary(): Promise<DashboardSummary> {
     goodsCentavos,
     onlineRiders: onlineResult.count ?? 0,
     pendingKyc: kycResult.count ?? 0,
+    perDay: errandsPerDay(errands, now, DASHBOARD_WINDOW_DAYS),
   };
 }

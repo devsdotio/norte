@@ -1,0 +1,94 @@
+import { createElement, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
+
+import {
+  buildMapHtml,
+  parseMapMessage,
+  serializeMapCommand,
+  type MapCommand,
+} from "./map-html";
+import { MapFallback } from "./MapFallback";
+import type { NorteMapProps } from "./NorteMap";
+import { PIN_COLORS } from "./pin-colors";
+
+export type { NorteMapHandle, NorteMapProps } from "./NorteMap";
+
+/** The few DOM types used here (this package compiles without the DOM lib). */
+type FrameWindow = { postMessage: (message: string, targetOrigin: string) => void };
+type IFrame = { contentWindow: FrameWindow | null };
+type FrameMessage = { source: unknown; data: unknown };
+type HostWindow = {
+  addEventListener: (type: "message", listener: (e: FrameMessage) => void) => void;
+  removeEventListener: (type: "message", listener: (e: FrameMessage) => void) => void;
+};
+const host = (globalThis as unknown as { window: HostWindow }).window;
+
+/** Web build of NorteMap: the same page in a sandboxed iframe. */
+export function NorteMap(props: NorteMapProps) {
+  const { initialCenter, initialZoom, interactive = true, pins, fitPins = false } = props;
+  const frame = useRef<IFrame | null>(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const onCenter = useRef(props.onCenterChange);
+  onCenter.current = props.onCenterChange;
+
+  const html = useMemo(
+    () => buildMapHtml({ center: initialCenter, zoom: initialZoom ?? 15, interactive, colors: PIN_COLORS }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initial centre/zoom are read once per mount on purpose
+    [interactive],
+  );
+
+  const send = (command: MapCommand) =>
+    frame.current?.contentWindow?.postMessage(serializeMapCommand(command), "*");
+
+  useImperativeHandle(props.ref, () => ({
+    flyTo: (point, zoom) => send({ cmd: "flyTo", lng: point.lng, lat: point.lat, zoom }),
+  }));
+
+  useEffect(() => {
+    function onMessage(e: FrameMessage) {
+      if (!frame.current || e.source !== frame.current.contentWindow) return;
+      const m = parseMapMessage(e.data);
+      if (!m) return;
+      if (m.type === "ready") setReady(true);
+      else if (m.type === "error") setFailed(true);
+      else if (m.type === "center") onCenter.current?.({ lng: m.lng, lat: m.lat });
+    }
+    host.addEventListener("message", onMessage);
+    return () => host.removeEventListener("message", onMessage);
+  }, []);
+
+  useEffect(() => {
+    if (ready) send({ cmd: "setPins", pins: pins ?? [], fit: fitPins });
+  }, [ready, pins, fitPins]);
+
+  if (failed) {
+    return (
+      <MapFallback
+        style={props.style}
+        onRetry={() => {
+          setFailed(false);
+          setReady(false);
+          setReloadKey((k) => k + 1);
+        }}
+      />
+    );
+  }
+
+  return (
+    <View style={[styles.box, props.style]} accessibilityLabel={props.accessibilityLabel}>
+      {createElement("iframe", {
+        key: reloadKey,
+        ref: frame,
+        srcDoc: html,
+        title: props.accessibilityLabel ?? "Map",
+        // Scripts and the attribution links only; no access to the app page.
+        sandbox: "allow-scripts allow-popups allow-popups-to-escape-sandbox",
+        style: { border: 0, width: "100%", height: "100%" },
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({ box: { overflow: "hidden" } });

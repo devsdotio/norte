@@ -29,10 +29,13 @@ Customers pick a rider → rider confirms → buys and/or picks up → pays per 
 
 ## Quick start
 
+The team works against the **hosted** Supabase project (no Docker needed). With the env files
+in place (step 2 below):
+
 ```bash
-pnpm install
-pnpm typecheck
-pnpm test
+pnpm install                                   # stop any running Expo server first (Windows file locks)
+pnpm --filter @norte/mobile live:customer      # customer app on hosted data → scan the QR in Expo Go
+pnpm --filter @norte/web-admin dev             # admin → http://localhost:3001
 ```
 
 > If `@norte/shared` fails to resolve after pulling the `sugo` → `norte` rename, the workspace
@@ -46,35 +49,35 @@ pnpm test
 |------|---------|------------|
 | Node | 20 (see `.nvmrc`) | everything |
 | pnpm | 9.15.x (`packageManager`) | everything |
-| Supabase CLI + Docker | current | migrations, local stack |
-| Expo Go or an EAS dev build | current | mobile |
+| Supabase CLI | via `npx supabase` | migrations, hosted SQL tests, Edge Functions |
+| Expo Go or an EAS dev build | current | mobile (the map works in Expo Go, no key) |
+| Docker | optional | only for a local Supabase stack |
 | Android Studio / Xcode | optional | emulators, native builds |
 
-### 1. Database
-
-Hosted project:
+### 1. Database (hosted)
 
 ```bash
-npx supabase link --project-ref <ref>
-npx supabase db push        # applies supabase/migrations/* in filename order
+npx supabase link --project-ref <ref>          # once per machine
+npx supabase migration list --linked           # what hosted has vs supabase/migrations
+pnpm test:db:hosted                            # SQL tests on hosted, rolled back (see below)
+npx supabase db push --linked                  # apply new migrations, in filename order
+npx supabase functions deploy kyc-upload       # rider KYC uploads fail without it
 ```
 
-Local stack:
+Before pushing a new migration, test it on hosted without applying it:
 
 ```bash
-npx supabase start
-npx supabase db reset       # migrations + seed.sql
+node scripts/test-db-hosted.mjs --with-migration supabase/migrations/<new>.sql
 ```
 
-Deploy the KYC upload function — rider verification uploads fail without it:
+Each test file runs in one transaction that is never committed — nothing is written
+([`docs/TESTING.md`](./docs/TESTING.md#database-tests-without-docker)).
 
-```bash
-npx supabase functions deploy kyc-upload
-```
-
-Then confirm the migration list, the `kyc-documents` and `errand-receipts` buckets, the
-`expire-stale-rider-confirms` pg_cron job, and promote the first admin — see
+Then confirm the `kyc-documents` and `errand-receipts` buckets, the pg_cron jobs
+(`expire-stale-rider-confirms`, `purge-delivery-quotes`) and promote the first admin — see
 [`supabase/README.md`](./supabase/README.md).
+
+Optional local stack (Docker): `npx supabase start` then `npx supabase db reset` (migrations + `seed.sql`).
 
 ### 2. Environment
 
@@ -83,12 +86,13 @@ never commit them.
 
 | File | Keys |
 |------|------|
-| `apps/mobile/.env` | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, optional `EXPO_PUBLIC_APP_FLAVOR` |
+| `apps/mobile/.env` | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, optional `EXPO_PUBLIC_APP_FLAVOR`, optional `EXPO_PUBLIC_PROTOTYPE` |
 | `apps/web-admin/.env` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
 | root `.env` | service role, DB password, Xendit keys for scripts/hosted CLI |
+| Edge Function secrets (planned, ADR-035/036) | **Google server key** (Routes, Places) for `road-quote` and `place-search`: set with `npx supabase secrets set`, never in an app file. The **Google browser key** for the map (restricted to Norte's app and admin origins) will go in `EXPO_PUBLIC_*` / `NEXT_PUBLIC_*` |
 
 Only the anon key belongs in `EXPO_PUBLIC_*` / `NEXT_PUBLIC_*`. The service role key is
-server-only.
+server-only. No map key is needed (OpenFreeMap, ADR-025).
 
 ### 3. Web admin — http://localhost:3001
 
@@ -97,31 +101,70 @@ pnpm --filter @norte/web-admin dev
 ```
 
 Sign in at `/login` with a user whose `profiles.role = 'admin'`
-([first admin steps](./supabase/README.md#first-admin-user-web-admin)).
+([first admin steps](./supabase/README.md#first-admin-user-web-admin)). Delivery fares are set
+per zone under **Zones** (versioned, ADR-026) — not in a config file.
 
-### 4. Mobile — one app, two flavors
+### 4. Mobile — one app, two flavors, two data modes
 
-```bash
-pnpm --filter @norte/mobile dev:customer   # "Norte" — customer flow
-pnpm --filter @norte/mobile dev:rider      # "Norte Rider" — rider flow
-```
+| Command | App | Data |
+|---------|-----|------|
+| `pnpm --filter @norte/mobile live:customer` | "Norte" — customer | hosted Supabase |
+| `pnpm --filter @norte/mobile live:rider` | "Norte Rider" — rider | hosted Supabase |
+| `pnpm --filter @norte/mobile dev:customer` | customer | **prototype**: in-memory fake backend |
+| `pnpm --filter @norte/mobile dev:rider` | rider | prototype |
 
-`EXPO_PUBLIC_APP_FLAVOR` selects the router group (`(customer)` / `(rider)`), app name, scheme
-and bundle id (ADR-002). Expo Go is fine for screen/JS work; use an EAS dev build for
-release-like testing of location and app identity (no `eas.json` committed yet).
+- `EXPO_PUBLIC_APP_FLAVOR` selects the router group (`(customer)` / `(rider)`), app name, scheme
+  and bundle id (ADR-002).
+- **Prototype mode** is on by default in development (`src/prototype/mode.ts`); `EXPO_PUBLIC_PROTOTYPE=0`
+  (what `live:*` sets) uses the real backend. Prototype data resets when the app reloads.
+- Run one Expo server at a time, and stop it before `pnpm install`.
+- Expo Go is fine for screens, the map and GPS; use an EAS dev build for release-like testing of
+  app identity (no `eas.json` committed yet).
 
 Phone OTP needs the **Phone provider** enabled on the Supabase project (test OTP numbers are
-enough locally) — see [`apps/mobile/README.md`](./apps/mobile/README.md).
+enough) — see [`apps/mobile/README.md`](./apps/mobile/README.md).
+
+### Scripts
+
+Root (`pnpm <script>`):
+
+| Script | What it does |
+|--------|--------------|
+| `typecheck` | mobile, shared, web-admin |
+| `test` | Vitest: `@norte/shared` and `@norte/mobile` |
+| `check:tests` | no existing test removed or renamed ([`docs/TESTING.md`](./docs/TESTING.md)) |
+| `test:scripts` | tests for the check above |
+| `test:db:hosted` | `supabase/tests/*.sql` on the linked hosted project, rolled back (no Docker) |
+| `test:db` | same tests on a local stack (Docker; CI uses this) |
+| `test:e2e` | rider flow end to end (`scripts/e2e/rider-flow.mjs`) |
+| `lint`, `build` | all packages via Turborepo |
+| `dev` | every package's `dev` at once — prefer the per-app commands above |
+| `format` | Prettier on the whole repo (reformats untouched lines; prefer formatting only your files) |
+| `setup:ai` | once per dev: knowledge graph + git hooks |
+
+Mobile (`pnpm --filter @norte/mobile <script>`): `live:customer`, `live:rider`, `dev:customer`,
+`dev:rider`, `dev`, `android`, `ios`, `test`, `typecheck`, `lint`.
+Web admin (`pnpm --filter @norte/web-admin <script>`): `dev`, `build`, `start` (port 3001), `typecheck`, `lint`.
+
+### Config files
+
+| File | Holds |
+|------|-------|
+| `apps/mobile/app.config.ts` | app name, scheme, bundle id per flavor |
+| `apps/web-admin/next.config.ts` | Next.js settings |
+| `supabase/config.toml` | Supabase CLI / local stack settings |
+| `packages/shared/src/config/pilot-bogo.ts` | `PHASE1_BOGO`: zone slug, timeouts, cash caps, map centre ([`docs/PHASE1_LOCKED.md`](./docs/PHASE1_LOCKED.md)) |
+| `.npmrc` | `node-linker=hoisted` — every package installs into the root `node_modules` |
+| `.github/workflows/ci.yml` | CI: `verify` (typecheck, tests) and `database` (SQL tests + e2e on a local stack) |
 
 ### Checks before a PR
 
 ```bash
-pnpm typecheck   # mobile, shared, web-admin
-pnpm test        # @norte/shared domain tests (Vitest)
+pnpm typecheck
+pnpm test
+pnpm check:tests
+pnpm test:db:hosted        # when the PR touches supabase/ (add --with-migration for unapplied ones)
 ```
-
-`pnpm dev` runs every package's `dev` task through Turborepo; prefer the per-app filters above
-so you start only the surface you need.
 
 ## Monorepo
 
@@ -129,7 +172,8 @@ so you start only the surface you need.
 apps/mobile       Expo RN — customer + rider flavors
 apps/web-admin    Next.js App Router — admin ops (port 3001)
 packages/shared   @norte/shared — domain, PHASE1_BOGO, Zod, Vitest
-supabase/         Postgres migrations + CLI workflow
+supabase/         Postgres migrations, SQL tests, Edge Functions
+scripts/          check-tests, hosted SQL test runner, e2e
 ```
 
 ## Contributing

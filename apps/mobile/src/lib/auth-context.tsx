@@ -9,8 +9,43 @@ import {
   type ReactNode,
 } from "react";
 
+import { PROTO_USER_ID } from "@/prototype/backend";
+import { PROTOTYPE_MODE, protoDelay } from "@/prototype/mode";
+
+import { clearPlaceSkipped } from "./customer-address";
+import { fetchOwnCustomerProfile, type CustomerProfile } from "./customer-profile";
+import { getAppFlavor } from "./flavor";
 import { supabase, supabaseConfigured } from "./supabase";
-import { friendlyPhoneAuthError, toE164Philippines } from "./phone";
+import { friendlyOtpVerifyError, friendlyPhoneAuthError, toE164Philippines } from "./phone";
+
+/** A local, never-sent session for prototype mode. */
+function prototypeSession(e164: string): Session {
+  return {
+    access_token: "prototype",
+    refresh_token: "prototype",
+    expires_in: 3600,
+    token_type: "bearer",
+    user: {
+      id: PROTO_USER_ID,
+      phone: e164.replace(/^\+/, ""),
+      app_metadata: {},
+      user_metadata: {},
+      aud: "authenticated",
+      created_at: new Date().toISOString(),
+    },
+  } as Session;
+}
+
+/** The profile, or the reason it couldn't be read ("couldn't read" is not "missing"). */
+async function readProfile(
+  userId: string,
+): Promise<{ profile: CustomerProfile; error?: undefined } | { profile?: undefined; error: string }> {
+  try {
+    return { profile: await fetchOwnCustomerProfile(userId) };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "We couldn't load your account." };
+  }
+}
 
 type AuthContextValue = {
   session: Session | null;
@@ -21,8 +56,24 @@ type AuthContextValue = {
   verifyPhoneOtp: (
     e164Phone: string,
     token: string,
-  ) => Promise<{ error?: string }>;
+  ) => Promise<{ error?: string; userId?: string }>;
   signOut: () => Promise<void>;
+  /**
+   * Customer flavor: the signed-in person's `display_name` and
+   * `customer_privacy_version` (F1.2). `null` while loading or if it couldn't
+   * be read; see `profileLoading` and `profileError`. Use `profileGate()`
+   * to decide the Name step: an unread profile is never a missing one.
+   */
+  profile: CustomerProfile | null;
+  /** True until the profile for the signed-in customer has been read (or failed). */
+  profileLoading: boolean;
+  /** Why the last read failed; cleared by a successful read. */
+  profileError: string | null;
+  /**
+   * Read the profile again: after the Name step or an Account edit saved, or
+   * as Retry after a failed read. A failed refresh keeps the last good profile.
+   */
+  refreshProfile: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -30,9 +81,15 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profile, setProfile] = useState<CustomerProfile | null>(null);
+  const [profileLoadedFor, setProfileLoadedFor] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  // Only the customer app asks for a name and privacy consent (riders order
+  // through it too); the rider app never reads this.
+  const profileUserId = getAppFlavor() === "customer" ? (session?.user.id ?? null) : null;
 
   useEffect(() => {
-    if (!supabaseConfigured) {
+    if (PROTOTYPE_MODE || !supabaseConfigured) {
       setLoading(false);
       return;
     }
@@ -51,10 +108,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    setProfile(null);
+    setProfileError(null);
+    setProfileLoadedFor(null);
+    if (!profileUserId) return;
+    let cancelled = false;
+    void readProfile(profileUserId).then((next) => {
+      if (cancelled) return;
+      setProfile(next.profile ?? null);
+      setProfileError(next.error ?? null);
+      setProfileLoadedFor(profileUserId);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [profileUserId]);
+
+  const refreshProfile = useCallback(async () => {
+    if (!profileUserId) return;
+    // With no profile yet (a Retry), show loading again while it reads.
+    if (!profile) setProfileLoadedFor(null);
+    const next = await readProfile(profileUserId);
+    if (next.profile) setProfile(next.profile);
+    setProfileError(next.error ?? null);
+    setProfileLoadedFor(profileUserId);
+  }, [profileUserId, profile]);
+
   const sendPhoneOtp = useCallback(async (localPhone: string) => {
     const e164 = toE164Philippines(localPhone);
     if (!e164) {
       return { e164: "", error: "Enter a valid Philippine mobile number." };
+    }
+    if (PROTOTYPE_MODE) {
+      // No SMS is sent; the number still has to be a valid PH mobile.
+      await protoDelay(600);
+      return { e164 };
     }
     const { error } = await supabase.auth.signInWithOtp({ phone: e164 });
     if (error) {
@@ -68,32 +157,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (trimmed.length < 4) {
       return { error: "Enter the code from your SMS." };
     }
-    const { error } = await supabase.auth.verifyOtp({
+    if (PROTOTYPE_MODE) {
+      // Any 6 digits are accepted; nothing is checked against a server.
+      await protoDelay(600);
+      if (trimmed.length !== 6) {
+        return { error: "Enter all 6 digits of the code." };
+      }
+      const next = prototypeSession(e164Phone);
+      setSession(next);
+      return { userId: next.user.id };
+    }
+    const { data, error } = await supabase.auth.verifyOtp({
       phone: e164Phone,
       token: trimmed,
       type: "sms",
     });
     if (error) {
-      return { error: error.message };
+      return { error: friendlyOtpVerifyError(error.message) };
     }
-    return {};
+    return { userId: data.user?.id };
   }, []);
 
   const signOut = useCallback(async () => {
+    // A skipped Location step is offered again on the next sign-in.
+    const userId = session?.user.id;
+    if (userId) await clearPlaceSkipped(userId);
+    if (PROTOTYPE_MODE) {
+      setSession(null);
+      return;
+    }
     await supabase.auth.signOut();
-  }, []);
+  }, [session]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
       user: session?.user ?? null,
       loading,
-      supabaseConfigured,
+      supabaseConfigured: PROTOTYPE_MODE || supabaseConfigured,
       sendPhoneOtp,
       verifyPhoneOtp,
       signOut,
+      profile,
+      profileLoading: !!profileUserId && profileLoadedFor !== profileUserId,
+      profileError,
+      refreshProfile,
     }),
-    [session, loading, sendPhoneOtp, verifyPhoneOtp, signOut],
+    [
+      session,
+      loading,
+      sendPhoneOtp,
+      verifyPhoneOtp,
+      signOut,
+      profile,
+      profileUserId,
+      profileLoadedFor,
+      profileError,
+      refreshProfile,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

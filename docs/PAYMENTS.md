@@ -4,7 +4,7 @@ Canonical rules for **how money moves** on Norte. Code must use `SettlementMode`
 
 ## Product loop (reminder)
 
-Customer creates an errand → **picks a rider** → rider **confirms** → rider fulfills (buy and/or pickup) → customer pays per settlement mode below.
+Customer creates an errand (fee quoted and locked) → **picks a rider** (or, planned, asks for the **fastest rider**, ADR-027) → rider **confirms** (float is reserved; commission credit held — planned, ADR-028) → rider fulfills (buy and/or pickup) → drop-off photo (planned, ADR-031) → customer pays per settlement mode below → commission is deducted from the rider's credit (planned; today it is only recorded).
 
 ## Three request kinds
 
@@ -26,7 +26,7 @@ Customer creates an errand → **picks a rider** → rider **confirms** → ride
 
 1. Rider carries physical cash (“cash on hand”).
 2. Rider pays the store.
-3. On delivery, customer pays **actual goods** (per receipt) + **delivery fee** (**₱55** Bogo base — `PHASE1_LOCKED.md`) + platform commission shown separately if needed, mostly in **cash**.
+3. On delivery, customer pays **actual goods** (per receipt) + **delivery fee** (the quoted, distance-based fee locked on the errand — see "Delivery fee" below) + **service fee** (if the zone sets one, ADR-029) + optional tip, mostly in **cash**. Norte's commission is not added to the customer's total; it will come out of the rider's prepaid credit (ADR-028, not built).
 4. Rider uploads **receipt photo** before marking “purchased” (F2.5).
 
 **Limits:** Rider cannot accept the job if `available_float < reserved_amount` (see Float).
@@ -52,15 +52,15 @@ App must show required mode **before** rider confirms (F2.4).
 
 **Flow:**
 
-1. Customer provides pickup location, order/claim details, optional seller receipt screenshot.
-2. Rider pickup → deliver.
-3. Customer pays **delivery fee** (and optional tip) on arrival—cash or cashless per config.
+1. Customer pins the pickup and drop-off, adds pickup details (order number, who to ask) and, optionally, a seller payment screenshot (from the gallery) and/or a note (`customer_attach_seller_proof`, editable until the rider heads to pickup).
+2. Rider pickup → deliver (no purchase step).
+3. Customer pays the **delivery fee** (and optional tip) on arrival. No Pabili service fee.
 
-No goods float is reserved on the rider.
+No goods float is reserved on the rider, so a rider with ₱0 cash can take it; commission credit still applies (ADR-028).
 
 ## Rider cash on hand (float)
 
-Separate from the **commission wallet** (platform deductions). Float is **working capital for Pabili**, not app balance.
+Separate from the **commission credit** (prepaid, ADR-028). Float is **working capital for Pabili**, not app balance.
 
 | Concept | Meaning |
 |---------|---------|
@@ -84,14 +84,60 @@ Separate from the **commission wallet** (platform deductions). Float is **workin
 1. **Reserve on confirm:** When rider accepts, reserve `estimated_goods × buffer` (e.g. **110%**) until job completes or cancels; release on cancel/complete.
 2. **Receipt mandatory** for `rider_fronts_cod` before status “purchased”.
 3. **Over receipt vs estimate:** If actual > estimate beyond buffer, rider must **chat + customer approve** prefund top-up or meet at delivery with extra cash—never silently absorb.
-4. **Do not mix float with commission wallet**—commission is deducted from digital ledger / top-up wallet (F6.3), not from declared cash float.
-5. **Show riders eligible for job:** Customer picker only lists riders where `available_float >= estimated_goods` *or* job is already `customer_prefund_rider`.
+4. **Do not mix float with commission credit**—commission is deducted from the prepaid credit ledger (F6.3, ADR-028), not from declared cash float.
+5. **Show riders eligible for job:** the picker and Fastest-rider offers only include riders where `available_float >= estimated_goods` (*or* the job is already `customer_prefund_rider`) **and** (planned, ADR-028) available credit ≥ the job's commission.
 6. **MVP:** Cash at door for mode 1; Xendit sandbox for mode 2; Padeliver = delivery fee only.
+
+## Delivery fee (ADR-026)
+
+1. **Quote:** before confirming, the app asks the server for a quote (`quote_delivery`). The server measures the distance (straight line × the zone's road factor today, ADR-025) between the points the zone's **distance basis** names and prices it with the zone's current **fare config** (`fare_for_distance`). The quote lives 10 minutes and can be used once, by that customer, for those points.
+2. **Lock:** `create_errand` (or, with the rider basis, picking the rider) copies the quoted fee, distance, points and fare version onto the errand. It never changes afterwards, even if ops edits the fares.
+3. **Collect:** the rider collects the locked fee at the door with the goods (mode 1) or alone (modes 2B, 3); `rider_settle_errand` reads it from the errand.
+4. **Commission:** 12% of the locked fee, unchanged.
+5. **Service fee (Pabili, ADR-029, built):** the same quote adds a fee by item-budget band, set per zone by ops (default ₱0). It is locked with the delivery fee, collected at the door and goes **100% to the rider**; no commission on it. It is charged on every Pabili, including one the customer already paid the seller for (`customer_paid_seller`): the rider still shops and carries it (decided 2026-12-05).
+
+**Guards (ADR-031, built):** pins must be inside the zone and within the zone's max distance, "any nearby store" pays the zone's `no_store_fee`, quotes last 10 minutes and are single use, store/pickup ↔ drop-off under 150 m prices as a 0 m trip, and apps can't order without a quote (`create_errand` revoked). A rider can report a wrong pin (fee stays locked, ops reviews); the rider takes a drop-off photo before settling. **Planned (ADR-036):** the straight-line estimate stays while pins move ("about ₱X"); one Google Routes lookup at Continue re-prices the same quote by road distance (`distance_source = 'google'`) and the customer confirms that fee before picking a rider. Over a limit or on any error the estimate is kept. Road distance over the zone maximum is refused. The rider → store leg stays an estimate.
+
+**Known limits today:** the rider app navigates to `pickup_location` (not the free-text hint), and ops can see both on the errand. Padeliver has no cargo size yet (F3.2).
+
+**Cancelled after the rider started** (a rider drop, `cancel_active_errand`, or ops cancel, `admin_cancel_errand`, F7.4): on `rider_fronts_cod` the rider may already have paid for the goods. Since `20251204150000` that money counts as **spent**: the receipt total (or the goods budget, if no receipt was sent yet) comes off the rider's declared cash, so their available float is unchanged and they aren't matched to jobs they can't cover; they re-declare when their cash changes. A **"to settle" case** (`errand_cancel_cases`) opens and shows at the top of admin Errands; ops contacts the rider and records the outcome: rider paid back (amount), rider kept the goods, goods returned to the store, or nothing was bought. No money moves in the database: Norte has no wallet yet (rider credit, ADR-028, could later carry a pay-back). Not covered: `customer_prefund_rider` (not offered in the app) and Padeliver (no rider cash).
+
+**New-customer starter cap (ADR-033, built, on hosted 2026-12-05):** a customer with fewer than **2** delivered errands can't create a `rider_fronts_cod` Pabili with more than **₱300** of items (ops-editable in `payment_settings`). They can still order more by choosing **"I'll pay the store myself"** (`customer_paid_seller`, mode B above): the rider fronts nothing, and the customer pays only the delivery fee and any service fee at the door. The shared helper `doorGoodsCentavos` is the rule for goods due at the door (only `pabili` + `rider_fronts_cod`). The cap is recorded on the errand; a receipt over it needs the rider's explicit confirm, and Norte does not cover the difference if the customer doesn't pay. The cap is per errand, not a total across open errands (open question). A suspended customer can't create errands; one already confirmed still settles. `customer_prefund_rider` is refused by the server (`customer_order_gate`, "This payment option isn't available yet.") for every customer until prefund verification exists (F6.2). Ops marks a cancelled case as the customer's fault (no-show) when resolving it. A Pabili with `customer_paid_seller` can't attach a seller proof yet (the proof RPC is Padeliver-only).
+
+The customer never sends a fee. Pricing models, bases and the pilot default (flat ₱55) are in `PHASE1_LOCKED.md`.
+
+## Rider commission credit (ADR-028)
+
+Riders collect cash at the door, so Norte takes its commission from **prepaid credit** the rider bought earlier.
+
+| Step | What happens | Ledger row |
+|------|--------------|------------|
+| Top up | Rider sends GCash to Norte's account and enters the amount + **GCash reference number** (no screenshot: rider photos are camera-only, and ops checks the number in Norte's GCash history). An admin approves, or rejects with a reason. Xendit later. | `topup` |
+| Accept a job | The job's commission (12% of the locked delivery fee) is held from available credit. Refused if available credit is lower. | `hold` |
+| Delivered | The hold becomes the commission charge. | `release` + `commission` |
+| Cancelled | The hold is released. | `release` |
+| Ops correction | Admin adjusts with a reason; logged. | `adjustment` |
+
+- **Available credit = the sum of the ledger rows** (a hold is a negative row until its release). Never negative; there is no editable balance column.
+- Limits live in `payment_settings` (ops-editable): ₱200 to go online, top-ups ₱100–₱5,000, at most 3 waiting per rider; a GCash reference can be claimed once.
+- Errands a rider accepted before credit shipped (2026-12-04) have no hold and are not charged.
+- **Go online** needs available credit ≥ **₱200** (`PHASE1_BOGO.commissionWalletMinBalancePhp`).
+- Rows carry `job_kind` + `job_id`, so later modules (rides) charge commission the same way.
+- Credit is not withdrawable in Phase 1; refunds of unused credit are an ops decision.
+- **Planned (ADR-039):** new ledger entries `promo` (Norte pays the rider a customer's discount), `bonus` (weekly goal, rider referral) and `commission_waived` (milestone free jobs: the hold is ₱0 and the waived amount is recorded). Promo and bonus credit is counted apart from top-ups so it can be **cashed out later** once payouts exist; until then it is available credit like any other (it counts toward the ₱200 online minimum).
+
+## Rewards and discounts (planned, ADR-039)
+
+- **One customer reward per errand**, chosen by the server; it comes off the **delivery fee only** (never below ₱0, never the goods or service fee).
+- **Lifecycle:** previewed on the quote → **reserved** by `create_errand_v2` (refused with "check the fee again" if it's gone) → **spent** on delivery → **released** on cancel.
+- **Door total with a discount:** goods (mode 1 only) + (delivery fee − discount) + service fee + tip. The rider collects less cash and Norte adds the discount to their credit (`promo`) at delivery. **Commission stays 12% of the full locked fee.** Before accepting, the rider sees "You earn ₱55: ₱35 cash + ₱20 credit".
+- **Budget:** ops sets a monthly reward budget. Issuing a reward commits its face value to the month; expiry releases it. Over budget: no new rewards and promo codes stop; already-issued rewards still work.
+- **Counted errands** (drop-off photo, goods ≥ ₱50 for Pabili, ≤ 2 a day per customer–rider pair, nobody suspended) are the only ones that earn rewards or advance milestones; a discount already reserved is honoured either way.
 
 ## Platform revenue
 
-- **12%** commission on **delivery fee only** at pilot (`PHASE1_BOGO.commissionRateOnDelivery`).
-- Driver **commission wallet** (prepaid ₱200–₱500) auto-deducts platform share on completed trips (F6.3)—orthogonal to pasabuy float.
+- **12%** commission on **delivery fee only** at pilot (`PHASE1_BOGO.commissionRateOnDelivery`), to be taken from the rider's prepaid credit (above, not built; today recorded per settlement only).
+- The Pabili service fee and tips are the rider's.
 
 ## Ledger (server)
 
@@ -102,6 +148,6 @@ All modes record in Postgres:
 
 ## Disputes
 
-Admin portal (F7.4): missing receipt, float abuse, prefund mismatch, customer refusal to pay at door.
+Admin portal (F7.4): missing receipt, float abuse, prefund mismatch, customer refusal to pay at door, wrong-pin reports. Evidence: receipt photo, drop-off photo (ADR-031), the locked quote and fare version.
 
 See `COMPLIANCE.md` for cash-handling and privacy notes on receipt images.

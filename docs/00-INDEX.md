@@ -8,6 +8,8 @@
 - [WORKBOARD](./team/WORKBOARD.md) — who's on what
 - [Session logs](./team/sessions/) — newest file first
 - [Phase 1 status](./PHASE1_STATUS.md) — done / partial / missing
+- [Pilot checklist](./PILOT_CHECKLIST.md) — rider, customer and ops pass/fail checks before the pilot
+- [Plan: pilot hardening](./plans/pilot-hardening.md) — current build order (ADR-027…032)
 - [Blueprint alignment](./BLUEPRINT_ALIGNMENT.md) — PDF concept vs repo, open decisions
 
 ## Product
@@ -24,7 +26,7 @@
 
 ## Team & tooling
 - [How we coordinate](./team/README.md)
-- [AI workflow (Claude Code, MCP, Obsidian)](./AI_WORKFLOW.md)
+- [AI workflow (Claude Code, MCP, Obsidian, graphify)](./AI_WORKFLOW.md) — one-time setup: `node scripts/ai-setup.mjs`
 
 ## Archive
 - [Initial gap analysis](./GAP_ANALYSIS.md) — historical snapshot from project setup

@@ -1,79 +1,131 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { VehicleTier, canEditKyc, tierCapForVehicle } from "@norte/shared";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, View } from "react-native";
 
-import { Button, Screen, Subtitle, Title } from "@/components/ui";
-import { VehicleTier, brandColors, tierCapForVehicle } from "@norte/shared";
+import {
+  AppScreen,
+  BottomBar,
+  KitButton,
+  Notice,
+  OptionCard,
+  Section,
+  color,
+  space,
+} from "@/components/kit";
+import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { useOnboardingDraft, useOnboardingNav } from "@/features/rider/onboarding-flow";
+import { TIER } from "@/features/shared/tiers";
+import { useAuth } from "@/lib/auth-context";
+import { friendlyRiderKycError } from "@/lib/rider-errors";
+import { fetchOwnRiderProfile } from "@/lib/rider-profile";
 
-const TIER_OPTIONS: {
-  tier: VehicleTier;
-  label: string;
-  hint: string;
-}[] = [
-  { tier: VehicleTier.MicroMobility, label: "Tier 1 · Micro", hint: "Bicycle / e-bike" },
-  { tier: VehicleTier.MotoFleet, label: "Tier 2 · Motorcycle", hint: "Default moto fleet" },
-  { tier: VehicleTier.LocalUtility, label: "Tier 3 · Utility", hint: "Tricycle / multicab" },
-  { tier: VehicleTier.FourWheel, label: "Tier 4 · Four-wheel", hint: "Sedan / SUV" },
+const TIER_OPTIONS: { tier: VehicleTier; title: string; detail: string }[] = [
+  { tier: VehicleTier.MicroMobility, title: "Tier 1 · Micro", detail: "Bicycle or e-bike" },
+  { tier: VehicleTier.MotoFleet, title: "Tier 2 · Motorcycle", detail: "Scooter or underbone" },
+  { tier: VehicleTier.LocalUtility, title: "Tier 3 · Utility", detail: "Tricycle or multicab" },
+  { tier: VehicleTier.FourWheel, title: "Tier 4 · Four-wheel", detail: "Sedan, SUV or MPV" },
 ];
 
 export default function RiderTierScreen() {
   const router = useRouter();
-  const [selected, setSelected] = useState<VehicleTier>(VehicleTier.MotoFleet);
+  const { user } = useAuth();
+  const draft = useOnboardingDraft();
+  const nav = useOnboardingNav();
+  const { loadError } = useLocalSearchParams<{ loadError?: string }>();
+
+  // Coming back to this step keeps the tier the rider picked or already saved;
+  // defaulting to Tier 2 here would quietly change a saved tier on Continue.
+  const [selected, setSelected] = useState<VehicleTier | null>(draft.get().tier ?? null);
+  const [loading, setLoading] = useState(selected == null);
+  const [error, setError] = useState<string | null>(
+    loadError ? friendlyRiderKycError(loadError) : null,
+  );
+
+  useEffect(() => {
+    if (selected != null) return;
+    if (!user) {
+      setSelected(VehicleTier.MotoFleet);
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    fetchOwnRiderProfile(user.id)
+      .then((profile) => {
+        if (cancelled) return;
+        if (profile && !canEditKyc(profile.kycStatus)) {
+          router.replace("/(rider)/onboarding/review" as Href);
+          return;
+        }
+        setSelected(profile?.vehicleTier ?? VehicleTier.MotoFleet);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(friendlyRiderKycError(err instanceof Error ? err.message : null));
+        setSelected(VehicleTier.MotoFleet);
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, router, selected]);
+
+  function choose(tier: VehicleTier) {
+    setSelected(tier);
+    draft.patch({ tier });
+  }
+
+  function onContinue() {
+    if (selected == null) return;
+    draft.patch({ tier: selected });
+    router.push({
+      pathname: "/(rider)/onboarding/profile",
+      params: { tier: String(selected) },
+    });
+  }
 
   return (
-    <Screen>
-      <Title>Rider registration</Title>
-      <Subtitle>
-        Choose the vehicle you will use. We review your documents before you can go online.
-      </Subtitle>
-
-      <View style={styles.list}>
-        {TIER_OPTIONS.map((opt) => {
-          const active = selected === opt.tier;
-          return (
-            <Pressable
-              key={opt.tier}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: active }}
-              onPress={() => setSelected(opt.tier)}
-              style={[styles.card, active && styles.cardActive]}
-            >
-              <Text style={styles.cardTitle}>{opt.label}</Text>
-              <Text style={styles.cardHint}>{opt.hint}</Text>
-              <Text style={styles.cap}>
-                Float cap ₱{tierCapForVehicle(opt.tier).toLocaleString("en-PH")}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <Button
-        label="Continue"
-        onPress={() =>
-          router.push({
-            pathname: "/(rider)/onboarding/profile",
-            params: { tier: String(selected) },
-          })
-        }
-      />
-    </Screen>
+    <AppScreen
+      {...onboardingHeader({
+        step: "Vehicle",
+        title: "What do you ride?",
+        onBack: router.canGoBack() ? () => nav.backFrom("Vehicle", selected) : undefined,
+      })}
+      bottomBar={
+        <BottomBar>
+          <KitButton
+            label="Continue"
+            icon="arrow-forward"
+            onPress={onContinue}
+            disabled={selected == null}
+          />
+        </BottomBar>
+      }
+    >
+      {error ? <Notice>{error}</Notice> : null}
+      <Section
+        title="Vehicle tier"
+        hint="Your tier sets the jobs you can take and how much cash you can front."
+      >
+        {loading ? (
+          <ActivityIndicator color={color.text} style={{ marginTop: space.xl }} />
+        ) : (
+          <View accessibilityRole="radiogroup" style={{ gap: space.md }}>
+            {TIER_OPTIONS.map((opt) => (
+              <OptionCard
+                key={opt.tier}
+                icon={TIER[opt.tier]?.icon ?? "bicycle"}
+                title={opt.title}
+                detail={opt.detail}
+                meta={`Front up to ₱${tierCapForVehicle(opt.tier).toLocaleString("en-PH")}`}
+                selected={selected === opt.tier}
+                onPress={() => choose(opt.tier)}
+              />
+            ))}
+          </View>
+        )}
+      </Section>
+    </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  list: { gap: 10, marginBottom: 8 },
-  card: {
-    borderWidth: 1,
-    borderColor: "#334155",
-    borderRadius: 12,
-    padding: 14,
-    backgroundColor: "#1E293B",
-  },
-  cardActive: {
-    borderColor: brandColors.voltLime,
-  },
-  cardTitle: { color: brandColors.white, fontSize: 16, fontWeight: "600" },
-  cardHint: { color: "#94A3B8", marginTop: 4 },
-  cap: { color: brandColors.lavenderMist, marginTop: 8, fontSize: 14 },
-});

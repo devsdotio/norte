@@ -1,0 +1,52 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { friendlyAdminError } from "./friendly-error";
+
+const FALLBACK = "That didn't go through. Please try again.";
+
+describe("friendlyAdminError", () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+
+  it("explains missing rows in terms of refreshing", () => {
+    expect(friendlyAdminError(new Error("errand not found"), FALLBACK)).toMatch(/couldn't find that errand/i);
+    expect(friendlyAdminError(new Error("case not found"), FALLBACK)).toMatch(/couldn't find that case/i);
+    expect(friendlyAdminError(new Error("rider not found"), FALLBACK)).toMatch(/couldn't find that rider/i);
+  });
+
+  it("turns missing admin rights into plain words", () => {
+    expect(friendlyAdminError(new Error("admin required"), FALLBACK)).toMatch(/admin access/i);
+  });
+
+  it("passes through the sentences our cancel and settle RPCs write", () => {
+    for (const message of [
+      "Give a reason of at least 10 characters.",
+      "You cannot cancel an errand you are part of.",
+      "This errand is already delivered, so it can't be cancelled.",
+      "Choose what happened to the goods.",
+      "Enter how much the rider was paid back.",
+      "This case is already settled. Refresh the page to see the latest.",
+    ]) {
+      expect(friendlyAdminError(new Error(message), FALLBACK)).toBe(message);
+    }
+  });
+
+  it("passes the credit RPCs' own sentences through (ADR-028)", () => {
+    for (const message of [
+      "Give the rider a reason of at least 10 characters.",
+      "This top-up was already reviewed. Refresh the page to see the latest.",
+      "That would take the rider's credit below zero.",
+      "Adjust at most ₱10,000 at a time.",
+      "Enter the GCash number as 11 digits starting with 09.",
+    ]) {
+      expect(friendlyAdminError(new Error(message), FALLBACK)).toBe(message);
+    }
+    expect(friendlyAdminError(new Error("top-up not found"), FALLBACK)).toMatch(/couldn't find that top-up/);
+  });
+
+  it("hides technical messages behind the fallback", () => {
+    expect(friendlyAdminError(new Error("release_errand_float_on_cancel: errand is already cancelled"), FALLBACK)).toBe(
+      FALLBACK,
+    );
+    expect(friendlyAdminError(new Error(""), FALLBACK)).toBe(FALLBACK);
+  });
+});

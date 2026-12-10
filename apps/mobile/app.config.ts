@@ -1,4 +1,5 @@
 import type { ExpoConfig, ConfigContext } from "expo/config";
+import { withAndroidManifest } from "expo/config-plugins";
 
 type AppFlavor = "customer" | "rider";
 
@@ -11,6 +12,8 @@ const byFlavor = {
     scheme: "norte-customer",
     iosBundleId: "com.norte.customer",
     androidPackage: "com.norte.customer",
+    locationPermission:
+      "Norte uses your location to fill in your barangay and to find riders near you. It is read only when you tap to use it.",
   },
   rider: {
     name: "Norte Rider",
@@ -18,13 +21,29 @@ const byFlavor = {
     scheme: "norte-rider",
     iosBundleId: "com.norte.rider",
     androidPackage: "com.norte.rider",
+    locationPermission:
+      "Norte shares your location only while you are online so customers can pick a nearby rider. Location stops updating when you go offline.",
   },
 } as const;
 
 const active =
   flavor in byFlavor ? byFlavor[flavor as keyof typeof byFlavor] : byFlavor.customer;
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
+/**
+ * Nightly e2e only (.github/workflows/nightly-e2e.yml, job `mobile`): the release APK talks to the
+ * local Supabase stack over plain http://10.0.2.2, which Android blocks unless cleartext is allowed.
+ * Off unless NORTE_E2E_CLEARTEXT=1 at prebuild, so normal builds are unchanged.
+ */
+function withE2eCleartext(cfg: ExpoConfig): ExpoConfig {
+  if (process.env.NORTE_E2E_CLEARTEXT !== "1") return cfg;
+  return withAndroidManifest(cfg, (mod) => {
+    const app = mod.modResults.manifest.application?.[0];
+    if (app) app.$["android:usesCleartextTraffic"] = "true";
+    return mod;
+  });
+}
+
+export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
   ...config,
   name: active.name,
   slug: active.slug,
@@ -38,11 +57,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     "expo-router",
+    // Plain blue native splash (brandColors.electricBlue, packages/shared/src/brand/tokens.ts); the logo draws in-app
+    // afterwards (src/components/splash/SplashAnimation.tsx). No image, so the drawing starts from an empty screen.
+    ["expo-splash-screen", { backgroundColor: "#3760F8" }],
     [
       "expo-location",
       {
-        locationWhenInUsePermission:
-          "Norte shares your location only while you are online so customers can pick a nearby rider. Location stops updating when you go offline.",
+        locationWhenInUsePermission: active.locationPermission,
       },
     ],
     [
@@ -62,7 +83,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     adaptiveIcon: {
-      backgroundColor: "#17161C", // Midnight Ink — brandColors.midnightInk
+      // Electric Blue (brandColors.electricBlue, packages/shared/src/brand/tokens.ts): white mark on blue.
+      backgroundColor: "#3760F8",
       foregroundImage: "./assets/android-icon-foreground.png",
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",

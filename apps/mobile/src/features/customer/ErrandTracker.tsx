@@ -1,0 +1,182 @@
+import {
+  ErrandStatus,
+  RequestKind,
+  SettlementMode,
+  centavosToPhp,
+  customerCancelPath,
+  doorGoodsCentavos,
+  doorSettlementDueCentavos,
+} from "@norte/shared";
+import { StyleSheet, Text, View } from "react-native";
+
+import {
+  Card,
+  Icon,
+  KitButton,
+  StepProgress,
+  SummaryRow,
+  color,
+  space,
+  type,
+} from "@/components/kit";
+import type { ErrandReceiptRow } from "@/lib/errand-receipts";
+import type { ErrandRow } from "@/lib/errands";
+
+import { peso, statusLabel, trackStepFor, trackStepsFor } from "./catalog";
+
+type ErrandTrackerProps = {
+  errand: ErrandRow;
+  receipt: ErrandReceiptRow | null;
+  cancelling: boolean;
+  onCancel: () => void;
+  onOpenReceipt: () => void;
+  /** Set when the rider's drop-off photo can be opened (ADR-031). */
+  onOpenDropoffPhoto?: () => void;
+};
+
+/**
+ * Electric Blue status card for the customer's errand (the inspo's "Delivery
+ * Status"). The status updates live (F5.6); pull down to re-check by hand.
+ */
+export function ErrandTracker({
+  errand,
+  receipt,
+  cancelling,
+  onCancel,
+  onOpenReceipt,
+  onOpenDropoffPhoto,
+}: ErrandTrackerProps) {
+  const goods = receipt ? receipt.goodsTotalCentavos : errand.estimatedGoodsCentavos;
+  // Goods are due to the rider only when they fronted them (rider_settle_errand).
+  const dueAtDoor = doorSettlementDueCentavos({
+    goodsCentavos: doorGoodsCentavos({ kind: errand.kind, settlementMode: errand.settlementMode, goodsCentavos: goods }),
+    deliveryFeeCentavos: errand.deliveryFeeCentavos,
+    serviceFeeCentavos: errand.serviceFeeCentavos,
+  });
+  const canCancel = customerCancelPath(errand.status) != null;
+  // F3.1 — Padeliver: no goods; the customer pays the delivery fee at the door.
+  const isPadeliver = errand.kind === "padeliver";
+  // F2.4 — the customer paid the store; the rider only collects the fees.
+  const paysStore = errand.kind === RequestKind.Pabili && errand.settlementMode === SettlementMode.CustomerPaidSeller;
+  const cancelled = errand.status === ErrandStatus.Cancelled;
+
+  return (
+    <View style={{ gap: space.md }}>
+      <Card tone="blue" style={styles.tracker}>
+        <Text style={styles.kicker}>Errand status</Text>
+        <Text accessibilityLiveRegion="polite" style={styles.status}>
+          {statusLabel(errand.status)}
+        </Text>
+        <View style={styles.meta}>
+          <Icon name="location-outline" size={14} color={color.white} />
+          <Text style={styles.metaText} numberOfLines={1}>
+            {errand.dropoffLandmark}
+          </Text>
+        </View>
+        {cancelled ? null : (
+          <View style={{ marginTop: space.xl }}>
+            <StepProgress tone="blue" steps={trackStepsFor(errand.kind)} current={trackStepFor(errand.status)} />
+          </View>
+        )}
+      </Card>
+
+      <Card>
+        <Text style={styles.item} numberOfLines={2}>
+          {errand.description ?? (isPadeliver ? "Padeliver" : "Pabili")}
+        </Text>
+        <View style={styles.divider} />
+        {isPadeliver ? null : paysStore ? (
+          <SummaryRow label="Items" value="You pay the store" />
+        ) : (
+          <SummaryRow
+            label={receipt ? "Goods (receipt)" : "Estimated goods"}
+            value={peso(centavosToPhp(goods))}
+          />
+        )}
+        <SummaryRow label="Delivery" value={peso(centavosToPhp(errand.deliveryFeeCentavos))} />
+        {errand.serviceFeeCentavos > 0 ? (
+          <SummaryRow label="Service fee" value={peso(centavosToPhp(errand.serviceFeeCentavos))} />
+        ) : null}
+        <SummaryRow
+          strong
+          label={receipt || paysStore ? "Pay at the door" : "Estimated total"}
+          value={peso(centavosToPhp(dueAtDoor))}
+        />
+
+        {receipt || canCancel || onOpenDropoffPhoto ? (
+          <View style={styles.actions}>
+            {receipt ? (
+              <KitButton
+                flex
+                variant="outline"
+                icon="receipt-outline"
+                label="Receipt"
+                onPress={onOpenReceipt}
+              />
+            ) : null}
+            {onOpenDropoffPhoto ? (
+              <KitButton
+                flex
+                variant="outline"
+                icon="image-outline"
+                label="Drop-off photo"
+                onPress={onOpenDropoffPhoto}
+              />
+            ) : null}
+            {canCancel ? (
+              <KitButton
+                flex
+                variant="outline"
+                icon="close-circle-outline"
+                label="Cancel errand"
+                onPress={onCancel}
+                loading={cancelling}
+              />
+            ) : null}
+          </View>
+        ) : null}
+      </Card>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tracker: {
+    padding: space.xl,
+  },
+  kicker: {
+    ...type.caption,
+    // White on Electric Blue (~5:1); the graphite greys are too faint here.
+    color: color.white,
+  },
+  status: {
+    ...type.title,
+    color: color.white,
+    marginTop: space.xs,
+  },
+  meta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    marginTop: space.sm,
+  },
+  metaText: {
+    ...type.caption,
+    color: color.white,
+    flex: 1,
+  },
+  item: {
+    ...type.label,
+    color: color.text,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: color.border,
+    marginVertical: space.md,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: space.sm,
+    marginTop: space.md,
+  },
+});

@@ -1,4 +1,6 @@
 import * as Location from "expo-location";
+import * as proto from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 export type RiderGpsCoords = {
   lng: number;
@@ -10,6 +12,7 @@ export async function requestRiderLocationPermission(): Promise<{
   granted: boolean;
   error?: string;
 }> {
+  if (PROTOTYPE_MODE) return { granted: true };
   const { status: existing } = await Location.getForegroundPermissionsAsync();
   if (existing === Location.PermissionStatus.GRANTED) {
     return { granted: true };
@@ -29,6 +32,7 @@ export async function readRiderGps(): Promise<{
   coords?: RiderGpsCoords;
   error?: string;
 }> {
+  if (PROTOTYPE_MODE) return { coords: proto.PROTO_COORDS };
   const perm = await requestRiderLocationPermission();
   if (!perm.granted) {
     return { error: perm.error };
@@ -47,7 +51,7 @@ export async function readRiderGps(): Promise<{
     };
   } catch (err: unknown) {
     return {
-      error: err instanceof Error ? err.message : "Could not read GPS.",
+      error: err instanceof Error ? err.message : "We couldn't find your location. Check that location is turned on.",
     };
   }
 }

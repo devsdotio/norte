@@ -1,0 +1,288 @@
+import {
+  ErrandStatus,
+  canReportWrongPin,
+  centavosToPhp,
+  doorGoodsCentavos,
+  nextRiderStatus,
+  reportablePins,
+  type PinKind,
+} from "@norte/shared";
+import { StyleSheet, Text, View } from "react-native";
+
+import {
+  Card,
+  KitButton,
+  StatusPill,
+  StepProgress,
+  SummaryRow,
+  TextField,
+  color,
+  space,
+  type,
+} from "@/components/kit";
+import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
+
+import { ADVANCE_LABEL, STATUS_LABEL, jobStepFor, jobSteps } from "./catalog";
+import { CustomerLine } from "./CustomerLine";
+import { JobInfo } from "./JobInfo";
+import { JobMap } from "./JobMap";
+import { newCustomerSpendLine } from "./over-cap";
+
+import { pesoFromCentavos as peso } from "@/features/shared/money";
+
+export type ReceiptForm = {
+  amount: string;
+  onAmount: (text: string) => void;
+  photoAttached: boolean;
+  onAttach: () => void;
+  onSubmit: () => void;
+  busy: boolean;
+};
+
+export type SettleForm = {
+  dueCentavos: number;
+  /** Receipt goods collected at the door (0 when the customer paid the store). */
+  receiptGoodsCentavos: number;
+  tipCentavos: number;
+  cash: string;
+  onCash: (text: string) => void;
+  tip: string;
+  onTip: (text: string) => void;
+  onSubmit: () => void;
+  busy: boolean;
+};
+
+/** Drop-off photo (ADR-031): taken at the door, saved at once, needed before settling. */
+/** Padeliver: what the customer said about paying the seller (F3.4). */
+export type SellerProofView = {
+  note: string | null;
+  onOpenScreenshot?: () => void;
+};
+
+export type DropoffForm = {
+  photoTaken: boolean;
+  onTake: () => void;
+  busy: boolean;
+};
+
+/** "Pin was wrong" (ADR-031). */
+export type PinReportForm = {
+  reported: PinKind[];
+  onOpen: () => void;
+};
+
+type ActiveJobCardProps = {
+  job: ErrandRow;
+  locked: boolean;
+  advancing: boolean;
+  onAdvance: () => void;
+  receipt: ReceiptForm;
+  settle: SettleForm;
+  dropoff: DropoffForm;
+  pinReport: PinReportForm;
+  sellerProof?: SellerProofView | null;
+  /** F1.2 — the customer's name and track record; null until loaded or if hidden. */
+  customer?: ErrandCustomer | null;
+};
+
+/** A job in progress: tracker, then the one action its stage needs. */
+export function ActiveJobCard({
+  job,
+  locked,
+  advancing,
+  onAdvance,
+  receipt,
+  settle,
+  dropoff,
+  pinReport,
+  sellerProof,
+  customer,
+}: ActiveJobCardProps) {
+  const next = nextRiderStatus(job.status, job.kind);
+  const isPabili = job.kind === "pabili";
+  // Goods are collected at the door only on a rider-fronted Pabili.
+  const estDoorGoods = doorGoodsCentavos({
+    kind: job.kind,
+    settlementMode: job.settlementMode,
+    goodsCentavos: job.estimatedGoodsCentavos,
+  });
+  const pinsLeft = reportablePins(job.kind, job.pickupPoint != null).filter(
+    (pin) => !pinReport.reported.includes(pin),
+  );
+
+  return (
+    <Card style={{ gap: space.lg }}>
+      <View style={{ gap: space.sm }}>
+        <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
+        <Text style={styles.title} numberOfLines={3}>
+          {job.description ?? (isPabili ? "Pabili request" : "Padeliver request")}
+        </Text>
+        <CustomerLine customer={customer} />
+        <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
+        {job.goodsCapCentavos != null ? (
+          <JobInfo icon="alert-circle-outline">{newCustomerSpendLine(job.goodsCapCentavos)}</JobInfo>
+        ) : null}
+        {!isPabili && job.pickupHint ? <JobInfo icon="cube-outline">{job.pickupHint}</JobInfo> : null}
+        {sellerProof ? (
+          <JobInfo icon="receipt-outline">
+            {sellerProof.note ? `Seller paid: ${sellerProof.note}` : "The customer added the seller's payment screenshot."}
+          </JobInfo>
+        ) : null}
+        {sellerProof?.onOpenScreenshot ? (
+          <KitButton variant="quiet" icon="image-outline" label="View payment screenshot" onPress={sellerProof.onOpenScreenshot} />
+        ) : null}
+        {job.status !== ErrandStatus.InTransit ? (
+          <JobInfo icon="cash-outline">
+            {`Est. collect at door ${peso(estDoorGoods + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+          </JobInfo>
+        ) : null}
+      </View>
+
+      <JobMap job={job} navigate />
+
+      {canReportWrongPin(job.status) && pinsLeft.length > 0 ? (
+        <KitButton
+          variant="quiet"
+          icon="flag-outline"
+          label="Pin was wrong?"
+          onPress={pinReport.onOpen}
+          disabled={locked}
+        />
+      ) : pinReport.reported.length > 0 ? (
+        <JobInfo icon="flag-outline">Pin reported. Norte will follow up; your fee stays the same.</JobInfo>
+      ) : null}
+
+      <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />
+
+      {isPabili && job.status === ErrandStatus.Purchasing ? (
+        <View style={styles.stage}>
+          <Text style={styles.stageTitle}>Receipt</Text>
+          <Text style={styles.stageHint}>Photograph the store receipt, then head to the customer.</Text>
+          <TextField
+            label="Receipt total"
+            testID="receipt-total"
+            prefix="₱"
+            keyboardType="decimal-pad"
+            value={receipt.amount}
+            onChangeText={receipt.onAmount}
+            placeholder="0.00"
+          />
+          <KitButton
+            variant="outline"
+            icon={receipt.photoAttached ? "checkmark-circle" : "camera-outline"}
+            label={receipt.photoAttached ? "Photo taken. Retake it" : "Take receipt photo"}
+            onPress={receipt.onAttach}
+            disabled={receipt.busy || locked}
+          />
+          <KitButton
+            label="Submit receipt & head out"
+            icon="arrow-forward"
+            onPress={receipt.onSubmit}
+            loading={receipt.busy}
+            disabled={receipt.busy || locked}
+          />
+        </View>
+      ) : job.status === ErrandStatus.InTransit ? (
+        <View style={styles.stage}>
+          <Text style={styles.stageTitle}>Drop-off photo</Text>
+          <Text style={styles.stageHint}>
+            Photograph the items at the customer&apos;s door. It&apos;s needed before you collect.
+          </Text>
+          <KitButton
+            variant={dropoff.photoTaken ? "outline" : "primary"}
+            icon={dropoff.photoTaken ? "checkmark-circle" : "camera-outline"}
+            label={dropoff.photoTaken ? "Photo saved. Retake it" : "Take drop-off photo"}
+            onPress={dropoff.onTake}
+            loading={dropoff.busy}
+            disabled={dropoff.busy || locked}
+          />
+          <Text style={styles.stageTitle}>Cash at the door</Text>
+          <View>
+            {isPabili && settle.receiptGoodsCentavos > 0 ? (
+              <SummaryRow label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} />
+            ) : null}
+            <SummaryRow label="Delivery" value={peso(job.deliveryFeeCentavos)} />
+            {job.serviceFeeCentavos > 0 ? (
+              <SummaryRow label="Service fee" value={peso(job.serviceFeeCentavos)} />
+            ) : null}
+            {settle.tipCentavos > 0 ? <SummaryRow label="Tip" value={peso(settle.tipCentavos)} /> : null}
+            <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
+          </View>
+          <View style={styles.pair}>
+            <View style={{ flex: 1 }}>
+              <TextField
+                label="Cash collected"
+                prefix="₱"
+                keyboardType="decimal-pad"
+                value={settle.cash}
+                onChangeText={settle.onCash}
+                placeholder="0"
+              />
+              {/* The amount is right above; one tap instead of retyping it. */}
+              <KitButton
+                variant="quiet"
+                icon="checkmark-circle-outline"
+                label={`Exact ${peso(settle.dueCentavos)}`}
+                onPress={() => settle.onCash(String(centavosToPhp(settle.dueCentavos)))}
+                disabled={settle.busy || locked}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <TextField
+                label="Tip (optional)"
+                prefix="₱"
+                keyboardType="decimal-pad"
+                value={settle.tip}
+                onChangeText={settle.onTip}
+                placeholder="0"
+              />
+            </View>
+          </View>
+          <KitButton
+            label="Confirm cash & complete"
+            icon="checkmark-done"
+            onPress={settle.onSubmit}
+            loading={settle.busy}
+            disabled={settle.busy || locked || !dropoff.photoTaken}
+          />
+        </View>
+      ) : next ? (
+        <KitButton
+          label={ADVANCE_LABEL[next] ?? next}
+          icon="arrow-forward"
+          onPress={onAdvance}
+          loading={advancing}
+          disabled={locked}
+        />
+      ) : null}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: {
+    ...type.title,
+    fontSize: 19,
+    lineHeight: 24,
+    color: color.text,
+  },
+  stage: {
+    gap: space.md,
+    paddingTop: space.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.border,
+  },
+  stageTitle: {
+    ...type.label,
+    color: color.text,
+  },
+  stageHint: {
+    ...type.caption,
+    color: color.textMuted,
+    marginTop: -space.sm,
+  },
+  pair: {
+    flexDirection: "row",
+    gap: space.sm,
+  },
+});

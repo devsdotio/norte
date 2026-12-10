@@ -7,6 +7,9 @@ import {
 } from "@norte/shared";
 
 import { supabase } from "./supabase";
+import { friendlyError } from "./friendly-errors";
+import * as proto from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 export type RiderPresenceRow = {
   riderId: string;
@@ -38,6 +41,7 @@ function mapPresence(row: PresenceRpcRow): RiderPresenceRow {
 }
 
 export async function fetchBogoZoneId(): Promise<string> {
+  if (PROTOTYPE_MODE) return proto.fetchBogoZoneId();
   const { data, error } = await supabase
     .from("service_zones")
     .select("id")
@@ -46,12 +50,13 @@ export async function fetchBogoZoneId(): Promise<string> {
     .single();
 
   if (error || !data) {
-    throw new Error(error?.message ?? "Bogo zone not found");
+    throw new Error(friendlyError(error?.message, "We couldn't find your area. Please try again."));
   }
   return data.id as string;
 }
 
 export async function fetchOwnRiderPresence(userId: string): Promise<RiderPresenceRow | null> {
+  if (PROTOTYPE_MODE) return proto.fetchOwnRiderPresence();
   const { data, error } = await supabase
     .from("rider_presence")
     .select(
@@ -61,7 +66,7 @@ export async function fetchOwnRiderPresence(userId: string): Promise<RiderPresen
     .maybeSingle();
 
   if (error) {
-    throw new Error(error.message);
+    throw new Error(friendlyError(error.message));
   }
   if (!data) return null;
   return mapPresence(data as PresenceRpcRow);
@@ -70,6 +75,7 @@ export async function fetchOwnRiderPresence(userId: string): Promise<RiderPresen
 export async function declareRiderCashPhp(
   amountPhp: number,
 ): Promise<{ presence?: RiderPresenceRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.declareRiderCashPhp(amountPhp);
   if (!Number.isFinite(amountPhp) || amountPhp < 0) {
     return { error: "Enter a valid amount." };
   }
@@ -77,7 +83,7 @@ export async function declareRiderCashPhp(
     p_declared_centavos: phpToCentavos(amountPhp),
   });
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   return { presence: mapPresence(data as PresenceRpcRow) };
 }
@@ -88,6 +94,7 @@ export async function setRiderOnline(input: {
   lng?: number;
   lat?: number;
 }): Promise<{ presence?: RiderPresenceRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.setRiderOnline(input);
   const { data, error } = await supabase.rpc("rider_set_online", {
     p_online: input.online,
     p_zone_id: input.online ? input.zoneId : null,
@@ -95,7 +102,7 @@ export async function setRiderOnline(input: {
     p_lat: input.lat ?? null,
   });
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   return { presence: mapPresence(data as PresenceRpcRow) };
 }
@@ -104,12 +111,13 @@ export async function pushRiderLocation(
   lng: number,
   lat: number,
 ): Promise<{ presence?: RiderPresenceRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.pushRiderLocation();
   const { data, error } = await supabase.rpc("rider_update_location", {
     p_lng: lng,
     p_lat: lat,
   });
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   return { presence: mapPresence(data as PresenceRpcRow) };
 }

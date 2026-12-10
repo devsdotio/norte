@@ -1,0 +1,236 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Platform,
+  RefreshControl,
+  StyleSheet,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+
+import { FadeIn, staggerDelay, useReducedMotion } from "./motion";
+import { color, space } from "./theme";
+
+type AppScreenProps = {
+  /** Dark header block, usually <AppHeader>. Scrolls with a soft parallax. */
+  header?: React.ReactNode;
+  children: React.ReactNode;
+  /**
+   * Lower part of a split header, usually <HeaderStrip>. It scrolls with the
+   * header until it reaches the status bar, then stays there. Turns off the
+   * header parallax so the two parts stay joined.
+   */
+  stickyHeader?: React.ReactNode;
+  /** Fills the status bar behind a pinned `stickyHeader`; match the strip. */
+  stickyColor?: string;
+  /** Floating action pinned to the bottom, usually <BottomBar>. */
+  bottomBar?: React.ReactNode;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  /**
+   * Scrolls back to the top whenever this changes to a new truthy value (e.g.
+   * a token set with each error), so a Notice at the top of the content is
+   * seen after tapping the bottom action.
+   */
+  scrollToTopOn?: unknown;
+};
+
+/** Only the sections visible on arrival animate; the rest are simply there. */
+const ANIMATED_SECTIONS = 4;
+
+/**
+ * Light page: dark header on top (parallax), content sections that rise in
+ * one after another, and an optional floating action.
+ */
+export function AppScreen({
+  header,
+  stickyHeader,
+  stickyColor = color.graphite,
+  children,
+  bottomBar,
+  refreshing,
+  onRefresh,
+  scrollToTopOn,
+}: AppScreenProps) {
+  const insets = useSafeAreaInsets();
+  const reduce = useReducedMotion();
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const scrollRef = useRef<React.ElementRef<typeof Animated.ScrollView>>(null);
+
+  useEffect(() => {
+    if (!scrollToTopOn) return;
+    // Jump, not glide: when the content above has just collapsed, a scroll
+    // event can be dropped (seen on web) and leave the header parallax at the
+    // old offset, so the value is reset to match as well.
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    scrollY.setValue(0);
+  }, [scrollToTopOn, scrollY]);
+
+  // Where the strip sits in the content; it pins once scrolled up to the
+  // status bar: translateY = max(0, scrollY - pinAt), all on the native driver.
+  const [stickyTop, setStickyTop] = useState<number | null>(null);
+  const pin = useMemo(() => {
+    if (stickyTop == null) return null;
+    const pinAt = Math.max(0, stickyTop - insets.top);
+    return {
+      strip: {
+        transform: [
+          {
+            translateY: scrollY.interpolate({
+              inputRange: [pinAt, pinAt + 1],
+              outputRange: [0, 1],
+              extrapolateLeft: "clamp" as const,
+              extrapolateRight: "extend" as const,
+            }),
+          },
+        ],
+      },
+      fill: {
+        opacity: scrollY.interpolate({
+          inputRange: [pinAt - 1, pinAt],
+          outputRange: [0, 1],
+          extrapolate: "clamp" as const,
+        }),
+      },
+    };
+  }, [stickyTop, insets.top, scrollY]);
+
+  // Header lags the scroll slightly (~18%) so the content glides over it, and
+  // stretches a touch when the page is pulled down.
+  const headerStyle = reduce || stickyHeader
+    ? undefined
+    : {
+        transform: [
+          {
+            translateY: scrollY.interpolate({
+              inputRange: [-120, 0, 400],
+              outputRange: [-60, 0, 70],
+              extrapolateRight: "clamp" as const,
+            }),
+          },
+        ],
+        // A light fade on iOS only. On Android a fading view is re-drawn off
+        // screen every frame, which is what dropped frames on scroll.
+        ...(Platform.OS === "ios"
+          ? {
+              opacity: scrollY.interpolate({
+                inputRange: [0, 260],
+                outputRange: [1, 0.6],
+                extrapolate: "clamp" as const,
+              }),
+            }
+          : null),
+      };
+
+  const sections = React.Children.toArray(children).filter(Boolean);
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <StatusBar style="light" />
+      <Animated.ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentInsetAdjustmentBehavior="never"
+        decelerationRate="normal"
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+          useNativeDriver: true,
+        })}
+        contentContainerStyle={{ paddingBottom: (bottomBar ? 112 : space.xxxl) + insets.bottom }}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={!!refreshing}
+              onRefresh={onRefresh}
+              tintColor={color.coral}
+            />
+          ) : undefined
+        }
+      >
+        {header ? (
+          <Animated.View style={[styles.header, headerStyle]} renderToHardwareTextureAndroid>
+            {header}
+          </Animated.View>
+        ) : null}
+        {stickyHeader ? (
+          <Animated.View
+            style={[styles.sticky, pin?.strip]}
+            onLayout={(e) => setStickyTop(e.nativeEvent.layout.y)}
+          >
+            {stickyHeader}
+          </Animated.View>
+        ) : null}
+        <View style={styles.body}>
+          {sections.map((child, i) =>
+            i < ANIMATED_SECTIONS ? (
+              <FadeIn
+                key={(child as React.ReactElement).key ?? i}
+                delay={staggerDelay(i, 60)}
+              >
+                {child}
+              </FadeIn>
+            ) : (
+              <View key={(child as React.ReactElement).key ?? i}>{child}</View>
+            ),
+          )}
+        </View>
+      </Animated.ScrollView>
+      {stickyHeader && pin ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.statusFill, { height: insets.top, backgroundColor: stickyColor }, pin.fill]}
+        />
+      ) : null}
+      {bottomBar ? (
+        <View
+          style={[styles.bottom, { paddingBottom: insets.bottom + space.md }]}
+          pointerEvents="box-none"
+        >
+          {bottomBar}
+        </View>
+      ) : null}
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: color.background,
+  },
+  header: {
+    position: "relative",
+    zIndex: 0,
+  },
+  sticky: {
+    // Above the body, which slides under the pinned strip.
+    position: "relative",
+    zIndex: 2,
+  },
+  statusFill: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  body: {
+    // Positioned so zIndex applies on web too: content slides over the header.
+    position: "relative",
+    zIndex: 1,
+    paddingHorizontal: space.xl,
+    paddingTop: space.xl,
+    gap: space.xxl,
+  },
+  bottom: {
+    position: "absolute",
+    left: space.xl,
+    right: space.xl,
+    bottom: 0,
+  },
+});

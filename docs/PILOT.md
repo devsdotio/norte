@@ -7,7 +7,7 @@
 | Flow | Must work |
 |------|-----------|
 | **Norte Pabili** | Request → pick rider → rider confirm → buy → receipt → deliver → COD settlement |
-| **Settlement** | Auto `rider_fronts_cod` under float; UI path to `customer_prefund_rider` when over cap |
+| **Settlement** | Auto `rider_fronts_cod` under float; over the new-customer cap the customer pays the store themselves (`customer_paid_seller`); the server refuses `customer_prefund_rider` until F6.2 (ADR-033) |
 | **Norte Padeliver** | Pickup/drop-off; `customer_paid_seller`; delivery fee only |
 | **Rider** | KYC, tier, declare cash on hand, toggles online, accept/decline |
 | **Trust** | Chat, ratings, basic admin KYC queue |
@@ -15,7 +15,7 @@
 
 ## Out of scope (defer)
 
-- Full merchant menus / in-app store catalogs (F2.7 optional directory only later).
+- Full merchant menus / in-app store catalogs (later). The F2.7 store list for picking where to buy is Phase 1 (ADR-037).
 - Sakay / Barkada (Phase 2).
 - Multi-municipality 4th district (enable zones after Bogo stable).
 
@@ -27,6 +27,6 @@
 
 ## Fare (starting point)
 
-- Delivery fee **₱55** (locked) — see `docs/PHASE1_LOCKED.md`.
+- Delivery fee: seeded default **₱55** flat (locked); hosted Bogo runs ₱5 + ₱2/km, set by ops 2026-12-09 — see `docs/PHASE1_LOCKED.md`.
 
 Details: `docs/PAYMENTS.md`.

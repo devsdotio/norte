@@ -1,99 +1,100 @@
-import { brandColors, feedbackColors } from "@norte/shared";
-import { Card, CardTitle } from "@/components/ui/card";
+"use client";
 
-const BUCKETS = [
-  {
-    label: "Delivered",
-    color: feedbackColors.success,
-    statuses: ["delivered"],
-  },
-  {
-    label: "In progress",
-    color: brandColors.electricBlue,
-    statuses: ["confirmed", "purchasing", "picking_up", "in_transit"],
-  },
-  {
-    label: "Awaiting",
-    color: feedbackColors.warning,
-    statuses: ["awaiting_rider", "awaiting_confirm"],
-  },
-  {
-    label: "Cancelled",
-    color: "#94A3B8",
-    statuses: ["cancelled"],
-  },
-  {
-    label: "Disputed",
-    color: feedbackColors.danger,
-    statuses: ["disputed"],
-  },
-] as const;
+import { uiColor } from "@norte/shared";
+import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from "recharts";
+
+import { ChartTooltipCard, chartAxis, chartCursor } from "@/components/charts/chart-theme";
+import { Card, CardTitle } from "@/components/ui/card";
+import { statusMix, type StatusBucketKey, type StatusSlice } from "@/lib/admin/dashboard-series";
+
+/*
+ * State, not identity: each bucket wears its status colour and is always
+ * named on the axis, with its count beside the bar — never colour alone.
+ * "In progress" is graphite rather than blue so it doesn't read as the
+ * Pabili series in the chart next to it.
+ */
+const COLOR: Record<StatusBucketKey, string> = {
+  delivered: uiColor.success,
+  progress: uiColor.ink,
+  awaiting: uiColor.warning,
+  cancelled: uiColor.inkSubtle,
+  disputed: uiColor.danger,
+};
+
+function SliceTooltip({ active, payload }: TooltipContentProps) {
+  if (!active || !payload?.length) return null;
+  const slice = payload[0]?.payload as StatusSlice;
+  return (
+    <ChartTooltipCard
+      rows={[{ label: slice.label, value: `${slice.count} · ${slice.pct}%`, color: COLOR[slice.key] }]}
+    />
+  );
+}
 
 export function StatusDistribution({
   byStatus,
   total,
+  windowDays = 7,
+  className,
 }: {
   byStatus: Record<string, number>;
   total: number;
+  windowDays?: number;
+  className?: string;
 }) {
-  const slices = BUCKETS.map((bucket) => {
-    const count = bucket.statuses.reduce((sum, status) => sum + (byStatus[status] ?? 0), 0);
-    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-    return { label: bucket.label, color: bucket.color, count, pct };
-  }).filter((slice) => slice.count > 0);
-
-  let offset = 0;
-  const arcs = slices.map((slice) => {
-    const arc = { ...slice, offset };
-    offset += slice.pct;
-    return arc;
-  });
+  const slices = statusMix(byStatus, total);
 
   return (
-    <Card>
-      <CardTitle className="mb-4">Errand status mix</CardTitle>
-      <div className="relative mx-auto h-32 w-32">
-        <svg viewBox="0 0 36 36" className="h-full w-full -rotate-90">
-          <circle cx="18" cy="18" r="15.9" fill="none" stroke={brandColors.lavenderMist} strokeWidth="3" />
-          {arcs.map((arc) => (
-            <circle
-              key={arc.label}
-              cx="18"
-              cy="18"
-              r="15.9"
-              fill="none"
-              pathLength={100}
-              stroke={arc.color}
-              strokeWidth="3"
-              strokeDasharray={`${arc.pct} ${100 - arc.pct}`}
-              strokeDashoffset={-arc.offset}
-            />
-          ))}
-        </svg>
-        <span className="absolute inset-0 flex items-center justify-center text-lg font-bold text-brand-ink">
-          {total}
-        </span>
-        <span className="absolute inset-x-0 bottom-2 text-center text-[9px] text-slate-500">
-          last 7 days
-        </span>
+    <Card className={className}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <CardTitle>Errand status mix</CardTitle>
+          <p className="mt-0.5 text-xs text-ink-muted">Where the last {windowDays} days&apos; errands stand now.</p>
+        </div>
+        <p className="text-right">
+          <span className="block text-title tabular-nums text-ink">{total}</span>
+          <span className="text-caption text-ink-muted">errands</span>
+        </p>
       </div>
-      {slices.length === 0 ? (
-        <p className="mt-4 text-center text-xs text-slate-500">No errands yet.</p>
+
+      {total === 0 ? (
+        <p className="mt-10 text-center text-sm text-ink-muted">No errands yet.</p>
       ) : (
-        <ul className="mt-4 space-y-2">
-          {slices.map((slice) => (
-            <li key={slice.label} className="flex items-center justify-between text-xs">
-              <span className="flex items-center gap-2 text-slate-600">
-                <span className="h-2 w-2 rounded-full" style={{ background: slice.color }} />
-                {slice.label}
-              </span>
-              <span className="font-semibold text-brand-ink">
-                {slice.count} · {slice.pct}%
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-3 h-56" aria-hidden>
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={slices} layout="vertical" margin={{ top: 0, right: 56, bottom: 0, left: 0 }} barCategoryGap="22%">
+              <XAxis type="number" hide domain={[0, "dataMax"]} />
+              <YAxis type="category" dataKey="label" {...chartAxis} width={84} />
+              <Tooltip content={SliceTooltip} cursor={chartCursor} isAnimationActive={false} />
+              <Bar dataKey="count" radius={[2, 6, 6, 2]} minPointSize={2} maxBarSize={22} animationDuration={500}>
+                {slices.map((slice) => (
+                  <Cell key={slice.key} fill={COLOR[slice.key]} />
+                ))}
+                <LabelList
+                  dataKey="count"
+                  position="right"
+                  offset={8}
+                  fill={uiColor.ink}
+                  fontSize={12}
+                  fontWeight={600}
+                  formatter={(value) => {
+                    const slice = slices.find((s) => s.count === Number(value));
+                    return slice ? `${value} · ${slice.pct}%` : String(value);
+                  }}
+                />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
       )}
+
+      <ul className="sr-only">
+        {slices.map((slice) => (
+          <li key={slice.key}>
+            {slice.label}: {slice.count} ({slice.pct}%)
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

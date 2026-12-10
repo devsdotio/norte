@@ -1,12 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Bike,
   ClipboardList,
   LayoutDashboard,
   MapPinned,
   Settings,
   ShieldCheck,
+  UserRound,
   Users,
+  Wallet,
 } from "lucide-react";
 
 export type NavItem = {
@@ -19,8 +20,10 @@ export type NavItem = {
 export const adminNav: NavItem[] = [
   { href: "/", label: "Overview", icon: LayoutDashboard },
   { href: "/errands", label: "Errands", icon: ClipboardList },
+  { href: "/customers", label: "Customers", icon: UserRound },
   { href: "/riders", label: "Riders", icon: Users },
   { href: "/kyc", label: "KYC queue", icon: ShieldCheck },
+  { href: "/topups", label: "Top-ups", icon: Wallet },
   { href: "/zones", label: "Zones & fares", icon: MapPinned },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

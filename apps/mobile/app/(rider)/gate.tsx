@@ -1,8 +1,8 @@
-import { brandColors, nextRiderStep, type RiderStep } from "@norte/shared";
+import { nextRiderStep, type RiderStep } from "@norte/shared";
 import { Redirect, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
 
+import { LaunchLoading } from "@/components/launch-loading";
 import { useAuth } from "@/lib/auth-context";
 import { fetchKycDocuments } from "@/lib/kyc-upload";
 import { fetchRiderIdentity } from "@/lib/rider-identity";
@@ -61,7 +61,7 @@ export default function RiderGateScreen() {
       setChecking(false);
     })().catch((err: unknown) => {
       if (cancelled) return;
-      setError(err instanceof Error ? err.message : "Could not load rider profile.");
+      setError(err instanceof Error ? err.message : "We couldn't load your rider profile. Please try again.");
       setChecking(false);
     });
 
@@ -75,18 +75,7 @@ export default function RiderGateScreen() {
   }
 
   if (authLoading || checking) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          justifyContent: "center",
-          alignItems: "center",
-          backgroundColor: brandColors.midnightInk,
-        }}
-      >
-        <ActivityIndicator size="large" color={brandColors.voltLime} />
-      </View>
-    );
+    return <LaunchLoading />;
   }
 
   if (error) {

@@ -1,6 +1,10 @@
 import { KycStatus, type VehicleTier } from "@norte/shared";
 
+import { friendlyRiderKycError } from "./rider-errors";
 import { supabase } from "./supabase";
+import { friendlyError } from "./friendly-errors";
+import * as proto from "@/prototype/backend";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 export type RiderProfileRow = {
   profileId: string;
@@ -47,6 +51,7 @@ export function mapRiderProfileRow(row: RiderProfileDbRow): RiderProfileRow {
 export async function fetchOwnRiderProfile(
   userId: string,
 ): Promise<RiderProfileRow | null> {
+  if (PROTOTYPE_MODE) return proto.fetchOwnRiderProfile();
   const { data, error } = await supabase
     .from("rider_profiles")
     .select(RIDER_PROFILE_COLUMNS)
@@ -54,7 +59,7 @@ export async function fetchOwnRiderProfile(
     .maybeSingle();
 
   if (error) {
-    throw new Error(error.message);
+    throw new Error(friendlyError(error.message));
   }
   if (!data) return null;
   return mapRiderProfileRow(data as RiderProfileDbRow);
@@ -65,13 +70,14 @@ export async function setRiderServiceToggles(input: {
   pabiliEnabled: boolean;
   padeliverEnabled: boolean;
 }): Promise<{ profile?: RiderProfileRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.setRiderServiceToggles(input);
   const { data, error } = await supabase.rpc("rider_set_service_toggles", {
     p_pabili_enabled: input.pabiliEnabled,
     p_padeliver_enabled: input.padeliverEnabled,
   });
 
   if (error) {
-    return { error: error.message };
+    return { error: friendlyError(error.message) };
   }
   if (!data) {
     return { error: "Service toggles not saved." };
@@ -81,6 +87,7 @@ export async function setRiderServiceToggles(input: {
 
 /** Creates the draft rider, or corrects the tier while it is still editable (F1.8). */
 export async function registerRider(vehicleTier: VehicleTier): Promise<{ error?: string }> {
+  if (PROTOTYPE_MODE) return proto.registerRider(vehicleTier);
   const { error } = await supabase.rpc("rider_register", { p_vehicle_tier: vehicleTier });
-  return error ? { error: error.message } : {};
+  return error ? { error: friendlyRiderKycError(error.message) } : {};
 }

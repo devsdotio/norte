@@ -1,0 +1,344 @@
+import {
+  ErrandStatus,
+  RequestKind,
+  SELLER_PROOF_NOTE_MAX_CHARS,
+  SettlementMode,
+  centavosToPhp,
+  doorGoodsCentavos,
+  doorSettlementDueCentavos,
+  phpToCentavos,
+} from "@norte/shared";
+import { ScrollView, View } from "react-native";
+
+import {
+  AppHeader,
+  AppScreen,
+  BottomBar,
+  Card,
+  Chip,
+  HeaderBadge,
+  KitButton,
+  Notice,
+  OptionCard,
+  Section,
+  TextField,
+  color,
+  space,
+} from "@/components/kit";
+import type { ErrandReceiptRow } from "@/lib/errand-receipts";
+import type { PabiliPaymentChoice } from "@/lib/customer-trust";
+import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+
+import { CATEGORIES, peso } from "./catalog";
+import { DeliverySection, type DeliverySectionProps } from "./DeliverySection";
+import { ErrandTracker } from "./ErrandTracker";
+import { RiderPicker } from "./RiderPicker";
+
+const ACTIVE_STATUSES: ErrandStatus[] = [
+  ErrandStatus.AwaitingRider,
+  ErrandStatus.AwaitingConfirm,
+  ErrandStatus.Confirmed,
+  ErrandStatus.Purchasing,
+  ErrandStatus.PickingUp,
+  ErrandStatus.InTransit,
+];
+
+export type CustomerHomeViewProps = {
+  /** Shows a Back button in the header (request opened from Home or a store). */
+  onBack?: () => void;
+  /** F3.1 — the Padeliver form: pickup instead of shopping, no budget. */
+  padeliver?: boolean;
+  /** Padeliver: optional proof the seller was paid (F3.4). */
+  sellerProof?: {
+    screenshotAdded: boolean;
+    onPickScreenshot: () => void;
+    onRemoveScreenshot: () => void;
+    note: string;
+    onNote: (v: string) => void;
+  };
+  /** Pabili: who pays the store (F2.4 partial) and the new-customer limit hint (F1.2). */
+  payment?: {
+    choice: PabiliPaymentChoice;
+    onChoice: (v: PabiliPaymentChoice) => void;
+    /** Shown under the budget while the new-customer limit applies. */
+    capHint: string | null;
+  };
+  form: {
+    description: string;
+    onDescription: (v: string) => void;
+    category: PabiliCategory;
+    onCategory: (v: PabiliCategory) => void;
+    budget: string;
+    onBudget: (v: string) => void;
+    dropoff: string;
+    onDropoff: (v: string) => void;
+    pickupHint: string;
+    onPickupHint: (v: string) => void;
+  };
+  /** Pins and the quoted fee (F3.3). */
+  delivery: DeliverySectionProps;
+  errand: ErrandRow | null;
+  receipt: ErrandReceiptRow | null;
+  riders: NearbyRider[] | null;
+  matching: boolean;
+  selectingId: string | null;
+  busy: boolean;
+  refreshing: boolean;
+  error: string | null;
+  /** Changes with every new error; the screen scrolls up to show it. */
+  errorToken?: number;
+  riderError: string | null;
+  onCreate: () => void;
+  onRefreshStatus: () => void;
+  /** F5.6 — cancel before the rider starts shopping. */
+  cancelling: boolean;
+  onCancelErrand: () => void;
+  onOpenReceipt: () => void;
+  onOpenDropoffPhoto?: () => void;
+  onSelectRider: (riderId: string) => void;
+  onReloadRiders: () => void;
+};
+
+/** Customer home, layout only. The screen in app/(customer) owns the data. */
+export function CustomerHomeView(p: CustomerHomeViewProps) {
+  const { form } = p;
+  const budgetPhp = Number.parseFloat(form.budget.replace(/,/g, ""));
+  const quote = p.delivery.quote;
+  const feePhp = quote ? centavosToPhp(quote.feeCentavos) : null;
+  const hasBudget = Number.isFinite(budgetPhp) && budgetPhp > 0;
+  // What is paid at the door, by the server's rule: the budget only when the rider
+  // fronts it, plus the quoted fees. Nothing is guessed before the server prices it.
+  const estimate =
+    quote == null || feePhp == null
+      ? undefined
+      : quote.fareBasis === "rider_store_dropoff"
+        ? `+ from ${peso(feePhp)}`
+        : p.padeliver
+          ? peso(feePhp)
+          : hasBudget
+          ? peso(
+              centavosToPhp(
+                doorSettlementDueCentavos({
+                  goodsCentavos: doorGoodsCentavos({
+                    kind: RequestKind.Pabili,
+                    settlementMode: p.payment?.choice ?? SettlementMode.RiderFrontsCod,
+                    goodsCentavos: phpToCentavos(budgetPhp),
+                  }),
+                  deliveryFeeCentavos: quote.feeCentavos,
+                  serviceFeeCentavos: quote.serviceFeeCentavos,
+                }),
+              ),
+            )
+          : `+ ${peso(feePhp)} delivery`;
+  const hasActive = p.errand != null && ACTIVE_STATUSES.includes(p.errand.status);
+  // While an errand is under way the screen follows it: no order form and no
+  // Create button, so a second order isn't placed by accident. Once it is
+  // delivered or cancelled, the form comes back for the next one.
+  const showForm = !hasActive;
+  const paysStore = p.payment?.choice === SettlementMode.CustomerPaidSeller;
+  const budgetHint =
+    p.payment?.capHint ??
+    (paysStore
+      ? "What the items cost, so your rider knows what to pick up."
+      : "Your rider fronts this and you pay the receipt total at the door.");
+  // Riders only front the budget on a cash-on-delivery Pabili.
+  const ridersFront =
+    p.errand != null &&
+    p.errand.kind !== "padeliver" &&
+    p.errand.settlementMode === SettlementMode.RiderFrontsCod;
+
+  return (
+    <AppScreen
+      stickyColor={color.blue}
+      refreshing={p.refreshing}
+      // Up to a new error, or to a new errand: the form above it collapses, so
+      // the old scroll offset would leave the page part-way down.
+      scrollToTopOn={p.errorToken ?? (hasActive ? p.errand?.id : undefined)}
+      onRefresh={p.errand ? p.onRefreshStatus : undefined}
+      header={
+        <AppHeader
+          tone="blue"
+          eyebrow={p.padeliver ? "Padeliver · Bogo City" : "Pabili · Bogo City"}
+          title={
+            showForm ? (p.padeliver ? "What are we picking up?" : "What do you need?") : "Request placed"
+          }
+          onBack={p.onBack}
+          right={
+            hasActive ? (
+              <HeaderBadge icon="bag-handle-outline" label="1" accessibilityLabel="1 active errand" />
+            ) : undefined
+          }
+        >
+          {showForm ? (
+          <TextField
+            icon="search"
+            value={form.description}
+            onChangeText={form.onDescription}
+            placeholder={p.padeliver ? "e.g. 1 small box of documents" : "e.g. 2 kg rice, 1 dozen eggs"}
+            accessibilityLabel={p.padeliver ? "What to pick up" : "What to buy"}
+            multiline
+          />
+          ) : null}
+        </AppHeader>
+      }
+      bottomBar={
+        showForm ? (
+          <BottomBar>
+            <KitButton variant="accent" label="Create request" trailing={estimate} onPress={p.onCreate} loading={p.busy} />
+          </BottomBar>
+        ) : undefined
+      }
+    >
+      {p.error ? <Notice key="error">{p.error}</Notice> : null}
+      {p.riderError ? <Notice key="rider-error">{p.riderError}</Notice> : null}
+
+      {p.errand ? (
+        <Section key="errand" title="Your errand">
+          <ErrandTracker
+            errand={p.errand}
+            receipt={p.receipt}
+            cancelling={p.cancelling}
+            onCancel={p.onCancelErrand}
+            onOpenReceipt={p.onOpenReceipt}
+            onOpenDropoffPhoto={p.onOpenDropoffPhoto}
+          />
+        </Section>
+      ) : null}
+
+      {p.errand?.status === ErrandStatus.AwaitingRider ? (
+        <Section
+          key="riders"
+          title="Pick a rider"
+          hint={ridersFront ? "Online nearby, verified, and able to front your budget." : "Online nearby and verified."}
+        >
+          <RiderPicker
+            showFloat={ridersFront}
+            riders={p.riders}
+            matching={p.matching}
+            selectingId={p.selectingId}
+            onSelect={p.onSelectRider}
+            onRefresh={p.onReloadRiders}
+          />
+        </Section>
+      ) : null}
+
+      {p.padeliver || !showForm ? null : (
+      <Section key="category" title="Category">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: space.sm, paddingRight: space.xl, paddingVertical: space.xs }}
+          style={{ marginHorizontal: -space.xl, paddingLeft: space.xl }}
+          accessibilityRole="radiogroup"
+        >
+          {CATEGORIES.map((option) => (
+            <Chip
+              key={option.value}
+              label={option.label}
+              icon={option.icon}
+              selected={option.value === form.category}
+              onPress={() => form.onCategory(option.value)}
+            />
+          ))}
+        </ScrollView>
+      </Section>
+      )}
+
+      {showForm ? (
+        <Section key="delivery" title="Delivery" hint="The fee is worked out from your pins and fixed when you order.">
+          <DeliverySection {...p.delivery} />
+        </Section>
+      ) : null}
+
+      {showForm ? (
+      <Section key="details" title="Details">
+        <Card>
+          <View style={{ gap: space.lg }}>
+            {p.padeliver ? null : (
+            <TextField
+              label="Estimated budget"
+              testID="request-budget"
+              prefix="₱"
+              keyboardType="decimal-pad"
+              value={form.budget}
+              onChangeText={form.onBudget}
+              placeholder="850"
+              hint={budgetHint}
+            />
+            )}
+            <TextField
+              label="Drop-off landmark"
+              testID="request-dropoff-landmark"
+              icon="location-outline"
+              value={form.dropoff}
+              onChangeText={form.onDropoff}
+              placeholder="e.g. blue gate near Bogo Plaza"
+              hint="Helps your rider find the exact door."
+            />
+            <TextField
+              label={p.padeliver ? "Pickup details" : "Store name (optional)"}
+              icon={p.padeliver ? "cube-outline" : "storefront-outline"}
+              value={form.pickupHint}
+              onChangeText={form.onPickupHint}
+              placeholder={p.padeliver ? "e.g. Maria at Gaisano customer service, 0917 123 4567" : "e.g. Gaisano Bogo grocery"}
+              hint={p.padeliver ? "Who to meet or where to ask, so your rider finds it." : undefined}
+            />
+          </View>
+        </Card>
+      </Section>
+      ) : null}
+
+      {showForm && !p.padeliver && p.payment ? (
+        <Section key="payment" title="Paying for the items">
+          <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
+            <OptionCard
+              icon="cash-outline"
+              title="Rider pays, I pay the rider"
+              detail="Your rider buys the items. You pay the receipt total at the door."
+              selected={p.payment.choice === SettlementMode.RiderFrontsCod}
+              onPress={() => p.payment?.onChoice(SettlementMode.RiderFrontsCod)}
+            />
+            <OptionCard
+              icon="storefront-outline"
+              title="I'll pay the store myself"
+              detail="You pay the store directly. Your rider picks up the items and delivers them."
+              selected={paysStore}
+              onPress={() => p.payment?.onChoice(SettlementMode.CustomerPaidSeller)}
+            />
+          </View>
+        </Section>
+      ) : null}
+
+      {showForm && p.padeliver && p.sellerProof ? (
+        <Section
+          key="seller-proof"
+          title="Already paid the seller? (optional)"
+          hint="Add the payment screenshot or the order details, so your rider can claim it."
+        >
+          <Card>
+            <View style={{ gap: space.lg }}>
+              <KitButton
+                variant="outline"
+                icon={p.sellerProof.screenshotAdded ? "checkmark-circle" : "image-outline"}
+                label={p.sellerProof.screenshotAdded ? "Screenshot added. Change it" : "Add payment screenshot"}
+                onPress={p.sellerProof.onPickScreenshot}
+              />
+              {p.sellerProof.screenshotAdded ? (
+                <KitButton variant="quiet" icon="close" label="Remove screenshot" onPress={p.sellerProof.onRemoveScreenshot} />
+              ) : null}
+              <TextField
+                label="Order details"
+                icon="document-text-outline"
+                value={p.sellerProof.note}
+                onChangeText={p.sellerProof.onNote}
+                maxLength={SELLER_PROOF_NOTE_MAX_CHARS}
+                placeholder="e.g. Order #1234, under Maria"
+              />
+            </View>
+          </Card>
+        </Section>
+      ) : null}
+
+    </AppScreen>
+  );
+}

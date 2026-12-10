@@ -44,11 +44,13 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 
 | Table | Purpose |
 |-------|---------|
-| `profiles` | 1:1 with `auth.users`; role, display name, phone, locale |
-| `rider_profiles` | Tier, KYC status (`draft` → `pending` → `approved` / `rejected` / `resubmit` / `suspended`), service toggles, `kyc_submitted_at`, KYC consent (`kyc_consent_at`, `kyc_consent_version`); commission wallet balance is planned, not migrated |
+| `profiles` | 1:1 with `auth.users`; role, display name, phone, locale. **Customer trust (`20251206090000`, ADR-033):** `customer_status` (`active` / `suspended`), `customer_privacy_accepted_at`, `customer_privacy_version`. Clients can't write them (not in the column grant; a guard trigger also blocks direct service-role writes); only `customer_complete_profile` (name + consent, any signed-in role; a verified rider's name stays locked) and `admin_set_customer_status` (service role, reason ≥ 10 chars) change them |
+| `customer_status_events` | Suspend / reinstate log (`20251206090000`): customer, `from_status` → `to_status`, reason, admin, time. RLS on, no policies; service role reads only; written by `admin_set_customer_status` |
+| `rider_profiles` | Tier, KYC status (`draft` → `pending` → `approved` / `rejected` / `resubmit` / `suspended`), service toggles, `kyc_submitted_at`, KYC consent (`kyc_consent_at`, `kyc_consent_version`); commission credit lives in the planned `rider_credit_ledger` (ADR-028), not a balance column |
 | `rider_vehicle_details` | 1:1 unit data read off the license + OR/CR: plate, OR/CR numbers, make/model/color, franchise, engine/chassis, license number + expiry |
-| `service_zones` | Polygon, slug, `enabled`, `phase`, `delivery_fee_base_centavos` (per-zone fee override) |
-| `zone_fare_config` | Optional normalized fare rows if zones outgrow one JSON column |
+| `customer_addresses` | A customer's saved places (ADR-023): label (`home`/`work`/`other`), barangay, landmark, optional in-zone point, derived `zone_id`, one `is_default` per user. Written only by `save_customer_address` |
+| `service_zones` | Polygon, slug, `enabled`, `phase`, `delivery_fee_base_centavos` (legacy flat fee; superseded by `zone_fare_config`) |
+| `zone_fare_config` | **Built (`20251204090000`, ADR-026).** Versioned, append-only fare rules per zone: `pricing_model` (`flat`/`per_km`/`bands`), base fee, included metres, per-km rate, bands, min/max fee, rounding step, max distance, `distance_basis`, `no_store_fee_centavos`, `created_by`. Current = newest row. Written only by `admin_set_zone_fare` (service role) |
 
 **Indexes:** `service_zones(slug)` unique; GIST on zone polygon.
 
@@ -57,7 +59,8 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | Table | Purpose |
 |-------|---------|
 | `rider_presence` | One row per rider: `online`, `last_location`, `declared_cash_centavos`, `reserved_float_centavos`, `updated_at` |
-| `errands` | Current errand snapshot: `kind`, `status`, `settlement_mode`, parties, estimates, `zone_id`, timestamps |
+| `errands` | Current errand snapshot: `kind`, `status`, `settlement_mode`, parties, estimates, `zone_id`, timestamps. **Customer trust (`20251206100000`, `20251206110000`):** `goods_cap_centavos` (the new-customer cap in force at creation, null = none) and `receipt_over_cap_confirmed_at` (set when the rider confirmed a receipt over it). **Built (`20251204100000`):** `pickup_location` / `dropoff_location` `geography(Point)`, `distance_meters`, `fare_basis`, `fare_config_id`, `quote_id`, `rider_quote_id` — copied from the quote |
+| `delivery_quotes` | **Built (`20251204100000`).** Server-priced fee offers: customer, zone, kind, points, distance legs, `distance_source` (`estimate` today; `osrm`/`google` once road routing is added), fare version, fee, optional rider, `expires_at` (10 min), `used_at`. Select-own RLS; written only by `quote_delivery` (SECURITY DEFINER, computes distance in PostGIS). Short-lived: purge used/expired rows after 30 days |
 | `float_reservations` | Optional explicit reservation rows linked to `errand_id` (if not only denormalized on presence) |
 
 **Errand state:** Use `ErrandStatus` from `@norte/shared`. Transitions only through `accept_errand`, `confirm_errand`, `advance_errand_status`, etc. — each uses `UPDATE … WHERE id = $1 AND status = $expected` inside a transaction.
@@ -79,10 +82,17 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 
 | Table | Purpose |
 |-------|---------|
-| `errand_status_events` | Append-only: `errand_id`, `from_status`, `to_status`, `actor_id`, `at` |
+| `errand_status_events` | Append-only: `errand_id`, `from_status`, `to_status`, `actor_id`, `at`, `note` (ops reason, 1–500 chars; readable by the errand's customer and rider) |
+| `errand_cancel_cases` | One per `rider_fronts_cod` Pabili cancelled in `purchasing`/`in_transit`: rider, customer, receipt total (if any), goods budget, `assumed_spent_centavos` (taken off declared cash), `open` → `resolved` with `outcome` (`rider_paid_back` + amount, `rider_kept_goods`, `goods_returned`, `nothing_bought`), note, who/when. Rider selects own; no client writes; ops via `admin_resolve_cancel_case` (6 args since `20251206120000`: ops must say whether it was the customer's fault, stored in `customer_at_fault`, null until resolved; only `true` counts as a no-show) |
 | `errand_receipts` | One Pabili receipt per errand: photo `storage_path`, `mime_type`, `goods_total_centavos`, submitting rider |
-| `rider_kyc_documents` | One row per `kind` (`government_id`, `drivers_license_front`, `drivers_license_back`, `vehicle_or`, `vehicle_cr`, `selfie`): `storage_path`, `mime_type`, `sha256` (content fingerprint for cross-account reuse), `review_status`, `review_note`, `reviewed_by`/`reviewed_at`; bucket `kyc-documents` is written only by the `kyc-upload` Edge Function (JPEG re-encode, no client writes) |
-| `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency |
+| `rider_kyc_documents` | One row per `kind` (`government_id`, `drivers_license_front`, `drivers_license_back`, `vehicle_or`, `vehicle_cr`, `selfie`, `vehicle_photo` — the unit photo, required for every tier since `20251203100000`): `storage_path`, `mime_type`, `sha256` (content fingerprint for cross-account reuse), `review_status`, `review_note`, `reviewed_by`/`reviewed_at`; bucket `kyc-documents` is written only by the `kyc-upload` Edge Function (JPEG re-encode, no client writes) |
+| `rider_credit_ledger` | Append-only rider commission credit (ADR-028, `20251204160000`): `rider_id`, `entry` (`topup` + / `hold` − / `release` + / `commission` − / `adjustment` ±), `amount_centavos` (signed), `job_kind` + `job_id`, `topup_id`, `actor_id`, `reason`. **Balance = SUM(amount)**; a job has one hold and at most one release (unique index), so a hold is open until its release. Update/delete blocked by trigger; no client or service-role writes; riders select their own. Writes per rider are serialised by an advisory lock (`rider_credit_lock`) |
+| `rider_credit_topups` | Rider top-up requests (F7.6): amount, **GCash reference number** (10–16 digits; unique among non-rejected requests), `pending` → `approved` / `rejected` (reason required), reviewer. Approval appends the `topup` ledger row in the same transaction. No screenshot: rider photos are camera-only. Web-admin reads balances with `admin_rider_credit_balances(uuid[])` (service role only) |
+| `payment_settings` | One row: Norte's GCash name + number (top-ups closed until set), `min_online_credit_centavos` (₱200), top-up min/max (₱100 / ₱5,000). **Customer trust (`20251206100000`, ADR-033):** `new_customer_goods_cap_centavos` (₱300), `new_customer_until_delivered` (2), `wrong_pin_flag_reports` (2; moved here from the shared constant, which stays as the default). Signed-in users read; ops changes via `admin_set_payment_settings` and `admin_set_customer_trust_settings` |
+| `job_proofs` | Proof photos (ADR-031, `20251204190000`): `job_kind` + `job_id`, `kind` (`dropoff` now; `pickup` later), `rider_id`, `storage_path` (`{errand_id}/…` in the private `job-proofs` bucket), `mime_type`; one per job and kind (a retake replaces it). Written only by `rider_submit_dropoff_proof` (in transit, object must exist); the errand's customer and rider read. `rider_settle_errand` needs a drop-off row |
+| `job_pin_reports` | "Pin was wrong" (ADR-031): `job_kind` + `job_id`, `pin` (`pickup` = store / pickup point, `dropoff`), rider, customer, step, note (≤ 300), the rider's last location + time, `open` → `reviewed` (by, at, note). One per pin per job. Written by `rider_report_wrong_pin` (any active step; fee unchanged) and `admin_review_pin_report` (service role). Riders read their own; customers don't see reports |
+| `errand_seller_proofs` | Padeliver "already paid the seller" proof (F3.4, `20251205090000`): one per errand; `customer_id`, optional `storage_path` (`{errand_id}/…` in `job-proofs`, the customer's own upload, mime from the object) and/or `note` (≤ 200). Written only by `customer_attach_seller_proof` while the errand is `awaiting_rider` / `awaiting_confirm` / `confirmed` (locked once the rider heads to pickup); the errand's customer and rider read it |
+| `ledger_entries` | Append-only: amount, type, `errand_id`, wallet, idempotency (prefund / Xendit; commission uses `rider_credit_ledger`) |
 | `payment_intents` | Xendit / manual prefund IDs, status, link to errand |
 | `errand_settlements` | Door cash record: receipt goods, delivery fee, tip, 12% commission, cash collected, change |
 
@@ -90,26 +100,54 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 
 **Indexes:** `(errand_id, created_at)` on events; `(rider_id, created_at)` on ledger for earnings views.
 
+### 3b. Dispatch & alerts (planned, ADR-027 / ADR-032)
+
+| Table | Purpose |
+|-------|---------|
+| `job_offers` | Fastest-rider offers: `job_kind` + `job_id`, `rider_id`, `round`, `status` (`open` / `accepted` / `lost` / `expired` / `declined`), `expires_at`. Index `(rider_id, status)` for the rider's open offers; accept is one RPC that locks the job row, checks one-active-job, float and credit, and closes the other offers |
+| `push_tokens` | Expo push token per device: `profile_id`, `token` (unique), `platform`, `last_seen_at`; owner-only RLS |
+| `zone_service_fee_bands` | Versioned Pabili service-fee bands per zone (`up_to_goods_centavos`, `fee_centavos`), like `zone_fare_config` (ADR-029); quotes and errands gain `service_fee_centavos` |
+
+### 3c. Maps, stores, rewards (planned, ADR-035–040)
+
+| Table | Purpose |
+|-------|---------|
+| `route_distance_cache` | Road distance per (origin, destination rounded to ~50 m, travel mode): meters, source, fetched at. Lifetime per Google's terms. Service-role only |
+| maps usage counters | Monthly counts of map loads, Routes and Places calls against the limits ops sets on the settings row; `record_map_load` RPC |
+| `stores` | Zone, name, category, location, landmark, hours, `status` (`listed`/`pending`/`hidden`), `source` (`ops`/`customer`/`google`), `google_place_id`, created/checked by. Read: `listed` in zone + own `pending`; writes by RPC. Merchant seed (`MODULES.md`). `errands.store_id` nullable |
+| `reward_rules` | Versioned reward settings (amounts, counts, expiries, budget) like `zone_fare_config` |
+| `customer_rewards` | Issued vouchers: kind, amount, `issued`/`reserved`/`spent`/`released`/`expired`, errand reference, expires_at |
+| `promo_codes`, `promo_code_uses` | Ops codes (amount, expiry, max uses, new-only); one use per customer |
+| `referral_codes` | One per customer and rider; `profiles.referred_by` (one referrer) |
+| `rider_reward_progress` | Milestone and weekly counts, free jobs left |
+| `reward_budget_months` | Committed and spent per month; locked when issuing |
+| `ratings` | One per (errand, rater); stars, comment (ops-only), created_at |
+| `errands.reward_counted` | Set once at settle by the counted-errand checks |
+| `errand_cancel_cases.rider_at_fault` | Ops answer, like `customer_at_fault` |
+
+`rider_credit_ledger.entry` widens to `promo`, `bonus`, `commission_waived` (ADR-039).
+
 ### 4. Messaging (Phase 1 lean)
 
 | Table | Purpose |
 |-------|---------|
-| `errand_messages` | Trip-scoped chat; varchar body, `created_at` |
+| `errand_messages` | Trip-scoped chat (ADR-038, planned): sender, body, camera photo path (private bucket), `created_at`, read-at. Open from rider accept until delivered/cancelled; inserts only via `send_errand_message`; readable by the errand's customer, rider and ops. Reports in a separate table |
 
 Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips to cold storage when volume warrants (see lifecycle).
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251202100000_schedule_confirm_expiry.sql` (21 files).
+Migrations live in `supabase/migrations/`; head is `20251207090000_permission_fixes.sql` (41 files; all on hosted). `20251207090000` only revokes EXECUTE on 35 internal triggers and helpers (SQL `permission_matrix`, RISK_SCENARIOS P1).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
-| Identity & config | `profiles`, `service_zones`, `rider_profiles` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards) |
-| Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000` |
-| Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000` |
-| Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`; cron job `20251129150000`, `20251202100000` |
-| **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages` | — |
-| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` (only `service_zones.delivery_fee_base_centavos` exists) | — |
+| Identity & config | `profiles`, `service_zones`, `rider_profiles`, `customer_addresses` | `20251127140001`, `20251128110000`–`130000` (role/RLS fixes), `20251129100000` (guards), `20251202120000` (customer places), `20251204090000` (`zone_fare_config`, F7.5), `20251204100000` (`delivery_quotes`, errand pins and pricing columns, F3.3) |
+| Hot path | `rider_presence`, `errands` | `20251127150000`, `20251127160000`, `20251128140000`, `20251128150000`, `20251129110000`, `20251204120000` (`errands` on Supabase Realtime, F5.6; RLS limits each subscriber to their own errands), `20251204130000` (`cancel_active_errand`: a customer may cancel only while `confirmed`; riders unchanged) |
+| Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000`, `20251204140000` (`admin_cancel_errand`: ops cancels any open errand with a reason, releases float; service role only, F7.4), `20251204150000` (`errand_cancel_cases`: fronted goods on a cancel after shopping started count as spent and open a case for ops) |
+| Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`, `20251203090000` (save-time validation), `20251203100000` (unit photo), `20251204110000` (admin send back: pending → resubmit, `sent_back` event, F1.10); cron job `20251129150000`, `20251202100000` |
+| Customer trust (ADR-033; on hosted 2026-12-05) | `customer_status_events`; columns on `profiles`, `payment_settings`, `errands`, `errand_cancel_cases` | `20251206090000` (name, privacy consent, status; `customer_complete_profile`, `admin_set_customer_status`), `20251206100000` (starter cap: `customer_order_gate` called by `create_errand` / `create_errand_v2`, `admin_set_customer_trust_settings`), `20251206110000` (`rider_submit_receipt` takes `p_confirm_over_cap`; refuses an over-cap total without it), `20251206120000` (`customer_at_fault`; `customer_track_record` internal; `rider_errand_customer` for the picked rider; `admin_customers`) |
+| **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages`; planned by ADR-027/032: `job_offers`, `push_tokens` | — |
+| Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are built; the app uses `create_errand_v2`; the old `create_errand` is **service_role only** since `20251204180000` (ADR-031). Same migration: `zone_fare_config.service_fee_bands` (jsonb `[{over_centavos, fee_centavos}]`, ADR-029), `delivery_quotes.goods_centavos` + `service_fee_centavos`, `errands.service_fee_centavos`, `errand_settlements.service_fee_centavos`; helpers `pricing_meters()` (under 150 m prices as 0 m) and `service_fee_for_goods()` (internal) | — |
 
 Every table added above needs its group, RLS policies and access-path indexes in the same migration.
 

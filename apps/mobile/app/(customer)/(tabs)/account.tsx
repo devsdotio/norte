@@ -1,0 +1,54 @@
+import { useRouter } from "expo-router";
+import { StyleSheet, Text } from "react-native";
+
+import { AppHeader, AppScreen, Card, ListRow, Section, color, font } from "@/components/kit";
+import { AccountCard } from "@/features/shared/AccountCard";
+import { useAuth } from "@/lib/auth-context";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
+
+/** Account tab: your name (riders see it), who is signed in, and sign out. */
+export default function AccountScreen() {
+  const router = useRouter();
+  const { user, profile, signOut } = useAuth();
+  const name = profile?.displayName.trim() ?? "";
+
+  return (
+    <AppScreen stickyColor={color.blue} header={<AppHeader tone="blue" eyebrow="Norte customer" title="Account" />}>
+      <Section key="profile" title="Your name">
+        <Card flush>
+          <ListRow
+            icon="person-outline"
+            label={name || "Add your name"}
+            detail="Riders see this when they deliver to you."
+            right={<Text style={styles.edit}>Edit</Text>}
+            accessibilityHint="Edit your name"
+            onPress={() => router.push({ pathname: "/(auth)/name", params: { edit: "1" } })}
+            divider={false}
+          />
+        </Card>
+      </Section>
+      <AccountCard key="account" phone={user?.phone} fallback={user?.id} onSignOut={() => void signOut()} />
+      {PROTOTYPE_MODE ? (
+        <Section key="proto" title="About this build">
+          <Card flush>
+            <ListRow
+              icon="flask-outline"
+              iconTone="coral"
+              label="Prototype mode"
+              detail="This is sample data. Nothing you do here is saved."
+              divider={false}
+            />
+          </Card>
+        </Section>
+      ) : null}
+    </AppScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  edit: {
+    fontFamily: font.semibold,
+    fontSize: 15,
+    color: color.blue,
+  },
+});

@@ -10,6 +10,16 @@ Tests guard **domain rules** and **API contracts** so two devs + AI tools do not
 4. **Prefer fast unit tests** for rules; integration tests for Supabase RLS and webhooks (policies must match **`docs/DATABASE.md`**).
 5. **Migrations** that add hot-path queries: document `EXPLAIN` or deferral in PR per `DATABASE.md` checklist.
 
+## Database tests without Docker
+
+`scripts/test-db-hosted.mjs` sends each `supabase/tests/*.sql` file to the linked project as one request: `BEGIN`, any not-yet-applied migrations (`--with-migration <file>`), the tests, a summary — and no `COMMIT`, so Postgres rolls it all back (verified: the transaction reports `aborted`; no tables, users or extensions are left). Use it to test a migration on real hosted data **before** pushing it:
+
+```bash
+node scripts/test-db-hosted.mjs --with-migration supabase/migrations/<new>.sql
+```
+
+Rules: a test file must never `COMMIT` (the runner refuses it); fixtures use fixed test UUIDs and `639990…` phones; tests that touch shared rows (e.g. setting every rider offline) hold row locks for the few seconds the request runs. The HTTP flow (`scripts/e2e`) creates real users, so it only runs against a local or CI stack.
+
 ## Never break what works
 
 Existing tests are the record of what already works. When you change anything:
@@ -25,12 +35,16 @@ Existing tests are the record of what already works. When you change anything:
 
 | Layer | Tool (target) | What |
 |-------|----------------|------|
-| Domain | **Vitest** (`packages/shared`) | `resolveSettlementMode`, float, Zod schemas, `PHASE1_BOGO` |
+| Domain | **Vitest** (`packages/shared`) + **fast-check** property tests (`*.property.test.ts`, ADR-034) | `resolveSettlementMode`, float, Zod schemas, `PHASE1_BOGO`; fare, door total, cap and reward math over generated inputs, mirrored against SQL by a generated fixture |
 | Edge Functions | Vitest + Supabase local | float reserve/release, idempotent Xendit webhook, accept errand race |
-| Database / RLS | Supabase local + SQL tests | customer/rider/admin row access; match RPC smoke |
-| Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod |
-| Web admin | Vitest + Playwright (later) | KYC queue smoke |
-| E2E | Detox / Maestro (post-MVP) | Pabili happy path on staging |
+| Database / RLS | Supabase local + SQL tests | customer/rider/admin row access; match RPC smoke. `permission_matrix.test.sql` (ADR-034): every `public` function/table grant has an expected answer per role (a new one without an entry fails), plus per-actor behaviour checks for trust/money and client-callable RPCs |
+| Races (ADR-034) | `scripts/e2e/races.mjs` (`pnpm test:e2e:races`), local stack, two calls at once, HTTP result + DB end state, a setup failure is retried once with new actors; a failed check never is | pick vs pick + accept, quote reuse, expired quote, double receipt, cancel vs settle, double top-up approval |
+| Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod, splash timing (`splash-timeline.test.ts`) |
+| Web admin | Vitest + **Playwright** nightly (`apps/web-admin/e2e`, `.github/workflows/nightly-e2e.yml`; fresh local stack seeded by `scripts/e2e/seed-devices.mjs`, ADR-034) | KYC queue, Customers suspend/reinstate, cancel cases, Settings |
+| E2E | HTTP flows on every PR (`scripts/e2e/flows/run.mjs`, `pnpm test:e2e:flows`; each flow asserts the door total, commission ledger, credit and float at the end) + **Maestro** nightly (`apps/mobile/.maestro`: Android customer and rider release builds via `expo prebuild` + Gradle, emulator) — all on a **fresh local Supabase stack in CI**, test phones with fixed codes in the local `config.toml` only; no shared test project (ADR-034) | Pabili (COD, pay the store), Padeliver, cancel → "to settle", over-cap receipt, suspend |
+
+Each package has its own `vitest.config.ts`, so Vitest never picks up a `vite.config.ts` from a parent folder
+(a stray one in the home folder broke the mobile and admin suites before 2026-12-09).
 
 ## Commands
 
@@ -39,8 +53,14 @@ pnpm test                 # all packages via Turborepo
 pnpm --filter @norte/shared test
 pnpm --filter @norte/shared test:watch
 pnpm check:tests          # no existing test was removed, renamed or skipped
-npx supabase test db      # SQL tests in supabase/tests (local stack, rolled back)
+npx supabase test db      # SQL tests in supabase/tests (local stack, needs Docker)
+pnpm test:db:hosted       # same tests on the linked hosted project, in a transaction that is never committed (no Docker)
 pnpm test:e2e             # rider flow over HTTP — FRESH local stack only, it creates users
+pnpm test:e2e:races       # concurrency races — local stack, after test:e2e (phones 6399902xxxxx)
+pnpm test:e2e:flows       # whole-flow tests — local stack, after the races (phones 6399903xxxxx); add a flow name to run one
+pnpm test:e2e:seed        # seed the nightly device/admin users into a local stack (writes scripts/e2e/.seed.json)
+node scripts/gen-fare-cases.mjs          # regenerate the fare cases the SQL test `fares_generated` compares against shared
+node scripts/gen-fare-cases.mjs --check  # fail if the generated fixture is stale (CI)
 ```
 
 ## CI (GitHub Actions)
@@ -50,14 +70,47 @@ Workflow: **`.github/workflows/ci.yml`** runs on:
 - **Push** to `main` or `staging`
 - **Pull requests** (skips when the diff is **markdown-only**, to save free minutes)
 
-Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs`.
+Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm lint` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs` → `scripts/e2e/races.mjs` → `scripts/e2e/flows/run.mjs`.
 
 | Plan | Cost |
 |------|------|
 | **Public repo** | Unlimited Linux minutes |
 | **Private repo (GitHub Free)** | 2,000 min/month — this job is typically **&lt;5 min** per run |
 
-**Not in CI yet:** `pnpm lint` (web-admin prompts for ESLint setup; mobile/shared need eslint config). Run lint locally until configured.
+**Lint is in CI (ADR-034):** `pnpm lint` runs in the verify job after typecheck. Errors block PRs; recommended presets plus `no-floating-promises` in `packages/shared`. Existing warnings are in a one-time baseline, `docs/team/LINT_BASELINE.md` — do not add new ones.
+
+**Retries:** device flows get one automatic retry (`scripts/e2e/maestro-android.sh`). Races retry only a failed *setup* (a fixture call that threw, printed `::warning::RETRY <name> (setup)`); a failed invariant or assertion fails at once, because a retry could hide an intermittent money bug. The HTTP flows never retry. Failing twice is a failure, never silently quarantined. Real-life cases and the test that covers each: **`docs/RISK_SCENARIOS.md`**.
+
+### Nightly e2e (`.github/workflows/nightly-e2e.yml`)
+
+Runs on a schedule and on demand (`gh workflow run nightly-e2e.yml --ref <branch>`, which runs both jobs). **Scheduled runs start only once `nightly-e2e.yml` is on the default branch (`main`)**; until then run it with `workflow_dispatch`. GitHub runs a schedule from the default branch's copy of the file, but each job's checkout takes `staging` on scheduled runs (`ref: ${{ github.event_name == 'schedule' && 'staging' || github.ref }}`), so the nightly tests staging, where features merge, not a rarely updated `main`. **admin** runs every night at 02:00 Manila; **mobile** only on Monday and Thursday at 02:30 Manila (its own cron). The repo is private (2,000 free Actions minutes a month), and two release builds plus an emulator run cost far more than the admin job. Two jobs, each on its own fresh local stack seeded by `node scripts/e2e/seed-devices.mjs` (mobile seeds after its builds, just before the emulator run):
+
+- **admin**: Playwright against web-admin (`apps/web-admin/e2e`).
+- **mobile**: builds the customer and rider release APKs (one `expo prebuild --platform android --clean` per flavor, then `./gradlew assembleRelease`, signed with the debug keystore, Supabase URL `http://10.0.2.2:54321` and the local anon key; `NORTE_E2E_CLEARTEXT=1` lets only this build use http, see `apps/mobile/app.config.ts`), boots an API 34 emulator whose back camera is the virtual scene, and runs `scripts/e2e/maestro-android.sh`: `customer-pabili.yaml` → `rider-job.yaml` → `padeliver.yaml`, in that order (the rider accepts the customer's errand), each retried once. All three run even if one fails: `rider-job` is skipped when `customer-pabili` failed, since it needs that errand, and the script exits non-zero if any flow failed.
+
+**Known gap:** the spec's Maestro customer sign-up (name + privacy consent screen) is not driven on a device: `seed-devices.mjs` completes the device customer's profile, so the flows start signed in. The consent columns are covered by SQL `customer_profile_trust` only. Maestro is pinned to the version of the last green run (`MAESTRO_VERSION` in `scripts/e2e/maestro-android.sh`).
+
+**Retries resume rather than restart.** The customer flows first open an errand still in progress from Activity, matched by its description, rather than placing a second one, and pick a rider only while it is waiting for one. Each rider step (Accept, Start shopping / Head to pickup, Picked up, receipt, drop-off photo, settle) runs only if the job is at that stage. Limits:
+
+- The receipt photo is held in the app's memory until Submit, so a retry takes it again.
+- A pick the rider doesn't accept within five minutes goes back to the customer. A `rider-job` retry after that can't continue: the customer flow has to pick again. The failure then shows as no "Delivered" row in Activity.
+- An errand that ended (delivered or cancelled) in a failed attempt is not reused: a `padeliver` retry then places and completes a new one.
+
+A failing job uploads its report (Playwright's, or Maestro's `maestro-out/` with screenshots) and opens one issue per job, "Nightly e2e failed: admin" or "Nightly e2e failed: mobile"; later failures comment on the open issue.
+
+**Seeded credentials are per run.** The seed writes them to `scripts/e2e/.seed.json` (git-ignored): the admin's generated email and password, and the device phones (customer, rider, Padeliver customer). The device phones sign in with code `123456` (`[auth.sms.test_otp]` in the local `supabase/config.toml` only). Nothing is shared between runs or with the hosted project.
+
+**Run one Maestro flow locally**. You need an Android emulator running, both APKs built as above and installed, and [Maestro](https://maestro.dev) installed:
+
+```bash
+npx supabase start && node scripts/e2e/seed-devices.mjs
+adb emu geo fix 124.0057 11.0517          # GPS in Bogo
+maestro test -e CUSTOMER_PHONE=9171234567 apps/mobile/.maestro/customer-pabili.yaml
+# rider-job.yaml needs RIDER_PHONE=9171234568; padeliver.yaml needs PADELIVER_PHONE=9171234569 and RIDER_PHONE
+bash scripts/e2e/maestro-android.sh       # all three in order, with retries (APKs in dist/)
+```
+
+Phones go without the 63 prefix (the app's field already shows +63). Run `rider-job` right after `customer-pabili`: a rider has five minutes to accept a pick.
 
 Optional on GitHub: **branch protection** → require status check **CI / verify** before merge.
 

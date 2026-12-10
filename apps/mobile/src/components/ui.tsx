@@ -1,113 +1,83 @@
-import { brandColors } from "@norte/shared";
+import { brandColors, graphiteColors } from "@norte/shared";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
+  Animated,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
   type TextInputProps,
-  type ViewProps,
 } from "react-native";
-import type React from "react";
 
-type ScreenProps = ViewProps & {
-  /** Screens that own a list pass `scroll={false}`. */
-  scroll?: boolean;
-};
+import { Icon, type IconName } from "./kit/Icon";
+import { FadeIn } from "./kit/motion";
+import { depth, font, sheen } from "./kit/theme";
 
-export function Screen({ children, style, scroll = true, ...rest }: ScreenProps) {
-  if (!scroll) {
-    return (
-      <View style={[styles.screen, styles.screenPadding, style]} {...rest}>
-        {children}
-      </View>
-    );
-  }
-  return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={[styles.screenPadding, style]}
-        keyboardShouldPersistTaps="handled"
-        {...rest}
-      >
-        {children}
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
-}
-
-export function Title({ children }: { children: string }) {
-  return <Text style={styles.title}>{children}</Text>;
-}
-
-export function Subtitle({ children }: { children: React.ReactNode }) {
-  return <Text style={styles.subtitle}>{children}</Text>;
-}
+/*
+ * Dark-surface controls for the sign-in screens (Graphite Navy sheet).
+ * Customer and rider screens use the light kit in ./kit instead.
+ */
 
 type FieldProps = TextInputProps & {
-  label?: string;
-  error?: string;
+  /** Fixed text shown before the input, e.g. a country code. */
+  prefix?: string;
+  /** Leading icon; it turns coral while the field is focused. */
+  icon?: IconName;
 };
 
-export function Field({ label, error, ...props }: FieldProps) {
-  return (
-    <View>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
-      <TextInput
-        placeholderTextColor="#94A3B8"
-        style={[styles.input, error ? styles.inputError : null]}
-        autoCapitalize="none"
-        accessibilityLabel={label}
-        {...props}
-      />
-      {error ? <Text style={styles.fieldError}>{error}</Text> : null}
-    </View>
+/** Text input on graphite; the border turns coral while focused. */
+export function Field({ prefix, icon, style, onFocus, onBlur, ...props }: FieldProps) {
+  const [focused, setFocused] = useState(false);
+  const inRow = !!(prefix || icon);
+
+  const input = (
+    <TextInput
+      placeholderTextColor={graphiteColors.textMuted}
+      autoCapitalize="none"
+      selectionColor={brandColors.sunsetCoral}
+      {...props}
+      onFocus={(e) => {
+        setFocused(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        onBlur?.(e);
+      }}
+      style={[
+        styles.input,
+        inRow ? styles.inputWithPrefix : null,
+        icon && !prefix ? styles.inputWithIcon : null,
+        !inRow && focused ? styles.focused : null,
+        style,
+      ]}
+    />
   );
-}
 
-type ChoiceProps<T extends string> = {
-  label: string;
-  options: readonly { value: T; label: string }[];
-  value: T | null;
-  onChange: (value: T) => void;
-  error?: string;
-};
+  if (!inRow) return input;
 
-/** Single choice from a short list, as wrapping chips. */
-export function Choice<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-  error,
-}: ChoiceProps<T>) {
   return (
-    <View style={styles.choice} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.chips}>
-        {options.map((option) => {
-          const selected = option.value === value;
-          return (
-            <Pressable
-              key={option.value}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              onPress={() => onChange(option.value)}
-              style={[styles.chip, selected && styles.chipOn]}
-            >
-              <Text style={[styles.chipText, selected && styles.chipTextOn]}>{option.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      {error ? <Text style={styles.fieldError}>{error}</Text> : null}
+    <View style={[styles.fieldRow, focused ? styles.focused : null]}>
+      {icon ? (
+        <View style={[styles.fieldIcon, props.multiline && styles.fieldIconTop]}>
+          <Icon
+            name={icon}
+            size={20}
+            color={focused ? brandColors.sunsetCoral : graphiteColors.textMuted}
+          />
+        </View>
+      ) : null}
+      {prefix ? (
+        <>
+          <View style={styles.prefix}>
+            <Text style={styles.prefixText}>{prefix}</Text>
+          </View>
+          <View style={styles.prefixDivider} />
+        </>
+      ) : null}
+      {input}
     </View>
   );
 }
@@ -118,121 +88,327 @@ type ButtonProps = {
   disabled?: boolean;
   loading?: boolean;
   variant?: "primary" | "ghost";
+  /** Icon after the label, e.g. arrow-forward for "continue". */
+  icon?: IconName;
 };
 
+/**
+ * Pill button. Primary = coral with graphite text; ghost = outline.
+ * Disabled reads as a raised graphite slab (faded coral looked broken);
+ * loading keeps the coral and shows a spinner.
+ */
 export function Button({
   label,
   onPress,
   disabled,
   loading,
   variant = "primary",
+  icon,
 }: ButtonProps) {
   const isPrimary = variant === "primary";
+  const inactive = !!(disabled || loading);
+  const looksDisabled = !!disabled && !loading;
+  const labelColor = looksDisabled
+    ? graphiteColors.textMuted
+    : isPrimary
+      ? brandColors.graphiteNavy
+      : brandColors.white;
+  const scale = useRef(new Animated.Value(1)).current;
+
+  function pressTo(value: number) {
+    Animated.spring(scale, {
+      toValue: value,
+      useNativeDriver: true,
+      speed: 40,
+      bounciness: 0,
+    }).start();
+  }
+
+  return (
+    <Animated.View style={[styles.buttonWrap, { transform: [{ scale }] }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: inactive, busy: !!loading }}
+        onPress={onPress}
+        onPressIn={() => !inactive && pressTo(0.97)}
+        onPressOut={() => pressTo(1)}
+        disabled={inactive}
+        style={[
+          styles.button,
+          isPrimary ? styles.buttonPrimary : styles.buttonGhost,
+          looksDisabled && styles.buttonDisabled,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator color={isPrimary ? brandColors.graphiteNavy : brandColors.sunsetCoral} />
+        ) : (
+          <View style={styles.buttonContent}>
+            <Text style={[styles.buttonLabel, !isPrimary && styles.buttonLabelGhost, { color: labelColor }]}>
+              {label}
+            </Text>
+            {icon ? <Icon name={icon} size={20} color={labelColor} /> : null}
+          </View>
+        )}
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+/** Error under a field; eases in so the change is noticed, keyed by its text. */
+export function ErrorText({ children }: { children: string }) {
+  return (
+    <FadeIn key={children} distance={4}>
+      <Text accessibilityRole="alert" style={styles.error}>
+        {children}
+      </Text>
+    </FadeIn>
+  );
+}
+
+/** Field label on graphite, above an input or a group of chips. */
+export function FieldLabel({ children, hint }: { children: string; hint?: string }) {
+  return (
+    <View style={styles.labelWrap}>
+      <Text style={styles.label}>{children}</Text>
+      {hint ? <Text style={styles.labelHint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+type SelectFieldProps = {
+  value: string | null;
+  placeholder: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+  /** Leading icon; coral once a value is chosen. */
+  icon?: IconName;
+};
+
+/** Looks like a Field; opens a picker. */
+export function SelectField({ value, placeholder, accessibilityLabel, onPress, icon }: SelectFieldProps) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityValue={{ text: value ?? "Not chosen" }}
       onPress={onPress}
-      disabled={disabled || loading}
-      style={({ pressed }) => [
-        styles.button,
-        isPrimary ? styles.buttonPrimary : styles.buttonGhost,
-        (disabled || loading) && styles.buttonDisabled,
-        pressed && !disabled && styles.buttonPressed,
-      ]}
+      style={({ pressed }) => [styles.input, styles.select, pressed && styles.selectPressed]}
     >
-      {loading ? (
-        <ActivityIndicator color={isPrimary ? brandColors.midnightInk : brandColors.voltLime} />
-      ) : (
-        <Text style={[styles.buttonLabel, !isPrimary && styles.buttonLabelGhost]}>{label}</Text>
-      )}
+      {icon ? (
+        <Icon
+          name={icon}
+          size={20}
+          color={value ? brandColors.sunsetCoral : graphiteColors.textMuted}
+        />
+      ) : null}
+      <Text style={[styles.selectText, !value && styles.selectPlaceholder]} numberOfLines={1}>
+        {value ?? placeholder}
+      </Text>
+      <Icon name="chevron-down" size={20} color={graphiteColors.textMuted} />
     </Pressable>
   );
 }
 
-export function ErrorText({ children }: { children: string }) {
-  return <Text style={styles.error}>{children}</Text>;
+type ChoiceChipProps = {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  icon?: IconName;
+};
+
+/** Single-choice pill on graphite; selected = coral with graphite text. */
+export function ChoiceChip({ label, selected, onPress, icon }: ChoiceChipProps) {
+  const tint = selected ? brandColors.graphiteNavy : graphiteColors.textSubtle;
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ selected, checked: selected }}
+      onPress={onPress}
+      style={[styles.chip, selected && styles.chipSelected]}
+    >
+      {icon ? <Icon name={icon} size={18} color={tint} /> : null}
+      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
+    </Pressable>
+  );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: brandColors.midnightInk,
-  },
-  screenPadding: {
-    paddingHorizontal: 24,
-    paddingTop: 56,
-    paddingBottom: 32,
-  },
-  label: { color: "#CBD5E1", fontSize: 14, marginBottom: 6 },
-  inputError: { borderColor: "#FCA5A5" },
-  fieldError: { color: "#FCA5A5", fontSize: 13, marginTop: -6, marginBottom: 12 },
-  choice: { marginBottom: 12 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
-  chip: {
-    minHeight: 44,
+  fieldIcon: {
     justifyContent: "center",
-    paddingHorizontal: 14,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: "#475569",
+    paddingLeft: 16,
   },
-  chipOn: { backgroundColor: brandColors.voltLime, borderColor: brandColors.voltLime },
-  chipText: { color: "#E2E8F0", fontSize: 14 },
-  chipTextOn: { color: brandColors.midnightInk, fontWeight: "600" },
-  title: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: brandColors.white,
+  fieldIconTop: {
+    justifyContent: "flex-start",
+    paddingTop: 18,
+  },
+  inputWithIcon: {
+    paddingLeft: 12,
+  },
+  buttonContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  labelWrap: {
     marginBottom: 8,
   },
-  subtitle: {
-    fontSize: 16,
-    lineHeight: 22,
-    color: "#CBD5E1",
-    marginBottom: 24,
+  label: {
+    fontSize: 15,
+    fontFamily: font.semibold,
+    color: brandColors.white,
+  },
+  labelHint: {
+    marginTop: 2,
+    fontFamily: font.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: graphiteColors.textMuted,
+  },
+  select: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  selectPressed: {
+    borderColor: graphiteColors.textMuted,
+  },
+  selectText: {
+    flex: 1,
+    fontFamily: font.regular,
+    fontSize: 17,
+    color: brandColors.white,
+  },
+  selectPlaceholder: {
+    color: graphiteColors.textMuted,
+  },
+  chip: {
+    flexDirection: "row",
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: graphiteColors.border,
+    backgroundColor: graphiteColors.raised,
+    alignItems: "center",
+    justifyContent: "center",
+    boxShadow: depth.buttonPrimary,
+    backgroundImage: sheen.dark,
+  },
+  chipSelected: {
+    backgroundColor: brandColors.electricBlue,
+    borderColor: brandColors.electricBlue,
+    boxShadow: depth.buttonBlue,
+    backgroundImage: sheen.blue,
+  },
+  chipText: {
+    fontSize: 15,
+    fontFamily: font.semibold,
+    color: brandColors.white,
+  },
+  chipTextSelected: {
+    color: brandColors.white,
+  },
+  fieldRow: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    marginBottom: 12,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: graphiteColors.border,
+    backgroundColor: graphiteColors.raised,
+    overflow: "hidden",
+    // Soft 3D: fields sit slightly recessed into the sheet.
+    boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.04)",
+  },
+  prefix: {
+    justifyContent: "center",
+    paddingHorizontal: 16,
+  },
+  prefixDivider: {
+    width: 1,
+    marginVertical: 12,
+    backgroundColor: graphiteColors.border,
+  },
+  prefixText: {
+    fontSize: 17,
+    fontFamily: font.semibold,
+    color: brandColors.white,
   },
   input: {
-    backgroundColor: "#1E293B",
+    minHeight: 56,
+    backgroundColor: graphiteColors.raised,
     borderWidth: 1,
-    borderColor: "#334155",
-    borderRadius: 12,
+    borderColor: graphiteColors.border,
+    borderRadius: 18,
+    boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.04)",
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 16,
+    fontFamily: font.regular,
     fontSize: 17,
     color: brandColors.white,
     marginBottom: 12,
   },
-  button: {
-    borderRadius: 12,
-    paddingVertical: 16,
-    alignItems: "center",
+  inputWithPrefix: {
+    flex: 1,
+    marginBottom: 0,
+    borderWidth: 0,
+    borderRadius: 0,
+    backgroundColor: "transparent",
+    boxShadow: "none",
+    // The row draws the focus ring; drop the browser's own outline (web only).
+    outlineWidth: 0,
+  },
+  focused: {
+    borderColor: brandColors.sunsetCoral,
+    boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.35), 0 0 0 3px rgba(255, 122, 89, 0.18)",
+  },
+  buttonWrap: {
     marginTop: 8,
   },
+  button: {
+    minHeight: 56,
+    borderRadius: 999,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   buttonPrimary: {
-    // Blueprint §8.3: primary buttons are Volt Lime with Midnight Ink text.
-    backgroundColor: brandColors.voltLime,
+    backgroundColor: brandColors.sunsetCoral,
+    boxShadow: depth.buttonAccent,
+    backgroundImage: sheen.coral,
   },
   buttonGhost: {
-    backgroundColor: "transparent",
+    backgroundColor: graphiteColors.raised,
     borderWidth: 1,
-    borderColor: "#475569",
+    borderColor: graphiteColors.border,
+    boxShadow: depth.buttonPrimary,
+    backgroundImage: sheen.dark,
   },
   buttonDisabled: {
-    opacity: 0.5,
-  },
-  buttonPressed: {
-    opacity: 0.85,
+    backgroundColor: graphiteColors.raised,
+    borderWidth: 1,
+    borderColor: graphiteColors.border,
+    // Flat: drop the primary button's sheen so disabled doesn't look pressable.
+    backgroundImage: "none",
+    boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.04)",
   },
   buttonLabel: {
-    color: brandColors.midnightInk,
+    color: brandColors.graphiteNavy,
     fontSize: 17,
-    fontWeight: "600",
+    fontFamily: font.bold,
+    letterSpacing: 0.2,
   },
   buttonLabelGhost: {
-    color: "#E2E8F0",
+    color: brandColors.white,
+    fontFamily: font.semibold,
   },
   error: {
-    color: "#FCA5A5",
+    color: graphiteColors.danger,
     marginTop: 4,
     marginBottom: 8,
   },

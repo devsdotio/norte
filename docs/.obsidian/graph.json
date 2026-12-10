@@ -1,0 +1,9 @@
+{
+  "colorGroups": [
+    { "query": "path:team/sessions", "color": { "a": 1, "rgb": 5431473 } },
+    { "query": "path:team", "color": { "a": 1, "rgb": 14725458 } },
+    { "query": "file:DECISIONS OR file:BLUEPRINT_ALIGNMENT OR file:PHASE1_LOCKED", "color": { "a": 1, "rgb": 14701138 } },
+    { "query": "file:PHASE1_STATUS OR file:FEATURES OR file:ROADMAP", "color": { "a": 1, "rgb": 8379290 } }
+  ],
+  "showOrphans": true
+}

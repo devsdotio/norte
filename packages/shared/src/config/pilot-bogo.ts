@@ -9,15 +9,31 @@ import {
  */
 export const PHASE1_BOGO = {
   zoneSlug: "bogo-city",
+  /** Where maps open before a pin is set (Bogo City hall area). Inside the zone boundary. */
+  mapCenter: { lng: 124.0057, lat: 11.0517 },
+  /** Street-level zoom for placing a pin. */
+  mapZoom: 15,
   /** Flat delivery fee within Bogo city proper (PHP) */
   deliveryFeeBasePhp: 55,
   /** Per-km add-on outside city proper core (0 = not used in pilot v1) */
   deliveryFeePerKmPhp: 0,
+  /** Store and drop-off closer than this price as a 0 m trip (ADR-031). Mirrors public.pricing_meters(). */
+  shortTripMeters: 150,
+  /** Customers with this many wrong-pin reports from riders are flagged for ops review (ADR-031). */
+  wrongPinFlagReports: 2,
+  /** New customers: max goods value (PHP) per errand until they have enough delivered errands (F1.2). */
+  newCustomerGoodsCapPhp: 300,
+  /** Delivered errands after which the new-customer goods cap lifts (F1.2). */
+  newCustomerUntilDelivered: 2,
   floatReserveMultiplier: DEFAULT_FLOAT_RESERVE_MULTIPLIER,
   tierCashCapPhp: { ...DEFAULT_TIER_CASH_CAP_PHP },
   /** Platform commission on delivery fee only during pilot */
   commissionRateOnDelivery: 0.12,
+  /** Commission credit needed to go online (ADR-028). Default for `payment_settings`; ops can change it. */
   commissionWalletMinBalancePhp: 200,
+  /** Smallest and largest single GCash top-up request (defaults for `payment_settings`). */
+  creditTopupMinPhp: 100,
+  creditTopupMaxPhp: 5000,
   /** Rider must confirm within this window after customer selects */
   riderConfirmTimeoutSeconds: 300,
   /** Rider decline → customer re-picks (no auto-dispatch) */

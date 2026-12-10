@@ -2,10 +2,59 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color-scheme: light;
+/*
+ * Colours, radii, soft-3D depth (shadow-*), sheens (bg-sheen-*), type ramp
+ * and motion all come from @norte/shared design tokens via tailwind.config.ts —
+ * the same source as the mobile kit. Don't add hex values here.
+ */
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  /*
+   * The admin is a dense desk tool: a 14px root scales every rem-based size
+   * (spacing, control heights, text) to 87.5% of the mobile-sized tokens.
+   */
+  html {
+    font-size: 14px;
+  }
+
+  body {
+    @apply bg-surface text-ink antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    @apply bg-accent text-accent-fg;
+  }
+
+  /*
+   * One keyboard focus ring everywhere (mouse clicks don't show it). An
+   * outline follows the element's own radius and leaves its bevel intact.
+   */
+  :focus-visible {
+    outline: 2px solid rgb(var(--ui-info));
+    outline-offset: 2px;
+  }
+
+  /* Native disabled cursor for every control. */
+  button:disabled,
+  [aria-disabled="true"] {
+    @apply cursor-not-allowed;
+  }
 }
 
-body {
-  @apply bg-surface text-brand-ink antialiased;
+/* Reduced motion: drop movement, keep instant state changes. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
 }

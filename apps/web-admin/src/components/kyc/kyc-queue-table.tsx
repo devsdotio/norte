@@ -6,6 +6,7 @@ import {
   releaseRiderClaimsAction,
   revertRiderKyc,
   reviewKycDocumentAction,
+  sendBackRiderKyc,
 } from "@/app/(admin)/kyc/actions";
 import type { KycDocumentLink, RiderVehicleDetailsRow } from "@/lib/admin/kyc-documents";
 import type { KycReuseFlag } from "@/lib/admin/kyc-duplicates";
@@ -15,22 +16,22 @@ import {
   KycDocumentReviewStatus,
   KycStatus,
   VehicleTier,
+  kycDocumentKindLabels,
+  kycStatusTone,
+  submitKycKindsForTier,
+  toneFor,
   type KycDocumentKind,
 } from "@norte/shared";
-import { Check, ExternalLink, Loader2, RotateCcw, X } from "lucide-react";
-import { useState, useTransition } from "react";
+import { AlertTriangle, Bike, Check, Clock, CornerUpLeft, ImagePlus, Phone, Maximize2, RotateCcw, ScanEye, ShieldCheck, X } from "lucide-react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
 
-const statusBadgeClass: Record<string, string> = {
-  [KycStatus.Pending]: "bg-amber-100 text-amber-800",
-  [KycStatus.Resubmit]: "bg-orange-100 text-orange-800",
-  [KycStatus.Rejected]: "bg-red-100 text-red-800",
-};
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/notice";
+import { ReasonField } from "@/components/ui/reason-field";
+import { cn } from "@/lib/utils";
 
-const docBadgeClass: Record<KycDocumentReviewStatus, string> = {
-  [KycDocumentReviewStatus.Pending]: "bg-slate-100 text-slate-600",
-  [KycDocumentReviewStatus.Approved]: "bg-emerald-100 text-emerald-800",
-  [KycDocumentReviewStatus.Rejected]: "bg-red-100 text-red-700",
-};
+import { KycDocumentViewer, Progress, StatusDot, Thumb, type ReviewDoc } from "./kyc-document-viewer";
 
 const tierLabel: Record<number, string> = {
   [VehicleTier.MicroMobility]: "Tier 1 · Micro",
@@ -39,6 +40,14 @@ const tierLabel: Record<number, string> = {
   [VehicleTier.FourWheel]: "Tier 4 · 4-wheel",
 };
 
+type Filter = "all" | string;
+
+/**
+ * KYC review queue. One card per rider: who they are, a grid of their photos
+ * (click one to open the full-screen viewer), progress, and the decision.
+ * Reviews show at once (optimistic) and roll back with a message if the
+ * server refuses.
+ */
 export function KycQueueTable({
   rows,
   documentsByRider,
@@ -50,273 +59,248 @@ export function KycQueueTable({
   vehicleByRider: Map<string, RiderVehicleDetailsRow>;
   reuseByRider: Map<string, KycReuseFlag[]>;
 }) {
+  const [filter, setFilter] = useState<Filter>("all");
+
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const row of rows) map.set(row.kycStatus, (map.get(row.kycStatus) ?? 0) + 1);
+    return map;
+  }, [rows]);
+
   if (rows.length === 0) {
     return (
-      <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500">
-        No riders in the queue. Riders appear here after they submit their documents.
-      </div>
+      <EmptyState icon={ShieldCheck} title="The queue is clear">
+        Riders appear here after they submit their documents.
+      </EmptyState>
     );
   }
 
+  const visible = filter === "all" ? rows : rows.filter((row) => row.kycStatus === filter);
+  const filters: { id: Filter; label: string; count: number }[] = [
+    { id: "all", label: "All", count: rows.length },
+    ...[...counts.entries()].map(([status, count]) => ({ id: status, label: status, count })),
+  ];
+
   return (
-    <div className="mt-4 overflow-x-auto rounded-2xl border border-surface-muted">
-      <table className="w-full min-w-[1080px] text-left text-sm">
-        <thead className="bg-surface-muted/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          <tr>
-            <th className="px-4 py-3">Rider</th>
-            <th className="px-4 py-3">Tier</th>
-            <th className="px-4 py-3">Status</th>
-            <th className="px-4 py-3">Unit</th>
-            <th className="px-4 py-3">Documents</th>
-            <th className="px-4 py-3">Submitted</th>
-            <th className="px-4 py-3 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-surface-muted bg-white">
-          {rows.map((row) => (
-            <KycQueueRowActions
-              key={row.profileId}
-              row={row}
-              documents={documentsByRider.get(row.profileId) ?? []}
-              vehicle={vehicleByRider.get(row.profileId)}
-              reuse={reuseByRider.get(row.profileId) ?? []}
-            />
+    <div className="mt-4">
+      {filters.length > 2 ? (
+        <div role="group" aria-label="Filter by status" className="mb-3 flex flex-wrap gap-2">
+          {filters.map((f) => (
+            <Button
+              key={f.id}
+              size="sm"
+              variant={filter === f.id ? "blue" : "outline"}
+              aria-pressed={filter === f.id}
+              onClick={() => setFilter(f.id)}
+              className="capitalize"
+            >
+              {f.label}
+              <span className={cn("rounded-full px-1.5 text-[10px] tabular-nums", filter === f.id ? "bg-white/20" : "bg-surface-muted")}>
+                {f.count}
+              </span>
+            </Button>
           ))}
-        </tbody>
-      </table>
+        </div>
+      ) : null}
+
+      <ul className="flex flex-col gap-3" aria-label="Riders awaiting review">
+        {visible.map((row, i) => (
+          <RiderReviewCard
+            key={row.profileId}
+            index={i}
+            row={row}
+            documents={documentsByRider.get(row.profileId) ?? []}
+            vehicle={vehicleByRider.get(row.profileId)}
+            reuse={reuseByRider.get(row.profileId) ?? []}
+          />
+        ))}
+      </ul>
     </div>
   );
 }
 
-function UnitSummary({ vehicle }: { vehicle?: RiderVehicleDetailsRow }) {
-  if (!vehicle) {
-    return <span className="text-xs text-slate-400">No unit details</span>;
-  }
+type DocUpdate = { kind: KycDocumentKind; status: KycDocumentReviewStatus; note: string | null };
+type RiderAction = "approve" | "reject" | "revert" | "release" | "send_back";
+/** Which rider decision the reason box is open for. */
+type ReasonFor = "reject" | "send_back";
 
-  const description = [vehicle.make, vehicle.model, vehicle.color].filter(Boolean).join(" · ");
-
-  return (
-    <div className="text-xs text-slate-600">
-      <p className="font-semibold text-brand-ink">{vehicle.plateNumber ?? "No plate"}</p>
-      {description ? <p>{description}</p> : null}
-      <p className="mt-1">
-        OR {vehicle.orNumber ?? "—"} · CR {vehicle.crNumber ?? "—"}
-      </p>
-      <p>
-        License {vehicle.licenseNumber ?? "—"} · exp {vehicle.licenseExpiry ?? "—"}
-      </p>
-      {vehicle.franchiseNumber ? <p>Franchise {vehicle.franchiseNumber}</p> : null}
-      {vehicle.engineNumber ? <p>Engine {vehicle.engineNumber}</p> : null}
-      {vehicle.chassisNumber ? <p>Chassis {vehicle.chassisNumber}</p> : null}
-    </div>
-  );
-}
-
-function DocumentReviewItem({
-  doc,
-  pending,
-  readOnly,
-  rejecting,
-  note,
-  onNote,
-  onStartReject,
-  onCancelReject,
-  onReview,
-}: {
-  doc: KycDocumentLink;
-  pending: boolean;
-  readOnly: boolean;
-  rejecting: boolean;
-  note: string;
-  onNote: (value: string) => void;
-  onStartReject: () => void;
-  onCancelReject: () => void;
-  onReview: (status: KycDocumentReviewStatus, note?: string) => void;
-}) {
-  const isImage = doc.mimeType.startsWith("image/");
-
-  return (
-    <li className="rounded-lg border border-slate-200 p-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs font-semibold text-brand-ink">{doc.label}</span>
-        <span
-          className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${docBadgeClass[doc.reviewStatus]}`}
-        >
-          {doc.reviewStatus}
-        </span>
-      </div>
-
-      <a
-        href={doc.viewUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-brand-blue hover:underline"
-      >
-        <ExternalLink className="h-3 w-3" />
-        Open full size
-      </a>
-
-      {isImage ? (
-        <a href={doc.viewUrl} target="_blank" rel="noopener noreferrer" className="mt-1 block">
-          {/* eslint-disable-next-line @next/next/no-img-element -- admin KYC preview via same-origin proxy */}
-          <img
-            src={doc.viewUrl}
-            alt={doc.label}
-            className="max-h-24 w-auto rounded-lg border border-slate-200 object-contain"
-          />
-        </a>
-      ) : null}
-
-      {doc.reviewNote ? (
-        <p className="mt-1 text-[11px] text-red-700">Reason: {doc.reviewNote}</p>
-      ) : null}
-
-      {readOnly ? null : rejecting ? (
-        <div className="mt-2">
-          <textarea
-            value={note}
-            onChange={(event) => onNote(event.target.value)}
-            placeholder="What should the rider fix? (min 10 characters)"
-            rows={2}
-            className="w-full rounded-lg border border-slate-300 p-2 text-xs"
-          />
-          <div className="mt-1 flex gap-1">
-            <button
-              type="button"
-              disabled={pending || note.trim().length < KYC_REJECTION_NOTE_MIN_CHARS}
-              onClick={() => onReview(KycDocumentReviewStatus.Rejected, note)}
-              className="rounded-lg bg-danger px-2 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
-            >
-              Save rejection
-            </button>
-            <button
-              type="button"
-              onClick={onCancelReject}
-              className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="mt-1 flex gap-1">
-          {doc.reviewStatus !== KycDocumentReviewStatus.Approved ? (
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => onReview(KycDocumentReviewStatus.Approved)}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
-            >
-              <Check className="h-3 w-3" />
-              Approve
-            </button>
-          ) : null}
-          {doc.reviewStatus !== KycDocumentReviewStatus.Rejected ? (
-            <button
-              type="button"
-              disabled={pending}
-              onClick={onStartReject}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-            >
-              <X className="h-3 w-3" />
-              Reject
-            </button>
-          ) : null}
-        </div>
-      )}
-    </li>
-  );
-}
-
-function KycQueueRowActions({
+function RiderReviewCard({
   row,
+  index,
   documents,
   vehicle,
   reuse,
 }: {
   row: KycQueueRow;
+  index: number;
   documents: KycDocumentLink[];
   vehicle?: RiderVehicleDetailsRow;
   reuse: KycReuseFlag[];
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [rejectingKind, setRejectingKind] = useState<KycDocumentKind | null>(null);
-  const [note, setNote] = useState("");
-  const [rejectingRider, setRejectingRider] = useState(false);
+  const [viewerKind, setViewerKind] = useState<KycDocumentKind | null>(null);
+  const [reasonFor, setReasonFor] = useState<ReasonFor | null>(null);
   const [riderNote, setRiderNote] = useState("");
+  const [running, setRunning] = useState<RiderAction | null>(null);
 
-  const isRejected = row.kycStatus === KycStatus.Rejected;
+  // Optimistic: a photo's new state shows at once; it settles when the server
+  // answers and the page revalidates, or rolls back if the action fails.
+  const [docs, applyDoc] = useOptimistic<ReviewDoc[], DocUpdate>(documents, (state, u) =>
+    state.map((d) => (d.kind === u.kind ? { ...d, reviewStatus: u.status, reviewNote: u.note, saving: true } : d)),
+  );
+  const [status, setOptimisticStatus] = useOptimistic(row.kycStatus);
 
-  const run = (action: "approve" | "reject" | "revert" | "release") => {
+  const isRejected = status === KycStatus.Rejected;
+  const isApproved = status === KycStatus.Approved;
+  // Only a pending application can be sent back (F1.10); `resubmit` is already with the rider.
+  const canSendBack = status === KycStatus.Pending;
+
+  const requiredKinds = submitKycKindsForTier(row.vehicleTier as VehicleTier);
+  const missing = requiredKinds.filter((k) => !docs.some((d) => d.kind === k));
+  const approvedCount = docs.filter((d) => d.reviewStatus === KycDocumentReviewStatus.Approved).length;
+  const rejectedCount = docs.filter((d) => d.reviewStatus === KycDocumentReviewStatus.Rejected).length;
+  const notApproved = requiredKinds.filter(
+    (k) => docs.find((d) => d.kind === k)?.reviewStatus !== KycDocumentReviewStatus.Approved,
+  ).length;
+  const firstPending = docs.find((d) => d.reviewStatus === KycDocumentReviewStatus.Pending) ?? docs[0];
+  const missingLabels = missing.map((k) => kycDocumentKindLabels[k]);
+
+  const openReason = (next: ReasonFor) => {
+    setError(null);
+    setReasonFor(next);
+    // A send back usually means "add what's missing", so start the reason there.
+    setRiderNote(
+      next === "send_back" && missingLabels.length > 0
+        ? `Please add your ${missingLabels.join(", ")} and submit again.`
+        : "",
+    );
+  };
+
+  const reviewDoc = (doc: ReviewDoc, approve: boolean, note?: string) => {
     setError(null);
     startTransition(async () => {
+      applyDoc({
+        kind: doc.kind,
+        status: approve ? KycDocumentReviewStatus.Approved : KycDocumentReviewStatus.Rejected,
+        note: approve ? null : (note ?? null),
+      });
+      const result = await reviewKycDocumentAction({
+        riderId: row.profileId,
+        kind: doc.kind,
+        approve,
+        note: note ?? null,
+        submittedAt: row.submittedAt,
+      });
+      if (result.error) setError(`${doc.label}: ${result.error}`);
+    });
+  };
+
+  const run = (action: RiderAction) => {
+    setError(null);
+    setRunning(action);
+    startTransition(async () => {
+      if (action === "approve") setOptimisticStatus(KycStatus.Approved);
+      if (action === "reject") setOptimisticStatus(KycStatus.Rejected);
+      if (action === "revert") setOptimisticStatus(KycStatus.Pending);
+      if (action === "send_back") setOptimisticStatus(KycStatus.Resubmit);
       const result =
         action === "approve"
           ? await approveRiderKyc(row.profileId, row.submittedAt)
+          : action === "send_back"
+            ? await sendBackRiderKyc(row.profileId, row.submittedAt, riderNote)
           : action === "revert"
             ? await revertRiderKyc(row.profileId, row.submittedAt)
             : action === "release"
               ? await releaseRiderClaimsAction(row.profileId)
               : await rejectRiderKyc(row.profileId, row.submittedAt, riderNote);
+      setRunning(null);
       if (result.error) {
         setError(result.error);
         return;
       }
-      setRejectingRider(false);
+      setReasonFor(null);
       setRiderNote("");
     });
   };
 
-  const runDocumentReview = (doc: KycDocumentLink, approve: boolean, reason?: string) => {
-    setError(null);
-    startTransition(async () => {
-      const result = await reviewKycDocumentAction({
-        riderId: row.profileId,
-        kind: doc.kind,
-        approve,
-        note: reason ?? null,
-        submittedAt: row.submittedAt,
-      });
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
-      setRejectingKind(null);
-      setNote("");
-    });
-  };
-
   const submittedSource = row.submittedAt ?? row.createdAt;
-  const submitted = new Date(submittedSource).toLocaleString("en-PH", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  // A pending rider who has waited more than a day is flagged so they're seen first.
+  const waitingLong = status === KycStatus.Pending && Date.now() - new Date(submittedSource).getTime() > 86_400_000;
 
   return (
-    <tr className="align-top text-brand-ink">
-      <td className="px-4 py-3">
-        <p className="font-semibold">{row.displayName}</p>
-        <p className="text-xs text-slate-500">{row.phone ?? "No phone on profile"}</p>
+    <li
+      className={cn(
+        "grid animate-rise-in gap-4 rounded-2xl bg-surface-card p-4 shadow-well transition-opacity duration-slow lg:grid-cols-[230px_minmax(0,1fr)_210px]",
+        `stagger-${Math.min(index, 6)}`,
+        isApproved && "opacity-60",
+      )}
+    >
+      {/* Who */}
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-base font-bold leading-tight text-ink">{row.displayName}</p>
+          <Badge tone={toneFor(kycStatusTone, status)} className="capitalize">
+            {isApproved && pending ? "Approving…" : status}
+          </Badge>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <Badge tone="info" dot={false}>
+            <Bike aria-hidden className="h-3 w-3" />
+            {tierLabel[row.vehicleTier] ?? `Tier ${row.vehicleTier}`}
+          </Badge>
+        </div>
+        <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold tabular-nums text-ink">
+          <Phone aria-hidden className="h-3.5 w-3.5 text-ink-muted" />
+          {row.phone ? formatPhone(row.phone) : <span className="font-normal text-ink-subtle">No phone on profile</span>}
+        </p>
+        <p
+          className={cn(
+            "mt-1 flex items-center gap-1.5 text-xs",
+            waitingLong ? "font-semibold text-warning" : "text-ink-muted",
+          )}
+          title={formatDate(submittedSource)}
+          suppressHydrationWarning
+        >
+          <Clock aria-hidden className="h-3.5 w-3.5" />
+          Submitted {timeAgo(submittedSource)}
+          {waitingLong ? " · waiting over a day" : ""}
+        </p>
+
         {row.identity ? (
-          <div className="mt-2 text-xs text-slate-600">
-            <p>{row.identity.legalName}</p>
-            <p>Born {row.identity.birthdate}</p>
-            <p>
-              {row.identity.idTypeLabel}: <span className="font-semibold">{row.identity.idNumber}</span>
-            </p>
-          </div>
+          <dl className="mt-3 grid gap-2 rounded-xl bg-surface-lavender px-3 py-2.5 text-xs shadow-well">
+            <div>
+              <dt className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Legal name</dt>
+              <dd className="truncate text-sm font-semibold text-ink">{row.identity.legalName}</dd>
+            </div>
+            <div>
+              <dt className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Born</dt>
+              <dd className="font-semibold text-ink" suppressHydrationWarning>
+                {formatBirthdate(row.identity.birthdate)}
+                {ageFrom(row.identity.birthdate) !== null ? (
+                  <span className="ml-1.5 font-normal text-ink-muted">· {ageFrom(row.identity.birthdate)} yrs</span>
+                ) : null}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+                {row.identity.idTypeLabel}
+              </dt>
+              <dd className="break-all font-mono text-sm font-bold tracking-wider text-ink">{row.identity.idNumber}</dd>
+            </div>
+          </dl>
         ) : (
-          <p className="mt-2 max-w-[220px] text-xs text-danger">
-            No personal details. Reject with a reason so the rider can add them.
-          </p>
+          <p className="mt-3 text-xs text-danger">No personal details. Reject with a reason so the rider can add them.</p>
         )}
-        {row.statusNote ? (
-          <p className="mt-2 max-w-[220px] text-xs text-red-700">Reason: {row.statusNote}</p>
-        ) : null}
+
+        {row.statusNote ? <p className="mt-2 text-xs text-danger">Reason: {row.statusNote}</p> : null}
+
         {reuse.length > 0 ? (
-          <div className="mt-2 max-w-[240px] rounded-lg border border-red-200 bg-red-50 p-2 text-[11px] leading-4 text-red-800">
-            <p className="font-semibold">Possible duplicate account</p>
+          <div className="mt-3 rounded-xl bg-danger-soft p-2.5 text-[11px] leading-4 text-danger shadow-well">
+            <p className="flex items-center gap-1 font-semibold">
+              <AlertTriangle aria-hidden className="h-3.5 w-3.5" />
+              Possible duplicate account
+            </p>
             <ul className="mt-1 space-y-0.5">
               {reuse.map((flag) => (
                 <li key={`${flag.field}-${flag.otherRiderId}`}>
@@ -326,136 +310,288 @@ function KycQueueRowActions({
             </ul>
           </div>
         ) : null}
-        {error && <p className="mt-1 max-w-[220px] text-xs text-danger">{error}</p>}
-      </td>
-      <td className="px-4 py-3 text-slate-600">
-        {tierLabel[row.vehicleTier] ?? `Tier ${row.vehicleTier}`}
-      </td>
-      <td className="px-4 py-3">
-        <span
-          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${statusBadgeClass[row.kycStatus] ?? "bg-slate-100 text-slate-700"}`}
-        >
-          {row.kycStatus}
-        </span>
-      </td>
-      <td className="px-4 py-3">
-        <UnitSummary vehicle={vehicle} />
-      </td>
-      <td className="px-4 py-3">
-        {documents.length === 0 ? (
-          <span className="text-xs text-slate-400">No uploads yet</span>
+      </div>
+
+      {/* Photos */}
+      <div className="min-w-0">
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-xs font-semibold text-ink">
+            Photos
+            <span className="ml-1.5 font-normal text-ink-muted">
+              {approvedCount}/{requiredKinds.length} approved
+              {rejectedCount > 0 ? ` · ${rejectedCount} rejected` : ""}
+            </span>
+          </p>
+          <Progress value={approvedCount} total={requiredKinds.length} className="w-24" />
+          {docs.length > 0 ? (
+            <Button
+              size="sm"
+              variant="blue"
+              className="ml-auto"
+              onClick={() => firstPending && setViewerKind(firstPending.kind)}
+            >
+              <ScanEye aria-hidden />
+              {isRejected ? "View photos" : "Review photos"}
+            </Button>
+          ) : null}
+        </div>
+
+        {docs.length === 0 ? (
+          <p className="rounded-xl bg-surface-muted px-3 py-6 text-center text-xs text-ink-subtle shadow-well">No uploads yet</p>
         ) : (
-          <ul className="flex w-64 flex-col gap-2">
-            {documents.map((doc) => (
-              <DocumentReviewItem
-                key={doc.kind}
-                doc={doc}
-                pending={pending}
-                readOnly={isRejected}
-                rejecting={rejectingKind === doc.kind}
-                note={note}
-                onNote={setNote}
-                onStartReject={() => {
-                  setRejectingKind(doc.kind);
-                  setNote("");
-                }}
-                onCancelReject={() => {
-                  setRejectingKind(null);
-                  setNote("");
-                }}
-                onReview={(status, reason) =>
-                  runDocumentReview(doc, status === KycDocumentReviewStatus.Approved, reason)
-                }
-              />
+          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+            {docs.map((doc) => (
+              <li key={doc.kind}>
+                <DocTile
+                  doc={doc}
+                  readOnly={isRejected}
+                  onOpen={() => setViewerKind(doc.kind)}
+                  onApprove={() => reviewDoc(doc, true)}
+                />
+              </li>
+            ))}
+            {missing.map((kind) => (
+              <li key={kind}>
+                <div className="flex aspect-[4/5] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line p-2 text-center text-[10px] leading-3 text-ink-subtle">
+                  <ImagePlus aria-hidden className="h-4 w-4" />
+                  {kycDocumentKindLabels[kind]}
+                  <span className="font-semibold">Missing</span>
+                </div>
+              </li>
             ))}
           </ul>
         )}
-      </td>
-      <td className="px-4 py-3 text-slate-600">{submitted}</td>
-      <td className="px-4 py-3">
-        <div className="flex flex-wrap justify-end gap-2">
-          {rejectingRider ? (
-            <div className="w-56">
-              <textarea
-                value={riderNote}
-                onChange={(event) => setRiderNote(event.target.value)}
-                placeholder={`Why is this rider rejected? (min ${KYC_REJECTION_NOTE_MIN_CHARS} characters)`}
-                aria-label="Reason for rejecting this rider"
-                rows={3}
-                className="w-full rounded-lg border border-slate-300 p-2 text-xs"
-              />
-              <div className="mt-1 flex justify-end gap-1">
-                <button
-                  type="button"
-                  disabled={pending || riderNote.trim().length < KYC_REJECTION_NOTE_MIN_CHARS}
-                  onClick={() => run("reject")}
-                  className="rounded-lg bg-danger px-2 py-1 text-xs font-semibold text-white disabled:opacity-50"
-                >
-                  Reject rider
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRejectingRider(false)}
-                  className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-600"
-                >
-                  Cancel
-                </button>
-              </div>
+
+        <UnitSummary vehicle={vehicle} />
+      </div>
+
+      {/* Decision */}
+      <div className="flex flex-col gap-2 lg:items-stretch">
+        {reasonFor && !isRejected ? (
+          <div className="animate-fade-in">
+            <ReasonField
+              value={riderNote}
+              onChange={setRiderNote}
+              label={reasonFor === "send_back" ? "What should the rider change?" : "Reason for rejecting this rider"}
+              placeholder={reasonFor === "send_back" ? "What to add or fix before submitting again" : "Why is this rider rejected?"}
+              minChars={KYC_REJECTION_NOTE_MIN_CHARS}
+              hint={
+                reasonFor === "send_back"
+                  ? "The rider sees this, can edit their application and submit again."
+                  : "The rider sees this."
+              }
+            />
+            <div className="mt-1.5 flex justify-end gap-1.5">
+              <Button size="sm" variant="quiet" disabled={pending} onClick={() => setReasonFor(null)}>
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant={reasonFor === "send_back" ? "blue" : "danger"}
+                disabled={pending || riderNote.trim().length < KYC_REJECTION_NOTE_MIN_CHARS}
+                loading={running === reasonFor}
+                onClick={() => run(reasonFor)}
+              >
+                {reasonFor === "send_back" ? "Send back" : "Reject rider"}
+              </Button>
             </div>
-          ) : null}
-          {isRejected ? (
-            <button
-              type="button"
+          </div>
+        ) : null}
+
+        {isRejected ? (
+          <>
+            <Button size="sm" variant="outline" disabled={pending} loading={running === "revert"} onClick={() => run("revert")}>
+              <RotateCcw aria-hidden />
+              Undo reject
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
               disabled={pending}
+              loading={running === "release"}
               title="Frees this application's ID, license and plate numbers so their real owner can register."
               onClick={() => run("release")}
-              className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
             >
               Release ID numbers
-            </button>
-          ) : null}
-          {isRejected ? (
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => run("revert")}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+            </Button>
+          </>
+        ) : reasonFor ? null : (
+          <>
+            <Button
+              size="sm"
+              variant="accent"
+              disabled={pending || notApproved > 0 || isApproved}
+              loading={running === "approve"}
+              loadingLabel="Approving…"
+              onClick={() => run("approve")}
             >
-              {pending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <RotateCcw className="h-3.5 w-3.5" />
-              )}
-              Undo reject
-            </button>
-          ) : rejectingRider ? null : (
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => setRejectingRider(true)}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
-            >
-              {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
-              Reject
-            </button>
-          )}
-          {isRejected ? null : (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => run("approve")}
-            className="inline-flex items-center gap-1 rounded-xl bg-brand-lime px-3 py-1.5 text-xs font-semibold text-brand-ink hover:opacity-90 disabled:opacity-50"
-          >
-            {pending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Check className="h-3.5 w-3.5" />
-            )}
-            Approve rider
-          </button>
-          )}
-        </div>
-      </td>
-    </tr>
+              <Check aria-hidden />
+              Approve rider
+            </Button>
+            {missing.length > 0 && canSendBack ? (
+              <p className="text-center text-[11px] leading-snug text-warning">
+                Missing: {missingLabels.join(", ")}. Send back so the rider can add {missing.length === 1 ? "it" : "them"}.
+              </p>
+            ) : notApproved > 0 ? (
+              <p className="text-center text-[11px] leading-snug text-ink-muted">
+                Approve {notApproved} more photo{notApproved === 1 ? "" : "s"} first
+              </p>
+            ) : null}
+            {canSendBack ? (
+              <Button size="sm" variant="outline" disabled={pending} onClick={() => openReason("send_back")}>
+                <CornerUpLeft aria-hidden />
+                Send back
+              </Button>
+            ) : null}
+            <Button size="sm" variant="dangerOutline" disabled={pending || isApproved} onClick={() => openReason("reject")}>
+              <X aria-hidden />
+              Reject rider
+            </Button>
+          </>
+        )}
+
+        {error ? (
+          <p role="alert" className="animate-fade-in rounded-xl bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
+            {error}
+          </p>
+        ) : null}
+      </div>
+
+      {viewerKind ? (
+        <KycDocumentViewer
+          rider={row}
+          vehicle={vehicle}
+          documents={docs}
+          startKind={viewerKind}
+          readOnly={isRejected}
+          error={error}
+          onReview={reviewDoc}
+          onClose={() => setViewerKind(null)}
+        />
+      ) : null}
+    </li>
   );
+}
+
+/** One photo in the card grid: opens the viewer; approve in one click on hover. */
+function DocTile({
+  doc,
+  readOnly,
+  onOpen,
+  onApprove,
+}: {
+  doc: ReviewDoc;
+  readOnly: boolean;
+  onOpen: () => void;
+  onApprove: () => void;
+}) {
+  const ring =
+    doc.reviewStatus === KycDocumentReviewStatus.Approved
+      ? "ring-success/60"
+      : doc.reviewStatus === KycDocumentReviewStatus.Rejected
+        ? "ring-danger/60"
+        : "ring-transparent";
+
+  return (
+    <div className={cn("group relative aspect-[4/5] overflow-hidden rounded-xl bg-surface-muted shadow-chip ring-2 transition-shadow duration-fast", ring)}>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="absolute inset-0 block focus-visible:outline-offset-[-2px]"
+        aria-label={`Open ${doc.label} (${doc.reviewStatus})`}
+      >
+        <Thumb doc={doc} className="transition-transform duration-base ease-out group-hover:scale-[1.04]" />
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-graphite/85 to-transparent px-1.5 pb-1.5 pt-5 text-left text-[10px] font-semibold leading-3 text-white">
+          {doc.label}
+        </span>
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-graphite/0 opacity-0 transition duration-fast group-hover:bg-graphite/25 group-hover:opacity-100">
+          <Maximize2 aria-hidden className="h-5 w-5 text-white drop-shadow" />
+        </span>
+      </button>
+      <StatusDot doc={doc} className="pointer-events-none absolute right-1.5 top-1.5" />
+      {!readOnly && doc.reviewStatus === KycDocumentReviewStatus.Pending && !doc.saving ? (
+        <button
+          type="button"
+          onClick={onApprove}
+          title={`Approve ${doc.label}`}
+          aria-label={`Approve ${doc.label}`}
+          className="absolute left-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-surface-card text-success opacity-0 shadow-chip transition duration-fast hover:bg-success hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
+        >
+          <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />
+        </button>
+      ) : null}
+      {doc.reviewNote && doc.reviewStatus === KycDocumentReviewStatus.Rejected ? (
+        <span className="sr-only">Reason: {doc.reviewNote}</span>
+      ) : null}
+    </div>
+  );
+}
+
+function UnitSummary({ vehicle }: { vehicle?: RiderVehicleDetailsRow }) {
+  if (!vehicle) {
+    return <p className="mt-3 text-xs text-ink-subtle">No unit details</p>;
+  }
+  const items: [string, string | null][] = [
+    ["Plate", vehicle.plateNumber],
+    ["OR", vehicle.orNumber],
+    ["CR", vehicle.crNumber],
+    ["License", vehicle.licenseNumber],
+    ["Expires", vehicle.licenseExpiry],
+    ["Franchise", vehicle.franchiseNumber],
+    ["Engine", vehicle.engineNumber],
+    ["Chassis", vehicle.chassisNumber],
+  ];
+  const shown = items.filter(([, value], i) => i < 5 || value);
+  return (
+    <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-surface-lavender px-3 py-2 text-xs shadow-well">
+      {shown.map(([label, value]) => (
+        <div key={label} className="flex gap-1">
+          <dt className="text-ink-muted">{label}</dt>
+          <dd className={cn("font-semibold", value ? "text-ink" : "text-ink-subtle")}>{value ?? "—"}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** 639627940674 → +63 962 794 0674; anything else is shown as stored. */
+function formatPhone(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  const m = /^63(\d{3})(\d{3})(\d{4})$/.exec(digits);
+  return m ? `+63 ${m[1]} ${m[2]} ${m[3]}` : phone;
+}
+
+/** 2003-09-28 → 28 Sep 2003 (read as a calendar date, not shifted by time zone). */
+function formatBirthdate(date: string) {
+  const d = new Date(`${date}T00:00:00Z`);
+  return Number.isNaN(d.getTime())
+    ? date
+    : d.toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+function ageFrom(date: string): number | null {
+  const born = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(born.getTime())) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - born.getUTCFullYear();
+  const beforeBirthday =
+    now.getUTCMonth() < born.getUTCMonth() ||
+    (now.getUTCMonth() === born.getUTCMonth() && now.getUTCDate() < born.getUTCDate());
+  if (beforeBirthday) age -= 1;
+  return age;
+}
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function timeAgo(iso: string) {
+  const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 14) return `${days} day${days === 1 ? "" : "s"} ago`;
+  return formatDate(iso);
 }

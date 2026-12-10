@@ -35,10 +35,22 @@ CLAUDE.local.md
 # Obsidian (vault = docs/) — per-user UI state
 .obsidian/workspace*.json
 .obsidian/cache
-docs/.obsidian/workspace*.json
-docs/.obsidian/cache
+# shared vault settings are committed (app/templates/graph); the rest of docs/.obsidian is per-user
+docs/.obsidian/*
+!docs/.obsidian/app.json
+!docs/.obsidian/templates.json
+!docs/.obsidian/graph.json
 .trash/
 
 # EAS
 google-services.json
 GoogleService-Info.plist
+
+# graphify — knowledge graph is rebuilt locally per dev (free, ~30s); not committed to avoid 2 MB merge conflicts
+graphify-out/
+
+# E2E: seeded credentials (scripts/e2e/seed-devices.mjs) and Playwright output
+scripts/e2e/.seed.json
+apps/web-admin/test-results/
+apps/web-admin/playwright-report/
+apps/web-admin/e2e/.auth/

@@ -3,42 +3,93 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-01 · by Rendyll with Claude Code (brand verification)
+**Last updated:** 2026-12-10 · by Rendyll with Claude Code (staging check started: status docs refreshed, staging → main PR, by-hand checks; logo + splash merged to staging, PR 39)
 
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
-- F1.4/F1.5 · `feat/rendyll-phase2` · KYC v2 + `kyc-upload` Edge Function done locally · not deployed to hosted Supabase yet
-- F1.8 · `feat/F1.8-rider-trust-lock` · done locally, uncommitted · slice 1 of 5 of the rider flow · migration `20251202090000` + `kyc-upload` not on local dev or hosted DB yet
+- ~~F1.4/F1.5 · `feat/rendyll-phase2`~~ · merged; `kyc-upload` v2 on hosted
+- F1.8 · `feat/F1.8-rider-trust-lock` · merged to staging (PRs 9, 10); follow-up audit + pending-rider fix in PR 14 · on hosted
+- F3.1 / F3.3 / F7.5 · `docs/maps-distance-fees` · started 2026-12-03 · OpenFreeMap maps + distance-based fares configured per zone (ADR-025/026, `docs/plans/maps-distance-fees.md`) · step 1 docs (PR 15) · step 2 fare config + admin editor merged (PR 16) · step 3 quotes (server) merged (PR 17) · step 4 app map + pins + quote UI on `feat/F3.3-map-ui` (PR 18) · fare + quote migrations applied to hosted 2026-12-03
+- ~~Pilot hardening docs · `docs/pilot-hardening`~~ · merged (PR 20) · ADR-027…032 (fastest rider, commission credit, service fee, Google Routes later, fare guards + proof of delivery, push), `docs/PILOT_CHECKLIST.md`, `docs/plans/pilot-hardening.md`
+- ~~F1.10 · `feat/F1.10-admin-send-back`~~ · merged to staging (PR 23) · admin "Send back" for a pending rider (reason), missing photos called out in the KYC queue · migration `20251204110000` applied to hosted 2026-12-04 · the tier-2 test rider was not stuck (unit photo on file, all 7 photos approved): just approve them
+- F5.6 · `feat/F5.6-push-live-status` · part 1 merged to staging (PR 24) 2026-12-04 · live errand status (Realtime), Activity list, customer Cancel, in-app pick alert · migration `20251204120000` applied to hosted 2026-12-04 · customers can no longer cancel once shopping starts (migration `20251204130000`, applied to hosted) · F7.4 admin Errands → Cancel with a reason (migration `20251204140000`, applied to hosted) · "To settle" cases for goods the rider paid for on a cancelled errand (migration `20251204150000`, applied to hosted) · receipt photo camera-only · part 2 (push) needs an Expo/EAS project + FCM + dev build
+- F6.3 / F6.4 / F7.6 · `feat/F6.3-rider-credit` · P4 rider commission credit (ADR-028) built: ledger, GCash top-up + admin Top-ups page, Riders → Adjust, Settings, rider Commission credit screen, online/accept guards, hold → charge / release · merged (PR 25); migrations on hosted 2026-12-04 · ops still to set Norte GCash in Settings and give riders credit. Then P6, P7, P8 in order, each its own PR
+- F3.3 / F2.9 · `feat/F3.3-fare-guards` · started 2026-12-04 · P6: fare guards (pins in zone, short-trip minimum, max distance, no-store fee), Pabili service fee by budget band (ADR-029), revoke old `create_errand` from apps · built + tested (SQL 545 on hosted, rolled back) · merged (PR 26) · migration `20251204180000` on hosted 2026-12-04
+- F3.4 · `feat/F3.4-proof-of-delivery` (stacked on PR 26) · started 2026-12-04 · P7: drop-off photo before settling, rider "Pin was wrong" report, ops review in web-admin · built + tested (SQL on hosted, rolled back) · merged (PR 27) · migration `20251204190000` on hosted 2026-12-04
+- ~~F3.1 / F3.4 · `feat/F3.1-padeliver-form`~~ · P8 Padeliver form, rider pickup flow, optional seller-paid proof · merged (PR 28) · migration `20251205090000` on hosted 2026-12-05 · not yet tried on a phone
+- ~~F7.x admin UI · `feat/admin-ui-refresh`~~ · merged to staging (PR 30) · started 2026-12-05 · web-admin visual pass to match the mobile kit (graphite page headers, stat tiles), dashboard charts on Recharts · no behaviour, schema or RPC changes
+- ~~F1.2 / F1.11 / F2.4 (partial) · `feat/F1.2-customer-trust`~~ · merged to staging (PR 32) 2026-12-05 · customer name + privacy consent, ₱300 starter cap with "I'll pay the store myself", rider-visible track record, customer suspend + no-show marking (ADR-033) · 4 migrations `20251206090000`–`20251206120000` **on hosted** 2026-12-05 · **next: redeploy web-admin from staging, then ship the mobile build** · not tried on a phone or in the browser · open: final privacy notice text (launch blocker), per-customer total cap vs per errand, seller proof on pay-the-store Pabili
+- Design round 2026-12-07 · `docs/design-round-2026-12-07` · specs approved (`docs/superpowers/specs/2026-12-07-*`), ADR-034…040, docs updated, `docs/RISK_SCENARIOS.md` · build order, each its own plan and PRs:
+  1. ~~**Test hardening** (ADR-034)~~ · **merged to staging (PR 36) 2026-12-10**: permission matrix + per-actor SQL, property tests, races, HTTP flows on every PR, nightly Playwright (admin, daily) and Maestro (mobile, Mon/Thu; scheduled runs start only once `nightly-e2e.yml` is on `main` and check out `staging`, until then run it with `workflow_dispatch`), lint ratchet (`--max-warnings` mobile 168, web-admin 2, shared 0; `docs/team/LINT_BASELINE.md`), `docs/RISK_SCENARIOS.md` · adds migration `20251207090000_permission_fixes.sql` (revokes EXECUTE on 35 internal triggers/helpers, found by SQL `permission_matrix`) · **on hosted** 2026-12-10 · next: get `nightly-e2e.yml` onto `main` so the schedule starts
+  2. **Pabili ordering v2** (F3.1 Google maps, F3.3 road distance, F2.7 store list, F5.5 chat; ADR-035–038) · claimed · **touches the Pabili form (`request.tsx`): coordinate with Dev B's Request-screen work on `xyp-frontend` before starting**
+  3. **Rewards and ratings** (F9.1–F9.4, F7.3; ADR-039/040) · claimed
+- Staging check · `docs/staging-check-2026-12-10` · started 2026-12-10 · no new features: refresh stale status docs, open `staging` → `main` (starts nightly e2e), redeploy web-admin from staging, click through `PILOT_CHECKLIST.md` in admin + app
+- F7.5 follow-up · not started · Bogo fare locked per-km ₱5 + ₱2/km (2026-12-09, `PHASE1_LOCKED.md`), but "Delivery from ₱55" still shows in the customer app (home banner, store page, `StoreCard`) and the web-admin sidebar, read from `PHASE1_BOGO.deliveryFeeBasePhp`; make them follow the zone's fare config
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
 <!-- Only Dev B edits this block. -->
-- _(nothing claimed)_
+- F1.8 UI · `xyp-frontend` · done locally · web-admin Riders: suspend (reason) / reinstate + remark history; mobile review screen: rider's own history; shared `kyc-events` labels + tests
+- ~~F3.3 fare zones · `xyp-frontend`~~ · dropped 2026-12-04 when staging was merged: staging's per-zone fare config + quotes (ADR-025/026) kept instead; our ₱55 / 3 km + ₱7/km can be set as a per-km zone fare in the Zones editor
+- F1.7 unit photo · `xyp-frontend` · committed (`90f22c7`), not pushed · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · **on hosted** 2026-12-03 (see below) · SQL tests not run (no Docker)
+- Customer app UI · `xyp-frontend` · staging (to PR 33) merged in 2026-12-06 (`4cc218b`), not pushed · Request screen hides the form while an errand is active, now with the pay-the-store choice · not checked in the app
+- Logo + splash · `xyp-frontend` · committed `7ee62b1`, not pushed · winged-F mark in Electric Blue (`packages/shared/src/brand/logo.ts`, assets, app icons) wired into the mobile auth hero, splash and the admin sidebar/login · adds `react-native-svg` + `expo-splash-screen` · animated launch splash built (`docs/superpowers/plans/2026-12-09-splash-screen.md`); splash → sign-in flight hand-off and header lockup checked by the developer on a phone (Expo Go); native splash/icons still need a dev build · log `sessions/2026-12-09-torresypther-logo.md`
+- Tab bar · `xyp-frontend` · committed (`ede529b`), not pushed · only the active tab is labelled, in blue · next: PR `xyp-frontend` → `staging` (52 commits) · not checked in the app
 
 ## Up next (shared, ordered)
 
 <!-- Claim by moving a line into your own block. Strike through (~~) instead of deleting. -->
-0. Rider flow (ADR-022), in order: ~~F1.8 trust lock~~ → KYC experience (remark history, admin rider page, suspend UI, OTP resend, **F1.7 clearances**) → F1.9 profile + edit requests → live operations (Realtime, hide busy/stale riders) → push alerts
+
+**Pilot hardening (decided 2026-12-04, `docs/plans/pilot-hardening.md`; each its own PR):**
+
+- P1. ~~F1.10 admin "Send back"~~ · merged (PR 23), on hosted
+- P2. F1.1 real SMS OTP (Semaphore)
+- P3. F5.6 push notifications, live errand status, Activity list, customer cancel
+- P4. F6.3 / F6.4 / F7.6 rider commission credit: ledger, GCash top-up approval, online/accept guards, hold → deduct / release
+- P5. F2.8 Fastest rider offers
+- P6. F3.3 fare guards + F2.9 service fee bands; revoke `create_errand`
+- P7. F3.4 proof of delivery + "Pin was wrong"
+- P8. F3.1 Padeliver form
+
+**Earlier list** (still valid unless struck; folded items point to P-numbers):
+
+0. Rider flow (ADR-022), in order: ~~F1.8 trust lock~~ → KYC experience (remark history, admin rider page, suspend UI, OTP resend, **F1.7 clearances**) → F1.9 profile + edit requests → live operations (Realtime, hide busy/stale riders) → push alerts (→ P3)
 1. ~~Run `node setup/claude-code/install.mjs`~~ (done 2026-12-01, Rendyll) — **commit `.claude/` + `.mcp.json` + `.github/`**; Dev B just pulls. Both: set `SUPABASE_PROJECT_REF`, review ADR-019/020/021
-2. Infra: ~~apply migrations to hosted, deploy `kyc-upload`~~ (done 2026-12-02, Rendyll) · fill `supabase/seed.sql`
+2. Infra: ~~apply migrations to hosted, deploy `kyc-upload`~~ (done 2026-12-02, Rendyll; `20251202120000`–`20251203100000` + `kyc-upload` v2 done 2026-12-03, Torresypther) · fill `supabase/seed.sql`
 3. F2.4 settlement-mode selector + server eligibility
 4. F6.5 receipt-mismatch approval
 5. F2.2 show rider name/avatar in picker
-6. F3.1–F3.4 Padeliver end-to-end (Sprint 3)
-7. `ledger_entries` + `payment_intents` migrations (F6.3/F6.4), then F6.2 manual GCash proof
+6. F3.1–F3.4 Padeliver end-to-end (Sprint 3) (→ P7, P8)
+7. ~~`ledger_entries` + `payment_intents` migrations (F6.3/F6.4)~~ (→ P4, `rider_credit_ledger`), then F6.2 manual GCash proof
 8. RLS/RPC integration tests for float reserve/release + rider-pick races; lint in CI
-9. F1.7 extra clearances (Barangay / NBI-Police / tier-1 vehicle photos) — ADR-021
-10. Brand follow-through (old-palette hexes done 2026-12-01): load Figtree in mobile (`expo-font` + `@expo-google-fonts/figtree`), replace hard-coded slate grays in mobile screens with tokens, final logo/app-icon assets
+9. F1.7 extra clearances (Barangay / NBI-Police) — ADR-021; unit photo done
+10. Brand follow-through (old-palette hexes done 2026-12-01): ~~load Figtree in mobile~~ (done 2026-12-02, `xyp-frontend`), replace hard-coded slate grays in mobile screens with tokens, final logo/app-icon assets
 
 ## Blocked / needs the other dev
 
+- **Palette:** docs now follow ADR-024 (Sunset Coral / Graphite Navy) — Rendyll to confirm or say otherwise
+- **Top-ups:** which Norte GCash account receives rider top-ups, and who approves them (`OPEN_QUESTIONS.md` #10)
 - ~~Git remote still `devsdotio/sugo`~~ — repo is now `devsdotio/norte` (GitHub redirects); update local `origin` URLs when convenient
 - `supabase/config.toml` `site_url` uses port 3000; web-admin runs on 3001
 - CODEOWNERS / CONTRIBUTING still have placeholder handles
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-10 · Rendyll · Merged Dev B's winged-F logo + launch splash into staging (PR 39); `xyp-frontend` has nothing left that staging lacks
+- 2026-12-10 · Rendyll · Test hardening (ADR-034, PR 36): permission matrix, wrong-actor SQL, property + generated fare tests, races, whole-flow scripts, lint ratchet, nightly Playwright + Maestro; migration `20251207090000` on hosted. Bogo delivery fee locked per-km ₱5 + ₱2/km (`PHASE1_LOCKED.md`)
+- 2026-12-09 · Torresypther · Winged-F logo + launch splash (draw → converge → fly into the sign-in header), committed `7ee62b1`
+
+- 2026-12-06 · Torresypther · Tab bar: active tab labelled in blue, others icon-only (`ede529b`, not pushed)
+- 2026-12-06 · Torresypther · Merged staging (customer trust, PR 32–33) into `xyp-frontend`; Request-screen conflict resolved
+
+- 2026-12-05 · Rendyll · Customer trust (F1.2 / F1.11 / F2.4 partial, PR 32): name + privacy consent, ₱300 starter cap, rider track record, admin Customers page; migrations on hosted
+- 2026-12-05 · Rendyll · Realtime fix: rider errands channel crash (PR 31)
+- 2026-12-05 · Rendyll · Admin UI refresh, dashboard charts (PR 30)
+- 2026-12-03 · Torresypther · Rider registration: ID number formatted per ID type, sample placeholders, pending-review dialog after submit, step-strip / a11y fixes
+- 2026-12-03 · Torresypther · Hosted: applied `20251202120000_customer_addresses`, `20251203090000`, `20251203100000`; `kyc-upload` v2 (accepts `vehicle_photo`)
+- 2026-12-03 · Torresypther · F1.7 unit photo for every tier, make/model/color dropped (`90f22c7`)
+- 2026-12-03 · Torresypther · Rider registration: inputs kept on Back, pinned step strip, save-time validation (`20251203090000`), friendly RPC errors (`dc8f5e2`)
 - 2026-12-01 · Rendyll · F1.8 trust lock: one account per person, KYC gates, RPC-only rider writes, SQL tests (173), e2e script, test guard in CI
 - 2026-12-01 · Rendyll · Verified the blueprint-alignment tree: typecheck/tests pass, fixed `app.config.ts`, removed remaining old-palette colors, heading weights
 - 2026-12-01 · Claude · Blueprint ↔ repo alignment (ADR-019/020/021), blueprint brand applied, AI workflow (`setup/claude-code/`, `docs/team/`, Obsidian index)

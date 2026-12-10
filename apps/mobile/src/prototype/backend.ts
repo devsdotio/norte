@@ -1,0 +1,936 @@
+/**
+ * In-memory stand-in for Supabase, used only in prototype mode (see ./mode).
+ * Mirrors the server rules the screens rely on (tier caps, KYC completeness,
+ * cash-at-door minimum) and fakes the other side of each flow with time:
+ * ops approves a submitted rider after a few seconds, and a customer's
+ * errand advances on its own once a rider is picked.
+ *
+ * Nothing here touches the network. State resets when the app reloads.
+ */
+import {
+  CUSTOMER_PRIVACY_VERSION,
+  ErrandStatus,
+  KYC_CONSENT_VERSION,
+  KycDocumentReviewStatus,
+  KycEventType,
+  KycStatus,
+  PHASE1_BOGO,
+  RequestKind,
+  canEditKyc,
+  computeDeliveryFeeCentavos,
+  defaultFareConfig,
+  doorGoodsCentavos,
+  doorSettlementDueCentavos,
+  estimateRoadMeters,
+  haversineMeters,
+  isLicenseExpired,
+  missingSubmitKycKinds,
+  missingVehicleFields,
+  newCustomerGoodsLimit,
+  phpToCentavos,
+  pricingMeters,
+  serviceFeeCentavos,
+  tierCapForVehicle,
+  validateCustomerName,
+  validateRiderIdentity,
+  type CustomerTrustSettings,
+  isOverGoodsCap,
+  type KycDocumentKind,
+  type LatLng,
+  type RiderIdentityInput,
+  SettlementMode,
+  type VehicleTier,
+} from "@norte/shared";
+
+import { pesoFromCentavos } from "../features/shared/money";
+import type { CustomerAddress } from "@/lib/customer-address";
+import type { CreditLedgerRow, CreditSummary, TopupRequestRow, TopupSettings } from "@/lib/rider-credit";
+import type { DeliveryQuote, RiderFeeQuote } from "@/lib/delivery-quote";
+import type { ErrandReceiptRow } from "@/lib/errand-receipts";
+import type { ErrandCustomer, ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+import type { RiderErrorKind } from "@/lib/rider-errors";
+import type { RiderKycDocumentRow } from "@/lib/kyc-upload";
+import type { RiderPresenceRow } from "@/lib/rider-presence";
+import type { RiderProfileRow } from "@/lib/rider-profile";
+import type { RiderKycEvent } from "@/lib/rider-events";
+import type { RiderVehicleDetails } from "@/lib/rider-vehicle";
+
+import { protoDelay } from "./mode";
+import { SAMPLE_RIDERS, sampleErrandCustomer, sampleIncomingJobs } from "./mocks";
+
+export const PROTO_USER_ID = "prototype-user";
+export const PROTO_ZONE_ID = "prototype-zone-bogo";
+/** Plaza area, Bogo City — used instead of real GPS. */
+export const PROTO_COORDS = { lng: 124.0047, lat: 11.0517, accuracyMeters: 12 };
+
+/** Customer errand timeline after a rider is picked (ms since pick). */
+const CUSTOMER_TIMELINE: { at: number; status: ErrandStatus }[] = [
+  { at: 0, status: ErrandStatus.AwaitingConfirm },
+  { at: 3_000, status: ErrandStatus.Confirmed },
+  { at: 8_000, status: ErrandStatus.Purchasing },
+  { at: 14_000, status: ErrandStatus.InTransit },
+  { at: 22_000, status: ErrandStatus.Delivered },
+];
+
+type Store = {
+  profile: RiderProfileRow | null;
+  identity: RiderIdentityInput | null;
+  /** Remark history, newest last (mirrors rider_kyc_events). */
+  events: RiderKycEvent[];
+  displayName: string | null;
+  presence: RiderPresenceRow | null;
+  docs: RiderKycDocumentRow[];
+  vehicle: RiderVehicleDetails | null;
+  errands: Map<string, ErrandRow>;
+  pickedAt: Map<string, number>;
+  receipts: Map<string, ErrandReceiptRow>;
+  /** Drop-off photo per errand (ADR-031). */
+  dropoffProofs: Map<string, { storagePath: string; createdAt: string }>;
+  /** Wrong-pin reports as `${errandId}:${pin}`. */
+  pinReports: Set<string>;
+  /** Seller-paid proof per Padeliver errand. */
+  sellerProofs: Map<string, { storagePath: string | null; note: string | null }>;
+  incomingSeeded: boolean;
+  /** Commission credit (ADR-028), newest last. */
+  ledger: CreditLedgerRow[];
+  topups: TopupRequestRow[];
+  seq: number;
+};
+
+const store: Store = {
+  profile: null,
+  identity: null,
+  events: [],
+  displayName: null,
+  presence: null,
+  docs: [],
+  vehicle: null,
+  errands: new Map(),
+  pickedAt: new Map(),
+  receipts: new Map(),
+  dropoffProofs: new Map(),
+  pinReports: new Set(),
+  sellerProofs: new Map(),
+  incomingSeeded: false,
+  // Starts with enough to go online, so the prototype rider can try jobs at once.
+  ledger: [
+    {
+      id: "credit-0",
+      entry: "adjustment",
+      amountCentavos: 30_000,
+      jobId: null,
+      reason: "Prototype starting credit",
+      createdAt: new Date().toISOString(),
+    },
+  ],
+  topups: [],
+  seq: 1,
+};
+
+const nowIso = () => new Date().toISOString();
+const nextId = (prefix: string) => `${prefix}-${store.seq++}`;
+const peso = (centavos: number) => `₱${(centavos / 100).toLocaleString("en-PH")}`;
+
+/** Stand-in for a camera capture on web (no camera there). */
+export async function simulatedCapture(): Promise<{ uri: string; mimeType: string }> {
+  await protoDelay(400);
+  return { uri: "prototype://photo.jpg", mimeType: "image/jpeg" };
+}
+
+/* ------------------------------------------------------------------ */
+/* Rider profile & KYC                                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Simulated ops approval, only when asked (the review screen's prototype
+ * button). It used to approve by itself 5 s after submit, which looked like
+ * a real app letting unapproved riders in.
+ */
+export function simulateOpsApproval() {
+  const p = store.profile;
+  if (!p || p.kycStatus !== KycStatus.Pending) return;
+  store.profile = { ...p, kycStatus: KycStatus.Approved };
+  store.docs = store.docs.map((d) => ({ ...d, reviewStatus: KycDocumentReviewStatus.Approved }));
+  for (const doc of store.docs) logEvent(KycEventType.DocumentApproved, { documentKind: doc.kind });
+  logEvent(KycEventType.Approved);
+}
+
+function logEvent(event: KycEventType, extra: { documentKind?: string; note?: string } = {}) {
+  store.events.push({
+    id: nextId("event"),
+    event,
+    documentKind: extra.documentKind ?? null,
+    note: extra.note ?? null,
+    createdAt: nowIso(),
+  });
+}
+
+export async function fetchRiderKycEvents(): Promise<RiderKycEvent[]> {
+  await protoDelay(200);
+  return [...store.events].reverse();
+}
+
+export async function fetchOwnRiderProfile(): Promise<RiderProfileRow | null> {
+  await protoDelay(250);
+  return store.profile;
+}
+
+/** Mirrors rider_register (F1.8): creates the draft, or changes the tier while it is editable. */
+export async function registerRider(vehicleTier: VehicleTier): Promise<{ error?: string }> {
+  await protoDelay();
+  if (store.profile && !canEditKyc(store.profile.kycStatus)) {
+    return { error: "Your application is locked while it is under review." };
+  }
+  store.profile = {
+    profileId: PROTO_USER_ID,
+    vehicleTier,
+    kycStatus: store.profile?.kycStatus ?? KycStatus.Draft,
+    pabiliEnabled: store.profile?.pabiliEnabled ?? true,
+    padeliverEnabled: store.profile?.padeliverEnabled ?? true,
+    kycSubmittedAt: store.profile?.kycSubmittedAt ?? null,
+    kycConsentAt: store.profile?.kycConsentAt ?? null,
+    kycConsentVersion: store.profile?.kycConsentVersion ?? null,
+    kycStatusNote: store.profile?.kycStatusNote ?? null,
+  };
+  return {};
+}
+
+export async function fetchRiderIdentity(): Promise<RiderIdentityInput | null> {
+  await protoDelay(200);
+  return store.identity;
+}
+
+/** Mirrors rider_save_identity: validated, and locked once submitted. */
+export async function saveRiderIdentity(input: RiderIdentityInput): Promise<{ error?: string }> {
+  await protoDelay();
+  if (!store.profile) return { error: "Choose your vehicle tier first." };
+  if (!canEditKyc(store.profile.kycStatus)) {
+    return { error: "Your application is locked while it is under review." };
+  }
+  const errors = validateRiderIdentity(input);
+  const first = Object.values(errors)[0];
+  if (first) return { error: first };
+  store.identity = { ...input };
+  store.displayName = [input.firstName, input.lastName].join(" ").trim();
+  return {};
+}
+
+export async function setRiderServiceToggles(input: {
+  pabiliEnabled: boolean;
+  padeliverEnabled: boolean;
+}): Promise<{ profile?: RiderProfileRow; error?: string }> {
+  await protoDelay(300);
+  if (!store.profile) return { error: "Finish rider registration first." };
+  store.profile = { ...store.profile, ...input };
+  return { profile: store.profile };
+}
+
+export async function acceptKycConsent(): Promise<{ error?: string }> {
+  await protoDelay(200);
+  if (!store.profile) return { error: "Finish your profile first." };
+  store.profile = { ...store.profile, kycConsentAt: nowIso(), kycConsentVersion: KYC_CONSENT_VERSION };
+  return {};
+}
+
+export async function uploadKycDocument(input: { kind: KycDocumentKind }): Promise<{ error?: string }> {
+  await protoDelay(700);
+  if (!store.profile) return { error: "Finish your profile first." };
+  const row: RiderKycDocumentRow = {
+    kind: input.kind,
+    mimeType: "image/jpeg",
+    reviewStatus: KycDocumentReviewStatus.Pending,
+    reviewNote: null,
+    uploadedAt: nowIso(),
+  };
+  store.docs = [...store.docs.filter((d) => d.kind !== input.kind), row];
+  // Replacing a document re-opens review, as on the server.
+  if (store.profile.kycStatus !== KycStatus.Draft) {
+    store.profile = { ...store.profile, kycStatus: KycStatus.Draft, kycSubmittedAt: null };
+  }
+  return {};
+}
+
+export async function fetchKycDocuments(): Promise<RiderKycDocumentRow[]> {
+  await protoDelay(250);
+  return store.docs;
+}
+
+export async function fetchRiderVehicleDetails(): Promise<RiderVehicleDetails | null> {
+  await protoDelay(250);
+  return store.vehicle;
+}
+
+export async function saveRiderVehicleDetails(input: RiderVehicleDetails): Promise<{ error?: string }> {
+  await protoDelay();
+  if (!store.profile) return { error: "Finish your profile first." };
+  const clean = Object.fromEntries(
+    Object.entries(input).map(([k, v]) => [k, typeof v === "string" ? v.trim() || null : v]),
+  ) as RiderVehicleDetails;
+  const missing = missingVehicleFields(store.profile.vehicleTier, clean);
+  if (missing.length > 0) return { error: `Fill in every required field (${missing.length} missing).` };
+  if (clean.licenseExpiry && isLicenseExpired(clean.licenseExpiry)) {
+    return { error: "That driver's license has expired — renew it before applying." };
+  }
+  store.vehicle = { ...clean, riderId: PROTO_USER_ID };
+  return {};
+}
+
+export async function submitRiderKyc(): Promise<{ error?: string }> {
+  await protoDelay(600);
+  const p = store.profile;
+  if (!p) return { error: "Finish your profile first." };
+  if (!store.identity) return { error: "Add your name and ID number first." };
+  if (!p.kycConsentAt) return { error: "Consent is missing — retake a document so we can record it." };
+  const usable = store.docs.filter((d) => d.reviewStatus !== KycDocumentReviewStatus.Rejected).map((d) => d.kind);
+  if (missingSubmitKycKinds(p.vehicleTier, usable).length > 0) return { error: "Some photos are still missing." };
+  if (missingVehicleFields(p.vehicleTier, store.vehicle).length > 0) return { error: "Some unit details are still missing." };
+  store.profile = { ...p, kycStatus: KycStatus.Pending, kycSubmittedAt: nowIso() };
+  logEvent(KycEventType.Submitted);
+  return {};
+}
+
+/* ------------------------------------------------------------------ */
+/* Rider presence                                                      */
+/* ------------------------------------------------------------------ */
+
+function presence(): RiderPresenceRow {
+  if (!store.presence) {
+    store.presence = {
+      riderId: PROTO_USER_ID,
+      zoneId: PROTO_ZONE_ID,
+      online: false,
+      declaredCashCentavos: 0,
+      reservedFloatCentavos: 0,
+      lastLocationAt: null,
+    };
+  }
+  return store.presence;
+}
+
+export async function fetchBogoZoneId(): Promise<string> {
+  await protoDelay(150);
+  return PROTO_ZONE_ID;
+}
+
+export async function fetchOwnRiderPresence(): Promise<RiderPresenceRow | null> {
+  await protoDelay(250);
+  return store.profile ? presence() : null;
+}
+
+export async function declareRiderCashPhp(amountPhp: number): Promise<{ presence?: RiderPresenceRow; error?: string }> {
+  await protoDelay();
+  if (!store.profile) return { error: "Finish rider registration first." };
+  // Same rule as rider_update_declared_cash.
+  if (store.profile.kycStatus !== KycStatus.Approved) {
+    return { error: "Your rider account must be approved first." };
+  }
+  if (!Number.isFinite(amountPhp) || amountPhp < 0) return { error: "Enter the cash you're carrying, in pesos." };
+  const cap = tierCapForVehicle(store.profile.vehicleTier);
+  if (amountPhp > cap) return { error: `Your tier caps cash on hand at ₱${cap.toLocaleString("en-PH")}.` };
+  store.presence = { ...presence(), declaredCashCentavos: Math.round(amountPhp * 100) };
+  return { presence: store.presence };
+}
+
+export async function setRiderOnline(input: { online: boolean }): Promise<{ presence?: RiderPresenceRow; error?: string }> {
+  await protoDelay(600);
+  if (input.online && store.profile?.kycStatus !== KycStatus.Approved) {
+    return { error: "Verification must be approved before you go online." };
+  }
+  // Same rule as rider_set_online (ADR-028).
+  if (input.online && creditAvailable() < PROTO_MIN_ONLINE_CENTAVOS) {
+    return { error: `Top up at least ${peso(PROTO_MIN_ONLINE_CENTAVOS)} of credit to go online.` };
+  }
+  store.presence = {
+    ...presence(),
+    online: input.online,
+    lastLocationAt: input.online ? nowIso() : presence().lastLocationAt,
+  };
+  return { presence: store.presence };
+}
+
+export async function pushRiderLocation(): Promise<{ presence?: RiderPresenceRow; error?: string }> {
+  await protoDelay(300);
+  if (!presence().online) return { error: "Go online first to share your location." };
+  store.presence = { ...presence(), lastLocationAt: nowIso() };
+  return { presence: store.presence };
+}
+
+/* ------------------------------------------------------------------ */
+/* Commission credit (ADR-028)                                         */
+/* ------------------------------------------------------------------ */
+
+const PROTO_MIN_ONLINE_CENTAVOS = PHASE1_BOGO.commissionWalletMinBalancePhp * 100;
+const PROTO_TOPUP_SETTINGS: TopupSettings = {
+  gcashAccountName: "Norte Prototype",
+  gcashNumber: "09170000000",
+  topupMinCentavos: PHASE1_BOGO.creditTopupMinPhp * 100,
+  topupMaxCentavos: PHASE1_BOGO.creditTopupMaxPhp * 100,
+};
+
+function creditAvailable(): number {
+  return store.ledger.reduce((sum, row) => sum + row.amountCentavos, 0);
+}
+
+export async function fetchCreditSummary(): Promise<CreditSummary> {
+  await protoDelay(200);
+  return {
+    availableCentavos: creditAvailable(),
+    heldCentavos: 0,
+    minOnlineCentavos: PROTO_MIN_ONLINE_CENTAVOS,
+    pendingTopupCentavos: store.topups
+      .filter((t) => t.status === "pending")
+      .reduce((sum, t) => sum + t.amountCentavos, 0),
+  };
+}
+
+export async function fetchTopupSettings(): Promise<TopupSettings> {
+  await protoDelay(150);
+  return PROTO_TOPUP_SETTINGS;
+}
+
+export async function fetchOwnTopups(): Promise<TopupRequestRow[]> {
+  await protoDelay(200);
+  return [...store.topups].reverse();
+}
+
+export async function fetchCreditHistory(): Promise<CreditLedgerRow[]> {
+  await protoDelay(200);
+  return [...store.ledger].reverse();
+}
+
+export async function requestTopup(amountCentavos: number, reference: string): Promise<{ error?: string }> {
+  await protoDelay();
+  // Same limits as rider_request_topup.
+  if (store.topups.filter((t) => t.status === "pending").length >= 3) {
+    return { error: "You already have 3 top-ups waiting. Wait for Norte to check them." };
+  }
+  if (store.topups.some((t) => t.gcashReference === reference && t.status !== "rejected")) {
+    return { error: "That GCash reference number was already sent." };
+  }
+  store.topups.push({
+    id: nextId("topup"),
+    amountCentavos,
+    gcashReference: reference,
+    status: "pending",
+    reviewNote: null,
+    createdAt: nowIso(),
+  });
+  return {};
+}
+
+/** Simulated ops review, only when asked (the credit screen's prototype button). */
+export function simulateTopupApproval() {
+  store.topups = store.topups.map((t) => {
+    if (t.status !== "pending") return t;
+    store.ledger.push({
+      id: nextId("credit"),
+      entry: "topup",
+      amountCentavos: t.amountCentavos,
+      jobId: null,
+      reason: null,
+      createdAt: nowIso(),
+    });
+    return { ...t, status: "approved" };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Customer errands                                                    */
+/* ------------------------------------------------------------------ */
+
+/** Advance a picked errand along the simulated timeline. */
+function tick(errand: ErrandRow): ErrandRow {
+  const picked = store.pickedAt.get(errand.id);
+  if (picked == null) return errand;
+  const elapsed = Date.now() - picked;
+  const step = [...CUSTOMER_TIMELINE].reverse().find((s) => elapsed >= s.at);
+  if (!step || step.status === errand.status) return errand;
+  const next = { ...errand, status: step.status };
+  if (
+    (step.status === ErrandStatus.InTransit || step.status === ErrandStatus.Delivered) &&
+    !store.receipts.has(errand.id)
+  ) {
+    // The simulated rider bought slightly under budget.
+    store.receipts.set(errand.id, {
+      id: nextId("receipt"),
+      errandId: errand.id,
+      storagePath: "prototype/receipt.jpg",
+      mimeType: "image/jpeg",
+      goodsTotalCentavos: Math.round(errand.estimatedGoodsCentavos * 0.95),
+      createdAt: nowIso(),
+    });
+  }
+  store.errands.set(errand.id, next);
+  return next;
+}
+
+/** F1.2 — the pilot defaults stand in for `payment_settings`. */
+const PROTO_TRUST_SETTINGS: CustomerTrustSettings = {
+  goodsCapCentavos: phpToCentavos(PHASE1_BOGO.newCustomerGoodsCapPhp),
+  untilDelivered: PHASE1_BOGO.newCustomerUntilDelivered,
+};
+
+function protoDeliveredCount(): number {
+  return [...store.errands.values()].map(tick).filter((e) => e.status === ErrandStatus.Delivered).length;
+}
+
+export async function fetchCustomerTrust(): Promise<{ settings: CustomerTrustSettings; deliveredCount: number }> {
+  await protoDelay(150);
+  return { settings: PROTO_TRUST_SETTINGS, deliveredCount: protoDeliveredCount() };
+}
+
+/** Same refusal as `customer_order_gate` on the server. */
+function protoStarterCapError(settlementMode: SettlementMode, goodsCentavos: number): string | null {
+  // Same as the server (ADR-033): no prefund until F6.2, for every customer.
+  if (settlementMode === SettlementMode.CustomerPrefundRider) return "This payment option isn't available yet.";
+  if (settlementMode !== SettlementMode.RiderFrontsCod) return null;
+  const limit = newCustomerGoodsLimit(protoDeliveredCount(), PROTO_TRUST_SETTINGS);
+  if (limit === null || goodsCentavos <= limit) return null;
+  const { untilDelivered } = PROTO_TRUST_SETTINGS;
+  return (
+    `New customers can order up to ${pesoFromCentavos(limit)} of items with cash on delivery ` +
+    `until ${untilDelivered} ${untilDelivered === 1 ? "errand is" : "errands are"} delivered. ` +
+    "Choose 'I'll pay the store myself' to order more."
+  );
+}
+
+/* Delivery quotes (F3.3): same pricing rule as the server, default fare. */
+// Sample service fee bands so the prototype shows the fee (the pilot default is none).
+const PROTO_FARE = {
+  ...defaultFareConfig(),
+  serviceFeeBands: [
+    { overCentavos: 50_000, feeCentavos: 1_000 },
+    { overCentavos: 150_000, feeCentavos: 2_000 },
+  ],
+};
+const ROAD_FACTOR_PERMILLE = 1300;
+type ProtoQuote = DeliveryQuote & { kind: RequestKind; pickup: LatLng | null; dropoff: LatLng; used: boolean };
+const protoQuotes = new Map<string, ProtoQuote>();
+
+export async function quoteDelivery(input: {
+  kind: RequestKind;
+  dropoff: LatLng;
+  pickup?: LatLng | null;
+  estimatedGoodsCentavos?: number | null;
+}): Promise<{ quote?: DeliveryQuote; error?: string }> {
+  await protoDelay(450);
+  const goods = input.kind === RequestKind.Pabili ? (input.estimatedGoodsCentavos ?? 0) : 0;
+  const pickup = input.pickup ?? null;
+  let meters: number | null = null;
+  let fee = PROTO_FARE.noStoreFeeCentavos;
+  if (pickup) {
+    meters = estimateRoadMeters(Math.round(haversineMeters(pickup, input.dropoff)), ROAD_FACTOR_PERMILLE);
+    const priced = computeDeliveryFeeCentavos(PROTO_FARE, pricingMeters(meters));
+    if (priced == null) return { error: "That's farther than we deliver in Bogo City." };
+    fee = priced;
+  }
+  const quote: ProtoQuote = {
+    id: nextId("quote"),
+    feeCentavos: fee,
+    serviceFeeCentavos: serviceFeeCentavos(PROTO_FARE.serviceFeeBands, goods),
+    goodsCentavos: goods,
+    distanceMeters: meters,
+    distanceSource: pickup ? "estimate" : "none",
+    fareBasis: pickup ? PROTO_FARE.distanceBasis : "store_to_dropoff",
+    expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+    kind: input.kind,
+    pickup,
+    dropoff: input.dropoff,
+    used: false,
+  };
+  protoQuotes.set(quote.id, quote);
+  const { kind: _k, pickup: _p, dropoff: _d, used: _u, ...publicQuote } = quote;
+  return { quote: publicQuote };
+}
+
+export async function quoteRiderFees(errandId: string): Promise<{ fees?: RiderFeeQuote[]; error?: string }> {
+  await protoDelay(600);
+  const errand = store.errands.get(errandId);
+  if (!errand) return { error: "That request no longer exists." };
+  const fees: RiderFeeQuote[] = [];
+  for (const r of SAMPLE_RIDERS) {
+    const fee = computeDeliveryFeeCentavos(PROTO_FARE, (errand.distanceMeters ?? 0) + r.distanceMeters);
+    if (fee == null) continue;
+    fees.push({
+      quoteId: `proto-rider-quote-${r.riderId}`,
+      riderId: r.riderId,
+      feeCentavos: fee,
+      riderLegMeters: r.distanceMeters,
+      expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+    });
+  }
+  return { fees };
+}
+
+export async function selectRiderAtFee(
+  errandId: string,
+  riderQuoteId: string,
+): Promise<{ errand?: ErrandRow; error?: string }> {
+  const riderId = riderQuoteId.replace("proto-rider-quote-", "");
+  const errand = store.errands.get(errandId);
+  const fees = errand ? (await quoteRiderFees(errandId)).fees ?? [] : [];
+  const picked = fees.find((f) => f.riderId === riderId);
+  if (errand && picked) store.errands.set(errandId, { ...errand, deliveryFeeCentavos: picked.feeCentavos });
+  return selectRider(errandId);
+}
+
+export async function createPadeliverErrand(input: {
+  quoteId: string;
+  description: string;
+  dropoffLandmark: string;
+  pickupHint?: string;
+}): Promise<{ errand?: ErrandRow; error?: string }> {
+  await protoDelay(700);
+  const quote = protoQuotes.get(input.quoteId);
+  if (!quote) return { error: "That fee quote was not found. Check the fee again." };
+  if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
+  if (Date.parse(quote.expiresAt) < Date.now()) return { error: "That fee quote expired. Check the fee again." };
+  quote.used = true;
+  const errand: ErrandRow = {
+    id: nextId("errand"),
+    kind: RequestKind.Padeliver,
+    status: ErrandStatus.AwaitingRider,
+    settlementMode: SettlementMode.CustomerPaidSeller,
+    estimatedGoodsCentavos: 0,
+    deliveryFeeCentavos: quote.feeCentavos,
+    serviceFeeCentavos: 0,
+    description: input.description,
+    dropoffLandmark: input.dropoffLandmark,
+    pickupHint: input.pickupHint ?? null,
+    confirmExpiresAt: null,
+    fareBasis: quote.fareBasis,
+    distanceMeters: quote.distanceMeters,
+    pickupPoint: quote.pickup,
+    dropoffPoint: quote.dropoff,
+    goodsCapCentavos: null,
+  };
+  store.errands.set(errand.id, errand);
+  return { errand };
+}
+
+export async function createPabiliErrand(input: {
+  quoteId: string;
+  description: string;
+  category: PabiliCategory;
+  estimatedGoodsCentavos: number;
+  dropoffLandmark: string;
+  pickupHint?: string;
+  settlementMode: SettlementMode;
+}): Promise<{ errand?: ErrandRow; error?: string }> {
+  await protoDelay(700);
+  const quote = protoQuotes.get(input.quoteId);
+  if (!quote) return { error: "That fee quote was not found. Check the fee again." };
+  if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
+  if (Date.parse(quote.expiresAt) < Date.now()) return { error: "That fee quote expired. Check the fee again." };
+  const capError = protoStarterCapError(input.settlementMode, input.estimatedGoodsCentavos);
+  if (capError) return { error: capError };
+  // Same rule as create_errand_v2 (ADR-029).
+  const serviceFee = serviceFeeCentavos(PROTO_FARE.serviceFeeBands, input.estimatedGoodsCentavos);
+  if (serviceFee !== quote.serviceFeeCentavos) {
+    return { error: "Your budget changes the service fee. Check the fee again." };
+  }
+  quote.used = true;
+  const errand: ErrandRow = {
+    id: nextId("errand"),
+    kind: RequestKind.Pabili,
+    status: ErrandStatus.AwaitingRider,
+    settlementMode: input.settlementMode,
+    estimatedGoodsCentavos: input.estimatedGoodsCentavos,
+    deliveryFeeCentavos: quote.feeCentavos,
+    serviceFeeCentavos: serviceFee,
+    description: input.description,
+    dropoffLandmark: input.dropoffLandmark,
+    pickupHint: input.pickupHint ?? null,
+    confirmExpiresAt: null,
+    fareBasis: quote.fareBasis,
+    distanceMeters: quote.distanceMeters,
+    pickupPoint: quote.pickup,
+    dropoffPoint: quote.dropoff,
+    // Same as create_errand_v2: the cap is recorded on a new customer's rider-fronted Pabili.
+    goodsCapCentavos:
+      input.settlementMode === SettlementMode.RiderFrontsCod
+        ? newCustomerGoodsLimit(protoDeliveredCount(), PROTO_TRUST_SETTINGS)
+        : null,
+  };
+  store.errands.set(errand.id, errand);
+  return { errand };
+}
+
+export async function matchNearbyRiders(input: {
+  kind: RequestKind;
+  settlementMode: SettlementMode;
+  estimatedGoodsCentavos: number;
+}): Promise<{ riders?: NearbyRider[]; error?: string }> {
+  await protoDelay(1_200);
+  // Same rule as the server: only a rider-fronts-COD Pabili needs riders who can front the budget.
+  const fronts = input.kind === RequestKind.Pabili && input.settlementMode === SettlementMode.RiderFrontsCod;
+  return {
+    riders: fronts
+      ? SAMPLE_RIDERS.filter((r) => r.availableFloatCentavos >= input.estimatedGoodsCentavos)
+      : SAMPLE_RIDERS,
+  };
+}
+
+export async function selectRider(errandId: string): Promise<{ errand?: ErrandRow; error?: string }> {
+  await protoDelay(700);
+  const errand = store.errands.get(errandId);
+  if (!errand) return { error: "That request no longer exists." };
+  store.pickedAt.set(errandId, Date.now());
+  const next = {
+    ...errand,
+    status: ErrandStatus.AwaitingConfirm,
+    confirmExpiresAt: new Date(Date.now() + PHASE1_BOGO.riderConfirmTimeoutSeconds * 1000).toISOString(),
+  };
+  store.errands.set(errandId, next);
+  return { errand: next };
+}
+
+export async function fetchErrand(errandId: string): Promise<{ errand?: ErrandRow; error?: string }> {
+  await protoDelay(400);
+  const errand = store.errands.get(errandId);
+  if (!errand) return { error: "That request no longer exists." };
+  return { errand: tick(errand) };
+}
+
+export async function fetchErrandReceipt(errandId: string): Promise<{ receipt?: ErrandReceiptRow | null; error?: string }> {
+  await protoDelay(250);
+  return { receipt: store.receipts.get(errandId) ?? null };
+}
+
+export async function receiptSignedUrl(): Promise<{ url?: string; error?: string }> {
+  await protoDelay(200);
+  return { error: "Receipt photos aren't stored in the prototype." };
+}
+
+/* ------------------------------------------------------------------ */
+/* Rider jobs                                                          */
+/* ------------------------------------------------------------------ */
+
+const isIncoming = (e: ErrandRow) => e.status === ErrandStatus.AwaitingConfirm && !store.pickedAt.has(e.id);
+const isActive = (e: ErrandRow) =>
+  [ErrandStatus.Confirmed, ErrandStatus.Purchasing, ErrandStatus.PickingUp, ErrandStatus.InTransit].includes(
+    e.status as never,
+  ) && !store.pickedAt.has(e.id);
+
+export async function fetchIncomingErrands(): Promise<{ errands?: ErrandRow[]; error?: string }> {
+  await protoDelay(400);
+  // Customers "pick" this rider once they're online and verified.
+  if (!store.incomingSeeded && presence().online && store.profile?.kycStatus === KycStatus.Approved) {
+    store.incomingSeeded = true;
+    for (const job of sampleIncomingJobs(Date.now())) {
+      const id = nextId("job");
+      store.errands.set(id, { ...job, id });
+    }
+  }
+  return { errands: [...store.errands.values()].filter(isIncoming) };
+}
+
+export async function fetchActiveErrands(): Promise<{ errands?: ErrandRow[]; error?: string }> {
+  await protoDelay(300);
+  return { errands: [...store.errands.values()].filter(isActive) };
+}
+
+function update(errandId: string, patch: Partial<ErrandRow>): ErrandRow | undefined {
+  const errand = store.errands.get(errandId);
+  if (!errand) return undefined;
+  const next = { ...errand, ...patch };
+  store.errands.set(errandId, next);
+  return next;
+}
+
+export async function acceptErrand(errandId: string): Promise<{ errand?: ErrandRow; error?: string }> {
+  await protoDelay(600);
+  const errand = store.errands.get(errandId);
+  if (!errand) return { error: "That job is no longer available." };
+  if (errand.confirmExpiresAt && new Date(errand.confirmExpiresAt).getTime() < Date.now()) {
+    return { error: "The confirm window expired — the customer will pick again." };
+  }
+  if ([...store.errands.values()].some(isActive)) return { error: "Finish your current job first." };
+  return { errand: update(errandId, { status: ErrandStatus.Confirmed, confirmExpiresAt: null }) };
+}
+
+export async function declineErrand(errandId: string): Promise<{ errand?: ErrandRow; error?: string }> {
+  await protoDelay(400);
+  return { errand: update(errandId, { status: ErrandStatus.AwaitingRider, confirmExpiresAt: null }) };
+}
+
+export async function advanceErrand(errandId: string, toStatus: ErrandStatus): Promise<{ errand?: ErrandRow; error?: string }> {
+  await protoDelay(500);
+  if (toStatus === ErrandStatus.Delivered) return { error: "Settle the cash at the door to complete delivery." };
+  return { errand: update(errandId, { status: toStatus }) };
+}
+
+/** F1.2 — the customer's name and track record (`rider_errand_customer`), sample data. */
+export async function fetchErrandCustomer(errandId: string): Promise<ErrandCustomer | null> {
+  await protoDelay(200);
+  const errand = store.errands.get(errandId);
+  return errand ? sampleErrandCustomer(errand.goodsCapCentavos) : null;
+}
+
+export async function submitErrandReceipt(input: {
+  errandId: string;
+  goodsTotalCentavos: number;
+  confirmOverCap?: boolean;
+}): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string; kind?: RiderErrorKind }> {
+  await protoDelay(900);
+  if (!(input.goodsTotalCentavos > 0)) return { error: "Enter the total printed on the receipt." };
+  // Same refusal as rider_submit_receipt.
+  const cap = store.errands.get(input.errandId)?.goodsCapCentavos ?? null;
+  if (isOverGoodsCap(input.goodsTotalCentavos, cap) && !input.confirmOverCap) {
+    return { error: "This receipt is over the new customer's limit. Confirm it to continue.", kind: "over_limit" };
+  }
+  store.receipts.set(input.errandId, {
+    id: nextId("receipt"),
+    errandId: input.errandId,
+    storagePath: "prototype/receipt.jpg",
+    mimeType: "image/jpeg",
+    goodsTotalCentavos: input.goodsTotalCentavos,
+    createdAt: nowIso(),
+  });
+  const next = update(input.errandId, { status: ErrandStatus.InTransit });
+  return next ? { errand: { id: next.id, status: next.status } } : { error: "That job no longer exists." };
+}
+
+export async function settleErrand(input: {
+  errandId: string;
+  cashCollectedCentavos: number;
+  tipCentavos: number;
+}): Promise<{ errand?: ErrandRow; error?: string }> {
+  await protoDelay(700);
+  const errand = store.errands.get(input.errandId);
+  if (!errand) return { error: "That job no longer exists." };
+  if (!store.dropoffProofs.has(errand.id)) return { error: "Take the drop-off photo before you collect payment." };
+  const due = doorSettlementDueCentavos({
+    goodsCentavos: doorGoodsCentavos({
+      kind: errand.kind,
+      settlementMode: errand.settlementMode,
+      goodsCentavos: store.receipts.get(errand.id)?.goodsTotalCentavos ?? 0,
+    }),
+    deliveryFeeCentavos: errand.deliveryFeeCentavos,
+    serviceFeeCentavos: errand.serviceFeeCentavos,
+    tipCentavos: input.tipCentavos,
+  });
+  if (input.cashCollectedCentavos < due) return { error: `Collect at least ${peso(due)} before completing.` };
+  return { errand: update(errand.id, { status: ErrandStatus.Delivered }) };
+}
+
+/* Proof of delivery + wrong pin (ADR-031) */
+
+export async function submitDropoffProof(
+  errandId: string,
+): Promise<{ proof?: { storagePath: string; createdAt: string }; error?: string }> {
+  await protoDelay(700);
+  const errand = store.errands.get(errandId);
+  if (!errand || errand.status !== ErrandStatus.InTransit) return { error: "This errand has already moved on. Pull down to see the latest." };
+  const proof = { storagePath: "prototype/dropoff.jpg", createdAt: nowIso() };
+  store.dropoffProofs.set(errandId, proof);
+  return { proof };
+}
+
+export async function fetchDropoffProof(
+  errandId: string,
+): Promise<{ proof?: { storagePath: string; createdAt: string } | null; error?: string }> {
+  await protoDelay(200);
+  return { proof: store.dropoffProofs.get(errandId) ?? null };
+}
+
+export async function proofSignedUrl(): Promise<{ url?: string; error?: string }> {
+  await protoDelay(200);
+  return { error: "Photos aren't stored in the prototype." };
+}
+
+export async function reportWrongPin(errandId: string, pin: string): Promise<{ error?: string }> {
+  await protoDelay(500);
+  const key = `${errandId}:${pin}`;
+  if (store.pinReports.has(key)) return { error: "You already reported this pin. Norte will look into it." };
+  store.pinReports.add(key);
+  return {};
+}
+
+export async function fetchMyPinReports(): Promise<Set<string>> {
+  return new Set(store.pinReports);
+}
+
+/* Seller-paid proof (Padeliver, F3.4) */
+
+export async function attachSellerProof(
+  errandId: string,
+  hasScreenshot: boolean,
+  note: string,
+): Promise<{ proof?: { storagePath: string | null; note: string | null }; error?: string }> {
+  await protoDelay(500);
+  const proof = { storagePath: hasScreenshot ? "prototype/seller.png" : null, note: note.trim() || null };
+  if (!proof.storagePath && !proof.note) return { error: "Add a screenshot or a note." };
+  store.sellerProofs.set(errandId, proof);
+  return { proof };
+}
+
+export async function fetchSellerProof(
+  errandId: string,
+): Promise<{ proof?: { storagePath: string | null; note: string | null } | null; error?: string }> {
+  await protoDelay(200);
+  return { proof: store.sellerProofs.get(errandId) ?? null };
+}
+
+// ---------------------------------------------------------------------------
+// Customer places (ADR-023)
+// ---------------------------------------------------------------------------
+
+let protoPlace: CustomerAddress | null = null;
+
+export async function fetchDefaultCustomerAddress(): Promise<CustomerAddress | null> {
+  await protoDelay(200);
+  return protoPlace;
+}
+
+/** Prototype GPS is always the Bogo plaza, so every point is in the zone. */
+export async function customerZoneAt(): Promise<string | null> {
+  await protoDelay(250);
+  return PHASE1_BOGO.zoneSlug;
+}
+
+export async function saveCustomerAddress(input: {
+  barangay: string;
+  landmark: string;
+  label: import("@norte/shared").PlaceLabel;
+  coords?: { lng: number; lat: number };
+}): Promise<{ address?: CustomerAddress; error?: string }> {
+  await protoDelay(500);
+  protoPlace = {
+    id: nextId("place"),
+    label: input.label,
+    barangay: input.barangay,
+    landmark: input.landmark,
+    hasPin: !!input.coords,
+    location: input.coords ?? null,
+  };
+  return { address: protoPlace };
+}
+
+// ---------------------------------------------------------------------------
+// Customer name and privacy consent (F1.2)
+// ---------------------------------------------------------------------------
+
+let protoPrivacyVersion: string | null = null;
+
+export async function fetchOwnCustomerProfile(): Promise<{
+  displayName: string;
+  privacyVersion: string | null;
+}> {
+  await protoDelay(200);
+  return { displayName: store.displayName ?? "", privacyVersion: protoPrivacyVersion };
+}
+
+/** Mirrors customer_complete_profile: null keeps the name; consent is always the current version. */
+export async function completeCustomerProfile(input: { displayName: string | null }): Promise<void> {
+  await protoDelay();
+  if (input.displayName !== null) {
+    const checked = validateCustomerName(input.displayName);
+    if (!checked.ok) throw new Error(checked.error);
+    if (store.identity && checked.name !== store.displayName) {
+      throw new Error("Your name is locked to your verified rider account.");
+    }
+    store.displayName = checked.name;
+  }
+  protoPrivacyVersion = CUSTOMER_PRIVACY_VERSION;
+}

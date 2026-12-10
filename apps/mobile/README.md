@@ -18,12 +18,19 @@ cp .env.example .env
 pnpm install
 ```
 
-3. Run (pick flavor):
+3. Run (pick flavor and data mode; stop Expo before any `pnpm install`):
 
 ```bash
-pnpm --filter @norte/mobile dev:customer
-pnpm --filter @norte/mobile dev:rider
+pnpm --filter @norte/mobile live:customer   # hosted Supabase
+pnpm --filter @norte/mobile live:rider      # hosted Supabase
+pnpm --filter @norte/mobile dev:customer    # prototype: in-memory fake backend
+pnpm --filter @norte/mobile dev:rider       # prototype
 ```
+
+**Prototype mode** (`src/prototype/`) is on by default in development: no network, fake riders and
+errands, state resets on reload. `EXPO_PUBLIC_PROTOTYPE=0` (set by `live:*`) uses Supabase.
+
+Tests: `pnpm --filter @norte/mobile test` (Vitest, `src/**/*.test.ts`).
 
 ### Phone OTP (F1.1) — fix “Unsupported phone provider”
 
@@ -47,6 +54,14 @@ That error means **Phone auth is off** on the Supabase project your `EXPO_PUBLIC
 ## Rider onboarding (F1.2 / F1.3)
 
 Rider flavor: after OTP, display name + tier → `rider_profiles` insert with `kyc_status = draft` → unit details (tiers 2–4) → six in-app camera captures (gov ID, license front/back, OR, CR, selfie; tier 1 = ID + selfie) posted to the `kyc-upload` Edge Function → consent → `rider_submit_kyc()` moves the rider to `pending` → web-admin **KYC queue** reviews each document (ADR-017/018). Deploy `kyc-upload` first or uploads fail.
+
+## Maps (ADR-025)
+
+`src/features/map/`: MapLibre GL JS (pinned, Subresource Integrity) with OpenFreeMap tiles inside
+`react-native-webview` (sandboxed iframe on web). Works in Expo Go; no API key, no cost.
+`PinPickerModal` places drop-off/store pins; the Pabili form asks the server for the fee
+(`src/lib/delivery-quote.ts` → `quote_delivery`) and orders with that quote. Rider job cards show the
+pins and open Google Maps directions by plain link. Map centre: `PHASE1_BOGO.mapCenter`.
 
 ## EAS
 

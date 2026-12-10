@@ -1,0 +1,156 @@
+import {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type Ref,
+} from "react";
+import { Linking, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { WebView } from "react-native-webview";
+import type { ShouldStartLoadRequest, WebViewMessageEvent } from "react-native-webview/lib/WebViewTypes";
+
+import {
+  buildMapHtml,
+  injectableCommand,
+  parseMapMessage,
+  type MapCommand,
+  type MapPin,
+  type MapPoint,
+} from "./map-html";
+import { MapFallback } from "./MapFallback";
+import { PIN_COLORS } from "./pin-colors";
+
+/**
+ * react-native-webview 14's props type (iOS & Android & Windows intersected)
+ * collapses to `never` under React Native 0.88's types, so the props used here
+ * are typed by hand.
+ */
+type MapWebViewHandle = { injectJavaScript: (script: string) => void };
+type MapWebViewProps = {
+  ref?: Ref<MapWebViewHandle>;
+  source: { html: string };
+  originWhitelist: string[];
+  onMessage: (event: WebViewMessageEvent) => void;
+  onError: () => void;
+  onShouldStartLoadWithRequest: (request: ShouldStartLoadRequest) => boolean;
+  javaScriptEnabled: boolean;
+  domStorageEnabled: boolean;
+  scrollEnabled: boolean;
+  bounces: boolean;
+  overScrollMode: "never";
+  setSupportMultipleWindows: boolean;
+  style?: StyleProp<ViewStyle>;
+};
+const MapWebView = WebView as unknown as ComponentType<MapWebViewProps>;
+
+export type NorteMapHandle = {
+  /** Moves the map (picker: "use my location"). */
+  flyTo: (point: MapPoint, zoom?: number) => void;
+};
+
+export type NorteMapProps = {
+  /** Where the map opens. Read once; later changes are ignored (use `flyTo`). */
+  initialCenter: MapPoint;
+  initialZoom?: number;
+  /** Pan and zoom by touch. Off for read-only previews. */
+  interactive?: boolean;
+  pins?: MapPin[];
+  /** Zoom to show every pin whenever `pins` change. */
+  fitPins?: boolean;
+  /** Map centre after each move (the picker's pin is the centre). */
+  onCenterChange?: (center: MapPoint) => void;
+  style?: StyleProp<ViewStyle>;
+  ref?: Ref<NorteMapHandle>;
+  accessibilityLabel?: string;
+};
+
+/** OpenFreeMap tiles in a WebView (ADR-025). No API key; works in Expo Go. */
+export function NorteMap(props: NorteMapProps) {
+  const { initialCenter, initialZoom, interactive = true, pins, fitPins = false } = props;
+  const web = useRef<MapWebViewHandle>(null);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const onCenter = useRef(props.onCenterChange);
+  onCenter.current = props.onCenterChange;
+
+  // Built once per mount: a new html string would reload the page.
+  const html = useMemo(
+    () => buildMapHtml({ center: initialCenter, zoom: initialZoom ?? 15, interactive, colors: PIN_COLORS }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initial centre/zoom are read once per mount on purpose
+    [interactive],
+  );
+
+  const send = (command: MapCommand) => web.current?.injectJavaScript(injectableCommand(command));
+
+  useImperativeHandle(props.ref, () => ({
+    flyTo: (point, zoom) => send({ cmd: "flyTo", lng: point.lng, lat: point.lat, zoom }),
+  }));
+
+  useEffect(() => {
+    if (ready) send({ cmd: "setPins", pins: pins ?? [], fit: fitPins });
+  }, [ready, pins, fitPins]);
+
+  function onMessage(event: WebViewMessageEvent) {
+    const m = parseMapMessage(event.nativeEvent.data);
+    if (!m) return;
+    if (m.type === "ready") {
+      setFailed(false);
+      setReady(true);
+    } else if (m.type === "error") {
+      setFailed(true);
+    } else if (m.type === "center") {
+      onCenter.current?.({ lng: m.lng, lat: m.lat });
+    }
+  }
+
+  if (failed) {
+    return (
+      <MapFallback
+        style={props.style}
+        onRetry={() => {
+          setFailed(false);
+          setReady(false);
+          setReloadKey((k) => k + 1);
+        }}
+      />
+    );
+  }
+
+  return (
+    <View style={[styles.box, props.style]} accessibilityLabel={props.accessibilityLabel}>
+      <MapWebView
+        key={reloadKey}
+        ref={web}
+        source={{ html }}
+        originWhitelist={["*"]}
+        onMessage={onMessage}
+        javaScriptEnabled
+        domStorageEnabled
+        scrollEnabled={false}
+        bounces={false}
+        overScrollMode="never"
+        setSupportMultipleWindows={false}
+        onError={() => setFailed(true)}
+        // Attribution links (OpenStreetMap, OpenFreeMap) open in the browser, not in the map.
+        onShouldStartLoadWithRequest={(req) => {
+          if (req.url === "about:blank" || req.url.startsWith("data:")) return true;
+          if (req.isTopFrame === false) return true;
+          if (/^https:\/\//.test(req.url) && req.navigationType === "click") {
+            void Linking.openURL(req.url);
+            return false;
+          }
+          return req.url.startsWith("about:");
+        }}
+        style={styles.web}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { overflow: "hidden" },
+  web: { flex: 1, backgroundColor: "transparent" },
+});

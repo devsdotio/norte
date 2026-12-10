@@ -35,15 +35,34 @@ export function commissionOnDeliveryCentavos(
 }
 
 /**
+ * Goods the customer pays the rider for at the door: only on a `rider_fronts_cod`
+ * Pabili (the rider bought them). Pay-the-store, prefunded and Padeliver errands: 0.
+ * Mirrors `rider_settle_errand`. Feed the result to `doorSettlementDueCentavos`.
+ */
+export function doorGoodsCentavos(input: {
+  kind: RequestKind;
+  settlementMode: SettlementMode;
+  goodsCentavos: number;
+}): number {
+  return input.kind === RequestKind.Pabili && input.settlementMode === SettlementMode.RiderFrontsCod
+    ? input.goodsCentavos
+    : 0;
+}
+
+/**
  * F2.6 — cash the customer owes at the door, in centavos.
  * Goods are only collected for `rider_fronts_cod` Pabili (prefunded goods are already paid).
  */
 export function doorSettlementDueCentavos(input: {
   goodsCentavos: number;
   deliveryFeeCentavos: number;
+  /** Pabili service fee (ADR-029), 100% to the rider. */
+  serviceFeeCentavos?: number;
   tipCentavos?: number;
 }): number {
-  return input.goodsCentavos + input.deliveryFeeCentavos + (input.tipCentavos ?? 0);
+  return (
+    input.goodsCentavos + input.deliveryFeeCentavos + (input.serviceFeeCentavos ?? 0) + (input.tipCentavos ?? 0)
+  );
 }
 
 /** F2.6 — change handed back to the customer; never negative. */

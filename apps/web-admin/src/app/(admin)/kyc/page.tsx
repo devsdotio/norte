@@ -1,9 +1,13 @@
+import { KycStatus } from "@norte/shared";
+
 import { AdminHeader } from "@/components/admin/header";
 import { KycQueueTable } from "@/components/kyc/kyc-queue-table";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Notice } from "@/components/ui/notice";
 import { fetchKycDocumentsForRiders, fetchRiderVehicleDetails } from "@/lib/admin/kyc-documents";
 import { fetchKycReuseFlags } from "@/lib/admin/kyc-duplicates";
 import { fetchKycQueue } from "@/lib/admin/kyc";
+import { friendlyAdminError } from "@/lib/friendly-error";
 
 export default async function KycPage() {
   let rows: Awaited<ReturnType<typeof fetchKycQueue>> = [];
@@ -24,29 +28,43 @@ export default async function KycPage() {
     vehicleByRider = vehicles;
     reuseByRider = reuse;
   } catch (e) {
-    loadError =
-      e instanceof Error
-        ? e.message
-        : "Could not load queue. Check SUPABASE_SERVICE_ROLE_KEY in apps/web-admin/.env.";
+    loadError = friendlyAdminError(e, "We couldn't load the review queue. Refresh the page to try again.");
   }
+
+  const count = (status: string) => rows.filter((row) => row.kycStatus === status).length;
 
   return (
     <>
-      <AdminHeader section="Trust" title="KYC queue" />
+      <AdminHeader
+        section="Trust"
+        title="KYC queue"
+        stats={
+          loadError
+            ? undefined
+            : [
+                {
+                  label: "Waiting for review",
+                  value: String(count(KycStatus.Pending)),
+                  note: "new or updated",
+                  tone: count(KycStatus.Pending) > 0 ? "accent" : "default",
+                },
+                { label: "Sent back", value: String(count(KycStatus.Resubmit)), note: "waiting on the rider" },
+                { label: "Rejected", value: String(count(KycStatus.Rejected)), note: "kept here so it can be undone" },
+              ]
+        }
+      />
       <Card>
         <CardTitle className="mb-1">Riders awaiting review</CardTitle>
-        <p className="mb-2 text-xs text-slate-500">
-          Rejected riders stay in this list so you can undo a mistake. Undo the reject before approving.
-        </p>
-        <p className="text-sm text-slate-600">
-          Review each document (license front/back, OR, CR, government ID) and the unit details
-          against what the rider typed. The verification selfie is taken in-app and must be
-          compared to the license before you approve. A rider can only be approved once every
-          required document is approved. A government ID, license or plate already held by another
-          rider is blocked when the rider submits; the flags below are extra hints to check.
+        <p className="max-w-3xl text-xs text-ink-muted">
+          Open a rider&apos;s photos to zoom, rotate and compare them side by side with what they
+          typed. Approve every photo, then the rider. ID, license or plate numbers already held by
+          another rider are blocked on submit; duplicate flags are extra hints. Rejected riders stay
+          here so a mistake can be undone.
         </p>
         {loadError ? (
-          <div className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-800">{loadError}</div>
+          <Notice tone="danger" title="Couldn't load the KYC queue" className="mt-4">
+            {loadError}
+          </Notice>
         ) : (
           <KycQueueTable
             rows={rows}

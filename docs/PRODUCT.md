@@ -9,6 +9,14 @@
 
 Norte is a **provincial pasabuy and delivery** platform. Customers describe what they need; **choose a nearby rider**; the rider **confirms**, then **buys and/or picks up** items and delivers. Vehicle **tiers** (bicycle → sedan) control capacity and trust—not a traditional mall-style merchant marketplace at launch.
 
+## Why Norte (selling point)
+
+- **You choose your rider — or speed.** Pick a rider you know and trust (your *suki*: name, tier, rating, their fee), or tap **Fastest rider** and the closest eligible riders get the job at once (ADR-027). Big apps only dispatch.
+- **Local riders, local places.** Bogo riders onboarded directly (bicycle to sedan); landmark-first addresses (ADR-023).
+- **A fee you see before you order.** Distance-based, quoted by the server and locked; it never changes after you order (ADR-026).
+- **Riders protected too.** Cash fronted for Pabili is capped by tier and reserved per job; commission comes from prepaid credit, so riders are never chased for it (ADR-028).
+- **Built to grow.** Dispatch, credit, quotes and proofs are shared by every service, so rides (Sakay/Barkada) and later modules plug in (`MODULES.md`).
+
 **Target launch:** Bogo City, Cebu → **4th District, North Cebu** via `service_zones`.
 
 **Phase 1:** Norte **Pabili** + Norte **Padeliver** + rider onboarding + payments/float rules.  
@@ -17,9 +25,9 @@ Norte is a **provincial pasabuy and delivery** platform. Customers describe what
 ## Core customer journey
 
 1. **Create request** — text, photos, category (food, grocery, pharmacy, other), estimated budget, pickup hint, drop-off + landmarks.
-2. **Pick a rider** — see online riders (tier, rating, available float for your estimate).
+2. **Get a rider** — **Pick my rider** from online riders who can take it (tier, rating, each rider's fee), or **Fastest rider** (first eligible rider to accept). Fee is quoted and locked before ordering.
 3. **Rider confirms** — accept or decline; job starts only after confirm.
-4. **Fulfillment** — Pabili: rider purchases (receipt); Padeliver: pickup only.
+4. **Fulfillment** — Pabili: rider purchases (receipt photo + actual total); Padeliver: pickup only. Live status and push alerts (ADR-032); drop-off photo as proof (ADR-031).
 5. **Settle** — per mode in [`PAYMENTS.md`](./PAYMENTS.md) (COD with rider float, prefund, or delivery-only).
 
 ## Service verticals
@@ -39,7 +47,7 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 
 | Mode | Plain language |
 |------|----------------|
-| **Rider fronts (COD)** | Small Pabili: rider pays store, customer reimburses goods + ₱55 flat delivery (+ tip) at door |
+| **Rider fronts (COD)** | Small Pabili: rider pays store, customer reimburses goods + the quoted delivery fee (distance-based per zone, ADR-026; pilot default ₱55 flat) + Pabili service fee if the zone sets one (ADR-029) (+ tip) at door |
 | **Payment-first** | Large/custom: prefund rider (GCash/Xendit) or pay store before rider buys |
 | **Delivery only** | Padeliver: customer pays **delivery fee** on arrival |
 
@@ -58,7 +66,7 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 
 ## Platform mechanics
 
-- **Customer-picked rider** (not dispatch-only); system still filters by distance, tier, cargo size, float.
+- **Customer chooses** Pick my rider or Fastest rider (ADR-027); the server filters by zone, distance, KYC, service toggle, tier, float and commission credit. Cargo-size filtering is planned (F3.2), not built.
 - Driver **multi-service toggles** (Pabili / Padeliver / later ride).
 - **Float + settlement mode** enforced server-side before accept.
 - Safety: pre-shift selfie, live share link, SOS, ratings (`COMPLIANCE.md`).
@@ -66,41 +74,89 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 ## Business model
 
 - **12%** commission on the **delivery fee** at pilot (10–15% target when zones vary).
-- Driver **commission wallet** for platform deductions—separate from pasabuy cash float.
+- Rider **prepaid commission credit** (GCash top-up, admin-approved; ₱200 to go online; held per job, deducted on delivery — ADR-028), separate from pasabuy cash float.
+- Pabili **service fee** by item budget (per zone, default ₱0) goes to the rider (ADR-029).
 - Optional later: featured store pins in discovery.
 
 ## Brand
 
-Source: concept blueprint §8 (ADR-020). Tokens: `packages/shared/src/brand/tokens.ts` — apps import
-from there; web-admin mirrors them in `tailwind.config.ts`.
+Palette: ADR-024 (keeps the Sunset Coral palette over the blueprint's Volt Lime / Midnight Ink in ADR-020;
+Figtree from ADR-020 stays). Palette: `packages/shared/src/brand/tokens.ts`.
+
+**Design tokens** (`packages/shared/src/brand/design-tokens.ts`) are the one UI language for every portal:
+colour by role (`uiColor`, AA-checked in tests), status tones (`uiTone`, `status-tones.ts`), spacing, radii,
+the Figtree ramp, motion (`uiMotion`: durations, easings, springs, stagger) and the soft-3D look — bevelled
+depth (`uiDepth`) and top-lit sheens (`uiSheen`). Mobile reads them in `apps/mobile/src/components/kit/theme.ts`
+(Android drops blurred layers for frame rate); web-admin turns them into Tailwind utilities in
+`apps/web-admin/tailwind.config.ts` (`text-ink-muted`, `bg-surface-card`, `shadow-card`, `bg-sheen-light`,
+`duration-fast`, `animate-rise-in`, …) with admin twins of the kit in `src/components/ui/` (Button, Badge, Notice,
+EmptyState, ReasonField, TableFrame). Don't hard-code a hex, shadow, duration or easing in an app — add a token.
+
+Motion: feedback ≤ 100 ms, transitions ≤ 320 ms, entrances ≤ 360 ms, travel ≤ 10 px; everything respects the OS
+reduced-motion setting.
 
 ### Core palette
 
 | Role | Name | Hex | Use |
 |------|------|-----|-----|
-| Signature 1 | Electric Blue | `#3760F8` | Emblem base, headers, hero surfaces, tracking bars |
-| Signature 2 | Volt Lime | `#D2FC5A` | Primary buttons, speed accents, active states — **always with Midnight Ink text** |
-| Dark surface | Midnight Ink | `#17161C` | Text, app icon background, dark-mode surfaces |
-| Light surface | Lavender Mist | `#DAD9FB` | Backgrounds, cards, dividers, wordmark on dark |
+| Signature 1 | Electric Blue | `#3760F8` | Headers, hero surfaces, tracking bars; in the app, selection and information (chosen chips, options, radios, checkboxes, date lists, info icons) and the rider registration header |
+| Signature 2 | Sunset Coral | `#FF7A59` | Primary buttons, accents, active states — **always with Graphite Navy text** (white on coral fails WCAG AA) |
+| Dark surface | Graphite Navy | `#12141F` | Text, mobile dark surfaces, header blocks; neutrals on it are `graphiteColors` |
+| Light surface | Lavender Mist | `#DAD9FB` | Backgrounds, cards, dividers; in the app, the surface behind a selected option or a notice |
 
-Functional colors (errors, warnings) are separate from the brand: `feedbackColors` / Tailwind `danger`.
+Functional colors (errors, warnings, success) are separate from the brand: `uiColor.danger/warning/success` (+ `*Soft`) / Tailwind `danger`, `warning`, `success`; `feedbackColors` for charts.
 
 ### Service accents
 
-| Service | Accent | Hex |
-|---------|--------|-----|
-| Pabili | Volt Lime | `#D2FC5A` |
-| Padeliver | Electric Blue | `#3760F8` |
-| Sakay | Lavender Mist | `#DAD9FB` |
-| Barkada | Midnight Ink | `#17161C` |
+| Service | Hex |
+|---------|-----|
+| Pabili | `#EF4444` |
+| Padeliver | `#F59E0B` |
+| Sakay | `#10B981` |
+| Barkada | `#2563EB` |
 
 ### Typography
 
 **Figtree** everywhere — ExtraBold (800) for wordmark/display at −0.03em tracking; Regular/Medium/SemiBold for UI.
-Web-admin loads it via `next/font`. Mobile still uses the system font until `expo-font` + Figtree are added (see WORKBOARD).
+Web-admin loads it via `next/font`. Mobile loads it with `expo-font` in `apps/mobile/app/_layout.tsx` and sets it only
+through `font` in `apps/mobile/src/components/kit/theme.ts` — one family per weight, never `fontWeight`.
 
 ### Logo & usage
 
-Winged-circle emblem (three stacked layers: Volt Lime + Lavender Mist wing sweeps over an Electric Blue base).
-App icon: full-color emblem centered on a Midnight Ink squircle, no wordmark. 1-color black/white versions for
-receipts, uniforms, box stencils. **Final assets pending** — placeholder Expo icons in `apps/mobile/assets`.
+The mark is the **winged-F emblem**: three stacked layers (top wing, middle wing, base drop) whose thin swooshes
+are gaps, always drawn in **one colour** (ADR-024 palette):
+
+| Variant | Fill | Use on |
+|---------|------|--------|
+| `color` | Electric Blue `#3760F8` | White / light surfaces (admin sidebar, admin login form) |
+| `onBlue` | White | Electric Blue surfaces (mobile sign-in hero, launch splash and loading screen, app icon) |
+| `onDark` | White | Graphite Navy surfaces (admin login brand panel) |
+| `mono` | `currentColor` | Receipts, uniforms, box stencils — inherits the text colour |
+
+Lockup: mark, then the "norte" wordmark with the Sunset Coral dot; the mark is ~1.3× the wordmark's cap height and
+sits on its baseline. Next to the wordmark the mark is decorative (screen readers hear "norte" once); alone it is
+labelled "Norte".
+
+**App icon:** white mark centred on Electric Blue, no wordmark (Android adaptive icon background `#3760F8`; admin
+favicon `apps/web-admin/src/app/icon.svg` is the same on a rounded square).
+
+Source of truth: path data and variants in `packages/shared/src/brand/logo.ts` (`logoMark`, `logoVariants`,
+`logoSvg`); static SVGs in `packages/shared/src/brand/assets/`. Apps render the paths — mobile
+`apps/mobile/src/components/kit/logo.tsx` (`<LogoMark>`, react-native-svg), admin
+`apps/web-admin/src/components/ui/logo-mark.tsx` and `wordmark.tsx` — never a copied bitmap.
+
+**Launch splash** ("B spring, gentle"; spec `docs/superpowers/specs/2026-12-09-splash-screen-design.md`): the native
+splash is plain Electric Blue (`expo-splash-screen`, no image). The app then draws the white mark's outline piece by
+piece on springs and fills each piece in place (no per-piece pop, so nothing snaps once the outlines meet). The emblem
+stands alone, 150 pt wide and optically centred, with no wordmark or tagline
+(revised 2026-12-09). Each outline draws both ways from the far side and closes in the corner where the three pieces
+meet (`logoMark.corner`), ~0.9 s per piece, 0.2 s apart, then fills. Each outline is clipped to its own piece, so
+the lines never overlap and trace exactly the final silhouette. The finished emblem keeps drifting toward the
+viewer, then hands off to the first screen, which has already loaded underneath (`SplashOverlay` in the root layout).
+Into sign-in, the emblem flies and shrinks into the header logo (0.62 s), the blue drops away unseen (the hero is the same
+blue), the form sheet slides up from the bottom edge and "norte" slides out beside the logo: no fade. Into any other screen,
+the emblem zooms through as the splash fades (0.45 s). The splash itself lasts 2 s.
+It plays **once per cold start** and holds its last frame until sign-in is ready (a coral spinner joins after 2.5 s);
+later waits (e.g. the rider gate) show the still frame (`LaunchLoading`). Reduce motion → the still frame at once.
+Spring values: `uiMotion.splash` (`packages/shared/src/brand/design-tokens.ts`); timing:
+`apps/mobile/src/lib/splash-timeline.ts`; components: `apps/mobile/src/components/splash/`.

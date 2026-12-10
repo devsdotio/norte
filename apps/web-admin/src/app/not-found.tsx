@@ -1,10 +1,13 @@
 import Link from "next/link";
 
+import { buttonClass } from "@/components/ui/button";
+
 export default function NotFound() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface p-6">
-      <p className="font-display text-2xl font-extrabold tracking-[-0.03em] text-brand-ink">Page not found</p>
-      <Link href="/" className="rounded-xl bg-brand-blue px-4 py-2 text-sm font-semibold text-white">
+      <h1 className="text-title text-ink">Page not found</h1>
+      <p className="text-sm text-ink-muted">The link may be old, or the page moved.</p>
+      <Link href="/" className={buttonClass("primary")}>
         Back to dashboard
       </Link>
     </div>

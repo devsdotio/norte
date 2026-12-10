@@ -16,7 +16,7 @@ One Expo app (`apps/mobile`) with build flavors for customer vs rider. Shared na
 
 ## ADR-003 — Maps provider deferred
 
-**Status:** Accepted
+**Status:** Superseded by ADR-025 (2026-12-03)
 
 Feature code depends on `MapsProvider` in `@norte/shared`. Pick Google, Mapbox, or hybrid after Bogo pilot.
 
@@ -50,6 +50,8 @@ Phase 1 ships **Norte Pabili**, **Norte Padeliver**, customer-picked riders, flo
 
 Core loop: customer request → **customer picks rider** → rider **confirms** → rider **buys and/or picks up** → settle. Not merchant-catalog-first.
 
+**Extended by ADR-027 (2026-12-04):** the customer can also choose **Fastest rider**, which offers the job to the closest eligible riders at once.
+
 ## ADR-009 — Settlement modes & rider float
 
 **Status:** Accepted
@@ -66,7 +68,7 @@ Three modes per `docs/PAYMENTS.md`:
 
 **Status:** Accepted
 
-Bogo-only zone, tier caps ₱500–₱5,000, 110% float reserve, ₱55 delivery base, 12% commission on delivery fee only, 5-minute rider confirm window, customer re-picks on decline. See `docs/PHASE1_LOCKED.md`.
+Bogo-only zone, tier caps ₱500–₱5,000, 110% float reserve, ₱55 delivery base (since 2026-12-03 a per-zone fare set by ops, ADR-026; ₱55 flat is the seeded default), 12% commission on delivery fee only, 5-minute rider confirm window, customer re-picks on decline. See `docs/PHASE1_LOCKED.md`.
 
 ## ADR-011 — Modular boundaries
 
@@ -108,7 +110,7 @@ Clients may not mutate trust or float state through table writes. `rider_profile
 
 **Status:** Accepted
 
-Rider verification (F1.4/F1.5) collects a government ID, **both sides of the driver's license**, the vehicle **OR and CR**, and a **verification selfie**. Every KYC image (ID, license sides, OR/CR and selfie) is captured through the in-app camera only — gallery uploads are blocked — and ops compares the selfie to the license front by eye; automated liveness / face-match stays Phase 2 (vendor decision in `OPEN_QUESTIONS.md`). Errand receipt photos may still come from the gallery; they are not identity evidence.
+Rider verification (F1.4/F1.5) collects a government ID, **both sides of the driver's license**, the vehicle **OR and CR**, and a **verification selfie**. Every KYC image (ID, license sides, OR/CR and selfie) is captured through the in-app camera only — gallery uploads are blocked — and ops compares the selfie to the license front by eye; automated liveness / face-match stays Phase 2 (vendor decision in `OPEN_QUESTIONS.md`). Receipt and drop-off photos are camera-only too (ADR-028 amendment, ADR-031). The one gallery pick in the app is a Padeliver customer's seller-payment screenshot (F3.4), which is the customer's own evidence, not the rider's.
 
 Each document carries its own `review_status`; rejecting one requires a reason the rider can read, and approval of the rider is blocked until every tier-required document is approved and the unit details are complete. Riders start in `draft` and only enter the admin queue through `rider_submit_kyc()`, which validates documents, unit details, license expiry and consent server-side (mirrored by `isKycSubmissionComplete()` in `@norte/shared`). Replacing a document resets its review and returns the rider to `draft`.
 
@@ -136,9 +138,11 @@ Adopt the blueprint palette — Electric Blue `#3760F8`, Volt Lime `#D2FC5A`, Mi
 
 ## ADR-021 — Additional rider clearances planned for Phase 1 (F1.7)
 
-**Status:** Accepted (2026-12-01) — not built
+**Status:** Accepted (2026-12-01) — unit photo built 2026-12-03 (`xyp-frontend`); clearances not built
 
 Extends ADR-017. Per the blueprint's tier table, Phase 1 KYC will also collect a **Barangay Clearance** and **vehicle inspection photos** for Tier 1, and an **NBI or Police Clearance** for Tiers 2–4. Tracked as **F1.7**. Implementation follows `docs/MODULES.md`: new `KycDocumentKind` values + `requiredKycKindsForTier()` + tests → migration (enum/check + submit-gate) → `kyc-upload` accepts the kinds → rider capture screens → admin queue labels. Clearances may be photographed from paper, so they use the same in-app camera rule. Until F1.7 ships, the six documents in ADR-017 remain the gate.
+
+**Update 2026-12-03 (developer decision):** the vehicle photo is one `vehicle_photo` document, taken on the rider's **Unit** step for **every tier**, not only Tier 1 (Tier 1 now has a Unit step with just the photo). It is required at submit and ops approval (`rider_required_kyc_kinds`, `submitKycKindsForTier`). Because ops reads the unit off the photo, the rider no longer types **make, model and color**; the submit gate stops requiring them and old values stay stored. Plate, OR/CR numbers, license number and expiry stay typed because they drive the one-account rule (ADR-022). Changing the tier or the saved unit details sends the photo back to review. Migration `20251203100000_rider_unit_photo.sql`; consent text names the photo (`KYC_CONSENT_VERSION` `2026-12-03`). The Barangay and NBI/Police clearances remain to be built.
 
 ## ADR-022 — One rider account per person, locked after submission
 
@@ -159,3 +163,235 @@ A rider account is one person: one phone, one government ID number, one license 
 **Deploy order.** Migration, then `kyc-upload`, then the apps. Hosted auth must have phone confirmations on.
 
 **Scope.** One vehicle per rider for now. Deferred: multi-vehicle with per-vehicle verification, SMS vendor (Semaphore, when wired; test OTP until then), push alerts.
+
+## ADR-023 — Customer places: landmark-first, saved at sign-up
+
+**Status:** Accepted
+
+Bogo addresses are given as a **barangay plus a landmark**, not a street and number, so a customer's place is stored that way. New customers set one at the end of sign-up (Phone → Code → Location); they may skip it and enter a drop-off on their first errand. Places live in `customer_addresses`, not on `profiles`, because Padeliver drop-offs (F3.1) need more than one place later. GPS is optional: "use my current location" stores a point only when it falls inside an enabled `service_zones` polygon. A point outside every zone is not saved (the customer may be signing up away from home); barangay + landmark are saved without a pin. Writes go through `save_customer_address` (SECURITY DEFINER) so `zone_id` is always derived server-side (ADR-016); clients may read and delete their own rows. A draggable map pin comes with the maps work (OpenFreeMap, ADR-025, F3.1).
+
+## ADR-024 — Keep the Sunset Coral palette
+
+**Status:** Accepted on `xyp-frontend` (2026-12-02) — supersedes the palette part of ADR-020; **Dev A (Rendyll) to confirm before merging to staging**.
+
+The redesigned mobile and admin UI is built on Electric Blue `#3760F8`, **Sunset Coral `#FF7A59`**, **Graphite Navy `#12141F`** and Lavender Mist `#DAD9FB`, and that palette stays. ADR-020's Volt Lime / Midnight Ink and its service accents are not adopted. Coral always carries Graphite Navy text. **Figtree** as the only typeface (ADR-020) still applies. `@norte/shared` keeps `onBrandColor`, `feedbackColors` and `brandTypography`, re-pointed at this palette; logo and app-icon colours follow once final assets exist.
+
+## ADR-025 — Free maps: OpenFreeMap tiles, distance estimated in the database
+
+**Status:** Accepted (2026-12-03) — built (distance in the database on hosted; app map in PR 18). Supersedes ADR-003. **Map part superseded by ADR-035 (2026-12-07):** the app moves to Google maps, and OpenFreeMap stays only as the fallback when the monthly map limit is reached. The PostGIS estimate stays as the free first quote (ADR-036). Replaces an earlier draft that chose Google Maps Platform: Google needs a billing account (a $30 prepayment for this account) even for the map itself, so it moves to the upgrade path.
+
+Norte's maps cost nothing and need no account, card or API key.
+
+- **Map and pins (mobile and web-admin):** MapLibre GL JS with **OpenFreeMap** vector tiles (OpenStreetMap data; free, no key, no usage limits, commercial use allowed). In the app it runs inside `react-native-webview`, which Expo Go already includes, so **no native map SDK and no EAS development build** are needed. Every map shows "© OpenStreetMap contributors" (ODbL attribution).
+- **Distance (server only):** straight-line distance between the pins, computed by PostGIS (`ST_Distance` on `geography`), multiplied by the zone's road factor (`zone_fare_config.road_factor_permille`, default 1.3, set by ops). Quotes record `distance_source = 'estimate'`. No external call, so quoting is instant, free and works when any third party is down.
+- **Trade-offs accepted:** no road route line and no turn-by-turn; on winding roads the estimate can be off, which ops corrects with the road factor once real trips are compared; OpenFreeMap is a community service without an uptime promise (it can be self-hosted, or swapped for a paid tile host, by changing one style URL).
+- **Upgrade path, no rewrite** (chosen in ADR-030: Google Routes once billing exists): road distance from self-hosted **OSRM** (open source, OpenStreetMap data, ~₱300–600/month server) or **Google Routes API** once billing is set up, written by an Edge Function through the same quote table with `distance_source = 'osrm' | 'google'`. `MapsProvider` in `@norte/shared` stays the seam.
+- **Not used:** place search and geocoding. Stores stay a free-text name with an optional pin; Bogo addresses are landmark-first (ADR-023).
+- **Ruled out:** openrouteservice's free tier (non-commercial only); Mapbox (production needs a card on file).
+
+## ADR-026 — Distance-based delivery fees, configured per zone by ops
+
+**Status:** Accepted (2026-12-03) — built (fare config, quotes and v2 RPCs on hosted; app in PR 18). Supersedes the "₱55 flat" lock in `PHASE1_LOCKED.md`.
+
+The delivery fee is charged per delivery and depends on distance. **Ops sets the rules per zone** in web-admin; nothing about the formula is hard-coded in the apps.
+
+- **Pricing models** (`zone_fare_config.pricing_model`): `flat` (one fee), `per_km` (base fee covers `included_meters`, then `per_km_centavos` per extra kilometre), or `bands` (fee by distance band). Every model can set a minimum and maximum fee, a rounding step (e.g. round up to ₱5) and a maximum distance beyond which no quote is given.
+- **Distance basis** (`distance_basis`): `store_to_dropoff` (Pabili: store pin → drop-off; Padeliver: pickup → drop-off) or `rider_store_dropoff` (adds the picked rider's road distance to the store/pickup). A Pabili with "any nearby store" (no store pin) is charged `no_store_fee_centavos`.
+- **The fee is fixed before the customer commits and never changes.** The server measures (ADR-025) and prices a **quote** (`delivery_quotes`, valid 10 minutes, single use, owned by the customer); `create_errand` copies the quoted fee, distance, points and fare version onto the errand. With the rider basis the fee depends on the rider, so each rider in the picker shows their own quoted fee and picking locks it. The customer never sends a fee (ADR-016).
+- **One pricing rule:** `public.fare_for_distance()` in Postgres prices every quote; `computeDeliveryFeeCentavos()` in `@norte/shared` mirrors it for previews, and the same table of cases is tested in both.
+- **Distance today:** straight line between the pins × the zone road factor (default 1.3), computed in PostGIS and flagged `distance_source = estimate` (ADR-025). A road-routing provider can fill the same quote later.
+- **Versioned:** each change by ops appends a new `zone_fare_config` row; errands keep the version they were priced with, so later changes never touch existing errands and disputes can be checked.
+- **Unchanged:** commission is 12% of whatever fee was locked (ADR-009, `PHASE1_LOCKED.md`); the rider still collects the fee at the door.
+- **Default:** every zone is seeded as **flat ₱55, store → drop-off**, so nothing changes until ops edits the zone.
+- Tracked as **F3.3** (quotes, both services), **F3.1** (map pins) and **F7.5** (fare configuration).
+
+
+## ADR-027 — Two ways to get a rider: "Pick my rider" or "Fastest rider"
+
+**Status:** Accepted (2026-12-04) — not built. Extends ADR-008 (the pick list stays).
+
+Norte's selling point is that the customer chooses: a rider they know and trust (their *suki*), with their rating and fee, **or** speed. Big apps only broadcast; Norte offers both on the same errand.
+
+- **Pick my rider** (built, ADR-008): the customer picks from the eligible list; the rider confirms within the confirm window; a decline or timeout sends the customer back to the list.
+- **Fastest rider** (new, F2.8): the server offers the errand to the **closest eligible riders** at once (zone, KYC approved, online, fresh location, service toggle, tier, float covers the estimate, **credit covers the commission** — ADR-028). The **first to accept** gets it; the others' offers close. No taker → widen the radius once, then fall back to the pick list. Defaults in `PHASE1_LOCKED.md`, configurable per zone.
+- **One active job per rider** (ADR-016) holds in both modes: an offer can only be accepted by a rider with no active job, decided inside one RPC with a row lock.
+- **Fee:** with the `store_to_dropoff` basis every offered rider sees the same quoted fee. With `rider_store_dropoff` the fee depends on the rider, so Fastest rider is offered only on the `store_to_dropoff` basis until per-rider offer pricing is built.
+- **Needs instant alerts:** both modes depend on push notifications (ADR-032); a rider must not learn about a job by pulling to refresh.
+- **Generic:** offers live in `job_offers` keyed by `job_kind` + `job_id` (ADR-028 contract), so a later module (rides) reuses the same dispatch.
+
+## ADR-028 — Rider commission credit (prepaid), held per job
+
+**Status:** Accepted (2026-12-04) — built 2026-12-04 (`20251204160000`, `20251204170000`; rider Commission credit screen, web-admin Top-ups / Riders → Adjust / Settings). Implements the commission wallet of ADR-009 (F6.3, F6.4, F7.6).
+
+**Amended 2026-12-04:** top-ups carry the **GCash reference number**, not a screenshot. Rider photos are camera-only (a screenshot can only come from the gallery), screenshots are easy to fake, and ops checks the reference in Norte's GCash history either way.
+
+Riders collect cash at the door, so Norte's commission must come out of something Norte already holds. Riders **top up a prepaid credit balance**; commission is taken from it.
+
+- **Top-up (pilot):** the rider sends GCash to Norte's account and uploads the screenshot in the app; an admin approves or rejects it in web-admin (F7.6). Xendit top-ups later (ADR-013 pattern). Credit is not cash-out-able in Phase 1.
+- **Per job:** when the rider accepts, that job's commission (12% of the locked delivery fee) is **held** from available credit; on delivery the hold becomes a **deduction**; on cancel it is **released**. Same lifecycle as the float reserve (ADR-009).
+- **Guards (server-side, ADR-016):** a rider cannot go online with less than the minimum credit (₱200); cannot accept (or be offered) a job whose commission is more than their available credit; available credit never goes negative.
+- **Ledger, not a balance column you edit:** append-only `rider_credit_ledger` rows (`topup`, `hold`, `release`, `commission`, `adjustment`), each with the job reference; balances are sums. Admin adjustments need a reason and are logged.
+- **Credit ≠ float (ADR-009).** Float is the rider's own cash for buying goods; credit is prepaid commission. They are separate numbers in the app and the database.
+- **Generic job reference:** every ledger and hold row stores `job_kind` (`errand` today; `ride` later) + `job_id`, so new modules charge commission the same way (`docs/MODULES.md`).
+
+## ADR-029 — Pabili service fee, tiered by item budget, set per zone
+
+**Status:** Accepted (2026-12-04) — built 2026-12-04 (`20251204180000`, F2.9). The fee is fixed at quote time from the customer's budget; if the receipt total lands in a higher band the fee rises to that band (never down).
+
+A Pabili rider carries cash and risk for the goods. Ops can add a **service fee by item-budget band** per zone (e.g. up to ₱500 → ₱0, ₱501–₱1,500 → ₱10, above → ₱20).
+
+- Priced by the server into the **same locked quote** as the delivery fee (ADR-026); stored on the errand as `service_fee_centavos`; never sent by the client.
+- **100% goes to the rider.** Commission stays **12% of the delivery fee only** (ADR-010).
+- Door total = receipt goods + delivery fee + service fee + optional tip.
+- Versioned like fares; existing errands keep their fee.
+- **Pilot default: ₱0 in every band**, so nothing changes until ops sets it. Padeliver has no service fee.
+
+## ADR-030 — Road distance: Google Routes once billing exists; straight line until then
+
+**Status:** Accepted (2026-12-04) — not built. Amends ADR-025's upgrade path. **Detailed by ADR-036 (2026-12-07):** when the lookup happens, cost cuts, limits and fallbacks.
+
+- **Now:** distance stays straight line × zone road factor in PostGIS (ADR-025), `distance_source = 'estimate'`. Ops tunes `road_factor_permille` per zone by comparing quotes with real trips.
+- **Next:** when Norte has a Google billing account, an Edge Function asks **Google Routes** (Compute Routes, distance only; 10,000 free calls a month) for the road distance and records `distance_source = 'google'` on the same quote. Any failure or timeout falls back to the estimate. Quotes for the same rounded pins are cached.
+- **Not used:** openrouteservice free tier (non-commercial only). Self-hosted OSRM stays an option if Google costs grow.
+- The quote table, `fare_for_distance()` and the app do not change when the source changes.
+
+## ADR-031 — Fare guards and proof of delivery
+
+**Status:** Accepted (2026-12-04) — partly built: zone, max-distance and no-store-fee checks and single-use quotes run in `quote_delivery` (ADR-026); the 150 m rule (priced as a 0 m trip) and revoking `create_errand` are built (`20251204180000`); the drop-off photo and the wrong-pin report are built (`20251204190000`, F3.4). Calls made while building: a report can be made at any active step (a wrong drop-off pin shows up at the door), it keeps the rider's last location as evidence, and customers don't see reports (ops follows up). The proof table and the report table are separate (`job_proofs`, `job_pin_reports`). The seller-paid proof (`20251205090000`) is its own table, `errand_seller_proofs`: it is the customer's upload, optional, and locked once the rider heads to pickup.
+
+The customer places the pins, so the server must not trust them blindly.
+
+- **Quote guards:** both pins inside the zone; the zone's maximum distance; store/pickup and drop-off closer than **150 m** price at the zone minimum; a quote is bound to its exact pins, valid 10 minutes, single use (ADR-026). A Pabili with "any nearby store" pays the zone's `no_store_fee` (set by ops) and the rider only buys within a set distance of the drop-off.
+- **No quote, no errand:** `create_errand` (no quote) is revoked from apps; `create_errand_v2` is the only way in.
+- **"Pin was wrong":** the rider can report a wrong pin at pickup. The fee stays locked; ops sees the report; customers with repeated reports are flagged for review.
+- **Proof of delivery (both services):** the rider takes a drop-off photo with the in-app camera before settling. Stored in a private bucket like receipts; visible to the customer, the rider and ops. Generic `job_proofs` table (`job_kind` + `job_id`, kind `pickup` / `dropoff`).
+
+## ADR-032 — Push notifications and live status
+
+**Status:** Accepted (2026-12-04) — not built (F5.6).
+
+- **Expo push notifications** (free) for: a new job offer or pick (rider), status changes (customer), top-up approved or rejected (rider), KYC decisions (rider).
+- Device tokens in `push_tokens` (one row per device, owner-only RLS); sending happens server-side (Edge Function or database trigger → queue), never from the other user's phone.
+- **Live status in the app** via Supabase Realtime on the user's own errand rows (`docs/SCALABILITY.md` limits apply): customers while their errand or Activity is on screen; an online rider holds one channel while Norte is open, which alerts them to picks (buzz + open Jobs). Push covers the app being closed or in the background. Built: part 1 (Realtime, F5.6); push not yet.
+- GPS stays **foreground only** (BLUEPRINT T1): the rider keeps Norte open while online; a push opens the app for an offer.
+
+## ADR-033 — Customer trust: light sign-up, starter cap, track record, suspend
+
+**Status:** Accepted (2026-12-05) — built on `feat/F1.2-customer-trust` (migrations `20251206090000`–`20251206120000`; SQL tests `customer_profile_trust`, `customer_starter_cap`, `customer_over_cap_receipts`, `customer_track_record`); **not on hosted yet**. Spec: `docs/superpowers/specs/2026-12-05-customer-registration-trust-design.md`.
+
+The loss to guard against is a fake **Pabili with `rider_fronts_cod`**: the rider spends their own cash and nobody is at the door (that cash counts as spent, `PAYMENTS.md`). We limit what a new customer can put at risk instead of verifying customers.
+
+- **Light sign-up, no customer KYC:** Phone → code → name (2–60 chars) + privacy consent → saved place. Written only by `customer_complete_profile`; the version must match `CUSTOMER_PRIVACY_VERSION`. A rider account keeps its locked name and is asked for consent only. The notice text in the app is a draft (launch blocker, `COMPLIANCE.md`).
+- **Starter cap:** until a customer has **2** delivered errands, a `rider_fronts_cod` Pabili over **₱300** of items is refused by `create_errand` / `create_errand_v2` (`customer_order_gate`). The numbers live in `payment_settings` (ops-editable); `PHASE1_BOGO` holds the defaults. The cap is **per errand**, not a total across open errands (open question). Over the cap the customer can choose **"I'll pay the store myself"** (`customer_paid_seller`; F2.4 partial; service fee still charged). A seller proof can't be attached to a Pabili yet (the RPC is Padeliver-only). `customer_prefund_rider` is refused by the server for every customer (`customer_order_gate`) until F6.2 adds prefund verification: nothing checks a prefund and door settlement collects no goods on that mode.
+- **Over-cap receipts:** the errand stores the cap in force (`goods_cap_centavos`). A rider submitting a receipt over it must confirm (`p_confirm_over_cap`); the confirmation is stamped (`receipt_over_cap_confirmed_at`) and shown to ops. The receipt is not refused.
+- **Riders see the record:** `rider_errand_customer` returns name, delivered count and no-shows, only to the rider on that errand. Wrong-pin reports are not shown to riders.
+- **Suspend, by a person:** `admin_set_customer_status` (reason ≥ 10 chars, logged in `customer_status_events`). A suspended customer can't create errands; an errand already confirmed still settles. No automatic suspension.
+- **No-shows:** when resolving a "to settle" case, ops answers "Was this the customer's fault?" (`errand_cancel_cases.customer_at_fault`). Only `true` counts; rider drops and ops cancels don't unless ops says so. Cases resolved before the migration count as not at fault.
+- **Wrong-pin threshold** (flag a customer after N reports) moves to `payment_settings.wrong_pin_flag_reports`; the shared constant stays as the default.
+- Trust state changes only through SECURITY DEFINER RPCs (ADR-016); the apps write no trust tables.
+- **Deploy order:** (a) `npx supabase db push --linked` the 4 migrations `20251206090000`–`20251206120000`; (b) deploy web-admin straight after (the old admin's 5-arg `admin_resolve_cancel_case` is dropped); (c) ship the mobile build after that (the new mobile reads `goods_cap_centavos` and `customer_privacy_version` and calls `rider_submit_receipt` with `p_confirm_over_cap`). The old mobile build keeps working after the migrations.
+
+## ADR-034 — Test strategy v2: permission matrix, property, race and device tests
+
+**Status:** Accepted (2026-12-07) — not built. Amends ADR-012. Spec: `docs/superpowers/specs/2026-12-07-test-hardening-design.md`. First of three builds (tests → ordering v2 → rewards).
+
+- **Permission matrix** (`supabase/tests/permission_matrix.test.sql`): every `public` function and table grant has an expected answer per role, and a new one without an entry fails CI. Behaviour checks per actor cover every trust/money RPC and every client-callable RPC. A hole it finds is fixed with a migration after an `rls-reviewer` pass, never tested around.
+- **Property tests** (fast-check, shared only) for fare, door total, starter cap and later rewards. A generated SQL fixture compares `fare_for_distance()` with the shared function; CI regenerates it and fails on drift. Where they disagree, SQL is correct.
+- **Race tests** (`scripts/e2e/races.mjs`, local stack): double accept, quote reuse, double receipt, cancel vs settle, double top-up approval.
+- **Whole flows:** HTTP flows on every PR (`scripts/e2e/flows/`). Nightly **Maestro** (Android customer and rider builds via `expo prebuild` + Gradle, no EAS) and **Playwright** (web-admin), all on a **fresh local Supabase stack in CI**, with test phones and fixed codes in the local `config.toml` only. No shared test project; real data is never touched. One automatic retry; failing twice is a failure.
+- **Lint in CI**, blocking, recommended presets (+ `no-floating-promises` in shared).
+- **`docs/RISK_SCENARIOS.md`**: real-life cases, each tied to the test that proves it.
+
+## ADR-035 — Google maps in the app, inside the existing WebView
+
+**Status:** Accepted (2026-12-07) — not built. Supersedes ADR-025's map part. Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.
+
+The developer wants the map Angkas and Move It use, and Google store search needs a Google map: Google's terms forbid showing Places results on a non-Google map.
+
+- The map component keeps rendering in `react-native-webview` (still Expo Go, no native SDK) but switches from MapLibre/OpenFreeMap to the **Google Maps JavaScript API**, on mobile and web-admin. `MapsProvider` in `@norte/shared` stays the seam.
+- **Cost rules:**
+  - a map appears only where a pin is placed or checked (order pin step, store pin check, the rider's active job);
+  - lists, cards and history show text only;
+  - one load per screen visit;
+  - riders navigate with a free "Open in Google Maps" deep link;
+  - web-admin loads a map only when ops opens an errand or store.
+- **Monthly map-load limit** set by ops, counted by a small RPC. Past it the component falls back to OpenFreeMap and Google store search is switched off, so no Google content is ever shown on a non-Google map.
+- **Two keys:** a browser key restricted to Norte's app and admin origins (Maps JS, Places), and a server key held only by Edge Functions (Routes, Places).
+
+## ADR-036 — Road distance: one Google Routes lookup at Continue, with limits and fallbacks
+
+**Status:** Accepted (2026-12-07) — not built. Details ADR-030. Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.
+
+- While pins move, quotes stay the free PostGIS **estimate**, shown as "about ₱X".
+- On **Continue**, the Edge Function `road-quote` looks up the road distance (Routes `computeRoutes`, two-wheeler where available, distance only). A service-role RPC `apply_road_distance` then re-prices the same quote on its own fare version (`distance_source = 'google'`).
+- The customer sees the real fee and confirms it before picking a rider. It is locked from then on (ADR-026). The rider's actual route never changes it.
+- **No lookup** for flat-fee zones, pins under 150 m (straight line), or "anywhere" orders.
+- **The rider → store leg stays an estimate**, so the rider pick stays one step.
+- **Road distance over the zone maximum** is refused ("This trip is too long for Norte by road").
+- **Cache** per rounded pin pair (~50 m) for as long as Google's terms allow; otherwise for the quote's life.
+- **Limits:** a monthly Routes limit set by ops, and the per-customer quote rate (30 an hour). At a limit, or on any Google error or timeout, the quote keeps the estimate, and ops sees how often.
+- Self-hosted OSRM stays the plan if Google costs grow.
+
+## ADR-037 — Store list and search; "anywhere" is the default Pabili
+
+**Status:** Accepted (2026-12-07) — not built. Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.
+
+- The Pabili form's first choice is **"Kahit saan, basta tama ang item"** ("Anywhere, as long as the item is right"): no store pin, the zone's `no_store_fee`, and the rider buys within the zone's distance of the drop-off.
+- **"A specific store"** opens a search with:
+  - the customer's recent stores first;
+  - then Norte's own `stores` table (free database search);
+  - then, only on tap and when nothing fits, **"Search Google Maps"** (Places Autocomplete with session tokens, via the Edge Function `place-search`; 20 a day per customer and a monthly limit);
+  - then "Is the pin right? Drag to fix."
+- **The `stores` table** has `status` `listed | pending | hidden` and `source` `ops | customer | google`. A store a customer adds is `pending`: usable by them at once, and shown to everyone only after ops lists it in the web-admin New stores queue.
+- Norte stores `google_place_id` plus the confirmed name and pin, not Google's address text (to confirm against the Places terms).
+- `stores` is the seed of the merchant side later (`docs/MODULES.md`). Errands get a nullable `store_id`.
+
+## ADR-038 — In-errand chat; out-of-stock items settled in chat; cancel by agreement
+
+**Status:** Accepted (2026-12-07) — not built (F5.5). Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.
+
+- **One thread per errand.** It opens when the rider accepts and is read-only after delivery or cancel.
+- **Messages:** text and in-app camera photos (private bucket). Inserts go only through an RPC that checks the sender is the errand's customer or rider. Phone numbers are not shown.
+- Ops can read threads for disputes. Report a message → an ops queue. Rate-limited sending. Realtime uses one topic per subscription (PR 31 lesson).
+- **Out of stock:** the rider messages the customer from the store. They agree on a substitute (photo), skipping the item, or another store; the fee stays as quoted. A quick-reply chip helps. There's no per-order setting.
+- **Cancel by agreement (item not available):**
+  - the rider asks; the customer must confirm in the app;
+  - only while shopping and before any receipt;
+  - it releases the float and commission holds, has no cancel case, and isn't counted against the customer;
+  - it is recorded on the rider for ops.
+
+## ADR-039 — Rewards, referrals and a monthly reward budget
+
+**Status:** Accepted (2026-12-07) — not built. Amends ADR-028 (ledger entries). Pulls promos from F8.5 into Phase 1 (merchant paid placement stays Phase 2). Spec: `docs/superpowers/specs/2026-12-07-rewards-ratings-design.md`.
+
+Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are small and run on a **monthly budget set by ops**.
+
+- **Customers:**
+  - welcome ₱20 off the first 2 errands;
+  - come back ₱10 off within 7 days of a delivery;
+  - every 10th counted errand free delivery (up to ₱60);
+  - refer a friend ₱20 each;
+  - ops promo codes for Facebook.
+  One reward per errand, best applied by the server; discounts come off the delivery fee only.
+- **Riders:**
+  - every 20 counted jobs, the next 3 jobs have no commission;
+  - 15 counted jobs a week (Mon–Sun, Asia/Manila) earns ₱50 credit;
+  - a rider referral code/QR (₱20 per referred customer's first counted errand, including when that rider delivers it, at most 10 a month);
+  - suki priority in the picker (3+ counted errands, or signed up with the rider's code);
+  - "Top rider" badge (ADR-040).
+- **The rider is made whole** for a customer discount with `promo` credit (new ledger entries `promo`, `bonus`, `commission_waived`). Commission is still 12% of the full fee. Promo and bonus credit is tracked apart from top-ups so it can be **cashed out later** when payouts exist. It counts as available credit now. Riders see "₱35 cash + ₱20 credit" before accepting.
+- **Lifecycle:** the quote previews a reward; `create_errand_v2` reserves it (refused with "check the fee again" if it's gone); delivery spends it; cancel releases it.
+- **Budget:** issuing commits face value to the month under a lock; expiry releases it. When the budget is used up, no new rewards are issued and promo codes stop; already-issued rewards still work.
+- **Counted errands:** a drop-off photo, Pabili goods ≥ ₱50, at most 2 a day per customer–rider pair, and neither side suspended. Set once at settle (`reward_counted`). Only counted errands earn rewards; a discount already promised is honoured.
+- All numbers are ops-set and versioned; the client never sends a discount (ADR-016).
+
+## ADR-040 — Ratings and rider fault on cancel cases
+
+**Status:** Accepted (2026-12-07) — not built (F7.3). Spec: `docs/superpowers/specs/2026-12-07-rewards-ratings-design.md`.
+
+- Customer and rider rate each other 1–5 stars after a **delivered** errand, once each, within 7 days, with an optional comment.
+- **Blind:** the other side sees only averages; comments are seen by ops only.
+- Averages show in the picker after 5 ratings; riders see the customer's average next to the track record (ADR-033).
+- **"Top rider":** average ≥ 4.7 over the last 30 ratings, at least 20 ratings, and no rider-at-fault cancels in 30 days (all ops-set).
+- **Rider fault:** resolving a cancel case also asks "Was this the rider's fault?" (`errand_cancel_cases.rider_at_fault`). Earlier cases count as not at fault.
+- Ratings of 2 stars or below go to an ops list; ops decides any action, and nothing is automatic.

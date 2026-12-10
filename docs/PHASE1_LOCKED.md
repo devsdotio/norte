@@ -19,25 +19,42 @@
 | Tier 3 cap | ₱2,500 |
 | Tier 4 cap | ₱5,000 |
 | Float reserve on accept | **110%** of estimated goods |
-| Pilot delivery fee (city proper) | **₱55** flat |
+| Delivery fee | **Distance-based, set per zone by ops** in web-admin (ADR-026): flat, per-km or distance bands; distance basis store → drop-off or rider → store → drop-off. Fixed by a server quote before the customer commits. **Bogo (locked 2026-12-09): per-km, ₱5 base + ₱2/km**, set by ops on hosted. The migration seed still starts every zone (local and CI stacks, which the tests rely on) at **flat ₱55, store → drop-off** until ops changes it |
+| Maps | **OpenFreeMap** tiles in MapLibre GL JS (web view in the app), no key or account; distance = straight line × zone road factor, computed in the database (ADR-025). Built. **Planned:** Google maps in the same web view and Google Routes road distance at Continue, with limits and an OpenFreeMap fallback (ADR-035/036; see "Maps and road distance" below) |
+| Quote guards (ADR-031) | Built: pins inside the zone; zone max distance (default 20 km); store/pickup ↔ drop-off under **150 m** (`PHASE1_BOGO.shortTripMeters`) prices as a **0 m trip** (never below the zone minimum); quote valid **10 min**, single use, bound to its pins; "any nearby store" = zone `no_store_fee`; no errand without a quote (`create_errand` revoked from the apps) |
+| Pabili service fee (ADR-029) | Built. By item-budget band (the fee of the highest band the budget is over), per zone on the fare version, set by ops; **100% to the rider**, no commission. Default **no bands = ₱0**. Charged on every Pabili, `customer_paid_seller` too (decided 2026-12-05); never on Padeliver. Limits: 10 bands, fee ≤ ₱1,000, band start ≤ ₱100,000 |
 | Commission | **12%** of **delivery fee only** |
-| Min commission wallet balance | ₱200 |
+| Rider commission credit (ADR-028) | Prepaid. Top-up: GCash to Norte + **reference number** (no screenshot), **admin approves**; ₱100–₱5,000 per request (`payment_settings`, ops-editable) (Xendit later). Commission **held at accept**, deducted at delivery, released on cancel. Never negative |
+| Min credit to go online | **₱200** (`PHASE1_BOGO.commissionWalletMinBalancePhp`) |
+| Accept / be offered a job | Available credit ≥ that job's commission, **and** float covers the estimate |
 
 ## Customer ↔ rider flow
 
 | Item | Value |
 |------|--------|
-| Rider matching | Customer **picks** rider from eligible list |
-| Rider decline / timeout | Customer **re-picks** (no auto-assign) — `riderConfirmTimeoutSeconds`: **300** (5 min) |
+| Rider matching | Customer chooses: **Pick my rider** (eligible list) or **Fastest rider** (ADR-027) |
+| Fastest rider | Offer to the closest **5** eligible riders within **5 km**; offer lasts **45 s**; first accept wins; no taker → widen to the zone match radius (8 km) once → back to the pick list. Only on the store → drop-off fare basis. **Not built** — add these numbers to `pilot-bogo.ts` with F2.8 |
+| Rider decline / timeout (Pick my rider) | Customer **re-picks** (no auto-assign) — `riderConfirmTimeoutSeconds`: **300** (5 min) |
 | Settlement modes | `rider_fronts_cod` \| `customer_prefund_rider` \| `customer_paid_seller` |
+| Proof of delivery (ADR-031) | Built. Drop-off photo (in-app camera) before settling, both services. "Pin was wrong": fee stays locked; a customer with **2** reports (`PHASE1_BOGO.wrongPinFlagReports`, now also `payment_settings.wrong_pin_flag_reports`, ops-editable) is flagged for ops review |
+| New-customer starter cap (ADR-033) | Built. A `rider_fronts_cod` Pabili over **₱300** of items (`PHASE1_BOGO.newCustomerGoodsCapPhp`) is refused until the customer has **2** delivered errands (`newCustomerUntilDelivered`). Both are defaults; the live values are in `payment_settings` and ops edits them in Settings → New customers. Per errand, not a total. Padeliver and "I'll pay the store myself" are never capped |
+| Alerts (ADR-032) | Expo push for offers, picks, status changes, top-ups, KYC decisions |
+| Maps and road distance (ADR-035/036) | **Planned.** Google maps in the existing WebView; road distance looked up **once at Continue** (none for flat zones, pins < 150 m, or "anywhere"); cache per pin pair rounded to **~50 m**; Google store search on tap only, **20 a day** per customer; monthly limits for map loads, Routes and Places set by ops (defaults = Google's monthly free amounts, to record here when built); over a limit or on error → OpenFreeMap map and the free estimate |
+| Store choice (ADR-037) | **Planned.** Default "Kahit saan, basta tama ang item" ("Anywhere, as long as the item is right") with the zone `no_store_fee`; customer-added stores stay `pending` until ops lists them |
+| Chat and cancel by agreement (ADR-038) | **Planned.** Thread opens at rider accept; cancel for an unavailable item needs the customer's confirm and is allowed only before a receipt |
+| Rewards (ADR-039) | **Planned.** Defaults, all ops-set and versioned: welcome **₱20** off × first **2** errands (30 days); come back **₱10** within **7 days**; every **10th** counted errand free delivery up to **₱60** (30 days); refer a friend **₱20** each (30 days); rider milestone every **20** counted jobs → next **3** commission-free (60 days); weekly goal **15** jobs → **₱50** credit; rider referral **₱20**, max **10**/month; suki at **3** counted errands; monthly budget set by ops |
+| Counted errand (ADR-039) | Drop-off photo, Pabili goods ≥ **₱50**, ≤ **2** a day per customer–rider pair, neither side suspended |
+| Ratings (ADR-040) | **Planned.** 1–5 both ways within **7 days** of delivery; averages shown after **5**; "Top rider" ≥ **4.7** over the last **30**, ≥ **20** ratings, no rider-at-fault cancel in **30 days**; ≤ **2** stars → ops list |
 
 ## Auth & trust (Phase 1)
 
 | Item | Value |
 |------|--------|
 | Sign-in | **Phone OTP only** (social deferred) |
+| Customer registration (F1.2) | Phone → code → **name** (2–60 characters, shown to riders) + **privacy consent** → saved place (skippable). No ID, selfie or birthdate for customers (ADR-033) |
+| Customer suspension | Ops suspends or reinstates with a reason (≥ 10 chars); a suspended customer sees only "Your account is on hold. Contact Norte support." |
 | Rider verification (F1.4/F1.5) | **Every KYC image** (ID, license front/back, OR/CR, selfie) is captured in-app with the camera — gallery uploads are blocked. Ops compares the selfie to the license front; vendor liveness / face-match → Phase 2 |
-| Rider KYC documents (F1.4) | Gov ID, license **front + back**, vehicle **OR + CR**, selfie. Tiers 2–4 also type plate, OR/CR numbers, make/model/color and license number + expiry; tier 1 (bicycle/e-bike) needs ID + selfie only. **Planned (F1.7, ADR-021):** + Barangay Clearance and vehicle photos for tier 1, + NBI/Police Clearance for tiers 2–4 |
+| Rider KYC documents (F1.4) | Gov ID, license **front + back**, vehicle **OR + CR**, selfie. **Every tier** also takes a **unit photo** on the Unit step (ops reads make, model and color from it). Tiers 2–4 type plate, OR/CR numbers and license number + expiry; tier 1 (bicycle/e-bike) needs ID + selfie + unit photo only. **Planned (F1.7, ADR-021):** + Barangay Clearance for tier 1, + NBI/Police Clearance for tiers 2–4 |
 | One account per rider (F1.8) | One phone, one government ID number, one license number, one plate. Blocked by the database at submit (ADR-022) |
 | Minimum rider age | **18** (`PHASE1_BOGO.riderMinAgeYears`) |
 | KYC retention | Images kept **12 months after deactivation** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`) |
@@ -45,6 +62,8 @@
 | UI language | **English**; strings externalized for future Cebuano/Bisaya |
 
 ## Prefund rollout
+
+`customer_prefund_rider` is refused by the server for every customer until prefund verification exists (F6.2, ADR-033). The rows below are the plan, not what works today; over the new-customer cap the app offers "I'll pay the store myself" (`customer_paid_seller`) instead.
 
 | Sprint | Behavior |
 |--------|----------|
@@ -60,4 +79,6 @@
 
 ## Still not locked (see `OPEN_QUESTIONS.md`)
 
-SMS provider (Semaphore vs Twilio), maps vendor, Supabase region, GitHub CODEOWNERS handles.
+SMS provider (Semaphore chosen, not wired), Supabase region, GitHub CODEOWNERS handles, who owns Norte's GCash account for rider top-ups.
+
+> **Note 2026-12-09:** the developer re-locked the Bogo delivery fee as per-km, **₱5 base + ₱2/km**, matching hosted (set by ops in web-admin, ADR-026). The flat ₱55 is now only the migration seed. `PHASE1_BOGO.deliveryFeeBasePhp` (55) still feeds the "Delivery from ₱55" labels in the customer app and the web-admin sidebar; those need to follow the zone's fare config (follow-up).
