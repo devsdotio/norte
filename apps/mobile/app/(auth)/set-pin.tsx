@@ -30,12 +30,13 @@ export default function SetPinScreen() {
   const router = useRouter();
   const { session } = useAuth();
   const { setupPin, unlockWithPin, setBiometricsEnabled } = useAppLock();
-  const params = useLocalSearchParams<{ mode?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; back?: string }>();
   const mode: Mode =
     params.mode === "offer" || params.mode === "change"
       ? params.mode
       : "required";
 
+  const fromAccount = mode === "change" || params.back === "1";
   const [stage, setStage] = useState<Stage>(
     mode === "change" ? "current" : "choose",
   );
@@ -48,7 +49,8 @@ export default function SetPinScreen() {
 
   function finish() {
     Keyboard.dismiss();
-    if (mode === "change" && router.canGoBack()) router.back();
+    // From Account (change, or set with back=1): return there. Otherwise let the entry route decide.
+    if (fromAccount && router.canGoBack()) router.back();
     else router.replace("/");
   }
 
@@ -113,7 +115,7 @@ export default function SetPinScreen() {
       }
       headline={mode === "change" ? "Change\nyour PIN" : "Lock\nyour app"}
       heroBack={
-        mode === "change"
+        fromAccount && router.canGoBack()
           ? { label: "Account", onPress: () => router.back() }
           : undefined
       }
