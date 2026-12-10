@@ -191,8 +191,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(null);
         return;
       }
-      if (userId) await appLockStore.clearLock(userId).catch(() => undefined);
-      await supabase.auth.signOut({ scope: options?.scope ?? "global" });
+      const { error } = await supabase.auth.signOut({ scope: options?.scope ?? "global" });
+      // Only once signed out: a failed sign-out (offline) keeps the session, so it keeps its lock too.
+      if (!error && userId) await appLockStore.clearLock(userId).catch(() => undefined);
     },
     [session],
   );

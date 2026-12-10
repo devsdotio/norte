@@ -4,10 +4,16 @@ import * as SecureStore from "expo-secure-store";
 
 /**
  * Encrypted storage for the Supabase session (F1.12, ADR-042), after Supabase's documented
- * LargeSecureStore for Expo: the session is too big for SecureStore alone, so each write makes a
- * fresh AES-256 key kept in SecureStore and puts only the ciphertext in AsyncStorage.
- * A session saved before this shipped (plain JSON) is kept and re-saved encrypted, so updating the
- * app signs nobody out. Anything unreadable counts as signed out.
+ * LargeSecureStore for Expo: the session is too big for SecureStore alone, so an AES-256 key lives in
+ * SecureStore and only the ciphertext goes in AsyncStorage.
+ * - One key per item, made once; each write uses a fresh random IV. A write never swaps the key, so a
+ *   crash between the two stores can't leave ciphertext without its key.
+ * - Operations on the same item run one at a time: auth-js reads the session while auto-refresh writes
+ *   it, and an interleaved read must never see a broken value and delete it.
+ * - Only a definitely broken value (key gone, or it doesn't decrypt) is deleted and counts as signed
+ *   out. A SecureStore error is passed on and nothing is deleted.
+ * - A session saved before this shipped (plain JSON) is kept and re-saved encrypted, so updating the
+ *   app signs nobody out.
  */
 export type KeyValueStore = {
   getItem(key: string): Promise<string | null>;
@@ -16,12 +22,15 @@ export type KeyValueStore = {
 };
 
 const PREFIX = "enc1:";
+const IV_HEX = 32;
 
 /** SecureStore keys may only hold letters, digits, ".", "-" and "_". */
 const secureKey = (key: string) =>
   `norte.sk.${key.replace(/[^A-Za-z0-9._-]/g, "_")}`;
 
 export class EncryptedStorage implements KeyValueStore {
+  private readonly queues = new Map<string, Promise<unknown>>();
+
   constructor(
     private readonly deps: {
       plain: KeyValueStore;
@@ -30,47 +39,80 @@ export class EncryptedStorage implements KeyValueStore {
     },
   ) {}
 
-  async getItem(key: string): Promise<string | null> {
+  /** Runs operations on one item in order. */
+  private serial<T>(key: string, op: () => Promise<T>): Promise<T> {
+    const prev = this.queues.get(key) ?? Promise.resolve();
+    const next = prev.then(op, op);
+    const tail = next.catch(() => undefined);
+    this.queues.set(key, tail);
+    void tail.then(() => {
+      if (this.queues.get(key) === tail) this.queues.delete(key);
+    });
+    return next;
+  }
+
+  getItem(key: string): Promise<string | null> {
+    return this.serial(key, () => this.read(key));
+  }
+
+  setItem(key: string, value: string): Promise<void> {
+    return this.serial(key, () => this.write(key, value));
+  }
+
+  removeItem(key: string): Promise<void> {
+    return this.serial(key, () => this.remove(key));
+  }
+
+  private async read(key: string): Promise<string | null> {
     const stored = await this.deps.plain.getItem(key);
     if (stored == null) return null;
     if (!stored.startsWith(PREFIX)) {
-      // Saved before encryption shipped: keep the sign-in, store it encrypted from now on.
-      await this.setItem(key, stored);
+      // Saved before encryption shipped: keep the sign-in; store it encrypted when we can.
+      await this.write(key, stored).catch(() => undefined);
       return stored;
     }
+    // A SecureStore error propagates: it says nothing about the session.
+    const keyHex = await this.deps.secure.getItem(secureKey(key));
     try {
-      const keyHex = await this.deps.secure.getItem(secureKey(key));
       if (!keyHex) throw new Error("missing key");
-      const cipher = aesjs.utils.hex.toBytes(stored.slice(PREFIX.length));
-      if (cipher.length === 0) throw new Error("empty");
+      const hex = stored.slice(PREFIX.length);
+      if (hex.length <= IV_HEX) throw new Error("too short");
+      const iv = aesjs.utils.hex.toBytes(hex.slice(0, IV_HEX));
+      const cipher = aesjs.utils.hex.toBytes(hex.slice(IV_HEX));
       const ctr = new aesjs.ModeOfOperation.ctr(
         aesjs.utils.hex.toBytes(keyHex),
-        new aesjs.Counter(1),
+        new aesjs.Counter(iv),
       );
       const text = aesjs.utils.utf8.fromBytes(ctr.decrypt(cipher));
       JSON.parse(text);
       return text;
     } catch {
-      await this.removeItem(key);
+      await this.remove(key);
       return null;
     }
   }
 
-  async setItem(key: string, value: string): Promise<void> {
-    const keyBytes = this.deps.randomBytes(32);
-    const ctr = new aesjs.ModeOfOperation.ctr(keyBytes, new aesjs.Counter(1));
-    const cipher = ctr.encrypt(aesjs.utils.utf8.toBytes(value));
-    await this.deps.secure.setItem(
-      secureKey(key),
-      aesjs.utils.hex.fromBytes(keyBytes),
+  private async write(key: string, value: string): Promise<void> {
+    let keyHex = await this.deps.secure.getItem(secureKey(key));
+    if (!keyHex) {
+      keyHex = aesjs.utils.hex.fromBytes(this.deps.randomBytes(32));
+      await this.deps.secure.setItem(secureKey(key), keyHex);
+    }
+    const iv = this.deps.randomBytes(16);
+    const ctr = new aesjs.ModeOfOperation.ctr(
+      aesjs.utils.hex.toBytes(keyHex),
+      new aesjs.Counter(iv),
     );
+    const cipher = ctr.encrypt(aesjs.utils.utf8.toBytes(value));
     await this.deps.plain.setItem(
       key,
-      PREFIX + aesjs.utils.hex.fromBytes(cipher),
+      PREFIX +
+        aesjs.utils.hex.fromBytes(iv) +
+        aesjs.utils.hex.fromBytes(cipher),
     );
   }
 
-  async removeItem(key: string): Promise<void> {
+  private async remove(key: string): Promise<void> {
     await this.deps.plain.removeItem(key);
     await this.deps.secure.removeItem(secureKey(key));
   }

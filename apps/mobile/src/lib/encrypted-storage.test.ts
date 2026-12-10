@@ -69,13 +69,73 @@ describe("EncryptedStorage (F1.12)", () => {
     expect(secure.map.size).toBe(0);
   });
 
-  it("two writes use different keys", async () => {
-    const { secure, store } = setup();
+  it("keeps one key per item, with a fresh IV each write", async () => {
+    const { plain, secure, store } = setup();
     await store.setItem(KEY, SESSION);
-    const first = [...secure.map.values()][0];
+    const key1 = [...secure.map.values()][0];
+    const raw1 = plain.map.get(KEY);
     await store.setItem(KEY, SESSION);
-    const second = [...secure.map.values()][0];
-    expect(first).not.toBe(second);
+    expect([...secure.map.values()][0]).toBe(key1);
+    expect(plain.map.get(KEY)).not.toBe(raw1);
+    expect(await store.getItem(KEY)).toBe(SESSION);
+  });
+
+  it("a read racing a token refresh never loses the session", async () => {
+    // SecureStore answers slowly, so the read and the write overlap (auth-js doesn't serialise them).
+    const plain = memory();
+    const fast = memory();
+    const secure: KeyValueStore = {
+      getItem: async (k) => {
+        await new Promise((r) => setTimeout(r, 5));
+        return fast.getItem(k);
+      },
+      setItem: async (k, v) => {
+        await new Promise((r) => setTimeout(r, 1));
+        return fast.setItem(k, v);
+      },
+      removeItem: (k) => fast.removeItem(k),
+    };
+    const store = new EncryptedStorage({ plain, secure, randomBytes: (n) => new Uint8Array(randomBytes(n)) });
+    await store.setItem(KEY, SESSION);
+    const refreshed = SESSION.replace('"r"', '"r2"');
+    const [read] = await Promise.all([store.getItem(KEY), store.setItem(KEY, refreshed)]);
+    expect([SESSION, refreshed]).toContain(read);
+    expect(await store.getItem(KEY)).toBe(refreshed);
+  });
+
+  it("a SecureStore error is not treated as a broken session", async () => {
+    const plain = memory();
+    const good = memory();
+    let failing = false;
+    const secure: KeyValueStore = {
+      getItem: async (k) => {
+        if (failing) throw new Error("keystore busy");
+        return good.getItem(k);
+      },
+      setItem: (k, v) => good.setItem(k, v),
+      removeItem: (k) => good.removeItem(k),
+    };
+    const store = new EncryptedStorage({ plain, secure, randomBytes: (n) => new Uint8Array(randomBytes(n)) });
+    await store.setItem(KEY, SESSION);
+    failing = true;
+    await expect(store.getItem(KEY)).rejects.toThrow("keystore busy");
+    failing = false;
+    expect(await store.getItem(KEY)).toBe(SESSION);
+  });
+
+  it("keeps a plain session even when re-saving it fails", async () => {
+    const plain = memory();
+    const secure: KeyValueStore = {
+      getItem: async () => null,
+      setItem: async () => {
+        throw new Error("keystore busy");
+      },
+      removeItem: async () => undefined,
+    };
+    plain.map.set(KEY, '{"access_token":"a"}');
+    const store = new EncryptedStorage({ plain, secure, randomBytes: (n) => new Uint8Array(randomBytes(n)) });
+    expect(await store.getItem(KEY)).toBe('{"access_token":"a"}');
+    expect(plain.map.get(KEY)).toBe('{"access_token":"a"}');
   });
 
   it("uses a SecureStore-safe key name", async () => {

@@ -1,6 +1,13 @@
 import { brandColors, graphiteColors } from "@norte/shared";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  BackHandler,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Icon } from "@/components/kit/Icon";
@@ -49,6 +56,12 @@ function Locked() {
   const [busy, setBusy] = useState(false);
   const prompted = useRef(false);
 
+  // Android Back would move the hidden screens underneath; swallow it while locked.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => true);
+    return () => sub.remove();
+  }, []);
+
   useEffect(() => {
     if (biometrics && !prompted.current) {
       prompted.current = true;
@@ -58,8 +71,15 @@ function Locked() {
 
   async function onPin(pin: string) {
     setBusy(true);
-    const result = await unlockWithPin(pin);
-    setBusy(false);
+    let result;
+    try {
+      result = await unlockWithPin(pin);
+    } catch {
+      setError("Couldn't check your PIN. Try again.");
+      return;
+    } finally {
+      setBusy(false);
+    }
     if (result.ok) {
       Keyboard.dismiss();
       return;

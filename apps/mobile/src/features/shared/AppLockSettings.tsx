@@ -51,8 +51,15 @@ export function AppLockSettings() {
 
   async function onTurnOff(pin: string) {
     setBusy(true);
-    const result = await removeLock(pin);
-    setBusy(false);
+    let result;
+    try {
+      result = await removeLock(pin);
+    } catch {
+      setError("Couldn't check your PIN. Try again.");
+      return;
+    } finally {
+      setBusy(false);
+    }
     if (result.ok) {
       setTurningOff(false);
       setError(null);

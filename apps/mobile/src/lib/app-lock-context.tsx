@@ -40,6 +40,11 @@ type AppLockValue = {
   refresh(): Promise<void>;
 };
 
+/** Status for components that may render outside the provider (kit modals); "off" there. */
+export function useAppLockStatus(): AppLockStatus {
+  return useContext(AppLockContext)?.status ?? "off";
+}
+
 /** Why the last sign-out happened, for the phone screen to explain once. */
 let signOutReason: "pin" | null = null;
 export function consumeSignOutReason(): "pin" | null {
@@ -85,56 +90,83 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     const cold = launch.current.hadSession && !launch.current.asked;
     launch.current.asked = true;
     let cancelled = false;
-    void appLockStore
-      .getLock(userId)
-      .catch(() => null)
-      .then((rec) => {
-        if (cancelled) return;
-        const ask = shouldAskForUnlock({
-          hasLock: !!rec,
-          coldStart: cold,
-          backgroundedAtMs: null,
-          nowMs: Date.now(),
+    if (!cold) {
+      // Signed in during this run, so just proven by SMS: an old lock for this user no longer counts.
+      void appLockStore
+        .clearLock(userId)
+        .catch(() => undefined)
+        .then(() => {
+          if (!cancelled)
+            setLock({
+              userId,
+              hasLock: false,
+              biometrics: false,
+              status: "unlocked",
+            });
         });
-        setLock({
-          userId,
-          hasLock: !!rec,
-          biometrics: !!rec?.biometrics,
-          status: ask ? "locked" : "unlocked",
-        });
-      });
+    } else {
+      void appLockStore.getLock(userId).then(
+        (rec) => {
+          if (cancelled) return;
+          const ask = shouldAskForUnlock({
+            hasLock: !!rec,
+            coldStart: true,
+            backgroundedAtMs: null,
+            nowMs: Date.now(),
+          });
+          setLock({
+            userId,
+            hasLock: !!rec,
+            biometrics: !!rec?.biometrics,
+            status: ask ? "locked" : "unlocked",
+          });
+        },
+        () => {
+          // Couldn't read the lock (not "no lock"): stay locked; "Forgot PIN?" is the way out.
+          if (!cancelled)
+            setLock({
+              userId,
+              hasLock: true,
+              biometrics: false,
+              status: "locked",
+            });
+        },
+      );
+    }
     return () => {
       cancelled = true;
     };
   }, [userId, loading]);
 
+  // Keep the last read lock at hand, so coming back can lock in the same moment (no flash of the app).
+  const lockRef = useRef(lock);
+  useEffect(() => {
+    lockRef.current = lock;
+  }, [lock]);
+
   // Lock again after time away.
   useEffect(() => {
     if (!userId) return;
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "background") {
+      if (state === "background" || state === "inactive") {
         if (backgroundedAt.current == null) backgroundedAt.current = Date.now();
         return;
       }
-      if (state !== "active") return;
       const away = backgroundedAt.current;
       backgroundedAt.current = null;
-      void appLockStore.getLock(userId).then((rec) => {
-        if (
-          !shouldAskForUnlock({
-            hasLock: !!rec,
-            coldStart: false,
-            backgroundedAtMs: away,
-            nowMs: Date.now(),
-          })
-        )
-          return;
-        setLock((prev) =>
-          prev?.userId === userId && prev.status === "unlocked"
-            ? { ...prev, status: "locked" }
-            : prev,
-        );
-      });
+      const known = lockRef.current;
+      if (!known || known.userId !== userId || known.status !== "unlocked")
+        return;
+      if (
+        shouldAskForUnlock({
+          hasLock: known.hasLock,
+          coldStart: false,
+          backgroundedAtMs: away,
+          nowMs: Date.now(),
+        })
+      ) {
+        setLock({ ...known, status: "locked" });
+      }
     });
     return () => sub.remove();
   }, [userId]);

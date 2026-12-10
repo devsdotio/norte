@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "./Icon";
 import { DURATION, EASE_IN, useReducedMotion } from "./motion";
 import { TOUCH, color, depth, font, radius, sheen, space, type } from "./theme";
+import { useAppLockStatus } from "@/lib/app-lock-context";
 
 const MONTHS = [
   "January",
@@ -213,12 +214,14 @@ function DateSheet({
     close(() => onDone(next));
   }
   const cancel = () => close(onCancel);
+  // Native modals sit above the app lock (F1.12): hide them while it shows; they come back on unlock.
+  const locked = useAppLockStatus() === "locked";
 
   const translateY = shown.interpolate({ inputRange: [0, 1], outputRange: [480, 0] });
 
   return (
     <Modal
-      visible
+      visible={!locked}
       transparent
       animationType="none"
       statusBarTranslucent

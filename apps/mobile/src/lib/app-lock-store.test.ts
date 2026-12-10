@@ -102,6 +102,17 @@ describe("app lock store (F1.12)", () => {
     expect((await store.getLock(U))!.biometrics).toBe(true);
   });
 
+  it("a SecureStore error is not 'no lock'", async () => {
+    const secure: KeyValueStore = {
+      getItem: async () => {
+        throw new Error("keystore busy");
+      },
+      setItem: async () => undefined,
+      removeItem: async () => undefined,
+    };
+    await expect(createAppLockStore(deps(secure)).getLock(U)).rejects.toThrow("keystore busy");
+  });
+
   it("a damaged record counts as no lock", async () => {
     const secure = memory();
     secure.map.set(`norte.lock.${U}`, "{not json");

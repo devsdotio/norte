@@ -61,6 +61,8 @@ export function PinPad({
   }, [error, reduce, shake]);
 
   function onChange(text: string) {
+    // Ignore typing while busy instead of toggling `editable`, which drops focus and the keyboard on Android.
+    if (disabled) return;
     const digits = text.replace(/\D/g, "").slice(0, LENGTH);
     setValue(digits);
     if (digits.length === LENGTH) {
@@ -126,7 +128,6 @@ export function PinPad({
         maxLength={LENGTH}
         secureTextEntry
         autoFocus
-        editable={!disabled}
         caretHidden
         autoComplete="off"
         importantForAutofill="no"

@@ -55,6 +55,20 @@ export default function SetPinScreen() {
   }
 
   async function onPin(pin: string) {
+    try {
+      await handlePin(pin);
+    } catch {
+      // SecureStore or hashing failed: nothing was saved; start the step again.
+      haptics.error();
+      first.current = null;
+      if (stage === "confirm") setStage("choose");
+      setError("Couldn't save your PIN. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePin(pin: string) {
     setError(null);
     if (stage === "current") {
       setBusy(true);
@@ -100,8 +114,13 @@ export default function SetPinScreen() {
 
   async function onBiometrics(on: boolean) {
     setBusy(true);
-    if (on) await setBiometricsEnabled(true);
-    setBusy(false);
+    try {
+      if (on) await setBiometricsEnabled(true);
+    } catch {
+      // The PIN is saved; fingerprint can be turned on later in Account.
+    } finally {
+      setBusy(false);
+    }
     finish();
   }
 
