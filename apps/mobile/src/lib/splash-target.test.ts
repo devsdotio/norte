@@ -57,3 +57,19 @@ describe("splash target backdrop and wait", () => {
     expect(done).toBe(true);
   });
 });
+
+describe("primeSplashHandoff", () => {
+  it("is readable at once but tells subscribers only after the current task", async () => {
+    const { getSplashHandoff, primeSplashHandoff, subscribeSplashHandoff, resetSplashHandoffForTests } = await import(
+      "./splash-handoff"
+    );
+    resetSplashHandoffForTests();
+    let calls = 0;
+    subscribeSplashHandoff(() => (calls += 1));
+    primeSplashHandoff("covering");
+    expect(getSplashHandoff()).toBe("covering");
+    expect(calls).toBe(0);
+    await Promise.resolve();
+    expect(calls).toBe(1);
+  });
+});

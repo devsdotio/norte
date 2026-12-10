@@ -6,6 +6,7 @@ import { Animated, Easing, StyleSheet, View } from "react-native";
 import { useLaunchReady } from "@/lib/launch-ready";
 import {
   measureSplashTarget,
+  primeSplashHandoff,
   setSplashHandoff,
   splashExitPlan,
   splashFlight,
@@ -60,7 +61,7 @@ export function SplashOverlay() {
   const [active] = useState(() => {
     const show = !hasSplashPlayed();
     // Screens mounting under the splash hold their entrance until it leaves (see AuthShell).
-    if (show) setSplashHandoff("covering");
+    if (show) primeSplashHandoff("covering");
     return show;
   });
   // Set by the animation itself; the hold is timed from here, so a clock change can't strand the splash.

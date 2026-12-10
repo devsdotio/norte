@@ -33,6 +33,19 @@ export function setSplashHandoff(next: SplashHandoff): void {
   for (const l of [...listeners]) l();
 }
 
+/**
+ * Sets the state from inside a render (the splash's first render marks "covering"): the value is visible at once to
+ * anything that reads it, but subscribers are told after the render, never during it (React forbids updating one
+ * component while rendering another). `useSyncExternalStore` also re-checks the value on commit.
+ */
+export function primeSplashHandoff(next: SplashHandoff): void {
+  if (next === state) return;
+  state = next;
+  queueMicrotask(() => {
+    for (const l of [...listeners]) l();
+  });
+}
+
 export function subscribeSplashHandoff(listener: () => void): () => void {
   listeners.add(listener);
   return () => {

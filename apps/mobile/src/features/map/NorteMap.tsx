@@ -16,10 +16,11 @@ import {
   injectableCommand,
   parseMapMessage,
   type MapCommand,
+  type MapPadding,
   type MapPin,
   type MapPoint,
 } from "./map-html";
-import { MapFallback } from "./MapFallback";
+import { MAP_AUTO_RETRIES, MapFallback } from "./MapFallback";
 import { PIN_COLORS } from "./pin-colors";
 
 /**
@@ -56,9 +57,15 @@ export type NorteMapProps = {
   initialZoom?: number;
   /** Pan and zoom by touch. Off for read-only previews. */
   interactive?: boolean;
+  /** Inside a scrolling screen: two fingers move the map, one finger scrolls the page. Read once. */
+  cooperative?: boolean;
   pins?: MapPin[];
   /** Zoom to show every pin whenever `pins` change. */
   fitPins?: boolean;
+  /** Room to keep clear at each edge when fitting pins (overlays on the map). Pass a stable object. */
+  fitPadding?: MapPadding;
+  /** Edges covered by the screen's own UI: the map centres in the clear part. Read once, like `initialCenter`. */
+  viewPadding?: MapPadding;
   /** Map centre after each move (the picker's pin is the centre). */
   onCenterChange?: (center: MapPoint) => void;
   style?: StyleProp<ViewStyle>;
@@ -68,18 +75,20 @@ export type NorteMapProps = {
 
 /** OpenFreeMap tiles in a WebView (ADR-025). No API key; works in Expo Go. */
 export function NorteMap(props: NorteMapProps) {
-  const { initialCenter, initialZoom, interactive = true, pins, fitPins = false } = props;
+  const { initialCenter, initialZoom, interactive = true, cooperative = false, pins, fitPins = false, fitPadding } = props;
   const web = useRef<MapWebViewHandle>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Quiet reloads before showing "Map didn't load": a first load on a weak signal often fails once.
+  const autoRetries = useRef(0);
   const onCenter = useRef(props.onCenterChange);
   onCenter.current = props.onCenterChange;
 
   // Built once per mount: a new html string would reload the page.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const html = useMemo(
-    () => buildMapHtml({ center: initialCenter, zoom: initialZoom ?? 15, interactive, colors: PIN_COLORS }),
+    () => buildMapHtml({ center: initialCenter, zoom: initialZoom ?? 15, interactive, cooperative, padding: props.viewPadding, colors: PIN_COLORS }),
     [interactive],
   );
 
@@ -90,9 +99,9 @@ export function NorteMap(props: NorteMapProps) {
   }));
 
   useEffect(() => {
-    if (ready) send({ cmd: "setPins", pins: pins ?? [], fit: fitPins });
+    if (ready) send({ cmd: "setPins", pins: pins ?? [], fit: fitPins, padding: fitPadding });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, pins, fitPins]);
+  }, [ready, pins, fitPins, fitPadding]);
 
   function onMessage(event: WebViewMessageEvent) {
     const m = parseMapMessage(event.nativeEvent.data);
@@ -101,7 +110,10 @@ export function NorteMap(props: NorteMapProps) {
       setFailed(false);
       setReady(true);
     } else if (m.type === "error") {
-      setFailed(true);
+      if (autoRetries.current < MAP_AUTO_RETRIES) {
+        autoRetries.current += 1;
+        setTimeout(() => setReloadKey((k) => k + 1), 800 * autoRetries.current);
+      } else setFailed(true);
     } else if (m.type === "center") {
       onCenter.current?.({ lng: m.lng, lat: m.lat });
     }
@@ -112,6 +124,7 @@ export function NorteMap(props: NorteMapProps) {
       <MapFallback
         style={props.style}
         onRetry={() => {
+          autoRetries.current = 0;
           setFailed(false);
           setReady(false);
           setReloadKey((k) => k + 1);

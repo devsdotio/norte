@@ -7,7 +7,7 @@ import {
   serializeMapCommand,
   type MapCommand,
 } from "./map-html";
-import { MapFallback } from "./MapFallback";
+import { MAP_AUTO_RETRIES, MapFallback } from "./MapFallback";
 import type { NorteMapProps } from "./NorteMap";
 import { PIN_COLORS } from "./pin-colors";
 
@@ -25,17 +25,19 @@ const host = (globalThis as unknown as { window: HostWindow }).window;
 
 /** Web build of NorteMap: the same page in a sandboxed iframe. */
 export function NorteMap(props: NorteMapProps) {
-  const { initialCenter, initialZoom, interactive = true, pins, fitPins = false } = props;
+  const { initialCenter, initialZoom, interactive = true, cooperative = false, pins, fitPins = false, fitPadding } = props;
   const frame = useRef<IFrame | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // Quiet reloads before showing "Map didn't load": a first load on a weak signal often fails once.
+  const autoRetries = useRef(0);
   const onCenter = useRef(props.onCenterChange);
   onCenter.current = props.onCenterChange;
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const html = useMemo(
-    () => buildMapHtml({ center: initialCenter, zoom: initialZoom ?? 15, interactive, colors: PIN_COLORS }),
+    () => buildMapHtml({ center: initialCenter, zoom: initialZoom ?? 15, interactive, cooperative, padding: props.viewPadding, colors: PIN_COLORS }),
     [interactive],
   );
 
@@ -52,7 +54,12 @@ export function NorteMap(props: NorteMapProps) {
       const m = parseMapMessage(e.data);
       if (!m) return;
       if (m.type === "ready") setReady(true);
-      else if (m.type === "error") setFailed(true);
+      else if (m.type === "error") {
+        if (autoRetries.current < MAP_AUTO_RETRIES) {
+          autoRetries.current += 1;
+          setTimeout(() => setReloadKey((k) => k + 1), 800 * autoRetries.current);
+        } else setFailed(true);
+      }
       else if (m.type === "center") onCenter.current?.({ lng: m.lng, lat: m.lat });
     }
     host.addEventListener("message", onMessage);
@@ -60,15 +67,16 @@ export function NorteMap(props: NorteMapProps) {
   }, []);
 
   useEffect(() => {
-    if (ready) send({ cmd: "setPins", pins: pins ?? [], fit: fitPins });
+    if (ready) send({ cmd: "setPins", pins: pins ?? [], fit: fitPins, padding: fitPadding });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, pins, fitPins]);
+  }, [ready, pins, fitPins, fitPadding]);
 
   if (failed) {
     return (
       <MapFallback
         style={props.style}
         onRetry={() => {
+          autoRetries.current = 0;
           setFailed(false);
           setReady(false);
           setReloadKey((k) => k + 1);
