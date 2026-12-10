@@ -44,6 +44,8 @@ export const PHASE1_BOGO = {
   kycRetentionMonthsAfterDeactivation: 12,
   /** Riders handle cash and goods on the road. Mirrored in `rider_save_identity`. */
   riderMinAgeYears: 18,
+  /** App lock (F1.12, ADR-042): ask again after this long in the background; sign out after this many wrong PINs. */
+  appLock: { relockAfterMinutes: 5, maxPinAttempts: 5, pinLength: 4 },
 } as const;
 
 export function tierCapForVehicle(tier: VehicleTier): number {

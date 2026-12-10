@@ -17,6 +17,7 @@ export * from "./domain/cancel-cases";
 export * from "./domain/credit";
 export * from "./domain/errand-transitions";
 export * from "./domain/match";
+export * from "./domain/app-lock";
 export * from "./domain/money";
 export * from "./domain/payments";
 export * from "./domain/places";
