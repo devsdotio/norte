@@ -9,7 +9,7 @@
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
 - F1.13 · `feat/F1.13-one-app` · claimed 2026-12-11 · one app "Norte" (`com.norte.app`): rider/customer side by account, switch in Account, ADR-043 supersedes ADR-002 (spec `docs/superpowers/specs/2026-12-11-one-app-design.md`, plan `docs/superpowers/plans/2026-12-11-one-app.md`) · **Dev B: this edits `src/lib/entry-route.ts`, `rider-entry.tsx`, `launch-ready.ts`, `auth-context.tsx` and the `(auth)` screens; hold edits there until it merges**
-- F5.6 part 2 · merged to staging (PRs 45, 46) · **on in hosted 2026-12-11** (migration, `send-push`, secret, `push_settings`); rider dev build done, push not yet seen on a phone · push with the app closed (ADR-032): EAS build setup (`eas.json`, dev client), `push_tokens` + `send-push` Edge Function, token registration + tap routing
+- F5.6 part 2 · merged to staging (PRs 45, 46) · **on in hosted 2026-12-11** (migration, `send-push`, secret, `push_settings`); rider dev build done, **push seen arriving on a phone 2026-12-11** · push with the app closed (ADR-032): EAS build setup (`eas.json`, dev client), `push_tokens` + `send-push` Edge Function, token registration + tap routing
 - F1.12 · `feat/F1.12-app-lock` · built 2026-12-10, PR to staging · app lock: one SMS per phone, then PIN/fingerprint; riders required (ADR-042, spec `docs/superpowers/specs/2026-12-10-app-lock-design.md`) · not yet tried on a phone
 - ~~F1.4/F1.5 · `feat/rendyll-phase2`~~ · merged; `kyc-upload` v2 on hosted
 - F1.8 · `feat/F1.8-rider-trust-lock` · merged to staging (PRs 9, 10); follow-up audit + pending-rider fix in PR 14 · on hosted
