@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { CUSTOMER_PUSH_KINDS, PUSH_KINDS, RIDER_PUSH_KINDS, isPushKind, pushAudience, pushRoute } from "./push";
+import {
+  CUSTOMER_PUSH_KINDS,
+  PUSH_KINDS,
+  RIDER_PUSH_KINDS,
+  isPushKind,
+  pushAudience,
+  pushRoute,
+  showPushInForeground,
+} from "./push";
 
 const ERRAND = "11111111-2222-4333-8444-555555555555";
 
@@ -55,5 +63,24 @@ describe("pushRoute", () => {
     expect(pushRoute({ kind: "delivered", errandId: ERRAND }, "rider")).toBeNull();
     expect(pushRoute({ kind: "something_new" }, "customer")).toBeNull();
     expect(pushRoute(null, "rider")).toBeNull();
+  });
+});
+
+describe("showPushInForeground", () => {
+  it("keeps the rider's in-app pick alert instead of a banner for a pick (F5.6 part 1)", () => {
+    expect(showPushInForeground({ kind: "job_picked" }, "rider")).toBe(false);
+  });
+
+  it("shows other pushes for this app as a banner while it is open", () => {
+    expect(showPushInForeground({ kind: "job_cancelled" }, "rider")).toBe(true);
+    expect(showPushInForeground({ kind: "topup_approved" }, "rider")).toBe(true);
+    expect(showPushInForeground({ kind: "delivered" }, "customer")).toBe(true);
+  });
+
+  it("shows nothing meant for the other app or of an unknown kind", () => {
+    expect(showPushInForeground({ kind: "delivered" }, "rider")).toBe(false);
+    expect(showPushInForeground({ kind: "job_picked" }, "customer")).toBe(false);
+    expect(showPushInForeground({ kind: "nope" }, "customer")).toBe(false);
+    expect(showPushInForeground(undefined, "customer")).toBe(false);
   });
 });

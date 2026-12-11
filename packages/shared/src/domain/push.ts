@@ -83,3 +83,13 @@ export function pushRoute(data: PushData | null | undefined, flavor: PushAudienc
     }
   }
 }
+
+/**
+ * Whether a push that arrives while the app is open shows as a banner. A rider's pick already buzzes and
+ * opens Jobs in the app (F5.6 part 1), so it gets no banner on top; a push for the other app shows nothing.
+ */
+export function showPushInForeground(data: PushData | null | undefined, flavor: PushAudience): boolean {
+  const kind = data?.kind;
+  if (!isPushKind(kind) || pushAudience(kind) !== flavor) return false;
+  return kind !== "job_picked";
+}

@@ -13,6 +13,7 @@ import { useCallback } from "react";
 import { View } from "react-native";
 
 import { HideWhileLocked, LockScreen } from "@/components/lock/LockScreen";
+import { PushBridge } from "@/components/PushBridge";
 import { SplashOverlay } from "@/components/splash/SplashOverlay";
 import { AppLockProvider } from "@/lib/app-lock-context";
 import { AuthProvider } from "@/lib/auth-context";
@@ -87,6 +88,8 @@ export default function RootLayout() {
                   />
                 </Stack>
               </HideWhileLocked>
+              {/* Push (F5.6): registers this phone and opens tapped pushes; renders nothing. */}
+              <PushBridge />
               {/* App lock (F1.12): over the screens, which keep running underneath. */}
               <LockScreen />
               {/* Over everything once per cold start; the first route draws underneath it. */}

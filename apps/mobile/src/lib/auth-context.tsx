@@ -13,6 +13,7 @@ import { PROTO_USER_ID } from "@/prototype/backend";
 import { PROTOTYPE_MODE, protoDelay } from "@/prototype/mode";
 
 import { appLockStore } from "./app-lock-store";
+import { pushRegistration } from "./push";
 import { clearPlaceSkipped } from "./customer-address";
 import { fetchOwnCustomerProfile, type CustomerProfile } from "./customer-profile";
 import { getAppFlavor } from "./flavor";
@@ -191,6 +192,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(null);
         return;
       }
+      // Stop this account's pushes on this phone first (needs the session; gives up after 3 s offline).
+      await pushRegistration.unregister();
       const { error } = await supabase.auth.signOut({ scope: options?.scope ?? "global" });
       // Only once signed out: a failed sign-out (offline) keeps the session, so it keeps its lock too.
       if (!error && userId) await appLockStore.clearLock(userId).catch(() => undefined);

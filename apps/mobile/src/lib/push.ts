@@ -1,0 +1,68 @@
+/**
+ * Push wiring (F5.6 part 2, ADR-032): the real Expo calls behind `push-registration.ts`.
+ *
+ * `expo-notifications` is loaded only where push can work (a development or store build on a phone, with
+ * an EAS project id), so Expo Go and the web preview never touch it.
+ */
+import Constants, { ExecutionEnvironment } from "expo-constants";
+import * as Device from "expo-device";
+import { Platform } from "react-native";
+
+import { PROTOTYPE_MODE } from "@/prototype/mode";
+
+import { createPushRegistration, type PushPermission } from "./push-registration";
+import { supabase } from "./supabase";
+
+type NotificationsModule = typeof import("expo-notifications");
+
+const projectId: string | null =
+  (Constants.expoConfig?.extra?.eas?.projectId as string | undefined) ??
+  (Constants.easConfig?.projectId as string | undefined) ??
+  null;
+
+const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
+let notifications: Promise<NotificationsModule> | null = null;
+/** expo-notifications, loaded on first use. */
+export function loadNotifications(): Promise<NotificationsModule> {
+  notifications ??= import("expo-notifications");
+  return notifications;
+}
+
+const permission = (status: string): PushPermission =>
+  status === "granted" ? "granted" : status === "denied" ? "denied" : "undetermined";
+
+export const pushRegistration = createPushRegistration({
+  platform: PROTOTYPE_MODE ? "prototype" : Platform.OS,
+  projectId,
+  isDevice: Device.isDevice,
+  isExpoGo,
+  getPermission: async () => permission((await (await loadNotifications()).getPermissionsAsync()).status),
+  requestPermission: async () => permission((await (await loadNotifications()).requestPermissionsAsync()).status),
+  setupChannels: async () => {
+    if (Platform.OS !== "android") return;
+    const N = await loadNotifications();
+    // Must match the channelId send-push sets (supabase/functions/send-push/push.ts).
+    await N.setNotificationChannelAsync("jobs", {
+      name: "Jobs",
+      description: "A customer picked you, or a job was cancelled",
+      importance: N.AndroidImportance.MAX,
+      sound: "default",
+      vibrationPattern: [0, 400, 200, 400],
+    });
+    await N.setNotificationChannelAsync("updates", {
+      name: "Errand and account updates",
+      importance: N.AndroidImportance.DEFAULT,
+      sound: "default",
+    });
+  },
+  getToken: async (id) => (await (await loadNotifications()).getExpoPushTokenAsync({ projectId: id })).data,
+  register: async (token, platform) => {
+    const { error } = await supabase.rpc("register_push_token", { p_token: token, p_platform: platform });
+    if (error) throw error;
+  },
+  unregister: async (token) => {
+    const { error } = await supabase.rpc("unregister_push_token", { p_token: token });
+    if (error) throw error;
+  },
+});
