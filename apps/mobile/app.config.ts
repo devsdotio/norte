@@ -16,7 +16,7 @@ const byFlavor = {
     iosBundleId: "com.norte.customer",
     androidPackage: "com.norte.customer",
     // From `eas init` with EXPO_PUBLIC_APP_FLAVOR=customer (README → "Push notifications"). Empty = no EAS project yet.
-    easProjectId: "",
+    easProjectId: "0b9ee4f3-a564-4fbd-9757-45f3450274ad",
     locationPermission:
       "Norte uses your location to fill in your barangay and to find riders near you. It is read only when you tap to use it.",
   },
@@ -27,7 +27,7 @@ const byFlavor = {
     iosBundleId: "com.norte.rider",
     androidPackage: "com.norte.rider",
     // From `eas init` with EXPO_PUBLIC_APP_FLAVOR=rider. Empty = no EAS project yet.
-    easProjectId: "",
+    easProjectId: "bc713ea5-19ab-4bfe-8f1f-666b343c39f9",
     locationPermission:
       "Norte shares your location only while you are online so customers can pick a nearby rider. Location stops updating when you go offline.",
   },
@@ -69,6 +69,8 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
   ...config,
   name: active.name,
   slug: active.slug,
+  // Expo account that owns both EAS projects.
+  owner: "rrndxx",
   version: "0.0.1",
   orientation: "portrait",
   icon: "./assets/icon.png",
