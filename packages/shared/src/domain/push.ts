@@ -6,8 +6,10 @@
  * here must match the `push_outbox.kind` check constraint and the function's message table (both are
  * checked against this list by tests).
  *
- * Keep this file free of imports: the Edge Function's tests load it directly.
+ * Keep this file free of runtime imports (type-only imports are fine): the Edge Function's tests load it directly.
  */
+
+import type { AppSide } from "./app-side.ts";
 
 export const RIDER_PUSH_KINDS = [
   /** A customer picked this rider; confirm within the window. */
@@ -41,7 +43,7 @@ export const PUSH_KINDS = [...RIDER_PUSH_KINDS, ...CUSTOMER_PUSH_KINDS] as const
 export type RiderPushKind = (typeof RIDER_PUSH_KINDS)[number];
 export type CustomerPushKind = (typeof CUSTOMER_PUSH_KINDS)[number];
 export type PushKind = (typeof PUSH_KINDS)[number];
-export type PushAudience = "rider" | "customer";
+export type PushAudience = AppSide;
 
 /** What a push carries besides its text (Expo `data`). */
 export type PushData = { kind?: unknown; errandId?: unknown };
@@ -57,12 +59,12 @@ export function pushAudience(kind: PushKind): PushAudience {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Where tapping a push opens the app, or null to just open it (unknown kind, or a push meant for the
- * other flavor — a phone can carry both apps).
+ * Where tapping a push opens the app on the given side, or null to just open it (unknown kind, or a push
+ * for the other side).
  */
-export function pushRoute(data: PushData | null | undefined, flavor: PushAudience): string | null {
+export function pushRoute(data: PushData | null | undefined, side: AppSide): string | null {
   const kind = data?.kind;
-  if (!isPushKind(kind) || pushAudience(kind) !== flavor) return null;
+  if (!isPushKind(kind) || pushAudience(kind) !== side) return null;
 
   switch (kind) {
     case "job_picked":
@@ -85,11 +87,28 @@ export function pushRoute(data: PushData | null | undefined, flavor: PushAudienc
 }
 
 /**
- * Whether a push that arrives while the app is open shows as a banner. A rider's pick already buzzes and
- * opens Jobs in the app (F5.6 part 1), so it gets no banner on top; a push for the other app shows nothing.
+ * Which side a tapped push opens and where (F1.13: one app). A rider push is ignored for an account with no
+ * rider row. Null = just open the app.
  */
-export function showPushInForeground(data: PushData | null | undefined, flavor: PushAudience): boolean {
+export function pushTarget(
+  data: PushData | null | undefined,
+  canRide: boolean,
+): { side: AppSide; route: string } | null {
   const kind = data?.kind;
-  if (!isPushKind(kind) || pushAudience(kind) !== flavor) return false;
-  return kind !== "job_picked";
+  if (!isPushKind(kind)) return null;
+  const side = pushAudience(kind);
+  if (side === "rider" && !canRide) return null;
+  const route = pushRoute(data, side);
+  return route === null ? null : { side, route };
+}
+
+/**
+ * Whether a push that arrives while the app is open shows as a banner. A rider's pick already buzzes and
+ * opens Jobs in the app (F5.6 part 1), so on the rider side it gets no banner on top; everything else shows,
+ * on either side, since one phone can be on either side when a push for the other arrives.
+ */
+export function showPushInForeground(data: PushData | null | undefined, side: AppSide): boolean {
+  const kind = data?.kind;
+  if (!isPushKind(kind)) return false;
+  return !(kind === "job_picked" && side === "rider");
 }

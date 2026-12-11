@@ -7,6 +7,7 @@ import {
   isPushKind,
   pushAudience,
   pushRoute,
+  pushTarget,
   showPushInForeground,
 } from "./push";
 
@@ -77,10 +78,35 @@ describe("showPushInForeground", () => {
     expect(showPushInForeground({ kind: "delivered" }, "customer")).toBe(true);
   });
 
-  it("shows nothing meant for the other app or of an unknown kind", () => {
-    expect(showPushInForeground({ kind: "delivered" }, "rider")).toBe(false);
-    expect(showPushInForeground({ kind: "job_picked" }, "customer")).toBe(false);
+  it("shows nothing for an unknown kind or no data", () => {
     expect(showPushInForeground({ kind: "nope" }, "customer")).toBe(false);
     expect(showPushInForeground(undefined, "customer")).toBe(false);
+  });
+
+  it("shows job_picked only off the rider side", () => {
+    expect(showPushInForeground({ kind: "job_picked" }, "customer")).toBe(true);
+    expect(showPushInForeground({ kind: "job_picked" }, "rider")).toBe(false);
+    expect(showPushInForeground({ kind: "delivered" }, "rider")).toBe(true);
+  });
+});
+
+describe("pushTarget", () => {
+  it("job_picked opens the rider side and Jobs", () => {
+    expect(pushTarget({ kind: "job_picked" }, true)).toEqual({ side: "rider", route: "/(rider)/jobs" });
+  });
+
+  it("delivered opens the customer side and the errand", () => {
+    const data = { kind: "delivered", errandId: ERRAND };
+    expect(pushTarget(data, false)).toEqual({ side: "customer", route: pushRoute(data, "customer") });
+    expect(pushTarget(data, true)?.side).toBe("customer");
+  });
+
+  it("ignores a rider push for an account without a rider row", () => {
+    expect(pushTarget({ kind: "job_picked" }, false)).toBeNull();
+  });
+
+  it("ignores an unknown kind", () => {
+    expect(pushTarget({ kind: "nope" }, true)).toBeNull();
+    expect(pushTarget(null, true)).toBeNull();
   });
 });
