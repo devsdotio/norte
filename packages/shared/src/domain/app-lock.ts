@@ -2,7 +2,7 @@ import { PHASE1_BOGO } from "../config/pilot-bogo";
 
 /**
  * App lock (F1.12, ADR-042): a phone with a session opens with a PIN or fingerprint/face instead of a
- * new SMS code. Riders must set one; customers may. Rules here, numbers in PHASE1_BOGO.appLock.
+ * new SMS code. Riders must set one (`appLockRequiredFor`, app-side.ts); customers may. Rules here, numbers in PHASE1_BOGO.appLock.
  */
 export type AppLockConfig = {
   relockAfterMinutes: number;
@@ -11,10 +11,6 @@ export type AppLockConfig = {
 };
 
 const DEFAULT: AppLockConfig = PHASE1_BOGO.appLock;
-
-export function appLockRequired(flavor: "customer" | "rider"): boolean {
-  return flavor === "rider";
-}
 
 /** Ask on a cold start, or when back after at least `relockAfterMinutes` in the background. */
 export function shouldAskForUnlock(

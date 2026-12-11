@@ -18,6 +18,7 @@ export * from "./domain/credit";
 export * from "./domain/errand-transitions";
 export * from "./domain/match";
 export * from "./domain/app-lock";
+export * from "./domain/app-side";
 export * from "./domain/nearby-preview";
 export * from "./domain/location-fix";
 export * from "./domain/push";
