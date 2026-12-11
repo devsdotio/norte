@@ -16,7 +16,7 @@ export default function RiderGateScreen() {
   const { user, session, loading: authLoading } = useAuth();
   const appLock = useAppLock();
   const [checking, setChecking] = useState(true);
-  const [target, setTarget] = useState<RiderStep>("tier");
+  const [target, setTarget] = useState<RiderStep | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,6 +62,9 @@ export default function RiderGateScreen() {
   if (error) {
     return <Redirect href={{ pathname: "/(rider)/onboarding/tier", params: { loadError: error } }} />;
   }
+
+  // No rider row: this account is a customer, never sent to rider registration from here (F1.13). The entry decides.
+  if (target === null) return <Redirect href="/" />;
 
   return <Redirect href={RIDER_STEP_HREFS[target]} />;
 }
