@@ -51,7 +51,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **42 files**, head `20251210090000_nearby_riders_preview.sql`; all 42 applied to hosted `NorteExpress` (`20251207090000_permission_fixes.sql`, test hardening PR 36: revokes EXECUTE on 35 internal triggers/helpers, on hosted 2026-12-10; `20251210090000` on 2026-12-10 after `pnpm test:db:hosted` 10/10; the 4 customer-trust migrations `20251206090000`–`20251206120000` pushed 2026-12-05 after PR 32 merged)
+- [x] `supabase/migrations/*.sql` in repo — **43 files**, head `20251211090000_push_notifications.sql` (F5.6 push, **not yet on hosted**); the other 42 applied to hosted `NorteExpress` (`20251207090000_permission_fixes.sql`, test hardening PR 36: revokes EXECUTE on 35 internal triggers/helpers, on hosted 2026-12-10; `20251210090000` on 2026-12-10 after `pnpm test:db:hosted` 10/10; the 4 customer-trust migrations `20251206090000`–`20251206120000` pushed 2026-12-05 after PR 32 merged)
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
@@ -116,7 +116,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | F5.3 | GPS & live map | 🔧 | Foreground GPS only (`expo-location`, no background task). While online the rider's position is watched (high accuracy, 5 s / 10 m) and `shouldPushFix` (`@norte/shared` `location-fix.ts`) decides what goes to `rider_update_location`: moves at most every 15 s, a heartbeat every ~60 s when still, vague fixes and GPS jumps held back unless the pin would go stale; manual refresh kept. Customer Home shows an approximate nearby-riders map (`nearby_riders_preview`, migration `20251210090000` on hosted). No per-errand customer tracking yet. Not tried on a phone |
 | F5.4 | Offline / SMS fallback | ⬜ | No outbox, no MMKV/SQLite wiring despite `ARCHITECTURE.md` |
 | F5.5 | Chat | ⬜ | No table, no UI. **Planned** (ADR-038): one thread per errand from rider accept, photos, report, out-of-stock settled in chat, cancel by agreement (rider asks, customer confirms, before any receipt) |
-| F5.6 | Push + live status | 🔧 | **Part 1 built** (`feat/F5.6-push-live-status`): `errands` on Supabase Realtime (migration `20251204120000`, SQL `errands_realtime`); `useLiveErrands` re-reads the row on each change and on app foreground. Customer errand updates live, opens from Activity (`/request?errand=`), **Cancel** before shopping starts (`customerCancelPath`: awaiting rider/confirm → `customer_cancel_errand`, confirmed → `cancel_active_errand`); the server enforces the same rule since `20251204130000` (riders can still cancel any active errand). Rider: a pick buzzes the phone and opens Jobs while Norte is open; Jobs updates live (15 s poll while a pick waits, because Realtime can't tell a rider they were removed). Activity lists the customer's errands. **Part 2 not built:** push with the app closed — needs an Expo/EAS project, FCM and a development build (Expo Go can't receive remote push). Migration on hosted 2026-12-04; not yet tried on a phone |
+| F5.6 | Push + live status | 🔧 | **Part 1 built** (`feat/F5.6-push-live-status`): `errands` on Supabase Realtime (migration `20251204120000`, SQL `errands_realtime`); `useLiveErrands` re-reads the row on each change and on app foreground. Customer errand updates live, opens from Activity (`/request?errand=`), **Cancel** before shopping starts (`customerCancelPath`: awaiting rider/confirm → `customer_cancel_errand`, confirmed → `cancel_active_errand`); the server enforces the same rule since `20251204130000` (riders can still cancel any active errand). Rider: a pick buzzes the phone and opens Jobs while Norte is open; Jobs updates live (15 s poll while a pick waits, because Realtime can't tell a rider they were removed). Activity lists the customer's errands. **Part 2 built 2026-12-11** (`feat/F5.6-push-notifications`): `push_tokens` + `push_outbox` filled by triggers (pick, accept, decline/expiry, steps, cancel, top-up and KYC decisions; never the person who acted), `send-push` Edge Function → Expo push API, phone registration after sign-in and the app lock, Android channels, tapped pushes open the errand / Jobs / Commission credit / onboarding; `eas.json` development and preview builds per flavor. **Off** until the Expo projects, Firebase, the FCM key and `push_settings` exist (README → Push notifications); migration `20251211090000` not yet on hosted; not tried on a phone. Migration on hosted 2026-12-04; not yet tried on a phone |
 
 ### 1.6 Payments, float, ledger
 
@@ -160,7 +160,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 **Product** (pilot blockers are tracked in `docs/PILOT_CHECKLIST.md`)
 
 - Real SMS built but off on hosted (test codes only until Semaphore credits + sender name) — F1.1, ADR-041
-- Riders aren't alerted to picks with Norte closed (push, F5.6 part 2); live status, Activity and Cancel are built (part 1)
+- Push with Norte closed is built (F5.6 part 2) but off until the Expo projects, Firebase and `push_settings` exist; no delivery receipts read yet; not tried on a phone
 - Commission credit (F6.3) needs ops to set Norte's GCash in Settings before riders can top up; until then ops adds credit from the Riders page
 - Only "Pick my rider"; no Fastest rider — F2.8
 - Seller-paid proof not shown in web-admin yet (customer + rider see it)
@@ -173,7 +173,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 **Engineering**
 
-- `supabase/functions/` holds `kyc-upload` and `send-sms` (F1.1) — no push sender, Xendit webhook or routing function yet
+- `supabase/functions/` holds `kyc-upload`, `send-sms` (F1.1) and `send-push` (F5.6) — no Xendit webhook or routing function yet
 - KYC photos are shrunk to 1280 px on the phone so `kyc-upload` fits hosted Edge Function limits (ADR-018); not yet tested on a device
 - Rider location is foreground-only; a rider whose phone locks drops out of matching after ~5 minutes (accepted for the pilot, ADR-032)
 - Fee distance is straight line × road factor (Google Routes later, ADR-030); fare guards built (zone, max distance, no-store fee, 150 m rule, ADR-031) and the old `create_errand` revoked from apps (`20251204180000`)
@@ -182,7 +182,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 - `supabase/seed.sql` is empty, so `db reset` yields no test customer/rider
 - `scripts/e2e/rider-flow.mjs` stops at "rider goes online"; whole errands (Pabili COD and pay-store, Padeliver, cancel to settle, over-cap receipt, suspend) are covered by `scripts/e2e/flows/` on every PR (ADR-034)
 - Git remote is still `devsdotio/sugo` after the `norte` rename; `supabase/config.toml` sets `site_url` to port **3000** while web-admin runs on **3001**
-- No `eas.json`, no Sentry; the map has not been tried on a phone yet
+- `eas.json` has development and preview builds per flavor but no EAS project yet; no Sentry; the map has not been tried on a phone yet
 - Palette: Sunset Coral (ADR-024) with Figtree in tokens, web-admin and mobile; logo (winged-F, Electric Blue) and animated launch splash in place 2026-12-09 — native splash and new icons still to be checked on a device build
 
 **Ops / compliance**
@@ -198,7 +198,7 @@ Build order from `docs/plans/pilot-hardening.md` (each its own PR to `staging`):
 
 1. ~~**F1.10** admin "Send back"~~ — built and on hosted (`feat/F1.10-admin-send-back`); click through it in admin before merging.
 2. **F1.1** real SMS OTP (Semaphore).
-3. **F5.6** part 1 built (live status, Activity, Cancel, in-app pick alert); part 2 push needs an Expo/EAS project + FCM + a development build.
+3. **F5.6** part 1 built (live status, Activity, Cancel, in-app pick alert); part 2 push built 2026-12-11, off until the Expo projects + Firebase + `push_settings` (README → Push notifications).
 4. **F6.3 / F6.4 / F7.6** rider commission credit: ledger, GCash top-up approval, online/accept guards, hold → deduct / release.
 5. **F2.8** Fastest rider offers.
 6. **F3.3 guards + F2.9** service fee bands; revoke `create_errand`.

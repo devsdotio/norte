@@ -88,6 +88,35 @@ numbers can sign in. In order:
 Locally the hook is off; to try it in log mode (prints the code, texts nothing), follow the comment
 above `[auth.hook.send_sms]` in `supabase/config.toml`. CI does the same on every PR.
 
+#### Push notifications (Expo + Firebase) — F5.6, ADR-032
+
+Built but off until the Expo projects, Firebase and the send-push settings exist; until then pushes
+wait in `push_outbox` and nothing is sent. Android first (iPhone also needs an Apple Developer account).
+In order:
+
+1. **Expo:** create an account, `npx eas login`, then in `apps/mobile` run `eas init` once per flavor
+   (`EXPO_PUBLIC_APP_FLAVOR=customer` and `=rider`). Paste each project id into `easProjectId` in
+   `apps/mobile/app.config.ts` (customer and rider entries).
+2. **Firebase:** one project, two Android apps `com.norte.customer` and `com.norte.rider`; download
+   `google-services.json` (holds both) to `apps/mobile/google-services.json` and commit it (public identifiers).
+3. **FCM key:** Firebase → Project settings → Service accounts → generate a private key (a secret: never
+   commit it). Upload it for **each** EAS project: `eas credentials` → Android → Google Service Account →
+   FCM V1 → upload.
+4. **Build env:** `eas env:create` for `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+   (environments `development` and `preview`).
+5. **Builds:** `eas build --profile development-rider --platform android` (and `development-customer`;
+   or `preview-*` for an APK without the dev menu). Install from the link EAS prints.
+6. **Server:** apply the migration (`20251211090000`, `db push` after `test:db:hosted`), deploy
+   `npx supabase functions deploy send-push --no-verify-jwt`, pick a secret (16+ characters), then
+   `npx supabase secrets set PUSH_WEBHOOK_SECRET="…"` and in the SQL editor:
+   ```sql
+   insert into public.push_settings (function_url, auth_secret)
+   values ('https://<ref>.supabase.co/functions/v1/send-push', '<the same secret>');
+   ```
+7. **Check:** sign in on the rider build (allow notifications), close Norte, pick that rider from the
+   customer app; the push should arrive. Edge Functions → send-push → Logs shows each run; waiting or
+   failed pushes are in `push_outbox` (`last_error`).
+
 Before pushing a new migration, test it on hosted without applying it:
 
 ```bash
@@ -98,7 +127,7 @@ Each test file runs in one transaction that is never committed — nothing is wr
 ([`docs/TESTING.md`](./docs/TESTING.md#database-tests-without-docker)).
 
 Then confirm the `kyc-documents` and `errand-receipts` buckets, the pg_cron jobs
-(`expire-stale-rider-confirms`, `purge-delivery-quotes`) and promote the first admin — see
+(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`) and promote the first admin — see
 [`supabase/README.md`](./supabase/README.md).
 
 Optional local stack (Docker): `npx supabase start` then `npx supabase db reset` (migrations + `seed.sql`).
