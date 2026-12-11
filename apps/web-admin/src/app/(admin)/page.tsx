@@ -107,7 +107,7 @@ export default async function DashboardPage() {
           {
             label: `Commission (${Math.round(PHASE1_BOGO.commissionRateOnDelivery * 100)}%)`,
             value: peso(summary.commissionCentavos),
-            note: `on ${peso(summary.goodsCentavos)} settled goods`,
+            note: `of delivery fees on settled errands (goods ${peso(summary.goodsCentavos)})`,
             tone: "accent",
           },
         ]}

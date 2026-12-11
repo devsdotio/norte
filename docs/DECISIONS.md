@@ -395,3 +395,16 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **"Top rider":** average ≥ 4.7 over the last 30 ratings, at least 20 ratings, and no rider-at-fault cancels in 30 days (all ops-set).
 - **Rider fault:** resolving a cancel case also asks "Was this the rider's fault?" (`errand_cancel_cases.rider_at_fault`). Earlier cases count as not at fault.
 - Ratings of 2 stars or below go to an ops list; ops decides any action, and nothing is automatic.
+
+## ADR-041 — Real SMS codes: Supabase Send SMS Hook → Semaphore
+
+**Status:** Accepted (2026-12-10) — built (`supabase/functions/send-sms`, F1.1); **off on hosted** until Semaphore has credits and an approved sender name. Implements the Semaphore choice in `OPEN_QUESTIONS.md` #1 / `BLUEPRINT_ALIGNMENT.md` T6.
+
+- Supabase Auth has no Semaphore provider, so Auth's **Send SMS Hook** calls the `send-sms` Edge Function for every real code; the function texts it through Semaphore. Auth still generates, stores, expires and rate-limits the code; the function only delivers it.
+- **Test numbers never reach the hook** (Auth uses the fixed code and calls nothing, checked in Auth's `sendPhoneConfirmation`), so CI, e2e, Maestro and hosted test numbers keep working with the hook on.
+- **Trust:** the call is a signed Standard Webhook; the function runs with `verify_jwt = false` and refuses anything without a valid signature (401). Secrets can be rotated (`a|b`). The code and the API key are never logged; numbers are masked.
+- **Route:** Semaphore's regular `/messages` route by default (1 credit, about ₱0.56 per code, our own text with Auth's code). Semaphore's `/otp` route (2 credits, dedicated OTP route) is opt-in with `SEMAPHORE_ROUTE=otp`; its docs are unclear on the parameter that sets our own code, so the function checks the code Semaphore echoes and reports a mismatch as a failed send.
+- **PH mobiles only** (`639XXXXXXXXX`); the app already refuses other numbers. Text: "Norte: your sign-in code is NNNNNN. Never share it, even with Norte staff or riders." (ASCII, one SMS, never starts with "TEST", which Semaphore drops).
+- **Failure:** any Semaphore error, a missing key or an unknown setting answers Auth's hook error; the sign-in request fails and the app shows "We couldn't send a code right now".
+- **Log mode** (`SMS_HOOK_MODE=log`) prints the code instead of texting it and works only on a local stack; CI uses it to run real Auth → hook → code → verify (`scripts/e2e/sms-hook.mjs`).
+- **Later:** a second provider as fallback goes in the same function.

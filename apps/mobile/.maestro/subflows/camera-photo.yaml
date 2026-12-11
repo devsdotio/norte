@@ -1,0 +1,38 @@
+# Takes one photo in the emulator's camera app (com.android.camera2), opened by
+# expo-image-picker's launchCameraAsync. The back camera is the emulator's virtual scene
+# (-camera-back virtualscene in nightly-e2e.yml).
+appId: com.android.camera2
+---
+# First launch only: the camera app's own permission prompts and its location tip.
+- runFlow:
+    when:
+      visible: "(?i)while using the app"
+    commands:
+      - tapOn: "(?i)while using the app"
+- runFlow:
+    when:
+      visible: "(?i)while using the app"
+    commands:
+      - tapOn: "(?i)while using the app"
+- runFlow:
+    when:
+      visible: "(?i)no thanks"
+    commands:
+      - tapOn: "(?i)no thanks"
+- runFlow:
+    when:
+      visible: "(?i)next"
+    commands:
+      - tapOn: "(?i)next"
+- extendedWaitUntil:
+    visible:
+      id: ".*shutter_button"
+    timeout: 30000
+- tapOn:
+    id: ".*shutter_button"
+- extendedWaitUntil:
+    visible:
+      id: ".*done_button"
+    timeout: 30000
+- tapOn:
+    id: ".*done_button"

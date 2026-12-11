@@ -225,7 +225,7 @@ export function RiderHomeView(p: RiderHomeViewProps) {
           </Card>
           {!r.pabiliEnabled && !r.padeliverEnabled ? (
             <View style={{ marginTop: space.md }}>
-              <Notice>Both services are off, so you won't be matched to any job.</Notice>
+              <Notice>Both services are off, so you won&apos;t be matched to any job.</Notice>
             </View>
           ) : null}
         </Section>

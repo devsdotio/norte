@@ -1,0 +1,32 @@
+# After sign-in: the Name step if shown (seeded customers have a name and consent, so normally
+# not), then skips the optional place step, and ends on customer Home.
+appId: com.norte.customer
+---
+- runFlow:
+    when:
+      visible: "e.g. Maria Santos"
+    commands:
+      - tapOn: "e.g. Maria Santos"
+      - inputText: "Device Customer"
+      - hideKeyboard
+- runFlow:
+    when:
+      visible: "I agree to the Norte privacy notice"
+    commands:
+      - tapOn: "I agree to the Norte privacy notice"
+- runFlow:
+    when:
+      visible: "Continue"
+    commands:
+      - tapOn: "Continue"
+      - extendedWaitUntil:
+          visible: "Skip for now|Popular near you"
+          timeout: 30000
+- runFlow:
+    when:
+      visible: "Skip for now"
+    commands:
+      - tapOn: "Skip for now"
+- extendedWaitUntil:
+    visible: "Popular near you"
+    timeout: 30000

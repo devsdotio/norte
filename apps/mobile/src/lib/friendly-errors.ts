@@ -1,3 +1,5 @@
+import { classifyNetworkError, NO_CONNECTION_MESSAGE } from "./network-errors";
+
 /** React Native sets __DEV__; under Node (Vitest) fall back to NODE_ENV. */
 const IS_DEV =
   typeof __DEV__ !== "undefined" ? __DEV__ : process.env.NODE_ENV !== "production";
@@ -11,8 +13,6 @@ const GENERIC = "Something didn't go through. Please try again.";
  */
 const KNOWN: readonly [RegExp, string][] = [
   // Connection and sign-in
-  [/network request failed|failed to fetch|fetch failed|timed? ?out|load failed/i,
-    "We couldn't connect. Check your internet and try again."],
   [/not authenticated|jwt|refresh token|auth user not found/i,
     "You've been signed out. Please sign in again."],
 
@@ -68,6 +68,8 @@ function isPlainSentence(message: string): boolean {
 export function friendlyError(message: string | null | undefined, fallback: string = GENERIC): string {
   const raw = (message ?? "").trim();
   if (!raw) return fallback;
+  const net = classifyNetworkError(raw);
+  if (net === "offline" || net === "timeout") return NO_CONNECTION_MESSAGE;
   for (const [pattern, text] of KNOWN) {
     if (pattern.test(raw)) return text;
   }

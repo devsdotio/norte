@@ -1,7 +1,7 @@
 import type React from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { Icon, color, depth, sheen, type IconName } from "@/components/kit";
+import { Icon, color, sheen, type IconName } from "@/components/kit";
 
 import type { Store } from "./data";
 

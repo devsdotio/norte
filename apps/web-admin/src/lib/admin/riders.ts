@@ -1,7 +1,9 @@
 import {
   availableFloatCentavos,
   isKycEventType,
+  riderPresenceState,
   type KycEventType,
+  type RiderPresenceState,
   type VehicleTier,
 } from "@norte/shared";
 
@@ -15,6 +17,8 @@ export type RiderListRow = {
   vehicleTier: number;
   kycStatus: string;
   online: boolean;
+  /** What matching sees: online only with a location under 5 minutes old (ADR-032). */
+  presence: RiderPresenceState;
   pabiliEnabled: boolean;
   padeliverEnabled: boolean;
   declaredCentavos: number;
@@ -170,6 +174,10 @@ export async function fetchRiders(limit = 100): Promise<RiderListRow[]> {
       vehicleTier: Number(row.vehicle_tier),
       kycStatus: row.kyc_status,
       online: presence?.online ?? false,
+      presence: riderPresenceState({
+        online: presence?.online ?? false,
+        lastLocationAt: presence?.last_location_at ?? null,
+      }),
       pabiliEnabled: row.pabili_enabled,
       padeliverEnabled: row.padeliver_enabled,
       declaredCentavos: declared,

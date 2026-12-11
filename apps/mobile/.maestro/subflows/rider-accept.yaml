@@ -1,0 +1,41 @@
+# Rider app: sign in if needed, open Jobs, and accept the pick if it is still waiting.
+# Resumable: on a retry the job may already be accepted (then there is no Accept, and the
+# caller's later steps pick up from the job's current stage).
+# env: RIDER_PHONE (number after +63).
+appId: com.norte.rider
+---
+- launchApp:
+    appId: com.norte.rider
+    permissions:
+      all: allow
+- runFlow:
+    file: sign-in.yaml
+    env:
+      APP_ID: com.norte.rider
+      PHONE_LOCAL: ${RIDER_PHONE}
+# Home may already have opened Jobs on its own (a new pick, use-pick-alert).
+- runFlow:
+    when:
+      visible: "Incoming jobs"
+    commands:
+      - tapOn: "Incoming jobs"
+- extendedWaitUntil:
+    visible: "Jobs"
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible: "Loading jobs…"
+    timeout: 60000
+# A fresh pick lists Accept near the top of Jobs (no job in progress above it). Wait up to 60 s
+# for a late pick; on a retry the job is already accepted and this wait just times out.
+- extendedWaitUntil:
+    visible: "Accept"
+    timeout: 60000
+    optional: true
+- runFlow:
+    when:
+      visible: "Accept"
+    commands:
+      - tapOn: "Accept"
+      - extendedWaitUntil:
+          notVisible: "Accept"
+          timeout: 30000

@@ -286,6 +286,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             {p.padeliver ? null : (
             <TextField
               label="Estimated budget"
+              testID="request-budget"
               prefix="₱"
               keyboardType="decimal-pad"
               value={form.budget}
@@ -308,6 +309,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             )}
             <TextField
               label="Drop-off landmark"
+              testID="request-dropoff-landmark"
               icon="location-outline"
               value={form.dropoff}
               onChangeText={form.onDropoff}

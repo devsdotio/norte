@@ -35,9 +35,9 @@ export function NorteMap(props: NorteMapProps) {
   const onCenter = useRef(props.onCenterChange);
   onCenter.current = props.onCenterChange;
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const html = useMemo(
     () => buildMapHtml({ center: initialCenter, zoom: initialZoom ?? 15, interactive, cooperative, padding: props.viewPadding, colors: PIN_COLORS }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initial centre/zoom are read once per mount on purpose
     [interactive],
   );
 
@@ -68,7 +68,6 @@ export function NorteMap(props: NorteMapProps) {
 
   useEffect(() => {
     if (ready) send({ cmd: "setPins", pins: pins ?? [], fit: fitPins, padding: fitPadding });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, pins, fitPins, fitPadding]);
 
   if (failed) {

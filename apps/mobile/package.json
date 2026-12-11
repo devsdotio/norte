@@ -9,7 +9,7 @@
     "dev:rider": "cross-env EXPO_PUBLIC_APP_FLAVOR=rider expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "lint": "expo lint",
+    "lint": "eslint src app --max-warnings 247",
     "typecheck": "tsc --noEmit",
     "live:customer": "cross-env EXPO_PUBLIC_APP_FLAVOR=customer EXPO_PUBLIC_PROTOTYPE=0 expo start",
     "live:rider": "cross-env EXPO_PUBLIC_APP_FLAVOR=rider EXPO_PUBLIC_PROTOTYPE=0 expo start",
@@ -47,6 +47,8 @@
     "@norte/typescript-config": "workspace:*",
     "@types/react": "~19.3.0",
     "cross-env": "^7.0.3",
+    "eslint": "^9.17.0",
+    "eslint-config-expo": "~58.0.4",
     "typescript": "~5.7.2",
     "vitest": "^3.0.5"
   }

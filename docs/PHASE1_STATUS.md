@@ -1,6 +1,6 @@
 # Phase 1 (Bogo) — implementation status
 
-**Last updated:** 2026-12-05 · **Branch snapshot:** `staging` (PR 32 customer trust merged)
+**Last updated:** 2026-12-10 · **Branch snapshot:** `staging` (PR 39 logo + splash merged; staging check 2026-12-10)
 
 Canonical feature IDs: `docs/FEATURES.md`. Who is working on what right now: `docs/team/WORKBOARD.md`. Concept-PDF differences: `docs/BLUEPRINT_ALIGNMENT.md`. Locked numbers: `docs/PHASE1_LOCKED.md`. Sprint order: `docs/ROADMAP.md`. **Can we run the pilot yet?** `docs/PILOT_CHECKLIST.md`. Current build order: `docs/plans/pilot-hardening.md`.
 
@@ -21,9 +21,9 @@ Canonical feature IDs: `docs/FEATURES.md`. Who is working on what right now: `do
 
 | Sprint | Theme | Repo readiness |
 |--------|--------|----------------|
-| **1** | Foundation & trust | **~90%** — KYC v2 (per-document review, unit photo, in-app selfie), one account per rider, admin auth, float; real SMS, admin "Send back", automated liveness and tiered approval open |
-| **2** | Pabili core loop | **~80%** — happy path works with map pins and a locked distance fee; push alerts, live status, commission credit, Fastest rider, settlement-mode UI and mismatch flow open |
-| **3** | Padeliver & prefund | **~15%** — database and quotes support Padeliver; no form, no proof of delivery, no prefund |
+| **1** | Foundation & trust | **~92%** — KYC v2 (per-document review, unit photo, in-app selfie), one account per rider, admin auth, float, admin "Send back", customer name + consent + starter cap; real SMS, automated liveness and tiered approval open |
+| **2** | Pabili core loop | **~88%** — happy path with map pins, a locked distance fee, fare guards + service fee, live status, Activity, cancel and commission credit; push with the app closed, Fastest rider, prefund and the mismatch flow open |
+| **3** | Padeliver & prefund | **~55%** — Padeliver form, rider pickup flow, drop-off proof photo and "Pin was wrong" built (P7, P8); no cargo size, no prefund |
 | **4** | Safety & launch | **0%** product |
 
 **Current milestone:** pilot hardening — `docs/plans/pilot-hardening.md` (decided 2026-12-04, ADR-027…032), tracked by `docs/PILOT_CHECKLIST.md`.
@@ -51,14 +51,15 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **42 files**, head `20251210090000_nearby_riders_preview.sql`; all applied to hosted (`20251210090000` on 2026-12-10, after `pnpm test:db:hosted` 10/10)
+- [x] `supabase/migrations/*.sql` in repo — **42 files**, head `20251210090000_nearby_riders_preview.sql`; all 42 applied to hosted `NorteExpress` (`20251207090000_permission_fixes.sql`, test hardening PR 36: revokes EXECUTE on 35 internal triggers/helpers, on hosted 2026-12-10; `20251210090000` on 2026-12-10 after `pnpm test:db:hosted` 10/10; the 4 customer-trust migrations `20251206090000`–`20251206120000` pushed 2026-12-05 after PR 32 merged)
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
-- [x] SQL tests run on hosted inside a rolled-back transaction (`pnpm test:db:hosted`, 331 assertions, 2026-12-03); CI runs them on a local stack plus `scripts/e2e/rider-flow.mjs`
+- [x] Test layers (ADR-034, `feat/test-hardening`): SQL permission matrix + per-actor tests, fast-check property tests, `scripts/e2e` races and whole-flow HTTP tests on every PR, nightly Playwright (admin, daily) and Maestro (mobile, Mon/Thu; first green run 48302428624), lint in CI with a warning ratchet (`--max-warnings` mobile 168, web-admin 2, shared 0; `docs/team/LINT_BASELINE.md`), `docs/RISK_SCENARIOS.md`
+- [x] SQL tests run on hosted inside a rolled-back transaction (`pnpm test:db:hosted`; re-run 2026-12-09 with `--with-migration`, all files green); CI runs them on a local stack plus `scripts/e2e/rider-flow.mjs`
 - [x] pg_cron on hosted: `expire-stale-rider-confirms` (every minute), `purge-delivery-quotes` (daily 03:17)
 - [ ] `apps/mobile/.env` and `apps/web-admin/.env` set (`README.md` → Environment)
-- [ ] SMS OTP provider chosen and tested (`docs/OPEN_QUESTIONS.md` #1)
+- [ ] Real SMS live on hosted — Semaphore chosen; `send-sms` hook built and tested in CI in log mode (ADR-041), **off on hosted** until Semaphore credits + an approved sender name (README → Real SMS)
 - [ ] `supabase/seed.sql` dev fixtures (test customer + approved rider) — file exists but is empty
 
 ---
@@ -69,7 +70,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization; needs Phone provider + real SMS vendor |
+| F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization. **Real SMS built** (ADR-041, `feat/F1.1-semaphore-sms-hook`): Auth's Send SMS Hook → `supabase/functions/send-sms` → Semaphore; 18 unit tests (`pnpm test:functions`) and CI runs real Auth → hook → code → verify in log mode. **Off on hosted** until Semaphore has credits and an approved sender name; go-live steps in README → Real SMS |
 | F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding (name, tier) + `ensure_user_profile`. Customers set a saved place (barangay + landmark, optional in-zone GPS point) as sign-up step 3 — `customer_addresses` + `save_customer_address` (ADR-023); skippable. **Customer name + privacy consent built** (branch `feat/F1.2-customer-trust`, `20251206090000`, SQL `customer_profile_trust`): sign-up is Phone → Code → Name → Place; `customer_complete_profile` stores the name (2–60 chars) and the accepted privacy version; Account → "Your name" edits it (consent isn't re-asked). A rider account (name already locked) is asked for consent only. A profile that can't be read shows "Try again", not the Name step. The in-app privacy notice text is a **draft** — final text is a launch blocker (`docs/COMPLIANCE.md`). Not on hosted, not tried on a phone |
 | F1.3 | Vehicle tier | ✅ | Rider onboarding tier step; tier drives float caps and matching |
 | F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft`; queue flags license/plate/OR/CR/photo reuse across accounts, including rejected riders (advisory, ADR-017). Uploads go through the `kyc-upload` Edge Function: bytes are sniffed and re-encoded to JPEG (EXIF/GPS stripped), and the bucket rejects client writes (ADR-018) |
@@ -134,8 +135,8 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | F7.2 | SOS | ⬜ | |
 | F7.3 | Ratings & incidents | ⬜ | **Ratings planned** (ADR-040): blind 1–5 both ways after delivery, averages after 5, "Top rider" badge, `rider_at_fault` on cancel cases. Incidents not designed |
 | F9.1–F9.4 | Rewards & referrals | ⬜ | **Planned** (ADR-039, spec `2026-12-07-rewards-ratings-design.md`): customer and rider rewards, referrals, monthly budget, counted-errand checks; promo credit for riders (cash-out later) |
-| F7.5 | Fare configuration | 🔧 | Built (`20251204090000`, ADR-026): versioned `zone_fare_config`, `fare_for_distance` (mirrored by `computeDeliveryFeeCentavos`, parity-tested), `admin_set_zone_fare`; web-admin `/zones` editor with flat / per-km / bands, distance basis, limits, live preview and history. Every zone seeded flat ₱55. Used by `quote_delivery`; the app orders through `create_errand_v2` (PR 18). The old `create_errand` is revoked from the apps (`20251204180000`) |
-| F7.4 | Web admin | 🔧 | **KYC**, **errands**, **riders** (tier, KYC, toggles, float), **zones** (fare editor, F7.5) and **dashboard** (7-day status mix, fees, commission, fleet/queue, latest errands) read Supabase. **Settings is a placeholder**; no disputes, no top-up queue, no user management. **Errands → Cancel** (with a reason) ends any open errand, e.g. a rider who goes silent after the customer can no longer cancel: `admin_cancel_errand` (`20251204140000`, SQL `admin_cancel_errand`) releases the rider's float and logs the reason, which the customer and rider can read (the apps don't show it yet). **To settle** (top of Errands): a Pabili the rider paid for that is cancelled after shopping started (rider drop or ops) takes the receipt total (or budget) off the rider's declared cash and opens a case; ops records what happened (`20251204150000`, SQL `cancel_goods_cases`) |
+| F7.5 | Fare configuration | 🔧 | Built (`20251204090000`, ADR-026): versioned `zone_fare_config`, `fare_for_distance` (mirrored by `computeDeliveryFeeCentavos`, parity-tested), `admin_set_zone_fare`; web-admin `/zones` editor with flat / per-km / bands, distance basis, limits, live preview and history. The migration seed (local and CI stacks) is flat ₱55 for every zone, and the tests rely on it; **hosted Bogo is intentionally distance-based, ₱5 base + ₱2/km, set by ops in web-admin (decided 2026-12-09)**. Used by `quote_delivery`; the app orders through `create_errand_v2` (PR 18). The old `create_errand` is revoked from the apps (`20251204180000`) |
+| F7.4 | Web admin | 🔧 | **KYC**, **errands**, **riders** (tier, KYC, toggles, float), **zones** (fare editor, F7.5) and **dashboard** (7-day status mix, fees, commission, fleet/queue, latest errands) read Supabase. **Settings** has two cards, rider top-up (GCash) details and new-customer trust numbers (starter cap, delivered threshold), both saved through admin RPCs; no disputes, no top-up queue, no user management. **Errands → Cancel** (with a reason) ends any open errand, e.g. a rider who goes silent after the customer can no longer cancel: `admin_cancel_errand` (`20251204140000`, SQL `admin_cancel_errand`) releases the rider's float and logs the reason, which the customer and rider can read (the apps don't show it yet). **To settle** (top of Errands): a Pabili the rider paid for that is cancelled after shopping started (rider drop or ops) takes the receipt total (or budget) off the rider's declared cash and opens a case; ops records what happened (`20251204150000`, SQL `cancel_goods_cases`) |
 | F7.6 | Top-up approval | ✅ | Riders send amount + GCash reference number (`rider_request_topup`; no screenshot). Web-admin **Top-ups** page (sidebar badge): approve after checking Norte's GCash history, or reject with a reason the rider sees (`admin_review_topup`). **Riders** page: credit column + **Adjust** with a reason (`admin_adjust_rider_credit`). **Settings**: Norte's GCash name / number and the limits (`admin_set_payment_settings`) |
 
 ---
@@ -143,7 +144,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 ## What is solid today
 
 - [x] Docs + `PHASE1_BOGO` + ADRs
-- [x] Tests — `pnpm test`: **173** in `@norte/shared` + **44** in mobile; SQL: **331** assertions (hosted, rolled back); CI also runs the rider sign-up flow end to end
+- [x] Tests — `pnpm test`: **478** in `@norte/shared` + **93** in mobile + **23** in web-admin; SQL: every file green on hosted in a rolled-back transaction with the new migration (2026-12-09; `permission_actors` 314, `fares_generated` 236 assertions); CI also runs the rider sign-up flow end to end
 - [x] Postgres: zones, profiles, rider trust/float, errand lifecycle with float reserve/release, receipts, settlements, status events, versioned zone fares, single-use delivery quotes
 - [x] Authorization hardening: no client writes for trust/money state; toggles/tier/KYC ops-managed; internal RPCs revoked from `PUBLIC`; one active errand per rider (`20251129100000`, `20251129110000`, ADR-016)
 - [x] Mobile customer: phone OTP (test codes) → Pabili form with map pins and a locked quote → nearby riders → pick → status (manual refresh) → receipt + door amount
@@ -157,7 +158,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 **Product** (pilot blockers are tracked in `docs/PILOT_CHECKLIST.md`)
 
-- Real SMS OTP not wired (test codes only) — F1.1
+- Real SMS built but off on hosted (test codes only until Semaphore credits + sender name) — F1.1, ADR-041
 - Riders aren't alerted to picks with Norte closed (push, F5.6 part 2); live status, Activity and Cancel are built (part 1)
 - Commission credit (F6.3) needs ops to set Norte's GCash in Settings before riders can top up; until then ops adds credit from the Riders page
 - Only "Pick my rider"; no Fastest rider — F2.8
@@ -170,14 +171,14 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 **Engineering**
 
-- `supabase/functions/` holds only `kyc-upload` — no push sender, Xendit webhook or routing function yet
+- `supabase/functions/` holds `kyc-upload` and `send-sms` (F1.1) — no push sender, Xendit webhook or routing function yet
 - KYC photos are shrunk to 1280 px on the phone so `kyc-upload` fits hosted Edge Function limits (ADR-018); not yet tested on a device
 - Rider location is foreground-only; a rider whose phone locks drops out of matching after ~5 minutes (accepted for the pilot, ADR-032)
-- Fee distance is straight line × road factor (Google Routes later, ADR-030); fare guards partly built (zone, max distance, no-store fee; the 150 m rule is not, ADR-031); old `create_errand` still callable
+- Fee distance is straight line × road factor (Google Routes later, ADR-030); fare guards built (zone, max distance, no-store fee, 150 m rule, ADR-031) and the old `create_errand` revoked from apps (`20251204180000`)
 - KYC retention has no deactivation flag or purge job — the 12-month policy is documented, not enforced
 - Camera-only capture blocks gallery reuse but is **not** liveness: a photo of a photo can still pass a manual check; face-match stays Phase 2
 - `supabase/seed.sql` is empty, so `db reset` yields no test customer/rider
-- `scripts/e2e/rider-flow.mjs` stops at "rider goes online" — no errand, quote, accept, receipt or settlement steps
+- `scripts/e2e/rider-flow.mjs` stops at "rider goes online"; whole errands (Pabili COD and pay-store, Padeliver, cancel to settle, over-cap receipt, suspend) are covered by `scripts/e2e/flows/` on every PR (ADR-034)
 - Git remote is still `devsdotio/sugo` after the `norte` rename; `supabase/config.toml` sets `site_url` to port **3000** while web-admin runs on **3001**
 - No `eas.json`, no Sentry; the map has not been tried on a phone yet
 - Palette: Sunset Coral (ADR-024) with Figtree in tokens, web-admin and mobile; logo (winged-F, Electric Blue) and animated launch splash in place 2026-12-09 — native splash and new icons still to be checked on a device build
