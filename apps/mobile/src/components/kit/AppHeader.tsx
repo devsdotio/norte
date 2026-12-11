@@ -1,8 +1,11 @@
 import type React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useSplashCatch } from "../splash/useSplashCatch";
+import { useHeaderCollapse } from "./AppScreen";
 import { Icon } from "./Icon";
+import { LogoMark } from "./logo";
 import { TOUCH, color, depth, sheen, font, radius, space, type } from "./theme";
 
 type AppHeaderProps = {
@@ -30,7 +33,24 @@ type AppHeaderProps = {
    * `stickyHeader`: square bottom, no shadow, the strip draws the edge.
    */
   attached?: boolean;
+  /**
+   * Shows the Norte mark above the title, on a person's home screen. On a cold start straight into this screen (a
+   * returning user), the launch splash's emblem flies into it.
+   */
+  brand?: boolean;
+  /**
+   * Drawn edge to edge behind everything in the block, under the status bar (e.g. the Home map). The block clips it
+   * to its rounded corners; the header's own content sits on top.
+   */
+  background?: React.ReactNode;
+  /** With `brand`: the eyebrow + title become a small place button on the logo's row (Home), no big title. */
+  titleInBrandRow?: boolean;
+  /** With `brand`: drawn at the far end of the logo row, after the place button (e.g. the map's recenter button). */
+  brandAside?: React.ReactNode;
 };
+
+/** Brand mark width in the header; about the eyebrow line's height plus a little. */
+const BRAND_MARK_WIDTH = 30;
 
 /** Graphite Navy block with rounded bottom corners. */
 export function AppHeader({
@@ -44,9 +64,16 @@ export function AppHeader({
   children,
   tone = "graphite",
   attached = false,
+  brand = false,
+  background,
+  titleInBrandRow = false,
+  brandAside,
 }: AppHeaderProps) {
   const blue = tone === "blue";
   const insets = useSafeAreaInsets();
+  // Home is not all blue, so the splash's blue fades while its emblem lands here.
+  const splash = useSplashCatch("differs", brand);
+  const collapse = useHeaderCollapse();
 
   return (
     <View
@@ -54,9 +81,16 @@ export function AppHeader({
         styles.block,
         blue && styles.blockBlue,
         attached && styles.blockAttached,
+        background ? styles.blockWithBackground : null,
         { paddingTop: insets.top + space.md },
       ]}
     >
+      {background ? (
+        // In a collapsing header the background stays put, so its top shows in the pinned strip.
+        <Animated.View style={[styles.background, collapse ? { transform: [{ translateY: collapse }] } : null]}>
+          {background}
+        </Animated.View>
+      ) : null}
       {onBack ? (
         <Pressable
           accessibilityRole="button"
@@ -70,6 +104,48 @@ export function AppHeader({
         </Pressable>
       ) : null}
 
+      {brand ? (
+        <Animated.View style={[styles.brandRow, collapse ? styles.brandRowOnTop : null, collapse ? { transform: [{ translateY: collapse }] } : null]}>
+          <View
+            ref={splash.markRef}
+            collapsable={false}
+            style={!splash.logoShown && styles.hidden}
+          >
+            <LogoMark variant={blue ? "onBlue" : "onDark"} size={BRAND_MARK_WIDTH} decorative />
+          </View>
+          <Text style={styles.brandWord} maxFontSizeMultiplier={1.3} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            norte
+          </Text>
+          {titleInBrandRow ? (
+            <Pressable
+              onPress={onTitlePress}
+              disabled={!onTitlePress}
+              accessibilityRole={onTitlePress ? "button" : "header"}
+              accessibilityLabel={titleActionLabel ?? `${eyebrow ?? ""} ${title}`}
+              hitSlop={6}
+              style={({ pressed }) => [styles.place, pressed && styles.pressed]}
+            >
+              <View style={styles.placeText}>
+                {eyebrow ? (
+                  <View style={styles.placeEyebrowRow}>
+                    {eyebrowIcon ? <Icon name={eyebrowIcon} size={11} color={color.coral} /> : null}
+                    <Text style={styles.placeEyebrow} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                      {eyebrow}
+                    </Text>
+                  </View>
+                ) : null}
+                <Text style={styles.placeTitle} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                  {title}
+                </Text>
+              </View>
+              {onTitlePress ? <Icon name="chevron-down" size={16} color={color.graphite} /> : null}
+            </Pressable>
+          ) : null}
+          {brandAside ? <View style={!titleInBrandRow && styles.asideAlone}>{brandAside}</View> : null}
+        </Animated.View>
+      ) : null}
+
+      {titleInBrandRow && brand ? null : (
       <View style={styles.titleRow}>
         <Pressable
           style={({ pressed }) => [styles.titleCol, pressed && styles.pressed]}
@@ -97,8 +173,14 @@ export function AppHeader({
         </Pressable>
         {right}
       </View>
+      )}
 
-      {children ? <View style={styles.children}>{children}</View> : null}
+      {children ? (
+        // Over a background (the Home map) empty space lets touches through to it.
+        <View style={styles.children} pointerEvents={background ? "box-none" : "auto"}>
+          {children}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -171,6 +253,72 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: radius.xl,
     borderBottomRightRadius: radius.xl,
     boxShadow: depth.header,
+  },
+  place: {
+    marginLeft: "auto",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    maxWidth: 200,
+    minHeight: 44,
+    paddingLeft: space.md,
+    paddingRight: space.sm + 2,
+    borderRadius: radius.pill,
+    backgroundColor: color.white,
+    boxShadow: depth.card,
+  },
+  brandRowOnTop: {
+    // Over the content below it when the header has collapsed into a strip.
+    zIndex: 2,
+  },
+  asideAlone: {
+    marginLeft: "auto",
+  },
+  placeText: {
+    flexShrink: 1,
+  },
+  placeEyebrowRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  placeEyebrow: {
+    fontFamily: font.semibold,
+    fontSize: 10,
+    lineHeight: 12,
+    letterSpacing: 0.3,
+    color: color.textMuted,
+  },
+  placeTitle: {
+    fontFamily: font.extrabold,
+    fontSize: 14,
+    lineHeight: 18,
+    color: color.graphite,
+  },
+  blockWithBackground: {
+    overflow: "hidden",
+  },
+  background: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    marginBottom: space.md,
+  },
+  brandWord: {
+    fontFamily: font.extrabold,
+    fontSize: 20,
+    letterSpacing: -0.4,
+    color: color.white,
+  },
+  hidden: {
+    opacity: 0,
   },
   eyebrowBlue: {
     // White on Electric Blue (~5:1); the graphite eyebrow grey is too faint here.

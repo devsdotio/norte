@@ -3,6 +3,9 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { EmptyState, KitButton, color } from "@/components/kit";
 
 /** Shown when the map page or its tiles cannot load (offline, blocked CDN). */
+/** Quiet reloads after a failed load before the fallback shows. */
+export const MAP_AUTO_RETRIES = 2;
+
 export function MapFallback({ style, onRetry }: { style?: StyleProp<ViewStyle>; onRetry: () => void }) {
   return (
     <View style={[styles.box, style]}>

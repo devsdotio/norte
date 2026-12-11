@@ -12,10 +12,10 @@ import { AuthShell, STEP_COMPLETE_MS, authStepsFor } from "@/components/auth-she
 import { font, Icon } from "@/components/kit";
 import { Button, ErrorText, Field, FieldLabel } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
-import { shouldOfferPlaceStep } from "@/lib/customer-address";
 import { completeCustomerProfile, profileGate } from "@/lib/customer-profile";
 import { getAppFlavor } from "@/lib/flavor";
 import { haptics } from "@/lib/haptics";
+import { useAdvance } from "@/lib/use-advance";
 
 /**
  * Customer name and privacy consent (F1.2). Sign-up step 3 by default: the
@@ -27,7 +27,8 @@ export default function NameScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ edit?: string }>();
   const editing = params.edit === "1";
-  const { user, profile, profileLoading, profileError, refreshProfile } = useAuth();
+  const { profile, profileLoading, profileError, refreshProfile } = useAuth();
+  const { advance, stuck } = useAdvance("/(auth)/name");
 
   const [name, setName] = useState(editing ? (profile?.displayName ?? "") : "");
   const [agreed, setAgreed] = useState(false);
@@ -49,6 +50,11 @@ export default function NameScreen() {
     if (step || gate.kind !== "step") return;
     setStep({ name: gate.name, consent: gate.consent });
   }, [step, gate]);
+
+  // Saved but the account didn't refresh: let them press Continue again.
+  useEffect(() => {
+    if (stuck) setCompleting(false);
+  }, [stuck]);
 
   if (getAppFlavor() !== "customer") return <Redirect href="/(rider)/gate" />;
 
@@ -98,13 +104,13 @@ export default function NameScreen() {
       return;
     }
     setCompleting(true);
-    const [offerPlace] = await Promise.all([
-      shouldOfferPlaceStep(user?.id),
+    await Promise.all([
       refreshProfile(),
       new Promise((resolve) => setTimeout(resolve, STEP_COMPLETE_MS)),
     ]);
     setSaving(false);
-    router.replace(offerPlace ? "/(auth)/location" : "/(customer)/(tabs)");
+    // Place step or Home, by the app's one entry rule (the saved place is already loaded).
+    advance();
   }
 
   const nameLength = name.trim().length;
@@ -131,7 +137,7 @@ export default function NameScreen() {
       }
       footer={
         <>
-          {error ? <ErrorText>{error}</ErrorText> : null}
+          {error || stuck ? <ErrorText>{(error ?? stuck) as string}</ErrorText> : null}
           <Button
             label={editing ? "Save changes" : "Continue"}
             icon={editing ? "checkmark" : "arrow-forward"}

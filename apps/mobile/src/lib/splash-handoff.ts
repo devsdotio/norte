@@ -14,6 +14,14 @@ export type Rect = { x: number; y: number; width: number; height: number };
 let state: SplashHandoff = "none";
 const listeners = new Set<() => void>();
 let target: (() => Promise<Rect | null>) | null = null;
+let targetBackdrop: SplashBackdrop = "matches";
+const targetWaiters = new Set<() => void>();
+
+/**
+ * What sits behind the target logo. "matches": the screen is the splash's own blue (the sign-in hero), so the blue can
+ * drop at once. "differs": the screen is not all blue (Home), so the blue fades out while the emblem flies.
+ */
+export type SplashBackdrop = "matches" | "differs";
 
 export function getSplashHandoff(): SplashHandoff {
   return state;
@@ -23,6 +31,19 @@ export function setSplashHandoff(next: SplashHandoff): void {
   if (next === state) return;
   state = next;
   for (const l of [...listeners]) l();
+}
+
+/**
+ * Sets the state from inside a render (the splash's first render marks "covering"): the value is visible at once to
+ * anything that reads it, but subscribers are told after the render, never during it (React forbids updating one
+ * component while rendering another). `useSyncExternalStore` also re-checks the value on commit.
+ */
+export function primeSplashHandoff(next: SplashHandoff): void {
+  if (next === state) return;
+  state = next;
+  queueMicrotask(() => {
+    for (const l of [...listeners]) l();
+  });
 }
 
 export function subscribeSplashHandoff(listener: () => void): () => void {
@@ -59,11 +80,39 @@ export function withTimeout<T>(
 /** A screen registers where its logo sits (window coordinates) so the splash emblem can fly into it. */
 export function registerSplashTarget(
   measure: () => Promise<Rect | null>,
+  backdrop: SplashBackdrop = "matches",
 ): () => void {
   target = measure;
+  targetBackdrop = backdrop;
+  for (const w of [...targetWaiters]) w();
   return () => {
-    if (target === measure) target = null;
+    if (target === measure) {
+      target = null;
+      targetBackdrop = "matches";
+    }
   };
+}
+
+/** The registered target's backdrop (see `SplashBackdrop`). */
+export function splashTargetBackdrop(): SplashBackdrop {
+  return targetBackdrop;
+}
+
+/**
+ * Resolves once a screen has registered a target, or after `ms`. The splash may be ready to leave in the same frame it
+ * redirects, a frame or two before the next screen mounts and registers its logo.
+ */
+export function waitForSplashTarget(ms: number): Promise<void> {
+  if (target) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      targetWaiters.delete(done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    targetWaiters.add(done);
+  });
 }
 
 /** The registered logo's frame, or null if there is none or it doesn't answer within `timeoutMs`. */
@@ -116,4 +165,6 @@ export function resetSplashHandoffForTests(): void {
   state = "none";
   listeners.clear();
   target = null;
+  targetBackdrop = "matches";
+  targetWaiters.clear();
 }

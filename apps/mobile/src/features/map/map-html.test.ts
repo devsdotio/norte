@@ -95,3 +95,67 @@ describe("map commands", () => {
     expect(js).toContain("\\u2028");
   });
 });
+
+describe("map badges and fit padding", () => {
+  it("keeps a short numeric label and drops anything else", () => {
+    const out = JSON.parse(
+      serializeMapCommand({
+        cmd: "setPins",
+        fit: false,
+        pins: [
+          { id: "a", kind: "rider", lng: 124, lat: 11, label: "3" },
+          { id: "b", kind: "rider", lng: 124, lat: 11, label: "<img>" },
+          { id: "c", kind: "rider", lng: 124, lat: 11, label: "12345" },
+        ],
+      }),
+    );
+    expect(out.pins).toEqual([
+      { id: "a", kind: "rider", lng: 124, lat: 11, label: "3" },
+      { id: "b", kind: "rider", lng: 124, lat: 11 },
+      { id: "c", kind: "rider", lng: 124, lat: 11 },
+    ]);
+  });
+
+  it("sends padding only when every edge is a sane number", () => {
+    const ok = JSON.parse(
+      serializeMapCommand({ cmd: "setPins", fit: true, pins: [], padding: { top: 52, right: 28, bottom: 76, left: 28 } }),
+    );
+    expect(ok.padding).toEqual({ top: 52, right: 28, bottom: 76, left: 28 });
+    const bad = JSON.parse(
+      serializeMapCommand({ cmd: "setPins", fit: true, pins: [], padding: { top: Number.NaN, right: 0, bottom: 0, left: 0 } }),
+    );
+    expect(bad.padding).toBeUndefined();
+  });
+});
+
+describe("cooperative map", () => {
+  it("turns on cooperative gestures only when asked", () => {
+    expect(buildMapHtml({ ...opts, cooperative: true })).toContain('"cooperative":true');
+    expect(buildMapHtml(opts)).not.toContain('"cooperative":true');
+  });
+});
+
+describe("map load errors", () => {
+  it("does not treat a failed tile or source as a failed map", () => {
+    expect(buildMapHtml(opts)).toContain("e.tile || e.sourceId || e.source");
+  });
+
+  it("gives up on a load that never finishes", () => {
+    expect(buildMapHtml(opts)).toContain('"map-timeout"');
+  });
+});
+
+describe("view padding (centre in the clear part)", () => {
+  const base = { center: { lng: 124, lat: 11 }, zoom: 15, interactive: true, colors };
+
+  it("passes valid padding to the page and applies it to the camera", () => {
+    const html = buildMapHtml({ ...base, padding: { top: 120, right: 0, bottom: 0, left: 0 } });
+    expect(html).toContain('"padding":{"top":120,"right":0,"bottom":0,"left":0}');
+    expect(html).toContain("map.setPadding(cfg.padding)");
+  });
+
+  it("drops padding that is out of range", () => {
+    expect(buildMapHtml({ ...base, padding: { top: -5, right: 0, bottom: 0, left: 0 } })).not.toContain('"padding"');
+    expect(buildMapHtml({ ...base, padding: { top: 900, right: 0, bottom: 0, left: 0 } })).not.toContain('"padding"');
+  });
+});

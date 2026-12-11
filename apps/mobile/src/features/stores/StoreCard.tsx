@@ -1,55 +1,51 @@
-import { PHASE1_BOGO } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
-import { Card, Icon, StatusPill, color, font, space, type } from "@/components/kit";
+import { Card, Icon, color, font, space, type } from "@/components/kit";
 
 import type { Store } from "./data";
 import { StoreBanner } from "./StoreBanner";
 
-/** Store in the Home list ("Popular near you"). The whole card tilts on press. */
+/** Width of a store card in the Home row ("Popular near you", scrolls sideways). */
+export const STORE_CARD_WIDTH = 216;
+
+/** Store in the Home row ("Popular near you"). The whole card tilts on press. */
 export function StoreCard({ store, onPress }: { store: Store; onPress: () => void }) {
   return (
-    <Card flush onPress={onPress} accessibilityLabel={`${store.name}, ${store.tagline}, rated ${store.rating}`}>
-      <StoreBanner tone={store.tone} icon={store.icon} height={132} rounded>
-        <View style={styles.pillSpot}>
-          <StatusPill tone="coral" icon="bicycle" label={`From ₱${PHASE1_BOGO.deliveryFeeBasePhp} delivery`} />
-        </View>
-      </StoreBanner>
-      <View style={styles.body}>
-        <Text style={styles.name} numberOfLines={1}>
-          {store.name}
-        </Text>
-        <Text style={styles.tagline} numberOfLines={1}>
-          {store.tagline}
-        </Text>
-        <View style={styles.meta}>
-          <Icon name="star" size={14} color={color.coral} />
-          <Text style={styles.metaStrong}>{store.rating.toFixed(1)}</Text>
-          <Text style={styles.dot}>•</Text>
-          <Icon name="time-outline" size={14} color={color.textMuted} />
-          <Text style={styles.metaText}>{`${store.etaMin[0]}–${store.etaMin[1]} min`}</Text>
-          <Text style={styles.dot}>•</Text>
-          <Text style={styles.metaText} numberOfLines={1}>
-            {store.area}
+    <View style={styles.wrap}>
+      <Card flush onPress={onPress} accessibilityLabel={`${store.name}, ${store.tagline}, rated ${store.rating}`}>
+        <StoreBanner tone={store.tone} icon={store.icon} height={92} rounded />
+        <View style={styles.body}>
+          <Text style={styles.name} numberOfLines={1}>
+            {store.name}
           </Text>
+          <Text style={styles.tagline} numberOfLines={1}>
+            {store.tagline}
+          </Text>
+          <View style={styles.meta}>
+            <Icon name="star" size={13} color={color.coral} />
+            <Text style={styles.metaStrong}>{store.rating.toFixed(1)}</Text>
+            <Text style={styles.dot}>•</Text>
+            <Icon name="time-outline" size={13} color={color.textMuted} />
+            <Text style={styles.metaText} numberOfLines={1}>{`${store.etaMin[0]}–${store.etaMin[1]} min`}</Text>
+          </View>
         </View>
-      </View>
-    </Card>
+      </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  pillSpot: {
-    position: "absolute",
-    left: space.md,
-    top: space.md,
+  wrap: {
+    width: STORE_CARD_WIDTH,
   },
   body: {
-    padding: space.lg,
+    paddingHorizontal: space.md,
+    paddingVertical: space.md - 2,
     gap: 2,
   },
   name: {
-    ...type.section,
+    ...type.label,
+    fontFamily: font.bold,
     color: color.text,
   },
   tagline: {

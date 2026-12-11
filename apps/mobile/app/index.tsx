@@ -1,52 +1,23 @@
 import { Redirect } from "expo-router";
 
 import { LaunchLoading } from "@/components/launch-loading";
-import { useAuth } from "@/lib/auth-context";
 import { ProfileRetry } from "@/features/customer/ProfileRetry";
-import { profileGate } from "@/lib/customer-profile";
-import { useCustomerPlace } from "@/lib/customer-place-context";
-import { getAppFlavor } from "@/lib/flavor";
-import { useLaunchReady } from "@/lib/launch-ready";
+import { useAuth } from "@/lib/auth-context";
+import { useEntryRoute } from "@/lib/launch-ready";
 
+/**
+ * Entry: sends the person where `entryRoute` says. The launch splash (SplashOverlay, in the root layout) covers this
+ * screen until the route is known, so a returning user sees the splash hand straight over to their own screen.
+ */
 export default function EntryRedirect() {
-  const {
-    session,
-    supabaseConfigured,
-    profile,
-    profileLoading,
-    profileError,
-    refreshProfile,
-    signOut,
-  } = useAuth();
-  const placeState = useCustomerPlace();
-  const flavor = getAppFlavor();
-  // The launch splash (SplashOverlay, in the root layout) covers this screen until the same condition holds.
-  const loading = !useLaunchReady();
+  const { supabaseConfigured, profileError, refreshProfile, signOut } = useAuth();
+  const route = useEntryRoute();
 
   if (!supabaseConfigured) {
-    return (
-      <Redirect
-        href={{ pathname: "/(auth)/phone", params: { config: "missing" } }}
-      />
-    );
+    return <Redirect href={{ pathname: "/(auth)/phone", params: { config: "missing" } }} />;
   }
-
-  if (loading) {
-    return <LaunchLoading />;
-  }
-
-  if (!session) {
-    return <Redirect href="/(auth)/phone" />;
-  }
-
-  if (flavor === "rider") {
-    return <Redirect href="/(rider)/gate" />;
-  }
-
-  // Name and privacy consent come before the place (F1.2). A profile that
-  // couldn't be read decides nothing: offer a retry, never the Name step.
-  const gate = profileGate({ loading: profileLoading, profile });
-  if (gate.kind !== "step") {
+  if (route.kind === "wait") return <LaunchLoading />;
+  if (route.kind === "retry") {
     return (
       <ProfileRetry
         message={profileError}
@@ -55,13 +26,5 @@ export default function EntryRedirect() {
       />
     );
   }
-  if (gate.name || gate.consent) {
-    return <Redirect href="/(auth)/name" />;
-  }
-
-  if (placeState.needsPlace) {
-    return <Redirect href="/(auth)/location" />;
-  }
-
-  return <Redirect href="/(customer)/(tabs)" />;
+  return <Redirect href={route.href} />;
 }

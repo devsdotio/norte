@@ -6,7 +6,7 @@
 -- RPCs checked (permission_matrix expected_fn: every 'client' row + every 'service' row named admin_*):
 --   client: cancel_active_errand, create_errand_v2, customer_attach_seller_proof, customer_cancel_errand,
 --     customer_complete_profile, customer_expire_rider_confirm, customer_select_rider, customer_select_rider_v2,
---     customer_zone_at, ensure_user_profile, match_riders_nearby, quote_delivery, quote_rider_fees,
+--     customer_zone_at, ensure_user_profile, match_riders_nearby, nearby_riders_preview, quote_delivery, quote_rider_fees,
 --     rider_accept_errand, rider_accept_kyc_consent, rider_advance_errand, rider_credit_summary,
 --     rider_decline_errand, rider_errand_customer, rider_register, rider_report_wrong_pin, rider_request_topup,
 --     rider_save_identity, rider_save_vehicle, rider_set_online, rider_set_service_toggles, rider_settle_errand,
@@ -182,6 +182,7 @@ select throws_ok($$select public.customer_complete_profile('Anon', '2026-12-05')
 select throws_ok($$select public.customer_zone_at(124.0, 11.05)$$, '42501', null, 'customer_zone_at refuses anon');
 select throws_ok($$select public.save_customer_address('Poblacion', 'Nowhere gate', 'home', 124.0, 11.059)$$, '42501', null, 'save_customer_address refuses anon');
 select throws_ok($$select public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000)$$, '42501', null, 'match_riders_nearby refuses anon');
+select throws_ok($$select public.nearby_riders_preview('bogo-city', 124.0, 11.05)$$, '42501', null, 'nearby_riders_preview refuses anon');
 select throws_ok($$select public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 10000)$$, '42501', null, 'quote_delivery refuses anon');
 select throws_ok($$select public.rider_register(2::smallint)$$, '42501', null, 'rider_register refuses anon');
 select throws_ok($$select public.rider_accept_kyc_consent('test')$$, '42501', null, 'rider_accept_kyc_consent refuses anon');
@@ -309,6 +310,7 @@ set local role authenticated;
 -- 3. Errand 'pa main' through every state, picked by r_pick --------------------------------------------
 select pg_temp.as_('c_own');
 select lives_ok($$select public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000)$$, 'match_riders_nearby works for c_own');
+select lives_ok($$select public.nearby_riders_preview('bogo-city', 124.0, 11.05)$$, 'nearby_riders_preview works for c_own');
 create temp table qm as select * from public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 10000);
 select lives_ok($$select public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 10000)$$, 'quote_delivery works for c_own');
 select public.create_errand_v2((select id from qm), 'rider_fronts_cod', 10000, 'Plaza', 'pa main');

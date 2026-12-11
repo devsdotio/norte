@@ -1,7 +1,10 @@
 // Runs supabase/tests/*.sql against the LINKED hosted project without Docker,
 // inside a transaction that is never committed — nothing is written.
 //
-//   node scripts/test-db-hosted.mjs [--with-migration <file>]... [test file]...
+//   node scripts/test-db-hosted.mjs [--yes] [--with-migration <file>]... [test file]...
+//
+// --yes: passed to the CLI, which asks for consent before running SQL on a project marked production
+// (agents can't answer that prompt). Only after the developer has said yes.
 //
 // Each run is one request to `supabase db query --linked`: BEGIN, the given
 // (not yet applied) migrations, the test body, then a summary row. The request
@@ -14,8 +17,10 @@ import { readFileSync, readdirSync } from "node:fs";
 const args = process.argv.slice(2);
 const migrations = [];
 const files = [];
+let yes = false;
 for (let i = 0; i < args.length; i++) {
-  if (args[i] === "--with-migration") migrations.push(args[++i]);
+  if (args[i] === "--yes") yes = true;
+  else if (args[i] === "--with-migration") migrations.push(args[++i]);
   else files.push(args[i]);
 }
 const tests = files.length
@@ -60,7 +65,7 @@ for (const file of tests) {
 
   let out;
   try {
-    out = execFileSync("npx", ["supabase", "db", "query", "--linked"], {
+    out = execFileSync("npx", ["supabase", "db", "query", "--linked", ...(yes ? ["--yes"] : [])], {
       input: sql,
       shell: true,
       stdio: ["pipe", "pipe", "pipe"],

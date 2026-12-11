@@ -3,6 +3,7 @@ import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState } from "react";
 
 import { fetchActiveErrands } from "./errands";
+import { primedRiderStep } from "./rider-entry";
 import { fetchOwnRiderProfile } from "./rider-profile";
 
 const ELSEWHERE: Record<Exclude<RiderArea, "home">, Href> = {
@@ -14,10 +15,12 @@ const ELSEWHERE: Record<Exclude<RiderArea, "home">, Href> = {
 /**
  * Keeps a rider screen to the accounts `riderAreaAccess` allows, rechecked
  * whenever the screen comes into focus. Returns true once access is confirmed;
- * render nothing interactive before that.
+ * render nothing interactive before that. Right after sign-in (or launch) the
+ * step just resolved for Home is trusted, so Home draws at once under the
+ * splash instead of behind a blank check; the focus check still runs.
  */
 export function useRiderArea(userId: string | undefined, allowed: readonly RiderArea[]): boolean {
-  const [ok, setOk] = useState(false);
+  const [ok, setOk] = useState(() => primedRiderStep(userId) === "home" && allowed.includes("home"));
   const key = allowed.join(",");
 
   useFocusEffect(
