@@ -89,10 +89,20 @@ begin
   end if;
 
   -- A token belongs to one phone: whoever signs in there last owns it.
-  insert into public.push_tokens (profile_id, token, platform)
-  values (v_uid, p_token, p_platform)
+  insert into public.push_tokens (profile_id, token, platform, last_seen_at)
+  values (v_uid, p_token, p_platform, clock_timestamp())
   on conflict (token) do update
-    set profile_id = excluded.profile_id, platform = excluded.platform, last_seen_at = now();
+    set profile_id = excluded.profile_id, platform = excluded.platform, last_seen_at = clock_timestamp();
+
+  -- At most 5 phones per account: keep the ones seen most recently (no unbounded fake tokens).
+  delete from public.push_tokens as t
+  where t.profile_id = v_uid
+    and t.id not in (
+      select k.id from public.push_tokens as k
+      where k.profile_id = v_uid
+      order by k.last_seen_at desc
+      limit 5
+    );
 end;
 $$;
 
@@ -165,7 +175,7 @@ begin
     perform public.push_enqueue(new.customer_id, 'delivered', v_data);
   elsif new.status = 'cancelled' then
     perform public.push_enqueue(new.customer_id, 'errand_cancelled', v_data);
-    if old.status in ('awaiting_confirm', 'confirmed', 'purchasing', 'picking_up', 'in_transit') then
+    if old.status in ('awaiting_confirm', 'confirmed', 'purchasing', 'picking_up', 'in_transit', 'disputed') then
       perform public.push_enqueue(v_rider, 'job_cancelled', v_data);
     end if;
   end if;
@@ -253,17 +263,28 @@ begin
 end;
 $$;
 
+-- Once per transaction (a cancel or a cron sweep queues several pushes; one send-push run takes them all).
+-- A failed call never blocks the change that queued the push: the push waits for the cron retry.
 create or replace function public.push_outbox_after_insert()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $
 begin
-  perform public.push_dispatch();
+  if current_setting('norte.push_dispatched', true) = '1' then
+    return null;
+  end if;
+  begin
+    if public.push_dispatch() then
+      perform set_config('norte.push_dispatched', '1', true);
+    end if;
+  exception when others then
+    raise warning 'push_dispatch failed: %', sqlerrm;
+  end;
   return null;
 end;
-$$;
+$;
 
 drop trigger if exists push_outbox_dispatch on public.push_outbox;
 create trigger push_outbox_dispatch

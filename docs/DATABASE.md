@@ -186,7 +186,7 @@ Test RLS with integration tests (`docs/TESTING.md`).
 | Complete / cancel | Release float in **same** transaction as terminal status |
 | Double accept | Prevented by conditional `UPDATE` row count = 0 → return conflict to client |
 
-Keep transactions **short** — no external HTTP inside DB transactions (call Xendit after commit, reconcile via webhook).
+Keep transactions **short** — no external HTTP inside DB transactions (call Xendit after commit, reconcile via webhook). Queueing a request with `pg_net` is allowed: it is sent only after commit (push, F5.6); its failure must never block the change (the push trigger catches it and the cron retries). Push tables keep `last_seen_at` / `finished_at` instead of `updated_at`.
 
 ## Connection pooling
 

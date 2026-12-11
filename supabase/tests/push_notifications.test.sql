@@ -96,7 +96,16 @@ select pg_temp.act_as('00000000-0000-4000-8000-0000000005c2');
 select is((select count(*)::int from public.push_tokens), 1, '... and leaves the owner''s token in place');
 select lives_ok($$select public.unregister_push_token('ExponentPushToken[phone-one-aaaaaaaa]')$$, 'sign-out removes the token');
 select is((select count(*)::int from public.push_tokens), 0, 'the token is gone');
-select lives_ok($$select public.register_push_token('ExponentPushToken[phone-c2-cccccccc]', 'ios')$$, 'c2 registers again (used below)');
+select lives_ok($select public.register_push_token('ExponentPushToken[phone-c2-cccccccc]', 'ios')$, 'c2 registers again (used below)');
+-- At most 5 phones per account: a sixth pushes out the one seen longest ago (review: no unbounded tokens).
+select pg_temp.act_as('00000000-0000-4000-8000-0000000005c1');
+select public.register_push_token('ExponentPushToken[cap-' || n || '-aaaaaaaa]', 'android') from generate_series(1, 6) as n;
+select is((select count(*)::int from public.push_tokens), 5, 'an account keeps at most 5 device tokens');
+select is((select count(*)::int from public.push_tokens where token = 'ExponentPushToken[cap-1-aaaaaaaa]'), 0,
+  'the token seen longest ago is the one dropped');
+select public.unregister_push_token('ExponentPushToken[cap-' || n || '-aaaaaaaa]') from generate_series(2, 6) as n;
+select is((select count(*)::int from public.push_tokens), 0, 'c1 has no tokens again (used below)');
+select pg_temp.act_as('00000000-0000-4000-8000-0000000005c2');
 reset role;
 set local role anon;
 select throws_ok($$select public.register_push_token('ExponentPushToken[anon-dddddddd]', 'android')$$,
@@ -186,6 +195,14 @@ select ok('errand_cancelled:push rider cancels' = any(pg_temp.pushes('00000000-0
 select ok(not ('job_cancelled:push rider cancels' = any(pg_temp.pushes('00000000-0000-4000-8000-0000000005d1'))),
   'the rider who cancelled is not told');
 reset role;
+-- Ops cancels a disputed errand: the rider still on it hears too.
+select pg_temp.as_system();
+update public.errands set status = 'awaiting_confirm', rider_id = '00000000-0000-4000-8000-0000000005d1' where id = pg_temp.eid('push expire');
+update public.errands set status = 'confirmed' where id = pg_temp.eid('push expire');
+update public.errands set status = 'disputed' where id = pg_temp.eid('push expire');
+update public.errands set status = 'cancelled' where id = pg_temp.eid('push expire');
+select ok('job_cancelled:push expire' = any(pg_temp.pushes('00000000-0000-4000-8000-0000000005d1')),
+  'cancelling a disputed errand tells the rider');
 
 -- 4. Top-ups and KYC (ops act in web-admin through the service key or the SQL editor) -------------
 select pg_temp.as_system();
@@ -225,7 +242,18 @@ select ok((select headers ->> 'Authorization' from net.http_request_queue order 
   'the call carries the shared secret');
 -- A new push queues a call by itself (statement trigger on push_outbox).
 update public.rider_profiles set kyc_status = 'resubmit' where profile_id = '00000000-0000-4000-8000-0000000005d2';
-select is((select count(*)::int from net.http_request_queue), 2, 'a new push calls the function again');
+select is((select count(*)::int from net.http_request_queue), 2, 'a new push calls the function (once per transaction)');
+update public.rider_profiles set kyc_status = 'approved' where profile_id = '00000000-0000-4000-8000-0000000005d2';
+select is((select count(*)::int from net.http_request_queue), 2, 'more pushes in the same transaction do not call it again');
+
+-- A broken pg_net never blocks the change itself: the push waits in the outbox for the cron retry.
+-- As in a new transaction: the once-per-transaction flag is clear, so the trigger does try to call.
+select set_config('norte.push_dispatched', '', true);
+alter function net.http_post(text, jsonb, jsonb, jsonb, integer) rename to http_post_gone;
+select lives_ok($update public.rider_profiles set kyc_status = 'resubmit' where profile_id = '00000000-0000-4000-8000-0000000005d2'$,
+  'a KYC decision still saves when the push call fails');
+select is((select kind from public.push_outbox order by id desc limit 1), 'kyc_resubmit', '... and its push is queued');
+alter function net.http_post_gone(text, jsonb, jsonb, jsonb, integer) rename to http_post;
 
 -- push_claim hands out each waiting push once, with the recipient's tokens; no device = done.
 set local role service_role;
