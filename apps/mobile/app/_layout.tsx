@@ -12,7 +12,9 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback } from "react";
 import { View } from "react-native";
 
+import { HideWhileLocked, LockScreen } from "@/components/lock/LockScreen";
 import { SplashOverlay } from "@/components/splash/SplashOverlay";
+import { AppLockProvider } from "@/lib/app-lock-context";
 import { AuthProvider } from "@/lib/auth-context";
 import { CustomerPlaceProvider } from "@/lib/customer-place-context";
 import { RiderEntryProvider } from "@/lib/rider-entry";
@@ -47,42 +49,51 @@ export default function RootLayout() {
       onLayout={onRootLayout}
     >
       <AuthProvider>
-        <CustomerPlaceProvider>
-          <RiderEntryProvider>
-            <StatusBar style="light" />
-            <Stack
-              screenOptions={{
-                // Every route draws its own header (AppHeader / auth hero).
-                headerShown: false,
-                headerStyle: { backgroundColor: brandColors.graphiteNavy },
-                headerTintColor: brandColors.white,
-                headerShadowVisible: false,
-                contentStyle: { backgroundColor: brandColors.graphiteNavy },
-                // Between whole areas (sign-in → Home) a short fade, not a slide.
-                animation: "fade",
-              }}
-            >
-              <Stack.Screen
-                name="index"
-                // The launch splash draws on Electric Blue; other screens keep Graphite Navy.
-                options={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: brandColors.electricBlue },
-                }}
-              />
-              <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-              <Stack.Screen name="(customer)" options={{ headerShown: false }} />
-              <Stack.Screen name="(rider)" options={{ headerShown: false }} />
-              <Stack.Screen name="prototype" options={{ headerShown: false }} />
-              <Stack.Screen
-                name="privacy"
-                options={{ headerShown: false, animation: "slide_from_right" }}
-              />
-            </Stack>
-            {/* Over everything once per cold start; the first route draws underneath it. */}
-            <SplashOverlay />
-          </RiderEntryProvider>
-        </CustomerPlaceProvider>
+        <AppLockProvider>
+          <CustomerPlaceProvider>
+            <RiderEntryProvider>
+              <StatusBar style="light" />
+              <HideWhileLocked>
+                <Stack
+                  screenOptions={{
+                    // Every route draws its own header (AppHeader / auth hero).
+                    headerShown: false,
+                    headerStyle: { backgroundColor: brandColors.graphiteNavy },
+                    headerTintColor: brandColors.white,
+                    headerShadowVisible: false,
+                    contentStyle: { backgroundColor: brandColors.graphiteNavy },
+                    // Between whole areas (sign-in → Home) a short fade, not a slide.
+                    animation: "fade",
+                  }}
+                >
+                  <Stack.Screen
+                    name="index"
+                    // The launch splash draws on Electric Blue; other screens keep Graphite Navy.
+                    options={{
+                      headerShown: false,
+                      contentStyle: { backgroundColor: brandColors.electricBlue },
+                    }}
+                  />
+                  <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+                  <Stack.Screen
+                    name="(customer)"
+                    options={{ headerShown: false }}
+                  />
+                  <Stack.Screen name="(rider)" options={{ headerShown: false }} />
+                  <Stack.Screen name="prototype" options={{ headerShown: false }} />
+                  <Stack.Screen
+                    name="privacy"
+                    options={{ headerShown: false, animation: "slide_from_right" }}
+                  />
+                </Stack>
+              </HideWhileLocked>
+              {/* App lock (F1.12): over the screens, which keep running underneath. */}
+              <LockScreen />
+              {/* Over everything once per cold start; the first route draws underneath it. */}
+              <SplashOverlay />
+            </RiderEntryProvider>
+          </CustomerPlaceProvider>
+        </AppLockProvider>
       </AuthProvider>
     </View>
   );

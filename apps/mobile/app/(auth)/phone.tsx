@@ -4,6 +4,7 @@ import { Keyboard } from "react-native";
 
 import { AuthShell, STEP_COMPLETE_MS, authStepsFor } from "@/components/auth-shell";
 import { Button, ErrorText, Field } from "@/components/ui";
+import { consumeSignOutReason } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
 import { getAppFlavor } from "@/lib/flavor";
 import { haptics } from "@/lib/haptics";
@@ -15,7 +16,10 @@ export default function PhoneScreen() {
   const isRider = getAppFlavor() === "rider";
 
   const [phone, setPhone] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // Signed out after too many wrong PINs (F1.12): say so once.
+  const [error, setError] = useState<string | null>(() =>
+    consumeSignOutReason() === "pin" ? "Too many wrong PINs. Sign in again with a code." : null,
+  );
   const [loading, setLoading] = useState(false);
   const [completing, setCompleting] = useState(false);
   // Stay completed until this screen is left (resetting first made the node

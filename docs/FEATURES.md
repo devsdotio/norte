@@ -23,6 +23,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F1.9 | Rider profile: verified selfie as photo, read-only details, edit requests reviewed by admin — ADR-022 | Rider / Admin | 1 | [ ] |
 | F1.10 | Admin "Send back" for a pending application (reason) + missing required photos shown in the KYC queue | Admin | 1 | [~] |
 | F1.11 | Customer trust: starter cap, track record, suspend — ADR-033 | Customer / Rider / Admin | 1 | [~] |
+| F1.12 | App lock: one SMS per phone, then PIN or fingerprint/face; riders required — ADR-042 | Customer / Rider | 1 | [~] |
 
 ## 1.2 Norte Pabili (pasabuy)
 

@@ -9,6 +9,7 @@ import { readRiderGps } from "@/lib/rider-location";
 import type { MapPinKind } from "./map-html";
 import { NorteMap, type NorteMapHandle } from "./NorteMap";
 import { PIN_COLORS } from "./pin-colors";
+import { useAppLockStatus } from "@/lib/app-lock-context";
 
 type PinPickerModalProps = {
   visible: boolean;
@@ -28,6 +29,8 @@ const PIN_SIZE = 44;
  */
 export function PinPickerModal({ visible, kind, title, initial, onConfirm, onClose }: PinPickerModalProps) {
   const map = useRef<NorteMapHandle>(null);
+  // Native modals sit above the app lock (F1.12): hide them while it shows; they come back on unlock.
+  const locked = useAppLockStatus() === "locked";
   const start = initial ?? PHASE1_BOGO.mapCenter;
   const [center, setCenter] = useState<LatLng>(start);
   const [locating, setLocating] = useState(false);
@@ -53,7 +56,7 @@ export function PinPickerModal({ visible, kind, title, initial, onConfirm, onClo
   }
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible && !locked} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
         <View style={styles.top}>
           <Pressable

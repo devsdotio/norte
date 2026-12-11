@@ -11,6 +11,7 @@ import {
 import { Icon, type IconName } from "./Icon";
 import { useReducedMotion } from "./motion";
 import { color, depth, radius, space, type } from "./theme";
+import { useAppLockStatus } from "@/lib/app-lock-context";
 
 type DialogProps = {
   visible: boolean;
@@ -39,6 +40,8 @@ export function Dialog({
   onDismiss,
 }: DialogProps) {
   const reduced = useReducedMotion();
+  // Native modals sit above the app lock (F1.12): hide them while it shows; they come back on unlock.
+  const locked = useAppLockStatus() === "locked";
   const shown = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -60,7 +63,7 @@ export function Dialog({
 
   return (
     <Modal
-      visible={visible}
+      visible={visible && !locked}
       transparent
       animationType="none"
       statusBarTranslucent

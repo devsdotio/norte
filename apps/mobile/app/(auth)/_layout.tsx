@@ -9,6 +9,8 @@ export default function AuthLayout() {
       <Stack.Screen name="verify" options={{ title: "Verify code" }} />
       <Stack.Screen name="name" options={{ title: "Your name", gestureEnabled: false }} />
       <Stack.Screen name="location" options={{ title: "Your place", gestureEnabled: false }} />
+      <Stack.Screen name="protect" options={{ title: "Protect your account", gestureEnabled: false }} />
+      <Stack.Screen name="set-pin" options={{ title: "App lock", gestureEnabled: false }} />
     </Stack>
   );
 }

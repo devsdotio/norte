@@ -408,3 +408,16 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Failure:** any Semaphore error, a missing key or an unknown setting answers Auth's hook error; the sign-in request fails and the app shows "We couldn't send a code right now".
 - **Log mode** (`SMS_HOOK_MODE=log`) prints the code instead of texting it and works only on a local stack; CI uses it to run real Auth → hook → code → verify (`scripts/e2e/sms-hook.mjs`).
 - **Later:** a second provider as fallback goes in the same function.
+
+## ADR-042 — App lock: one SMS per phone, then PIN or fingerprint
+
+**Status:** Accepted (2026-12-10) — built on `feat/F1.12-app-lock` (F1.12), not yet tried on a phone. Spec: `docs/superpowers/specs/2026-12-10-app-lock-design.md`. (ADR-041, the Semaphore SMS hook, is on `feat/F1.1-semaphore-sms-hook`.)
+
+- **Why:** each sign-in code costs an SMS (Semaphore). Sessions already last on the phone, so a code is only texted when a phone has no session: sign-up, a new phone, a reinstall, Sign out. The app lock keeps people signed in safely so they don't need Sign out, and protects a lost or shared phone.
+- **What:** on a phone with a session, the app asks for a **4-digit PIN** or **fingerprint/face** on every cold start and after **5 minutes** or more in the background. **Riders must set one** before onboarding or Home; **customers are offered it once** after the sign-up steps and can turn it on or off in Account.
+- **On the phone only:** the PIN is kept as a salted SHA-256 hash in SecureStore with the wrong-try count, per user. Unlocking never needs signal. The lock is a screen over the app: location sharing and live updates keep running underneath.
+- **5 wrong PINs in a row** (counted across restarts) or "Forgot PIN?" signs out **on this phone only** — getting back in costs one SMS. Repeated digits and straight runs (1111, 1234, 0987) are refused. A new SMS sign-in starts the lock over.
+- **Session encrypted:** the stored Supabase session is AES-256 encrypted with a key in SecureStore (Supabase's LargeSecureStore pattern); a session saved before this is kept and re-saved encrypted, so updating the app signs nobody out. Web keeps plain storage and has no lock.
+- **Numbers:** `PHASE1_BOGO.appLock = { relockAfterMinutes: 5, maxPinAttempts: 5, pinLength: 4 }`.
+- **Rejected:** a server flag that a rider set a lock (the server only has the phone's word for it) and a server-checked PIN (unlocking would need signal, and riders work in dead zones; a lockout that survives a reinstall adds nothing because a reinstall already costs an SMS).
+- **Limits:** Face ID on iPhone needs a development build (Expo Go has fingerprint and PIN); the "riders must lock" rule is enforced by the app, not the server.

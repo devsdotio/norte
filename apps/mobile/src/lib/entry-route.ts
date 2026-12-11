@@ -13,6 +13,7 @@ export type EntryHref =
   | "/(auth)/phone"
   | "/(auth)/name"
   | "/(auth)/location"
+  | "/(auth)/set-pin?mode=required"
   | "/(customer)/(tabs)"
   | "/(rider)/gate"
   | "/(rider)/onboarding/tier"
@@ -47,6 +48,8 @@ export type EntryState = {
   place: { loading: boolean; needsPlace: boolean };
   /** Rider flavor: the next registration step. */
   rider: RiderEntry;
+  /** Rider flavor: true when the rider has no app lock yet (F1.12, ADR-042); null while that is still being read. */
+  riderNeedsLock: boolean | null;
 };
 
 export type EntryRoute =
@@ -61,6 +64,9 @@ export function entryRoute(s: EntryState): EntryRoute {
   if (!s.signedIn) return go("/(auth)/phone");
 
   if (s.flavor === "rider") {
+    // A rider sets a PIN before any onboarding step or Home (F1.12, ADR-042).
+    if (s.riderNeedsLock === null) return { kind: "wait" };
+    if (s.riderNeedsLock) return go("/(auth)/set-pin?mode=required");
     if (s.rider.kind === "loading") return { kind: "wait" };
     return go(s.rider.kind === "step" ? RIDER_STEP_HREFS[s.rider.step] : "/(rider)/gate");
   }

@@ -1,3 +1,6 @@
+import { appLockRequired } from "@norte/shared";
+
+import { useAppLock, type AppLockStatus } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
 import { useCustomerPlace } from "@/lib/customer-place-context";
 import { profileGate } from "@/lib/customer-profile";
@@ -10,6 +13,7 @@ export function useEntryRoute(): EntryRoute {
   const { session, loading, profile, profileLoading } = useAuth();
   const place = useCustomerPlace();
   const rider = useRiderEntry();
+  const lock = useAppLock();
   return entryRoute({
     flavor: getAppFlavor(),
     authLoading: loading,
@@ -17,7 +21,15 @@ export function useEntryRoute(): EntryRoute {
     profile: profileGate({ loading: profileLoading, profile }),
     place: { loading: place.loading, needsPlace: place.needsPlace },
     rider,
+    riderNeedsLock: riderNeedsLock(lock.status, lock.hasLock),
   });
+}
+
+/** Off (web, prototype, signed out): never; still reading: null; otherwise a rider with no lock needs one. */
+function riderNeedsLock(status: AppLockStatus, hasLock: boolean): boolean | null {
+  if (status === "off") return false;
+  if (status === "unknown") return null;
+  return appLockRequired("rider") && !hasLock;
 }
 
 /**

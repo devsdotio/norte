@@ -9,6 +9,7 @@ const customer: EntryState = {
   profile: { kind: "step", name: false, consent: false },
   place: { loading: false, needsPlace: false },
   rider: { kind: "loading" },
+  riderNeedsLock: false,
 };
 
 const rider: EntryState = {
@@ -83,6 +84,27 @@ describe("entryRoute", () => {
 
     it("falls back to the gate when the state couldn't be read", () => {
       expect(entryRoute({ ...rider, rider: { kind: "unknown" } })).toEqual({ kind: "go", href: "/(rider)/gate" });
+    });
+
+    it("sends a rider with no app lock to set a PIN before any step (F1.12)", () => {
+      for (const step of Object.keys(RIDER_STEP_HREFS)) {
+        expect(
+          entryRoute({ ...rider, riderNeedsLock: true, rider: { kind: "step", step: step as keyof typeof RIDER_STEP_HREFS } }),
+        ).toEqual({ kind: "go", href: "/(auth)/set-pin?mode=required" });
+      }
+      expect(entryRoute({ ...rider, riderNeedsLock: true, rider: { kind: "unknown" } })).toEqual({
+        kind: "go",
+        href: "/(auth)/set-pin?mode=required",
+      });
+    });
+
+    it("waits while it is not yet known whether the rider has a lock", () => {
+      expect(entryRoute({ ...rider, riderNeedsLock: null })).toEqual({ kind: "wait" });
+    });
+
+    it("never asks a customer for a PIN on the way in", () => {
+      expect(entryRoute({ ...customer, riderNeedsLock: true })).toEqual({ kind: "go", href: "/(customer)/(tabs)" });
+      expect(entryRoute({ ...customer, riderNeedsLock: null })).toEqual({ kind: "go", href: "/(customer)/(tabs)" });
     });
 
     it("ignores the customer profile and place", () => {
