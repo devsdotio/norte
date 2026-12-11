@@ -49,6 +49,7 @@ insert into expected_fn (name, class) values
   ('customer_zone_at', 'client'),              -- helper, but the app calls it (customer-address.ts)
   ('ensure_user_profile', 'client'),           -- customer RPC by design (20251128120000); no app caller today
   ('match_riders_nearby', 'client'),           -- helper, but the app calls it (errands.ts)
+  ('nearby_riders_preview', 'client'),         -- Home map rider cells (20251210090000)
   ('quote_delivery', 'client'),
   ('quote_rider_fees', 'client'),
   ('rider_accept_errand', 'client'),
