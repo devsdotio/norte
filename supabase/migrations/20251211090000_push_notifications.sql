@@ -270,7 +270,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if current_setting('norte.push_dispatched', true) = '1' then
     return null;
@@ -284,7 +284,7 @@ begin
   end;
   return null;
 end;
-$;
+$$;
 
 drop trigger if exists push_outbox_dispatch on public.push_outbox;
 create trigger push_outbox_dispatch

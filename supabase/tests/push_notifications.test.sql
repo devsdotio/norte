@@ -96,7 +96,7 @@ select pg_temp.act_as('00000000-0000-4000-8000-0000000005c2');
 select is((select count(*)::int from public.push_tokens), 1, '... and leaves the owner''s token in place');
 select lives_ok($$select public.unregister_push_token('ExponentPushToken[phone-one-aaaaaaaa]')$$, 'sign-out removes the token');
 select is((select count(*)::int from public.push_tokens), 0, 'the token is gone');
-select lives_ok($select public.register_push_token('ExponentPushToken[phone-c2-cccccccc]', 'ios')$, 'c2 registers again (used below)');
+select lives_ok($$select public.register_push_token('ExponentPushToken[phone-c2-cccccccc]', 'ios')$$, 'c2 registers again (used below)');
 -- At most 5 phones per account: a sixth pushes out the one seen longest ago (review: no unbounded tokens).
 select pg_temp.act_as('00000000-0000-4000-8000-0000000005c1');
 select public.register_push_token('ExponentPushToken[cap-' || n || '-aaaaaaaa]', 'android') from generate_series(1, 6) as n;
@@ -250,7 +250,7 @@ select is((select count(*)::int from net.http_request_queue), 2, 'more pushes in
 -- As in a new transaction: the once-per-transaction flag is clear, so the trigger does try to call.
 select set_config('norte.push_dispatched', '', true);
 alter function net.http_post(text, jsonb, jsonb, jsonb, integer) rename to http_post_gone;
-select lives_ok($update public.rider_profiles set kyc_status = 'resubmit' where profile_id = '00000000-0000-4000-8000-0000000005d2'$,
+select lives_ok($$update public.rider_profiles set kyc_status = 'resubmit' where profile_id = '00000000-0000-4000-8000-0000000005d2'$$,
   'a KYC decision still saves when the push call fails');
 select is((select kind from public.push_outbox order by id desc limit 1), 'kyc_resubmit', '... and its push is queued');
 alter function net.http_post_gone(text, jsonb, jsonb, jsonb, integer) rename to http_post;
