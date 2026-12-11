@@ -42,18 +42,17 @@ export const pushRegistration = createPushRegistration({
   setupChannels: async () => {
     if (Platform.OS !== "android") return;
     const N = await loadNotifications();
-    // Must match the channelId send-push sets (supabase/functions/send-push/push.ts).
+    // Must match the channelId send-push sets (supabase/functions/send-push/push.ts). No `sound` key: it names a
+    // bundled custom file; left out, a channel with DEFAULT importance or higher uses the phone's notification sound.
     await N.setNotificationChannelAsync("jobs", {
       name: "Jobs",
       description: "A customer picked you, or a job was cancelled",
       importance: N.AndroidImportance.MAX,
-      sound: "default",
       vibrationPattern: [0, 400, 200, 400],
     });
     await N.setNotificationChannelAsync("updates", {
       name: "Errand and account updates",
       importance: N.AndroidImportance.DEFAULT,
-      sound: "default",
     });
   },
   getToken: async (id) => (await (await loadNotifications()).getExpoPushTokenAsync({ projectId: id })).data,
