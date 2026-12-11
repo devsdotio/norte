@@ -3,11 +3,12 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-11 · by Rendyll with Claude Code (merged staging into `xyp-frontend` to resolve PR 43 conflicts)
+**Last updated:** 2026-12-11 · by Rendyll with Claude Code (PRs 43 + 44 merged to staging; F5.6 part 2 push started)
 
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
+- F5.6 part 2 · `feat/F5.6-push-notifications` · started 2026-12-11 · push with the app closed (ADR-032): EAS build setup (`eas.json`, dev client), `push_tokens` + `send-push` Edge Function, token registration + tap routing; off until the Expo projects + Firebase exist
 - F1.12 · `feat/F1.12-app-lock` · built 2026-12-10, PR to staging · app lock: one SMS per phone, then PIN/fingerprint; riders required (ADR-042, spec `docs/superpowers/specs/2026-12-10-app-lock-design.md`) · not yet tried on a phone
 - ~~F1.4/F1.5 · `feat/rendyll-phase2`~~ · merged; `kyc-upload` v2 on hosted
 - F1.8 · `feat/F1.8-rider-trust-lock` · merged to staging (PRs 9, 10); follow-up audit + pending-rider fix in PR 14 · on hosted
