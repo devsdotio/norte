@@ -444,3 +444,7 @@ verify_jwt = true
 # Called by Auth with a signed webhook, not a user JWT; the function checks the signature.
 [functions.send-sms]
 verify_jwt = false
+
+# Called by Postgres (pg_net) with the push_settings secret, not a user JWT; the function checks it (F5.6).
+[functions.send-push]
+verify_jwt = false

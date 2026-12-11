@@ -268,7 +268,9 @@ The customer places the pins, so the server must not trust them blindly.
 
 ## ADR-032 — Push notifications and live status
 
-**Status:** Accepted (2026-12-04) — not built (F5.6).
+**Status:** Accepted (2026-12-04). Part 1 (live status) built 2026-12-04; part 2 (push) built 2026-12-11 — off until the Expo projects, Firebase and `push_settings` exist (README → Push notifications).
+
+**How push is built (2026-12-11):** triggers queue one `push_outbox` row per event, in the same transaction as the change, and never for the person who made it. `pg_net` then calls the `send-push` Edge Function (only if the change commits); it claims waiting pushes with the service key, sends them to the Expo push API in batches of 100, and deletes tokens Expo reports as `DeviceNotRegistered`. A cron job retries every minute; a push is given up after 5 tries or a day. Kinds and tap routes live in `@norte/shared` `push.ts`. Riders get a high-priority "jobs" Android channel; a pick shows no banner while the app is open (the in-app alert already buzzes). Delivery receipts (Expo's second step) are not read yet.
 
 - **Expo push notifications** (free) for: a new job offer or pick (rider), status changes (customer), top-up approved or rejected (rider), KYC decisions (rider).
 - Device tokens in `push_tokens` (one row per device, owner-only RLS); sending happens server-side (Edge Function or database trigger → queue), never from the other user's phone.

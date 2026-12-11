@@ -35,6 +35,8 @@ insert into expected_fn (name, class) values
   ('create_errand', 'service'),               -- old create path, revoked from apps (ADR-031); tests call it as service_role
   ('expire_stale_rider_confirms', 'service'),  -- cron job
   ('kyc_record_upload', 'service'),            -- kyc-upload Edge Function, service key
+  ('push_claim', 'service'),                  -- send-push Edge Function, service key (F5.6)
+  ('push_finish', 'service'),                 -- send-push Edge Function, service key (F5.6)
   ('purge_delivery_quotes', 'service'),        -- cron job
   ('set_profile_role', 'service'),             -- ops-only role change; refuses anyone but service_role/postgres
   -- client: the mobile app calls these with the signed-in user's JWT
@@ -50,6 +52,8 @@ insert into expected_fn (name, class) values
   ('ensure_user_profile', 'client'),           -- customer RPC by design (20251128120000); no app caller today
   ('match_riders_nearby', 'client'),           -- helper, but the app calls it (errands.ts)
   ('nearby_riders_preview', 'client'),         -- Home map rider cells (20251210090000)
+  ('register_push_token', 'client'),          -- F5.6: the app registers its Expo push token
+  ('unregister_push_token', 'client'),        -- F5.6: sign-out removes the token
   ('quote_delivery', 'client'),
   ('quote_rider_fees', 'client'),
   ('rider_accept_errand', 'client'),
@@ -102,6 +106,13 @@ insert into expected_fn (name, class) values
   ('pricing_meters', 'internal'),
   ('release_errand_float', 'internal'),
   ('release_errand_float_on_cancel', 'internal'),
+  ('push_dispatch', 'internal'),               -- trigger + cron: pg_net call to send-push
+  ('push_enqueue', 'internal'),
+  ('push_on_errand_change', 'internal'),
+  ('push_on_kyc_change', 'internal'),
+  ('push_on_topup_review', 'internal'),
+  ('push_outbox_after_insert', 'internal'),
+  ('push_purge', 'internal'),                  -- cron
   ('rider_assert_approved', 'internal'),
   ('rider_assert_kyc_complete', 'internal'),
   ('rider_assert_phone_verified', 'internal'),

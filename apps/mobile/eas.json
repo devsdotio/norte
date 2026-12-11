@@ -1,0 +1,42 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "base": {
+      "pnpm": "9.15.4",
+      "env": {
+        "EXPO_PUBLIC_PROTOTYPE": "0"
+      }
+    },
+    "development-customer": {
+      "extends": "base",
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "development",
+      "env": { "EXPO_PUBLIC_APP_FLAVOR": "customer" }
+    },
+    "development-rider": {
+      "extends": "base",
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "development",
+      "env": { "EXPO_PUBLIC_APP_FLAVOR": "rider" }
+    },
+    "preview-customer": {
+      "extends": "base",
+      "distribution": "internal",
+      "environment": "preview",
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_APP_FLAVOR": "customer" }
+    },
+    "preview-rider": {
+      "extends": "base",
+      "distribution": "internal",
+      "environment": "preview",
+      "android": { "buildType": "apk" },
+      "env": { "EXPO_PUBLIC_APP_FLAVOR": "rider" }
+    }
+  }
+}

@@ -42,8 +42,8 @@ docs/.obsidian/*
 !docs/.obsidian/graph.json
 .trash/
 
-# EAS
-google-services.json
+# EAS — google-services.json is committed on purpose: EAS Build only uploads tracked/unignored files,
+# and it holds public Firebase identifiers (the FCM private key lives in EAS credentials, never here).
 GoogleService-Info.plist
 
 # graphify — knowledge graph is rebuilt locally per dev (free, ~30s); not committed to avoid 2 MB merge conflicts
