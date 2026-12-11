@@ -151,6 +151,8 @@ update public.errands set status = 'awaiting_confirm', rider_id = '00000000-0000
 update public.errands set status = 'confirmed' where id = pg_temp.eid('push pickup');
 update public.errands set status = 'picking_up' where id = pg_temp.eid('push pickup');
 select ok('picking_up:push pickup' = any(pg_temp.pushes('00000000-0000-4000-8000-0000000005c1')), 'picking up has its own push');
+-- Finish it: a rider holds one active job at a time (errands_one_active_per_rider_idx).
+update public.errands set status = 'delivered' where id = pg_temp.eid('push pickup');
 
 -- Unanswered pick: the sweep (no auth.uid()) tells the customer.
 set local role authenticated;
