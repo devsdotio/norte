@@ -6,7 +6,10 @@
  */
 
 export type MapPinKind = "dropoff" | "pickup" | "rider";
-export type MapPin = { id: string; kind: MapPinKind; lng: number; lat: number };
+/** `label`: a short count drawn in a round badge instead of a pin (riders on the Home map). */
+export type MapPin = { id: string; kind: MapPinKind; lng: number; lat: number; label?: string };
+/** Room to keep clear at each edge when fitting pins, e.g. under overlays drawn on the map. */
+export type MapPadding = { top: number; right: number; bottom: number; left: number };
 export type MapPoint = { lng: number; lat: number };
 
 /** Pinned build + Subresource Integrity: the page runs exactly this file or nothing. */
@@ -28,7 +31,7 @@ export type MapMessage =
 
 /** Commands the app sends to the page. */
 export type MapCommand =
-  | { cmd: "setPins"; pins: MapPin[]; fit: boolean }
+  | { cmd: "setPins"; pins: MapPin[]; fit: boolean; padding?: MapPadding }
   | { cmd: "flyTo"; lng: number; lat: number; zoom?: number };
 
 export const MAP_MESSAGE_SOURCE = "norte-map";
@@ -65,8 +68,25 @@ export function serializeMapCommand(command: MapCommand): string {
   if (command.cmd === "setPins") {
     const pins = command.pins
       .filter((p) => inWorld(p.lng, p.lat) && ["dropoff", "pickup", "rider"].includes(p.kind))
-      .map((p) => ({ id: String(p.id).slice(0, 64), kind: p.kind, lng: p.lng, lat: p.lat }));
-    return JSON.stringify({ source: MAP_COMMAND_SOURCE, cmd: "setPins", pins, fit: command.fit === true });
+      .map((p) => ({
+        id: String(p.id).slice(0, 64),
+        kind: p.kind,
+        lng: p.lng,
+        lat: p.lat,
+        // Digits only, at most 3: the page draws it as text in a badge.
+        ...(typeof p.label === "string" && /^[0-9]{1,3}\+?$/.test(p.label) ? { label: p.label } : {}),
+      }));
+    const pad = command.padding;
+    const padOk =
+      pad != null &&
+      [pad.top, pad.right, pad.bottom, pad.left].every((n) => finite(n) && n >= 0 && n <= 300);
+    return JSON.stringify({
+      source: MAP_COMMAND_SOURCE,
+      cmd: "setPins",
+      pins,
+      fit: command.fit === true,
+      ...(padOk ? { padding: { top: pad.top, right: pad.right, bottom: pad.bottom, left: pad.left } } : {}),
+    });
   }
   if (!inWorld(command.lng, command.lat)) return "null";
   return JSON.stringify({
@@ -91,8 +111,22 @@ export type MapPageOptions = {
   center: MapPoint;
   zoom: number;
   interactive: boolean;
+  /**
+   * Map inside a scrolling screen: one finger (or the mouse wheel) keeps scrolling the page, two fingers
+   * (or Ctrl + wheel) move the map. MapLibre `cooperativeGestures`.
+   */
+  cooperative?: boolean;
+  /**
+   * Parts of the map covered by the screen's own UI (px). The centre, `flyTo` and fits then use the clear part, so a
+   * centred point sits in the middle of what the person actually sees. Each edge 0–300.
+   */
+  padding?: MapPadding;
   colors: Record<MapPinKind, string>;
 };
+
+function okPadding(pad: MapPadding | undefined): pad is MapPadding {
+  return pad != null && [pad.top, pad.right, pad.bottom, pad.left].every((n) => finite(n) && n >= 0 && n <= 300);
+}
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -105,6 +139,10 @@ export function buildMapHtml(opts: MapPageOptions): string {
     center: [opts.center.lng, opts.center.lat],
     zoom: finite(opts.zoom) ? opts.zoom : 15,
     interactive: opts.interactive === true,
+    ...(opts.cooperative === true ? { cooperative: true } : {}),
+    ...(okPadding(opts.padding)
+      ? { padding: { top: opts.padding.top, right: opts.padding.right, bottom: opts.padding.bottom, left: opts.padding.left } }
+      : {}),
     colors: opts.colors,
     style: OPENFREEMAP_STYLE,
     source: MAP_MESSAGE_SOURCE,
@@ -120,6 +158,20 @@ export function buildMapHtml(opts: MapPageOptions): string {
 <style>
   html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #eef0f4; }
   .maplibregl-ctrl-attrib { font: 10px/1.4 sans-serif; }
+  .norte-rider { width: 40px; height: 48px; cursor: pointer; }
+  .norte-rider .disc { position: absolute; left: 2px; top: 0; width: 36px; height: 36px; box-sizing: border-box;
+    border-radius: 18px; border: 2.5px solid #fff; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 3px 8px rgba(0,0,0,.35); }
+  .norte-rider .disc svg { width: 22px; height: 22px; }
+  .norte-rider .tip { position: absolute; left: 14px; top: 31px; width: 12px; height: 12px; transform: rotate(45deg);
+    border-right: 2.5px solid #fff; border-bottom: 2.5px solid #fff; box-sizing: border-box; border-radius: 0 0 3px 0; }
+  .norte-rider .count { position: absolute; right: -4px; top: -5px; min-width: 18px; height: 18px; padding: 0 4px;
+    box-sizing: border-box; border-radius: 9px; background: #F26B4F; color: #fff; border: 2px solid #fff;
+    font: 800 10px/14px system-ui, sans-serif; text-align: center; }
+  .norte-rider .disc::after { content: ""; position: absolute; inset: -3px; border-radius: 999px;
+    border: 2px solid var(--ring, #1f2a44); opacity: 0; animation: norte-pulse 2.4s ease-out infinite; pointer-events: none; }
+  @keyframes norte-pulse { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(2.1); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .norte-rider .disc::after { animation: none; } }
 </style>
 </head>
 <body>
@@ -137,7 +189,10 @@ export function buildMapHtml(opts: MapPageOptions): string {
   if (!window.maplibregl) { send({ type: "error", message: "map-unavailable" }); return; }
 
   var ready = false;
-  var map = new maplibregl.Map({
+  var map;
+  // Creating the map throws when WebGL is unavailable (old phone, or too many maps open): report it, don't go blank.
+  try {
+  map = new maplibregl.Map({
     container: "map",
     style: cfg.style,
     center: cfg.center,
@@ -145,37 +200,98 @@ export function buildMapHtml(opts: MapPageOptions): string {
     interactive: cfg.interactive,
     attributionControl: { compact: false },
     dragRotate: false,
-    pitchWithRotate: false
+    pitchWithRotate: false,
+    cooperativeGestures: cfg.cooperative === true
   });
+  // Covered edges: the centre is the middle of the clear part (set before the first frame, so it opens there).
+  if (cfg.padding) map.setPadding(cfg.padding);
+  } catch (err) {
+    send({ type: "error", message: "map-init: " + String((err && err.message) || err) });
+    return;
+  }
   if (cfg.interactive && map.touchZoomRotate) map.touchZoomRotate.disableRotation();
   map.on("load", function () { ready = true; send({ type: "ready" }); emitCenter(); });
+  // A load that never finishes (style or tiles stuck on a bad connection) counts as a failure, so the app reloads.
+  setTimeout(function () { if (!ready) send({ type: "error", message: "map-timeout" }); }, 12000);
+  // Only a failure to load the map itself is fatal. A tile, glyph or sprite that fails (common on a weak signal) is
+  // retried by the map and must not blank it; those errors carry a source or tile.
   map.on("error", function (e) {
-    if (!ready) send({ type: "error", message: String((e && e.error && e.error.message) || "map error") });
+    if (ready || (e && (e.tile || e.sourceId || e.source))) return;
+    send({ type: "error", message: String((e && e.error && e.error.message) || "map error") });
   });
   function emitCenter() {
     var c = map.getCenter();
     send({ type: "center", lng: c.lng, lat: c.lat, zoom: map.getZoom() });
   }
   map.on("moveend", emitCenter);
+  // Tap a rider marker to zoom in on that area. Through the map's own click (it turns phone taps into clicks;
+  // a plain DOM click never fires on touch because the map cancels touchstart).
+  var lastZoom = 0;
+  function zoomToRider(target) {
+    if (Date.now() - lastZoom < 400) return false;
+    var el = target && target.closest ? target.closest(".norte-rider") : null;
+    if (!el || !cfg.interactive) return false;
+    var lng = Number(el.dataset.lng), lat = Number(el.dataset.lat);
+    if (!ok(lng) || !ok(lat)) return false;
+    lastZoom = Date.now();
+    map.easeTo({ center: [lng, lat], zoom: Math.min(map.getZoom() + 1.5, 17), duration: 450 });
+    return true;
+  }
+  map.on("click", function (e) { zoomToRider(e.originalEvent && e.originalEvent.target); });
+  document.addEventListener("click", function (e) { zoomToRider(e.target); }, true);
 
   var markers = [];
   function ok(n) { return typeof n === "number" && isFinite(n); }
-  function setPins(pins, fit) {
+  // Motorbike rider (static markup, no data in it).
+  var RIDER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" ' +
+    'stroke-linejoin="round"><circle cx="5" cy="16.5" r="3"/><circle cx="19" cy="16.5" r="3"/>' +
+    '<path d="M5 16.5h4.5l3.5-5h3.5"/><path d="M14.5 6.5h2l2.5 10"/><path d="M8 11.5h4.5"/></svg>';
+  // A rider marker pointing at the spot, with how many riders are around it (approximate area, no ids).
+  function badge(p) {
+    var el = document.createElement("div");
+    el.className = "norte-rider";
+    var bg = cfg.colors[p.kind];
+    var disc = document.createElement("div");
+    disc.className = "disc";
+    disc.style.background = bg;
+    disc.innerHTML = RIDER_SVG;
+    var tip = document.createElement("div");
+    tip.className = "tip";
+    tip.style.background = bg;
+    var count = document.createElement("div");
+    count.className = "count";
+    count.textContent = p.label;
+    el.appendChild(tip);
+    el.appendChild(disc);
+    el.appendChild(count);
+    el.style.setProperty("--ring", bg);
+    el.dataset.lng = String(p.lng);
+    el.dataset.lat = String(p.lat);
+    return el;
+  }
+  function setPins(pins, fit, padding) {
     markers.forEach(function (m) { m.remove(); });
     markers = [];
     var bounds = new maplibregl.LngLatBounds();
     pins.forEach(function (p) {
       if (!ok(p.lng) || !ok(p.lat) || !cfg.colors[p.kind]) return;
-      markers.push(new maplibregl.Marker({ color: cfg.colors[p.kind] }).setLngLat([p.lng, p.lat]).addTo(map));
+      var marker = typeof p.label === "string"
+        ? new maplibregl.Marker({ element: badge(p), anchor: "bottom" })
+        : new maplibregl.Marker({ color: cfg.colors[p.kind] });
+      markers.push(marker.setLngLat([p.lng, p.lat]).addTo(map));
       bounds.extend([p.lng, p.lat]);
     });
     if (!fit || markers.length === 0) return;
     if (markers.length === 1) map.jumpTo({ center: bounds.getCenter(), zoom: Math.max(map.getZoom(), 15) });
-    else map.fitBounds(bounds, { padding: 48, maxZoom: 16, duration: 0 });
+    else map.fitBounds(bounds, { padding: padding || 48, maxZoom: 16, duration: 0 });
   }
   function run(c) {
     if (!c || c.source !== cfg.hostSource) return;
-    if (c.cmd === "setPins" && Array.isArray(c.pins)) setPins(c.pins, c.fit === true);
+    if (c.cmd === "setPins" && Array.isArray(c.pins)) {
+      var pd = c.padding;
+      var padOk = pd && [pd.top, pd.right, pd.bottom, pd.left].every(ok);
+      setPins(c.pins, c.fit === true, padOk ? pd : null);
+    }
     else if (c.cmd === "flyTo" && ok(c.lng) && ok(c.lat)) {
       map.easeTo({ center: [c.lng, c.lat], zoom: ok(c.zoom) ? c.zoom : map.getZoom(), duration: 400 });
     }

@@ -878,8 +878,66 @@ export async function fetchSellerProof(
 
 let protoPlace: CustomerAddress | null = null;
 
+/**
+ * The customer's name, privacy consent and saved place outlive a reload when the app plugs in a storage
+ * (`setPrototypeStorage`, AsyncStorage on the phone and the web). Without one (tests) they stay in memory.
+ * Before this, every reload forgot them, so each sign-in asked for the name and place again.
+ */
+export type PrototypeStorage = {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+};
+const PROTO_CUSTOMER_KEY = "norte.prototype.customer.v1";
+let protoStorage: PrototypeStorage | null = null;
+let protoHydrated: Promise<void> | null = null;
+
+export function setPrototypeStorage(storage: PrototypeStorage | null): void {
+  protoStorage = storage;
+  protoHydrated = null;
+}
+
+/** Loads what was saved before the reload; values already set in this run win. */
+async function hydrateCustomer(): Promise<void> {
+  const storage = protoStorage;
+  if (!storage) return;
+  protoHydrated ??= (async () => {
+    try {
+      const raw = await storage.getItem(PROTO_CUSTOMER_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        displayName?: unknown;
+        privacyVersion?: unknown;
+        place?: CustomerAddress | null;
+      };
+      if (store.displayName == null && typeof saved.displayName === "string" && saved.displayName) {
+        store.displayName = saved.displayName;
+      }
+      if (protoPrivacyVersion == null && typeof saved.privacyVersion === "string") {
+        protoPrivacyVersion = saved.privacyVersion;
+      }
+      if (protoPlace == null && saved.place && typeof saved.place === "object" && typeof saved.place.id === "string") {
+        protoPlace = saved.place;
+      }
+    } catch {
+      // A broken saved value is ignored: the person is just asked again.
+    }
+  })();
+  await protoHydrated;
+}
+
+async function persistCustomer(): Promise<void> {
+  if (!protoStorage) return;
+  const value = JSON.stringify({
+    displayName: store.displayName,
+    privacyVersion: protoPrivacyVersion,
+    place: protoPlace,
+  });
+  await protoStorage.setItem(PROTO_CUSTOMER_KEY, value).catch(() => undefined);
+}
+
 export async function fetchDefaultCustomerAddress(): Promise<CustomerAddress | null> {
   await protoDelay(200);
+  await hydrateCustomer();
   return protoPlace;
 }
 
@@ -896,6 +954,7 @@ export async function saveCustomerAddress(input: {
   coords?: { lng: number; lat: number };
 }): Promise<{ address?: CustomerAddress; error?: string }> {
   await protoDelay(500);
+  await hydrateCustomer();
   protoPlace = {
     id: nextId("place"),
     label: input.label,
@@ -904,6 +963,7 @@ export async function saveCustomerAddress(input: {
     hasPin: !!input.coords,
     location: input.coords ?? null,
   };
+  await persistCustomer();
   return { address: protoPlace };
 }
 
@@ -918,12 +978,14 @@ export async function fetchOwnCustomerProfile(): Promise<{
   privacyVersion: string | null;
 }> {
   await protoDelay(200);
+  await hydrateCustomer();
   return { displayName: store.displayName ?? "", privacyVersion: protoPrivacyVersion };
 }
 
 /** Mirrors customer_complete_profile: null keeps the name; consent is always the current version. */
 export async function completeCustomerProfile(input: { displayName: string | null }): Promise<void> {
   await protoDelay();
+  await hydrateCustomer();
   if (input.displayName !== null) {
     const checked = validateCustomerName(input.displayName);
     if (!checked.ok) throw new Error(checked.error);
@@ -933,4 +995,5 @@ export async function completeCustomerProfile(input: { displayName: string | nul
     store.displayName = checked.name;
   }
   protoPrivacyVersion = CUSTOMER_PRIVACY_VERSION;
+  await persistCustomer();
 }

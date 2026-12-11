@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -10,6 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 
+import { useHeldBySplash } from "../splash/useSplashCatch";
 import { FadeIn, staggerDelay, useReducedMotion } from "./motion";
 import { color, space } from "./theme";
 
@@ -35,7 +36,31 @@ type AppScreenProps = {
    * seen after tapping the bottom action.
    */
   scrollToTopOn?: unknown;
+  /**
+   * Collapsing header: on scroll the header shrinks from the bottom until only this many points (below the status
+   * bar inset) stay pinned at the top; the content slides under it. Parts of the header that should stay put while it
+   * shrinks (the logo row, a background map) read `useHeaderCollapse()`. Turns off the parallax.
+   */
+  headerPinnedHeight?: number;
 };
+
+/**
+ * How far a collapsing header has shrunk (0 → fully open). Parts that should stay fixed at the top while it shrinks
+ * translate down by this. null when the screen's header does not collapse.
+ */
+const HeaderCollapseContext = createContext<Animated.AnimatedInterpolation<number> | null>(null);
+export function useHeaderCollapse() {
+  return useContext(HeaderCollapseContext);
+}
+
+/**
+ * Stops the screen scrolling while true, e.g. while a finger is moving a map inside it, so the drag moves the map and
+ * not the page. A no-op outside AppScreen.
+ */
+const ScrollLockContext = createContext<(locked: boolean) => void>(() => undefined);
+export function useScrollLock() {
+  return useContext(ScrollLockContext);
+}
 
 /** Only the sections visible on arrival animate; the rest are simply there. */
 const ANIMATED_SECTIONS = 4;
@@ -53,11 +78,23 @@ export function AppScreen({
   refreshing,
   onRefresh,
   scrollToTopOn,
+  headerPinnedHeight,
 }: AppScreenProps) {
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollRef = useRef<React.ElementRef<typeof Animated.ScrollView>>(null);
+  const [scrollLocked, setScrollLockedState] = useState(false);
+  const setScrollLocked = useMemo(
+    () => (locked: boolean) => {
+      // Native props first: it applies before the next render, so the very first move of a drag is not a scroll.
+      (scrollRef.current as unknown as { setNativeProps?: (p: object) => void } | null)?.setNativeProps?.({
+        scrollEnabled: !locked,
+      });
+      setScrollLockedState(locked);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!scrollToTopOn) return;
@@ -97,10 +134,38 @@ export function AppScreen({
     };
   }, [stickyTop, insets.top, scrollY]);
 
+  // Collapsing header: it scrolls up until only `headerPinnedHeight` (+ status bar) is left, then pins there.
+  const [headerHeight, setHeaderHeight] = useState<number | null>(null);
+  const collapsing = headerPinnedHeight != null && !stickyHeader;
+  const collapseRange =
+    collapsing && headerHeight != null ? Math.max(0, headerHeight - (headerPinnedHeight + insets.top)) : null;
+  const collapse = useMemo(
+    () =>
+      collapseRange == null
+        ? null
+        : scrollY.interpolate({ inputRange: [0, collapseRange || 1], outputRange: [0, collapseRange], extrapolate: "clamp" }),
+    [collapseRange, scrollY],
+  );
+  const collapseStyle =
+    collapseRange == null
+      ? undefined
+      : {
+          transform: [
+            {
+              translateY: scrollY.interpolate({
+                inputRange: [collapseRange, collapseRange + 1],
+                outputRange: [0, 1],
+                extrapolateLeft: "clamp" as const,
+                extrapolateRight: "extend" as const,
+              }),
+            },
+          ],
+        };
+
   // Header lags the scroll slightly (~18%) so the content glides over it, and
   // stretches a touch when the page is pulled down.
-  const headerStyle = reduce || stickyHeader
-    ? undefined
+  const headerStyle = reduce || stickyHeader || collapsing
+    ? collapseStyle
     : {
         transform: [
           {
@@ -125,6 +190,8 @@ export function AppScreen({
       };
 
   const sections = React.Children.toArray(children).filter(Boolean);
+  // Under the launch splash, the sections wait and rise in step with its exit instead of finishing unseen.
+  const held = useHeldBySplash();
 
   return (
     <KeyboardAvoidingView
@@ -139,6 +206,7 @@ export function AppScreen({
         contentInsetAdjustmentBehavior="never"
         decelerationRate="normal"
         scrollEventThrottle={16}
+        scrollEnabled={!scrollLocked}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
           useNativeDriver: true,
         })}
@@ -154,8 +222,14 @@ export function AppScreen({
         }
       >
         {header ? (
-          <Animated.View style={[styles.header, headerStyle]} renderToHardwareTextureAndroid>
-            {header}
+          <Animated.View
+            style={[styles.header, collapsing && styles.headerOnTop, headerStyle]}
+            renderToHardwareTextureAndroid
+            onLayout={collapsing ? (e) => setHeaderHeight(e.nativeEvent.layout.height) : undefined}
+          >
+            <ScrollLockContext.Provider value={setScrollLocked}>
+              <HeaderCollapseContext.Provider value={collapse}>{header}</HeaderCollapseContext.Provider>
+            </ScrollLockContext.Provider>
           </Animated.View>
         ) : null}
         {stickyHeader ? (
@@ -172,6 +246,7 @@ export function AppScreen({
               <FadeIn
                 key={(child as React.ReactElement).key ?? i}
                 delay={staggerDelay(i, 60)}
+                hold={held}
               >
                 {child}
               </FadeIn>
@@ -207,6 +282,10 @@ const styles = StyleSheet.create({
   header: {
     position: "relative",
     zIndex: 0,
+  },
+  headerOnTop: {
+    // A collapsing header stays above the content, which slides under its pinned part.
+    zIndex: 3,
   },
   sticky: {
     // Above the body, which slides under the pinned strip.

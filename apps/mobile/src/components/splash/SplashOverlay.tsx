@@ -6,9 +6,12 @@ import { Animated, Easing, StyleSheet, View } from "react-native";
 import { useLaunchReady } from "@/lib/launch-ready";
 import {
   measureSplashTarget,
+  primeSplashHandoff,
   setSplashHandoff,
   splashExitPlan,
   splashFlight,
+  splashTargetBackdrop,
+  waitForSplashTarget,
   withTimeout,
   type Rect,
   type SplashExitPlan,
@@ -31,19 +34,22 @@ import {
 
 /** Longest the exit waits for any measurement before falling back (it then zooms through instead of flying). */
 const MEASURE_TIMEOUT_MS = 150;
+/** Longest the exit waits for the next screen to mount and register its logo. */
+const TARGET_WAIT_MS = 250;
 
 type Exit =
-  | { plan: "flight"; dx: number; dy: number; scale: number }
+  | { plan: "flight"; dx: number; dy: number; scale: number; keepBlue: boolean }
   | { plan: Exclude<SplashExitPlan, "flight"> };
 
 /**
  * The launch splash, drawn as a layer over the whole app once per cold start. The app routes underneath it as soon
  * as it can, so when the splash leaves, the next screen is already drawn.
  *
- * Leaving into the sign-in screen (it registers its header logo as the target), the splash integrates with it: the
- * blue is dropped at once (the screen behind is the same blue, its entrance held back, so nothing changes), the
- * emblem flies and shrinks into the header logo, and the screen's sheet rises from below in step. No fade. Into any
- * other screen, the emblem zooms through as the layer fades; under Reduce motion, a plain quick fade.
+ * Leaving into a screen that registers its header logo as the target, the splash integrates with it: the emblem flies
+ * and shrinks into the header logo while the screen's content enters in step. Into the sign-in screen the blue drops
+ * at once (the hero behind is the same blue, so nothing changes); into Home (a returning user) the blue fades as the
+ * emblem lands in the header. Into a screen without a logo, the emblem zooms through as the layer fades; under Reduce
+ * motion, a plain quick fade.
  *
  * It stays until both the animation has finished and the entry screen is ready (`useLaunchReady`); after
  * `uiMotion.splash.waitSpinnerAfter` of holding, a spinner joins the final frame.
@@ -55,7 +61,7 @@ export function SplashOverlay() {
   const [active] = useState(() => {
     const show = !hasSplashPlayed();
     // Screens mounting under the splash hold their entrance until it leaves (see AuthShell).
-    if (show) setSplashHandoff("covering");
+    if (show) primeSplashHandoff("covering");
     return show;
   });
   // Set by the animation itself; the hold is timed from here, so a clock change can't strand the splash.
@@ -114,7 +120,9 @@ export function SplashOverlay() {
       uiMotion.splash.drift,
     );
     void Promise.all([
-      measureSplashTarget(MEASURE_TIMEOUT_MS),
+      waitForSplashTarget(TARGET_WAIT_MS).then(() =>
+        measureSplashTarget(MEASURE_TIMEOUT_MS),
+      ),
       layer,
       scale,
     ]).then(([target, frame, emblemScale]) => {
@@ -134,6 +142,7 @@ export function SplashOverlay() {
         };
         setExitPlan({
           plan,
+          keepBlue: splashTargetBackdrop() === "differs",
           ...splashFlight({ ...centre, width }, local, {
             x: frame.width / 2,
             y: frame.height / 2,
@@ -187,7 +196,6 @@ export function SplashOverlay() {
   if (!active || gone) return null;
 
   const leaving = exitPlan !== null;
-  const flying = exitPlan?.plan === "flight";
   const content =
     animationDone && spinnerDue ? (
       // Same layout as the animation's last frame, so the swap doesn't move anything. The spinner stays behind.
@@ -209,8 +217,9 @@ export function SplashOverlay() {
       accessibilityViewIsModal={!leaving}
       style={StyleSheet.absoluteFill}
     >
-      {/* The blue. In a flight it goes at once: the sign-in screen behind is the same blue. */}
-      {flying ? null : (
+      {/* The blue. In a flight into the sign-in screen it goes at once (the hero behind is the same blue); into any
+          other screen it fades as the emblem flies. */}
+      {exitPlan?.plan === "flight" && !exitPlan.keepBlue ? null : (
         <Animated.View
           style={[
             StyleSheet.absoluteFill,

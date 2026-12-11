@@ -64,6 +64,30 @@ npx supabase db push --linked                  # apply new migrations, in filena
 npx supabase functions deploy kyc-upload       # rider KYC uploads fail without it
 ```
 
+#### Real SMS (Semaphore) — F1.1, ADR-041
+
+Off on hosted until Semaphore has credits **and** an approved sender name; until then only test
+numbers can sign in. In order:
+
+1. **Semaphore:** apply for a sender name (e.g. `NORTE`, up to 5 business days to approve; without
+   one Semaphore refuses to send), buy credits (1 per code on the default route), copy the API key.
+2. **Deploy** the function: `npx supabase functions deploy send-sms --no-verify-jwt`
+3. **Hook:** Dashboard → Authentication → Hooks → Add hook → **Send SMS** → HTTPS, URL
+   `https://<ref>.supabase.co/functions/v1/send-sms`, generate a secret. Leave it **off** until step 5:
+   on with no key, real-number sign-ins fail (they don't work yet anyway); test numbers never use it.
+4. **Secrets:**
+   ```bash
+   npx supabase secrets set SEND_SMS_HOOK_SECRETS="v1,whsec_…" SEMAPHORE_API_KEY="…" SEMAPHORE_SENDER_NAME="NORTE"
+   # optional: SEMAPHORE_ROUTE=otp (Semaphore's OTP route, 2 credits per code)
+   ```
+5. **Turn the hook on**, sign in with your own number in `live:customer`, check the SMS arrives,
+   and read Edge Functions → send-sms → Logs (`sent to 63917•••••67 …` or the Semaphore error).
+6. Before the pilot: remove hosted **test phone numbers** that real people could use, and check
+   Auth → Rate limits (SMS per hour) and the OTP expiry.
+
+Locally the hook is off; to try it in log mode (prints the code, texts nothing), follow the comment
+above `[auth.hook.send_sms]` in `supabase/config.toml`. CI does the same on every PR.
+
 Before pushing a new migration, test it on hosted without applying it:
 
 ```bash

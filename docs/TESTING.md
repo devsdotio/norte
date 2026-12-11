@@ -59,6 +59,7 @@ pnpm test:e2e             # rider flow over HTTP — FRESH local stack only, it 
 pnpm test:e2e:races       # concurrency races — local stack, after test:e2e (phones 6399902xxxxx)
 pnpm test:e2e:flows       # whole-flow tests — local stack, after the races (phones 6399903xxxxx); add a flow name to run one
 pnpm test:e2e:seed        # seed the nightly device/admin users into a local stack (writes scripts/e2e/.seed.json)
+pnpm test:functions       # Edge Function logic, node --test on the .ts files (Node 22.18+; CI job `functions`)
 node scripts/gen-fare-cases.mjs          # regenerate the fare cases the SQL test `fares_generated` compares against shared
 node scripts/gen-fare-cases.mjs --check  # fail if the generated fixture is stale (CI)
 ```
@@ -70,7 +71,7 @@ Workflow: **`.github/workflows/ci.yml`** runs on:
 - **Push** to `main` or `staging`
 - **Pull requests** (skips when the diff is **markdown-only**, to save free minutes)
 
-Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm lint` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs` → `scripts/e2e/races.mjs` → `scripts/e2e/flows/run.mjs`.
+Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm lint` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs` → `scripts/e2e/races.mjs` → `scripts/e2e/flows/run.mjs` → `scripts/e2e/sms-hook.mjs` (the job turns the `send-sms` hook on in log mode before `supabase start`; a non-test number gets its code through the real hook and signs in, phones `6399904xxxxx`, ADR-041). Job **functions**: `pnpm test:functions` on Node 22.
 
 | Plan | Cost |
 |------|------|

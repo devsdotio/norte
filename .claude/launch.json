@@ -20,6 +20,25 @@
       "port": 8083
     },
     {
+      "name": "mobile-web-customer-live",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@norte/mobile",
+        "exec",
+        "cross-env",
+        "EXPO_PUBLIC_APP_FLAVOR=customer",
+        "EXPO_PUBLIC_PROTOTYPE=0",
+        "EXPO_OFFLINE=1",
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8085"
+      ],
+      "port": 8085
+    },
+    {
       "name": "mobile-web-rider",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [

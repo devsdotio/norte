@@ -1,24 +1,17 @@
-import { nextRiderStep, type RiderStep } from "@norte/shared";
+import { type RiderStep } from "@norte/shared";
 import { Redirect, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 
 import { LaunchLoading } from "@/components/launch-loading";
 import { appLockSupported, useAppLock } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
-import { fetchKycDocuments } from "@/lib/kyc-upload";
-import { fetchRiderIdentity } from "@/lib/rider-identity";
-import { fetchOwnRiderProfile } from "@/lib/rider-profile";
-import { fetchRiderVehicleDetails } from "@/lib/rider-vehicle";
+import { RIDER_STEP_HREFS } from "@/lib/entry-route";
+import { resolveRiderStep } from "@/lib/rider-entry";
 
-const TARGET_HREFS: Record<RiderStep, Href> = {
-  tier: "/(rider)/onboarding/tier" as Href,
-  profile: "/(rider)/onboarding/profile" as Href,
-  documents: "/(rider)/onboarding/documents" as Href,
-  vehicle: "/(rider)/onboarding/vehicle" as Href,
-  review: "/(rider)/onboarding/review" as Href,
-  home: "/(rider)/home" as Href,
-};
-
+/**
+ * Works out a rider's next registration step again (after a screen finds the rider somewhere they don't belong, or the
+ * step couldn't be read at sign-in). The launch and the Code step skip it: they go straight to the step.
+ */
 export default function RiderGateScreen() {
   const { user, session, loading: authLoading } = useAuth();
   const appLock = useAppLock();
@@ -32,41 +25,19 @@ export default function RiderGateScreen() {
       setChecking(false);
       return;
     }
-
     let cancelled = false;
-
-    (async () => {
-      const profile = await fetchOwnRiderProfile(user.id);
-
-      const [identity, documents, vehicle] = profile
-        ? await Promise.all([
-            fetchRiderIdentity(user.id),
-            fetchKycDocuments(user.id),
-            fetchRiderVehicleDetails(user.id),
-          ])
-        : [null, [], null];
-
-      if (cancelled) return;
-      setTarget(
-        nextRiderStep(
-          profile
-            ? {
-                kycStatus: profile.kycStatus,
-                vehicleTier: profile.vehicleTier,
-                hasIdentity: identity != null,
-                documents,
-                vehicle,
-              }
-            : null,
-        ),
-      );
-      setChecking(false);
-    })().catch((err: unknown) => {
-      if (cancelled) return;
-      setError(err instanceof Error ? err.message : "We couldn't load your rider profile. Please try again.");
-      setChecking(false);
-    });
-
+    resolveRiderStep(user.id).then(
+      (step) => {
+        if (cancelled) return;
+        setTarget(step);
+        setChecking(false);
+      },
+      (err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "We couldn't load your rider profile. Please try again.");
+        setChecking(false);
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -92,5 +63,5 @@ export default function RiderGateScreen() {
     return <Redirect href={{ pathname: "/(rider)/onboarding/tier", params: { loadError: error } }} />;
   }
 
-  return <Redirect href={TARGET_HREFS[target]} />;
+  return <Redirect href={RIDER_STEP_HREFS[target]} />;
 }

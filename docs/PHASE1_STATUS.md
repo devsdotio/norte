@@ -51,7 +51,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **41 files**, head `20251207090000_permission_fixes.sql` (test hardening, PR 36: revokes EXECUTE on 35 internal triggers/helpers; on hosted 2026-12-10); all 41 applied to hosted `NorteExpress` (`db push --linked`; the 4 customer-trust migrations `20251206090000`–`20251206120000` pushed 2026-12-05 after PR 32 merged)
+- [x] `supabase/migrations/*.sql` in repo — **42 files**, head `20251210090000_nearby_riders_preview.sql`; all 42 applied to hosted `NorteExpress` (`20251207090000_permission_fixes.sql`, test hardening PR 36: revokes EXECUTE on 35 internal triggers/helpers, on hosted 2026-12-10; `20251210090000` on 2026-12-10 after `pnpm test:db:hosted` 10/10; the 4 customer-trust migrations `20251206090000`–`20251206120000` pushed 2026-12-05 after PR 32 merged)
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
@@ -59,7 +59,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 - [x] SQL tests run on hosted inside a rolled-back transaction (`pnpm test:db:hosted`; re-run 2026-12-09 with `--with-migration`, all files green); CI runs them on a local stack plus `scripts/e2e/rider-flow.mjs`
 - [x] pg_cron on hosted: `expire-stale-rider-confirms` (every minute), `purge-delivery-quotes` (daily 03:17)
 - [ ] `apps/mobile/.env` and `apps/web-admin/.env` set (`README.md` → Environment)
-- [ ] SMS OTP provider chosen and tested (`docs/OPEN_QUESTIONS.md` #1)
+- [ ] Real SMS live on hosted — Semaphore chosen; `send-sms` hook built and tested in CI in log mode (ADR-041), **off on hosted** until Semaphore credits + an approved sender name (README → Real SMS)
 - [ ] `supabase/seed.sql` dev fixtures (test customer + approved rider) — file exists but is empty
 
 ---
@@ -70,7 +70,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization; needs Phone provider + real SMS vendor |
+| F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization. **Real SMS built** (ADR-041, `feat/F1.1-semaphore-sms-hook`): Auth's Send SMS Hook → `supabase/functions/send-sms` → Semaphore; 18 unit tests (`pnpm test:functions`) and CI runs real Auth → hook → code → verify in log mode. **Off on hosted** until Semaphore has credits and an approved sender name; go-live steps in README → Real SMS |
 | F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding (name, tier) + `ensure_user_profile`. Customers set a saved place (barangay + landmark, optional in-zone GPS point) as sign-up step 3 — `customer_addresses` + `save_customer_address` (ADR-023); skippable. **Customer name + privacy consent built** (branch `feat/F1.2-customer-trust`, `20251206090000`, SQL `customer_profile_trust`): sign-up is Phone → Code → Name → Place; `customer_complete_profile` stores the name (2–60 chars) and the accepted privacy version; Account → "Your name" edits it (consent isn't re-asked). A rider account (name already locked) is asked for consent only. A profile that can't be read shows "Try again", not the Name step. The in-app privacy notice text is a **draft** — final text is a launch blocker (`docs/COMPLIANCE.md`). Not on hosted, not tried on a phone |
 | F1.3 | Vehicle tier | ✅ | Rider onboarding tier step; tier drives float caps and matching |
 | F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft`; queue flags license/plate/OR/CR/photo reuse across accounts, including rejected riders (advisory, ADR-017). Uploads go through the `kyc-upload` Edge Function: bytes are sniffed and re-encoded to JPEG (EXIF/GPS stripped), and the bucket rejects client writes (ADR-018) |
@@ -112,8 +112,8 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
 | F5.1 | Service toggles | ✅ | Rider home switches → `rider_set_service_toggles` (`20251129120000`, ADR-016); warns when both are off |
-| F5.2 | PostGIS match | 🔧 | `match_riders_nearby` filters zone, distance, KYC, toggles, tier float, settlement mode; no cargo-size filter, no rider identity |
-| F5.3 | GPS & live map | ⬜ | Foreground GPS only: `expo-location`, ~60s refresh while online, manual refresh, `rider_update_location`. No map, no customer-side tracking, no background task |
+| F5.2 | PostGIS match | 🔧 | `match_riders_nearby` filters zone, distance, KYC, toggles, tier float, settlement mode; no cargo-size filter, no rider identity. Customer Home header map shows nearby riders via `nearby_riders_preview` (`20251210090000`, not on hosted; ~250 m cells of 2+ riders, total count, no ids; polled every 30 s). **Known gap:** `match_riders_nearby` returns `rider_id` + exact distance to any signed-in caller with any origin/radius, so positions can be triangulated: round the distance and clamp the radius (separate migration) |
+| F5.3 | GPS & live map | 🔧 | Foreground GPS only (`expo-location`, no background task). While online the rider's position is watched (high accuracy, 5 s / 10 m) and `shouldPushFix` (`@norte/shared` `location-fix.ts`) decides what goes to `rider_update_location`: moves at most every 15 s, a heartbeat every ~60 s when still, vague fixes and GPS jumps held back unless the pin would go stale; manual refresh kept. Customer Home shows an approximate nearby-riders map (`nearby_riders_preview`, migration `20251210090000` on hosted). No per-errand customer tracking yet. Not tried on a phone |
 | F5.4 | Offline / SMS fallback | ⬜ | No outbox, no MMKV/SQLite wiring despite `ARCHITECTURE.md` |
 | F5.5 | Chat | ⬜ | No table, no UI. **Planned** (ADR-038): one thread per errand from rider accept, photos, report, out-of-stock settled in chat, cancel by agreement (rider asks, customer confirms, before any receipt) |
 | F5.6 | Push + live status | 🔧 | **Part 1 built** (`feat/F5.6-push-live-status`): `errands` on Supabase Realtime (migration `20251204120000`, SQL `errands_realtime`); `useLiveErrands` re-reads the row on each change and on app foreground. Customer errand updates live, opens from Activity (`/request?errand=`), **Cancel** before shopping starts (`customerCancelPath`: awaiting rider/confirm → `customer_cancel_errand`, confirmed → `cancel_active_errand`); the server enforces the same rule since `20251204130000` (riders can still cancel any active errand). Rider: a pick buzzes the phone and opens Jobs while Norte is open; Jobs updates live (15 s poll while a pick waits, because Realtime can't tell a rider they were removed). Activity lists the customer's errands. **Part 2 not built:** push with the app closed — needs an Expo/EAS project, FCM and a development build (Expo Go can't receive remote push). Migration on hosted 2026-12-04; not yet tried on a phone |
@@ -159,7 +159,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 **Product** (pilot blockers are tracked in `docs/PILOT_CHECKLIST.md`)
 
-- Real SMS OTP not wired (test codes only) — F1.1
+- Real SMS built but off on hosted (test codes only until Semaphore credits + sender name) — F1.1, ADR-041
 - Riders aren't alerted to picks with Norte closed (push, F5.6 part 2); live status, Activity and Cancel are built (part 1)
 - Commission credit (F6.3) needs ops to set Norte's GCash in Settings before riders can top up; until then ops adds credit from the Riders page
 - Only "Pick my rider"; no Fastest rider — F2.8
@@ -173,7 +173,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 **Engineering**
 
-- `supabase/functions/` holds only `kyc-upload` — no push sender, Xendit webhook or routing function yet
+- `supabase/functions/` holds `kyc-upload` and `send-sms` (F1.1) — no push sender, Xendit webhook or routing function yet
 - KYC photos are shrunk to 1280 px on the phone so `kyc-upload` fits hosted Edge Function limits (ADR-018); not yet tested on a device
 - Rider location is foreground-only; a rider whose phone locks drops out of matching after ~5 minutes (accepted for the pilot, ADR-032)
 - Fee distance is straight line × road factor (Google Routes later, ADR-030); fare guards built (zone, max distance, no-store fee, 150 m rule, ADR-031) and the old `create_errand` revoked from apps (`20251204180000`)
