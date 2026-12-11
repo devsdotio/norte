@@ -20,6 +20,7 @@ export * from "./domain/match";
 export * from "./domain/app-lock";
 export * from "./domain/nearby-preview";
 export * from "./domain/location-fix";
+export * from "./domain/push";
 export * from "./domain/money";
 export * from "./domain/payments";
 export * from "./domain/places";
