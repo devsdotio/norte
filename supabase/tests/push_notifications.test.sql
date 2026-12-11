@@ -246,14 +246,24 @@ select is((select count(*)::int from net.http_request_queue), 2, 'a new push cal
 update public.rider_profiles set kyc_status = 'approved' where profile_id = '00000000-0000-4000-8000-0000000005d2';
 select is((select count(*)::int from net.http_request_queue), 2, 'more pushes in the same transaction do not call it again');
 
--- A broken pg_net never blocks the change itself: the push waits in the outbox for the cron retry.
+-- A failed push call never blocks the change itself: the push waits in the outbox for the cron retry.
+-- pg_net belongs to Supabase's admin role, so the test breaks our own push_dispatch instead (the call
+-- the trigger guards), and restores it after.
 -- As in a new transaction: the once-per-transaction flag is clear, so the trigger does try to call.
 select set_config('norte.push_dispatched', '', true);
-alter function net.http_post(text, jsonb, jsonb, jsonb, integer) rename to http_post_gone;
+alter function public.push_dispatch() rename to push_dispatch_real;
+create function public.push_dispatch() returns boolean language plpgsql set search_path = '' as $$
+begin
+  raise exception 'pg_net is gone';
+end;
+$$;
 select lives_ok($$update public.rider_profiles set kyc_status = 'resubmit' where profile_id = '00000000-0000-4000-8000-0000000005d2'$$,
   'a KYC decision still saves when the push call fails');
+select is((select kyc_status::text from public.rider_profiles where profile_id = '00000000-0000-4000-8000-0000000005d2'),
+  'resubmit', '... the decision is kept');
 select is((select kind from public.push_outbox order by id desc limit 1), 'kyc_resubmit', '... and its push is queued');
-alter function net.http_post_gone(text, jsonb, jsonb, jsonb, integer) rename to http_post;
+drop function public.push_dispatch();
+alter function public.push_dispatch_real() rename to push_dispatch;
 
 -- push_claim hands out each waiting push once, with the recipient's tokens; no device = done.
 set local role service_role;
