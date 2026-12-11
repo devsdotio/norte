@@ -252,11 +252,9 @@ select is((select count(*)::int from net.http_request_queue), 2, 'more pushes in
 -- As in a new transaction: the once-per-transaction flag is clear, so the trigger does try to call.
 select set_config('norte.push_dispatched', '', true);
 alter function public.push_dispatch() rename to push_dispatch_real;
-create function public.push_dispatch() returns boolean language plpgsql set search_path = '' as $$
-begin
-  raise exception 'pg_net is gone';
-end;
-$$;
+-- One line on purpose: scripts/test-db-hosted.mjs refuses a file with a line starting `end;` (could be COMMIT).
+create function public.push_dispatch() returns boolean language plpgsql set search_path = ''
+  as $$ begin raise exception 'pg_net is gone'; end $$;
 select lives_ok($$update public.rider_profiles set kyc_status = 'resubmit' where profile_id = '00000000-0000-4000-8000-0000000005d2'$$,
   'a KYC decision still saves when the push call fails');
 select is((select kyc_status::text from public.rider_profiles where profile_id = '00000000-0000-4000-8000-0000000005d2'),
