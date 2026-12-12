@@ -39,6 +39,7 @@ import { useAuth } from "@/lib/auth-context";
 import { friendlyRiderKycError } from "@/lib/rider-errors";
 import { PHASE1_BOGO } from "@norte/shared";
 import { fetchRiderIdentity, saveRiderIdentity } from "@/lib/rider-identity";
+import { useRiderEntryRetry } from "@/lib/rider-entry";
 import { fetchOwnRiderProfile, registerRider } from "@/lib/rider-profile";
 
 const THIS_YEAR = new Date().getFullYear();
@@ -74,6 +75,7 @@ export default function RiderProfileScreen() {
   const chosenTier = parseTier(params.tier);
   const draft = useOnboardingDraft();
   const nav = useOnboardingNav();
+  const retryRiderEntry = useRiderEntryRetry();
   // What the rider typed here before leaving the step wins over the saved copy.
   const typed = draft.get().identity;
 
@@ -162,6 +164,8 @@ export default function RiderProfileScreen() {
     setSaving(true);
     // No tier in the route means the rider came back to edit an existing draft.
     const registered = chosenTier ? await registerRider(chosenTier) : {};
+    // The rider row now exists (F1.13): read the standing again, so "Become a rider" becomes a remembered rider side.
+    if (chosenTier && !registered.error) retryRiderEntry();
     const result = registered.error
       ? registered
       : await saveRiderIdentity(values);

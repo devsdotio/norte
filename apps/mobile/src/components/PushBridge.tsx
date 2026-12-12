@@ -1,14 +1,15 @@
-import { pushRoute, showPushInForeground, type PushData } from "@norte/shared";
+import { pushRoute, showPushInForeground, type AppSide, type PushData } from "@norte/shared";
 import { router, useSegments, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
 import { useAppLockStatus } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
-import { getAppFlavor } from "@/lib/flavor";
 import { useLaunchReady } from "@/lib/launch-ready";
 import { loadNotifications, pushRegistration } from "@/lib/push";
+import { useSide } from "@/lib/side-context";
 
-type Tap = { id: string; route: string };
+/** A tapped push; its route is worked out for the current side once the person is on their screen. */
+type Tap = { id: string; data: PushData };
 
 /**
  * Push in the running app (F5.6 part 2, ADR-032). Renders nothing.
@@ -23,7 +24,12 @@ export function PushBridge() {
   const lock = useAppLockStatus();
   const launchReady = useLaunchReady();
   const segments = useSegments();
-  const flavor = getAppFlavor();
+  const { side } = useSide();
+  // The foreground handler is set once; it reads the side at the moment a push arrives.
+  const sideRef = useRef<AppSide>(side ?? "customer");
+  useEffect(() => {
+    sideRef.current = side ?? "customer";
+  }, [side]);
   const supported = pushRegistration.supported();
 
   const registeredFor = useRef<string | null>(null);
@@ -50,15 +56,16 @@ export function PushBridge() {
       if (cancelled) return;
       N.setNotificationHandler({
         handleNotification: async (n) => {
-          const show = showPushInForeground(n.request.content.data as PushData, flavor);
+          const show = showPushInForeground(n.request.content.data as PushData, sideRef.current);
           return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
         },
       });
       const onTap = (r: import("expo-notifications").NotificationResponse) => {
         if (r.actionIdentifier !== N.DEFAULT_ACTION_IDENTIFIER) return;
-        const route = pushRoute(r.notification.request.content.data as PushData, flavor);
-        if (!route) return;
-        pending.current = { id: r.notification.request.identifier, route };
+        pending.current = {
+          id: r.notification.request.identifier,
+          data: r.notification.request.content.data as PushData,
+        };
         setTapCount((n) => n + 1);
       };
       // A tap that opened the app from closed, then later taps.
@@ -71,16 +78,18 @@ export function PushBridge() {
       cancelled = true;
       remove?.();
     };
-  }, [supported, flavor]);
+  }, [supported]);
 
   useEffect(() => {
     const tap = pending.current;
-    if (!tap || !open || !settled) return;
+    if (!tap || !open || !settled || !side) return;
     pending.current = null;
     if (handled.current.has(tap.id)) return;
     handled.current.add(tap.id);
-    router.push(tap.route as Href);
-  }, [tapCount, open, settled]);
+    // A push for the other side is ignored for now (F1.13 Task 6 switches sides first).
+    const route = pushRoute(tap.data, side);
+    if (route) router.push(route as Href);
+  }, [tapCount, open, settled, side]);
 
   return null;
 }

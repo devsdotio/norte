@@ -6,14 +6,14 @@ import { AuthShell, STEP_COMPLETE_MS, authStepsFor } from "@/components/auth-she
 import { Button, ErrorText, Field } from "@/components/ui";
 import { consumeSignOutReason } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
-import { getAppFlavor } from "@/lib/flavor";
 import { haptics } from "@/lib/haptics";
+import { useSide } from "@/lib/side-context";
 
 export default function PhoneScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ config?: string }>();
   const { sendPhoneOtp, supabaseConfigured } = useAuth();
-  const isRider = getAppFlavor() === "rider";
+  const { side } = useSide();
 
   const [phone, setPhone] = useState("");
   // Signed out after too many wrong PINs (F1.12): say so once.
@@ -61,16 +61,12 @@ export default function PhoneScreen() {
       completing={completing}
       // A PH mobile is 10 digits after +63 (11 when typed with a leading 0).
       progress={digits.length / (digits.startsWith("0") ? 11 : 10)}
-      tag={isRider ? "Take Pabili and Padeliver jobs in Bogo City." : "Pabili and Padeliver in Bogo City."}
-      headline={isRider ? "Ride with us,\nearn in Bogo." : "Every errand,\none local app."}
-      steps={authStepsFor(getAppFlavor())}
+      tag="Pabili and Padeliver in Bogo City."
+      headline={"Every errand,\none local app."}
+      steps={authStepsFor(side)}
       step={0}
       title="Sign in"
-      subtitle={
-        isRider
-          ? "Enter your mobile number to sign in or register as a rider."
-          : "Enter your mobile number and we'll text you a code. New here? The same code creates your account."
-      }
+      subtitle="Enter your mobile number and we'll text you a code. New here? The same code creates your account."
       heroArt="list"
       footnote="Your number is only used to sign you in and to reach you during an errand."
       footnoteIcon="lock-closed-outline"

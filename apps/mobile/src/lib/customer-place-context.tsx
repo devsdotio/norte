@@ -16,7 +16,7 @@ import {
   type CustomerAddress,
 } from "./customer-address";
 import { needsPlaceStep } from "./entry-route";
-import { getAppFlavor } from "./flavor";
+import { useSide } from "./side-context";
 
 type CustomerPlaceValue = {
   /** The customer's default place, once loaded. */
@@ -36,10 +36,10 @@ const PLACE_RETRY_MS = 1500;
 
 const CustomerPlaceContext = createContext<CustomerPlaceValue | null>(null);
 
-/** Loads the signed-in customer's saved place (customer flavor only). */
+/** Loads the signed-in account's saved place, only while it is on the ordering side (F1.13). */
 export function CustomerPlaceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const isCustomer = getAppFlavor() === "customer";
+  const isCustomer = useSide().side === "customer";
   const userId = isCustomer ? (user?.id ?? null) : null;
 
   const [place, setPlaceState] = useState<CustomerAddress | null>(null);

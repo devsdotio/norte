@@ -8,8 +8,9 @@ import { OtpField } from "@/components/otp-field";
 import { Button, ErrorText } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { maskPhoneE164 } from "@/lib/phone";
-import { getAppFlavor } from "@/lib/flavor";
 import { haptics } from "@/lib/haptics";
+import { useRiderEntryRetry } from "@/lib/rider-entry";
+import { useSide } from "@/lib/side-context";
 import { useAdvance } from "@/lib/use-advance";
 import { font, Icon } from "@/components/kit";
 
@@ -21,7 +22,8 @@ export default function VerifyScreen() {
   const router = useRouter();
   const { phone } = useLocalSearchParams<{ phone: string }>();
   const { sendPhoneOtp, verifyPhoneOtp, refreshProfile } = useAuth();
-  const isRider = getAppFlavor() === "rider";
+  const { side } = useSide();
+  const retryRiderEntry = useRiderEntryRetry();
   // Where to go next is the app's one entry rule (name, place, rider step or Home), read from the account state
   // the app loads anyway as the session arrives: no second fetch, and no detour through the entry screen.
   const { advance, stuck } = useAdvance("/(auth)/verify");
@@ -72,6 +74,8 @@ export default function VerifyScreen() {
   /** Signed in, but the account didn't load in time: read it again and carry on. */
   async function onContinue() {
     setLoading(true);
+    // Either the profile or the rider standing may not have loaded: read both again.
+    retryRiderEntry();
     await refreshProfile();
     setLoading(false);
     advance();
@@ -105,10 +109,10 @@ export default function VerifyScreen() {
     <AuthShell
       completing={verified}
       progress={verified ? 1 : code.length / CODE_LENGTH}
-      tag={isRider ? "Take Pabili and Padeliver jobs in Bogo City." : "Pabili and Padeliver in Bogo City."}
+      tag="Pabili and Padeliver in Bogo City."
       headline={"Check your\nmessages."}
       heroArt="sms"
-      steps={authStepsFor(getAppFlavor())}
+      steps={authStepsFor(side)}
       step={1}
       title="Enter the code"
       subtitle={`We sent a ${CODE_LENGTH}-digit code to ${phone ? maskPhoneE164(phone) : "your phone"}. Tap the boxes to enter it.`}

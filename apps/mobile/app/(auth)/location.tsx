@@ -18,9 +18,9 @@ import { customerZoneAt, saveCustomerAddress } from "@/lib/customer-address";
 import { nextAfterSignUp } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
 import { useCustomerPlace } from "@/lib/customer-place-context";
-import { getAppFlavor } from "@/lib/flavor";
 import { haptics } from "@/lib/haptics";
 import { readRiderGps } from "@/lib/rider-location";
+import { useSide } from "@/lib/side-context";
 
 const LABELS: Record<PlaceLabel, { text: string; icon: IconName }> = {
   home: { text: "Home", icon: "home-outline" },
@@ -47,6 +47,7 @@ export default function LocationScreen() {
   const editing = params.edit === "1";
   const { place, setPlace, skip } = useCustomerPlace();
   const { user } = useAuth();
+  const { side } = useSide();
 
   const initial = editing ? place : null;
   const [barangay, setBarangay] = useState<string | null>(initial?.barangay ?? null);
@@ -59,7 +60,8 @@ export default function LocationScreen() {
   // Only a real save completes the Location step; skipping leaves it unfinished.
   const [completing, setCompleting] = useState(false);
 
-  if (getAppFlavor() !== "customer") return <Redirect href="/(rider)/gate" />;
+  // The saved place belongs to the ordering side; on the rider side, the entry decides.
+  if (side === "rider") return <Redirect href="/" />;
 
   async function leave() {
     if (editing) {

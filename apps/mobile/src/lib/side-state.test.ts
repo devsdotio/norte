@@ -1,0 +1,79 @@
+import { KycStatus } from "@norte/shared";
+import { describe, expect, it } from "vitest";
+
+import { currentSide, isRiderRow, riderNeedsLock } from "./side-state";
+
+const row = { kycStatus: KycStatus.Draft };
+
+const base = {
+  signedIn: true,
+  chosen: null,
+  standing: null,
+  rememberedSide: null,
+  riderStart: false,
+} as const;
+
+describe("side-state: currentSide", () => {
+  it("is null while signed out or loading", () => {
+    expect(currentSide({ ...base, signedIn: false })).toBeNull();
+    expect(currentSide({ ...base, standing: "loading" })).toBeNull();
+    expect(currentSide({ ...base, standing: row, rememberedSide: "loading" })).toBeNull();
+  });
+
+  it("follows resolveSide once standing and remembered side are known", () => {
+    expect(currentSide({ ...base, standing: null, rememberedSide: "rider" })).toBe("customer");
+    expect(currentSide({ ...base, standing: row })).toBe("rider");
+    expect(currentSide({ ...base, standing: row, rememberedSide: "customer" })).toBe("customer");
+  });
+
+  it("uses the remembered side when the standing can't be read", () => {
+    expect(currentSide({ ...base, standing: "unknown", rememberedSide: "rider" })).toBe("rider");
+    expect(currentSide({ ...base, standing: "unknown", rememberedSide: null })).toBeNull();
+  });
+
+  it("a switch made this sign-in wins", () => {
+    expect(currentSide({ ...base, standing: row, chosen: "customer" })).toBe("customer");
+    expect(currentSide({ ...base, standing: null, chosen: "rider", riderStart: true })).toBe("rider");
+  });
+
+  it("never gives the rider side to an account with no rider row that didn't start one", () => {
+    expect(currentSide({ ...base, standing: null, chosen: "rider" })).toBe("customer");
+  });
+});
+
+describe("side-state: riderNeedsLock", () => {
+  const lock = {
+    lockStatus: "unlocked",
+    hasLock: false,
+    standing: null,
+    riderStart: false,
+    rememberedSide: null,
+  } as const;
+
+  it("is false with no rider row, no rider start and no remembered side", () => {
+    expect(riderNeedsLock(lock)).toBe(false);
+    expect(riderNeedsLock({ ...lock, lockStatus: "unknown" })).toBe(false);
+  });
+
+  it("asks a rider row, a rider start, or an unreadable standing with a remembered side for a lock", () => {
+    expect(riderNeedsLock({ ...lock, standing: row })).toBe(true);
+    expect(riderNeedsLock({ ...lock, riderStart: true })).toBe(true);
+    expect(riderNeedsLock({ ...lock, standing: "unknown", rememberedSide: "customer" })).toBe(true);
+    expect(riderNeedsLock({ ...lock, standing: "unknown", rememberedSide: null })).toBe(false);
+  });
+
+  it("is false with a lock or with the lock off, null while the lock is read", () => {
+    expect(riderNeedsLock({ ...lock, standing: row, hasLock: true })).toBe(false);
+    expect(riderNeedsLock({ ...lock, standing: row, lockStatus: "off" })).toBe(false);
+    expect(riderNeedsLock({ ...lock, standing: row, lockStatus: "unknown" })).toBeNull();
+  });
+});
+
+describe("side-state: isRiderRow", () => {
+  it("is true only for a read row", () => {
+    expect(isRiderRow(row)).toBe(true);
+    expect(isRiderRow(null)).toBe(false);
+    expect(isRiderRow("loading")).toBe(false);
+    expect(isRiderRow("unknown")).toBe(false);
+  });
+});

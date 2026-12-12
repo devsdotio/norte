@@ -16,7 +16,6 @@ import { appLockStore } from "./app-lock-store";
 import { pushRegistration } from "./push";
 import { clearPlaceSkipped } from "./customer-address";
 import { fetchOwnCustomerProfile, type CustomerProfile } from "./customer-profile";
-import { getAppFlavor } from "./flavor";
 import { supabase, supabaseConfigured } from "./supabase";
 import { friendlyOtpVerifyError, friendlyPhoneAuthError, toE164Philippines } from "./phone";
 
@@ -62,7 +61,7 @@ type AuthContextValue = {
   /** `scope: "local"` signs out this phone only (app lock: too many wrong PINs, forgot PIN). */
   signOut: (options?: { scope?: "global" | "local" }) => Promise<void>;
   /**
-   * Customer flavor: the signed-in person's `display_name` and
+   * The signed-in person's `display_name` and
    * `customer_privacy_version` (F1.2). `null` while loading or if it couldn't
    * be read; see `profileLoading` and `profileError`. Use `profileGate()`
    * to decide the Name step: an unread profile is never a missing one.
@@ -87,9 +86,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [profileLoadedFor, setProfileLoadedFor] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
-  // Only the customer app asks for a name and privacy consent (riders order
-  // through it too); the rider app never reads this.
-  const profileUserId = getAppFlavor() === "customer" ? (session?.user.id ?? null) : null;
+  // Read for every account (F1.13, one app): a rider can switch to ordering at any
+  // moment, and the ordering side asks for a name and privacy consent.
+  const profileUserId = session?.user.id ?? null;
 
   useEffect(() => {
     if (PROTOTYPE_MODE || !supabaseConfigured) {
