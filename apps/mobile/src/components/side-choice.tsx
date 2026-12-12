@@ -1,5 +1,5 @@
 import { brandColors, graphiteColors, type AppSide } from "@norte/shared";
-import { useRef } from "react";
+import { useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./kit/Icon";
@@ -30,7 +30,7 @@ function ChoiceCard({
   onPress,
 }: (typeof CHOICES)[number] & { onPress: () => void }) {
   const reduce = useReducedMotion();
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
   const pressTo = (toValue: number) => {
     if (reduce) return;
     Animated.spring(scale, { toValue, useNativeDriver: true, speed: 40, bounciness: 0 }).start();

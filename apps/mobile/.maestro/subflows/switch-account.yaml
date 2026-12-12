@@ -18,6 +18,7 @@ appId: com.norte
     env:
       APP_ID: com.norte
       PHONE_LOCAL: ${PHONE}
+      ROLE: ${ROLE}
 
 # Open the Account area, where the signed-in number and "Sign out" are.
 # Rider side: Home holds it (back from Jobs first).
@@ -57,6 +58,7 @@ appId: com.norte
           env:
             APP_ID: com.norte
             PHONE_LOCAL: ${PHONE}
+            ROLE: ${ROLE}
 
 # Customer: past the name, place and lock offers to Home (a customer-only account always opens
 # there). From the Account tab, back to Home first.

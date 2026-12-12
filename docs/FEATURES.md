@@ -25,6 +25,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F1.11 | Customer trust: starter cap, track record, suspend — ADR-033 | Customer / Rider / Admin | 1 | [~] |
 | F1.12 | App lock: one SMS per phone, then PIN or fingerprint/face; riders required — ADR-042 | Customer / Rider | 1 | [~] |
 | F1.13 | One app: rider/customer side by account, switch in Account — ADR-043 | Customer / Rider | 1 | [~] |
+| F1.14 | First open asks to order or ride; sign-in follows the choice — ADR-044 | Customer / Rider | 1 | [~] |
 
 ## 1.2 Norte Pabili (pasabuy)
 

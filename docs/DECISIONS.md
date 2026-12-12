@@ -439,3 +439,15 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
   - Sign-out takes an online rider offline first (bounded, about 4 s) before removing the push token.
 - **No database change:** no migration, RLS or RPC change, no `profiles.role` change.
 - **Limits:** splitting back into two apps later stays possible; the remembered side is not shared across phones.
+
+## ADR-044 — The first open asks: order, or ride
+
+**Status:** Accepted (2026-12-12) — built on `feat/F1.14-welcome` (F1.14), not yet tried on a phone. Amends ADR-043. Spec: `docs/superpowers/specs/2026-12-12-welcome-rider-tabs-chat-design.md`, Part 1.
+
+- **Why:** ADR-043 put both sides in one app, but a new rider still met a customer's app and had to find "Become a rider" in Account.
+- **What:** signed out with no choice saved, the app shows "Order something" / "Ride and earn" once. The sign-in page then speaks to that side and has a link to change it.
+- **On the phone only** (AsyncStorage `norte.intent`, one per phone): it applies to a sign-in by code, not to an app restart, where the remembered side still decides. While signed in it follows the side in use, so the next sign-in opens what was last used.
+- **At sign-in:** "ride" opens the rider side, or starts registration for an account with no rider row (the app lock still comes first). "Order" takes an online rider offline and opens ordering; with an active job, or if the check fails, the rider side opens and says why.
+- **Unfinished registration:** "ride" is the one choice that holds across restarts while there is no rider row, so someone who quits at the PIN step carries on. Switching to ordering ends it.
+- **Rejected:** a role on the profile (needs a migration, and one person can be both) and asking on every launch.
+- **No database change.**

@@ -87,10 +87,11 @@ export function SideProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const setIntent = useCallback((next: AppSide) => {
-    setIntentState(next);
-    void intentStore.set(next);
-  }, []);
+  useEffect(() => {
+    if (intent === "customer" || intent === "rider") void intentStore.set(intent);
+  }, [intent]);
+
+  const setIntent = useCallback((next: AppSide) => setIntentState(next), []);
   const startSignIn = useCallback(() => setFresh(true), []);
 
   // Read the remembered side once per sign-in.
@@ -189,11 +190,10 @@ export function SideProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, plan, setSide, startRider]);
 
-  // While signed in, the saved choice follows the side in use: the next sign-in opens what they last used.
+  // While signed in, the choice follows the side in use (adjusted while rendering): the next sign-in opens what they
+  // last used.
   const nextIntent = intentToSave({ side, settled: !!userId && !settling, intent });
-  useEffect(() => {
-    if (nextIntent) setIntent(nextIntent);
-  }, [nextIntent, setIntent]);
+  if (nextIntent) setIntentState(nextIntent);
 
   const value = useMemo<SideValue>(
     () => ({

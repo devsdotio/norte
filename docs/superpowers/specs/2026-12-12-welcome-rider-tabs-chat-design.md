@@ -3,7 +3,7 @@
 **Date:** 2026-12-12 · **Dev:** Rendyll (Dev A)
 **Features:** F1.14 (new: welcome choice), F5.7 (new: rider tabs) with F6.4 (earnings view), F5.5 (chat)
 **ADR:** ADR-044 (new, amends ADR-043); chat follows ADR-038
-**Status:** direction approved by the developer 2026-12-12 (work-first rider Home); this document for review · nothing built
+**Status:** approved by the developer 2026-12-12 · Part 1 built; Parts 2 and 3 not started
 
 ## Why
 
