@@ -164,12 +164,13 @@ export default function RiderProfileScreen() {
     setSaving(true);
     // No tier in the route means the rider came back to edit an existing draft.
     const registered = chosenTier ? await registerRider(chosenTier) : {};
-    // The rider row now exists (F1.13): read the standing again, so "Become a rider" becomes a remembered rider side.
-    if (chosenTier && !registered.error) retryRiderEntry();
     const result = registered.error
       ? registered
       : await saveRiderIdentity(values);
     setSaving(false);
+    // The rider row now exists (F1.13): read the standing again, once this step's save is known, so "Become a
+    // rider" becomes a remembered rider side and the resolved step isn't the one just finished.
+    if (chosenTier && !registered.error) retryRiderEntry();
 
     if (result.error) {
       setError(result.error);

@@ -17,7 +17,9 @@ export function isRiderRow(standing: Standing): standing is Exclude<RiderStandin
 /**
  * The side to show. A switch or "Become a rider" made during this sign-in (`chosen`) wins; else
  * `resolveSide(standing, remembered)`; on an unreadable standing, the remembered side (may be null). Null while
- * loading or signed out. An account with no rider row never gets "rider" unless it started "Become a rider".
+ * loading or signed out. A switch to "rider" only counts once the rider row is read or "Become a rider" started;
+ * otherwise it is ignored and the side is worked out as if there were no switch (a remembered side only exists for
+ * an account with a rider row, so an unreadable standing still uses it).
  */
 export function currentSide(s: {
   signedIn: boolean;
@@ -27,10 +29,8 @@ export function currentSide(s: {
   riderStart: boolean;
 }): AppSide | null {
   if (!s.signedIn) return null;
-  if (s.chosen) {
-    if (s.chosen === "rider" && s.standing === null && !s.riderStart) return "customer";
-    return s.chosen;
-  }
+  const chosenCounts = s.chosen === "customer" || isRiderRow(s.standing) || s.riderStart;
+  if (s.chosen && chosenCounts) return s.chosen;
   if (s.standing === "loading" || s.rememberedSide === "loading") return null;
   if (s.standing === "unknown") return s.rememberedSide;
   return resolveSide(s.standing, s.rememberedSide);

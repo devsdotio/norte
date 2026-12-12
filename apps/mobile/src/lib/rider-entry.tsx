@@ -109,5 +109,7 @@ export function useRiderEntryRetry(): () => void {
 
 /** The account's rider standing (null = no rider row), or "loading" / "unknown" while it isn't known. */
 export function useRiderStanding(): RiderStanding | "loading" | "unknown" {
-  return riderStandingOf(useRiderEntry());
+  const entry = useRiderEntry();
+  // Same object while the entry is unchanged, so effects and memos keyed on it don't re-run every render.
+  return useMemo(() => riderStandingOf(entry), [entry]);
 }

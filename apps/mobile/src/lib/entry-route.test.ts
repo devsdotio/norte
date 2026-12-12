@@ -6,6 +6,7 @@ import {
   needsPlaceStep,
   RIDER_STEP_HREFS,
   riderStandingOf,
+  stepTarget,
   type EntryState,
   type RiderEntry,
 } from "./entry-route";
@@ -210,6 +211,26 @@ describe("entryRoute", () => {
         entryRoute({ ...rider, profile: { kind: "unknown" }, place: { loading: true, needsPlace: true } }),
       ).toEqual({ kind: "go", href: "/(rider)/home" });
     });
+  });
+});
+
+describe("stepTarget", () => {
+  it("an unreadable rider standing with nothing remembered retries on the entry screen, never the Name step", () => {
+    // A returning customer with a complete profile: the Code step must not show the consent step again.
+    const route = entryRoute({ ...customer, rider: { kind: "unknown" } });
+    expect(stepTarget(route, "/(auth)/verify")).toBe("/");
+    expect(stepTarget(route, "/(auth)/name")).toBe("/");
+  });
+
+  it("an unreadable profile retries on the entry screen too", () => {
+    expect(stepTarget(entryRoute({ ...customer, profile: { kind: "unknown" } }), "/(auth)/verify")).toBe("/");
+  });
+
+  it("waits while loading, moves on to the route, and is stuck when the route is this step", () => {
+    expect(stepTarget({ kind: "wait" }, "/(auth)/verify")).toBe("wait");
+    expect(stepTarget(entryRoute(customer), "/(auth)/verify")).toBe("/(customer)/(tabs)");
+    const name = entryRoute({ ...customer, profile: { kind: "step", name: true, consent: true } });
+    expect(stepTarget(name, "/(auth)/name")).toBe("stuck");
   });
 });
 

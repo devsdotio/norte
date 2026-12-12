@@ -39,6 +39,14 @@ describe("side-state: currentSide", () => {
   it("never gives the rider side to an account with no rider row that didn't start one", () => {
     expect(currentSide({ ...base, standing: null, chosen: "rider" })).toBe("customer");
   });
+
+  it("ignores a switch to rider while the standing isn't read, unless a rider sign-up started", () => {
+    expect(currentSide({ ...base, standing: "loading", chosen: "rider" })).toBeNull();
+    expect(currentSide({ ...base, standing: "unknown", chosen: "rider" })).toBeNull();
+    // A remembered side only exists for a rider row, so it still counts on an unreadable standing.
+    expect(currentSide({ ...base, standing: "unknown", chosen: "rider", rememberedSide: "rider" })).toBe("rider");
+    expect(currentSide({ ...base, standing: "loading", chosen: "rider", riderStart: true })).toBe("rider");
+  });
 });
 
 describe("side-state: riderNeedsLock", () => {

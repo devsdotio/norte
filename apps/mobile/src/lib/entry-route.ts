@@ -114,6 +114,17 @@ export function entryRoute(s: EntryState): EntryRoute {
   return customerRoute(s);
 }
 
+/**
+ * Where a finished sign-in step (`self`) moves on to: "wait" while the route is still loading; the entry screen
+ * ("/") when it must offer a retry (it reads both the profile and the rider standing again, never the Name step);
+ * "stuck" when the route would land back on this same step; else the route's screen.
+ */
+export function stepTarget(route: EntryRoute, self: string): "wait" | "stuck" | "/" | EntryHref {
+  if (route.kind === "wait") return "wait";
+  if (route.kind === "retry") return "/";
+  return route.href === self ? "stuck" : route.href;
+}
+
 /** Set-PIN (or wait) when the account has no app lock yet; null when it has one. */
 function lockFirst(s: EntryState): EntryRoute | null {
   if (s.riderNeedsLock === null) return { kind: "wait" };

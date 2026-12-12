@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "./auth-context";
-import type { EntryHref } from "./entry-route";
+import { stepTarget, type EntryHref } from "./entry-route";
 import { useEntryRoute } from "./launch-ready";
 
 /** Longest a finished step waits for the account to load before saying so. */
@@ -20,22 +20,19 @@ export function useAdvance(self: EntryHref | "/(auth)/verify") {
   const [armed, setArmed] = useState(false);
   const [stuck, setStuck] = useState<string | null>(null);
 
-  const kind = route.kind;
-  const href = route.kind === "go" ? route.href : null;
+  const next = stepTarget(route, self);
 
   useEffect(() => {
     // The session lands a moment after the code is verified; until then the route still says "signed out".
-    if (!armed || !session || kind === "wait") return;
-    // An unread profile: the Name step offers the retry.
-    const next = kind === "retry" ? "/(auth)/name" : href;
-    if (!next || next === self) {
-      setArmed(false);
+    if (!armed || !session || next === "wait") return;
+    setArmed(false);
+    if (next === "stuck") {
       setStuck(profileError ?? "We couldn't load your account. Check your internet and try again.");
       return;
     }
-    setArmed(false);
+    // An unreadable profile or rider standing goes to the entry screen, which offers the retry for both.
     router.replace(next);
-  }, [armed, session, kind, href, self, profileError, router]);
+  }, [armed, session, next, profileError, router]);
 
   useEffect(() => {
     if (!armed) return;
