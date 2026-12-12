@@ -1,19 +1,22 @@
 import { AdminHeader } from "@/components/admin/header";
 import { CancelCasesTable } from "@/components/errands/cancel-cases-table";
 import { ErrandsTable } from "@/components/errands/errands-table";
+import { MessageReportsTable } from "@/components/errands/message-reports-table";
 import { PinReportsTable } from "@/components/errands/pin-reports-table";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { ACTIVE_ERRAND_STATUSES } from "@/lib/admin/dashboard";
+import { fetchOpenMessageReports } from "@/lib/admin/errand-chat";
 import { fetchOpenCancelCases, fetchRecentErrands } from "@/lib/admin/errands";
 import { fetchDropoffPhotoUrls, fetchOpenPinReports } from "@/lib/admin/pin-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 export default async function ErrandsPage() {
-  const [errands, cases, pins] = await Promise.allSettled([
+  const [errands, cases, pins, reports] = await Promise.allSettled([
     fetchRecentErrands(),
     fetchOpenCancelCases(),
     fetchOpenPinReports(),
+    fetchOpenMessageReports(),
   ]);
   const rows = errands.status === "fulfilled" ? errands.value : [];
   const loadError =
@@ -29,6 +32,11 @@ export default async function ErrandsPage() {
   const pinsError =
     pins.status === "rejected"
       ? friendlyAdminError(pins.reason, "We couldn't load the wrong-pin reports. Refresh the page to try again.")
+      : null;
+  const openReports = reports.status === "fulfilled" ? reports.value : [];
+  const reportsError =
+    reports.status === "rejected"
+      ? friendlyAdminError(reports.reason, "We couldn't load the reported messages. Refresh the page to try again.")
       : null;
   // ADR-031: drop-off photos for delivered errands (links last an hour; a refresh renews them).
   const photoUrls = Object.fromEntries(
@@ -59,6 +67,12 @@ export default async function ErrandsPage() {
             value: pinsError ? "—" : String(openPins.length),
             note: "reports to review",
             tone: openPins.length > 0 ? "accent" : "default",
+          },
+          {
+            label: "Reported messages",
+            value: reportsError ? "—" : String(openReports.length),
+            note: "chats to review",
+            tone: openReports.length > 0 ? "accent" : "default",
           },
         ]}
       />
@@ -92,6 +106,21 @@ export default async function ErrandsPage() {
             with repeated reports are flagged.
           </p>
           <PinReportsTable rows={openPins} />
+        </Card>
+      ) : null}
+
+      {reportsError ? (
+        <Notice tone="danger" title="Couldn't load reported messages" className="mb-4">
+          {reportsError}
+        </Notice>
+      ) : openReports.length > 0 ? (
+        <Card className="mb-4">
+          <CardTitle className="mb-1">Reported messages ({openReports.length})</CardTitle>
+          <p className="mb-2 text-xs text-ink-muted">
+            A customer or rider reported something the other person wrote. Read the chat, follow up, then mark it
+            reviewed. A rider can be suspended on the Riders page.
+          </p>
+          <MessageReportsTable rows={openReports} />
         </Card>
       ) : null}
 
