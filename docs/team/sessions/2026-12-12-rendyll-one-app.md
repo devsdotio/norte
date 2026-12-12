@@ -54,7 +54,7 @@ All of these are in ADR-043.
 - **Developer:**
   - Upload the FCM key with `npx eas credentials`, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` to the new EAS project (`eas env:create`, README step 4; the old projects' variables do not carry over), then make the dev build (the EAS project id is in `app.config.ts`).
   - Drop `EXPO_PUBLIC_APP_FLAVOR` from `.env.example` and `.env`.
-- **Nightly:** run it on the branch (`gh workflow run nightly-e2e.yml --ref feat/F1.13-one-app`). No flow has been run on an emulator yet.
+- **Nightly:** run it on the branch (`gh workflow run nightly-e2e.yml --ref feat/F1.13-one-app`). First run (48923799901): customer-pabili, rider-job and padeliver passed; side-switch failed on a real bug: `replace("/")` from the customer screens opened the customer Home tab, so "Switch to riding" and "Become a rider" never left ordering. Fixed with `/entry` (`ENTRY_PATH`); needs a green rerun.
 - **Task 11 phone check** (plan Task 11, plus):
   - Back never crosses sides after a switch.
   - A push tap waiting while the rider status can't be read.

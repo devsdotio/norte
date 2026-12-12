@@ -12,7 +12,7 @@ import { SWITCH_MESSAGES, switchSide, type SwitchResult } from "./side-switch";
 
 /**
  * `switchSide` wired to the app (F1.13): the rider's presence and jobs, the go-offline RPC, the native confirm and
- * notice, the side context, and `router.replace("/")` so `entryRoute` decides the screen. A second call while one
+ * notice, the side context, and `router.replace(ENTRY_PATH)` so `entryRoute` decides the screen. A second call while one
  * is running is ignored ("cancelled").
  */
 export function useSwitchSide(): (to: AppSide, source: "account" | "push") => Promise<SwitchResult> {

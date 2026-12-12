@@ -67,7 +67,7 @@ Store fees are not a reason: Play and Apple charge per developer account, not pe
   `norte-rider.apk`).
 - `apps/mobile/google-services.json` — Firebase project `norte-16aef`, Android apps for both packages.
 
-**Routing.** `app/index.tsx` redirects to `entryRoute()` (`src/lib/entry-route.ts`), fed by `useEntryRoute()`
+**Routing.** `app/index.tsx` (also at `/entry`, which a side switch uses because `/` is the customer Home tab from inside the customer screens) redirects to `entryRoute()` (`src/lib/entry-route.ts`), fed by `useEntryRoute()`
 (`src/lib/launch-ready.ts`). The flavor picks the branch: rider → app lock (`riderNeedsLock`) → rider step
 (`RIDER_STEP_HREFS`) or `/(rider)/gate`; customer → Name (name + consent) → Location → `/(customer)/(tabs)`.
 

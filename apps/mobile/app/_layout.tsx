@@ -78,6 +78,14 @@ export default function RootLayout() {
                         contentStyle: { backgroundColor: brandColors.electricBlue },
                       }}
                     />
+                    {/* The same screen on its own path, for a side switch (ENTRY_PATH). */}
+                    <Stack.Screen
+                      name="entry"
+                      options={{
+                        headerShown: false,
+                        contentStyle: { backgroundColor: brandColors.electricBlue },
+                      }}
+                    />
                     <Stack.Screen name="(auth)" options={{ headerShown: false }} />
                     <Stack.Screen
                       name="(customer)"

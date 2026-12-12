@@ -48,7 +48,7 @@ export function PushBridge() {
 
   const open = !!user && launchReady && (lock === "unlocked" || lock === "off");
   // Not while the launch redirect or a sign-in step is on screen: the tap waits for the person's own screen.
-  const settled = segments.length > 0 && segments[0] !== "(auth)";
+  const settled = segments.length > 0 && segments[0] !== "(auth)" && segments[0] !== "entry";
 
   // A sign-out or another account must never open the previous account's tap, switched or not. Only once an account
   // was signed in: a tap that opened the app from closed arrives before the session is read and must survive that.

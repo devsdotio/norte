@@ -1,5 +1,6 @@
 import type { AppSide } from "@norte/shared";
 
+import { ENTRY_PATH } from "./entry-route";
 import type { RiderPresenceRow } from "./rider-presence";
 
 /**
@@ -55,7 +56,7 @@ export type SwitchDeps = {
   /** "Become a rider" for an account with no rider row. */
   startRider: () => Promise<void>;
   /** Back to the entry screen, where `entryRoute` decides (Name / set-PIN still apply). */
-  replace: (href: "/") => void;
+  replace: (href: typeof ENTRY_PATH) => void;
 };
 
 /**
@@ -89,7 +90,7 @@ export async function switchSide(to: AppSide, deps: SwitchDeps): Promise<SwitchR
       return "blocked";
     case "not_a_rider":
       await deps.startRider();
-      deps.replace("/");
+      deps.replace(ENTRY_PATH);
       return "switched";
     case "confirm_offline": {
       if (!(await deps.confirm())) return "cancelled";
@@ -115,7 +116,7 @@ export async function switchSide(to: AppSide, deps: SwitchDeps): Promise<SwitchR
   }
 
   await deps.setSide(to);
-  deps.replace("/");
+  deps.replace(ENTRY_PATH);
   return "switched";
 }
 

@@ -1,7 +1,7 @@
 import { KycStatus } from "@norte/shared";
 import { describe, expect, it, vi } from "vitest";
 
-import { entryRoute, type EntryState } from "./entry-route";
+import { ENTRY_PATH, entryRoute, type EntryState } from "./entry-route";
 import {
   SWITCH_MESSAGES,
   switchDecision,
@@ -43,7 +43,7 @@ function deps(over: Partial<SwitchDeps> & { online?: boolean; activeJobs?: numbe
     startRider: vi.fn(async () => {
       calls.push("startRider");
     }),
-    replace: vi.fn((href: "/") => {
+    replace: vi.fn((href: typeof ENTRY_PATH) => {
       calls.push(`replace:${href}`);
     }),
     ...rest,
@@ -57,7 +57,7 @@ describe("side-switch", () => {
     await expect(switchSide("customer", d)).resolves.toBe("switched");
     expect(d.confirm).toHaveBeenCalledTimes(1);
     expect(d.setRiderOnline).toHaveBeenCalledWith(expect.objectContaining({ online: false }));
-    expect(calls).toEqual(["setRiderOnline:false", "setSide:customer", "replace:/"]);
+    expect(calls).toEqual(["setRiderOnline:false", "setSide:customer", "replace:/entry"]);
   });
 
   it("refuses while a job is active", async () => {
@@ -81,10 +81,10 @@ describe("side-switch", () => {
 
     const { d, calls } = deps({ canRide: false });
     await expect(switchSide("rider", d)).resolves.toBe("switched");
-    expect(calls).toEqual(["startRider", "replace:/"]);
+    expect(calls).toEqual(["startRider", "replace:/entry"]);
     expect(d.setSide).not.toHaveBeenCalled();
 
-    // On "/", entryRoute sends a customer who started "Become a rider" without an app lock to set a PIN.
+    // On the entry screen, entryRoute sends a customer who started "Become a rider" without an app lock to set a PIN.
     const state: EntryState = {
       side: "rider",
       rememberedSide: null,
@@ -103,7 +103,7 @@ describe("side-switch", () => {
     const { d, calls } = deps({ online: false });
     await expect(switchSide("customer", d)).resolves.toBe("switched");
     expect(d.confirm).not.toHaveBeenCalled();
-    expect(calls).toEqual(["setSide:customer", "replace:/"]);
+    expect(calls).toEqual(["setSide:customer", "replace:/entry"]);
   });
 
   it("keeps riding when the rider cancels going offline", async () => {
@@ -143,14 +143,14 @@ describe("side-switch", () => {
     await expect(switchSide("rider", d)).resolves.toBe("switched");
     expect(d.fetchOwnRiderPresence).not.toHaveBeenCalled();
     expect(d.fetchActiveErrands).not.toHaveBeenCalled();
-    expect(calls).toEqual(["setSide:rider", "replace:/"]);
+    expect(calls).toEqual(["setSide:rider", "replace:/entry"]);
   });
 
   it("an account with no rider row goes back to ordering without any check", async () => {
     const { d, calls } = deps({ canRide: false });
     await expect(switchSide("customer", d)).resolves.toBe("switched");
     expect(d.fetchOwnRiderPresence).not.toHaveBeenCalled();
-    expect(calls).toEqual(["setSide:customer", "replace:/"]);
+    expect(calls).toEqual(["setSide:customer", "replace:/entry"]);
   });
 
   it("an unreadable standing on the rider side still checks presence and jobs", async () => {
@@ -158,7 +158,7 @@ describe("side-switch", () => {
     await expect(switchSide("customer", online.d)).resolves.toBe("switched");
     expect(online.d.fetchOwnRiderPresence).toHaveBeenCalled();
     expect(online.d.fetchActiveErrands).toHaveBeenCalled();
-    expect(online.calls).toEqual(["setRiderOnline:false", "setSide:customer", "replace:/"]);
+    expect(online.calls).toEqual(["setRiderOnline:false", "setSide:customer", "replace:/entry"]);
 
     const busy = deps({ canRide: false, mayBeRider: true, activeJobs: 1 });
     await expect(switchSide("customer", busy.d)).resolves.toBe("blocked");
@@ -205,7 +205,7 @@ describe("side-switch", () => {
     await expect(switchSide("customer", d)).resolves.toBe("switched");
     expect(d.confirm).not.toHaveBeenCalled();
     expect(d.setRiderOnline).not.toHaveBeenCalled();
-    expect(calls).toEqual(["setSide:customer", "replace:/"]);
+    expect(calls).toEqual(["setSide:customer", "replace:/entry"]);
 
     const state: EntryState = {
       side: "customer",

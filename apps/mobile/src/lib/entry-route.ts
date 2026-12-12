@@ -8,6 +8,12 @@ import type { ProfileGate } from "./customer-profile";
  * user goes straight from the splash to their screen and a new one walks the steps without a detour or a re-fetch.
  */
 
+/**
+ * The entry screen's own path (app/entry.tsx). Use it, not "/", to reach the entry from a customer screen: "/" is
+ * also the customer Home tab, and expo-router prefers the match in the caller's own group.
+ */
+export const ENTRY_PATH = "/entry";
+
 export type EntryHref =
   | "/(auth)/phone"
   | "/(auth)/name"
