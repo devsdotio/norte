@@ -72,7 +72,7 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
   },
   ios: {
     supportsTablet: false,
-    bundleIdentifier: "com.norte.app",
+    bundleIdentifier: "com.norte",
   },
   android: {
     adaptiveIcon: {
@@ -82,7 +82,7 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
     },
-    package: "com.norte.app",
+    package: "com.norte",
     ...(googleServicesFile ? { googleServicesFile } : {}),
     predictiveBackGestureEnabled: false,
   },

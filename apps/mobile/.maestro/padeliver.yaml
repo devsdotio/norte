@@ -5,7 +5,7 @@
 # with the Pabili customer signed in (that sign-out left the rider offline).
 # Resumable: a retry reopens the errand from Activity if it is still in progress, and each rider
 # step runs only if the job is at that stage.
-appId: com.norte.app
+appId: com.norte
 name: Padeliver from order to delivered
 ---
 # The rider signs in and goes online first, so the customer can pick them: the pick list only
@@ -21,14 +21,14 @@ name: Padeliver from order to delivered
 # The Padeliver customer on a cleared app. Clearing the app data drops the rider's session on this
 # phone without signing out, so the rider stays online for the pick below.
 - launchApp:
-    appId: com.norte.app
+    appId: com.norte
     permissions:
       all: allow
     clearState: true
 - runFlow:
     file: subflows/sign-in.yaml
     env:
-      APP_ID: com.norte.app
+      APP_ID: com.norte
       PHONE_LOCAL: ${PADELIVER_PHONE}
 - runFlow: subflows/customer-home.yaml
 - runFlow:

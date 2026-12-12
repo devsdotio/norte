@@ -1,6 +1,6 @@
 # One Norte app, role-based screens — design
 
-**Date:** 2026-12-11 · **Dev:** Rendyll (Dev A) · **Feature ID:** F1.13 (new) · **ADR:** ADR-043 (new, supersedes ADR-002)
+**Date:** 2026-12-11 · **Dev:** Rendyll (Dev A) · **Feature ID:** F1.13 (new) · **ADR:** ADR-043 (new, supersedes ADR-002) · package id shortened to `com.norte` on 2026-12-12 (developer; the approved design had an extra `.app` suffix)
 **Status:** design for review · nothing built · build after F5.6 part 2 push is seen working on a phone
 
 ## Why
@@ -19,7 +19,7 @@ Store fees are not a reason: Play and Apple charge per developer account, not pe
 
 ## Goals
 
-- One installable app: name **Norte**, Android package / iOS bundle id **`com.norte.app`**, scheme `norte`, one EAS
+- One installable app: name **Norte**, Android package / iOS bundle id **`com.norte`**, scheme `norte`, one EAS
   project, one Firebase Android app, one FCM key.
 - After sign-in the app opens on the **rider side** for anyone who has started rider registration, otherwise the
   **customer side** (decision A, below).
@@ -110,7 +110,7 @@ rider flavor; customers are offered it once and can turn it off in Account (`App
 - **An unfinished rider sign-up counts as a rider.** Any `rider_profiles` row, including `draft`, means the rider
   side is the default (until they switch and the phone remembers) and the app lock is required and can't be turned
   off. No "cancel rider sign-up" in this feature (it would need a new RPC).
-- **Package id `com.norte.app`** (new; nothing is in a store yet, so this is the cheapest it will ever be). Every test
+- **Package id `com.norte`** (new; nothing is in a store yet, so this is the cheapest it will ever be). Every test
   phone reinstalls once.
 
 ## Design
@@ -209,14 +209,14 @@ this, section 9).
 
 ### 7. Identity and build
 
-- `app.config.ts`: no `byFlavor`. `name: "Norte"`, `slug: "norte"`, `scheme: "norte"`, `com.norte.app` (iOS + Android),
+- `app.config.ts`: no `byFlavor`. `name: "Norte"`, `slug: "norte"`, `scheme: "norte"`, `com.norte` (iOS + Android),
   one `easProjectId`, `extra.appFlavor` removed. Location permission text merges both: used to fill in your barangay
   and find riders near you, and, while you are online as a rider, to let customers pick you; read only while the app
   is open.
 - **New EAS project** `@rrndxx/norte` (`eas init` with the new slug); upload the FCM V1 key to it
   (`eas credentials`). The old projects `@rrndxx/norte-customer` and `@rrndxx/norte-rider` are left as they are (not
   deleted) until the new app is seen receiving push on a phone; then archived by the developer.
-- **Firebase** `norte-16aef`: add Android app `com.norte.app`, download a new `google-services.json` (it may keep the
+- **Firebase** `norte-16aef`: add Android app `com.norte`, download a new `google-services.json` (it may keep the
   two old clients; harmless). Developer step.
 - `eas.json`: `development`, `preview` (no flavor env). `package.json`: `dev`, `live` (drop the four flavor scripts).
 - Icon and splash: the existing Norte assets (no change).
@@ -229,7 +229,7 @@ The fake auth path picks the side with the same `resolveSide` (prototype rider =
 
 ### 9. E2E (Maestro + nightly)
 
-- One APK (`norte.apk`), `appId: com.norte.app` in every flow.
+- One APK (`norte.apk`), `appId: com.norte` in every flow.
 - `padeliver.yaml` and the Pabili pair now sign the customer out and the rider in on the same app (or the reverse)
   between phases: new subflow `subflows/switch-account.yaml` (sign out → phone → code → set-PIN for the rider, since
   lock records are cleared on sign-in; test numbers as today). Because sign-out takes a rider offline, the rider goes

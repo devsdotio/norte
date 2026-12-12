@@ -97,7 +97,7 @@ In order:
 1. **Expo:** create an account, `npx eas login`, then in `apps/mobile` run `eas init` once (slug `norte`,
    project `@rrndxx/norte`). Paste the project id into `easProjectId` in `apps/mobile/app.config.ts`.
    The old projects `@rrndxx/norte-customer` and `@rrndxx/norte-rider` are archived after the phone check.
-2. **Firebase:** one project, one Android app `com.norte.app`; download
+2. **Firebase:** one project, one Android app `com.norte`; download
    `google-services.json` to `apps/mobile/google-services.json` and commit it (public identifiers).
 3. **FCM key:** Firebase → Project settings → Service accounts → generate a private key (a secret: never
    commit it). Upload it once for the EAS project: `eas credentials` → Android → Google Service Account →
@@ -164,7 +164,7 @@ per zone under **Zones** (versioned, ADR-026) — not in a config file.
 | `pnpm --filter @norte/mobile live` | hosted Supabase |
 | `pnpm --filter @norte/mobile dev` | **prototype**: in-memory fake backend |
 
-- One app, "Norte" (`com.norte.app`, ADR-043). The account decides the screens: any rider row opens
+- One app, "Norte" (`com.norte`, ADR-043). The account decides the screens: any rider row opens
   the rider side, everyone else the customer side; Account switches sides. There are no flavors.
 - **Prototype mode** is on by default in development (`src/prototype/mode.ts`: on when `__DEV__` and
   `EXPO_PUBLIC_PROTOTYPE` is not `0`), so `dev` is prototype. `live` sets `EXPO_PUBLIC_PROTOTYPE=0`
@@ -201,7 +201,7 @@ Web admin (`pnpm --filter @norte/web-admin <script>`): `dev`, `build`, `start` (
 
 | File | Holds |
 |------|-------|
-| `apps/mobile/app.config.ts` | app name "Norte", scheme `norte`, package id `com.norte.app`, `easProjectId` |
+| `apps/mobile/app.config.ts` | app name "Norte", scheme `norte`, package id `com.norte`, `easProjectId` |
 | `apps/web-admin/next.config.ts` | Next.js settings |
 | `supabase/config.toml` | Supabase CLI / local stack settings |
 | `packages/shared/src/config/pilot-bogo.ts` | `PHASE1_BOGO`: zone slug, timeouts, cash caps, map centre ([`docs/PHASE1_LOCKED.md`](./docs/PHASE1_LOCKED.md)) |

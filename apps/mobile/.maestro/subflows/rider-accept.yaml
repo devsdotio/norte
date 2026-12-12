@@ -4,7 +4,7 @@
 # Resumable: on a retry the job may already be accepted (then there is no Accept, and the
 # caller's later steps pick up from the job's current stage).
 # env: RIDER_PHONE (number after +63).
-appId: com.norte.app
+appId: com.norte
 ---
 - runFlow:
     file: switch-account.yaml

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the Android Maestro flows on a booted emulator (nightly-e2e.yml, job `mobile`, inside
-# reactivecircus/android-emulator-runner). Expects dist/norte.apk (the one app, com.norte.app:
+# reactivecircus/android-emulator-runner). Expects dist/norte.apk (the one app, com.norte:
 # customers and riders sign in on it in turn) and scripts/e2e/.seed.json (seed-devices.mjs). Run
 # from the repo root. See docs/TESTING.md.
 #
@@ -20,7 +20,7 @@ SEED=scripts/e2e/.seed.json
 FLOWS=apps/mobile/.maestro
 mkdir -p "$OUT"
 
-APPS=(com.norte.app)
+APPS=(com.norte)
 
 adb install -r dist/norte.apk
 

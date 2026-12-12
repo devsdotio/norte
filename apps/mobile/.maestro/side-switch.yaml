@@ -8,7 +8,7 @@
 # Resumable: the Name step is answered only if shown; switch-account.yaml switches a rider left on
 # the ordering side back to riding.
 # env: RIDER_PHONE (number after +63).
-appId: com.norte.app
+appId: com.norte
 name: Rider switches to ordering and back
 ---
 # Rider side after signing in (a rider row opens there).

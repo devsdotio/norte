@@ -9,7 +9,7 @@ features: [F1.13]
 # One Norte app (F1.13)
 
 ## Goal
-Build F1.13 from `docs/superpowers/plans/2026-12-11-one-app.md` (Tasks 1–10): replace the customer and rider build flavors with one app, "Norte" (`com.norte.app`). The account's rider status and a remembered side decide which screens it sees (ADR-043 supersedes ADR-002). Draft PR 48 to `staging`.
+Build F1.13 from `docs/superpowers/plans/2026-12-11-one-app.md` (Tasks 1–10): replace the customer and rider build flavors with one app, "Norte" (`com.norte`). The account's rider status and a remembered side decide which screens it sees (ADR-043 supersedes ADR-002). Draft PR 48 to `staging`.
 
 ## Done
 - **Shared.**
@@ -32,11 +32,11 @@ Build F1.13 from `docs/superpowers/plans/2026-12-11-one-app.md` (Tasks 1–10): 
   - `PushBridge.tsx`: a tap for the other side switches first. Pending taps are cleared when the account changes. Push registration is reset on sign-out.
 - **Mobile, sign-out.** `src/lib/sign-out.ts` (`signOutSteps`) goes offline, then unregisters push, then signs out, each step limited to about 4 s. `needsRegistration` and `registeredAfterAuthChange` are in `push-registration.ts`, re-exported from `push.ts`.
 - **Build.**
-  - `app.config.ts`: Norte / `norte` / `com.norte.app`, with an empty `easProjectId`.
+  - `app.config.ts`: Norte / `norte` / `com.norte`, with an empty `easProjectId`.
   - `eas.json` profiles: `development`, `preview`.
   - Scripts: `dev`, `live`. `.claude/launch.json`: `mobile-web`, `mobile-web-live`, `web-admin`.
 - **E2E.**
-  - Every `.maestro` flow uses `com.norte.app`.
+  - Every `.maestro` flow uses `com.norte`.
   - New subflows: `switch-account`, `rider-home`, `rider-online`. New flow: `side-switch.yaml`.
   - The nightly builds one `dist/norte.apk`.
 - **Docs.** ADR-043 (ADR-002 marked superseded), F1.13 in FEATURES (`[~]`) and PHASE1_STATUS (🔧), plus AGENTS, README, `apps/mobile/README.md`, ARCHITECTURE, TESTING and PILOT_CHECKLIST (new row R3a).
@@ -47,14 +47,14 @@ All of these are in ADR-043.
 - **Remembered side.** It is stored only for accounts with a rider row. "Become a rider" lasts only for this sign-in until `rider_register` creates the row. Then the side is saved, after a re-read in `onboarding/profile.tsx`.
 - **Rider status can't be read.** With nothing remembered, the app shows the retry screen. With a remembered side, the lock check runs first, then the app opens that side.
 - **Switching to ordering is refused** during an active job, or if checking presence or jobs fails, or if going offline fails. Jobs are re-checked after going offline.
+- **Package id** is `com.norte` (developer, 2026-12-12; the approved design had an extra `.app` suffix). `google-services.json` now holds only that Firebase app.
 - **Padeliver e2e on one phone:** the rider goes online, the app data is cleared (the rider stays online on the server), then the customer picks within the 5-minute freshness window.
 
 ## Not done / loose ends
 - **Developer:**
-  - Add the Firebase Android app `com.norte.app` and commit the new `apps/mobile/google-services.json`. The committed file has only the old packages, so the nightly `assembleRelease` will fail until it's replaced.
   - Run `npx eas init`, paste the id into `easProjectId`, and upload the FCM key with `npx eas credentials`.
   - Drop `EXPO_PUBLIC_APP_FLAVOR` from `.env.example` and `.env`.
-- **Nightly:** run it on the branch (`gh workflow run nightly-e2e.yml --ref feat/F1.13-one-app`) once `google-services.json` is in. No flow has been run on an emulator yet.
+- **Nightly:** run it on the branch (`gh workflow run nightly-e2e.yml --ref feat/F1.13-one-app`). No flow has been run on an emulator yet.
 - **Task 11 phone check** (plan Task 11, plus):
   - Back never crosses sides after a switch.
   - A push tap waiting while the rider status can't be read.

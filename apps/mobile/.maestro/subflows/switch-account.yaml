@@ -6,17 +6,17 @@
 # Resumable: when PHONE is already the account signed in, nothing is signed out; a rider left on
 # the ordering side switches back to riding.
 # Ends on customer Home ("Popular near you") or on rider Home, scrolled to the top (rider-home.yaml).
-appId: com.norte.app
+appId: com.norte
 ---
 - launchApp:
-    appId: com.norte.app
+    appId: com.norte
     permissions:
       all: allow
 # Signed out: signs PHONE in. Signed in: unlocks with the PIN if asked and lands on a signed-in screen.
 - runFlow:
     file: sign-in.yaml
     env:
-      APP_ID: com.norte.app
+      APP_ID: com.norte
       PHONE_LOCAL: ${PHONE}
 
 # Open the Account area, where the signed-in number and "Sign out" are.
@@ -55,7 +55,7 @@ appId: com.norte.app
       - runFlow:
           file: sign-in.yaml
           env:
-            APP_ID: com.norte.app
+            APP_ID: com.norte
             PHONE_LOCAL: ${PHONE}
 
 # Customer: past the name, place and lock offers to Home (a customer-only account always opens

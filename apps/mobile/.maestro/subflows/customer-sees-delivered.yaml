@@ -2,7 +2,7 @@
 # used (switch-account.yaml) and sees the errand as Delivered in Activity.
 # The tracker's step bar always lists a "Delivered" step, so check the Activity row's status line
 # ("Delivered · ₱… delivery · date", app/(customer)/(tabs)/activity.tsx) instead.
-appId: com.norte.app
+appId: com.norte
 ---
 - runFlow:
     file: switch-account.yaml

@@ -6,7 +6,7 @@
 # App lock (F1.12): a rider sets PIN 2580 after every SMS sign-in (lock records are cleared on
 # sign-in and sign-out, F1.13), and enters it after each relaunch that kept the sign-in. Customers
 # answer the "Protect your account" offer in customer-home.yaml.
-# env APP_ID: com.norte.app (one app for customers and riders).
+# env APP_ID: com.norte (one app for customers and riders).
 appId: ${APP_ID}
 ---
 # A cold release start on the swiftshader emulator can be slow, and a system dialog may cover the

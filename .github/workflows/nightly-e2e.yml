@@ -97,7 +97,7 @@ jobs:
             gh issue create --repo "$REPO" --title "$TITLE" --body "$RUN_URL"
           fi
 
-  # The Android app (one release APK, com.norte.app, for customers and riders, against the local
+  # The Android app (one release APK, com.norte, for customers and riders, against the local
   # stack) driven by Maestro on an emulator: apps/mobile/.maestro, run by scripts/e2e/maestro-android.sh.
   mobile:
     if: github.event_name != 'schedule' || github.event.schedule == '30 18 * * 0,3'

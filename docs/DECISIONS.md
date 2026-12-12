@@ -428,7 +428,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 
 **Status:** Accepted (2026-12-11) — built on `feat/F1.13-one-app` (F1.13); waiting on `eas init` and a phone check. Supersedes ADR-002. Spec: `docs/superpowers/specs/2026-12-11-one-app-design.md`.
 
-- **One app** for Phase 1: "Norte", `com.norte.app`, slug and scheme `norte`, one EAS project, one Firebase Android app, one FCM upload. No customer/rider build flavors. Nothing was in a store yet, so the new package id is as cheap as it will ever be; every test phone reinstalls once.
+- **One app** for Phase 1: "Norte", `com.norte`, slug and scheme `norte`, one EAS project, one Firebase Android app, one FCM upload. No customer/rider build flavors. Nothing was in a store yet, so the new package id is as cheap as it will ever be; every test phone reinstalls once.
 - **Rider side wins, with a switch.** Any `rider_profiles` row, including `draft`, makes the account a rider: it opens on the rider side, the app lock is required and "Turn off" is hidden. Account offers "Switch to ordering" / "Switch to riding"; a rider pending KYC lands on review and can switch to order; customers get "Become a rider". No "cancel rider sign-up" (it would need a new RPC).
 - **Remembered side** is on the phone only (AsyncStorage `norte.side.<userId>`), never sent to the server, and survives sign-out. No account without a rider row is ever sent to `/(rider)/*`.
 - **Builder rulings that became behaviour:**

@@ -7,28 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:295400586202:android:f01be47b187b8193b1dee3",
+        "mobilesdk_app_id": "1:295400586202:android:607b3632d83d4b8bb1dee3",
         "android_client_info": {
-          "package_name": "com.norte.customer"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyB7DRFFqvTJtL4BRojJh00n7QQDodongUA"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:295400586202:android:5a8d58eaccfedcf7b1dee3",
-        "android_client_info": {
-          "package_name": "com.norte.rider"
+          "package_name": "com.norte"
         }
       },
       "oauth_client": [],

@@ -1,7 +1,7 @@
 # Rider side: ends on rider Home, scrolled to the top ("You're online" / "You're offline",
 # src/features/rider/RiderHomeView.tsx). From Jobs (opened by "Incoming jobs" or by a new pick,
 # use-pick-alert) it goes back first.
-appId: com.norte.app
+appId: com.norte
 ---
 - scrollUntilVisible:
     element: "You're online|You're offline"
