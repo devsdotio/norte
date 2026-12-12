@@ -16,6 +16,8 @@
 --     admin_resolve_cancel_case, admin_review_kyc_document, admin_review_pin_report, admin_review_topup,
 --     admin_rider_credit_balances, admin_set_customer_status, admin_set_customer_trust_settings,
 --     admin_set_payment_settings, admin_set_rider_status, admin_set_zone_fare
+-- The chat RPCs (F5.5: errand_threads, send_errand_message, mark_errand_messages_read, report_errand_message,
+-- admin_errand_messages, admin_review_message_report) are checked by actor in errand_chat.test.sql.
 --
 -- Actors: anon (signed out) · c_own (owns the errands) · c_other · c_susp (suspended) · r_pick (picked rider)
 -- · r_other (approved, not picked) · r_pend (pending KYC) · adm (admin through service_role) · notadm
