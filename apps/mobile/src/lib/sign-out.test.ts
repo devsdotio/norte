@@ -71,4 +71,34 @@ describe("auth", () => {
       vi.useRealTimers();
     }
   });
+
+  it("tries go-offline even when no zone is known (the presence read failed)", async () => {
+    let zone: string | null = "unset";
+    const { deps, calls } = setup({
+      isOnlineRider: async () => {
+        throw new Error("net");
+      },
+      goOffline: async () => {
+        zone = null;
+        calls.push("goOffline");
+        return {};
+      },
+    });
+    await signOutSteps(deps);
+    expect(calls).toEqual(["goOffline", "unregisterPush", "signOut"]);
+    expect(zone).toBeNull();
+  });
+
+  it("a stalled presence read is bounded: go-offline is tried once, then sign-out continues", async () => {
+    vi.useFakeTimers();
+    try {
+      const { deps, calls } = setup({ isOnlineRider: () => new Promise(() => {}) });
+      const done = signOutSteps(deps, { timeoutMs: 4000 });
+      await vi.advanceTimersByTimeAsync(4000);
+      await expect(done).resolves.toEqual({});
+      expect(calls).toEqual(["goOffline", "unregisterPush", "signOut"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -14,7 +14,7 @@ import { PROTOTYPE_MODE, protoDelay } from "@/prototype/mode";
 
 import { appLockStore } from "./app-lock-store";
 import { pushRegistration } from "./push";
-import { fetchBogoZoneId, fetchOwnRiderPresence, setRiderOnline } from "./rider-presence";
+import { fetchOwnRiderPresence, setRiderOnline } from "./rider-presence";
 import { signOutSteps } from "./sign-out";
 import { clearPlaceSkipped } from "./customer-address";
 import { fetchOwnCustomerProfile, type CustomerProfile } from "./customer-profile";
@@ -195,15 +195,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       // An online rider goes offline first, then this account's pushes stop on this phone (both need the session;
       // each gives up when offline), then the sign-out.
+      // Going offline ignores the zone (the RPC clears it): reuse the presence row's, never a second lookup.
+      let zoneId = "";
       const { error } = await signOutSteps({
-        isOnlineRider: async () => !!userId && ((await fetchOwnRiderPresence(userId))?.online ?? false),
+        isOnlineRider: async () => {
+          const presence = userId ? await fetchOwnRiderPresence(userId) : null;
+          zoneId = presence?.zoneId ?? "";
+          return presence?.online ?? false;
+        },
         goOffline: async () => {
-          const { error: offlineError } = await setRiderOnline({ online: false, zoneId: await fetchBogoZoneId() });
+          const { error: offlineError } = await setRiderOnline({ online: false, zoneId });
           return { error: offlineError };
         },
         unregisterPush: () => pushRegistration.unregister(),
         signOut: () => supabase.auth.signOut({ scope: options?.scope ?? "global" }),
-      });
+      });;
       // Only once signed out: a failed sign-out (offline) keeps the session, so it keeps its lock too.
       if (!error && userId) await appLockStore.clearLock(userId).catch(() => undefined);
     },

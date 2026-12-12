@@ -18,23 +18,23 @@ export async function signOutSteps(
   deps: SignOutDeps,
   options: { timeoutMs?: number } = {},
 ): Promise<{ error?: unknown }> {
-  let online: boolean;
-  try {
-    online = await deps.isOnlineRider();
-  } catch {
-    online = true;
-  }
-  if (online) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, options.timeoutMs ?? GO_OFFLINE_TIMEOUT_MS);
-    });
-    try {
-      await Promise.race([deps.goOffline().catch(() => undefined), timeout]);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
+  const timeoutMs = options.timeoutMs ?? GO_OFFLINE_TIMEOUT_MS;
+  // A failed, slow or unreadable presence read means "unknown": go-offline is tried once anyway.
+  const online = await bounded(deps.isOnlineRider(), timeoutMs, true);
+  if (online) await bounded(deps.goOffline(), timeoutMs, undefined);
   await deps.unregisterPush();
   return deps.signOut();
+}
+
+/** The promise's value, or `fallback` when it rejects or takes longer than `ms`. */
+async function bounded<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  try {
+    return await Promise.race([work.catch(() => fallback), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
