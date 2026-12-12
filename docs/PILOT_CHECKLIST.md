@@ -27,6 +27,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | R9 | Takes a drop-off photo, collects cash, settles; commission is deducted from credit | ✅ drop-off photo required before settling (SQL `proof_of_delivery`); commission held at accept and charged at delivery (SQL `rider_credit`). Not yet checked on a phone | SQL + Phone | F2.6, F3.4, F6.3 |
 | R9a | Home shows today's earnings; Jobs → Past lists each delivered job with what the rider earned, and the totals match the fees less commission | ⚠️ built (F5.7, F6.4), Vitest for the totals; not yet tried on a phone | Phone | F5.7, F6.4 |
 | R9b | The Online button, the location sharing and the new-job alert keep working on every rider tab and while Commission credit is open | ⚠️ built (F5.7), checked in the browser prototype; not yet tried on a phone | Phone | F5.7 |
+| R9c | Writes to the customer from the job (quick reply, photo), sees the answer and the unread count; the chat closes after delivery | ⚠️ built (F5.5, SQL `errand_chat`), checked in the browser prototype; not on hosted yet | SQL + Phone | F5.5 |
 
 ## Customer
 
@@ -41,6 +42,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | C6 | Cancels before pickup | ⚠️ Cancel button until the rider starts shopping (F5.6); the server refuses a customer cancel once shopping starts (`20251204130000`, SQL `errands_realtime`); not yet tried on a phone | SQL + Phone | F5.6 |
 | C7 | Sees the receipt and the door total (goods + delivery fee + service fee + tip) | ⚠️ built: quote and tracker show the service fee and door total (P6); not yet checked on a phone | Phone | F2.5, F2.6, F2.9 |
 | C8 | Books a Padeliver: pickup + drop-off pins, item details, quoted fee | ⚠️ built (P8, SQL `padeliver`); not yet clicked through in the app or tried on a phone | Phone | F3.1, F3.3 |
+| C9 | Writes to the rider once they accept, gets a push for the answer with Norte closed, and can report a message | ⚠️ built (F5.5, SQL `errand_chat`), checked in the browser prototype; not on hosted yet | SQL + Phone | F5.5 |
 
 ## Ops
 
@@ -51,6 +53,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | O3 | Sees wrong-pin reports and proof photos for a disputed errand | ⚠️ web-admin Errands lists open wrong-pin reports (pin vs rider location, customer flag, mark reviewed) and links drop-off photos (SQL `proof_of_delivery`); hosted Errands page checked 2026-12-10: drop-off photo links on 2 delivered errands, 0 wrong-pin reports so the review action is untried | Admin | F3.4 |
 | O4 | Cancels a stuck errand with a reason; the rider's float is released and the reason logged | ⚠️ Built (`admin_cancel_errand`, SQL test); not yet clicked in admin (2026-12-10: no open errand on hosted to cancel) | Admin + SQL `admin_cancel_errand` | F7.4 |
 | O5 | A Pabili cancelled after the rider paid shows under **To settle**; ops records the outcome (paid back + amount, kept goods, returned, nothing bought) | ⚠️ Built (`errand_cancel_cases`, SQL test); not yet clicked in admin (2026-12-10: To settle is 0 on hosted) | Admin + SQL `cancel_goods_cases` | F7.4 |
+| O6 | Sees a reported chat message, reads that errand's chat with its photos, and marks the report reviewed | ⚠️ built (F5.5, SQL `errand_chat`); not yet clicked in admin, needs the migration on hosted | Admin + SQL | F5.5 |
 
 ## Order of work
 

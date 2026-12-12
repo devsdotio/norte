@@ -25,7 +25,8 @@ Order and reasons in **`docs/plans/pilot-hardening.md`**; pass/fail in **`docs/P
 - ✅ F2.5–F2.6: receipt + COD completion
 - ✅ F5.1 toggles, F5.2 match RPC + customer picker
 - ⬜ F2.4 settlement-mode UI
-- ⬜ F5.3 live map, F5.5 chat
+- 🔧 F5.5 chat (built, not on hosted yet; cancel by agreement missing)
+- ⬜ F5.3 live map
 - ⬜ F6.5 receipt mismatch
 
 ## Sprint 3 — Padeliver & prefund

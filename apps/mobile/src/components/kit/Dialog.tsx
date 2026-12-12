@@ -71,7 +71,8 @@ export function Dialog({
       statusBarTranslucent
       onRequestClose={() => onDismiss?.()}
     >
-      <KeyboardAvoidingView style={styles.root} behavior="padding">
+      {/* Its own view: the keyboard padding replaces paddingBottom, which would lose the margin below. */}
+      <KeyboardAvoidingView style={styles.fill} behavior="padding">
         <Animated.View
           style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: shown }]}
         >
@@ -83,57 +84,62 @@ export function Dialog({
             />
           ) : null}
         </Animated.View>
-        <Animated.View
-          accessibilityViewIsModal
-          accessibilityRole="alert"
-          style={[
-            styles.panel,
-            {
-              opacity: shown,
-              transform: [
-                {
-                  translateY: shown.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [16, 0],
-                  }),
-                },
-                {
-                  scale: shown.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.96, 1],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
-          {/* A long form on a short phone, or with the keyboard up, scrolls; the buttons stay in reach. */}
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            alwaysBounceVertical={false}
+        <View style={styles.root} pointerEvents="box-none">
+          <Animated.View
+            accessibilityViewIsModal
+            accessibilityRole="alert"
+            style={[
+              styles.panel,
+              {
+                opacity: shown,
+                transform: [
+                  {
+                    translateY: shown.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [16, 0],
+                    }),
+                  },
+                  {
+                    scale: shown.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0.96, 1],
+                    }),
+                  },
+                ],
+              },
+            ]}
           >
-            {icon ? (
-              <View style={styles.badge}>
-                <Icon name={icon} size={28} color={color.blue} />
-              </View>
-            ) : null}
-            <Text accessibilityRole="header" style={styles.title}>
-              {title}
-            </Text>
-            {body ? <Text style={styles.body}>{body}</Text> : null}
-            {children}
-          </ScrollView>
-          <View style={styles.actions}>{actions}</View>
-        </Animated.View>
+            {/* A long form on a short phone, or with the keyboard up, scrolls; the buttons stay in reach. */}
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={styles.content}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              alwaysBounceVertical={false}
+            >
+              {icon ? (
+                <View style={styles.badge}>
+                  <Icon name={icon} size={28} color={color.blue} />
+                </View>
+              ) : null}
+              <Text accessibilityRole="header" style={styles.title}>
+                {title}
+              </Text>
+              {body ? <Text style={styles.body}>{body}</Text> : null}
+              {children}
+            </ScrollView>
+            <View style={styles.actions}>{actions}</View>
+          </Animated.View>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
   root: {
     flex: 1,
     alignItems: "center",

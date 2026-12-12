@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useAppLockStatus } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
-import { chatRouteAction, openChatErrandId } from "@/lib/open-chat";
+import { chatRouteAction, openChatErrandId, pushArrived } from "@/lib/open-chat";
 import { useLaunchReady } from "@/lib/launch-ready";
 import { loadNotifications, needsRegistration, pushRegistration, registeredAfterAuthChange } from "@/lib/push";
 import { useSide } from "@/lib/side-context";
@@ -91,6 +91,7 @@ export function PushBridge() {
       if (cancelled) return;
       N.setNotificationHandler({
         handleNotification: async (n) => {
+          pushArrived();
           const show = showPushInForeground(n.request.content.data as PushData, sideRef.current, openChatErrandId());
           return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
         },

@@ -38,6 +38,7 @@ There is **no** custom Kubernetes requirement for Phase 1–2 if the above rules
 | **Nearby riders (F5.2)** | p95 &lt; 300ms | PostGIS `ST_DWithin`, partial index `online`, limit 20 results, `statement_timeout` on RPC |
 | **Accept / confirm errand** | p95 &lt; 200ms | Single transaction; conditional `UPDATE`; no external I/O in txn |
 | **List my errands** | p95 &lt; 150ms | Index `(customer_id, created_at DESC)`; paginate 20 |
+| **Open a chat / Messages (F5.5)** | p95 &lt; 150ms | 30 messages a page by id on `(errand_id, id)`; `errand_threads` returns the list, last message and unread count in one call over the latest 100 errands; 20 messages a minute per sender |
 | **Rider location on map** | Smooth UX, low DB load | Throttle updates; presence row only (see `DATABASE.md`) |
 | **Xendit webhook** | Idempotent, fast 200 | Unique idempotency key; async status reconcile |
 | **Fastest-rider offer (F2.8)** | Offers out p95 < 1 s | One RPC picks ≤ 5 riders from the nearby query and inserts `job_offers`; pushes sent after commit (queue / Edge Function), never inside the transaction; first accept wins under a row lock |
@@ -47,7 +48,8 @@ There is **no** custom Kubernetes requirement for Phase 1–2 if the above rules
 
 Supabase Realtime is convenient but **not** infinite scale.
 
-1. **Subscribe narrowly** (F5.6, `useLiveErrands`) — customer: one channel only while their errand screen or the Activity tab is on screen; online rider: **one** channel on their own errands (`rider_id`) while Norte is open, which is the pick alert until push ships and stays cheap after (one per online rider). Only `errands` is on Realtime; every event just triggers a normal select.
+1. **Subscribe narrowly** (F5.6, `useLiveErrands`) — customer: one channel only while their errand screen or the Activity tab is on screen; online rider: **one** channel on their own errands (`rider_id`) while Norte is open, which is the pick alert until push ships and stays cheap after (one per online rider). Every event just triggers a normal select.
+   **Chat** (F5.5, `useLiveMessages`): `errand_messages` is on Realtime too. One channel for the thread on screen, and one for the unread count (`recipient_id`) only while the person has an open chat, so an idle customer or rider holds none.
 2. **Do not** broadcast all rider locations to all customers.
 3. **Throttle** location patches server-side if clients misbehave (rate limit RPC).
 4. **Fallback:** polling presence every 10s on weak networks (`F5.4`) instead of permanent Realtime.

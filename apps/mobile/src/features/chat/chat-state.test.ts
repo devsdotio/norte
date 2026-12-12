@@ -1,7 +1,7 @@
 import { ERRAND_CHAT } from "@norte/shared";
 import { describe, expect, it } from "vitest";
 
-import { chatRouteAction, enterChat, openChatErrandId } from "../../lib/open-chat";
+import { chatRouteAction, enterChat, onPushArrived, openChatErrandId, pushArrived } from "../../lib/open-chat";
 import type { ChatMessage } from "@/lib/errand-chat";
 
 import { chatItems, dayLabel, lastSeen, mergeMessages, newestUnread, stillSending, type Outgoing } from "./chat-state";
@@ -105,5 +105,17 @@ describe("the chat on screen", () => {
     expect(chatRouteAction("/chat?errand=a", "a")).toBe("stay");
     expect(chatRouteAction("/job-chat?errand=b", "a")).toBe("replace");
     expect(chatRouteAction("/request?errand=a", "a")).toBe("push");
+  });
+});
+
+describe("a push while the app is open", () => {
+  it("tells the chat list to read again until it stops listening", () => {
+    let reads = 0;
+    const stop = onPushArrived(() => reads++);
+    pushArrived();
+    expect(reads).toBe(1);
+    stop();
+    pushArrived();
+    expect(reads).toBe(1);
   });
 });

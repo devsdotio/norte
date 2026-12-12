@@ -19,3 +19,20 @@ export function chatRouteAction(route: string, openId: string | null): "stay" | 
   if (!chat || openId === null) return "push";
   return chat[1] === openId ? "stay" : "replace";
 }
+
+const pushListeners = new Set<() => void>();
+
+/**
+ * Calls `listener` when any push arrives while the app is open. The chat list re-reads then: the push may say a rider
+ * accepted (a chat just opened) or that a message came while nothing on screen was watching for it.
+ */
+export function onPushArrived(listener: () => void): () => void {
+  pushListeners.add(listener);
+  return () => {
+    pushListeners.delete(listener);
+  };
+}
+
+export function pushArrived(): void {
+  for (const listener of [...pushListeners]) listener();
+}

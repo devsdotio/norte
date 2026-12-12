@@ -50,8 +50,8 @@ feature adds a new way to fail, and update the status when a test lands.**
 | P5 | Suspended customer places an order | Repeat fake orders | `customer_order_gate` refuses | SQL `customer_profile_trust`, `customer_starter_cap` | ✅ |
 | P6 | Non-admin calls an `admin_*` RPC through service role with someone else's id | Privilege escalation | `assert_admin_actor` / inline check refuses a non-admin `p_admin_id`; web-admin must pass the signed-in admin's own id (the DB cannot tell a forged admin id from service role) | SQL `permission_actors` (every `admin_*`: notadm and signed-in callers refused, state unchanged) | ✅ |
 | P7 | Customer writes trust columns on their own profile | Self-unsuspend, fake consent | Column grants + guard trigger | SQL `customer_profile_trust`. **Gap:** the device sign-up screen (name + privacy consent) isn't driven by Maestro; the seed completes the profile | ✅ |
-| P8 | Someone outside the errand reads or writes its chat (planned, ADR-038) | Harassment, leaks | Insert RPC checks sender; RLS read | SQL (planned) | ⬜ |
-| P9 | Rider reads customers' phone numbers through chat or job views | Off-app contact, harassment | Phones not exposed in chat; job views minimal | matrix (planned) | ⬜ |
+| P8 | Someone outside the errand reads or writes its chat (ADR-038) | Harassment, leaks | `send_errand_message` checks the sender; RLS read and photo bucket for the two people only | SQL `errand_chat`, `permission_matrix` | ✅ |
+| P9 | Rider reads customers' phone numbers through chat or job views | Off-app contact, harassment | Phones not exposed in chat; job views minimal | SQL `errand_chat` covers chat; job views planned | 🔶 |
 
 ## Phone and network
 
@@ -86,7 +86,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 | U3 | Rider and friend farm rewards (planned) | Budget drained | Counted errands only: photo, goods ≥ ₱50, ≤ 2 a day per pair; referral cap 10/month | SQL (planned) | ⬜ |
 | U4 | Wrong pin on purpose to lower the fee | Rider underpaid | 150 m rule, max distance, "Pin was wrong" report, flag after 2 (ADR-031) | SQL `fare_guards_service_fee`, `proof_of_delivery` | ✅ |
 | U5 | Rider claims "item not available" to drop a job (planned) | Customer left waiting | Customer must confirm cancel by agreement; recorded on the rider (ADR-038) | SQL (planned) | ⬜ |
-| U6 | Harassment in chat (planned) | Safety | Report → ops; suspend paths | SQL (planned) | ⬜ |
+| U6 | Harassment in chat | Safety | Report → ops queue in admin with the chat; suspend the rider or customer | SQL `errand_chat`; the admin screen not yet clicked through | 🔶 |
 | U7 | One person, two customer accounts (new phone) | Starter cap and welcome promo twice | Phone OTP; referral needs a never-seen phone (hash kept on delete) | SQL (planned) | ⬜ |
 | U8 | Rider shares an account or KYC photos | Unverified rider | One account per person, duplicate flags (ADR-018) | SQL `rider_trust_lock`, `kyc_review` | ✅ |
 | U9 | Retaliation ratings (planned) | Unfair badges | Blind ratings; ops decides on low ratings (ADR-040) | SQL (planned) | ⬜ |

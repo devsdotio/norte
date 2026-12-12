@@ -4,6 +4,7 @@ import { AppState } from "react-native";
 
 import { useAuth } from "@/lib/auth-context";
 import { fetchChatThreads, type ChatThread } from "@/lib/errand-chat";
+import { onPushArrived } from "@/lib/open-chat";
 import { useLiveMessages } from "@/lib/use-live-messages";
 
 type Chats = {
@@ -65,7 +66,12 @@ export function ChatProvider({ side, children }: { side: AppSide; children: Reac
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") void reload();
     });
-    return () => sub.remove();
+    // A rider's accept opens a chat no screen here may be watching for.
+    const offPush = onPushArrived(() => void reload());
+    return () => {
+      sub.remove();
+      offPush();
+    };
   }, [reload]);
 
   const mine = last !== null && last.userId === userId ? last : null;

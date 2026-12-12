@@ -133,13 +133,14 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 
 | Table | Purpose |
 |-------|---------|
-| `errand_messages` | Trip-scoped chat (ADR-038, planned): sender, body, camera photo path (private bucket), `created_at`, read-at. Open from rider accept until delivered/cancelled; inserts only via `send_errand_message`; readable by the errand's customer, rider and ops. Reports in a separate table |
+| `errand_messages` | **Built** (`20251212090000`, not on hosted yet): chat per errand (F5.5, ADR-038): sender, recipient, `client_id` (a resend returns the first message), body ≤ 1,000, camera photo path (private bucket `errand-chat`), `created_at`, `read_at`. Open from the rider's accept until delivered/cancelled. Written only through `send_errand_message` (20 a minute) and `mark_errand_messages_read`; read by the errand's customer and rider (RLS) and ops (`admin_errand_messages`). On Realtime |
+| `errand_message_reports` | **Built** (`20251212090000`): one report per message, from its recipient: reason, note, status, review. The reporter sees only their own report without the review columns, so read it with named columns, never `*`. Written through `report_errand_message` and `admin_review_message_report` |
 
 Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips to cold storage when volume warrants (see lifecycle).
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251211090000_push_notifications.sql` (43 files, all on hosted). `20251207090000` only revokes EXECUTE on 35 internal triggers and helpers (SQL `permission_matrix`, RISK_SCENARIOS P1).
+Migrations live in `supabase/migrations/`; head is `20251212090000_errand_chat.sql` (44 files; all but the head on hosted). `20251207090000` only revokes EXECUTE on 35 internal triggers and helpers (SQL `permission_matrix`, RISK_SCENARIOS P1).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
@@ -149,7 +150,8 @@ Migrations live in `supabase/migrations/`; head is `20251211090000_push_notifica
 | Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`, `20251203090000` (save-time validation), `20251203100000` (unit photo), `20251204110000` (admin send back: pending → resubmit, `sent_back` event, F1.10); cron job `20251129150000`, `20251202100000` |
 | Customer trust (ADR-033; on hosted 2026-12-05) | `customer_status_events`; columns on `profiles`, `payment_settings`, `errands`, `errand_cancel_cases` | `20251206090000` (name, privacy consent, status; `customer_complete_profile`, `admin_set_customer_status`), `20251206100000` (starter cap: `customer_order_gate` called by `create_errand` / `create_errand_v2`, `admin_set_customer_trust_settings`), `20251206110000` (`rider_submit_receipt` takes `p_confirm_over_cap`; refuses an over-cap total without it), `20251206120000` (`customer_at_fault`; `customer_track_record` internal; `rider_errand_customer` for the picked rider; `admin_customers`) |
 | Home map preview (F5.2; on hosted 2026-12-10) | — (read-only RPC) | `20251210090000` (`nearby_riders_preview(zone, lng, lat)`: online approved riders within 5 km as ~250 m cells with counts, no ids; origin snapped to the grid and the cut made cell-to-cell; only cells of 2+ riders get a position, `total` counts all; fix from `last_location_at` in the last 10 min; `authenticated` only) |
-| **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages`; planned by ADR-027: `job_offers` | — |
+| Chat (F5.5, ADR-038; **not on hosted yet**) | `errand_messages`, `errand_message_reports`; `push_outbox.kind` gains `message` | `20251212090000` (RPCs `send_errand_message`, `mark_errand_messages_read`, `errand_threads`, `report_errand_message`, `admin_errand_messages`, `admin_review_message_report`; bucket `errand-chat`; index `errands_rider_created_idx`; SQL `errand_chat`) |
+| **Not migrated** | `ledger_entries`, `payment_intents`; planned by ADR-027: `job_offers` | — |
 | Push (F5.6 part 2, ADR-032; on hosted 2026-12-11, `push_settings` saved) | `push_tokens`, `push_outbox`, `push_settings` | `20251211090000` (`pg_net` call to `send-push` after commit, cron `push-dispatch` each minute and `push-purge` daily; SQL `push_notifications`) |
 | Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are built; the app uses `create_errand_v2`; the old `create_errand` is **service_role only** since `20251204180000` (ADR-031). Same migration: `zone_fare_config.service_fee_bands` (jsonb `[{over_centavos, fee_centavos}]`, ADR-029), `delivery_quotes.goods_centavos` + `service_fee_centavos`, `errands.service_fee_centavos`, `errand_settlements.service_fee_centavos`; helpers `pricing_meters()` (under 150 m prices as 0 m) and `service_fee_for_goods()` (internal) | — |
 
