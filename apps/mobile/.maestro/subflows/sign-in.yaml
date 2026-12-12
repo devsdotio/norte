@@ -1,24 +1,74 @@
 # Signs in by SMS code when the phone screen shows; does nothing when the app is already signed in.
-# env: PHONE_LOCAL = the number after +63 (e.g. 9171234567). Code 123456 is the local stack's
+# Welcome choice (F1.14): the first open asks to order or ride, and later sign-ins use the phone's last side.
+# This flow picks env ROLE's side ("customer" or "rider") either way: a customer signing in with "ride" chosen
+# would start rider registration.
+# env: PHONE_LOCAL = the number after +63 (e.g. 9171234567), ROLE. Code 123456 is the local stack's
 # [auth.sms.test_otp] code (supabase/config.toml).
-# Signed-in screens it accepts: customer place/name steps and Home; rider Home, or Jobs when a new
-# pick opened it (use-pick-alert).
+# Signed-in screens it accepts: customer place/name steps and Home; rider Home, or Jobs when a job
+# alert opened it (rider-work.tsx).
+# App lock (F1.12): a rider sets PIN 2580 after every SMS sign-in (lock records are cleared on
+# sign-in and sign-out, F1.13), and enters it after each relaunch that kept the sign-in. Customers
+# answer the "Protect your account" offer in customer-home.yaml.
+# env APP_ID: com.norte (one app for customers and riders).
 appId: ${APP_ID}
 ---
 # A cold release start on the swiftshader emulator can be slow, and a system dialog may cover the
 # app: wait a first while, close any dialog, then wait again (120 s in all at most).
 - extendedWaitUntil:
-    visible: "Send code|Incoming jobs|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
+    visible: "Order something(, .*)?|Send code|Enter your PIN|You're online|You're offline|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
     timeout: 60000
     optional: true
 - runFlow: dismiss-system-dialogs.yaml
 - extendedWaitUntil:
-    visible: "Send code|Incoming jobs|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
+    visible: "Order something(, .*)?|Send code|Enter your PIN|You're online|You're offline|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
     timeout: 60000
+# First open: choose a side.
+- runFlow:
+    when:
+      visible: "Order something(, .*)?"
+    commands:
+      - runFlow:
+          when:
+            true: "${ROLE == 'rider'}"
+          commands:
+            - tapOn: "Ride and earn(, .*)?"
+      - runFlow:
+          when:
+            true: "${ROLE == 'customer'}"
+          commands:
+            - tapOn: "Order something(, .*)?"
+      - extendedWaitUntil:
+          visible: "Send code"
+          timeout: 30000
 - runFlow:
     when:
       visible: "Send code"
     commands:
+      # The phone step offers the other side; change it if it isn't ROLE's, then check that it stuck.
+      - runFlow:
+          when:
+            true: "${ROLE == 'rider'}"
+          commands:
+            - runFlow:
+                when:
+                  visible: "Want to ride instead\\?"
+                commands:
+                  - tapOn: "Want to ride instead\\?"
+            - extendedWaitUntil:
+                visible: "Want to order instead\\?"
+                timeout: 15000
+      - runFlow:
+          when:
+            true: "${ROLE == 'customer'}"
+          commands:
+            - runFlow:
+                when:
+                  visible: "Want to order instead\\?"
+                commands:
+                  - tapOn: "Want to order instead\\?"
+            - extendedWaitUntil:
+                visible: "Want to ride instead\\?"
+                timeout: 15000
       - tapOn: "Mobile number"
       - inputText: ${PHONE_LOCAL}
       - hideKeyboard
@@ -30,5 +80,41 @@ appId: ${APP_ID}
       # The 6th digit verifies on its own (app/(auth)/verify.tsx).
       - inputText: "123456"
       - extendedWaitUntil:
-          visible: "Incoming jobs|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
+          visible: "Choose a 4-digit PIN|You're online|You're offline|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
           timeout: 60000
+# Relaunched with the sign-in kept: unlock.
+- runFlow:
+    when:
+      visible: "Enter your PIN"
+    commands:
+      - tapOn:
+          id: "pin-input"
+          optional: true
+      - inputText: "2580"
+# Signed in by SMS as a rider: set the PIN (the 4th digit submits each step).
+- runFlow:
+    when:
+      visible: "Choose a 4-digit PIN"
+    commands:
+      - tapOn:
+          id: "pin-input"
+          optional: true
+      - inputText: "2580"
+      - extendedWaitUntil:
+          visible: "Enter it again"
+          timeout: 15000
+      - tapOn:
+          id: "pin-input"
+          optional: true
+      - inputText: "2580"
+      - extendedWaitUntil:
+          visible: "Use fingerprint or face to unlock\\?|You're online|You're offline|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
+          timeout: 30000
+      - runFlow:
+          when:
+            visible: "Not now"
+          commands:
+            - tapOn: "Not now"
+- extendedWaitUntil:
+    visible: "You're online|You're offline|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
+    timeout: 60000

@@ -6,7 +6,7 @@ import {
   validateLandmark,
   type PlaceLabel,
 } from "@norte/shared";
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Keyboard, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -15,10 +15,12 @@ import { depth, FadeIn, font, Icon, sheen, type IconName } from "@/components/ki
 import { Button, ChoiceChip, ErrorText, Field, FieldLabel, SelectField } from "@/components/ui";
 import { BarangayPicker } from "@/features/customer/BarangayPicker";
 import { customerZoneAt, saveCustomerAddress } from "@/lib/customer-address";
+import { nextAfterSignUp } from "@/lib/app-lock-context";
+import { useAuth } from "@/lib/auth-context";
 import { useCustomerPlace } from "@/lib/customer-place-context";
-import { getAppFlavor } from "@/lib/flavor";
 import { haptics } from "@/lib/haptics";
 import { readRiderGps } from "@/lib/rider-location";
+import { useSide } from "@/lib/side-context";
 
 const LABELS: Record<PlaceLabel, { text: string; icon: IconName }> = {
   home: { text: "Home", icon: "home-outline" },
@@ -44,6 +46,8 @@ export default function LocationScreen() {
   const params = useLocalSearchParams<{ edit?: string }>();
   const editing = params.edit === "1";
   const { place, setPlace, skip } = useCustomerPlace();
+  const { user } = useAuth();
+  const { side } = useSide();
 
   const initial = editing ? place : null;
   const [barangay, setBarangay] = useState<string | null>(initial?.barangay ?? null);
@@ -56,11 +60,17 @@ export default function LocationScreen() {
   // Only a real save completes the Location step; skipping leaves it unfinished.
   const [completing, setCompleting] = useState(false);
 
-  if (getAppFlavor() !== "customer") return <Redirect href="/(rider)/gate" />;
+  // The saved place belongs to the ordering side; on the rider side, the entry decides.
+  if (side === "rider") return <Redirect href="/" />;
 
-  function leave() {
-    if (editing && router.canGoBack()) router.back();
-    else router.replace("/(customer)/(tabs)");
+  async function leave() {
+    if (editing) {
+      if (router.canGoBack()) router.back();
+      else router.replace("/(customer)/(tabs)");
+      return;
+    }
+    // End of sign-up: offer the app lock once (F1.12), then Home.
+    router.replace((await nextAfterSignUp(user?.id)) as Href);
   }
 
   async function onUseLocation() {
@@ -125,13 +135,13 @@ export default function LocationScreen() {
       await new Promise((resolve) => setTimeout(resolve, STEP_COMPLETE_MS));
     }
     setPlace(result.address);
-    leave();
+    await leave();
   }
 
   async function onSkip() {
     Keyboard.dismiss();
     await skip();
-    leave();
+    await leave();
   }
 
   const cleanLandmark = landmark.replace(/\s+/g, " ").trim();
@@ -145,7 +155,7 @@ export default function LocationScreen() {
       progress={(barangay ? 0.5 : 0) + Math.min(cleanLandmark.length / 5, 1) * 0.5}
       compact
       heroArt="place"
-      heroBack={editing ? { label: "Home", onPress: leave } : undefined}
+      heroBack={editing ? { label: "Home", onPress: () => void leave() } : undefined}
       tag={editing ? "Riders use this for every errand." : "Pabili and Padeliver in Bogo City."}
       headline={editing && place ? "Change your\nplace" : "Where do\nwe deliver?"}
       steps={editing ? undefined : authStepsFor("customer")}

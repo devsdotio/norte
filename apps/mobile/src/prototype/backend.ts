@@ -17,6 +17,7 @@ import {
   PHASE1_BOGO,
   RequestKind,
   canEditKyc,
+  commissionOnDeliveryCentavos,
   computeDeliveryFeeCentavos,
   defaultFareConfig,
   doorGoodsCentavos,
@@ -33,6 +34,7 @@ import {
   tierCapForVehicle,
   validateCustomerName,
   validateRiderIdentity,
+  type AppSide,
   type CustomerTrustSettings,
   isOverGoodsCap,
   type KycDocumentKind,
@@ -48,6 +50,7 @@ import type { CreditLedgerRow, CreditSummary, TopupRequestRow, TopupSettings } f
 import type { DeliveryQuote, RiderFeeQuote } from "@/lib/delivery-quote";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandCustomer, ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+import type { PastJob } from "@/lib/rider-earnings";
 import type { RiderErrorKind } from "@/lib/rider-errors";
 import type { RiderKycDocumentRow } from "@/lib/kyc-upload";
 import type { RiderPresenceRow } from "@/lib/rider-presence";
@@ -91,6 +94,8 @@ type Store = {
   /** Seller-paid proof per Padeliver errand. */
   sellerProofs: Map<string, { storagePath: string | null; note: string | null }>;
   incomingSeeded: boolean;
+  /** Delivered jobs, newest first (mirrors errand_settlements). */
+  settlements: PastJob[];
   /** Commission credit (ADR-028), newest last. */
   ledger: CreditLedgerRow[];
   topups: TopupRequestRow[];
@@ -112,6 +117,7 @@ const store: Store = {
   pinReports: new Set(),
   sellerProofs: new Map(),
   incomingSeeded: false,
+  settlements: [],
   // Starts with enough to go online, so the prototype rider can try jobs at once.
   ledger: [
     {
@@ -811,7 +817,30 @@ export async function settleErrand(input: {
     tipCentavos: input.tipCentavos,
   });
   if (input.cashCollectedCentavos < due) return { error: `Collect at least ${peso(due)} before completing.` };
+  store.settlements.unshift({
+    errandId: errand.id,
+    kind: errand.kind,
+    description: errand.description,
+    dropoffLandmark: errand.dropoffLandmark,
+    deliveryFeeCentavos: errand.deliveryFeeCentavos,
+    serviceFeeCentavos: errand.serviceFeeCentavos,
+    tipCentavos: input.tipCentavos,
+    commissionCentavos: commissionOnDeliveryCentavos(errand.deliveryFeeCentavos),
+    createdAt: nowIso(),
+  });
   return { errand: update(errand.id, { status: ErrandStatus.Delivered }) };
+}
+
+/* Earnings (F6.4) */
+
+export async function fetchSettlements(): Promise<PastJob[]> {
+  await protoDelay(200);
+  return [...store.settlements];
+}
+
+export async function fetchPastJobs(before?: string): Promise<PastJob[]> {
+  await protoDelay(300);
+  return store.settlements.filter((row) => !before || row.createdAt < before).slice(0, 20);
 }
 
 /* Proof of delivery + wrong pin (ADR-031) */
@@ -878,8 +907,66 @@ export async function fetchSellerProof(
 
 let protoPlace: CustomerAddress | null = null;
 
+/**
+ * The customer's name, privacy consent and saved place outlive a reload when the app plugs in a storage
+ * (`setPrototypeStorage`, AsyncStorage on the phone and the web). Without one (tests) they stay in memory.
+ * Before this, every reload forgot them, so each sign-in asked for the name and place again.
+ */
+export type PrototypeStorage = {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+};
+const PROTO_CUSTOMER_KEY = "norte.prototype.customer.v1";
+let protoStorage: PrototypeStorage | null = null;
+let protoHydrated: Promise<void> | null = null;
+
+export function setPrototypeStorage(storage: PrototypeStorage | null): void {
+  protoStorage = storage;
+  protoHydrated = null;
+}
+
+/** Loads what was saved before the reload; values already set in this run win. */
+async function hydrateCustomer(): Promise<void> {
+  const storage = protoStorage;
+  if (!storage) return;
+  protoHydrated ??= (async () => {
+    try {
+      const raw = await storage.getItem(PROTO_CUSTOMER_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        displayName?: unknown;
+        privacyVersion?: unknown;
+        place?: CustomerAddress | null;
+      };
+      if (store.displayName == null && typeof saved.displayName === "string" && saved.displayName) {
+        store.displayName = saved.displayName;
+      }
+      if (protoPrivacyVersion == null && typeof saved.privacyVersion === "string") {
+        protoPrivacyVersion = saved.privacyVersion;
+      }
+      if (protoPlace == null && saved.place && typeof saved.place === "object" && typeof saved.place.id === "string") {
+        protoPlace = saved.place;
+      }
+    } catch {
+      // A broken saved value is ignored: the person is just asked again.
+    }
+  })();
+  await protoHydrated;
+}
+
+async function persistCustomer(): Promise<void> {
+  if (!protoStorage) return;
+  const value = JSON.stringify({
+    displayName: store.displayName,
+    privacyVersion: protoPrivacyVersion,
+    place: protoPlace,
+  });
+  await protoStorage.setItem(PROTO_CUSTOMER_KEY, value).catch(() => undefined);
+}
+
 export async function fetchDefaultCustomerAddress(): Promise<CustomerAddress | null> {
   await protoDelay(200);
+  await hydrateCustomer();
   return protoPlace;
 }
 
@@ -896,6 +983,7 @@ export async function saveCustomerAddress(input: {
   coords?: { lng: number; lat: number };
 }): Promise<{ address?: CustomerAddress; error?: string }> {
   await protoDelay(500);
+  await hydrateCustomer();
   protoPlace = {
     id: nextId("place"),
     label: input.label,
@@ -904,6 +992,7 @@ export async function saveCustomerAddress(input: {
     hasPin: !!input.coords,
     location: input.coords ?? null,
   };
+  await persistCustomer();
   return { address: protoPlace };
 }
 
@@ -918,12 +1007,14 @@ export async function fetchOwnCustomerProfile(): Promise<{
   privacyVersion: string | null;
 }> {
   await protoDelay(200);
+  await hydrateCustomer();
   return { displayName: store.displayName ?? "", privacyVersion: protoPrivacyVersion };
 }
 
 /** Mirrors customer_complete_profile: null keeps the name; consent is always the current version. */
 export async function completeCustomerProfile(input: { displayName: string | null }): Promise<void> {
   await protoDelay();
+  await hydrateCustomer();
   if (input.displayName !== null) {
     const checked = validateCustomerName(input.displayName);
     if (!checked.ok) throw new Error(checked.error);
@@ -933,4 +1024,20 @@ export async function completeCustomerProfile(input: { displayName: string | nul
     store.displayName = checked.name;
   }
   protoPrivacyVersion = CUSTOMER_PRIVACY_VERSION;
+  await persistCustomer();
+}
+
+/* ------------------------------------------------------------------ */
+/* Chat (./chat.ts)                                                    */
+/* ------------------------------------------------------------------ */
+
+/** The errands one side can have a chat on, newest first. Orders have a simulated rider; jobs a sample customer. */
+export function chatErrands(side: AppSide): { errand: ErrandRow; otherName: string | null }[] {
+  const all = [...store.errands.values()].reverse();
+  if (side === "customer") {
+    return all.filter((e) => store.pickedAt.has(e.id)).map((e) => ({ errand: tick(e), otherName: null }));
+  }
+  return all
+    .filter((e) => !store.pickedAt.has(e.id) && e.id.startsWith("job-"))
+    .map((errand) => ({ errand, otherName: sampleErrandCustomer(errand.goodsCapCentavos).displayName }));
 }

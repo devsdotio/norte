@@ -1,4 +1,4 @@
-import { brandColors, graphiteColors, logoMark } from "@norte/shared";
+import { brandColors, graphiteColors, logoMark, type AppSide } from "@norte/shared";
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -18,7 +18,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import type { AppFlavor } from "@/lib/flavor";
 import {
   getSplashHandoff,
   registerSplashTarget,
@@ -33,11 +32,12 @@ import { useReducedMotion } from "./kit/motion";
 import { depth, font, sheen, space } from "./kit/theme";
 
 /**
- * Sign-up steps: customers give a name and accept the privacy notice (F1.2),
- * then save a place (ADR-023); riders go on to registration.
+ * Sign-up steps: on the ordering side a name and the privacy notice (F1.2),
+ * then a place (ADR-023); riders go on to registration. Before the side is
+ * known (signed out), only Phone and Code.
  */
-export function authStepsFor(flavor: AppFlavor): readonly string[] {
-  return flavor === "customer"
+export function authStepsFor(side: AppSide | null): readonly string[] {
+  return side === "customer"
     ? ["Phone", "Code", "Name", "Location"]
     : ["Phone", "Code"];
 }

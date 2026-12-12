@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { reviewMessageReport } from "@/lib/admin/errand-chat";
 import { cancelErrandAsAdmin, resolveCancelCase } from "@/lib/admin/errands";
 import { reviewPinReport } from "@/lib/admin/pin-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
@@ -44,4 +45,9 @@ export async function resolveCancelCaseAction(
 /** Close a "Pin was wrong" report (ADR-031). */
 export async function reviewPinReportAction(reportId: string, note: string): Promise<ErrandActionResult> {
   return run(() => reviewPinReport(reportId, note));
+}
+
+/** Close a reported chat message (F5.5). */
+export async function reviewMessageReportAction(reportId: string, note: string): Promise<ErrandActionResult> {
+  return run(() => reviewMessageReport(reportId, note));
 }

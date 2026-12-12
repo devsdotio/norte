@@ -1,7 +1,6 @@
-import { PHASE1_BOGO } from "@norte/shared";
 import { router, type Href } from "expo-router";
 import { useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import {
   AppHeader,
@@ -12,89 +11,85 @@ import {
   KitButton,
   ListRow,
   Section,
-  TextField,
   color,
-  depth,
-  sheen,
-  font,
-  radius,
   space,
-  type,
 } from "@/components/kit";
 import { peso } from "@/features/shared/money";
+import {
+  HomeMapLayer,
+  HomeMapLive,
+  HomeMapReady,
+  HomeMapRecenter,
+  HomeMapWindow,
+  useHomeMapCenter,
+  useHomeMapRecenter,
+} from "@/features/customer/HomeHeaderMap";
 import { CategoryCircles } from "@/features/stores/CategoryCircles";
 import { STORE_CATEGORIES, storesFor } from "@/features/stores/data";
 import { usePabiliList } from "@/features/stores/pabili-list";
-import { StoreCard } from "@/features/stores/StoreCard";
+import { STORE_CARD_WIDTH, StoreCard } from "@/features/stores/StoreCard";
 import { useCustomerPlace } from "@/lib/customer-place-context";
+import { useNearbyRiders } from "@/lib/nearby-riders";
 
-/** Customer Home: delivery promo, search, categories and nearby stores. */
+/** Customer Home: live map of riders ready now (header), categories and nearby stores. */
 export default function CustomerHomeScreen() {
   const list = usePabiliList();
   const { place } = useCustomerPlace();
-  const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
 
-  const stores = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return storesFor(category).filter(
-      (s) => !q || `${s.name} ${s.tagline} ${s.area}`.toLowerCase().includes(q),
-    );
-  }, [query, category]);
+  const stores = useMemo(() => storesFor(category), [category]);
 
   const openRequest = () => router.push("/request" as Href);
+  // The customer's own position (or saved pin): the map centres on it and riders are counted around it.
+  const me = useHomeMapCenter(place);
+  const nearby = useNearbyRiders(me.center);
+  const mapRecenter = useHomeMapRecenter();
 
   return (
     <AppScreen
       stickyColor={color.blue}
+      // Logo row + a strip of the map stay pinned at the top while the page scrolls.
+      headerPinnedHeight={176}
       header={
         <AppHeader
           tone="blue"
-          eyebrow={place ? "Delivering to" : "Set your drop-off"}
+          brand
+          titleInBrandRow
+          brandAside={<HomeMapRecenter onPress={mapRecenter.bump} />}
+          // The whole header is the map; everything in it floats above.
+          background={<HomeMapLayer place={place} me={me} summary={nearby.summary} recenter={mapRecenter.recenter} />}
+          eyebrow={place ? "Your place" : "Set your place"}
           eyebrowIcon="location"
           title={place ? `Brgy. ${place.barangay}` : "Bogo City"}
           onTitlePress={() => router.push("/(auth)/location?edit=1" as Href)}
           titleActionLabel={
-            place ? `Delivering to Barangay ${place.barangay}. Change your place` : "Add your place"
+            place ? `Your place: Barangay ${place.barangay}. Change your place` : "Add your place"
           }
         >
-          <View style={styles.promo}>
-            <View style={styles.promoText}>
-              {/* "From": the fee is set per zone by ops (flat, per km or bands), so
-                  the base is the floor, never a promise of a flat price (ADR-026). */}
-              <View
-                style={styles.promoRow}
-                accessible
-                accessibilityLabel={`Delivery from ${peso(PHASE1_BOGO.deliveryFeeBasePhp)}`}
-              >
-                <Text style={styles.promoTag}>{"Delivery\nfrom"}</Text>
-                <Text style={styles.promoBig}>{peso(PHASE1_BOGO.deliveryFeeBasePhp)}</Text>
-              </View>
-              <Text style={styles.promoSub}>Any Pabili in Bogo City proper. Your rider shops, you pay at the door.</Text>
-            </View>
-          </View>
-          <TextField
-            icon="search"
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search stores near you"
-            accessibilityLabel="Search stores"
-            returnKeyType="search"
-          />
+          <HomeMapWindow>
+            <HomeMapLive summary={nearby.summary} error={nearby.error} />
+          </HomeMapWindow>
         </AppHeader>
       }
+      // Always above the tab bar: riders are ready now, book one. A started Pabili list sits on top of it.
       bottomBar={
-        list.count > 0 ? (
-          <BottomBar>
-            <KitButton
-              variant="accent"
-              icon="basket"
-              label={`Pabili list · ${list.count} item${list.count === 1 ? "" : "s"}`}
-              trailing={`~${peso(list.approxTotalPhp)}`}
-              onPress={openRequest}
-            />
-          </BottomBar>
-        ) : undefined
+        <View style={{ gap: space.sm }}>
+          {list.count > 0 ? (
+            <BottomBar>
+              <KitButton
+                variant="accent"
+                icon="basket"
+                label={`Pabili list · ${list.count} item${list.count === 1 ? "" : "s"}`}
+                trailing={`~${peso(list.approxTotalPhp)}`}
+                onPress={openRequest}
+              />
+            </BottomBar>
+          ) : null}
+          <HomeMapReady
+            summary={nearby.summary}
+            onBook={(kind) => router.push(`/request?kind=${kind}` as Href)}
+          />
+        </View>
       }
     >
       <Section key="categories" title="Categories">
@@ -104,22 +99,31 @@ export default function CustomerHomeScreen() {
       <Section
         key="stores"
         title="Popular near you"
-        hint="Suggested stores. Your rider can also buy from anywhere else in Bogo."
+        hint="Swipe for more. A rider can also buy from anywhere else in Bogo."
       >
         {stores.length === 0 ? (
           <Card>
             <EmptyState
               icon="storefront-outline"
-              title="No stores match"
-              body="Try another name or category, or describe the errand and a rider will find it."
+              title="No stores in this category"
+              body="Try another category, or describe the errand and a rider will find it."
             />
           </Card>
         ) : (
-          <View style={{ gap: space.lg }}>
+          // One short row that scrolls sideways, edge to edge; cards snap into place.
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={STORE_CARD_WIDTH + space.md}
+            snapToAlignment="start"
+            style={{ marginHorizontal: -space.xl }}
+            contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm }}
+          >
             {stores.map((s) => (
               <StoreCard key={s.id} store={s} onPress={() => router.push(`/store/${s.id}` as Href)} />
             ))}
-          </View>
+          </ScrollView>
         )}
       </Section>
 
@@ -133,48 +137,9 @@ export default function CustomerHomeScreen() {
           onPress={openRequest}
         />
       </Card>
+
+      {/* Room so the last row scrolls clear of the floating service card. */}
+      <View key="clear-services" style={{ height: 24 }} />
     </AppScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  // The hero card: the delivery offer as a raised coral tile on the blue header.
-  promo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    marginBottom: space.xl,
-    padding: space.lg,
-    borderRadius: radius.lg,
-    backgroundColor: color.coral,
-    boxShadow: depth.buttonAccent,
-    backgroundImage: sheen.coral,
-  },
-  promoText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  promoRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-  },
-  promoBig: {
-    fontSize: 46,
-    lineHeight: 50,
-    fontFamily: font.extrabold,
-    letterSpacing: -1.5,
-    color: color.graphite,
-  },
-  promoTag: {
-    ...type.label,
-    fontFamily: font.extrabold,
-    lineHeight: 18,
-    color: color.graphite,
-  },
-  promoSub: {
-    ...type.caption,
-    color: color.graphite,
-    marginTop: space.xs,
-  },
-});

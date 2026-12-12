@@ -1,6 +1,6 @@
 # @norte/mobile
 
-Expo (React Native) with **customer** and **rider** build flavors (ADR-002). Expo Router route groups: `(customer)`, `(rider)`, shared `(auth)` for F1.1 phone OTP.
+Expo (React Native), one app "Norte" with a **customer** and a **rider** side decided by the account (ADR-043). Expo Router route groups: `(customer)`, `(rider)`, shared `(auth)` for F1.1 phone OTP.
 
 ## Setup
 
@@ -18,13 +18,11 @@ cp .env.example .env
 pnpm install
 ```
 
-3. Run (pick flavor and data mode; stop Expo before any `pnpm install`):
+3. Run (pick the data mode; stop Expo before any `pnpm install`):
 
 ```bash
-pnpm --filter @norte/mobile live:customer   # hosted Supabase
-pnpm --filter @norte/mobile live:rider      # hosted Supabase
-pnpm --filter @norte/mobile dev:customer    # prototype: in-memory fake backend
-pnpm --filter @norte/mobile dev:rider       # prototype
+pnpm --filter @norte/mobile live   # hosted Supabase
+pnpm --filter @norte/mobile dev    # prototype: in-memory fake backend
 ```
 
 **Prototype mode** (`src/prototype/`) is on by default in development: no network, fake riders and
@@ -53,7 +51,7 @@ That error means **Phone auth is off** on the Supabase project your `EXPO_PUBLIC
 
 ## Rider onboarding (F1.2 / F1.3)
 
-Rider flavor: after OTP, display name + tier → `rider_profiles` insert with `kyc_status = draft` → unit details (tiers 2–4) → six in-app camera captures (gov ID, license front/back, OR, CR, selfie; tier 1 = ID + selfie) posted to the `kyc-upload` Edge Function → consent → `rider_submit_kyc()` moves the rider to `pending` → web-admin **KYC queue** reviews each document (ADR-017/018). Deploy `kyc-upload` first or uploads fail.
+Rider side: after OTP, display name + tier → `rider_profiles` insert with `kyc_status = draft` → unit details (tiers 2–4) → six in-app camera captures (gov ID, license front/back, OR, CR, selfie; tier 1 = ID + selfie) posted to the `kyc-upload` Edge Function → consent → `rider_submit_kyc()` moves the rider to `pending` → web-admin **KYC queue** reviews each document (ADR-017/018). Deploy `kyc-upload` first or uploads fail.
 
 ## Maps (ADR-025)
 
@@ -65,6 +63,6 @@ pins and open Google Maps directions by plain link. Map centre: `PHASE1_BOGO.map
 
 ## EAS
 
-Configure separate EAS profiles: `customer`, `rider` with `EXPO_PUBLIC_APP_FLAVOR` in `eas.json` (not added yet).
+`eas.json` has `development` and `preview` profiles for the one app (`EXPO_PUBLIC_PROTOTYPE=0`); run `eas init` once and paste the id into `easProjectId` (see the root README, Push notifications).
 
 See `docs/ARCHITECTURE.md` and `AGENTS.md`.

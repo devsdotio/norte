@@ -39,6 +39,7 @@ import {
   type TopupRequestRow,
   type TopupSettings,
 } from "@/lib/rider-credit";
+import { openRiderTab } from "@/lib/rider-nav";
 import { useRiderArea } from "@/lib/use-rider-area";
 import { simulateTopupApproval } from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
@@ -145,7 +146,7 @@ export default function RiderCreditScreen() {
       refreshing={refreshing}
       onRefresh={() => void onRefresh()}
       header={
-        <AppHeader eyebrow="Rider" title="Commission credit" onBack={() => router.back()}>
+        <AppHeader eyebrow="Rider" title="Commission credit" onBack={() => (router.canGoBack() ? router.back() : openRiderTab("/(rider)/(tabs)/home", ["(rider)"]))}>
           <View style={{ flexDirection: "row", gap: space.sm }}>
             <StatTile
               label="Available"
@@ -208,7 +209,7 @@ export default function RiderCreditScreen() {
               error={referenceError}
               hint="Norte matches this number in its GCash history before adding your credit."
             />
-            <KitButton label="Send for approval" icon="send" onPress={() => void onSend()} loading={sending} disabled={!canSend} />
+            <KitButton variant="accent" label="Send for approval" icon="send" onPress={() => void onSend()} loading={sending} disabled={!canSend} />
             {sendError ? <Notice>{sendError}</Notice> : null}
             {sentNote ? <Notice tone="info">{sentNote}</Notice> : null}
           </Card>

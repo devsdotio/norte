@@ -50,7 +50,7 @@
 
 | Item | Value |
 |------|--------|
-| Sign-in | **Phone OTP only** (social deferred) |
+| Sign-in | **Phone OTP only** (social deferred), texted only when a phone has no session (sign-up, new phone, sign-out); then **app lock** — 4-digit PIN or fingerprint/face; **riders required**, customers optional (ADR-042) |
 | Customer registration (F1.2) | Phone → code → **name** (2–60 characters, shown to riders) + **privacy consent** → saved place (skippable). No ID, selfie or birthdate for customers (ADR-033) |
 | Customer suspension | Ops suspends or reinstates with a reason (≥ 10 chars); a suspended customer sees only "Your account is on hold. Contact Norte support." |
 | Rider verification (F1.4/F1.5) | **Every KYC image** (ID, license front/back, OR/CR, selfie) is captured in-app with the camera — gallery uploads are blocked. Ops compares the selfie to the license front; vendor liveness / face-match → Phase 2 |

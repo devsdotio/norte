@@ -29,6 +29,7 @@ import {
   type IconName,
 } from "@/components/kit";
 import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { SideSwitchFooter } from "@/features/shared/SideSwitchRow";
 import {
   useOnboardingDraft,
   useOnboardingNav,
@@ -264,6 +265,7 @@ export default function RiderDocumentsScreen() {
           {`${doneCount} of ${required.length} captured. Next you'll photograph your unit; ops checks every photo before you can go online.`}
         </Notice>
       ) : null}
+      <SideSwitchFooter />
     </AppScreen>
   );
 }

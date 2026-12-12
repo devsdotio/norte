@@ -8,7 +8,8 @@ import {
   doorSettlementDueCentavos,
   phpToCentavos,
 } from "@norte/shared";
-import { ScrollView, View } from "react-native";
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import {
   AppHeader,
@@ -17,12 +18,16 @@ import {
   Card,
   Chip,
   HeaderBadge,
+  Icon,
   KitButton,
+  ListRow,
   Notice,
   OptionCard,
   Section,
   TextField,
   color,
+  font,
+  radius,
   space,
 } from "@/components/kit";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
@@ -74,6 +79,11 @@ export type CustomerHomeViewProps = {
     onDropoff: (v: string) => void;
     pickupHint: string;
     onPickupHint: (v: string) => void;
+    /** Tap to add a common item to the description. */
+    quickItems?: { item: string; added: boolean }[];
+    onQuickItem?: (item: string) => void;
+    /** One-tap budget amounts (PHP), already within any new-customer limit. */
+    budgetPresets?: number[];
   };
   /** Pins and the quoted fee (F3.3). */
   delivery: DeliverySectionProps;
@@ -135,6 +145,11 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
   // Create button, so a second order isn't placed by accident. Once it is
   // delivered or cancelled, the form comes back for the next one.
   const showForm = !hasActive;
+  // Optional fields stay folded until wanted (or already filled), so the form asks less up front.
+  const [showStore, setShowStore] = useState(() => form.pickupHint.trim() !== "");
+  const [showProof, setShowProof] = useState(
+    () => !!p.sellerProof && (p.sellerProof.screenshotAdded || p.sellerProof.note !== ""),
+  );
   const paysStore = p.payment?.choice === SettlementMode.CustomerPaidSeller;
   const budgetHint =
     p.payment?.capHint ??
@@ -178,6 +193,20 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             accessibilityLabel={p.padeliver ? "What to pick up" : "What to buy"}
             multiline
           />
+          ) : null}
+          {showForm && form.quickItems?.length && form.onQuickItem ? (
+            // Common items, one tap each: less typing for the usual errands.
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              style={{ marginHorizontal: -space.xl, marginTop: space.sm }}
+              contentContainerStyle={{ gap: space.xs, paddingHorizontal: space.xl }}
+            >
+              {form.quickItems.map(({ item, added }) => (
+                <QuickItem key={item} label={item} added={added} onPress={() => form.onQuickItem?.(item)} />
+              ))}
+            </ScrollView>
           ) : null}
         </AppHeader>
       }
@@ -266,6 +295,18 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               hint={budgetHint}
             />
             )}
+            {p.padeliver || !form.budgetPresets?.length ? null : (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }} accessibilityLabel="Quick budget">
+                {form.budgetPresets.map((php) => (
+                  <Chip
+                    key={php}
+                    label={peso(php)}
+                    selected={Number.parseFloat(form.budget.replace(/,/g, "")) === php}
+                    onPress={() => form.onBudget(String(php))}
+                  />
+                ))}
+              </View>
+            )}
             <TextField
               label="Drop-off landmark"
               testID="request-dropoff-landmark"
@@ -275,6 +316,9 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               placeholder="e.g. blue gate near Bogo Plaza"
               hint="Helps your rider find the exact door."
             />
+            {!p.padeliver && !showStore ? (
+              <KitButton variant="quiet" icon="storefront-outline" label="Add a store name (optional)" onPress={() => setShowStore(true)} />
+            ) : (
             <TextField
               label={p.padeliver ? "Pickup details" : "Store name (optional)"}
               icon={p.padeliver ? "cube-outline" : "storefront-outline"}
@@ -283,6 +327,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               placeholder={p.padeliver ? "e.g. Maria at Gaisano customer service, 0917 123 4567" : "e.g. Gaisano Bogo grocery"}
               hint={p.padeliver ? "Who to meet or where to ask, so your rider finds it." : undefined}
             />
+            )}
           </View>
         </Card>
       </Section>
@@ -309,7 +354,20 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </Section>
       ) : null}
 
-      {showForm && p.padeliver && p.sellerProof ? (
+      {showForm && p.padeliver && p.sellerProof && !showProof ? (
+        <Card key="seller-proof-closed" flush>
+          <ListRow
+            icon="receipt-outline"
+            iconTone="coral"
+            label="Already paid the seller?"
+            detail="Optional: add the payment screenshot or order details."
+            divider={false}
+            onPress={() => setShowProof(true)}
+          />
+        </Card>
+      ) : null}
+
+      {showForm && p.padeliver && p.sellerProof && showProof ? (
         <Section
           key="seller-proof"
           title="Already paid the seller? (optional)"
@@ -342,3 +400,50 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
     </AppScreen>
   );
 }
+
+/** A common item: tap to add it to the list; shows a tick once it is there. */
+function QuickItem({ label, added, onPress }: { label: string; added: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={added ? `${label}, added` : `Add ${label}`}
+      accessibilityState={{ selected: added }}
+      onPress={onPress}
+      style={({ pressed }) => [quick.chip, added && quick.chipAdded, pressed && quick.pressed]}
+    >
+      <Icon name={added ? "checkmark" : "add"} size={14} color={added ? color.blue : color.white} />
+      <Text style={[quick.text, added && quick.textAdded]} maxFontSizeMultiplier={1.2}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+const quick = StyleSheet.create({
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minHeight: 34,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.55)",
+    backgroundColor: "rgba(255, 255, 255, 0.12)",
+  },
+  chipAdded: {
+    backgroundColor: color.white,
+    borderColor: color.white,
+  },
+  pressed: {
+    opacity: 0.8,
+  },
+  text: {
+    fontFamily: font.bold,
+    fontSize: 13,
+    color: color.white,
+  },
+  textAdded: {
+    color: color.blue,
+  },
+});

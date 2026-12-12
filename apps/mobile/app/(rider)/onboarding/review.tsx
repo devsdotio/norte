@@ -13,7 +13,7 @@ import {
   missingVehicleFields,
   type RiderIdentityInput,
 } from "@norte/shared";
-import { useRouter, type Href } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -35,6 +35,7 @@ import {
   type,
 } from "@/components/kit";
 import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { SideSwitchFooter } from "@/features/shared/SideSwitchRow";
 import { useOnboardingNav } from "@/features/rider/onboarding-flow";
 import { TIER } from "@/features/shared/tiers";
 import { friendlyRiderKycError } from "@/lib/rider-errors";
@@ -191,7 +192,7 @@ export default function RiderReviewScreen() {
     setJustSubmitted(true);
   }
 
-  const goHome = () => router.replace("/(rider)/home" as Href);
+  const goHome = () => router.replace("/(rider)/(tabs)/home");
 
   const header = onboardingHeader({
     step: "Review",
@@ -455,6 +456,8 @@ export default function RiderReviewScreen() {
           }}
         />
       ) : null}
+
+      <SideSwitchFooter />
 
       <Dialog
         visible={justSubmitted}

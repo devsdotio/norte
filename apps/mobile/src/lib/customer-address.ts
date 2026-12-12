@@ -7,6 +7,9 @@ import { PROTOTYPE_MODE } from "@/prototype/mode";
 import { supabase } from "./supabase";
 import { friendlyError } from "./friendly-errors";
 
+// Prototype mode keeps the customer's name, consent and place across reloads (AsyncStorage works on web too).
+if (PROTOTYPE_MODE) proto.setPrototypeStorage(AsyncStorage);
+
 /** A customer's saved place (ADR-023). */
 export type CustomerAddress = {
   id: string;
@@ -112,20 +115,4 @@ export async function markPlaceSkipped(userId: string): Promise<void> {
 export async function clearPlaceSkipped(userId: string): Promise<void> {
   protoSkipped.delete(userId);
   await AsyncStorage.removeItem(skipKey(userId)).catch(() => undefined);
-}
-
-/**
- * Sign-up: whether to offer the Location step next (no saved place, not
- * skipped). If the check fails, offer it; it can still be skipped.
- */
-export async function shouldOfferPlaceStep(userId: string | undefined): Promise<boolean> {
-  try {
-    const [{ address }, skipped] = await Promise.all([
-      fetchDefaultCustomerAddress(),
-      userId ? hasSkippedPlace(userId) : Promise.resolve(false),
-    ]);
-    return !address && !skipped;
-  } catch {
-    return true;
-  }
 }

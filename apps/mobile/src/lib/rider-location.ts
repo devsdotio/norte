@@ -28,30 +28,103 @@ export async function requestRiderLocationPermission(): Promise<{
   return { granted: true };
 }
 
+/** A recent fix this accurate is used at once instead of waiting for a new one. */
+const QUICK_FIX = { maxAgeMs: 15_000, requiredAccuracyMeters: 50 };
+/** How long to wait for a precise fix before settling for a rougher recent one. */
+const PRECISE_TIMEOUT_MS = 8_000;
+
+function toCoords(position: Location.LocationObject): RiderGpsCoords {
+  return {
+    lng: position.coords.longitude,
+    lat: position.coords.latitude,
+    accuracyMeters: position.coords.accuracy,
+  };
+}
+
+/**
+ * One position, fast and accurate: a recent precise fix if the phone has one; otherwise a new high-accuracy fix,
+ * falling back to the last known position (up to 2 minutes old) if that takes too long.
+ */
 export async function readRiderGps(): Promise<{
   coords?: RiderGpsCoords;
   error?: string;
+  /** With `error`: Norte isn't allowed to see the location, as opposed to the phone not finding one. */
+  denied?: boolean;
 }> {
   if (PROTOTYPE_MODE) return { coords: proto.PROTO_COORDS };
   const perm = await requestRiderLocationPermission();
   if (!perm.granted) {
-    return { error: perm.error };
+    return { error: perm.error, denied: true };
   }
 
   try {
-    const position = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
+    const quick = await Location.getLastKnownPositionAsync({
+      maxAge: QUICK_FIX.maxAgeMs,
+      requiredAccuracy: QUICK_FIX.requiredAccuracyMeters,
     });
-    return {
-      coords: {
-        lng: position.coords.longitude,
-        lat: position.coords.latitude,
-        accuracyMeters: position.coords.accuracy,
-      },
-    };
+    if (quick) return { coords: toCoords(quick) };
+
+    const precise = Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), PRECISE_TIMEOUT_MS));
+    const position = await Promise.race([precise, timeout]);
+    if (position) return { coords: toCoords(position) };
+
+    const rough = await Location.getLastKnownPositionAsync({ maxAge: 120_000 });
+    if (rough) return { coords: toCoords(rough) };
+    // Nothing recent at all: wait for the precise fix after all.
+    return { coords: toCoords(await precise) };
   } catch (err: unknown) {
     return {
       error: err instanceof Error ? err.message : "We couldn't find your location. Check that location is turned on.",
     };
+  }
+}
+
+/**
+ * Follows the phone's position while the app is open (online riders). Calls `onFix` with every new fix; the caller
+ * decides which to send (`shouldPushFix` in @norte/shared). Returns a stop function.
+ */
+export async function watchRiderGps(
+  onFix: (fix: RiderGpsCoords & { atMs: number }) => void,
+  onError: (message: string) => void,
+): Promise<() => void> {
+  if (PROTOTYPE_MODE) {
+    onFix({ ...proto.PROTO_COORDS, atMs: Date.now() });
+    return () => {};
+  }
+  const perm = await requestRiderLocationPermission();
+  if (!perm.granted) {
+    onError(perm.error ?? "Location permission is required.");
+    return () => {};
+  }
+  try {
+    const sub = await Location.watchPositionAsync(
+      // High accuracy, but only wake for a new fix every 5 s or 10 m: precise without draining the battery.
+      { accuracy: Location.Accuracy.High, timeInterval: 5_000, distanceInterval: 10 },
+      (position) => onFix({ ...toCoords(position), atMs: position.timestamp || Date.now() }),
+      (message) => onError(message),
+    );
+    return () => sub.remove();
+  } catch (err: unknown) {
+    onError(err instanceof Error ? err.message : "We couldn't follow your location. Check that location is turned on.");
+    return () => {};
+  }
+}
+
+/**
+ * The phone's position only if location access was already given: never asks (used on Home, where a sudden
+ * permission prompt would be out of place). Null when not allowed or not available.
+ */
+export async function readGrantedPosition(): Promise<RiderGpsCoords | null> {
+  if (PROTOTYPE_MODE) return proto.PROTO_COORDS;
+  try {
+    const { status } = await Location.getForegroundPermissionsAsync();
+    if (status !== Location.PermissionStatus.GRANTED) return null;
+    const recent = await Location.getLastKnownPositionAsync({ maxAge: 60_000, requiredAccuracy: 200 });
+    if (recent) return toCoords(recent);
+    const fresh = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    return toCoords(fresh);
+  } catch {
+    return null;
   }
 }

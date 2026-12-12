@@ -15,7 +15,8 @@ import {
   markPlaceSkipped,
   type CustomerAddress,
 } from "./customer-address";
-import { getAppFlavor } from "./flavor";
+import { needsPlaceStep } from "./entry-route";
+import { useSide } from "./side-context";
 
 type CustomerPlaceValue = {
   /** The customer's default place, once loaded. */
@@ -30,34 +31,46 @@ type CustomerPlaceValue = {
   skip: () => Promise<void>;
 };
 
+/** Wait before re-reading a saved place that failed to load. */
+const PLACE_RETRY_MS = 1500;
+
 const CustomerPlaceContext = createContext<CustomerPlaceValue | null>(null);
 
-/** Loads the signed-in customer's saved place (customer flavor only). */
+/** Loads the signed-in account's saved place, only while it is on the ordering side (F1.13). */
 export function CustomerPlaceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const isCustomer = getAppFlavor() === "customer";
+  const isCustomer = useSide().side === "customer";
   const userId = isCustomer ? (user?.id ?? null) : null;
 
   const [place, setPlaceState] = useState<CustomerAddress | null>(null);
   const [skipped, setSkipped] = useState(false);
+  // The saved place couldn't be read (network): unknown, not missing, so the Location step isn't asked again.
+  const [readFailed, setReadFailed] = useState(false);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
 
   useEffect(() => {
     if (!userId) {
       setPlaceState(null);
       setSkipped(false);
+      setReadFailed(false);
       setLoadedFor(null);
       return;
     }
     let cancelled = false;
-    void Promise.all([fetchDefaultCustomerAddress(), hasSkippedPlace(userId)]).then(
-      ([result, wasSkipped]) => {
-        if (cancelled) return;
-        setPlaceState(result.address);
-        setSkipped(wasSkipped);
-        setLoadedFor(userId);
-      },
-    );
+    // One retry after a short wait covers a brief network drop at launch.
+    const readPlace = async () => {
+      const first = await fetchDefaultCustomerAddress();
+      if (!first.error) return first;
+      await new Promise((resolve) => setTimeout(resolve, PLACE_RETRY_MS));
+      return fetchDefaultCustomerAddress();
+    };
+    void Promise.all([readPlace(), hasSkippedPlace(userId)]).then(([result, wasSkipped]) => {
+      if (cancelled) return;
+      setPlaceState(result.address);
+      setReadFailed(!!result.error);
+      setSkipped(wasSkipped);
+      setLoadedFor(userId);
+    });
     return () => {
       cancelled = true;
     };
@@ -75,11 +88,11 @@ export function CustomerPlaceProvider({ children }: { children: ReactNode }) {
       place,
       loading,
       skipped,
-      needsPlace: !!userId && !loading && !place && !skipped,
+      needsPlace: needsPlaceStep({ signedIn: !!userId, loading, hasPlace: !!place, skipped, readFailed }),
       setPlace: setPlaceState,
       skip,
     };
-  }, [userId, loadedFor, place, skipped, skip]);
+  }, [userId, loadedFor, place, skipped, readFailed, skip]);
 
   return <CustomerPlaceContext.Provider value={value}>{children}</CustomerPlaceContext.Provider>;
 }

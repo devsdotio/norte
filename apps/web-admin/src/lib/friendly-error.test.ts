@@ -43,6 +43,16 @@ describe("friendlyAdminError", () => {
     expect(friendlyAdminError(new Error("top-up not found"), FALLBACK)).toMatch(/couldn't find that top-up/);
   });
 
+  it("explains a report that can't be reviewed (F5.5)", () => {
+    expect(friendlyAdminError(new Error("report not found"), FALLBACK)).toMatch(/couldn't find that report/);
+    for (const message of [
+      "You cannot review an errand you are part of.",
+      "This report is already reviewed. Refresh the page to see the latest.",
+    ]) {
+      expect(friendlyAdminError(new Error(message), FALLBACK)).toBe(message);
+    }
+  });
+
   it("hides technical messages behind the fallback", () => {
     expect(friendlyAdminError(new Error("release_errand_float_on_cancel: errand is already cancelled"), FALLBACK)).toBe(
       FALLBACK,

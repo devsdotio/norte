@@ -37,6 +37,9 @@ const KNOWN: readonly [RegExp, string][] = [
   [/cannot cancel/i, "This errand can't be cancelled anymore. Pull down to see the latest."],
   [/errand not found/i, "We couldn't find that errand. It may have been cancelled."],
 
+  // Chat
+  [/message not found/i, "That message is no longer there."],
+
   // Rider: running an errand
   [/rider not approved|must be approved first/i, "Your rider account needs to be approved first."],
   [/go online before/i, "Go online first, then try again."],

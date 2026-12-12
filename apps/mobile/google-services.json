@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "295400586202",
+    "project_id": "norte-16aef",
+    "storage_bucket": "norte-16aef.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:295400586202:android:607b3632d83d4b8bb1dee3",
+        "android_client_info": {
+          "package_name": "com.norte"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB7DRFFqvTJtL4BRojJh00n7QQDodongUA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

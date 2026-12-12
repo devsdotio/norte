@@ -3,11 +3,14 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-10 · by Rendyll with Claude Code (staging check started: status docs refreshed, staging → main PR, by-hand checks; logo + splash merged to staging, PR 39)
+**Last updated:** 2026-12-12 · by Rendyll with Claude Code (PRs 48–51 merged to staging; chat on hosted)
 
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
+- F1.13 / F1.14 / F5.7 / F6.4 / F5.5 · **merged to staging 2026-12-12** (PRs 48, 49, 50, 51), migration `20251212090000` and `send-push` on hosted · one app "Norte" (ADR-043), welcome choice (ADR-044), rider tabs + earnings, in-errand chat (ADR-038) · nightly emulator flows pass, chat included · **next: phone check with the dev build** (`pnpm live`): customer account, repeated sign-in/out, a push each way, a chat with a photo, reports in admin · logs `sessions/2026-12-12-rendyll-{one-app,welcome,rider-tabs,chat}.md`
+- F5.6 part 2 · merged to staging (PRs 45, 46) · **on in hosted 2026-12-11** (migration, `send-push`, secret, `push_settings`); rider dev build done, **push seen arriving on a phone 2026-12-11** · push with the app closed (ADR-032): EAS build setup (`eas.json`, dev client), `push_tokens` + `send-push` Edge Function, token registration + tap routing
+- F1.12 · `feat/F1.12-app-lock` · built 2026-12-10, PR to staging · app lock: one SMS per phone, then PIN/fingerprint; riders required (ADR-042, spec `docs/superpowers/specs/2026-12-10-app-lock-design.md`) · not yet tried on a phone
 - ~~F1.4/F1.5 · `feat/rendyll-phase2`~~ · merged; `kyc-upload` v2 on hosted
 - F1.8 · `feat/F1.8-rider-trust-lock` · merged to staging (PRs 9, 10); follow-up audit + pending-rider fix in PR 14 · on hosted
 - F3.1 / F3.3 / F7.5 · `docs/maps-distance-fees` · started 2026-12-03 · OpenFreeMap maps + distance-based fares configured per zone (ADR-025/026, `docs/plans/maps-distance-fees.md`) · step 1 docs (PR 15) · step 2 fare config + admin editor merged (PR 16) · step 3 quotes (server) merged (PR 17) · step 4 app map + pins + quote UI on `feat/F3.3-map-ui` (PR 18) · fare + quote migrations applied to hosted 2026-12-03
@@ -22,9 +25,10 @@
 - ~~F1.2 / F1.11 / F2.4 (partial) · `feat/F1.2-customer-trust`~~ · merged to staging (PR 32) 2026-12-05 · customer name + privacy consent, ₱300 starter cap with "I'll pay the store myself", rider-visible track record, customer suspend + no-show marking (ADR-033) · 4 migrations `20251206090000`–`20251206120000` **on hosted** 2026-12-05 · **next: redeploy web-admin from staging, then ship the mobile build** · not tried on a phone or in the browser · open: final privacy notice text (launch blocker), per-customer total cap vs per errand, seller proof on pay-the-store Pabili
 - Design round 2026-12-07 · `docs/design-round-2026-12-07` · specs approved (`docs/superpowers/specs/2026-12-07-*`), ADR-034…040, docs updated, `docs/RISK_SCENARIOS.md` · build order, each its own plan and PRs:
   1. ~~**Test hardening** (ADR-034)~~ · **merged to staging (PR 36) 2026-12-10**: permission matrix + per-actor SQL, property tests, races, HTTP flows on every PR, nightly Playwright (admin, daily) and Maestro (mobile, Mon/Thu; scheduled runs start only once `nightly-e2e.yml` is on `main` and check out `staging`, until then run it with `workflow_dispatch`), lint ratchet (`--max-warnings` mobile 168, web-admin 2, shared 0; `docs/team/LINT_BASELINE.md`), `docs/RISK_SCENARIOS.md` · adds migration `20251207090000_permission_fixes.sql` (revokes EXECUTE on 35 internal triggers/helpers, found by SQL `permission_matrix`) · **on hosted** 2026-12-10 · next: get `nightly-e2e.yml` onto `main` so the schedule starts
-  2. **Pabili ordering v2** (F3.1 Google maps, F3.3 road distance, F2.7 store list, F5.5 chat; ADR-035–038) · claimed · **touches the Pabili form (`request.tsx`): coordinate with Dev B's Request-screen work on `xyp-frontend` before starting**
+  2. **Pabili ordering v2** (F3.1 Google maps, F3.3 road distance, F2.7 store list, F5.5 cancel by agreement; ADR-035–038) · claimed · **touches the Pabili form (`request.tsx`): coordinate with Dev B's Request-screen work on `xyp-frontend` before starting**
   3. **Rewards and ratings** (F9.1–F9.4, F7.3; ADR-039/040) · claimed
 - Staging check · `docs/staging-check-2026-12-10` · started 2026-12-10 · no new features: refresh stale status docs, open `staging` → `main` (starts nightly e2e), redeploy web-admin from staging, click through `PILOT_CHECKLIST.md` in admin + app
+- F1.1 · `feat/F1.1-semaphore-sms-hook` · started 2026-12-10 · P2 real SMS OTP: Supabase Send SMS Hook → Semaphore Edge Function, built and tested without credits; goes live once Semaphore credits + sender name are in place
 - F7.5 follow-up · not started · Bogo fare locked per-km ₱5 + ₱2/km (2026-12-09, `PHASE1_LOCKED.md`), but "Delivery from ₱55" still shows in the customer app (home banner, store page, `StoreCard`) and the web-admin sidebar, read from `PHASE1_BOGO.deliveryFeeBasePhp`; make them follow the zone's fare config
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
@@ -35,6 +39,9 @@
 - F1.7 unit photo · `xyp-frontend` · committed (`90f22c7`), not pushed · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · **on hosted** 2026-12-03 (see below) · SQL tests not run (no Docker)
 - Customer app UI · `xyp-frontend` · staging (to PR 33) merged in 2026-12-06 (`4cc218b`), not pushed · Request screen hides the form while an errand is active, now with the pay-the-store choice · not checked in the app
 - Logo + splash · `xyp-frontend` · committed `7ee62b1`, not pushed · winged-F mark in Electric Blue (`packages/shared/src/brand/logo.ts`, assets, app icons) wired into the mobile auth hero, splash and the admin sidebar/login · adds `react-native-svg` + `expo-splash-screen` · animated launch splash built (`docs/superpowers/plans/2026-12-09-splash-screen.md`); splash → sign-in flight hand-off and header lockup checked by the developer on a phone (Expo Go); native splash/icons still need a dev build · log `sessions/2026-12-09-torresypther-logo.md`
+- Auth flow + splash → Home · `xyp-frontend` · committed `88da810`, not pushed · one entry rule (`src/lib/entry-route.ts`) for launch, Code and Name steps; riders skip the gate; signed-in launch flies the splash into the Home header mark · not checked on a phone · log `sessions/2026-12-10-torresypther-auth-flow-splash.md`
+- F5.2 Home map · `xyp-frontend` · built, **uncommitted** · interactive rider map fills the customer Home header (place button on the logo row, live pill, recenter), "Riders are ready now" card above the tab bar, stores scroll sideways; no search/delivery price (`HomeHeaderMap`) · collapsing map header · Request form shortcuts (quick items, auto category, budget presets) · F5.3 location push filter + position watch (not tried on a phone) · fix: name/location no longer asked on every sign-in · Home map centres on the customer, one-finger pan, no page scroll while panning · migration `20251210090000` on hosted, migration `20251210090000_nearby_riders_preview.sql` on hosted 2026-12-10 (SQL test 10/10 on hosted, rolled back); branch now also carries `20251207090000_permission_fixes.sql` copied from `main` · rls-reviewer findings fixed
+- UI/UX plan · `docs/plans/2026-12-10-ui-ux-enhancements.md` · W1–W6 from 3 audits · **needs both devs on D1–D5** before W1.1/W1.2/W4.6
 - Tab bar · `xyp-frontend` · committed (`ede529b`), not pushed · only the active tab is labelled, in blue · next: PR `xyp-frontend` → `staging` (52 commits) · not checked in the app
 
 ## Up next (shared, ordered)
@@ -76,6 +83,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-12 · Rendyll · One app "Norte" with a welcome choice, rider tabs + earnings and in-errand chat (PRs 48–51). Dev B: the hold on `entry-route.ts`, `rider-entry.tsx`, `launch-ready.ts`, `auth-context.tsx` and the `(auth)` screens is over
 - 2026-12-10 · Rendyll · Merged Dev B's winged-F logo + launch splash into staging (PR 39); `xyp-frontend` has nothing left that staging lacks
 - 2026-12-10 · Rendyll · Test hardening (ADR-034, PR 36): permission matrix, wrong-actor SQL, property + generated fare tests, races, whole-flow scripts, lint ratchet, nightly Playwright + Maestro; migration `20251207090000` on hosted. Bogo delivery fee locked per-km ₱5 + ₱2/km (`PHASE1_LOCKED.md`)
 - 2026-12-09 · Torresypther · Winged-F logo + launch splash (draw → converge → fly into the sign-in header), committed `7ee62b1`

@@ -1,6 +1,7 @@
 import {
   ErrandStatus,
   RequestKind,
+  centavosToPhp,
   formatPlace,
   isErrandOpen,
   defaultPaymentChoice,
@@ -59,6 +60,7 @@ import {
   type PabiliCategory,
 } from "@/lib/errands";
 import { readRiderGps } from "@/lib/rider-location";
+import { QUICK_ITEMS, addQuickItem, budgetPresetsPhp, guessCategory, hasQuickItem } from "@/lib/request-shortcuts";
 
 /** Wait this long after a pin moves before asking for a new fee. */
 const QUOTE_DEBOUNCE_MS = 400;
@@ -74,6 +76,13 @@ export default function PabiliRequestScreen() {
   const fromList = list.count > 0;
   const [description, setDescription] = useState(() => (fromList ? list.describe() : ""));
   const [category, setCategory] = useState<PabiliCategory>(() => list.store?.category ?? "grocery");
+  // The category follows what is typed until the customer picks one (or it came from a store's list).
+  const categoryPicked = useRef(fromList && list.store?.category != null);
+  useEffect(() => {
+    if (categoryPicked.current) return;
+    const guess = guessCategory(description);
+    if (guess) setCategory(guess);
+  }, [description]);
   const [budget, setBudget] = useState(() => (fromList ? String(list.approxTotalPhp) : ""));
   const { place } = useCustomerPlace();
   const savedDropoff = place ? formatPlace(place) : "";
@@ -548,9 +557,15 @@ export default function PabiliRequestScreen() {
           description,
           onDescription: setDescription,
           category,
-          onCategory: setCategory,
+          onCategory: (v) => {
+            categoryPicked.current = true;
+            setCategory(v);
+          },
           budget,
           onBudget: setBudget,
+          quickItems: QUICK_ITEMS[kind].map((item) => ({ item, added: hasQuickItem(description, item) })),
+          onQuickItem: (item) => setDescription((d) => addQuickItem(d, item)),
+          budgetPresets: budgetPresetsPhp(goodsLimit == null ? null : centavosToPhp(goodsLimit)),
           dropoff,
           onDropoff: setDropoff,
           pickupHint,

@@ -105,7 +105,9 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | Table | Purpose |
 |-------|---------|
 | `job_offers` | Fastest-rider offers: `job_kind` + `job_id`, `rider_id`, `round`, `status` (`open` / `accepted` / `lost` / `expired` / `declined`), `expires_at`. Index `(rider_id, status)` for the rider's open offers; accept is one RPC that locks the job row, checks one-active-job, float and credit, and closes the other offers |
-| `push_tokens` | Expo push token per device: `profile_id`, `token` (unique), `platform`, `last_seen_at`; owner-only RLS |
+| `push_tokens` | **Built** (`20251211090000`): Expo push token per device: `profile_id`, `token` (unique), `platform`, `last_seen_at`; owner-only read, changed only through `register_push_token` / `unregister_push_token` (a token moves to whoever signs in on that phone last) |
+| `push_outbox` | **Built** (`20251211090000`): one row per push, queued by triggers on `errands` (pick, accept, decline/expiry, steps, cancel), `rider_credit_topups` (decision) and `rider_profiles.kyc_status`; never for the person who made the change. `push_claim` / `push_finish` (service key) for the `send-push` Edge Function; given up after 5 tries or a day; purged a week after it finishes. No app access |
+| `push_settings` | **Built**: one row, the `send-push` URL and the secret pg_net sends; no access for apps or the service key. Empty = push off |
 | `zone_service_fee_bands` | Versioned Pabili service-fee bands per zone (`up_to_goods_centavos`, `fee_centavos`), like `zone_fare_config` (ADR-029); quotes and errands gain `service_fee_centavos` |
 
 ### 3c. Maps, stores, rewards (planned, ADR-035–040)
@@ -131,13 +133,14 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 
 | Table | Purpose |
 |-------|---------|
-| `errand_messages` | Trip-scoped chat (ADR-038, planned): sender, body, camera photo path (private bucket), `created_at`, read-at. Open from rider accept until delivered/cancelled; inserts only via `send_errand_message`; readable by the errand's customer, rider and ops. Reports in a separate table |
+| `errand_messages` | **Built** (`20251212090000`): chat per errand (F5.5, ADR-038): sender, recipient, `client_id` (a resend returns the first message), body ≤ 1,000, camera photo path (private bucket `errand-chat`), `created_at`, `read_at`. Open from the rider's accept until delivered/cancelled. Written only through `send_errand_message` (20 a minute) and `mark_errand_messages_read`; read by the errand's customer and rider (RLS) and ops (`admin_errand_messages`). On Realtime |
+| `errand_message_reports` | **Built** (`20251212090000`): one report per message, from its recipient: reason, note, status, review. The reporter sees only their own report without the review columns, so read it with named columns, never `*`. Written through `report_errand_message` and `admin_review_message_report` |
 
 Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips to cold storage when volume warrants (see lifecycle).
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251207090000_permission_fixes.sql` (41 files; all on hosted). `20251207090000` only revokes EXECUTE on 35 internal triggers and helpers (SQL `permission_matrix`, RISK_SCENARIOS P1).
+Migrations live in `supabase/migrations/`; head is `20251212090000_errand_chat.sql` (44 files, all on hosted). `20251207090000` only revokes EXECUTE on 35 internal triggers and helpers (SQL `permission_matrix`, RISK_SCENARIOS P1).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
@@ -146,7 +149,10 @@ Migrations live in `supabase/migrations/`; head is `20251207090000_permission_fi
 | Audit & money | `errand_status_events`, `errand_receipts`, `errand_settlements` | `20251127160000`, `20251129130000`, `20251129140000`, `20251204140000` (`admin_cancel_errand`: ops cancels any open errand with a reason, releases float; service role only, F7.4), `20251204150000` (`errand_cancel_cases`: fronted goods on a cancel after shopping started count as spent and open a case for ops) |
 | Trust | `rider_kyc_documents` (+ review columns), `rider_vehicle_details`, `rider_identities`, `rider_unique_claims`, `rider_kyc_events` | `20251128100000`, `20251201090000`, `20251202090000`, `20251203090000` (save-time validation), `20251203100000` (unit photo), `20251204110000` (admin send back: pending → resubmit, `sent_back` event, F1.10); cron job `20251129150000`, `20251202100000` |
 | Customer trust (ADR-033; on hosted 2026-12-05) | `customer_status_events`; columns on `profiles`, `payment_settings`, `errands`, `errand_cancel_cases` | `20251206090000` (name, privacy consent, status; `customer_complete_profile`, `admin_set_customer_status`), `20251206100000` (starter cap: `customer_order_gate` called by `create_errand` / `create_errand_v2`, `admin_set_customer_trust_settings`), `20251206110000` (`rider_submit_receipt` takes `p_confirm_over_cap`; refuses an over-cap total without it), `20251206120000` (`customer_at_fault`; `customer_track_record` internal; `rider_errand_customer` for the picked rider; `admin_customers`) |
-| **Not migrated** | `ledger_entries`, `payment_intents`, `errand_messages`; planned by ADR-027/032: `job_offers`, `push_tokens` | — |
+| Home map preview (F5.2; on hosted 2026-12-10) | — (read-only RPC) | `20251210090000` (`nearby_riders_preview(zone, lng, lat)`: online approved riders within 5 km as ~250 m cells with counts, no ids; origin snapped to the grid and the cut made cell-to-cell; only cells of 2+ riders get a position, `total` counts all; fix from `last_location_at` in the last 10 min; `authenticated` only) |
+| Chat (F5.5, ADR-038; on hosted 2026-12-12) | `errand_messages`, `errand_message_reports`; `push_outbox.kind` gains `message` | `20251212090000` (RPCs `send_errand_message`, `mark_errand_messages_read`, `errand_threads`, `report_errand_message`, `admin_errand_messages`, `admin_review_message_report`; bucket `errand-chat`; index `errands_rider_created_idx`; SQL `errand_chat`) |
+| **Not migrated** | `ledger_entries`, `payment_intents`; planned by ADR-027: `job_offers` | — |
+| Push (F5.6 part 2, ADR-032; on hosted 2026-12-11, `push_settings` saved) | `push_tokens`, `push_outbox`, `push_settings` | `20251211090000` (`pg_net` call to `send-push` after commit, cron `push-dispatch` each minute and `push-purge` daily; SQL `push_notifications`) |
 | Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are built; the app uses `create_errand_v2`; the old `create_errand` is **service_role only** since `20251204180000` (ADR-031). Same migration: `zone_fare_config.service_fee_bands` (jsonb `[{over_centavos, fee_centavos}]`, ADR-029), `delivery_quotes.goods_centavos` + `service_fee_centavos`, `errands.service_fee_centavos`, `errand_settlements.service_fee_centavos`; helpers `pricing_meters()` (under 150 m prices as 0 m) and `service_fee_for_goods()` (internal) | — |
 
 Every table added above needs its group, RLS policies and access-path indexes in the same migration.
@@ -182,7 +188,7 @@ Test RLS with integration tests (`docs/TESTING.md`).
 | Complete / cancel | Release float in **same** transaction as terminal status |
 | Double accept | Prevented by conditional `UPDATE` row count = 0 → return conflict to client |
 
-Keep transactions **short** — no external HTTP inside DB transactions (call Xendit after commit, reconcile via webhook).
+Keep transactions **short** — no external HTTP inside DB transactions (call Xendit after commit, reconcile via webhook). Queueing a request with `pg_net` is allowed: it is sent only after commit (push, F5.6); its failure must never block the change (the push trigger catches it and the cron retries). Push tables keep `last_seen_at` / `finished_at` instead of `updated_at`.
 
 ## Connection pooling
 

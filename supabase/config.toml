@@ -286,6 +286,16 @@ max_frequency = "5s"
 # Force log out if the user has been inactive longer than the specified duration.
 # inactivity_timeout = "8h"
 
+# Real SMS (F1.1, ADR-041): Auth calls the send-sms Edge Function, which texts through Semaphore.
+# Test numbers above never reach it. Off locally by default; to try it, copy
+# supabase/functions/.env.example to supabase/functions/.env (log mode prints the code), export the
+# same SEND_SMS_HOOK_SECRETS in your shell, uncomment this block, and use a number not listed above.
+# On hosted it is switched on in the Dashboard (README → Real SMS), never with `config push`.
+# [auth.hook.send_sms]
+# enabled = true
+# uri = "http://host.docker.internal:54321/functions/v1/send-sms"
+# secrets = "env(SEND_SMS_HOOK_SECRETS)"
+
 # This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
 # [auth.hook.before_user_created]
 # enabled = true
@@ -430,3 +440,11 @@ enabled = true
 
 [functions.kyc-upload]
 verify_jwt = true
+
+# Called by Auth with a signed webhook, not a user JWT; the function checks the signature.
+[functions.send-sms]
+verify_jwt = false
+
+# Called by Postgres (pg_net) with the push_settings secret, not a user JWT; the function checks it (F5.6).
+[functions.send-push]
+verify_jwt = false

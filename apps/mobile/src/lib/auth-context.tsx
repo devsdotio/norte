@@ -12,9 +12,12 @@ import {
 import { PROTO_USER_ID } from "@/prototype/backend";
 import { PROTOTYPE_MODE, protoDelay } from "@/prototype/mode";
 
+import { appLockStore } from "./app-lock-store";
+import { pushRegistration } from "./push";
+import { fetchOwnRiderPresence, setRiderOnline } from "./rider-presence";
+import { signOutSteps } from "./sign-out";
 import { clearPlaceSkipped } from "./customer-address";
 import { fetchOwnCustomerProfile, type CustomerProfile } from "./customer-profile";
-import { getAppFlavor } from "./flavor";
 import { supabase, supabaseConfigured } from "./supabase";
 import { friendlyOtpVerifyError, friendlyPhoneAuthError, toE164Philippines } from "./phone";
 
@@ -57,9 +60,10 @@ type AuthContextValue = {
     e164Phone: string,
     token: string,
   ) => Promise<{ error?: string; userId?: string }>;
-  signOut: () => Promise<void>;
+  /** `scope: "local"` signs out this phone only (app lock: too many wrong PINs, forgot PIN). */
+  signOut: (options?: { scope?: "global" | "local" }) => Promise<void>;
   /**
-   * Customer flavor: the signed-in person's `display_name` and
+   * The signed-in person's `display_name` and
    * `customer_privacy_version` (F1.2). `null` while loading or if it couldn't
    * be read; see `profileLoading` and `profileError`. Use `profileGate()`
    * to decide the Name step: an unread profile is never a missing one.
@@ -84,9 +88,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [profileLoadedFor, setProfileLoadedFor] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
-  // Only the customer app asks for a name and privacy consent (riders order
-  // through it too); the rider app never reads this.
-  const profileUserId = getAppFlavor() === "customer" ? (session?.user.id ?? null) : null;
+  // Read for every account (F1.13, one app): a rider can switch to ordering at any
+  // moment, and the ordering side asks for a name and privacy consent.
+  const profileUserId = session?.user.id ?? null;
 
   useEffect(() => {
     if (PROTOTYPE_MODE || !supabaseConfigured) {
@@ -175,19 +179,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) {
       return { error: friendlyOtpVerifyError(error.message) };
     }
+    // A fresh SMS sign-in starts the app lock over (F1.12): an old PIN left on this phone no longer counts.
+    if (data.user?.id) await appLockStore.clearLock(data.user.id).catch(() => undefined);
     return { userId: data.user?.id };
   }, []);
 
-  const signOut = useCallback(async () => {
-    // A skipped Location step is offered again on the next sign-in.
-    const userId = session?.user.id;
-    if (userId) await clearPlaceSkipped(userId);
-    if (PROTOTYPE_MODE) {
-      setSession(null);
-      return;
-    }
-    await supabase.auth.signOut();
-  }, [session]);
+  const signOut = useCallback(
+    async (options?: { scope?: "global" | "local" }) => {
+      // A skipped Location step is offered again on the next sign-in; the app lock is set up again too.
+      const userId = session?.user.id;
+      if (userId) await clearPlaceSkipped(userId);
+      if (PROTOTYPE_MODE) {
+        setSession(null);
+        return;
+      }
+      // An online rider goes offline first, then this account's pushes stop on this phone (both need the session;
+      // each gives up when offline), then the sign-out.
+      // Going offline ignores the zone (the RPC clears it): reuse the presence row's, never a second lookup.
+      let zoneId = "";
+      const { error } = await signOutSteps({
+        isOnlineRider: async () => {
+          const presence = userId ? await fetchOwnRiderPresence(userId) : null;
+          zoneId = presence?.zoneId ?? "";
+          return presence?.online ?? false;
+        },
+        goOffline: async () => {
+          const { error: offlineError } = await setRiderOnline({ online: false, zoneId });
+          return { error: offlineError };
+        },
+        unregisterPush: () => pushRegistration.unregister(),
+        signOut: () => supabase.auth.signOut({ scope: options?.scope ?? "global" }),
+      });
+      // Only once signed out: a failed sign-out (offline) keeps the session, so it keeps its lock too.
+      if (!error && userId) await appLockStore.clearLock(userId).catch(() => undefined);
+    },
+    [session],
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({

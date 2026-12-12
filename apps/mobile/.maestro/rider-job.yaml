@@ -1,14 +1,26 @@
-# Rider accepts the customer's Pabili from customer-pabili.yaml, photographs a receipt, delivers,
-# photographs the drop-off and settles; the customer then sees it Delivered.
+# One app: the customer from customer-pabili.yaml signs out and the rider signs in on the same
+# phone; the rider accepts the Pabili, photographs a receipt, delivers, photographs the drop-off
+# and settles; then the customer signs in again and sees it Delivered.
 # Resumable: each one-shot step runs only if the job is at that stage, so a retry continues where
-# the last attempt stopped. env: RIDER_PHONE (number after +63).
-appId: com.norte.rider
+# the last attempt stopped. env: RIDER_PHONE and CUSTOMER_PHONE (numbers after +63).
+appId: com.norte
 name: Rider completes the Pabili
 ---
 - runFlow:
     file: subflows/rider-accept.yaml
     env:
       RIDER_PHONE: ${RIDER_PHONE}
+
+# Tell the customer (F5.5), while the job is open. After delivery the chat is closed and this is skipped.
+- scrollUntilVisible:
+    element: "Message customer(, .*)?"
+    direction: DOWN
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: "Message customer(, .*)?"
+    file: subflows/rider-message.yaml
 
 # Pabili: confirmed → shopping → receipt (moves it to in transit).
 - runFlow:
@@ -18,13 +30,15 @@ name: Rider completes the Pabili
 
 # Receipt, if the job is still shopping. The photo is held in memory until Submit, so a retry
 # takes it again.
+# "Current" sits at the top of Jobs ("Jobs" also names the tab, which is always on screen).
 - scrollUntilVisible:
-    element: "Jobs"
+    element: "Current"
     direction: UP
     timeout: 10000
     optional: true
 - scrollUntilVisible:
     element: "Take receipt photo"
+    centerElement: true
     direction: DOWN
     timeout: 30000
     optional: true
@@ -43,6 +57,7 @@ name: Rider completes the Pabili
       - hideKeyboard
       - scrollUntilVisible:
           element: "Take receipt photo"
+          centerElement: true
           direction: DOWN
       - tapOn: "Take receipt photo"
       - runFlow: subflows/camera-photo.yaml
@@ -52,6 +67,7 @@ name: Rider completes the Pabili
           timeout: 30000
       - scrollUntilVisible:
           element: "Submit receipt & head out"
+          centerElement: true
           direction: DOWN
           timeout: 30000
       - tapOn: "Submit receipt & head out"
@@ -60,4 +76,20 @@ name: Rider completes the Pabili
           timeout: 60000
 
 - runFlow: subflows/rider-dropoff-settle.yaml
-- runFlow: subflows/customer-sees-delivered.yaml
+- runFlow:
+    file: subflows/customer-sees-delivered.yaml
+    env:
+      PHONE: ${CUSTOMER_PHONE}
+
+# The customer reads what the rider wrote; the chat is closed now that the errand is delivered (F5.5).
+# The tab reads "Messages", or "Messages, 1 new" while something is unread.
+- tapOn: "Messages(, .*)?"
+- extendedWaitUntil:
+    visible: "Your rider, .*On my way na po.*"
+    timeout: 30000
+- tapOn: "Your rider, .*On my way na po.*"
+- extendedWaitUntil:
+    visible: "Rider: On my way na po.*"
+    timeout: 30000
+- assertVisible: "This errand has ended, so the chat is closed."
+- tapOn: "Back"

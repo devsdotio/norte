@@ -74,6 +74,8 @@ type FadeInProps = {
   distance?: number;
   /** ms the entrance takes. */
   duration?: number;
+  /** Keep the item hidden and start the entrance once this turns false (e.g. while the launch splash covers it). */
+  hold?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -88,12 +90,14 @@ export function FadeIn({
   delay = 0,
   distance = uiMotion.enterDistance,
   duration = uiMotion.duration.enter,
+  hold = false,
   style,
 }: FadeInProps) {
   const reduce = useReducedMotion();
   const progress = useRef(new Animated.Value(reduceMotion ? 1 : 0)).current;
 
   useEffect(() => {
+    if (hold) return;
     if (reduce) {
       progress.setValue(1);
       return;
@@ -107,7 +111,7 @@ export function FadeIn({
     });
     anim.start();
     return () => anim.stop();
-  }, [reduce, delay, duration, progress]);
+  }, [hold, reduce, delay, duration, progress]);
 
   return (
     <Animated.View

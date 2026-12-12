@@ -1,0 +1,232 @@
+import { chatPreview } from "@norte/shared";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+import {
+  AppHeader,
+  AppScreen,
+  Card,
+  EmptyState,
+  Icon,
+  KitButton,
+  Notice,
+  Section,
+  TOUCH,
+  color,
+  font,
+  space,
+  type,
+} from "@/components/kit";
+import type { ChatThread } from "@/lib/errand-chat";
+
+import { useChats } from "./chat-context";
+import { openChat } from "./chat-nav";
+import { dayLabel, timeLabel } from "./chat-state";
+
+/** The Messages tab on either side: chats people can still write in, then finished ones. */
+export function ChatList() {
+  const { side, threads, error, reload } = useChats();
+  const [refreshing, setRefreshing] = useState(false);
+  const rider = side === "rider";
+
+  useFocusEffect(
+    useCallback(() => {
+      void reload();
+    }, [reload]),
+  );
+
+  async function refresh() {
+    setRefreshing(true);
+    await reload();
+    setRefreshing(false);
+  }
+
+  const open = (threads ?? []).filter((t) => t.open);
+  const past = (threads ?? []).filter((t) => !t.open);
+
+  return (
+    <AppScreen
+      stickyColor={rider ? undefined : color.blue}
+      refreshing={refreshing}
+      onRefresh={() => void refresh()}
+      header={
+        <AppHeader
+          tone={rider ? "graphite" : "blue"}
+          eyebrow={rider ? "Chat with your customer" : "Chat with your rider"}
+          title="Messages"
+        />
+      }
+    >
+      {error && threads ? <Notice key="error">{error}</Notice> : null}
+
+      {threads === null ? (
+        <Card key="loading">
+          {error ? (
+            <EmptyState
+              icon="cloud-offline-outline"
+              title="Couldn't load your messages"
+              body={error}
+              action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={() => void refresh()} />}
+            />
+          ) : (
+            <EmptyState icon="chatbubbles-outline" loading title="Loading messages…" />
+          )}
+        </Card>
+      ) : threads.length === 0 ? (
+        <Card key="empty">
+          <EmptyState
+            icon="chatbubbles-outline"
+            title="No messages yet"
+            body={
+              rider
+                ? "Once you accept a job, you can chat with the customer here."
+                : "Once a rider confirms your errand, you can chat with them here."
+            }
+          />
+        </Card>
+      ) : null}
+
+      {open.length > 0 ? (
+        <Section key="open" title="Current">
+          <Threads threads={open} />
+        </Section>
+      ) : null}
+      {past.length > 0 ? (
+        <Section key="past" title="Past">
+          <Threads threads={past} />
+        </Section>
+      ) : null}
+    </AppScreen>
+  );
+}
+
+function Threads({ threads }: { threads: ChatThread[] }) {
+  return (
+    <Card>
+      {threads.map((thread, i) => (
+        <ThreadRow key={thread.errandId} thread={thread} divider={i < threads.length - 1} />
+      ))}
+    </Card>
+  );
+}
+
+/** Today shows the time; any other day, the day. */
+function when(iso: string): string {
+  const day = dayLabel(iso, new Date());
+  return day === "Today" ? timeLabel(iso) : day;
+}
+
+function ThreadRow({ thread, divider }: { thread: ChatThread; divider: boolean }) {
+  const { side } = useChats();
+  const name = thread.otherName ?? (side === "rider" ? "Customer" : "Your rider");
+  const errand = thread.description ?? (thread.errandKind === "padeliver" ? "Padeliver" : "Pabili");
+  const preview = chatPreview(thread.last);
+  const unread = thread.unread > 0;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[name, errand, preview, unread ? `${thread.unread} new` : null].filter(Boolean).join(", ")}
+      onPress={() => openChat(side, thread.errandId)}
+      style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}
+    >
+      <View style={styles.avatar}>
+        <Icon name={thread.errandKind === "padeliver" ? "cube-outline" : "bag-handle-outline"} size={20} color={color.text} />
+      </View>
+      <View style={styles.texts}>
+        <View style={styles.line}>
+          <Text style={styles.name} numberOfLines={1}>
+            {name}
+          </Text>
+          {thread.lastAt ? <Text style={styles.when}>{when(thread.lastAt)}</Text> : null}
+        </View>
+        <Text style={styles.errand} numberOfLines={1}>
+          {errand}
+        </Text>
+        <View style={styles.line}>
+          <Text style={[styles.preview, unread && styles.previewUnread]} numberOfLines={1}>
+            {preview}
+          </Text>
+          {unread ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{thread.unread > 99 ? "99+" : thread.unread}</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    paddingVertical: space.md,
+  },
+  divider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: color.border,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  avatar: {
+    width: TOUCH,
+    height: TOUCH,
+    borderRadius: TOUCH / 2,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.lavenderSoft,
+  },
+  texts: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  line: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.sm,
+  },
+  name: {
+    ...type.label,
+    color: color.text,
+    flexShrink: 1,
+  },
+  when: {
+    ...type.micro,
+    color: color.textMuted,
+  },
+  errand: {
+    ...type.caption,
+    color: color.textMuted,
+  },
+  preview: {
+    ...type.caption,
+    color: color.textMuted,
+    flex: 1,
+  },
+  previewUnread: {
+    fontFamily: font.bold,
+    color: color.text,
+  },
+  badge: {
+    minWidth: 20,
+    height: 20,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.danger,
+  },
+  badgeText: {
+    ...type.micro,
+    lineHeight: 14,
+    fontFamily: font.bold,
+    color: color.white,
+  },
+});

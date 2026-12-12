@@ -3,19 +3,20 @@
 # is the only online rider. Run before rider-job.yaml, which accepts this errand.
 # Resumable: a retry reopens the errand from Activity if it was already placed, and picks the
 # rider only if it is still waiting for one.
-appId: com.norte.customer
+appId: com.norte
 name: Customer Pabili to waiting for rider
 ---
 - launchApp:
-    appId: com.norte.customer
+    appId: com.norte
     permissions:
       all: allow
     clearState: true
 - runFlow:
     file: subflows/sign-in.yaml
     env:
-      APP_ID: com.norte.customer
+      APP_ID: com.norte
       PHONE_LOCAL: ${CUSTOMER_PHONE}
+      ROLE: customer
 - runFlow: subflows/customer-home.yaml
 - runFlow:
     file: subflows/customer-open-errand.yaml
@@ -33,6 +34,19 @@ name: Customer Pabili to waiting for rider
           element: "Describe any errand"
           direction: DOWN
       - tapOn: "Describe any errand"
+      # Home can still be loading and move the row as the tap lands: tap once more if the form didn't open.
+      - extendedWaitUntil:
+          visible: "What do you need\\?"
+          timeout: 15000
+          optional: true
+      - runFlow:
+          when:
+            notVisible: "What do you need\\?"
+          commands:
+            - scrollUntilVisible:
+                element: "Describe any errand"
+                direction: DOWN
+            - tapOn: "Describe any errand"
       - extendedWaitUntil:
           visible: "What do you need\\?"
           timeout: 15000
@@ -53,16 +67,20 @@ name: Customer Pabili to waiting for rider
           element:
             id: "request-budget"
           direction: DOWN
-      - tapOn:
-          id: "request-budget"
+      - runFlow:
+          file: subflows/focus-field.yaml
+          env:
+            ID: "request-budget"
       - inputText: "250"
       - hideKeyboard
       - scrollUntilVisible:
           element:
             id: "request-dropoff-landmark"
           direction: DOWN
-      - tapOn:
-          id: "request-dropoff-landmark"
+      - runFlow:
+          file: subflows/focus-field.yaml
+          env:
+            ID: "request-dropoff-landmark"
       - inputText: "Blue gate beside Bogo Plaza"
       - hideKeyboard
       - scrollUntilVisible:

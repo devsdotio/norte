@@ -59,6 +59,7 @@ pnpm test:e2e             # rider flow over HTTP — FRESH local stack only, it 
 pnpm test:e2e:races       # concurrency races — local stack, after test:e2e (phones 6399902xxxxx)
 pnpm test:e2e:flows       # whole-flow tests — local stack, after the races (phones 6399903xxxxx); add a flow name to run one
 pnpm test:e2e:seed        # seed the nightly device/admin users into a local stack (writes scripts/e2e/.seed.json)
+pnpm test:functions       # Edge Function logic, node --test on the .ts files (Node 22.18+; CI job `functions`)
 node scripts/gen-fare-cases.mjs          # regenerate the fare cases the SQL test `fares_generated` compares against shared
 node scripts/gen-fare-cases.mjs --check  # fail if the generated fixture is stale (CI)
 ```
@@ -70,7 +71,7 @@ Workflow: **`.github/workflows/ci.yml`** runs on:
 - **Push** to `main` or `staging`
 - **Pull requests** (skips when the diff is **markdown-only**, to save free minutes)
 
-Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm lint` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs` → `scripts/e2e/races.mjs` → `scripts/e2e/flows/run.mjs`.
+Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm lint` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs` → `scripts/e2e/races.mjs` → `scripts/e2e/flows/run.mjs` → `scripts/e2e/sms-hook.mjs` (the job turns the `send-sms` hook on in log mode before `supabase start`; a non-test number gets its code through the real hook and signs in, phones `6399904xxxxx`, ADR-041). Job **functions**: `pnpm test:functions` on Node 22.
 
 | Plan | Cost |
 |------|------|
@@ -86,7 +87,7 @@ Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm 
 Runs on a schedule and on demand (`gh workflow run nightly-e2e.yml --ref <branch>`, which runs both jobs). **Scheduled runs start only once `nightly-e2e.yml` is on the default branch (`main`)**; until then run it with `workflow_dispatch`. GitHub runs a schedule from the default branch's copy of the file, but each job's checkout takes `staging` on scheduled runs (`ref: ${{ github.event_name == 'schedule' && 'staging' || github.ref }}`), so the nightly tests staging, where features merge, not a rarely updated `main`. **admin** runs every night at 02:00 Manila; **mobile** only on Monday and Thursday at 02:30 Manila (its own cron). The repo is private (2,000 free Actions minutes a month), and two release builds plus an emulator run cost far more than the admin job. Two jobs, each on its own fresh local stack seeded by `node scripts/e2e/seed-devices.mjs` (mobile seeds after its builds, just before the emulator run):
 
 - **admin**: Playwright against web-admin (`apps/web-admin/e2e`).
-- **mobile**: builds the customer and rider release APKs (one `expo prebuild --platform android --clean` per flavor, then `./gradlew assembleRelease`, signed with the debug keystore, Supabase URL `http://10.0.2.2:54321` and the local anon key; `NORTE_E2E_CLEARTEXT=1` lets only this build use http, see `apps/mobile/app.config.ts`), boots an API 34 emulator whose back camera is the virtual scene, and runs `scripts/e2e/maestro-android.sh`: `customer-pabili.yaml` → `rider-job.yaml` → `padeliver.yaml`, in that order (the rider accepts the customer's errand), each retried once. All three run even if one fails: `rider-job` is skipped when `customer-pabili` failed, since it needs that errand, and the script exits non-zero if any flow failed.
+- **mobile**: builds one release APK, `dist/norte.apk` (`expo prebuild --platform android --clean`, then `./gradlew assembleRelease`, signed with the debug keystore, Supabase URL `http://10.0.2.2:54321` and the local anon key; `NORTE_E2E_CLEARTEXT=1` lets only this build use http, see `apps/mobile/app.config.ts`), boots an API 34 emulator whose back camera is the virtual scene, and runs `scripts/e2e/maestro-android.sh`: `customer-pabili.yaml` → `rider-job.yaml` → `padeliver.yaml`, in that order (the rider accepts the customer's errand), each retried once. All three run even if one fails: `rider-job` is skipped when `customer-pabili` failed, since it needs that errand, and the script exits non-zero if any flow failed.
 
 **Known gap:** the spec's Maestro customer sign-up (name + privacy consent screen) is not driven on a device: `seed-devices.mjs` completes the device customer's profile, so the flows start signed in. The consent columns are covered by SQL `customer_profile_trust` only. Maestro is pinned to the version of the last green run (`MAESTRO_VERSION` in `scripts/e2e/maestro-android.sh`).
 
@@ -100,14 +101,14 @@ A failing job uploads its report (Playwright's, or Maestro's `maestro-out/` with
 
 **Seeded credentials are per run.** The seed writes them to `scripts/e2e/.seed.json` (git-ignored): the admin's generated email and password, and the device phones (customer, rider, Padeliver customer). The device phones sign in with code `123456` (`[auth.sms.test_otp]` in the local `supabase/config.toml` only). Nothing is shared between runs or with the hosted project.
 
-**Run one Maestro flow locally**. You need an Android emulator running, both APKs built as above and installed, and [Maestro](https://maestro.dev) installed:
+**Run one Maestro flow locally**. You need an Android emulator running, the APK built as above and installed, and [Maestro](https://maestro.dev) installed:
 
 ```bash
 npx supabase start && node scripts/e2e/seed-devices.mjs
 adb emu geo fix 124.0057 11.0517          # GPS in Bogo
 maestro test -e CUSTOMER_PHONE=9171234567 apps/mobile/.maestro/customer-pabili.yaml
 # rider-job.yaml needs RIDER_PHONE=9171234568; padeliver.yaml needs PADELIVER_PHONE=9171234569 and RIDER_PHONE
-bash scripts/e2e/maestro-android.sh       # all three in order, with retries (APKs in dist/)
+bash scripts/e2e/maestro-android.sh       # all three in order, with retries (APK in dist/)
 ```
 
 Phones go without the 63 prefix (the app's field already shows +63). Run `rider-job` right after `customer-pabili`: a rider has five minutes to accept a pick.

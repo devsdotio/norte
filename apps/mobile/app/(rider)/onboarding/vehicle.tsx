@@ -32,6 +32,7 @@ import {
   type IconName,
 } from "@/components/kit";
 import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { SideSwitchFooter } from "@/features/shared/SideSwitchRow";
 import {
   useOnboardingDraft,
   useOnboardingNav,
@@ -440,6 +441,7 @@ export default function RiderVehicleScreen() {
           the photo is all ops needs here.
         </Notice>
       )}
+      <SideSwitchFooter />
     </AppScreen>
   );
 }

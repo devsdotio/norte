@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { font, Icon } from "@/components/kit";
 import { Field } from "@/components/ui";
+import { useAppLockStatus } from "@/lib/app-lock-context";
 
 type BarangayPickerProps = {
   visible: boolean;
@@ -21,6 +22,8 @@ type BarangayPickerProps = {
 export function BarangayPicker({ visible, selected, onSelect, onClose }: BarangayPickerProps) {
   const [query, setQuery] = useState("");
   const results = useMemo(() => searchBarangays(query), [query]);
+  // Native modals sit above the app lock (F1.12): hide them while it shows; they come back on unlock.
+  const locked = useAppLockStatus() === "locked";
 
   function close() {
     setQuery("");
@@ -29,7 +32,7 @@ export function BarangayPicker({ visible, selected, onSelect, onClose }: Baranga
 
   return (
     <Modal
-      visible={visible}
+      visible={visible && !locked}
       animationType="slide"
       presentationStyle="pageSheet"
       onRequestClose={close}

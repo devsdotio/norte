@@ -10,7 +10,7 @@ Single repo for mobile, web-admin, and shared packages. Types and Zod schemas mu
 
 ## ADR-002 — Single mobile app, multiple flavors
 
-**Status:** Accepted
+**Status:** Superseded by ADR-043 (2026-12-11)
 
 One Expo app (`apps/mobile`) with build flavors for customer vs rider. Shared navigation where sensible; role-specific route groups.
 
@@ -154,7 +154,7 @@ A rider account is one person: one phone, one government ID number, one license 
 
 **Statuses.** `rejected` carries a reason and may be resubmitted; `suspended` blocks everything. Leaving `approved` forces the rider offline. Suspending returns an unanswered pick to the customer; a confirmed errand stays with the rider to finish, because they may hold the customer's goods. Every remark is appended to `rider_kyc_events`.
 
-**One login, two apps.** A phone number is one person: the same login may use the customer and rider apps. Rider data hangs off `rider_profiles`, so being a rider is an extension of the account rather than a role switch. A rider still cannot take their own errand.
+**One login, two apps** (one app since ADR-043). A phone number is one person: the same login may use the customer and rider apps. Rider data hangs off `rider_profiles`, so being a rider is an extension of the account rather than a role switch. A rider still cannot take their own errand.
 
 **Busy from the pick.** A rider counts as busy from the moment a customer picks them, through the 5-minute confirm window, not only after they confirm. Otherwise two customers wait on one rider and one of them always loses.
 
@@ -268,7 +268,9 @@ The customer places the pins, so the server must not trust them blindly.
 
 ## ADR-032 — Push notifications and live status
 
-**Status:** Accepted (2026-12-04) — not built (F5.6).
+**Status:** Accepted (2026-12-04). Part 1 (live status) built 2026-12-04; part 2 (push) built 2026-12-11 — off until the Expo projects, Firebase and `push_settings` exist (README → Push notifications).
+
+**How push is built (2026-12-11):** triggers queue one `push_outbox` row per event, in the same transaction as the change, and never for the person who made it. `pg_net` then calls the `send-push` Edge Function (only if the change commits); it claims waiting pushes with the service key, sends them to the Expo push API in batches of 100, and deletes tokens Expo reports as `DeviceNotRegistered`. A cron job retries every minute; a push is given up after 5 tries or a day. Kinds and tap routes live in `@norte/shared` `push.ts`. Riders get a high-priority "jobs" Android channel; a pick shows no banner while the app is open (the in-app alert already buzzes). Delivery receipts (Expo's second step) are not read yet.
 
 - **Expo push notifications** (free) for: a new job offer or pick (rider), status changes (customer), top-up approved or rejected (rider), KYC decisions (rider).
 - Device tokens in `push_tokens` (one row per device, owner-only RLS); sending happens server-side (Edge Function or database trigger → queue), never from the other user's phone.
@@ -298,7 +300,7 @@ The loss to guard against is a fake **Pabili with `rider_fronts_cod`**: the ride
 - **Permission matrix** (`supabase/tests/permission_matrix.test.sql`): every `public` function and table grant has an expected answer per role, and a new one without an entry fails CI. Behaviour checks per actor cover every trust/money RPC and every client-callable RPC. A hole it finds is fixed with a migration after an `rls-reviewer` pass, never tested around.
 - **Property tests** (fast-check, shared only) for fare, door total, starter cap and later rewards. A generated SQL fixture compares `fare_for_distance()` with the shared function; CI regenerates it and fails on drift. Where they disagree, SQL is correct.
 - **Race tests** (`scripts/e2e/races.mjs`, local stack): double accept, quote reuse, double receipt, cancel vs settle, double top-up approval.
-- **Whole flows:** HTTP flows on every PR (`scripts/e2e/flows/`). Nightly **Maestro** (Android customer and rider builds via `expo prebuild` + Gradle, no EAS) and **Playwright** (web-admin), all on a **fresh local Supabase stack in CI**, with test phones and fixed codes in the local `config.toml` only. No shared test project; real data is never touched. One automatic retry; failing twice is a failure.
+- **Whole flows:** HTTP flows on every PR (`scripts/e2e/flows/`). Nightly **Maestro** (one Android app build via `expo prebuild` + Gradle, no EAS) and **Playwright** (web-admin), all on a **fresh local Supabase stack in CI**, with test phones and fixed codes in the local `config.toml` only. No shared test project; real data is never touched. One automatic retry; failing twice is a failure.
 - **Lint in CI**, blocking, recommended presets (+ `no-floating-promises` in shared).
 - **`docs/RISK_SCENARIOS.md`**: real-life cases, each tied to the test that proves it.
 
@@ -348,7 +350,7 @@ The developer wants the map Angkas and Move It use, and Google store search need
 
 ## ADR-038 — In-errand chat; out-of-stock items settled in chat; cancel by agreement
 
-**Status:** Accepted (2026-12-07) — not built (F5.5). Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.
+**Status:** Accepted (2026-12-07) — chat built 2026-12-12 (F5.5, `20251212090000`); cancel by agreement not built. Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.
 
 - **One thread per errand.** It opens when the rider accepts and is read-only after delivery or cancel.
 - **Messages:** text and in-app camera photos (private bucket). Inserts go only through an RPC that checks the sender is the errand's customer or rider. Phone numbers are not shown.
@@ -359,6 +361,7 @@ The developer wants the map Angkas and Move It use, and Google store search need
   - only while shopping and before any receipt;
   - it releases the float and commission holds, has no cancel case, and isn't counted against the customer;
   - it is recorded on the rider for ops.
+- **As built (2026-12-12):** the chat also stays open while an errand is `disputed`. The customer sees "Your rider", not a name. A push says only that there is a message, at most once a minute per unread thread. An admin who took part in an errand can't read its chat as ops.
 
 ## ADR-039 — Rewards, referrals and a monthly reward budget
 
@@ -395,3 +398,57 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **"Top rider":** average ≥ 4.7 over the last 30 ratings, at least 20 ratings, and no rider-at-fault cancels in 30 days (all ops-set).
 - **Rider fault:** resolving a cancel case also asks "Was this the rider's fault?" (`errand_cancel_cases.rider_at_fault`). Earlier cases count as not at fault.
 - Ratings of 2 stars or below go to an ops list; ops decides any action, and nothing is automatic.
+
+## ADR-041 — Real SMS codes: Supabase Send SMS Hook → Semaphore
+
+**Status:** Accepted (2026-12-10) — built (`supabase/functions/send-sms`, F1.1); **off on hosted** until Semaphore has credits and an approved sender name. Implements the Semaphore choice in `OPEN_QUESTIONS.md` #1 / `BLUEPRINT_ALIGNMENT.md` T6.
+
+- Supabase Auth has no Semaphore provider, so Auth's **Send SMS Hook** calls the `send-sms` Edge Function for every real code; the function texts it through Semaphore. Auth still generates, stores, expires and rate-limits the code; the function only delivers it.
+- **Test numbers never reach the hook** (Auth uses the fixed code and calls nothing, checked in Auth's `sendPhoneConfirmation`), so CI, e2e, Maestro and hosted test numbers keep working with the hook on.
+- **Trust:** the call is a signed Standard Webhook; the function runs with `verify_jwt = false` and refuses anything without a valid signature (401). Secrets can be rotated (`a|b`). The code and the API key are never logged; numbers are masked.
+- **Route:** Semaphore's regular `/messages` route by default (1 credit, about ₱0.56 per code, our own text with Auth's code). Semaphore's `/otp` route (2 credits, dedicated OTP route) is opt-in with `SEMAPHORE_ROUTE=otp`; its docs are unclear on the parameter that sets our own code, so the function checks the code Semaphore echoes and reports a mismatch as a failed send.
+- **PH mobiles only** (`639XXXXXXXXX`); the app already refuses other numbers. Text: "Norte: your sign-in code is NNNNNN. Never share it, even with Norte staff or riders." (ASCII, one SMS, never starts with "TEST", which Semaphore drops).
+- **Failure:** any Semaphore error, a missing key or an unknown setting answers Auth's hook error; the sign-in request fails and the app shows "We couldn't send a code right now".
+- **Log mode** (`SMS_HOOK_MODE=log`) prints the code instead of texting it and works only on a local stack; CI uses it to run real Auth → hook → code → verify (`scripts/e2e/sms-hook.mjs`).
+- **Later:** a second provider as fallback goes in the same function.
+
+## ADR-042 — App lock: one SMS per phone, then PIN or fingerprint
+
+**Status:** Accepted (2026-12-10) — built on `feat/F1.12-app-lock` (F1.12), not yet tried on a phone. Spec: `docs/superpowers/specs/2026-12-10-app-lock-design.md`. (ADR-041, the Semaphore SMS hook, is on `feat/F1.1-semaphore-sms-hook`.)
+
+- **Why:** each sign-in code costs an SMS (Semaphore). Sessions already last on the phone, so a code is only texted when a phone has no session: sign-up, a new phone, a reinstall, Sign out. The app lock keeps people signed in safely so they don't need Sign out, and protects a lost or shared phone.
+- **What:** on a phone with a session, the app asks for a **4-digit PIN** or **fingerprint/face** on every cold start and after **5 minutes** or more in the background. **Riders must set one** before onboarding or Home; **customers are offered it once** after the sign-up steps and can turn it on or off in Account.
+- **On the phone only:** the PIN is kept as a salted SHA-256 hash in SecureStore with the wrong-try count, per user. Unlocking never needs signal. The lock is a screen over the app: location sharing and live updates keep running underneath.
+- **5 wrong PINs in a row** (counted across restarts) or "Forgot PIN?" signs out **on this phone only** — getting back in costs one SMS. Repeated digits and straight runs (1111, 1234, 0987) are refused. A new SMS sign-in starts the lock over.
+- **Session encrypted:** the stored Supabase session is AES-256 encrypted with a key in SecureStore (Supabase's LargeSecureStore pattern); a session saved before this is kept and re-saved encrypted, so updating the app signs nobody out. Web keeps plain storage and has no lock.
+- **Numbers:** `PHASE1_BOGO.appLock = { relockAfterMinutes: 5, maxPinAttempts: 5, pinLength: 4 }`.
+- **Rejected:** a server flag that a rider set a lock (the server only has the phone's word for it) and a server-checked PIN (unlocking would need signal, and riders work in dead zones; a lockout that survives a reinstall adds nothing because a reinstall already costs an SMS).
+- **Limits:** Face ID on iPhone needs a development build (Expo Go has fingerprint and PIN); the "riders must lock" rule is enforced by the app, not the server.
+
+## ADR-043 — One Norte app; the account decides the screens
+
+**Status:** Accepted (2026-12-11) — built on `feat/F1.13-one-app` (F1.13); waiting on `eas init` and a phone check. Supersedes ADR-002. Spec: `docs/superpowers/specs/2026-12-11-one-app-design.md`.
+
+- **One app** for Phase 1: "Norte", `com.norte`, slug and scheme `norte`, one EAS project, one Firebase Android app, one FCM upload. No customer/rider build flavors. Nothing was in a store yet, so the new package id is as cheap as it will ever be; every test phone reinstalls once.
+- **Rider side wins, with a switch.** Any `rider_profiles` row, including `draft`, makes the account a rider: it opens on the rider side, the app lock is required and "Turn off" is hidden. Account offers "Switch to ordering" / "Switch to riding"; a rider pending KYC lands on review and can switch to order; customers get "Become a rider". No "cancel rider sign-up" (it would need a new RPC).
+- **Remembered side** is on the phone only (AsyncStorage `norte.side.<userId>`), never sent to the server, and survives sign-out. No account without a rider row is ever sent to `/(rider)/*`.
+- **Builder rulings that became behaviour:**
+  - The side is stored only for accounts with a rider row; `startRider` is in memory until `rider_register` creates the row.
+  - A failed rider-standing read with nothing remembered shows a retry; with a remembered side, that side is used after the lock check.
+  - Switching to ordering is refused if the rider has an active job, or if going offline or the check fails.
+  - Every rider onboarding and review screen offers "Switch to ordering".
+  - Sign-out takes an online rider offline first (bounded, about 4 s) before removing the push token.
+- **No database change:** no migration, RLS or RPC change, no `profiles.role` change.
+- **Limits:** splitting back into two apps later stays possible; the remembered side is not shared across phones.
+
+## ADR-044 — The first open asks: order, or ride
+
+**Status:** Accepted (2026-12-12) — built on `feat/F1.14-welcome` (F1.14), not yet tried on a phone. Amends ADR-043. Spec: `docs/superpowers/specs/2026-12-12-welcome-rider-tabs-chat-design.md`, Part 1.
+
+- **Why:** ADR-043 put both sides in one app, but a new rider still met a customer's app and had to find "Become a rider" in Account.
+- **What:** signed out with no choice saved, the app shows "Order something" / "Ride and earn" once. The sign-in page then speaks to that side and has a link to change it.
+- **On the phone only** (AsyncStorage `norte.intent`, one per phone): it applies to a sign-in by code, not to an app restart, where the remembered side still decides. While signed in it follows the side in use, so the next sign-in opens what was last used.
+- **At sign-in:** "ride" opens the rider side, or starts registration for an account with no rider row (the app lock still comes first). "Order" takes an online rider offline and opens ordering; with an active job, or if the check fails, the rider side opens and says why.
+- **Unfinished registration:** "ride" is the one choice that holds across restarts while there is no rider row, so someone who quits at the PIN step carries on. Switching to ordering ends it.
+- **Rejected:** a role on the profile (needs a migration, and one person can be both) and asking on every launch.
+- **No database change.**

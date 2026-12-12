@@ -68,11 +68,11 @@ Both devs run the same local tools, so use them before opening or grepping files
 | `docs/TESTING.md` | Required tests policy |
 | `docs/MODULES.md` | How to add verticals without spaghetti |
 | `docs/AI_WORKFLOW.md` | Claude Code setup: skills, subagents, MCP, Obsidian |
-| `apps/mobile` | Expo RN — customer + rider flavors (ADR-002) |
+| `apps/mobile` | Expo RN — one app "Norte", customer and rider sides (ADR-043) |
 | `apps/web-admin` | Next.js admin (port 3001, service role server-only) |
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
-| `supabase/migrations` | Migrations — head `20251207090000_permission_fixes.sql` (41 files; all on hosted) |
-| `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images |
+| `supabase/migrations` | Migrations — head `20251212090000_errand_chat.sql` (44 files, all on hosted) |
+| `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images; `send-sms` is Auth's Send SMS Hook → Semaphore (ADR-041); `send-push` sends queued pushes through Expo (ADR-032) |
 | `.claude/` | Claude Code skills, subagents, hooks, permissions, `mcp/` launchers |
 | `graphify-out/` | Local knowledge graph (git-ignored; `node scripts/ai-setup.mjs` builds it) |
 
@@ -96,15 +96,14 @@ pnpm install
 pnpm typecheck
 pnpm test
 pnpm check:tests                          # existing tests still in place
+pnpm test:functions                       # Edge Function logic (Node 22.18+)
 node scripts/ai-setup.mjs                 # once per dev: graphify + knowledge graph + git hooks (free)
 npx supabase test db                      # SQL tests (local stack, Docker)
 pnpm test:db:hosted                       # SQL tests on the linked hosted project, rolled back (no Docker)
 
 pnpm --filter @norte/web-admin dev        # admin → http://localhost:3001
-pnpm --filter @norte/mobile live:customer # customer flavor on hosted Supabase
-pnpm --filter @norte/mobile live:rider    # rider flavor on hosted Supabase
-pnpm --filter @norte/mobile dev:customer  # customer flavor, prototype (fake backend)
-pnpm --filter @norte/mobile dev:rider     # rider flavor, prototype
+pnpm --filter @norte/mobile live         # the Norte app on hosted Supabase
+pnpm --filter @norte/mobile dev          # the Norte app, prototype (fake backend)
 npx supabase migration list --linked      # hosted vs local migrations
 npx supabase db push --linked             # apply migrations to hosted (after test:db:hosted)
 npx supabase db reset                     # local DB (Docker, optional)

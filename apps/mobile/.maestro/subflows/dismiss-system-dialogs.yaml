@@ -1,7 +1,7 @@
 # Closes system dialogs that can cover the app on a slow CI emulator: "… isn't responding"
 # (System UI or the launcher), and a runtime permission prompt if one shows despite the grants in
 # scripts/e2e/maestro-android.sh and launchApp's `permissions: all: allow`.
-appId: com.norte.customer
+appId: com.norte
 ---
 - runFlow:
     when:

@@ -23,6 +23,9 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F1.9 | Rider profile: verified selfie as photo, read-only details, edit requests reviewed by admin — ADR-022 | Rider / Admin | 1 | [ ] |
 | F1.10 | Admin "Send back" for a pending application (reason) + missing required photos shown in the KYC queue | Admin | 1 | [~] |
 | F1.11 | Customer trust: starter cap, track record, suspend — ADR-033 | Customer / Rider / Admin | 1 | [~] |
+| F1.12 | App lock: one SMS per phone, then PIN or fingerprint/face; riders required — ADR-042 | Customer / Rider | 1 | [~] |
+| F1.13 | One app: rider/customer side by account, switch in Account — ADR-043 | Customer / Rider | 1 | [~] |
+| F1.14 | First open asks to order or ride; sign-in follows the choice — ADR-044 | Customer / Rider | 1 | [~] |
 
 ## 1.2 Norte Pabili (pasabuy)
 
@@ -66,8 +69,9 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [~] |
 | F5.3 | Background GPS & live map | Rider / Customer | 1 | [ ] |
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |
-| F5.5 | In-app chat per errand (text + photos, report), out-of-stock settled in chat, cancel by agreement (ADR-038) | Customer / Rider | 1 | [ ] |
+| F5.5 | In-app chat per errand (text + photos, report), out-of-stock settled in chat, cancel by agreement (ADR-038) | Customer / Rider | 1 | [~] |
 | F5.6 | Push notifications (offers, status, top-ups, KYC) + live errand status, Activity history, customer cancel (ADR-032) | Customer / Rider | 1 | [~] |
+| F5.7 | Rider side with tabs: Home (one thing to do now), Jobs (current / past), Messages, Account, and an Online button in the bar | Rider | 1 | [~] |
 
 ## 1.6 Payments, float & ledger
 

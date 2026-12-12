@@ -1,33 +1,18 @@
 import type { ExpoConfig, ConfigContext } from "expo/config";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+
 import { withAndroidManifest } from "expo/config-plugins";
 
-type AppFlavor = "customer" | "rider";
+/** From `eas init` on slug `norte` (README → "Push notifications"). Empty = no EAS project yet. */
+const easProjectId = "448754fa-3529-4892-9efd-b5f04c617dc2";
 
-const flavor = (process.env.EXPO_PUBLIC_APP_FLAVOR ?? "customer") as AppFlavor;
-
-const byFlavor = {
-  customer: {
-    name: "Norte",
-    slug: "norte-customer",
-    scheme: "norte-customer",
-    iosBundleId: "com.norte.customer",
-    androidPackage: "com.norte.customer",
-    locationPermission:
-      "Norte uses your location to fill in your barangay and to find riders near you. It is read only when you tap to use it.",
-  },
-  rider: {
-    name: "Norte Rider",
-    slug: "norte-rider",
-    scheme: "norte-rider",
-    iosBundleId: "com.norte.rider",
-    androidPackage: "com.norte.rider",
-    locationPermission:
-      "Norte shares your location only while you are online so customers can pick a nearby rider. Location stops updating when you go offline.",
-  },
-} as const;
-
-const active =
-  flavor in byFlavor ? byFlavor[flavor as keyof typeof byFlavor] : byFlavor.customer;
+/**
+ * Firebase config for FCM (push, F5.6). Holds public identifiers only (Expo docs: safe to commit); the FCM
+ * service-account key is a secret and goes to EAS (`eas credentials`), never into the repo. Until the file is
+ * added, builds are made without it and the app simply gets no push token.
+ */
+const googleServicesFile = existsSync(join(__dirname, "google-services.json")) ? "./google-services.json" : undefined;
 
 /**
  * Nightly e2e only (.github/workflows/nightly-e2e.yml, job `mobile`): the release APK talks to the
@@ -45,15 +30,18 @@ function withE2eCleartext(cfg: ExpoConfig): ExpoConfig {
 
 export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
   ...config,
-  name: active.name,
-  slug: active.slug,
+  name: "Norte",
+  slug: "norte",
+  // Expo account that owns the EAS project.
+  owner: "rrndxx",
   version: "0.0.1",
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
-  scheme: active.scheme,
+  scheme: "norte",
   extra: {
-    appFlavor: flavor in byFlavor ? flavor : "customer",
+    // Push tokens need the EAS project id (getExpoPushTokenAsync); none yet = push stays off in the app.
+    ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
   },
   plugins: [
     "expo-router",
@@ -63,7 +51,8 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
     [
       "expo-location",
       {
-        locationWhenInUsePermission: active.locationPermission,
+        locationWhenInUsePermission:
+          "Norte uses your location to fill in your barangay and find riders near you, and, while you are online as a rider, so customers can pick you. It is read only while the app is open.",
       },
     ],
     [
@@ -73,13 +62,17 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
           "Norte opens the camera so you can photograph your ID, license, OR/CR and take your verification selfie inside the app. Gallery uploads are not accepted.",
       },
     ],
+    // App lock (F1.12, ADR-042). Face ID needs a development build; Expo Go only has fingerprint and PIN.
+    ["expo-local-authentication", { faceIDPermission: "Allow Norte to use Face ID to unlock the app." }],
+    // Push (F5.6, ADR-032). Expo Go cannot receive remote push; a development build can.
+    ["expo-notifications", { icon: "./assets/android-icon-monochrome.png", color: "#3760F8" }],
   ],
   experiments: {
     typedRoutes: true,
   },
   ios: {
     supportsTablet: false,
-    bundleIdentifier: active.iosBundleId,
+    bundleIdentifier: "com.norte",
   },
   android: {
     adaptiveIcon: {
@@ -89,7 +82,8 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
     },
-    package: active.androidPackage,
+    package: "com.norte",
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     predictiveBackGestureEnabled: false,
   },
   web: {

@@ -1,257 +1,237 @@
-import type { KycStatus } from "@norte/shared";
-import { Switch, Text, View } from "react-native";
+import { nextRiderStatus, type EarningsSummary } from "@norte/shared";
+import { StyleSheet, Text, View } from "react-native";
 
 import {
   AppHeader,
   AppScreen,
-  BottomBar,
   Card,
+  EmptyState,
   KitButton,
   ListRow,
   Notice,
   Section,
-  StatTile,
-  TextField,
+  StatusPill,
   color,
   space,
   type,
 } from "@/components/kit";
-import { AccountCard } from "@/features/shared/AccountCard";
-
-import { formatLocationTime, kycLabelFor } from "./catalog";
-import { OnlineToggle } from "./OnlineToggle";
-
-import { peso, pesoFromCentavos } from "@/features/shared/money";
+import { pesoFromCentavos } from "@/features/shared/money";
+import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 import type { CreditSummary } from "@/lib/rider-credit";
 
-import { creditSummaryDetail, needsCreditToGoOnline } from "./credit-catalog";
-
-const switchColors = {
-  trackColor: { false: color.border, true: color.coral },
-  thumbColor: color.white,
-  ios_backgroundColor: color.border,
-  // react-native-web reads the "on" knob colour from this web-only prop.
-  ...({ activeThumbColor: color.white } as object),
-};
+import { ADVANCE_LABEL, STATUS_LABEL, secondsLeft } from "./catalog";
+import { CustomerLine } from "./CustomerLine";
+import type { HomeState } from "./home-state";
+import { IncomingJobCard } from "./IncomingJobCard";
+import { JobInfo } from "./JobInfo";
+import { JobMap } from "./JobMap";
+import { onlineBlockCopy, type OnlineBlock } from "./online-block";
 
 export type RiderHomeViewProps = {
-  /** null while the rider profile is loading or missing. */
-  rider: {
-    tier: number;
-    kycStatus: KycStatus;
-    kycApproved: boolean;
-    pabiliEnabled: boolean;
-    padeliverEnabled: boolean;
-  } | null;
-  online: boolean;
-  canGoOnline: boolean;
-  /** Which action is running: "online" | "cash" | "services" | "loc". */
-  busy: string | null;
-  availablePhp: number | null;
-  /** Commission credit (ADR-028); null while loading or if it couldn't be read. */
+  /** null while the rider profile is loading. */
+  tier: number | null;
+  /** null until presence is read. */
+  online: boolean | null;
+  state: HomeState<ErrandRow>;
+  /** Picks waiting besides the one shown. */
+  morePicks: number;
+  nowMs: number;
+  customerFor: (job: ErrandRow) => ErrandCustomer | null;
+  actingId: string | null;
+  jobError: (job: ErrandRow) => string | null;
+  onAccept: (job: ErrandRow) => void;
+  onDecline: (job: ErrandRow) => void;
+  onOpenJobs: () => void;
+  /** Known before trying to go online: shown with its fix instead of "Go online". */
+  stop: OnlineBlock | null;
   credit: CreditSummary | null;
-  onOpenCredit: () => void;
-  capPhp: number | null;
-  cashInput: string;
-  onCashInput: (v: string) => void;
-  lastLocationAt: string | null;
-  locationNote: string | null;
-  /** Confirmation after cash on hand is saved. */
-  cashNote: string | null;
+  onFix: (reason: OnlineBlock) => void;
+  goingOnline: boolean;
+  onGoOnline: () => void;
+  earnings: EarningsSummary | null;
+  onOpenPast: () => void;
   error: string | null;
+  locationProblem: string | null;
+  /** Both services are off, so no job can reach this rider. */
+  servicesOff: boolean;
+  onOpenAccount: () => void;
   refreshing: boolean;
   onRefresh: () => void;
-  onToggleOnline: (next: boolean) => void;
-  onSaveCash: () => void;
-  onToggleService: (kind: "pabili" | "padeliver", next: boolean) => void;
-  onRefreshLocation: () => void;
-  onOpenJobs: () => void;
-  onOpenReview: () => void;
-  account: { phone: string | null | undefined; fallback?: string | null; onSignOut: () => void };
 };
 
-/** Rider home, layout only. The screen in app/(rider)/home owns the data. */
+/** Rider Home, layout only: the one thing that matters now, then today. The screen in (rider)/(tabs)/home owns the data. */
 export function RiderHomeView(p: RiderHomeViewProps) {
-  const r = p.rider;
-  // Check the amount as it's typed, not after saving (error prevention).
-  const cashText = p.cashInput.replace(/,/g, "").trim();
-  const cashAmount = Number.parseFloat(cashText);
-  const cashInvalid = cashText !== "" && (!Number.isFinite(cashAmount) || cashAmount < 0);
-  const overCap = p.capPhp != null && Number.isFinite(cashAmount) && cashAmount > p.capPhp;
-  const cashError = cashInvalid
-    ? "Enter an amount in pesos."
-    : overCap && p.capPhp != null
-      ? `Your tier caps cash on hand at ${peso(p.capPhp)}.`
-      : undefined;
-
   return (
     <AppScreen
       refreshing={p.refreshing}
       onRefresh={p.onRefresh}
       header={
         <AppHeader
-          eyebrow={r ? `Tier ${r.tier} rider` : "Rider"}
-          title={
-            p.online ? "You're online" : r && !r.kycApproved ? "Not verified yet" : "You're offline"
-          }
-          right={
-            r ? (
-              <OnlineToggle
-                online={p.online}
-                busy={p.busy === "online"}
-                disabled={!p.canGoOnline}
-                onChange={p.onToggleOnline}
-              />
-            ) : undefined
-          }
-        >
-          <View style={{ flexDirection: "row", gap: space.sm }}>
-            <StatTile label="Available to front" value={p.availablePhp != null ? peso(p.availablePhp) : "—"} accent />
-            <StatTile label="Tier cap" value={p.capPhp != null ? peso(p.capPhp) : "—"} />
-          </View>
-        </AppHeader>
-      }
-      bottomBar={
-        // Shown to every rider with a profile, so one whose KYC is reopened
-        // mid-delivery can still reach the job and settle the cash.
-        r ? (
-          <BottomBar>
-            <KitButton label={r.kycApproved ? "Incoming jobs" : "My jobs"} icon="flash" onPress={p.onOpenJobs} />
-          </BottomBar>
-        ) : undefined
+          brand
+          eyebrow={p.tier != null ? `Tier ${p.tier} rider` : "Rider"}
+          title={p.online == null ? "Getting your status…" : p.online ? "You're online" : "You're offline"}
+        />
       }
     >
       {p.error ? <Notice key="error">{p.error}</Notice> : null}
-
-      {r && !r.kycApproved ? (
-        <Card key="kyc" flush>
+      {p.locationProblem ? <Notice key="location">{`Customers can't see where you are. ${p.locationProblem}`}</Notice> : null}
+      {p.servicesOff ? (
+        <Card key="services" flush>
           <ListRow
-            icon="shield-checkmark-outline"
-            iconTone="coral"
-            label={kycLabelFor(r.kycStatus)}
-            detail="You can go online once verification is approved."
+            icon="alert-circle-outline"
+            label="Your services are off"
+            detail="Turn on Pabili or Padeliver to get jobs."
             divider={false}
-            onPress={p.onOpenReview}
+            onPress={p.onOpenAccount}
           />
         </Card>
       ) : null}
 
-      {r && r.kycApproved ? (
-        <Section key="credit" title="Commission credit" hint="Prepaid. Norte takes its commission from this when you deliver.">
-          <Card flush>
-            <ListRow
-              icon="wallet-outline"
-              iconTone="coral"
-              label={p.credit ? pesoFromCentavos(p.credit.availableCentavos) : "—"}
-              detail={p.credit ? creditSummaryDetail(p.credit) : "Couldn't load your credit. Pull down to refresh."}
-              divider={false}
-              onPress={p.onOpenCredit}
-              right={<Text style={{ ...type.label, color: color.blue }}>Top up</Text>}
-            />
-          </Card>
-          {p.credit && needsCreditToGoOnline(p.credit) ? (
-            <View style={{ marginTop: space.md }}>
-              <Notice>{`Top up at least ${pesoFromCentavos(p.credit.minOnlineCentavos)} of credit to go online.`}</Notice>
-            </View>
-          ) : null}
-        </Section>
-      ) : null}
+      <View key="now">
+        <Now {...p} />
+      </View>
 
-      {r ? (
-        <Section key="cash" title="Cash on hand" hint="What you're carrying now to front Pabili orders.">
-          <Card style={{ gap: space.md }}>
-            <TextField
-              prefix="₱"
-              keyboardType="decimal-pad"
-              value={p.cashInput}
-              onChangeText={p.onCashInput}
-              placeholder={`Up to ${p.capPhp?.toLocaleString("en-PH") ?? ""}`}
-              accessibilityLabel="Cash on hand in pesos"
-              editable={r.kycApproved}
-              error={cashError}
-              hint={
-                !r.kycApproved
-                  ? "You can set this once you're verified."
-                  : p.capPhp != null
-                    ? `Your tier caps this at ${peso(p.capPhp)}.`
-                    : undefined
-              }
-            />
-            <KitButton
-              variant="outline"
-              label="Save cash on hand"
-              onPress={p.onSaveCash}
-              loading={p.busy === "cash"}
-              disabled={!r.kycApproved || cashText === "" || !!cashError}
-            />
-            {p.cashNote ? <Notice tone="info">{p.cashNote}</Notice> : null}
-          </Card>
-        </Section>
-      ) : null}
-
-      {r ? (
-        <Section key="services" title="Services" hint="You're only matched to jobs for services you keep on.">
-          <Card flush>
-            <ListRow
-              icon="basket-outline"
-              label="Pabili"
-              detail="Buy items for customers"
-              right={
-                <Switch
-                  {...switchColors}
-                  accessibilityLabel="Pabili"
-                  value={r.pabiliEnabled}
-                  onValueChange={(v) => p.onToggleService("pabili", v)}
-                  disabled={p.busy === "services"}
-                />
-              }
-            />
-            <ListRow
-              icon="cube-outline"
-              label="Padeliver"
-              detail="Pick up and deliver"
-              divider={false}
-              right={
-                <Switch
-                  {...switchColors}
-                  accessibilityLabel="Padeliver"
-                  value={r.padeliverEnabled}
-                  onValueChange={(v) => p.onToggleService("padeliver", v)}
-                  disabled={p.busy === "services"}
-                />
-              }
-            />
-          </Card>
-          {!r.pabiliEnabled && !r.padeliverEnabled ? (
-            <View style={{ marginTop: space.md }}>
-              <Notice>Both services are off, so you won&apos;t be matched to any job.</Notice>
-            </View>
-          ) : null}
-        </Section>
-      ) : null}
-
-      {r ? (
-        <Section key="location" title="Location" hint="Shared only while you're online.">
-          <Card flush>
-            <ListRow
-              icon="navigate-outline"
-              label="Last sent"
-              detail={formatLocationTime(p.lastLocationAt)}
-              divider={false}
-              right={
-                <KitButton variant="quiet" label="Refresh" onPress={p.onRefreshLocation} loading={p.busy === "loc"} />
-              }
-            />
-          </Card>
-          {p.locationNote ? (
-            <View style={{ marginTop: space.md }}>
-              <Notice tone="info">{p.locationNote}</Notice>
-            </View>
-          ) : null}
-        </Section>
-      ) : null}
-
-      <AccountCard key="account" {...p.account} />
+      <Section key="today" title="Today" action={{ label: "Past jobs", onPress: p.onOpenPast }}>
+        <Card style={styles.today}>
+          <Figure label="You earned" value={p.earnings ? pesoFromCentavos(p.earnings.today.earnedCentavos) : "—"} />
+          <View style={styles.rule} />
+          <Figure label="Jobs done" value={p.earnings ? String(p.earnings.today.jobs) : "—"} />
+        </Card>
+      </Section>
     </AppScreen>
   );
 }
+
+function Now(p: RiderHomeViewProps) {
+  switch (p.state.kind) {
+    case "loading":
+      return (
+        <Card>
+          <EmptyState icon="flash-outline" loading title="Checking for jobs…" />
+        </Card>
+      );
+    case "pick": {
+      const job = p.state.job;
+      return (
+        <Section
+          title="New request"
+          hint="A customer picked you. Accept before the time runs out."
+          action={p.morePicks > 0 ? { label: `${p.morePicks} more`, onPress: p.onOpenJobs } : undefined}
+        >
+          <IncomingJobCard
+            job={job}
+            main
+            customer={p.customerFor(job)}
+            remaining={secondsLeft(job.confirmExpiresAt, p.nowMs)}
+            acting={p.actingId === job.id}
+            locked={p.actingId != null}
+            error={p.jobError(job)}
+            onAccept={() => p.onAccept(job)}
+            onDecline={() => p.onDecline(job)}
+          />
+        </Section>
+      );
+    }
+    case "job": {
+      const job = p.state.job;
+      const next = nextRiderStatus(job.status, job.kind);
+      // Receipt and cash have their own steps on the job; the rest is named like its button there.
+      const step =
+        job.status === "purchasing"
+          ? "Photograph the receipt, then head out"
+          : job.status === "in_transit"
+            ? "Take the drop-off photo and collect the cash"
+            : next
+              ? (ADVANCE_LABEL[next] ?? null)
+              : null;
+      return (
+        <Section title="Your job">
+          <Card style={{ gap: space.md }}>
+            <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
+            <Text style={styles.title} numberOfLines={2}>
+              {job.description ?? (job.kind === "padeliver" ? "Padeliver request" : "Pabili request")}
+            </Text>
+            <View style={{ gap: space.sm }}>
+              <CustomerLine customer={p.customerFor(job)} />
+              <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
+              {step ? <JobInfo icon="arrow-forward-circle-outline">{`Next: ${step}`}</JobInfo> : null}
+            </View>
+            <JobMap job={job} navigate />
+            <KitButton variant="accent" label="Open job" icon="arrow-forward" onPress={p.onOpenJobs} />
+          </Card>
+        </Section>
+      );
+    }
+    case "waiting":
+      return (
+        <Card>
+          <EmptyState
+            icon="radio-outline"
+            title="Waiting for a customer"
+            body="Customers near you can pick you now. Your phone buzzes when someone does. Keep Norte open so your location stays fresh."
+          />
+        </Card>
+      );
+    case "offline": {
+      const stop = p.stop ? onlineBlockCopy(p.stop, p.credit) : null;
+      const reason = p.stop;
+      return (
+        <Card>
+          <EmptyState
+            icon={stop?.icon ?? "power"}
+            title={stop?.title ?? "Ready to ride?"}
+            body={stop?.body ?? "Go online and customers near you can pick you."}
+            action={
+              stop && reason ? (
+                <KitButton variant="accent" label={stop.fix} onPress={() => p.onFix(reason)} />
+              ) : (
+                <KitButton variant="accent" label="Go online" onPress={p.onGoOnline} loading={p.goingOnline} />
+              )
+            }
+          />
+        </Card>
+      );
+    }
+  }
+}
+
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.figure} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Text style={styles.figureLabel}>{label}</Text>
+      <Text style={styles.figureValue} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: {
+    ...type.title,
+    fontSize: 19,
+    lineHeight: 24,
+    color: color.text,
+  },
+  today: {
+    flexDirection: "row",
+    gap: space.lg,
+  },
+  rule: {
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: color.border,
+  },
+  figure: {
+    flex: 1,
+    minWidth: 0,
+  },
+  figureLabel: {
+    ...type.caption,
+    color: color.textMuted,
+  },
+  figureValue: {
+    ...type.title,
+    color: color.text,
+    marginTop: space.xs,
+  },
+});

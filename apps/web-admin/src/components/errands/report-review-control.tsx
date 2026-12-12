@@ -3,7 +3,7 @@
 import { CheckCircle2 } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 
-import { reviewPinReportAction } from "@/app/(admin)/errands/actions";
+import type { ErrandActionResult } from "@/app/(admin)/errands/actions";
 import { Button } from "@/components/ui/button";
 
 const NOTE_MAX = 500;
@@ -13,8 +13,16 @@ const fieldClass =
   "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none " +
   "focus:ring-4 focus:ring-info/15";
 
-/** Close one wrong-pin report with an optional note (`admin_review_pin_report`). */
-export function PinReportReviewControl({ reportId }: { reportId: string }) {
+/** Close one report (a wrong pin, a chat message) with an optional note. */
+export function ReportReviewControl({
+  reportId,
+  action,
+  placeholder,
+}: {
+  reportId: string;
+  action: (reportId: string, note: string) => Promise<ErrandActionResult>;
+  placeholder: string;
+}) {
   const id = useId();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
@@ -30,7 +38,7 @@ export function PinReportReviewControl({ reportId }: { reportId: string }) {
   function submit() {
     setError(null);
     startTransition(async () => {
-      const result = await reviewPinReportAction(reportId, note);
+      const result = await action(reportId, note);
       if (result.error) {
         setError(result.error);
         return;
@@ -60,7 +68,7 @@ export function PinReportReviewControl({ reportId }: { reportId: string }) {
         value={note}
         maxLength={NOTE_MAX}
         onChange={(e) => setNote(e.target.value)}
-        placeholder="e.g. Called the customer; they fixed their saved pin"
+        placeholder={placeholder}
         className={`${fieldClass} resize-y`}
       />
       <p className="text-[11px] leading-snug text-ink-muted">Only admins see this note.</p>

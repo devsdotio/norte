@@ -34,7 +34,7 @@ in place (step 2 below):
 
 ```bash
 pnpm install                                   # stop any running Expo server first (Windows file locks)
-pnpm --filter @norte/mobile live:customer      # customer app on hosted data → scan the QR in Expo Go
+pnpm --filter @norte/mobile live               # the Norte app on hosted data → scan the QR in Expo Go
 pnpm --filter @norte/web-admin dev             # admin → http://localhost:3001
 ```
 
@@ -64,6 +64,59 @@ npx supabase db push --linked                  # apply new migrations, in filena
 npx supabase functions deploy kyc-upload       # rider KYC uploads fail without it
 ```
 
+#### Real SMS (Semaphore) — F1.1, ADR-041
+
+Off on hosted until Semaphore has credits **and** an approved sender name; until then only test
+numbers can sign in. In order:
+
+1. **Semaphore:** apply for a sender name (e.g. `NORTE`, up to 5 business days to approve; without
+   one Semaphore refuses to send), buy credits (1 per code on the default route), copy the API key.
+2. **Deploy** the function: `npx supabase functions deploy send-sms --no-verify-jwt`
+3. **Hook:** Dashboard → Authentication → Hooks → Add hook → **Send SMS** → HTTPS, URL
+   `https://<ref>.supabase.co/functions/v1/send-sms`, generate a secret. Leave it **off** until step 5:
+   on with no key, real-number sign-ins fail (they don't work yet anyway); test numbers never use it.
+4. **Secrets:**
+   ```bash
+   npx supabase secrets set SEND_SMS_HOOK_SECRETS="v1,whsec_…" SEMAPHORE_API_KEY="…" SEMAPHORE_SENDER_NAME="NORTE"
+   # optional: SEMAPHORE_ROUTE=otp (Semaphore's OTP route, 2 credits per code)
+   ```
+5. **Turn the hook on**, sign in with your own number in `live`, check the SMS arrives,
+   and read Edge Functions → send-sms → Logs (`sent to 63917•••••67 …` or the Semaphore error).
+6. Before the pilot: remove hosted **test phone numbers** that real people could use, and check
+   Auth → Rate limits (SMS per hour) and the OTP expiry.
+
+Locally the hook is off; to try it in log mode (prints the code, texts nothing), follow the comment
+above `[auth.hook.send_sms]` in `supabase/config.toml`. CI does the same on every PR.
+
+#### Push notifications (Expo + Firebase) — F5.6, ADR-032
+
+Built but off until the Expo projects, Firebase and the send-push settings exist; until then pushes
+wait in `push_outbox` and nothing is sent. Android first (iPhone also needs an Apple Developer account).
+In order:
+
+1. **Expo:** create an account, `npx eas login`, then in `apps/mobile` run `eas init` once (slug `norte`,
+   project `@rrndxx/norte`). Paste the project id into `easProjectId` in `apps/mobile/app.config.ts`.
+   The old projects `@rrndxx/norte-customer` and `@rrndxx/norte-rider` are archived after the phone check.
+2. **Firebase:** one project, one Android app `com.norte`; download
+   `google-services.json` to `apps/mobile/google-services.json` and commit it (public identifiers).
+3. **FCM key:** Firebase → Project settings → Service accounts → generate a private key (a secret: never
+   commit it). Upload it once for the EAS project: `eas credentials` → Android → Google Service Account →
+   FCM V1 → upload.
+4. **Build env:** `eas env:create` for `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`
+   (environments `development` and `preview`).
+5. **Builds:** `eas build --profile development --platform android` (or `preview` for an APK without
+   the dev menu). Install from the link EAS prints.
+6. **Server:** apply the migration (`20251211090000`, `db push` after `test:db:hosted`), deploy
+   `npx supabase functions deploy send-push --no-verify-jwt`, pick a secret (16+ characters), then
+   `npx supabase secrets set PUSH_WEBHOOK_SECRET="…"` and in the SQL editor:
+   ```sql
+   insert into public.push_settings (function_url, auth_secret)
+   values ('https://<ref>.supabase.co/functions/v1/send-push', '<the same secret>');
+   ```
+7. **Check:** sign in on the build as a rider (allow notifications), close Norte, pick that rider from a
+   customer account on another phone; the push should arrive. Edge Functions → send-push → Logs shows each run; waiting or
+   failed pushes are in `push_outbox` (`last_error`).
+
 Before pushing a new migration, test it on hosted without applying it:
 
 ```bash
@@ -74,7 +127,7 @@ Each test file runs in one transaction that is never committed — nothing is wr
 ([`docs/TESTING.md`](./docs/TESTING.md#database-tests-without-docker)).
 
 Then confirm the `kyc-documents` and `errand-receipts` buckets, the pg_cron jobs
-(`expire-stale-rider-confirms`, `purge-delivery-quotes`) and promote the first admin — see
+(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`) and promote the first admin — see
 [`supabase/README.md`](./supabase/README.md).
 
 Optional local stack (Docker): `npx supabase start` then `npx supabase db reset` (migrations + `seed.sql`).
@@ -86,7 +139,7 @@ never commit them.
 
 | File | Keys |
 |------|------|
-| `apps/mobile/.env` | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, optional `EXPO_PUBLIC_APP_FLAVOR`, optional `EXPO_PUBLIC_PROTOTYPE` |
+| `apps/mobile/.env` | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, optional `EXPO_PUBLIC_PROTOTYPE` |
 | `apps/web-admin/.env` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
 | root `.env` | service role, DB password, Xendit keys for scripts/hosted CLI |
 | Edge Function secrets (planned, ADR-035/036) | **Google server key** (Routes, Places) for `road-quote` and `place-search`: set with `npx supabase secrets set`, never in an app file. The **Google browser key** for the map (restricted to Norte's app and admin origins) will go in `EXPO_PUBLIC_*` / `NEXT_PUBLIC_*` |
@@ -104,22 +157,21 @@ Sign in at `/login` with a user whose `profiles.role = 'admin'`
 ([first admin steps](./supabase/README.md#first-admin-user-web-admin)). Delivery fares are set
 per zone under **Zones** (versioned, ADR-026) — not in a config file.
 
-### 4. Mobile — one app, two flavors, two data modes
+### 4. Mobile — one app, two data modes
 
-| Command | App | Data |
-|---------|-----|------|
-| `pnpm --filter @norte/mobile live:customer` | "Norte" — customer | hosted Supabase |
-| `pnpm --filter @norte/mobile live:rider` | "Norte Rider" — rider | hosted Supabase |
-| `pnpm --filter @norte/mobile dev:customer` | customer | **prototype**: in-memory fake backend |
-| `pnpm --filter @norte/mobile dev:rider` | rider | prototype |
+| Command | Data |
+|---------|------|
+| `pnpm --filter @norte/mobile live` | hosted Supabase |
+| `pnpm --filter @norte/mobile dev` | **prototype**: in-memory fake backend |
 
-- `EXPO_PUBLIC_APP_FLAVOR` selects the router group (`(customer)` / `(rider)`), app name, scheme
-  and bundle id (ADR-002).
-- **Prototype mode** is on by default in development (`src/prototype/mode.ts`); `EXPO_PUBLIC_PROTOTYPE=0`
-  (what `live:*` sets) uses the real backend. Prototype data resets when the app reloads.
+- One app, "Norte" (`com.norte`, ADR-043). The account decides the screens: any rider row opens
+  the rider side, everyone else the customer side; Account switches sides. There are no flavors.
+- **Prototype mode** is on by default in development (`src/prototype/mode.ts`: on when `__DEV__` and
+  `EXPO_PUBLIC_PROTOTYPE` is not `0`), so `dev` is prototype. `live` sets `EXPO_PUBLIC_PROTOTYPE=0`
+  and uses the real backend; EAS builds set it to `0` too. Prototype data resets when the app reloads.
 - Run one Expo server at a time, and stop it before `pnpm install`.
 - Expo Go is fine for screens, the map and GPS; use an EAS dev build for release-like testing of
-  app identity (no `eas.json` committed yet).
+  app identity (`eas.json` has `development` and `preview` profiles).
 
 Phone OTP needs the **Phone provider** enabled on the Supabase project (test OTP numbers are
 enough) — see [`apps/mobile/README.md`](./apps/mobile/README.md).
@@ -142,15 +194,14 @@ Root (`pnpm <script>`):
 | `format` | Prettier on the whole repo (reformats untouched lines; prefer formatting only your files) |
 | `setup:ai` | once per dev: knowledge graph + git hooks |
 
-Mobile (`pnpm --filter @norte/mobile <script>`): `live:customer`, `live:rider`, `dev:customer`,
-`dev:rider`, `dev`, `android`, `ios`, `test`, `typecheck`, `lint`.
+Mobile (`pnpm --filter @norte/mobile <script>`): `live`, `dev`, `android`, `ios`, `test`, `typecheck`, `lint`.
 Web admin (`pnpm --filter @norte/web-admin <script>`): `dev`, `build`, `start` (port 3001), `typecheck`, `lint`.
 
 ### Config files
 
 | File | Holds |
 |------|-------|
-| `apps/mobile/app.config.ts` | app name, scheme, bundle id per flavor |
+| `apps/mobile/app.config.ts` | app name "Norte", scheme `norte`, package id `com.norte`, `easProjectId` |
 | `apps/web-admin/next.config.ts` | Next.js settings |
 | `supabase/config.toml` | Supabase CLI / local stack settings |
 | `packages/shared/src/config/pilot-bogo.ts` | `PHASE1_BOGO`: zone slug, timeouts, cash caps, map centre ([`docs/PHASE1_LOCKED.md`](./docs/PHASE1_LOCKED.md)) |
@@ -169,7 +220,7 @@ pnpm test:db:hosted        # when the PR touches supabase/ (add --with-migration
 ## Monorepo
 
 ```
-apps/mobile       Expo RN — customer + rider flavors
+apps/mobile       Expo RN — one app, customer and rider sides
 apps/web-admin    Next.js App Router — admin ops (port 3001)
 packages/shared   @norte/shared — domain, PHASE1_BOGO, Zod, Vitest
 supabase/         Postgres migrations, SQL tests, Edge Functions
