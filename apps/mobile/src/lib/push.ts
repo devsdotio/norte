@@ -32,6 +32,8 @@ export function loadNotifications(): Promise<NotificationsModule> {
 const permission = (status: string): PushPermission =>
   status === "granted" ? "granted" : status === "denied" ? "denied" : "undetermined";
 
+export { needsRegistration } from "./push-registration";
+
 export const pushRegistration = createPushRegistration({
   platform: PROTOTYPE_MODE ? "prototype" : Platform.OS,
   projectId,

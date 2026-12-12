@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAppLockStatus } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
 import { useLaunchReady } from "@/lib/launch-ready";
-import { loadNotifications, pushRegistration } from "@/lib/push";
+import { loadNotifications, needsRegistration, pushRegistration } from "@/lib/push";
 import { useSide } from "@/lib/side-context";
 import { canRide } from "@/lib/side-state";
 import { useSwitchSide } from "@/lib/use-switch-side";
@@ -61,7 +61,7 @@ export function PushBridge() {
 
   useEffect(() => {
     if (!supported || !open || !user) return;
-    if (registeredFor.current === user.id) return;
+    if (!needsRegistration(registeredFor.current, user.id)) return;
     registeredFor.current = user.id;
     void pushRegistration.register({ ask: true });
   }, [supported, open, user]);

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createPushRegistration, type PushRegistrationDeps } from "./push-registration";
+import { createPushRegistration, needsRegistration, type PushRegistrationDeps } from "./push-registration";
 
 const TOKEN = "ExponentPushToken[abc123def456]";
 
@@ -92,5 +92,13 @@ describe("push registration (F5.6)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("push", () => {
+  it("re-registers this phone for the new account after a sign-in", () => {
+    expect(needsRegistration(null, "A")).toBe(true);
+    expect(needsRegistration("A", "B")).toBe(true);
+    expect(needsRegistration("A", "A")).toBe(false);
   });
 });

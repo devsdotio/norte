@@ -83,3 +83,8 @@ export function createPushRegistration(deps: PushRegistrationDeps): PushRegistra
     },
   };
 }
+
+/** True when this phone still has to be registered for `userId` (nobody yet, or a different account signed in). */
+export function needsRegistration(registeredFor: string | null, userId: string): boolean {
+  return registeredFor !== userId;
+}
