@@ -10,33 +10,19 @@
         "EXPO_PUBLIC_PROTOTYPE": "0"
       }
     },
-    "development-customer": {
+    "development": {
       "extends": "base",
       "developmentClient": true,
       "distribution": "internal",
-      "environment": "development",
-      "env": { "EXPO_PUBLIC_APP_FLAVOR": "customer" }
+      "environment": "development"
     },
-    "development-rider": {
-      "extends": "base",
-      "developmentClient": true,
-      "distribution": "internal",
-      "environment": "development",
-      "env": { "EXPO_PUBLIC_APP_FLAVOR": "rider" }
-    },
-    "preview-customer": {
+    "preview": {
       "extends": "base",
       "distribution": "internal",
       "environment": "preview",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_APP_FLAVOR": "customer" }
-    },
-    "preview-rider": {
-      "extends": "base",
-      "distribution": "internal",
-      "environment": "preview",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_APP_FLAVOR": "rider" }
+      "android": {
+        "buildType": "apk"
+      }
     }
   }
 }

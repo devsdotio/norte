@@ -4,45 +4,8 @@ import { join } from "node:path";
 
 import { withAndroidManifest } from "expo/config-plugins";
 
-type AppFlavor = "customer" | "rider";
-
-const flavor = (process.env.EXPO_PUBLIC_APP_FLAVOR ?? "customer") as AppFlavor;
-
-const byFlavor = {
-  customer: {
-    name: "Norte",
-    slug: "norte-customer",
-    scheme: "norte-customer",
-    iosBundleId: "com.norte.customer",
-    androidPackage: "com.norte.customer",
-    // From `eas init` with EXPO_PUBLIC_APP_FLAVOR=customer (README → "Push notifications"). Empty = no EAS project yet.
-    easProjectId: "0b9ee4f3-a564-4fbd-9757-45f3450274ad",
-    locationPermission:
-      "Norte uses your location to fill in your barangay and to find riders near you. It is read only when you tap to use it.",
-  },
-  rider: {
-    name: "Norte Rider",
-    slug: "norte-rider",
-    scheme: "norte-rider",
-    iosBundleId: "com.norte.rider",
-    androidPackage: "com.norte.rider",
-    // From `eas init` with EXPO_PUBLIC_APP_FLAVOR=rider. Empty = no EAS project yet.
-    easProjectId: "bc713ea5-19ab-4bfe-8f1f-666b343c39f9",
-    locationPermission:
-      "Norte shares your location only while you are online so customers can pick a nearby rider. Location stops updating when you go offline.",
-  },
-} as const satisfies Record<AppFlavor, {
-  name: string;
-  slug: string;
-  scheme: string;
-  iosBundleId: string;
-  androidPackage: string;
-  easProjectId: string;
-  locationPermission: string;
-}>;
-
-const active =
-  flavor in byFlavor ? byFlavor[flavor as keyof typeof byFlavor] : byFlavor.customer;
+/** From `eas init` on slug `norte` (README → "Push notifications"). Empty = no EAS project yet. */
+const easProjectId = "";
 
 /**
  * Firebase config for FCM (push, F5.6). Holds public identifiers only (Expo docs: safe to commit); the FCM
@@ -67,19 +30,18 @@ function withE2eCleartext(cfg: ExpoConfig): ExpoConfig {
 
 export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
   ...config,
-  name: active.name,
-  slug: active.slug,
-  // Expo account that owns both EAS projects.
+  name: "Norte",
+  slug: "norte",
+  // Expo account that owns the EAS project.
   owner: "rrndxx",
   version: "0.0.1",
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
-  scheme: active.scheme,
+  scheme: "norte",
   extra: {
-    appFlavor: flavor in byFlavor ? flavor : "customer",
     // Push tokens need the EAS project id (getExpoPushTokenAsync); none yet = push stays off in the app.
-    ...(active.easProjectId ? { eas: { projectId: active.easProjectId } } : {}),
+    ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
   },
   plugins: [
     "expo-router",
@@ -89,7 +51,8 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
     [
       "expo-location",
       {
-        locationWhenInUsePermission: active.locationPermission,
+        locationWhenInUsePermission:
+          "Norte uses your location to fill in your barangay and find riders near you, and, while you are online as a rider, so customers can pick you. It is read only while the app is open.",
       },
     ],
     [
@@ -109,7 +72,7 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
   },
   ios: {
     supportsTablet: false,
-    bundleIdentifier: active.iosBundleId,
+    bundleIdentifier: "com.norte.app",
   },
   android: {
     adaptiveIcon: {
@@ -119,7 +82,7 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
       backgroundImage: "./assets/android-icon-background.png",
       monochromeImage: "./assets/android-icon-monochrome.png",
     },
-    package: active.androidPackage,
+    package: "com.norte.app",
     ...(googleServicesFile ? { googleServicesFile } : {}),
     predictiveBackGestureEnabled: false,
   },

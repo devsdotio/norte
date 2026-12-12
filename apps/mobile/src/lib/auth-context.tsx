@@ -209,7 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         },
         unregisterPush: () => pushRegistration.unregister(),
         signOut: () => supabase.auth.signOut({ scope: options?.scope ?? "global" }),
-      });;
+      });
       // Only once signed out: a failed sign-out (offline) keeps the session, so it keeps its lock too.
       if (!error && userId) await appLockStore.clearLock(userId).catch(() => undefined);
     },
