@@ -32,7 +32,7 @@ Build F1.13 from `docs/superpowers/plans/2026-12-11-one-app.md` (Tasks 1–10): 
   - `PushBridge.tsx`: a tap for the other side switches first. Pending taps are cleared when the account changes. Push registration is reset on sign-out.
 - **Mobile, sign-out.** `src/lib/sign-out.ts` (`signOutSteps`) goes offline, then unregisters push, then signs out, each step limited to about 4 s. `needsRegistration` and `registeredAfterAuthChange` are in `push-registration.ts`, re-exported from `push.ts`.
 - **Build.**
-  - `app.config.ts`: Norte / `norte` / `com.norte`, with an empty `easProjectId`.
+  - `app.config.ts`: Norte / `norte` / `com.norte`, EAS project `@rrndxx/norte`.
   - `eas.json` profiles: `development`, `preview`.
   - Scripts: `dev`, `live`. `.claude/launch.json`: `mobile-web`, `mobile-web-live`, `web-admin`.
 - **E2E.**
@@ -52,7 +52,7 @@ All of these are in ADR-043.
 
 ## Not done / loose ends
 - **Developer:**
-  - Run `npx eas init`, paste the id into `easProjectId`, and upload the FCM key with `npx eas credentials`.
+  - Upload the FCM key with `npx eas credentials`, add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` to the new EAS project (`eas env:create`, README step 4; the old projects' variables do not carry over), then make the dev build (the EAS project id is in `app.config.ts`).
   - Drop `EXPO_PUBLIC_APP_FLAVOR` from `.env.example` and `.env`.
 - **Nightly:** run it on the branch (`gh workflow run nightly-e2e.yml --ref feat/F1.13-one-app`). No flow has been run on an emulator yet.
 - **Task 11 phone check** (plan Task 11, plus):
