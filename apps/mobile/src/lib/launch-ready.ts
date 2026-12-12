@@ -13,7 +13,7 @@ export function useEntryRoute(): EntryRoute {
   const place = useCustomerPlace();
   const rider = useRiderEntry();
   const lock = useAppLock();
-  const { side, standing, rememberedSide, riderStart } = useSide();
+  const { side, standing, rememberedSide, riderStart, intent, settling } = useSide();
   return entryRoute({
     side,
     rememberedSide,
@@ -23,6 +23,8 @@ export function useEntryRoute(): EntryRoute {
     profile: profileGate({ loading: profileLoading, profile }),
     place: { loading: place.loading, needsPlace: place.needsPlace },
     rider,
+    intent,
+    settling,
     riderNeedsLock: riderNeedsLock({
       lockStatus: lock.status,
       hasLock: lock.hasLock,
