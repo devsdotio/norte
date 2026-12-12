@@ -27,6 +27,8 @@ const customer: EntryState = {
   place: { loading: false, needsPlace: false },
   rider: { kind: "none" },
   riderNeedsLock: false,
+  intent: "customer",
+  settling: false,
 };
 
 const rider: EntryState = {
@@ -53,6 +55,24 @@ describe("entryRoute", () => {
       kind: "go",
       href: "/(auth)/phone",
     });
+  });
+
+  it("the first open asks to order or ride; once chosen, signed out goes to the phone step (F1.14)", () => {
+    const signedOut: EntryState = { ...customer, signedIn: false };
+    expect(entryRoute({ ...signedOut, intent: null })).toEqual({ kind: "go", href: "/(auth)/welcome" });
+    expect(entryRoute({ ...signedOut, intent: "rider" })).toEqual({ kind: "go", href: "/(auth)/phone" });
+    expect(entryRoute({ ...signedOut, intent: "loading" })).toEqual({ kind: "wait" });
+  });
+
+  it("a signed-in person never sees the welcome screen", () => {
+    expect(entryRoute({ ...customer, intent: null })).toEqual({ kind: "go", href: "/(customer)/(tabs)" });
+    expect(entryRoute({ ...rider, intent: null })).toEqual({ kind: "go", href: "/(rider)/home" });
+  });
+
+  it("waits while the choice is being applied, but still offers a retry for an unreadable standing", () => {
+    expect(entryRoute({ ...customer, settling: true })).toEqual({ kind: "wait" });
+    expect(entryRoute({ ...rider, settling: true })).toEqual({ kind: "wait" });
+    expect(entryRoute({ ...customer, settling: true, rider: { kind: "unknown" } })).toEqual({ kind: "retry" });
   });
 
   it("waits for the rider standing and remembered side", () => {
