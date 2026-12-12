@@ -12,23 +12,25 @@ appId: com.norte
       PHONE: ${RIDER_PHONE}
       ROLE: rider
 - runFlow: rider-online.yaml
-# Online, Home may open Jobs on its own (a new pick, use-pick-alert).
-- runFlow:
-    when:
-      visible: "Incoming jobs"
-    commands:
-      - tapOn: "Incoming jobs"
+# The tab reads "Jobs", or "Jobs, 1 waiting for you" while a pick waits.
+- tapOn: "Jobs(, .*)?"
 - extendedWaitUntil:
-    visible: "Jobs"
+    visible: "Current"
     timeout: 30000
 - extendedWaitUntil:
     notVisible: "Loading jobs…"
     timeout: 60000
-# A fresh pick lists Accept near the top of Jobs (no job in progress above it). Wait up to 60 s
+# A fresh pick is the first card on Jobs, with a countdown. Wait up to 60 s
 # for a late pick; on a retry the job is already accepted and this wait just times out.
 - extendedWaitUntil:
-    visible: "Accept"
+    visible: "Confirm in .*|Accept"
     timeout: 60000
+    optional: true
+- scrollUntilVisible:
+    element: "Accept"
+    centerElement: true
+    direction: DOWN
+    timeout: 15000
     optional: true
 - runFlow:
     when:

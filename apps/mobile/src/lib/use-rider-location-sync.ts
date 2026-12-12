@@ -9,9 +9,13 @@ import { readRiderGps, watchRiderGps } from "./rider-location";
  * sending: moves as soon as the rate limit allows, a heartbeat when standing still, never vague fixes or GPS jumps
  * unless the pin would otherwise go stale (`shouldPushFix`). The most accurate recent fix is the one sent.
  */
-export function useRiderLocationSync(enabled: boolean, onError?: (message: string) => void) {
+export function useRiderLocationSync(enabled: boolean, onError?: (message: string) => void, onSent?: () => void) {
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
+  const onSentRef = useRef(onSent);
+  useEffect(() => {
+    onSentRef.current = onSent;
+  }, [onSent]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -39,6 +43,7 @@ export function useRiderLocationSync(enabled: boolean, onError?: (message: strin
       }
       lastSent = { lng: candidate.lng, lat: candidate.lat, atMs: Date.now() };
       if (pending === candidate) pending = null;
+      onSentRef.current?.();
     }
 
     void watchRiderGps(

@@ -4,13 +4,15 @@
 # job is no longer in transit.
 appId: com.norte
 ---
+# "Current" sits at the top of Jobs ("Jobs" also names the tab, which is always on screen).
 - scrollUntilVisible:
-    element: "Jobs"
+    element: "Current"
     direction: UP
     timeout: 10000
     optional: true
 - scrollUntilVisible:
     element: "Take drop-off photo|Photo saved. Retake it"
+    centerElement: true
     direction: DOWN
     timeout: 60000
     optional: true
@@ -26,6 +28,7 @@ appId: com.norte
           timeout: 60000
 - scrollUntilVisible:
     element: "Confirm cash & complete"
+    centerElement: true
     direction: DOWN
     timeout: 30000
     optional: true
@@ -40,11 +43,13 @@ appId: com.norte
       - tapOn: "Exact ₱.*"
       - scrollUntilVisible:
           element: "Confirm cash & complete"
+          centerElement: true
           direction: DOWN
       - tapOn: "Confirm cash & complete"
 # Settled: rider_settle_errand moves the job to delivered, so its in-transit stage is gone.
+# "Current" sits at the top of Jobs ("Jobs" also names the tab, which is always on screen).
 - scrollUntilVisible:
-    element: "Jobs"
+    element: "Current"
     direction: UP
     timeout: 10000
     optional: true

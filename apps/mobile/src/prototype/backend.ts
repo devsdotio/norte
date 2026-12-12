@@ -17,6 +17,7 @@ import {
   PHASE1_BOGO,
   RequestKind,
   canEditKyc,
+  commissionOnDeliveryCentavos,
   computeDeliveryFeeCentavos,
   defaultFareConfig,
   doorGoodsCentavos,
@@ -48,6 +49,7 @@ import type { CreditLedgerRow, CreditSummary, TopupRequestRow, TopupSettings } f
 import type { DeliveryQuote, RiderFeeQuote } from "@/lib/delivery-quote";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandCustomer, ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+import type { PastJob } from "@/lib/rider-earnings";
 import type { RiderErrorKind } from "@/lib/rider-errors";
 import type { RiderKycDocumentRow } from "@/lib/kyc-upload";
 import type { RiderPresenceRow } from "@/lib/rider-presence";
@@ -91,6 +93,8 @@ type Store = {
   /** Seller-paid proof per Padeliver errand. */
   sellerProofs: Map<string, { storagePath: string | null; note: string | null }>;
   incomingSeeded: boolean;
+  /** Delivered jobs, newest first (mirrors errand_settlements). */
+  settlements: PastJob[];
   /** Commission credit (ADR-028), newest last. */
   ledger: CreditLedgerRow[];
   topups: TopupRequestRow[];
@@ -112,6 +116,7 @@ const store: Store = {
   pinReports: new Set(),
   sellerProofs: new Map(),
   incomingSeeded: false,
+  settlements: [],
   // Starts with enough to go online, so the prototype rider can try jobs at once.
   ledger: [
     {
@@ -811,7 +816,30 @@ export async function settleErrand(input: {
     tipCentavos: input.tipCentavos,
   });
   if (input.cashCollectedCentavos < due) return { error: `Collect at least ${peso(due)} before completing.` };
+  store.settlements.unshift({
+    errandId: errand.id,
+    kind: errand.kind,
+    description: errand.description,
+    dropoffLandmark: errand.dropoffLandmark,
+    deliveryFeeCentavos: errand.deliveryFeeCentavos,
+    serviceFeeCentavos: errand.serviceFeeCentavos,
+    tipCentavos: input.tipCentavos,
+    commissionCentavos: commissionOnDeliveryCentavos(errand.deliveryFeeCentavos),
+    createdAt: nowIso(),
+  });
   return { errand: update(errand.id, { status: ErrandStatus.Delivered }) };
+}
+
+/* Earnings (F6.4) */
+
+export async function fetchSettlements(): Promise<PastJob[]> {
+  await protoDelay(200);
+  return [...store.settlements];
+}
+
+export async function fetchPastJobs(before?: string): Promise<PastJob[]> {
+  await protoDelay(300);
+  return store.settlements.filter((row) => !before || row.createdAt < before).slice(0, 20);
 }
 
 /* Proof of delivery + wrong pin (ADR-031) */

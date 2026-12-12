@@ -1,10 +1,11 @@
-import { PHASE1_BOGO } from "@norte/shared";
-import { View } from "react-native";
+import { PHASE1_BOGO, type EarningsSummary, type PinKind } from "@norte/shared";
+import { StyleSheet, View } from "react-native";
 
 import {
   AppHeader,
   AppScreen,
   Card,
+  Chip,
   EmptyState,
   KitButton,
   Notice,
@@ -13,7 +14,6 @@ import {
   space,
 } from "@/components/kit";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
-import type { PinKind } from "@norte/shared";
 
 import {
   ActiveJobCard,
@@ -23,17 +23,27 @@ import {
   type SellerProofView,
   type SettleForm,
 } from "./ActiveJobCard";
-import { PinReportDialog } from "./PinReportDialog";
 import { secondsLeft } from "./catalog";
+import { openPicks } from "./home-state";
 import { IncomingJobCard } from "./IncomingJobCard";
+import { PastJobsList, type PastJobs } from "./PastJobsList";
+import { PinReportDialog } from "./PinReportDialog";
+
+export type JobsTab = "current" | "past";
 
 export type RiderJobsViewProps = {
+  tab: JobsTab;
+  onTab: (tab: JobsTab) => void;
   jobs: ErrandRow[] | null;
   activeJobs: ErrandRow[];
-  loading: boolean;
+  refreshing: boolean;
+  /** Couldn't load the jobs. Errors on one job show on its card (`errorFor`). */
   error: string | null;
+  /** Good news after a delivery; a new object scrolls it into view. */
+  done: { text: string } | null;
   nowMs: number;
   actingId: string | null;
+  errorFor: (job: ErrandRow) => string | null;
   onAccept: (job: ErrandRow) => void;
   onDecline: (job: ErrandRow) => void;
   onAdvance: (job: ErrandRow) => void;
@@ -53,39 +63,124 @@ export type RiderJobsViewProps = {
     onSubmit: (pin: PinKind, note: string) => void;
     onClose: () => void;
   };
+  earnings: EarningsSummary | null;
+  past: PastJobs;
   onReload: () => void;
   onBack?: () => void;
 };
 
-/** Rider jobs, layout only. The screen in app/(rider)/jobs owns the data. */
+/** Rider Jobs, layout only: what needs doing (new first, then in progress) and what's done. */
 export function RiderJobsView(p: RiderJobsViewProps) {
-  const incomingCount = p.jobs?.length ?? 0;
-  const confirmMinutes = PHASE1_BOGO.riderConfirmTimeoutSeconds / 60;
+  const waiting = openPicks(p.jobs, p.nowMs).length;
 
   return (
     <AppScreen
-      refreshing={p.loading && p.jobs != null}
+      refreshing={p.refreshing}
       onRefresh={p.onReload}
+      scrollToTopOn={p.done}
       header={
         <AppHeader eyebrow="Norte Rider" title="Jobs" onBack={p.onBack}>
-          <View style={{ flexDirection: "row", gap: space.sm }}>
-            <StatTile label="Waiting for you" value={String(incomingCount)} accent={incomingCount > 0} />
+          <View style={styles.row}>
+            <StatTile label="Waiting for you" value={String(waiting)} accent={waiting > 0} />
             <StatTile label="In progress" value={String(p.activeJobs.length)} />
           </View>
         </AppHeader>
       }
     >
+      {p.done ? (
+        <Notice key="done" tone="info">
+          {p.done.text}
+        </Notice>
+      ) : null}
       {p.error ? <Notice key="error">{p.error}</Notice> : null}
 
+      <View key="tabs" style={styles.row} accessibilityRole="radiogroup">
+        <Chip label="Current" selected={p.tab === "current"} onPress={() => p.onTab("current")} />
+        <Chip label="Past" selected={p.tab === "past"} onPress={() => p.onTab("past")} />
+      </View>
+
+      <View key="list">
+        {p.tab === "past" ? <PastJobsList earnings={p.earnings} past={p.past} /> : <CurrentJobs {...p} />}
+      </View>
+
+      <PinReportDialog key="pin-dialog" {...p.pinDialog} />
+    </AppScreen>
+  );
+}
+
+function CurrentJobs(p: RiderJobsViewProps) {
+  const confirmMinutes = PHASE1_BOGO.riderConfirmTimeoutSeconds / 60;
+  // Least time left first, then the ones that ran out. Only the first gets the coral button.
+  const open = openPicks(p.jobs, p.nowMs);
+  const firstPick = open[0]?.id;
+  const picks = [...open, ...(p.jobs ?? []).filter((job) => !open.includes(job))];
+
+  if (p.jobs == null) {
+    return (
+      <Card>
+        {p.error ? (
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="Couldn't load your jobs"
+            body="Check your connection, then try again."
+            action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={p.onReload} />}
+          />
+        ) : (
+          <EmptyState icon="flash-outline" loading title="Loading jobs…" />
+        )}
+      </Card>
+    );
+  }
+
+  if (p.jobs.length === 0 && p.activeJobs.length === 0) {
+    return (
+      <Card>
+        <EmptyState
+          icon="flash-outline"
+          title="No requests yet"
+          body="Stay online and customers nearby can pick you. Pull down to check again."
+        />
+      </Card>
+    );
+  }
+
+  return (
+    <View style={styles.sections}>
+      {p.jobs.length > 0 ? (
+        <Section
+          title="New"
+          hint={`A customer picked you. Confirm within ${confirmMinutes} minutes or it goes back to them.`}
+        >
+          <View style={styles.cards}>
+            {picks.map((job) => (
+              <IncomingJobCard
+                key={job.id}
+                job={job}
+                main={job.id === firstPick}
+                customer={p.customerFor?.(job) ?? null}
+                remaining={secondsLeft(job.confirmExpiresAt, p.nowMs)}
+                acting={p.actingId === job.id}
+                locked={p.actingId != null}
+                error={p.errorFor(job)}
+                onAccept={() => p.onAccept(job)}
+                onDecline={() => p.onDecline(job)}
+              />
+            ))}
+          </View>
+        </Section>
+      ) : null}
+
       {p.activeJobs.length > 0 ? (
-        <Section key="active" title="In progress">
-          <View style={{ gap: space.md }}>
-            {p.activeJobs.map((job) => (
+        <Section title="In progress">
+          <View style={styles.cards}>
+            {p.activeJobs.map((job, i) => (
               <ActiveJobCard
                 key={job.id}
                 job={job}
+                main={!firstPick && i === 0}
                 locked={p.actingId != null}
                 advancing={p.actingId === job.id}
+                error={p.errorFor(job)}
                 onAdvance={() => p.onAdvance(job)}
                 receipt={p.receiptFor(job)}
                 settle={p.settleFor(job)}
@@ -98,51 +193,19 @@ export function RiderJobsView(p: RiderJobsViewProps) {
           </View>
         </Section>
       ) : null}
-
-      <Section
-        key="incoming"
-        title="Incoming"
-        hint={`A customer picked you. Confirm within ${confirmMinutes} minutes or it goes back to them.`}
-      >
-        {p.jobs == null && (p.loading || !p.error) ? (
-          <Card>
-            <EmptyState icon="flash-outline" loading title="Loading jobs…" />
-          </Card>
-        ) : p.jobs == null ? (
-          <Card>
-            <EmptyState
-              icon="cloud-offline-outline"
-              title="Couldn't load your jobs"
-              body="Check your connection, then try again."
-              action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={p.onReload} />}
-            />
-          </Card>
-        ) : p.jobs.length === 0 ? (
-          <Card>
-            <EmptyState
-              icon="flash-outline"
-              title="No requests yet"
-              body="Stay online and customers nearby can pick you. Pull down to check again."
-            />
-          </Card>
-        ) : (
-          <View style={{ gap: space.md }}>
-            {p.jobs.map((job) => (
-              <IncomingJobCard
-                key={job.id}
-                job={job}
-                customer={p.customerFor?.(job) ?? null}
-                remaining={secondsLeft(job.confirmExpiresAt, p.nowMs)}
-                acting={p.actingId === job.id}
-                locked={p.actingId != null}
-                onAccept={() => p.onAccept(job)}
-                onDecline={() => p.onDecline(job)}
-              />
-            ))}
-          </View>
-        )}
-      </Section>
-      <PinReportDialog key="pin-dialog" {...p.pinDialog} />
-    </AppScreen>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    gap: space.sm,
+  },
+  sections: {
+    gap: space.xxl,
+  },
+  cards: {
+    gap: space.md,
+  },
+});

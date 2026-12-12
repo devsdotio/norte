@@ -1,8 +1,13 @@
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { describe, expect, it } from "vitest";
+import { PUSH_KINDS, pushAudience, pushRoute } from "@norte/shared";
+import { describe, expect, it, vi } from "vitest";
 
-import { ENTRY_PATH } from "./entry-route";
+import { ENTRY_PATH, RIDER_STEP_HREFS } from "./entry-route";
+import { RIDER_TABS } from "./rider-nav";
+
+// rider-nav only needs the router to move; nothing here navigates.
+vi.mock("expo-router", () => ({ router: {} }));
 
 const APP_DIR = join(__dirname, "../../app");
 
@@ -24,5 +29,32 @@ describe("ENTRY_PATH", () => {
   // from customer Account, replace("/") stayed on customer Home instead of reaching the entry.
   it("belongs to exactly one screen, so it reaches the entry from either side", () => {
     expect(screensByUrl().get(ENTRY_PATH)).toEqual(["entry.tsx"]);
+  });
+});
+
+/** The screen files a route can open: an href written with its groups names its file, one without them is a URL. */
+function screensFor(route: string): string[] {
+  const path = route.split("?")[0]!;
+  const url = `/${path.split("/").filter((p) => p && !/^\(.*\)$/.test(p) && p !== "index").join("/")}`;
+  return screensByUrl().get(url) ?? [];
+}
+
+// F5.7: the rider tabs sit beside the customer tabs; two screens on one URL would open the wrong side.
+describe("routes opened from outside the tabs", () => {
+  const ERRAND = "11111111-1111-4111-8111-111111111111";
+  it.each(PUSH_KINDS.map((kind) => [kind]))("a tapped %s push opens one screen", (kind) => {
+    for (const errandId of [ERRAND, undefined]) {
+      const route = pushRoute({ kind, errandId }, pushAudience(kind));
+      expect(route).not.toBeNull();
+      expect(screensFor(route!), route!).toHaveLength(1);
+    }
+  });
+
+  it.each(Object.entries(RIDER_STEP_HREFS))("the rider step %s opens one screen", (_step, href) => {
+    expect(screensFor(String(href))).toHaveLength(1);
+  });
+
+  it.each(RIDER_TABS.map((tab) => [tab]))("the rider tab %s opens one screen", (tab) => {
+    expect(screensFor(`/(rider)/${tab}`)).toEqual([`(rider)/(tabs)/${tab}.tsx`]);
   });
 });

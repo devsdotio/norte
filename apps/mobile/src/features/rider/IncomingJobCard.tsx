@@ -1,7 +1,7 @@
 import { doorGoodsCentavos } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
-import { Card, KitButton, StatusPill, color, space, type } from "@/components/kit";
+import { Card, KitButton, Notice, StatusPill, color, space, type } from "@/components/kit";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 
 import { formatCountdown } from "./catalog";
@@ -19,6 +19,10 @@ type IncomingJobCardProps = {
   remaining: number | null;
   acting: boolean;
   locked: boolean;
+  /** This screen's main action: Accept is coral. */
+  main?: boolean;
+  /** Why accepting or declining failed, shown above the buttons. */
+  error?: string | null;
   onAccept: () => void;
   onDecline: () => void;
 };
@@ -30,6 +34,8 @@ export function IncomingJobCard({
   remaining,
   acting,
   locked,
+  main,
+  error,
   onAccept,
   onDecline,
 }: IncomingJobCardProps) {
@@ -80,6 +86,8 @@ export function IncomingJobCard({
 
       <JobMap job={job} height={120} />
 
+      {error ? <Notice>{error}</Notice> : null}
+
       {/* Accept is the main action: twice as wide, on the thumb side. Decline
           is secondary and asks to confirm, so a slip can't lose the job. */}
       <View style={styles.actions}>
@@ -89,6 +97,7 @@ export function IncomingJobCard({
         <View style={{ flex: 2 }}>
           <KitButton
             label="Accept"
+            variant={main ? "accent" : "primary"}
             icon="checkmark"
             onPress={onAccept}
             loading={acting}
@@ -107,7 +116,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   fee: {
-    ...type.label,
+    ...type.title,
     color: color.text,
   },
   title: {

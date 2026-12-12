@@ -66,7 +66,7 @@ describe("entryRoute", () => {
 
   it("a signed-in person never sees the welcome screen", () => {
     expect(entryRoute({ ...customer, intent: null })).toEqual({ kind: "go", href: "/(customer)/(tabs)" });
-    expect(entryRoute({ ...rider, intent: null })).toEqual({ kind: "go", href: "/(rider)/home" });
+    expect(entryRoute({ ...rider, intent: null })).toEqual({ kind: "go", href: "/(rider)/(tabs)/home" });
   });
 
   it("waits while the choice is being applied, but still offers a retry for an unreadable standing", () => {
@@ -229,7 +229,7 @@ describe("entryRoute", () => {
     it("ignores the customer profile and place", () => {
       expect(
         entryRoute({ ...rider, profile: { kind: "unknown" }, place: { loading: true, needsPlace: true } }),
-      ).toEqual({ kind: "go", href: "/(rider)/home" });
+      ).toEqual({ kind: "go", href: "/(rider)/(tabs)/home" });
     });
   });
 });

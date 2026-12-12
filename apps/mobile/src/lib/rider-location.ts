@@ -48,11 +48,13 @@ function toCoords(position: Location.LocationObject): RiderGpsCoords {
 export async function readRiderGps(): Promise<{
   coords?: RiderGpsCoords;
   error?: string;
+  /** With `error`: Norte isn't allowed to see the location, as opposed to the phone not finding one. */
+  denied?: boolean;
 }> {
   if (PROTOTYPE_MODE) return { coords: proto.PROTO_COORDS };
   const perm = await requestRiderLocationPermission();
   if (!perm.granted) {
-    return { error: perm.error };
+    return { error: perm.error, denied: true };
   }
 
   try {

@@ -27,7 +27,7 @@ export type EntryHref =
   | "/(rider)/onboarding/documents"
   | "/(rider)/onboarding/vehicle"
   | "/(rider)/onboarding/review"
-  | "/(rider)/home";
+  | "/(rider)/(tabs)/home";
 
 export const RIDER_STEP_HREFS: Record<RiderStep, EntryHref> = {
   tier: "/(rider)/onboarding/tier",
@@ -35,7 +35,7 @@ export const RIDER_STEP_HREFS: Record<RiderStep, EntryHref> = {
   documents: "/(rider)/onboarding/documents",
   vehicle: "/(rider)/onboarding/vehicle",
   review: "/(rider)/onboarding/review",
-  home: "/(rider)/home",
+  home: "/(rider)/(tabs)/home",
 };
 
 export type RiderEntry =

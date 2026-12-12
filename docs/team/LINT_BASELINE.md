@@ -8,7 +8,7 @@ Total at baseline: 170 warnings, 0 errors. `packages/shared` is clean (`no-float
 
 ## Ratchet
 
-Each package's `lint` script has `--max-warnings <count>` (mobile 247, web-admin 2, shared 0), so CI fails
+Each package's `lint` script has `--max-warnings <count>` (mobile 245, web-admin 2, shared 0), so CI fails
 if a new warning appears. When you fix warnings, lower that number in the package's `package.json` to the new
 total (run `pnpm --filter <pkg> lint` to see it) and update the rows below in the same PR.
 
@@ -28,13 +28,13 @@ Rewriting them mid-pilot risks behaviour changes, so they stay visible but non-b
 | apps/mobile/app/(customer)/request.tsx | react-hooks/refs | 1 |
 | apps/mobile/app/(customer)/request.tsx | react-hooks/set-state-in-effect | 7 |
 | apps/mobile/app/(rider)/gate.tsx | react-hooks/set-state-in-effect | 1 |
-| apps/mobile/app/(rider)/jobs.tsx | react-hooks/set-state-in-effect | 1 |
 | apps/mobile/app/(rider)/onboarding/documents.tsx | react-hooks/set-state-in-effect | 1 |
 | apps/mobile/app/(rider)/onboarding/review.tsx | react-hooks/set-state-in-effect | 1 |
 | apps/mobile/app/(rider)/onboarding/tier.tsx | react-hooks/set-state-in-effect | 1 |
 | apps/mobile/app/(rider)/onboarding/vehicle.tsx | react-hooks/set-state-in-effect | 1 |
 | apps/mobile/app/prototype/customer.tsx | react-hooks/purity | 1 |
 | apps/mobile/app/prototype/jobs.tsx | react-hooks/exhaustive-deps | 1 |
+| apps/mobile/app/prototype/rider.tsx | react-hooks/exhaustive-deps | 1 |
 | apps/mobile/src/components/auth-shell.tsx | react-hooks/purity | 1 |
 | apps/mobile/src/components/auth-shell.tsx | react-hooks/refs | 33 |
 | apps/mobile/src/components/kit/AppScreen.tsx | react-hooks/refs | 15 |
@@ -52,7 +52,6 @@ Rewriting them mid-pilot risks behaviour changes, so they stay visible but non-b
 | apps/mobile/src/features/map/PinPickerModal.tsx | react-hooks/set-state-in-effect | 1 |
 | apps/mobile/src/features/rider/PinReportDialog.tsx | react-hooks/set-state-in-effect | 1 |
 | apps/mobile/src/features/rider/onboarding-flow.tsx | react-hooks/refs | 2 |
-| apps/mobile/src/features/rider/use-pick-alert.ts | react-hooks/refs | 1 |
 | apps/mobile/src/lib/auth-context.tsx | react-hooks/set-state-in-effect | 2 |
 | apps/mobile/src/lib/customer-place-context.tsx | react-hooks/set-state-in-effect | 1 |
 | apps/mobile/src/lib/customer-profile.test.ts | import/first | 1 |

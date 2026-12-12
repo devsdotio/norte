@@ -1,15 +1,18 @@
 # Rider Jobs: tap the job's advance button (env LABEL, e.g. "Start shopping") if the job is at
 # that stage. Resumable: when the job is already past it, the button isn't there and nothing is
-# tapped. Starts from the top of Jobs, since the previous step may have scrolled past it.
+# tapped. Starts from the top of Jobs, since the previous step may have scrolled past it. `centerElement`
+# everywhere on rider screens: the tab bar covers the bottom, and a tap there would land on it.
 appId: com.norte
 ---
+# "Current" sits at the top of Jobs ("Jobs" also names the tab, which is always on screen).
 - scrollUntilVisible:
-    element: "Jobs"
+    element: "Current"
     direction: UP
     timeout: 10000
     optional: true
 - scrollUntilVisible:
     element: ${LABEL}
+    centerElement: true
     direction: DOWN
     timeout: 30000
     optional: true

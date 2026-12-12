@@ -31,8 +31,7 @@ export default function RiderLayout() {
     >
       <Stack.Screen name="gate" />
       <Stack.Screen name="onboarding" />
-      <Stack.Screen name="home" />
-      <Stack.Screen name="jobs" />
+      <Stack.Screen name="(tabs)" />
       <Stack.Screen name="credit" />
     </Stack>
   );

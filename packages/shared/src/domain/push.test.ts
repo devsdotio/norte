@@ -50,8 +50,8 @@ describe("pushRoute", () => {
   });
 
   it("opens Jobs, Commission credit or the rider gate for rider pushes", () => {
-    expect(pushRoute({ kind: "job_picked", errandId: ERRAND }, "rider")).toBe("/(rider)/jobs");
-    expect(pushRoute({ kind: "job_cancelled", errandId: ERRAND }, "rider")).toBe("/(rider)/jobs");
+    expect(pushRoute({ kind: "job_picked", errandId: ERRAND }, "rider")).toBe("/(rider)/(tabs)/jobs");
+    expect(pushRoute({ kind: "job_cancelled", errandId: ERRAND }, "rider")).toBe("/(rider)/(tabs)/jobs");
     expect(pushRoute({ kind: "topup_approved" }, "rider")).toBe("/(rider)/credit");
     expect(pushRoute({ kind: "topup_rejected" }, "rider")).toBe("/(rider)/credit");
     for (const k of ["kyc_approved", "kyc_resubmit", "kyc_rejected"] as const) {
@@ -92,7 +92,7 @@ describe("showPushInForeground", () => {
 
 describe("pushTarget", () => {
   it("job_picked opens the rider side and Jobs", () => {
-    expect(pushTarget({ kind: "job_picked" }, true)).toEqual({ side: "rider", route: "/(rider)/jobs" });
+    expect(pushTarget({ kind: "job_picked" }, true)).toEqual({ side: "rider", route: "/(rider)/(tabs)/jobs" });
   });
 
   it("delivered opens the customer side and the errand", () => {

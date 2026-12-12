@@ -69,7 +69,7 @@ export function pushRoute(data: PushData | null | undefined, side: AppSide): str
   switch (kind) {
     case "job_picked":
     case "job_cancelled":
-      return "/(rider)/jobs";
+      return "/(rider)/(tabs)/jobs";
     case "topup_approved":
     case "topup_rejected":
       return "/(rider)/credit";

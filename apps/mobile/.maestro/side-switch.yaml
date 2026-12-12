@@ -20,8 +20,10 @@ name: Rider switches to ordering and back
 # Online, so switching to ordering has to take the rider offline.
 - runFlow: subflows/rider-online.yaml
 
+- tapOn: "Account"
 - scrollUntilVisible:
     element: "Switch to ordering(, .*)?"
+    centerElement: true
     direction: DOWN
     timeout: 30000
 - tapOn: "Switch to ordering(, .*)?"
@@ -53,14 +55,16 @@ name: Rider switches to ordering and back
     timeout: 30000
 - tapOn: "Switch to riding(, .*)?"
 - extendedWaitUntil:
-    visible: "Incoming jobs|You're offline"
+    visible: "You're offline"
     timeout: 60000
 - runFlow: subflows/rider-home.yaml
 - assertVisible: "You're offline"
 
 # Offline now, so no question; and the Name step doesn't come back.
+- tapOn: "Account"
 - scrollUntilVisible:
     element: "Switch to ordering(, .*)?"
+    centerElement: true
     direction: DOWN
     timeout: 30000
 - tapOn: "Switch to ordering(, .*)?"
@@ -79,6 +83,6 @@ name: Rider switches to ordering and back
     timeout: 30000
 - tapOn: "Switch to riding(, .*)?"
 - extendedWaitUntil:
-    visible: "Incoming jobs|You're offline"
+    visible: "You're offline"
     timeout: 60000
 - runFlow: subflows/rider-home.yaml

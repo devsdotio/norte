@@ -13,7 +13,7 @@ import {
   missingVehicleFields,
   type RiderIdentityInput,
 } from "@norte/shared";
-import { useRouter, type Href } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -192,7 +192,7 @@ export default function RiderReviewScreen() {
     setJustSubmitted(true);
   }
 
-  const goHome = () => router.replace("/(rider)/home" as Href);
+  const goHome = () => router.replace("/(rider)/(tabs)/home");
 
   const header = onboardingHeader({
     step: "Review",

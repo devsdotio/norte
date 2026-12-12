@@ -1,4 +1,5 @@
-# Rider side: goes online if offline (the header pill reads "Offline", OnlineToggle.tsx), so
+# Rider side: goes online if offline (the switch in the middle of the tab bar, named "Online" either way,
+# OnlineButton.tsx), so
 # customers can pick this rider (the pick list wants a position under 5 minutes old; going online
 # sends the emulator's GPS fix, scripts/e2e/maestro-android.sh). Ends on rider Home, online.
 appId: com.norte
@@ -8,7 +9,7 @@ appId: com.norte
     when:
       visible: "You're offline"
     commands:
-      - tapOn: "Offline"
+      - tapOn: "Online"
 - extendedWaitUntil:
     visible: "You're online"
     timeout: 60000

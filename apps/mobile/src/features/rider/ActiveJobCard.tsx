@@ -12,6 +12,7 @@ import { StyleSheet, Text, View } from "react-native";
 import {
   Card,
   KitButton,
+  Notice,
   StatusPill,
   StepProgress,
   SummaryRow,
@@ -52,13 +53,13 @@ export type SettleForm = {
   busy: boolean;
 };
 
-/** Drop-off photo (ADR-031): taken at the door, saved at once, needed before settling. */
 /** Padeliver: what the customer said about paying the seller (F3.4). */
 export type SellerProofView = {
   note: string | null;
   onOpenScreenshot?: () => void;
 };
 
+/** Drop-off photo (ADR-031): taken at the door, saved at once, needed before settling. */
 export type DropoffForm = {
   photoTaken: boolean;
   onTake: () => void;
@@ -75,6 +76,10 @@ type ActiveJobCardProps = {
   job: ErrandRow;
   locked: boolean;
   advancing: boolean;
+  /** This screen's main action: the stage's next button is coral. */
+  main?: boolean;
+  /** What went wrong on this job, shown above the button it belongs to. */
+  error?: string | null;
   onAdvance: () => void;
   receipt: ReceiptForm;
   settle: SettleForm;
@@ -90,6 +95,8 @@ export function ActiveJobCard({
   job,
   locked,
   advancing,
+  main,
+  error,
   onAdvance,
   receipt,
   settle,
@@ -109,6 +116,9 @@ export function ActiveJobCard({
   const pinsLeft = reportablePins(job.kind, job.pickupPoint != null).filter(
     (pin) => !pinReport.reported.includes(pin),
   );
+
+  const mainVariant = main ? "accent" : "primary";
+  const problem = error ? <Notice>{error}</Notice> : null;
 
   return (
     <Card style={{ gap: space.lg }}>
@@ -174,7 +184,9 @@ export function ActiveJobCard({
             onPress={receipt.onAttach}
             disabled={receipt.busy || locked}
           />
+          {problem}
           <KitButton
+            variant={mainVariant}
             label="Submit receipt & head out"
             icon="arrow-forward"
             onPress={receipt.onSubmit}
@@ -189,7 +201,7 @@ export function ActiveJobCard({
             Photograph the items at the customer&apos;s door. It&apos;s needed before you collect.
           </Text>
           <KitButton
-            variant={dropoff.photoTaken ? "outline" : "primary"}
+            variant={dropoff.photoTaken ? "outline" : mainVariant}
             icon={dropoff.photoTaken ? "checkmark-circle" : "camera-outline"}
             label={dropoff.photoTaken ? "Photo saved. Retake it" : "Take drop-off photo"}
             onPress={dropoff.onTake}
@@ -238,7 +250,9 @@ export function ActiveJobCard({
               />
             </View>
           </View>
+          {problem}
           <KitButton
+            variant={dropoff.photoTaken ? mainVariant : "primary"}
             label="Confirm cash & complete"
             icon="checkmark-done"
             onPress={settle.onSubmit}
@@ -247,13 +261,17 @@ export function ActiveJobCard({
           />
         </View>
       ) : next ? (
-        <KitButton
-          label={ADVANCE_LABEL[next] ?? next}
-          icon="arrow-forward"
-          onPress={onAdvance}
-          loading={advancing}
-          disabled={locked}
-        />
+        <>
+          {problem}
+          <KitButton
+            variant={mainVariant}
+            label={ADVANCE_LABEL[next] ?? next}
+            icon="arrow-forward"
+            onPress={onAdvance}
+            loading={advancing}
+            disabled={locked}
+          />
+        </>
       ) : null}
     </Card>
   );
