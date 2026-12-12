@@ -194,10 +194,9 @@ export function AppScreen({
   const held = useHeldBySplash();
 
   return (
-    <KeyboardAvoidingView
-      style={styles.root}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    // Android too: edge-to-edge windows no longer shrink for the keyboard, so it used to cover the field being typed
+    // in. With the padding the list shrinks and the native scroll view brings the focused field into view.
+    <KeyboardAvoidingView style={styles.root} behavior="padding">
       <StatusBar style="light" />
       <Animated.ScrollView
         ref={scrollRef}
