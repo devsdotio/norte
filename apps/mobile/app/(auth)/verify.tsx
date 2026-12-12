@@ -22,7 +22,7 @@ export default function VerifyScreen() {
   const router = useRouter();
   const { phone } = useLocalSearchParams<{ phone: string }>();
   const { sendPhoneOtp, verifyPhoneOtp, refreshProfile } = useAuth();
-  const { side } = useSide();
+  const { side, startSignIn } = useSide();
   const retryRiderEntry = useRiderEntryRetry();
   // Where to go next is the app's one entry rule (name, place, rider step or Home), read from the account state
   // the app loads anyway as the session arrives: no second fetch, and no detour through the entry screen.
@@ -54,6 +54,8 @@ export default function VerifyScreen() {
     setError(null);
     setNotice(null);
     setLoading(true);
+    // The session this starts is a sign-in: the choice from the welcome screen opens its side (F1.14).
+    startSignIn();
     const result = await verifyPhoneOtp(phone, value);
     setLoading(false);
     if (result.error) {

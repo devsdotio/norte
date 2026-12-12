@@ -16,6 +16,7 @@ name: Customer Pabili to waiting for rider
     env:
       APP_ID: com.norte
       PHONE_LOCAL: ${CUSTOMER_PHONE}
+      ROLE: customer
 - runFlow: subflows/customer-home.yaml
 - runFlow:
     file: subflows/customer-open-errand.yaml

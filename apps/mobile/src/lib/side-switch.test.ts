@@ -95,6 +95,8 @@ describe("side-switch", () => {
       place: { loading: false, needsPlace: false },
       rider: { kind: "none" },
       riderNeedsLock: true,
+      intent: null,
+      settling: false,
     };
     expect(entryRoute(state)).toEqual({ kind: "go", href: "/(auth)/set-pin?mode=required" });
   });
@@ -217,6 +219,8 @@ describe("side-switch", () => {
       place: { loading: false, needsPlace: false },
       rider: { kind: "step", step: "review", kycStatus: KycStatus.Pending },
       riderNeedsLock: false,
+      intent: null,
+      settling: false,
     };
     expect(entryRoute(state)).toEqual({ kind: "go", href: "/(customer)/(tabs)" });
   });

@@ -15,6 +15,7 @@ import type { ProfileGate } from "./customer-profile";
 export const ENTRY_PATH = "/entry";
 
 export type EntryHref =
+  | "/(auth)/welcome"
   | "/(auth)/phone"
   | "/(auth)/name"
   | "/(auth)/location"
@@ -81,6 +82,10 @@ export type EntryState = {
    * an account with a rider row or one starting "Become a rider".
    */
   riderNeedsLock: boolean | null;
+  /** The choice made on the welcome screen (F1.14): null = never asked on this phone, "loading" while it is read. */
+  intent: AppSide | null | "loading";
+  /** The choice is still being applied to this session (`sessionPlan`): no side is final yet. */
+  settling: boolean;
 };
 
 export type EntryRoute =
@@ -92,7 +97,11 @@ export type EntryRoute =
 
 export function entryRoute(s: EntryState): EntryRoute {
   if (s.authLoading) return { kind: "wait" };
-  if (!s.signedIn) return go("/(auth)/phone");
+  if (!s.signedIn) {
+    if (s.intent === "loading") return { kind: "wait" };
+    // Asked once per phone; after that the phone step shows the choice and can change it.
+    return go(s.intent === null ? "/(auth)/welcome" : "/(auth)/phone");
+  }
   if (s.rider.kind === "loading" || s.rememberedSide === "loading") return { kind: "wait" };
 
   if (s.rider.kind === "unknown") {
@@ -104,6 +113,8 @@ export function entryRoute(s: EntryState): EntryRoute {
     // Remembered rider: the gate reads the step again and explains a failure.
     return s.rememberedSide === "customer" ? customerRoute(s) : go("/(rider)/gate");
   }
+
+  if (s.settling) return { kind: "wait" };
 
   // Anyone with a rider row, or starting one, sets a PIN first, whichever side (F1.12, ADR-042).
   if (s.rider.kind === "step" || s.riderStart) {

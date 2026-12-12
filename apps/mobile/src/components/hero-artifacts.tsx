@@ -4,18 +4,34 @@ import { StyleSheet, Text, View } from "react-native";
 import { Icon } from "./kit/Icon";
 import { font } from "./kit/theme";
 
-export type HeroArtifactKind = "list" | "sms" | "place";
+export type HeroArtifactKind = "welcome" | "list" | "job" | "sms" | "place";
 
 /**
  * The real object behind each sign-in step, drawn small in the hero instead
  * of a decorative icon: the Pabili list a rider shops from, the SMS that
- * brings the code, and the landmark note a rider reads at the door.
+ * brings the code, and the landmark note a rider reads at the door. Riders get
+ * the job ticket; the welcome screen shows the two together, one errand.
  * Decorative: hidden from screen readers (the sheet says the same in words).
  */
 export function HeroArtifact({ kind }: { kind: HeroArtifactKind }) {
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      {kind === "list" ? <ListSlip /> : kind === "sms" ? <SmsBubble /> : <PlaceNote />}
+      {kind === "welcome" ? (
+        <View style={styles.pair}>
+          <ListSlip />
+          <View style={styles.pairFront}>
+            <JobTicket />
+          </View>
+        </View>
+      ) : kind === "list" ? (
+        <ListSlip />
+      ) : kind === "job" ? (
+        <JobTicket />
+      ) : kind === "sms" ? (
+        <SmsBubble />
+      ) : (
+        <PlaceNote />
+      )}
     </View>
   );
 }
@@ -44,6 +60,31 @@ function ListSlip() {
       ))}
       <View style={styles.slipRule} />
       <Text style={styles.slipTotal}>about ₱180</Text>
+    </View>
+  );
+}
+
+/** A rider's job: where to buy, where to bring it. */
+function JobTicket() {
+  return (
+    <View style={[styles.ticket, { transform: [{ rotate: "-3deg" }] }]}>
+      <View style={styles.ticketHead}>
+        <Icon name="bicycle" size={14} color={brandColors.white} />
+        <Text style={styles.ticketTitle}>New job</Text>
+      </View>
+      <View style={styles.stop}>
+        <View style={styles.stopDot} />
+        <Text style={styles.slipItem} numberOfLines={1}>
+          Public market
+        </Text>
+      </View>
+      <View style={styles.stopLine} />
+      <View style={styles.stop}>
+        <View style={[styles.stopDot, styles.stopDotEnd]} />
+        <Text style={styles.slipItem} numberOfLines={1}>
+          Blue gate, Cogon
+        </Text>
+      </View>
     </View>
   );
 }
@@ -152,6 +193,61 @@ const styles = StyleSheet.create({
     fontFamily: font.bold,
     fontSize: 12,
     color: INK,
+  },
+  // ---- job ticket, and the pair on the welcome screen ----
+  pair: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+  },
+  pairFront: {
+    marginLeft: -14,
+    marginBottom: -22,
+  },
+  ticket: {
+    width: 160,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: brandColors.white,
+    boxShadow: "inset 0 -3px 0 rgba(18, 20, 31, 0.05), 0 10px 18px -12px rgba(18, 20, 31, 0.45)",
+  },
+  ticketHead: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: INK,
+  },
+  ticketTitle: {
+    fontFamily: font.bold,
+    fontSize: 12,
+    color: brandColors.white,
+  },
+  stop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  stopDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 2.5,
+    borderColor: brandColors.electricBlue,
+  },
+  stopDotEnd: {
+    borderColor: brandColors.sunsetCoral,
+    backgroundColor: brandColors.sunsetCoral,
+  },
+  stopLine: {
+    width: 2,
+    height: 10,
+    marginLeft: 4,
+    marginVertical: 2,
+    backgroundColor: "rgba(18, 20, 31, 0.15)",
   },
   // ---- sms ----
   smsWrap: {
