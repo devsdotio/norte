@@ -53,16 +53,20 @@ name: Customer Pabili to waiting for rider
           element:
             id: "request-budget"
           direction: DOWN
-      - tapOn:
-          id: "request-budget"
+      - runFlow:
+          file: subflows/focus-field.yaml
+          env:
+            ID: "request-budget"
       - inputText: "250"
       - hideKeyboard
       - scrollUntilVisible:
           element:
             id: "request-dropoff-landmark"
           direction: DOWN
-      - tapOn:
-          id: "request-dropoff-landmark"
+      - runFlow:
+          file: subflows/focus-field.yaml
+          env:
+            ID: "request-dropoff-landmark"
       - inputText: "Blue gate beside Bogo Plaza"
       - hideKeyboard
       - scrollUntilVisible:

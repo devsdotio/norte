@@ -73,8 +73,10 @@ name: Padeliver from order to delivered
           element:
             id: "request-dropoff-landmark"
           direction: DOWN
-      - tapOn:
-          id: "request-dropoff-landmark"
+      - runFlow:
+          file: subflows/focus-field.yaml
+          env:
+            ID: "request-dropoff-landmark"
       - inputText: "Green door near Bogo Plaza"
       - hideKeyboard
       - scrollUntilVisible:

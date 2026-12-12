@@ -1,0 +1,27 @@
+# Taps the text field env ID and waits until it has the keyboard focus, tapping once more if needed.
+# On a busy emulator Android can deliver a tap seconds late. Text typed before the field has focus
+# goes to whatever has it, and a space presses a focused button (most likely what closed the form).
+# env ID: the field's testID.
+appId: com.norte
+---
+- tapOn:
+    id: ${ID}
+- extendedWaitUntil:
+    visible:
+      id: ${ID}
+      focused: true
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: ${ID}
+        focused: true
+    commands:
+      - tapOn:
+          id: ${ID}
+- extendedWaitUntil:
+    visible:
+      id: ${ID}
+      focused: true
+    timeout: 15000
