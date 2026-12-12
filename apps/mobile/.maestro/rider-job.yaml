@@ -19,13 +19,15 @@ name: Rider completes the Pabili
 
 # Receipt, if the job is still shopping. The photo is held in memory until Submit, so a retry
 # takes it again.
+# "Current" sits at the top of Jobs ("Jobs" also names the tab, which is always on screen).
 - scrollUntilVisible:
-    element: "Jobs"
+    element: "Current"
     direction: UP
     timeout: 10000
     optional: true
 - scrollUntilVisible:
     element: "Take receipt photo"
+    centerElement: true
     direction: DOWN
     timeout: 30000
     optional: true
@@ -44,6 +46,7 @@ name: Rider completes the Pabili
       - hideKeyboard
       - scrollUntilVisible:
           element: "Take receipt photo"
+          centerElement: true
           direction: DOWN
       - tapOn: "Take receipt photo"
       - runFlow: subflows/camera-photo.yaml
@@ -53,6 +56,7 @@ name: Rider completes the Pabili
           timeout: 30000
       - scrollUntilVisible:
           element: "Submit receipt & head out"
+          centerElement: true
           direction: DOWN
           timeout: 30000
       - tapOn: "Submit receipt & head out"

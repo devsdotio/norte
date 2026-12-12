@@ -21,14 +21,16 @@ appId: com.norte
       ROLE: ${ROLE}
 
 # Open the Account area, where the signed-in number and "Sign out" are.
-# Rider side: Home holds it (back from Jobs first).
+# Rider side: the Account tab.
 - runFlow:
     when:
-      visible: "Incoming jobs|Accept|No requests yet|Loading jobs…"
+      visible: "You're online|You're offline|Accept|No requests yet|Loading jobs…"
     commands:
       - runFlow: rider-home.yaml
+      - tapOn: "Account"
       - scrollUntilVisible:
           element: "Sign out(, .*)?"
+          centerElement: true
           direction: DOWN
           timeout: 30000
 # Customer side: the Account tab (past the name, place and lock offers if shown).
@@ -95,6 +97,6 @@ appId: com.norte
                 timeout: 30000
             - tapOn: "Switch to riding(, .*)?"
       - extendedWaitUntil:
-          visible: "Incoming jobs|Accept|No requests yet|Loading jobs…|You're online|You're offline"
+          visible: "Switch to ordering(, .*)?|Accept|No requests yet|Loading jobs…|You're online|You're offline"
           timeout: 60000
       - runFlow: rider-home.yaml

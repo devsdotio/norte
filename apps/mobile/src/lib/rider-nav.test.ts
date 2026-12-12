@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("expo-router", () => ({ router: {} }));
-
 import { isRiderTab, tabMove } from "./rider-nav";
+
+vi.mock("expo-router", () => ({ router: {} }));
 
 describe("tabMove (F5.7)", () => {
   it("changes tab from inside the tabs, and goes back to them from a screen on top", () => {

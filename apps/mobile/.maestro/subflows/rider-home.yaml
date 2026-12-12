@@ -1,18 +1,17 @@
 # Rider side: ends on rider Home, scrolled to the top ("You're online" / "You're offline",
-# src/features/rider/RiderHomeView.tsx). From Jobs (opened by "Incoming jobs" or by a new pick,
-# use-pick-alert) it goes back first.
+# src/features/rider/RiderHomeView.tsx). From another rider tab it taps Home first.
 appId: com.norte
 ---
+- runFlow:
+    when:
+      notVisible: "You're online|You're offline"
+    commands:
+      - tapOn: "Home"
 - scrollUntilVisible:
     element: "You're online|You're offline"
     direction: UP
     timeout: 10000
     optional: true
-- runFlow:
-    when:
-      notVisible: "You're online|You're offline"
-    commands:
-      - back
 - extendedWaitUntil:
     visible: "You're online|You're offline"
     timeout: 30000

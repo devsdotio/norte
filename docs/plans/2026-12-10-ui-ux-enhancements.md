@@ -24,7 +24,7 @@ largest text size before it is closed. Effort: S < 1 h, M ≈ half a day, L ≥ 
 
 | # | Question | Options | Blocks |
 |---|----------|---------|--------|
-| D1 | Rider main-action colour | (a) keep Graphite, write it into PRODUCT §Brand + ADR-024; (b) the one main action per rider screen goes Sunset Coral | W4.6 |
+| D1 | Rider main-action colour — **decided (b), 2026-12-12**, applied in F5.7 | (a) keep Graphite, write it into PRODUCT §Brand + ADR-024; (b) the one main action per rider screen goes Sunset Coral | W4.6 |
 | D2 | Sample stores in the live build | (a) prototype-only, Home leads with "Describe any errand"; (b) ops-curated real stores (needs a table + admin) | W1.2 |
 | D3 | Account deletion | RPC design per COMPLIANCE.md (keep a phone hash, anonymise errands) — needs a migration + `rls-reviewer` | W1.1 |
 | D4 | Separate rider app icon | same mark on Graphite vs. Electric Blue | W5.5 |
@@ -59,8 +59,8 @@ largest text size before it is closed. Effort: S < 1 h, M ≈ half a day, L ≥ 
 ## W3 — Rider flow (P1)
 
 1. Incoming alert: repeating pattern + sound + screen-independent banner. M
-2. Online toggle explains why it's blocked; credit checked before the tap; confirm going offline mid-job. S
-3. Persistent online chip; Jobs button shows a waiting count. S
+2. ~~Online toggle explains why it's blocked; credit checked before the tap; confirm going offline mid-job. S~~ · F5.7
+3. ~~Persistent online chip; Jobs button shows a waiting count. S~~ · F5.7 (Online button and Jobs count in the tab bar)
 4. Job cards readable in sun: landmark/money in body size and full colour, big countdown, fee at title size,
    amber ink token for the no-show warning. S
 5. Money labels: "Cash you can front" vs "Commission credit left"; Credit lists load/error states; copy GCash number. S
@@ -77,7 +77,7 @@ largest text size before it is closed. Effort: S < 1 h, M ≈ half a day, L ≥ 
 3. Shadow/scrim tokens (`uiDepth.inputInset`, `focusRing`, `uiColor.scrim`) replace hand-written rgba. S-M
 4. `KitButton` labels may wrap to 2 lines; Dynamic Type fixes for promo price, category circles, tracker buttons. M
 5. Raise `textSubtle` contrast (~#6B7085); `warningInk` token; map background from `lightColors`. S
-6. Apply D1 (rider CTA colour). S/M
+6. ~~Apply D1 (rider CTA colour). S/M~~ · F5.7
 7. Offline strip in `AppScreen` (NetInfo) + plain-English error mapping (customer + rider). M
 
 ## W5 — Brand and logo follow-through (P2)
