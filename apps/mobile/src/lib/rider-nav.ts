@@ -1,6 +1,6 @@
 import { router, type Href } from "expo-router";
 
-const RIDER_TABS = ["home", "jobs", "rider-messages", "rider-account"];
+export const RIDER_TABS = ["home", "jobs", "rider-messages", "rider-account"];
 
 export function isRiderTab(route: string): boolean {
   const name = /^\/\(rider\)\/(?:\(tabs\)\/)?([^/?]+)/.exec(route)?.[1];

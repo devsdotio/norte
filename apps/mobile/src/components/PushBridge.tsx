@@ -7,8 +7,15 @@ import { useAuth } from "@/lib/auth-context";
 import { useLaunchReady } from "@/lib/launch-ready";
 import { loadNotifications, needsRegistration, pushRegistration, registeredAfterAuthChange } from "@/lib/push";
 import { useSide } from "@/lib/side-context";
+import { isRiderTab, openRiderTab } from "@/lib/rider-nav";
 import { canRide } from "@/lib/side-state";
 import { useSwitchSide } from "@/lib/use-switch-side";
+
+/** A rider tab is reached without stacking a second set of tabs; anything else opens on top. */
+function openRoute(route: string, segments: readonly string[]) {
+  if (isRiderTab(route)) openRiderTab(route, segments);
+  else router.push(route as Href);
+}
 
 /**
  * A tapped push; its target is worked out once the person is on their screen. `switched` = the tap needed the other
@@ -113,7 +120,7 @@ export function PushBridge() {
       const group = tap.switched.side === "rider" ? "(rider)" : "(customer)";
       if (side !== tap.switched.side || segments[0] !== group) return;
       pending.current = null;
-      router.push(tap.switched.route as Href);
+      openRoute(tap.switched.route, segments);
       return;
     }
 
@@ -124,7 +131,7 @@ export function PushBridge() {
     const target = pushTarget(tap.data, canRide(standing));
     if (!target) return;
     if (target.side === side) {
-      router.push(target.route as Href);
+      openRoute(target.route, segments);
       return;
     }
     // The other side: same switch as Account. Blocked or cancelled drops the tap (switchSide already said why).

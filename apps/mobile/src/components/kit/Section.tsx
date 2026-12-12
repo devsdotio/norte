@@ -44,7 +44,7 @@ export function Section({ title, action, hint, children }: SectionProps) {
 const styles = StyleSheet.create({
   head: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     marginBottom: space.md,
     gap: space.md,
   },

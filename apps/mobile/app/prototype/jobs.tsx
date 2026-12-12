@@ -10,7 +10,7 @@ import {
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
-import { RiderJobsView } from "@/features/rider/RiderJobsView";
+import { RiderJobsView, type JobsTab } from "@/features/rider/RiderJobsView";
 import { overCapConfirmMessage } from "@/features/rider/over-cap";
 import { confirmAction } from "@/lib/confirm";
 import type { ErrandRow } from "@/lib/errands";
@@ -28,7 +28,10 @@ export default function JobsPrototype() {
   const [cash, setCash] = useState("");
   const [tip, setTip] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // One message, shown on the card it is about.
+  const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
+  const [tab, setTab] = useState<JobsTab>("current");
+  const [done, setDone] = useState<{ text: string } | null>(null);
   const [dropoffPhoto, setDropoffPhoto] = useState(false);
   const [reported, setReported] = useState<PinKind[]>([]);
   const [pinJob, setPinJob] = useState<ErrandRow | null>(null);
@@ -57,7 +60,7 @@ export default function JobsPrototype() {
 
   function act(job: ErrandRow, fn: () => void) {
     setActingId(job.id);
-    setError(null);
+    setProblem(null);
     later(700, () => {
       setActingId(null);
       fn();
@@ -68,8 +71,14 @@ export default function JobsPrototype() {
     <RiderJobsView
       jobs={jobs}
       activeJobs={activeJobs}
-      loading={false}
-      error={error}
+      tab={tab}
+      onTab={setTab}
+      refreshing={false}
+      error={null}
+      errorFor={(job) => (problem?.id === job.id ? problem.text : null)}
+      done={done}
+      earnings={{ today: { earnedCentavos: 24_500, jobs: 4 }, week: { earnedCentavos: 131_000, jobs: 21 } }}
+      past={{ jobs: [], error: null, loading: false, more: false, onMore: () => undefined, onRetry: () => undefined }}
       nowMs={nowMs}
       actingId={actingId}
       onBack={() => router.back()}
@@ -95,8 +104,8 @@ export default function JobsPrototype() {
         busy,
         onSubmit: async () => {
           const n = Number.parseFloat(receiptAmount.replace(/,/g, ""));
-          if (!Number.isFinite(n) || n <= 0) return setError("Enter the total printed on the receipt.");
-          if (!photo) return setError("Take a photo of the receipt first.");
+          if (!Number.isFinite(n) || n <= 0) return setProblem({ id: job.id, text: "Enter the total printed on the receipt." });
+          if (!photo) return setProblem({ id: job.id, text: "Take a photo of the receipt first." });
           const cap = job.goodsCapCentavos;
           if (cap != null && isOverGoodsCap(phpToCentavos(n), cap)) {
             const sure = await confirmAction({
@@ -106,7 +115,7 @@ export default function JobsPrototype() {
             });
             if (!sure) return;
           }
-          setError(null);
+          setProblem(null);
           setBusy(true);
           later(800, () => {
             setBusy(false);
@@ -126,11 +135,11 @@ export default function JobsPrototype() {
         busy,
         onSubmit: () => {
           const n = Number.parseFloat(cash.replace(/,/g, ""));
-          if (!dropoffPhoto) return setError("Take the drop-off photo before you collect payment.");
+          if (!dropoffPhoto) return setProblem({ id: job.id, text: "Take the drop-off photo before you collect payment." });
           if (!Number.isFinite(n) || phpToCentavos(n) < due(job)) {
-            return setError("Collect the full amount before completing.");
+            return setProblem({ id: job.id, text: "Collect the full amount before completing." });
           }
-          setError(null);
+          setProblem(null);
           setBusy(true);
           later(800, () => {
             setBusy(false);
@@ -141,6 +150,7 @@ export default function JobsPrototype() {
             setPhoto(false);
             setDropoffPhoto(false);
             setReported([]);
+            setDone({ text: "Delivered." });
           });
         },
       })}

@@ -4,10 +4,10 @@ import { useCallback, useState } from "react";
 
 import { fetchActiveErrands } from "./errands";
 import { primedRiderStep } from "./rider-entry";
+import { openRiderTab } from "./rider-nav";
 import { fetchOwnRiderProfile } from "./rider-profile";
 
-const ELSEWHERE: Record<Exclude<RiderArea, "home">, Href> = {
-  jobs: "/jobs" as Href,
+const ELSEWHERE: Record<Exclude<RiderArea, "home" | "jobs">, Href> = {
   review: "/(rider)/onboarding/review" as Href,
   register: "/(rider)/gate" as Href,
 };
@@ -39,7 +39,9 @@ export function useRiderArea(userId: string | undefined, allowed: readonly Rider
           return;
         }
         setOk(false);
-        router.replace(area === "home" ? ("/(rider)/home" as Href) : ELSEWHERE[area]);
+        // Home and Jobs are tabs, which may already be under this screen: go back to them, never stack a second set.
+        if (area === "home" || area === "jobs") openRiderTab(`/(rider)/(tabs)/${area}`, ["(rider)"]);
+        else router.replace(ELSEWHERE[area]);
       })().catch(() => {
         // Could not check: send the rider to the gate, which works it out again.
         if (!cancelled) router.replace(ELSEWHERE.register);

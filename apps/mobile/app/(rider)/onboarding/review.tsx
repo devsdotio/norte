@@ -192,7 +192,7 @@ export default function RiderReviewScreen() {
     setJustSubmitted(true);
   }
 
-  const goHome = () => router.replace("/(rider)/home" as Href);
+  const goHome = () => router.replace("/(rider)/(tabs)/home");
 
   const header = onboardingHeader({
     step: "Review",
