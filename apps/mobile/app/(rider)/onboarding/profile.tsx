@@ -30,6 +30,7 @@ import {
   space,
 } from "@/components/kit";
 import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { SideSwitchFooter } from "@/features/shared/SideSwitchRow";
 import {
   useOnboardingDraft,
   useOnboardingNav,
@@ -334,6 +335,7 @@ export default function RiderProfileScreen() {
           </Card>
         </Section>
       ) : null}
+      <SideSwitchFooter />
     </AppScreen>
   );
 }

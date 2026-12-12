@@ -1,4 +1,4 @@
-import { canSwitchSide, pushTarget, showPushInForeground, type AppSide, type PushData } from "@norte/shared";
+import { pushTarget, showPushInForeground, type AppSide, type PushData } from "@norte/shared";
 import { router, useSegments, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useLaunchReady } from "@/lib/launch-ready";
 import { loadNotifications, pushRegistration } from "@/lib/push";
 import { useSide } from "@/lib/side-context";
-import { isRiderRow } from "@/lib/side-state";
+import { canRide } from "@/lib/side-state";
 import { useSwitchSide } from "@/lib/use-switch-side";
 
 /**
@@ -49,6 +49,15 @@ export function PushBridge() {
   const open = !!user && launchReady && (lock === "unlocked" || lock === "off");
   // Not while the launch redirect or a sign-in step is on screen: the tap waits for the person's own screen.
   const settled = segments.length > 0 && segments[0] !== "(auth)";
+
+  // A sign-out or another account must never open the previous account's tap, switched or not. Only once an account
+  // was signed in: a tap that opened the app from closed arrives before the session is read and must survive that.
+  const userId = user?.id ?? null;
+  const lastUserId = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastUserId.current !== null && lastUserId.current !== userId) pending.current = null;
+    lastUserId.current = userId;
+  }, [userId]);
 
   useEffect(() => {
     if (!supported || !open || !user) return;
@@ -110,7 +119,7 @@ export function PushBridge() {
     pending.current = null;
     if (handled.current.has(tap.id)) return;
     handled.current.add(tap.id);
-    const target = pushTarget(tap.data, isRiderRow(standing) && canSwitchSide(standing));
+    const target = pushTarget(tap.data, canRide(standing));
     if (!target) return;
     if (target.side === side) {
       router.push(target.route as Href);
@@ -118,7 +127,8 @@ export function PushBridge() {
     }
     // The other side: same switch as Account. Blocked or cancelled drops the tap (switchSide already said why).
     void switchTo(target.side, "push").then((result) => {
-      // A newer tap that arrived meanwhile wins.
+      // A tap that arrived meanwhile and is still waiting wins. (One handled while this switch ran was refused by
+      // useSwitchSide's one-at-a-time guard and dropped.)
       if (result !== "switched" || pending.current) return;
       pending.current = { ...tap, switched: target };
       setTapCount((n) => n + 1);

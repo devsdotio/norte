@@ -1,7 +1,7 @@
 import { KycStatus } from "@norte/shared";
 import { describe, expect, it } from "vitest";
 
-import { currentSide, isRiderRow, riderNeedsLock } from "./side-state";
+import { canRide, currentSide, isRiderRow, riderNeedsLock } from "./side-state";
 
 const row = { kycStatus: KycStatus.Draft };
 
@@ -83,5 +83,15 @@ describe("side-state: isRiderRow", () => {
     expect(isRiderRow(null)).toBe(false);
     expect(isRiderRow("loading")).toBe(false);
     expect(isRiderRow("unknown")).toBe(false);
+  });
+});
+
+describe("side-state: canRide", () => {
+  it("is true only for an account with a read rider row", () => {
+    expect(canRide(row)).toBe(true);
+    expect(canRide({ kycStatus: KycStatus.Approved })).toBe(true);
+    expect(canRide(null)).toBe(false);
+    expect(canRide("loading")).toBe(false);
+    expect(canRide("unknown")).toBe(false);
   });
 });

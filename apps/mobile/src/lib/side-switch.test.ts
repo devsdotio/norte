@@ -1,3 +1,4 @@
+import { KycStatus } from "@norte/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { entryRoute, type EntryState } from "./entry-route";
@@ -150,6 +151,51 @@ describe("side-switch", () => {
     await expect(switchSide("customer", d)).resolves.toBe("switched");
     expect(d.fetchOwnRiderPresence).not.toHaveBeenCalled();
     expect(calls).toEqual(["setSide:customer", "replace:/"]);
+  });
+
+  it("re-checks jobs after going offline and stays riding if one was picked meanwhile", async () => {
+    let reads = 0;
+    const { d } = deps({
+      fetchActiveErrands: vi.fn(async () => ({ errands: reads++ === 0 ? [] : [{}] })),
+    });
+    await expect(switchSide("customer", d)).resolves.toBe("blocked");
+    expect(d.setRiderOnline).toHaveBeenCalledWith(expect.objectContaining({ online: false }));
+    expect(d.fetchActiveErrands).toHaveBeenCalledTimes(2);
+    expect(d.setSide).not.toHaveBeenCalled();
+    expect(d.replace).not.toHaveBeenCalled();
+    expect(d.tell).toHaveBeenCalledWith(SWITCH_MESSAGES.activeJob);
+  });
+
+  it("stays riding when the job re-check after going offline fails", async () => {
+    let reads = 0;
+    const { d } = deps({
+      fetchActiveErrands: vi.fn(async () => (reads++ === 0 ? { errands: [] } : { error: "offline" })),
+    });
+    await expect(switchSide("customer", d)).resolves.toBe("blocked");
+    expect(d.setSide).not.toHaveBeenCalled();
+    expect(d.tell).toHaveBeenCalledWith(SWITCH_MESSAGES.checkFailed);
+  });
+
+  it("a pending rider on review switches to ordering without a prompt and lands on the customer tabs", async () => {
+    // Not approved: never online, no presence row, no jobs.
+    const { d, calls } = deps({ fetchOwnRiderPresence: vi.fn(async () => null) });
+    await expect(switchSide("customer", d)).resolves.toBe("switched");
+    expect(d.confirm).not.toHaveBeenCalled();
+    expect(d.setRiderOnline).not.toHaveBeenCalled();
+    expect(calls).toEqual(["setSide:customer", "replace:/"]);
+
+    const state: EntryState = {
+      side: "customer",
+      rememberedSide: "customer",
+      riderStart: false,
+      authLoading: false,
+      signedIn: true,
+      profile: { kind: "step", name: false, consent: false },
+      place: { loading: false, needsPlace: false },
+      rider: { kind: "step", step: "review", kycStatus: KycStatus.Pending },
+      riderNeedsLock: false,
+    };
+    expect(entryRoute(state)).toEqual({ kind: "go", href: "/(customer)/(tabs)" });
   });
 
   it("switchDecision covers every case", () => {

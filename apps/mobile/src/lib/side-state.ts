@@ -1,4 +1,4 @@
-import { appLockRequiredFor, resolveSide, type AppSide, type RiderStanding } from "@norte/shared";
+import { appLockRequiredFor, canSwitchSide, resolveSide, type AppSide, type RiderStanding } from "@norte/shared";
 
 import type { AppLockStatus } from "./app-lock-context";
 
@@ -12,6 +12,11 @@ export type Standing = RiderStanding | "loading" | "unknown";
 /** True when the standing is a read rider row (any status, draft included). */
 export function isRiderRow(standing: Standing): standing is Exclude<RiderStanding, null> {
   return standing !== null && typeof standing === "object";
+}
+
+/** The account can ride (switch sides, get rider pushes): a read rider row, by the shared `canSwitchSide` rule. */
+export function canRide(standing: Standing): boolean {
+  return isRiderRow(standing) && canSwitchSide(standing);
 }
 
 /**

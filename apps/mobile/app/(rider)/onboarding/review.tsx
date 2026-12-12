@@ -35,6 +35,7 @@ import {
   type,
 } from "@/components/kit";
 import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { SideSwitchFooter } from "@/features/shared/SideSwitchRow";
 import { useOnboardingNav } from "@/features/rider/onboarding-flow";
 import { TIER } from "@/features/shared/tiers";
 import { friendlyRiderKycError } from "@/lib/rider-errors";
@@ -455,6 +456,8 @@ export default function RiderReviewScreen() {
           }}
         />
       ) : null}
+
+      <SideSwitchFooter />
 
       <Dialog
         visible={justSubmitted}

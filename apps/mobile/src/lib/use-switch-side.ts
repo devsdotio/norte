@@ -1,4 +1,4 @@
-import { canSwitchSide, type AppSide } from "@norte/shared";
+import type { AppSide } from "@norte/shared";
 import { router } from "expo-router";
 import { useCallback, useRef } from "react";
 
@@ -7,7 +7,7 @@ import { confirmAction, showNotice } from "./confirm";
 import { fetchActiveErrands } from "./errands";
 import { fetchOwnRiderPresence, setRiderOnline } from "./rider-presence";
 import { useSide } from "./side-context";
-import { isRiderRow } from "./side-state";
+import { canRide } from "./side-state";
 import { SWITCH_MESSAGES, switchSide, type SwitchResult } from "./side-switch";
 
 /**
@@ -27,7 +27,7 @@ export function useSwitchSide(): (to: AppSide, source: "account" | "push") => Pr
       try {
         return await switchSide(to, {
           source,
-          canRide: isRiderRow(standing) && canSwitchSide(standing),
+          canRide: canRide(standing),
           fetchOwnRiderPresence: () => fetchOwnRiderPresence(user.id),
           fetchActiveErrands: () => fetchActiveErrands(user.id),
           setRiderOnline,

@@ -55,7 +55,9 @@ export type SwitchDeps = {
 
 /**
  * Switches to `to`. Leaving riding with an active job is refused; while online it asks to go offline and goes
- * offline first. If the rider's state can't be read or going offline fails, nothing changes ("blocked").
+ * offline first. If the rider's state can't be read or going offline fails, nothing changes ("blocked"). Jobs are
+ * read again once offline (one may have been picked while the question was open): a job then, or a failed read,
+ * keeps the rider side ("blocked"; the rider stays offline).
  * A rider-less account asking for the rider side starts "Become a rider" (set a PIN, then the tier step).
  */
 export async function switchSide(to: AppSide, deps: SwitchDeps): Promise<SwitchResult> {
@@ -92,6 +94,15 @@ export async function switchSide(to: AppSide, deps: SwitchDeps): Promise<SwitchR
         deps.tell(SWITCH_MESSAGES.offlineFailed(result.error));
         return "blocked";
       }
+      const again = await activeJobCount(deps);
+      if (again === null) {
+        deps.tell(SWITCH_MESSAGES.checkFailed);
+        return "blocked";
+      }
+      if (again > 0) {
+        deps.tell(SWITCH_MESSAGES.activeJob);
+        return "blocked";
+      }
       break;
     }
     case "go":
@@ -101,4 +112,14 @@ export async function switchSide(to: AppSide, deps: SwitchDeps): Promise<SwitchR
   await deps.setSide(to);
   deps.replace("/");
   return "switched";
+}
+
+/** The rider's active job count, or null when it can't be read. */
+async function activeJobCount(deps: SwitchDeps): Promise<number | null> {
+  try {
+    const jobs = await deps.fetchActiveErrands();
+    return jobs.error || !jobs.errands ? null : jobs.errands.length;
+  } catch {
+    return null;
+  }
 }

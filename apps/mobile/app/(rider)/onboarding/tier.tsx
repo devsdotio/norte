@@ -14,6 +14,7 @@ import {
   space,
 } from "@/components/kit";
 import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { SideSwitchFooter } from "@/features/shared/SideSwitchRow";
 import { useOnboardingDraft, useOnboardingNav } from "@/features/rider/onboarding-flow";
 import { TIER } from "@/features/shared/tiers";
 import { useAuth } from "@/lib/auth-context";
@@ -126,6 +127,7 @@ export default function RiderTierScreen() {
           </View>
         )}
       </Section>
+      <SideSwitchFooter />
     </AppScreen>
   );
 }
