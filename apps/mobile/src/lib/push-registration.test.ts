@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createPushRegistration,
   needsRegistration,
+  pushPermission,
   registeredAfterAuthChange,
   type PushRegistrationDeps,
 } from "./push-registration";
@@ -68,6 +69,28 @@ describe("push registration (F5.6)", () => {
     const noServer = createPushRegistration(deps({ register: async () => Promise.reject(new Error("500")) }).d);
     expect(await noServer.register({ ask: true })).toBe("failed");
     expect(noServer.token()).toBeNull();
+  });
+
+  it("a phone that was never asked counts as undetermined, so the prompt is shown", () => {
+    // Android 13+: expo-notifications says "denied" on a fresh install, with canAskAgain still true.
+    expect(pushPermission({ status: "denied", canAskAgain: true })).toBe("undetermined");
+    expect(pushPermission({ status: "denied", canAskAgain: false })).toBe("denied");
+    expect(pushPermission({ status: "undetermined", canAskAgain: true })).toBe("undetermined");
+    expect(pushPermission({ status: "granted", canAskAgain: true })).toBe("granted");
+  });
+
+  it("says which step stopped a registration, and nothing when it works", async () => {
+    const run = async (over: Partial<PushRegistrationDeps>) => {
+      const onProblem = vi.fn();
+      await createPushRegistration(deps({ ...over, onProblem }).d).register({ ask: true });
+      return onProblem.mock.calls;
+    };
+    const noFcm = new Error("no FCM");
+    const down = new Error("500");
+    expect(await run({ getPermission: async () => "denied" })).toEqual([["permission"]]);
+    expect(await run({ getToken: async () => Promise.reject(noFcm) })).toEqual([["token", noFcm]]);
+    expect(await run({ register: async () => Promise.reject(down) })).toEqual([["server", down]]);
+    expect(await run({})).toEqual([]);
   });
 
   it("unregisters the token it registered, once, and never throws", async () => {

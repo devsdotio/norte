@@ -23,16 +23,28 @@ export type PushRegistrationDeps = {
   register: (token: string, platform: "android" | "ios") => Promise<void>;
   /** `unregister_push_token` RPC; throws on failure. */
   unregister: (token: string) => Promise<void>;
+  /** Told why a registration didn't happen (development log); never shown to the person. */
+  onProblem?: (step: "permission" | "token" | "server", error?: unknown) => void;
 };
 
 export type PushRegistration = {
   supported: () => boolean;
-  /** `ask`: show the system prompt if permission was never asked. */
+  /** `ask`: show the system prompt if it can still be shown. */
   register: (opts: { ask: boolean }) => Promise<PushRegisterResult>;
   /** Best effort, before sign-out: the next person on this phone must not get this account's pushes. */
   unregister: (opts?: { timeoutMs?: number }) => Promise<void>;
   token: () => string | null;
 };
+
+/**
+ * Expo's answer as ours. On Android 13+ expo-notifications reports a fresh install as "denied" (notifications are off
+ * until allowed), so "denied" only counts while Android won't show the prompt again. Someone who refuses once can be
+ * asked one more time; after a second refusal Android stops it.
+ */
+export function pushPermission(p: { status: string; canAskAgain: boolean }): PushPermission {
+  if (p.status === "granted") return "granted";
+  return p.status === "denied" && !p.canAskAgain ? "denied" : "undetermined";
+}
 
 export function createPushRegistration(deps: PushRegistrationDeps): PushRegistration {
   let current: string | null = null;
@@ -46,19 +58,26 @@ export function createPushRegistration(deps: PushRegistrationDeps): PushRegistra
 
     async register({ ask }) {
       if (!supported()) return "unsupported";
+      let step: "permission" | "token" | "server" = "permission";
       try {
         await deps.setupChannels();
         let permission = await deps.getPermission();
         if (permission !== "granted" && ask && permission === "undetermined") {
           permission = await deps.requestPermission();
         }
-        if (permission !== "granted") return "denied";
+        if (permission !== "granted") {
+          deps.onProblem?.("permission");
+          return "denied";
+        }
 
+        step = "token";
         const token = await deps.getToken(deps.projectId as string);
+        step = "server";
         await deps.register(token, deps.platform as "android" | "ios");
         current = token;
         return "registered";
-      } catch {
+      } catch (error) {
+        deps.onProblem?.(step, error);
         return "failed";
       }
     },
