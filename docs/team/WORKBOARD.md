@@ -3,12 +3,12 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-11 · by Rendyll with Claude Code (PRs 43 + 44 merged to staging; F5.6 part 2 push started)
+**Last updated:** 2026-12-12 · by Rendyll with Claude Code (F1.13 one app built, PR to staging)
 
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
-- F1.13 · `feat/F1.13-one-app` · claimed 2026-12-11 · one app "Norte" (`com.norte.app`): rider/customer side by account, switch in Account, ADR-043 supersedes ADR-002 (spec `docs/superpowers/specs/2026-12-11-one-app-design.md`, plan `docs/superpowers/plans/2026-12-11-one-app.md`) · **Dev B: this edits `src/lib/entry-route.ts`, `rider-entry.tsx`, `launch-ready.ts`, `auth-context.tsx` and the `(auth)` screens; hold edits there until it merges**
+- F1.13 · `feat/F1.13-one-app` · built, PR to staging; waiting on the developer's `eas init` + phone check, then Task 11 · one app "Norte" (`com.norte.app`): rider/customer side by account, switch in Account, ADR-043 supersedes ADR-002 (spec `docs/superpowers/specs/2026-12-11-one-app-design.md`, plan `docs/superpowers/plans/2026-12-11-one-app.md`) · **Dev B: this edits `src/lib/entry-route.ts`, `rider-entry.tsx`, `launch-ready.ts`, `auth-context.tsx` and the `(auth)` screens; hold edits there until it merges**
 - F5.6 part 2 · merged to staging (PRs 45, 46) · **on in hosted 2026-12-11** (migration, `send-push`, secret, `push_settings`); rider dev build done, **push seen arriving on a phone 2026-12-11** · push with the app closed (ADR-032): EAS build setup (`eas.json`, dev client), `push_tokens` + `send-push` Edge Function, token registration + tap routing
 - F1.12 · `feat/F1.12-app-lock` · built 2026-12-10, PR to staging · app lock: one SMS per phone, then PIN/fingerprint; riders required (ADR-042, spec `docs/superpowers/specs/2026-12-10-app-lock-design.md`) · not yet tried on a phone
 - ~~F1.4/F1.5 · `feat/rendyll-phase2`~~ · merged; `kyc-upload` v2 on hosted

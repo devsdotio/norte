@@ -10,7 +10,7 @@ Single repo for mobile, web-admin, and shared packages. Types and Zod schemas mu
 
 ## ADR-002 — Single mobile app, multiple flavors
 
-**Status:** Accepted
+**Status:** Superseded by ADR-043 (2026-12-11)
 
 One Expo app (`apps/mobile`) with build flavors for customer vs rider. Shared navigation where sensible; role-specific route groups.
 
@@ -423,3 +423,19 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Numbers:** `PHASE1_BOGO.appLock = { relockAfterMinutes: 5, maxPinAttempts: 5, pinLength: 4 }`.
 - **Rejected:** a server flag that a rider set a lock (the server only has the phone's word for it) and a server-checked PIN (unlocking would need signal, and riders work in dead zones; a lockout that survives a reinstall adds nothing because a reinstall already costs an SMS).
 - **Limits:** Face ID on iPhone needs a development build (Expo Go has fingerprint and PIN); the "riders must lock" rule is enforced by the app, not the server.
+
+## ADR-043 — One Norte app; the account decides the screens
+
+**Status:** Accepted (2026-12-11) — built on `feat/F1.13-one-app` (F1.13); waiting on `eas init` and a phone check. Supersedes ADR-002. Spec: `docs/superpowers/specs/2026-12-11-one-app-design.md`.
+
+- **One app** for Phase 1: "Norte", `com.norte.app`, slug and scheme `norte`, one EAS project, one Firebase Android app, one FCM upload. No customer/rider build flavors. Nothing was in a store yet, so the new package id is as cheap as it will ever be; every test phone reinstalls once.
+- **Rider side wins, with a switch.** Any `rider_profiles` row, including `draft`, makes the account a rider: it opens on the rider side, the app lock is required and "Turn off" is hidden. Account offers "Switch to ordering" / "Switch to riding"; a rider pending KYC lands on review and can switch to order; customers get "Become a rider". No "cancel rider sign-up" (it would need a new RPC).
+- **Remembered side** is on the phone only (AsyncStorage `norte.side.<userId>`), never sent to the server, and survives sign-out. No account without a rider row is ever sent to `/(rider)/*`.
+- **Builder rulings that became behaviour:**
+  - The side is stored only for accounts with a rider row; `startRider` is in memory until `rider_register` creates the row.
+  - A failed rider-standing read with nothing remembered shows a retry; with a remembered side, that side is used after the lock check.
+  - Switching to ordering is refused if the rider has an active job, or if going offline or the check fails.
+  - Every rider onboarding and review screen offers "Switch to ordering".
+  - Sign-out takes an online rider offline first (bounded, about 4 s) before removing the push token.
+- **No database change:** no migration, RLS or RPC change, no `profiles.role` change.
+- **Limits:** splitting back into two apps later stays possible; the remembered side is not shared across phones.

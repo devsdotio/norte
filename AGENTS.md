@@ -68,7 +68,7 @@ Both devs run the same local tools, so use them before opening or grepping files
 | `docs/TESTING.md` | Required tests policy |
 | `docs/MODULES.md` | How to add verticals without spaghetti |
 | `docs/AI_WORKFLOW.md` | Claude Code setup: skills, subagents, MCP, Obsidian |
-| `apps/mobile` | Expo RN — customer + rider flavors (ADR-002) |
+| `apps/mobile` | Expo RN — one app "Norte", customer and rider sides (ADR-043) |
 | `apps/web-admin` | Next.js admin (port 3001, service role server-only) |
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
 | `supabase/migrations` | Migrations — head `20251211090000_push_notifications.sql` (43 files, all on hosted) |
@@ -102,10 +102,8 @@ npx supabase test db                      # SQL tests (local stack, Docker)
 pnpm test:db:hosted                       # SQL tests on the linked hosted project, rolled back (no Docker)
 
 pnpm --filter @norte/web-admin dev        # admin → http://localhost:3001
-pnpm --filter @norte/mobile live:customer # customer flavor on hosted Supabase
-pnpm --filter @norte/mobile live:rider    # rider flavor on hosted Supabase
-pnpm --filter @norte/mobile dev:customer  # customer flavor, prototype (fake backend)
-pnpm --filter @norte/mobile dev:rider     # rider flavor, prototype
+pnpm --filter @norte/mobile live         # the Norte app on hosted Supabase
+pnpm --filter @norte/mobile dev          # the Norte app, prototype (fake backend)
 npx supabase migration list --linked      # hosted vs local migrations
 npx supabase db push --linked             # apply migrations to hosted (after test:db:hosted)
 npx supabase db reset                     # local DB (Docker, optional)
