@@ -27,7 +27,7 @@ Part 3 of `docs/superpowers/specs/2026-12-12-welcome-rider-tabs-chat-design.md`.
 
 ## Not done / loose ends
 - Cancel by agreement (the rest of F5.5) is not built.
-- Not tried on a phone; the Maestro steps have not run; the admin screens have not been opened against a database.
+- Not tried on a phone; the admin screens have not been opened against a database.
 - Leaving a chat drops a draft and any message that failed to send.
 - Uploads are limited to the two people while the errand is open, but not counted; photos never sent stay in the bucket (same as `job-proofs`).
 
@@ -36,6 +36,7 @@ Part 3 of `docs/superpowers/specs/2026-12-12-welcome-rider-tabs-chat-design.md`.
 - `rls-reviewer` on the migration: no blocker; its index, lock and admin-in-errand points are fixed. SQL tests pass in CI.
 - Browser prototype, customer at 375 × 812 and 360 × 640, rider at 375 × 812 and 440 × 956: send, quick reply, photo, live reply, Seen, unread counts, report, chat closing with the errand. Photos can't be shown in the prototype.
 - Hosted 2026-12-12, after the developer's yes: all 24 SQL test files pass with the migration (rolled back), then `send-push` deployed and the migration applied.
+- Nightly emulator run 48981158009 passed, the new chat steps included.
 - Not seen: real Realtime, photo upload and push from the app.
 
 ## For Dev B
