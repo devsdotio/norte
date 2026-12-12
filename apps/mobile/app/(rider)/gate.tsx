@@ -3,68 +3,90 @@ import { Redirect, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 
 import { LaunchLoading } from "@/components/launch-loading";
+import { ProfileRetry } from "@/features/customer/ProfileRetry";
 import { appLockSupported, useAppLock } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
 import { RIDER_STEP_HREFS } from "@/lib/entry-route";
-import { resolveRiderStep } from "@/lib/rider-entry";
+import { resolveRiderStep, useRiderEntryRetry } from "@/lib/rider-entry";
+
+type GateRead =
+  | { kind: "checking" }
+  | { kind: "step"; step: RiderStep }
+  | { kind: "none" }
+  | { kind: "error"; message: string };
 
 /**
  * Works out a rider's next registration step again (after a screen finds the rider somewhere they don't belong, or the
- * step couldn't be read at sign-in). The launch and the Code step skip it: they go straight to the step.
+ * step couldn't be read at sign-in). The launch and the Code step skip it: they go straight to the step. An account
+ * with no rider row is never sent on to registration from here (F1.13): the entry reads its standing again.
  */
 export default function RiderGateScreen() {
-  const { user, session, loading: authLoading } = useAuth();
+  const { user, session, loading: authLoading, signOut } = useAuth();
   const appLock = useAppLock();
-  const [checking, setChecking] = useState(true);
-  const [target, setTarget] = useState<RiderStep | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const retryRiderEntry = useRiderEntryRetry();
+  const [read, setRead] = useState<GateRead>({ kind: "checking" });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!session || !user) {
-      setChecking(false);
-      return;
-    }
+    if (authLoading || !session || !user) return;
     let cancelled = false;
     resolveRiderStep(user.id).then(
       (step) => {
         if (cancelled) return;
-        setTarget(step);
-        setChecking(false);
+        if (step === null) {
+          // The entry's standing was stale (or never read): make it read again before the entry decides.
+          retryRiderEntry();
+          setRead({ kind: "none" });
+        } else {
+          setRead({ kind: "step", step });
+        }
       },
       (err: unknown) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "We couldn't load your rider profile. Please try again.");
-        setChecking(false);
+        setRead({
+          kind: "error",
+          message:
+            err instanceof Error
+              ? err.message
+              : "We couldn't load your rider profile. Please try again.",
+        });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [authLoading, session, user]);
+  }, [authLoading, session, user, attempt, retryRiderEntry]);
 
   if (!authLoading && !session) {
     return <Redirect href="/(auth)/phone" />;
   }
-
-  // Riders must lock the app before onboarding or Home (F1.12, ADR-042).
-  if (appLockSupported && session && appLock.status === "unknown") {
+  if (authLoading || read.kind === "checking") {
     return <LaunchLoading />;
   }
-  if (appLockSupported && session && !appLock.hasLock) {
+
+  // No rider row: back to the entry, which has been told to read the standing again. Never registration, never a PIN.
+  if (read.kind === "none") return <Redirect href="/" />;
+
+  if (read.kind === "error") {
+    return (
+      <ProfileRetry
+        message={read.message}
+        onRetry={() => {
+          setRead({ kind: "checking" });
+          setAttempt((n) => n + 1);
+        }}
+        onSignOut={() => void signOut()}
+      />
+    );
+  }
+
+  // Riders must lock the app before onboarding or Home (F1.12, ADR-042).
+  if (appLockSupported && appLock.status === "unknown") {
+    return <LaunchLoading />;
+  }
+  if (appLockSupported && !appLock.hasLock) {
     return <Redirect href={"/(auth)/set-pin?mode=required" as Href} />;
   }
 
-  if (authLoading || checking) {
-    return <LaunchLoading />;
-  }
-
-  if (error) {
-    return <Redirect href={{ pathname: "/(rider)/onboarding/tier", params: { loadError: error } }} />;
-  }
-
-  // No rider row: this account is a customer, never sent to rider registration from here (F1.13). The entry decides.
-  if (target === null) return <Redirect href="/" />;
-
-  return <Redirect href={RIDER_STEP_HREFS[target]} />;
+  return <Redirect href={RIDER_STEP_HREFS[read.step]} />;
 }

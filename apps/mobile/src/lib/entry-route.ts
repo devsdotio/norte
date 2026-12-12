@@ -55,7 +55,10 @@ export function riderStandingOf(entry: RiderEntry): RiderStanding | "loading" | 
 export type EntryState = {
   /** The side to open: `resolveSide(standing, remembered)`. Null while it can't be worked out yet. */
   side: AppSide | null;
-  /** The side this account last used on this phone; "loading" while it is being read. */
+  /**
+   * The side this account last used on this phone; "loading" while it is being read. Invariant: only ever stored for
+   * an account with a rider row ("Become a rider" stays in memory until the row exists).
+   */
   rememberedSide: AppSide | null | "loading";
   /** This account tapped "Become a rider" during this sign-in and has no rider row yet (F1.13). */
   riderStart: boolean;
@@ -89,9 +92,11 @@ export function entryRoute(s: EntryState): EntryRoute {
   if (s.rider.kind === "unknown") {
     // A failed read is not "no row": keep the side this account last used, or offer a retry. Never guess rider.
     if (s.rememberedSide === null) return { kind: "retry" };
-    if (s.rememberedSide === "customer") return customerRoute(s);
-    // Remembered rider: the lock still comes first; the gate reads the step again and explains a failure.
-    return lockFirst(s) ?? go("/(rider)/gate");
+    // A remembered side means a rider row (only riders get one), so the lock still comes first on either side.
+    const lock = lockFirst(s);
+    if (lock) return lock;
+    // Remembered rider: the gate reads the step again and explains a failure.
+    return s.rememberedSide === "customer" ? customerRoute(s) : go("/(rider)/gate");
   }
 
   // Anyone with a rider row, or starting one, sets a PIN first, whichever side (F1.12, ADR-042).

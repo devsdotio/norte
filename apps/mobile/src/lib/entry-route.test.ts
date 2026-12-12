@@ -103,6 +103,7 @@ describe("entryRoute", () => {
     ];
     for (const s of states) {
       const route = entryRoute(s);
+      expect(route.kind).toBe("go");
       if (route.kind === "go") expect(route.href.startsWith("/(rider)")).toBe(false);
     }
   });
@@ -130,9 +131,13 @@ describe("entryRoute", () => {
     expect(entryRoute({ ...rider, rider: { kind: "unknown" } })).toEqual({ kind: "go", href: "/(rider)/gate" });
   });
 
-  it("a failed rider read with the rider side remembered still asks for a PIN first", () => {
+  it("a failed rider read with any remembered side still asks for a PIN first", () => {
+    // Only an account with a rider row ever has a remembered side, so a remembered side means a lock is required.
     expect(entryRoute({ ...rider, rider: { kind: "unknown" }, riderNeedsLock: true })).toEqual(SET_PIN);
     expect(entryRoute({ ...rider, rider: { kind: "unknown" }, riderNeedsLock: null })).toEqual({ kind: "wait" });
+    const rememberedCustomer: EntryState = { ...customer, rememberedSide: "customer", rider: { kind: "unknown" } };
+    expect(entryRoute({ ...rememberedCustomer, riderNeedsLock: true })).toEqual(SET_PIN);
+    expect(entryRoute({ ...rememberedCustomer, riderNeedsLock: null })).toEqual({ kind: "wait" });
   });
 
   describe("customer", () => {

@@ -1,5 +1,5 @@
 import { nextRiderStep, type KycStatus, type RiderStanding, type RiderStep } from "@norte/shared";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useAuth } from "./auth-context";
 import { riderStandingOf, type RiderEntry } from "./entry-route";
@@ -52,7 +52,11 @@ export function primedRiderStep(userId: string | undefined): RiderStep | null {
   return Date.now() - primed.at < PRIMED_FOR_MS ? primed.step : null;
 }
 
-const RiderEntryContext = createContext<RiderEntry>({ kind: "loading" });
+type RiderEntryContextValue = { entry: RiderEntry; retry: () => void };
+
+const LOADING: RiderEntry = { kind: "loading" };
+
+const RiderEntryContext = createContext<RiderEntryContextValue>({ entry: LOADING, retry: () => {} });
 
 /**
  * Resolves the signed-in account's rider standing once per sign-in, for every account (F1.13, one app): the launch,
@@ -62,6 +66,7 @@ export function RiderEntryProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
   const [entry, setEntry] = useState<{ for: string; value: RiderEntry } | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
@@ -79,15 +84,27 @@ export function RiderEntryProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, attempt]);
+
+  /** Read the standing again (after a failed read, or when a screen finds it stale): loading until it arrives. */
+  const retry = useCallback(() => {
+    setEntry(null);
+    setAttempt((n) => n + 1);
+  }, []);
 
   // Derived, so a new sign-in reads as loading in the same render its session arrives.
-  const value: RiderEntry = userId && entry?.for === userId ? entry.value : { kind: "loading" };
+  const current: RiderEntry = userId && entry?.for === userId ? entry.value : LOADING;
+  const value = useMemo(() => ({ entry: current, retry }), [current, retry]);
   return <RiderEntryContext.Provider value={value}>{children}</RiderEntryContext.Provider>;
 }
 
 export function useRiderEntry(): RiderEntry {
-  return useContext(RiderEntryContext);
+  return useContext(RiderEntryContext).entry;
+}
+
+/** Reads the signed-in account's rider standing again (the entry's retry, the gate after a stale read). */
+export function useRiderEntryRetry(): () => void {
+  return useContext(RiderEntryContext).retry;
 }
 
 /** The account's rider standing (null = no rider row), or "loading" / "unknown" while it isn't known. */
