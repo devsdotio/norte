@@ -7,7 +7,7 @@ import { confirmAction, showNotice } from "./confirm";
 import { fetchActiveErrands } from "./errands";
 import { fetchOwnRiderPresence, setRiderOnline } from "./rider-presence";
 import { useSide } from "./side-context";
-import { canRide } from "./side-state";
+import { canRide, mayBeRider } from "./side-state";
 import { SWITCH_MESSAGES, switchSide, type SwitchResult } from "./side-switch";
 
 /**
@@ -28,6 +28,7 @@ export function useSwitchSide(): (to: AppSide, source: "account" | "push") => Pr
         return await switchSide(to, {
           source,
           canRide: canRide(standing),
+          mayBeRider: mayBeRider(standing),
           fetchOwnRiderPresence: () => fetchOwnRiderPresence(user.id),
           fetchActiveErrands: () => fetchActiveErrands(user.id),
           setRiderOnline,

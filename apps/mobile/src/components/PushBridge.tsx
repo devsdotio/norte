@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAppLockStatus } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
 import { useLaunchReady } from "@/lib/launch-ready";
-import { loadNotifications, needsRegistration, pushRegistration } from "@/lib/push";
+import { loadNotifications, needsRegistration, pushRegistration, registeredAfterAuthChange } from "@/lib/push";
 import { useSide } from "@/lib/side-context";
 import { canRide } from "@/lib/side-state";
 import { useSwitchSide } from "@/lib/use-switch-side";
@@ -57,6 +57,8 @@ export function PushBridge() {
   useEffect(() => {
     if (lastUserId.current !== null && lastUserId.current !== userId) pending.current = null;
     lastUserId.current = userId;
+    // Sign-out unregistered this phone: the same account signing back in must register again.
+    registeredFor.current = registeredAfterAuthChange(registeredFor.current, userId);
   }, [userId]);
 
   useEffect(() => {

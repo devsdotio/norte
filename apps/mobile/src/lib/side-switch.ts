@@ -39,6 +39,11 @@ export type SwitchDeps = {
   source: "account" | "push";
   /** The account has a rider row (`canSwitchSide(standing)`). */
   canRide: boolean;
+  /**
+   * The standing isn't read yet ("loading" / "unknown"), so the account may be a rider: leaving the rider side still
+   * checks presence and jobs (`mayBeRider`).
+   */
+  mayBeRider?: boolean;
   fetchOwnRiderPresence: () => Promise<RiderPresenceRow | null>;
   fetchActiveErrands: () => Promise<{ errands?: readonly unknown[]; error?: string }>;
   setRiderOnline: (input: { online: boolean; zoneId: string }) => Promise<{ error?: string }>;
@@ -64,8 +69,8 @@ export async function switchSide(to: AppSide, deps: SwitchDeps): Promise<SwitchR
   let online = false;
   let activeJobs = 0;
   let zoneId = "";
-  // Only a rider leaving the rider side has anything to check.
-  if (to === "customer" && deps.canRide) {
+  // Only a rider (or an account whose standing isn't read yet) leaving the rider side has anything to check.
+  if (to === "customer" && (deps.canRide || deps.mayBeRider)) {
     try {
       const [presence, jobs] = await Promise.all([deps.fetchOwnRiderPresence(), deps.fetchActiveErrands()]);
       if (jobs.error || !jobs.errands) throw new Error(jobs.error);

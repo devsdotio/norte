@@ -1,13 +1,14 @@
 import { type RiderStep } from "@norte/shared";
 import { Redirect, type Href } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { LaunchLoading } from "@/components/launch-loading";
 import { ProfileRetry } from "@/features/customer/ProfileRetry";
 import { appLockSupported, useAppLock } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
 import { RIDER_STEP_HREFS } from "@/lib/entry-route";
-import { resolveRiderStep, useRiderEntryRetry } from "@/lib/rider-entry";
+import { resolveRiderStep, useRiderEntryRetry, useRiderStanding } from "@/lib/rider-entry";
+import { shouldRereadStanding } from "@/lib/side-state";
 
 type GateRead =
   | { kind: "checking" }
@@ -24,6 +25,12 @@ export default function RiderGateScreen() {
   const { user, session, loading: authLoading, signOut } = useAuth();
   const appLock = useAppLock();
   const retryRiderEntry = useRiderEntryRetry();
+  // Read when the gate's own read lands, not a reason to read again (keeps the effect from re-running on it).
+  const standing = useRiderStanding();
+  const standingRef = useRef(standing);
+  useEffect(() => {
+    standingRef.current = standing;
+  }, [standing]);
   const [read, setRead] = useState<GateRead>({ kind: "checking" });
   const [attempt, setAttempt] = useState(0);
 
@@ -38,6 +45,9 @@ export default function RiderGateScreen() {
           retryRiderEntry();
           setRead({ kind: "none" });
         } else {
+          // The shared standing couldn't be read but the rider row can: read it again so the side, Account's switch
+          // and push see a rider. Only from "unknown", never "loading", so the gate and the entry can't loop.
+          if (shouldRereadStanding(standingRef.current)) retryRiderEntry();
           setRead({ kind: "step", step });
         }
       },

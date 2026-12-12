@@ -1,7 +1,15 @@
 import { KycStatus } from "@norte/shared";
 import { describe, expect, it } from "vitest";
 
-import { canRide, currentSide, isRiderRow, riderNeedsLock } from "./side-state";
+import {
+  canRide,
+  currentSide,
+  isRiderRow,
+  mayBeRider,
+  riderNeedsLock,
+  shouldRereadStanding,
+  shutOutOfRiderScreens,
+} from "./side-state";
 
 const row = { kycStatus: KycStatus.Draft };
 
@@ -93,5 +101,34 @@ describe("side-state: canRide", () => {
     expect(canRide(null)).toBe(false);
     expect(canRide("loading")).toBe(false);
     expect(canRide("unknown")).toBe(false);
+  });
+});
+
+describe("side-state: mayBeRider", () => {
+  it("is false only for an account read as having no rider row", () => {
+    expect(mayBeRider(null)).toBe(false);
+    expect(mayBeRider(row)).toBe(true);
+    expect(mayBeRider("loading")).toBe(true);
+    expect(mayBeRider("unknown")).toBe(true);
+  });
+});
+
+describe("side-state: shouldRereadStanding", () => {
+  it("the gate feeds a successful read back only when the shared standing is unknown", () => {
+    expect(shouldRereadStanding("unknown")).toBe(true);
+    expect(shouldRereadStanding("loading")).toBe(false);
+    expect(shouldRereadStanding(null)).toBe(false);
+    expect(shouldRereadStanding(row)).toBe(false);
+  });
+});
+
+describe("side-state: shutOutOfRiderScreens", () => {
+  it("sends an account with no rider row away from rider screens, except onboarding and Become a rider", () => {
+    expect(shutOutOfRiderScreens({ standing: null, riderStart: false, onboarding: false })).toBe(true);
+    expect(shutOutOfRiderScreens({ standing: null, riderStart: true, onboarding: false })).toBe(false);
+    expect(shutOutOfRiderScreens({ standing: null, riderStart: false, onboarding: true })).toBe(false);
+    expect(shutOutOfRiderScreens({ standing: row, riderStart: false, onboarding: false })).toBe(false);
+    expect(shutOutOfRiderScreens({ standing: "loading", riderStart: false, onboarding: false })).toBe(false);
+    expect(shutOutOfRiderScreens({ standing: "unknown", riderStart: false, onboarding: false })).toBe(false);
   });
 });

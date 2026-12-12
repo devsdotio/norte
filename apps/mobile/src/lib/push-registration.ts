@@ -88,3 +88,8 @@ export function createPushRegistration(deps: PushRegistrationDeps): PushRegistra
 export function needsRegistration(registeredFor: string | null, userId: string): boolean {
   return registeredFor !== userId;
 }
+
+/** Who this phone counts as registered for after the signed-in account changes: nobody once signed out. */
+export function registeredAfterAuthChange(registeredFor: string | null, userId: string | null): string | null {
+  return userId === null ? null : registeredFor;
+}

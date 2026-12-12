@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createPushRegistration, needsRegistration, type PushRegistrationDeps } from "./push-registration";
+import {
+  createPushRegistration,
+  needsRegistration,
+  registeredAfterAuthChange,
+  type PushRegistrationDeps,
+} from "./push-registration";
 
 const TOKEN = "ExponentPushToken[abc123def456]";
 
@@ -100,5 +105,18 @@ describe("push", () => {
     expect(needsRegistration(null, "A")).toBe(true);
     expect(needsRegistration("A", "B")).toBe(true);
     expect(needsRegistration("A", "A")).toBe(false);
+  });
+
+  it("registers again when the same account signs out and back in", () => {
+    // Signed in as A and registered.
+    let registeredFor: string | null = "A";
+    // Sign-out (e.g. forgot PIN): the phone no longer counts as registered for anyone.
+    registeredFor = registeredAfterAuthChange(registeredFor, null);
+    expect(registeredFor).toBeNull();
+    // A signs in again: register again (sign-out unregistered the token).
+    registeredFor = registeredAfterAuthChange(registeredFor, "A");
+    expect(needsRegistration(registeredFor, "A")).toBe(true);
+    // While still signed in, nothing changes.
+    expect(registeredAfterAuthChange("A", "A")).toBe("A");
   });
 });

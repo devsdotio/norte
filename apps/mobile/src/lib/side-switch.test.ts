@@ -153,6 +153,29 @@ describe("side-switch", () => {
     expect(calls).toEqual(["setSide:customer", "replace:/"]);
   });
 
+  it("an unreadable standing on the rider side still checks presence and jobs", async () => {
+    const online = deps({ canRide: false, mayBeRider: true, online: true });
+    await expect(switchSide("customer", online.d)).resolves.toBe("switched");
+    expect(online.d.fetchOwnRiderPresence).toHaveBeenCalled();
+    expect(online.d.fetchActiveErrands).toHaveBeenCalled();
+    expect(online.calls).toEqual(["setRiderOnline:false", "setSide:customer", "replace:/"]);
+
+    const busy = deps({ canRide: false, mayBeRider: true, activeJobs: 1 });
+    await expect(switchSide("customer", busy.d)).resolves.toBe("blocked");
+    expect(busy.d.tell).toHaveBeenCalledWith(SWITCH_MESSAGES.activeJob);
+
+    const unreadable = deps({
+      canRide: false,
+      mayBeRider: true,
+      fetchOwnRiderPresence: vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    });
+    await expect(switchSide("customer", unreadable.d)).resolves.toBe("blocked");
+    expect(unreadable.d.setSide).not.toHaveBeenCalled();
+    expect(unreadable.d.tell).toHaveBeenCalledWith(SWITCH_MESSAGES.checkFailed);
+  });
+
   it("re-checks jobs after going offline and stays riding if one was picked meanwhile", async () => {
     let reads = 0;
     const { d } = deps({

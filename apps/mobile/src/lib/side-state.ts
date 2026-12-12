@@ -20,6 +20,31 @@ export function canRide(standing: Standing): boolean {
 }
 
 /**
+ * The account has or may have a rider row: anything but a read "no rider row". Leaving the rider side then still
+ * checks presence and jobs, so an unread standing never skips going offline or the active-job refusal.
+ */
+export function mayBeRider(standing: Standing): boolean {
+  return standing !== null;
+}
+
+/**
+ * The rider gate read the rider row itself while the shared standing is "unknown" (its read failed): read the
+ * shared standing again so it becomes a row. Never while it is "loading" (already reading), so gate and entry can't
+ * loop.
+ */
+export function shouldRereadStanding(standing: Standing): boolean {
+  return standing === "unknown";
+}
+
+/**
+ * A rider screen opened by an account read as having no rider row, outside "Become a rider" and the onboarding
+ * screens: send it back to the entry. Never while the standing is loading or unknown (the entry and gate decide).
+ */
+export function shutOutOfRiderScreens(s: { standing: Standing; riderStart: boolean; onboarding: boolean }): boolean {
+  return s.standing === null && !s.riderStart && !s.onboarding;
+}
+
+/**
  * The side to show. A switch or "Become a rider" made during this sign-in (`chosen`) wins; else
  * `resolveSide(standing, remembered)`; on an unreadable standing, the remembered side (may be null). Null while
  * loading or signed out. A switch to "rider" only counts once the rider row is read or "Become a rider" started;
