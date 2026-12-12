@@ -1,4 +1,5 @@
 import type { KycStatus } from "@norte/shared";
+import type { ReactNode } from "react";
 import { Switch, Text, View } from "react-native";
 
 import {
@@ -67,7 +68,13 @@ export type RiderHomeViewProps = {
   onRefreshLocation: () => void;
   onOpenJobs: () => void;
   onOpenReview: () => void;
-  account: { phone: string | null | undefined; fallback?: string | null; onSignOut: () => void };
+  account: {
+    phone: string | null | undefined;
+    fallback?: string | null;
+    onSignOut: () => void;
+    /** "Switch to ordering" (F1.13); the prototype has none. */
+    switchRow?: ReactNode;
+  };
 };
 
 /** Rider home, layout only. The screen in app/(rider)/home owns the data. */

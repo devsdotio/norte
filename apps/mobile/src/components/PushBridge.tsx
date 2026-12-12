@@ -1,4 +1,4 @@
-import { pushRoute, showPushInForeground, type AppSide, type PushData } from "@norte/shared";
+import { canSwitchSide, pushTarget, showPushInForeground, type AppSide, type PushData } from "@norte/shared";
 import { router, useSegments, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
@@ -7,16 +7,23 @@ import { useAuth } from "@/lib/auth-context";
 import { useLaunchReady } from "@/lib/launch-ready";
 import { loadNotifications, pushRegistration } from "@/lib/push";
 import { useSide } from "@/lib/side-context";
+import { isRiderRow } from "@/lib/side-state";
+import { useSwitchSide } from "@/lib/use-switch-side";
 
-/** A tapped push; its route is worked out for the current side once the person is on their screen. */
-type Tap = { id: string; data: PushData };
+/**
+ * A tapped push; its target is worked out once the person is on their screen. `switched` = the tap needed the other
+ * side and the switch went through: it now waits until that side's screen is reached, then opens its route.
+ */
+type Tap = { id: string; data: PushData; switched?: { side: AppSide; route: string } };
 
 /**
  * Push in the running app (F5.6 part 2, ADR-032). Renders nothing.
  * - Registers this phone once per signed-in account, after the app lock (asks for permission once).
  * - Decides which pushes show as a banner while the app is open (`showPushInForeground`).
- * - Opens the screen a tapped push points to (`pushRoute`), once the person is signed in, unlocked and
- *   past the launch and sign-in steps; each tap is handled once.
+ * - Opens the screen a tapped push points to (`pushTarget`), once the person is signed in, unlocked and
+ *   past the launch and sign-in steps; each tap is handled once. A push for the other side switches sides first,
+ *   through the same path as Account (`switchSide`: go offline, refused during a job); if the switch doesn't
+ *   happen the tap is dropped.
  * Off in Expo Go, on web, in prototype mode and without an EAS project id (`pushRegistration.supported`).
  */
 export function PushBridge() {
@@ -24,8 +31,10 @@ export function PushBridge() {
   const lock = useAppLockStatus();
   const launchReady = useLaunchReady();
   const segments = useSegments();
-  const { side } = useSide();
-  // The foreground handler is set once; it reads the side at the moment a push arrives.
+  const { side, standing } = useSide();
+  const switchTo = useSwitchSide();
+  // The foreground handler is set once; it reads the side at the moment a push arrives. While the side isn't known
+  // yet it uses the customer rules, which show every kind.
   const sideRef = useRef<AppSide>(side ?? "customer");
   useEffect(() => {
     sideRef.current = side ?? "customer";
@@ -80,16 +89,41 @@ export function PushBridge() {
     };
   }, [supported]);
 
+  // The rider standing must be known: it decides whether a rider push applies to this account.
+  const standingKnown = standing !== "loading" && standing !== "unknown";
+
   useEffect(() => {
     const tap = pending.current;
     if (!tap || !open || !settled || !side) return;
+
+    // After a switch: wait until the entry route has landed on the target side's screens (Name / set-PIN may come
+    // first), then open the push's screen.
+    if (tap.switched) {
+      const group = tap.switched.side === "rider" ? "(rider)" : "(customer)";
+      if (side !== tap.switched.side || segments[0] !== group) return;
+      pending.current = null;
+      router.push(tap.switched.route as Href);
+      return;
+    }
+
+    if (!standingKnown) return;
     pending.current = null;
     if (handled.current.has(tap.id)) return;
     handled.current.add(tap.id);
-    // A push for the other side is ignored for now (F1.13 Task 6 switches sides first).
-    const route = pushRoute(tap.data, side);
-    if (route) router.push(route as Href);
-  }, [tapCount, open, settled, side]);
+    const target = pushTarget(tap.data, isRiderRow(standing) && canSwitchSide(standing));
+    if (!target) return;
+    if (target.side === side) {
+      router.push(target.route as Href);
+      return;
+    }
+    // The other side: same switch as Account. Blocked or cancelled drops the tap (switchSide already said why).
+    void switchTo(target.side, "push").then((result) => {
+      // A newer tap that arrived meanwhile wins.
+      if (result !== "switched" || pending.current) return;
+      pending.current = { ...tap, switched: target };
+      setTapCount((n) => n + 1);
+    });
+  }, [tapCount, open, settled, segments, side, standing, standingKnown, switchTo]);
 
   return null;
 }
