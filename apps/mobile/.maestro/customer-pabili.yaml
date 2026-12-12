@@ -3,18 +3,18 @@
 # is the only online rider. Run before rider-job.yaml, which accepts this errand.
 # Resumable: a retry reopens the errand from Activity if it was already placed, and picks the
 # rider only if it is still waiting for one.
-appId: com.norte.customer
+appId: com.norte.app
 name: Customer Pabili to waiting for rider
 ---
 - launchApp:
-    appId: com.norte.customer
+    appId: com.norte.app
     permissions:
       all: allow
     clearState: true
 - runFlow:
     file: subflows/sign-in.yaml
     env:
-      APP_ID: com.norte.customer
+      APP_ID: com.norte.app
       PHONE_LOCAL: ${CUSTOMER_PHONE}
 - runFlow: subflows/customer-home.yaml
 - runFlow:

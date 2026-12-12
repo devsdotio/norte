@@ -1,7 +1,7 @@
 # Rider Jobs: tap the job's advance button (env LABEL, e.g. "Start shopping") if the job is at
 # that stage. Resumable: when the job is already past it, the button isn't there and nothing is
 # tapped. Starts from the top of Jobs, since the previous step may have scrolled past it.
-appId: com.norte.rider
+appId: com.norte.app
 ---
 - scrollUntilVisible:
     element: "Jobs"

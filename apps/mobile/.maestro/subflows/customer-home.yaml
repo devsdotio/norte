@@ -1,6 +1,6 @@
 # After sign-in: the Name step if shown (seeded customers have a name and consent, so normally
 # not), then skips the optional place step and the app lock offer (F1.12), and ends on customer Home.
-appId: com.norte.customer
+appId: com.norte.app
 ---
 - runFlow:
     when:

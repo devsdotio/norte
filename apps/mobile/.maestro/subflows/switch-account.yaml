@@ -1,0 +1,98 @@
+# One app (F1.13): ends signed in as env PHONE (number after +63) on the side env ROLE asks for
+# ("customer" or "rider"). Whoever is signed in is signed out first (Account → Sign out), then
+# phone → code → set-PIN (sign-in.yaml: a rider sets PIN 2580 after every SMS sign-in, since lock
+# records are cleared on sign-in and sign-out). Signing out takes an online rider offline, so a
+# rider goes online after this (rider-online.yaml), never before.
+# Resumable: when PHONE is already the account signed in, nothing is signed out; a rider left on
+# the ordering side switches back to riding.
+# Ends on customer Home ("Popular near you") or on rider Home, scrolled to the top (rider-home.yaml).
+appId: com.norte.app
+---
+- launchApp:
+    appId: com.norte.app
+    permissions:
+      all: allow
+# Signed out: signs PHONE in. Signed in: unlocks with the PIN if asked and lands on a signed-in screen.
+- runFlow:
+    file: sign-in.yaml
+    env:
+      APP_ID: com.norte.app
+      PHONE_LOCAL: ${PHONE}
+
+# Open the Account area, where the signed-in number and "Sign out" are.
+# Rider side: Home holds it (back from Jobs first).
+- runFlow:
+    when:
+      visible: "Incoming jobs|Accept|No requests yet|Loading jobs…"
+    commands:
+      - runFlow: rider-home.yaml
+      - scrollUntilVisible:
+          element: "Sign out(, .*)?"
+          direction: DOWN
+          timeout: 30000
+# Customer side: the Account tab (past the name, place and lock offers if shown).
+- runFlow:
+    when:
+      visible: "Popular near you|Skip for now|Protect your account|e.g. Maria Santos|I agree to the Norte privacy notice"
+    commands:
+      - runFlow: customer-home.yaml
+      - tapOn: "Account"
+      - scrollUntilVisible:
+          element: "Sign out(, .*)?"
+          direction: DOWN
+          timeout: 30000
+
+# Another account: sign it out and sign PHONE in. The Account card shows the number as "+63…"
+# (src/features/shared/AccountCard.tsx).
+- runFlow:
+    when:
+      notVisible: "\\+63${PHONE}(, .*)?"
+    commands:
+      - tapOn: "Sign out(, .*)?"
+      - extendedWaitUntil:
+          visible: "Send code"
+          timeout: 60000
+      - runFlow:
+          file: sign-in.yaml
+          env:
+            APP_ID: com.norte.app
+            PHONE_LOCAL: ${PHONE}
+
+# Customer: past the name, place and lock offers to Home (a customer-only account always opens
+# there). From the Account tab, back to Home first.
+- runFlow:
+    when:
+      true: "${ROLE == 'customer'}"
+    commands:
+      - runFlow:
+          when:
+            notVisible: "Popular near you|Skip for now|Protect your account|e.g. Maria Santos|I agree to the Norte privacy notice"
+          commands:
+            - tapOn: "Home"
+      - runFlow: customer-home.yaml
+
+# Rider: a rider row opens on the rider side unless this phone remembers the ordering side for
+# this account (a retry after side-switch.yaml stopped half-way). Then switch back to riding.
+- runFlow:
+    when:
+      true: "${ROLE == 'rider'}"
+    commands:
+      - runFlow:
+          when:
+            visible: "Popular near you|Skip for now|Protect your account|Switch to riding(, .*)?"
+          commands:
+            - runFlow:
+                when:
+                  notVisible: "Switch to riding(, .*)?"
+                commands:
+                  - runFlow: customer-home.yaml
+                  - tapOn: "Account"
+            - scrollUntilVisible:
+                element: "Switch to riding(, .*)?"
+                direction: DOWN
+                timeout: 30000
+            - tapOn: "Switch to riding(, .*)?"
+      - extendedWaitUntil:
+          visible: "Incoming jobs|Accept|No requests yet|Loading jobs…|You're online|You're offline"
+          timeout: 60000
+      - runFlow: rider-home.yaml

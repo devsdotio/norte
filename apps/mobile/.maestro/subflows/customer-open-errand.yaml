@@ -1,7 +1,7 @@
 # Customer app on Home: if Activity lists an errand in progress with this description (env
 # DESCRIPTION), open it, so a retry continues that errand instead of placing a second one.
 # Ends on the errand ("Request placed") or on Activity when there is none in progress.
-appId: com.norte.customer
+appId: com.norte.app
 ---
 - tapOn: "Activity"
 - extendedWaitUntil:

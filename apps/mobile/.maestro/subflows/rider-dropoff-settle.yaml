@@ -2,7 +2,7 @@
 # Resumable: the photo is saved on the server as soon as it is taken ("Photo saved. Retake it"
 # after a reload), so a retry only takes it again if it is missing; settling is skipped when the
 # job is no longer in transit.
-appId: com.norte.rider
+appId: com.norte.app
 ---
 - scrollUntilVisible:
     element: "Jobs"

@@ -1,15 +1,14 @@
-# Customer app (still signed in): the errand shows as Delivered in Activity.
+# One app: the customer (env PHONE, number after +63) signs in again on the phone the rider just
+# used (switch-account.yaml) and sees the errand as Delivered in Activity.
 # The tracker's step bar always lists a "Delivered" step, so check the Activity row's status line
 # ("Delivered · ₱… delivery · date", app/(customer)/(tabs)/activity.tsx) instead.
-appId: com.norte.customer
+appId: com.norte.app
 ---
-- launchApp:
-    appId: com.norte.customer
-    permissions:
-      all: allow
-- extendedWaitUntil:
-    visible: "Popular near you"
-    timeout: 120000
+- runFlow:
+    file: switch-account.yaml
+    env:
+      PHONE: ${PHONE}
+      ROLE: customer
 - tapOn: "Activity"
 - extendedWaitUntil:
     visible: "Delivered · .*"
