@@ -199,7 +199,7 @@ Build order from `docs/plans/pilot-hardening.md` (each its own PR to `staging`):
 
 1. ~~**F1.10** admin "Send back"~~ — built and on hosted (`feat/F1.10-admin-send-back`); click through it in admin before merging.
 2. **F1.1** real SMS OTP (Semaphore).
-3. **F5.6** part 1 built (live status, Activity, Cancel, in-app pick alert); part 2 push built and on in hosted 2026-12-11; next: see a push arrive on the rider development build, then the customer build.
+3. **F5.6** part 1 built (live status, Activity, Cancel, in-app pick alert); part 2 push built and on in hosted 2026-12-11; next: see a push arrive on a rider account, then a customer account.
 4. **F6.3 / F6.4 / F7.6** rider commission credit: ledger, GCash top-up approval, online/accept guards, hold → deduct / release.
 5. **F2.8** Fastest rider offers.
 6. **F3.3 guards + F2.9** service fee bands; revoke `create_errand`.

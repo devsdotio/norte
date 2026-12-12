@@ -154,7 +154,7 @@ A rider account is one person: one phone, one government ID number, one license 
 
 **Statuses.** `rejected` carries a reason and may be resubmitted; `suspended` blocks everything. Leaving `approved` forces the rider offline. Suspending returns an unanswered pick to the customer; a confirmed errand stays with the rider to finish, because they may hold the customer's goods. Every remark is appended to `rider_kyc_events`.
 
-**One login, two apps.** A phone number is one person: the same login may use the customer and rider apps. Rider data hangs off `rider_profiles`, so being a rider is an extension of the account rather than a role switch. A rider still cannot take their own errand.
+**One login, two apps** (one app since ADR-043). A phone number is one person: the same login may use the customer and rider apps. Rider data hangs off `rider_profiles`, so being a rider is an extension of the account rather than a role switch. A rider still cannot take their own errand.
 
 **Busy from the pick.** A rider counts as busy from the moment a customer picks them, through the 5-minute confirm window, not only after they confirm. Otherwise two customers wait on one rider and one of them always loses.
 
@@ -300,7 +300,7 @@ The loss to guard against is a fake **Pabili with `rider_fronts_cod`**: the ride
 - **Permission matrix** (`supabase/tests/permission_matrix.test.sql`): every `public` function and table grant has an expected answer per role, and a new one without an entry fails CI. Behaviour checks per actor cover every trust/money RPC and every client-callable RPC. A hole it finds is fixed with a migration after an `rls-reviewer` pass, never tested around.
 - **Property tests** (fast-check, shared only) for fare, door total, starter cap and later rewards. A generated SQL fixture compares `fare_for_distance()` with the shared function; CI regenerates it and fails on drift. Where they disagree, SQL is correct.
 - **Race tests** (`scripts/e2e/races.mjs`, local stack): double accept, quote reuse, double receipt, cancel vs settle, double top-up approval.
-- **Whole flows:** HTTP flows on every PR (`scripts/e2e/flows/`). Nightly **Maestro** (Android customer and rider builds via `expo prebuild` + Gradle, no EAS) and **Playwright** (web-admin), all on a **fresh local Supabase stack in CI**, with test phones and fixed codes in the local `config.toml` only. No shared test project; real data is never touched. One automatic retry; failing twice is a failure.
+- **Whole flows:** HTTP flows on every PR (`scripts/e2e/flows/`). Nightly **Maestro** (one Android app build via `expo prebuild` + Gradle, no EAS) and **Playwright** (web-admin), all on a **fresh local Supabase stack in CI**, with test phones and fixed codes in the local `config.toml` only. No shared test project; real data is never touched. One automatic retry; failing twice is a failure.
 - **Lint in CI**, blocking, recommended presets (+ `no-floating-promises` in shared).
 - **`docs/RISK_SCENARIOS.md`**: real-life cases, each tied to the test that proves it.
 

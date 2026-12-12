@@ -108,7 +108,7 @@ npx supabase start && node scripts/e2e/seed-devices.mjs
 adb emu geo fix 124.0057 11.0517          # GPS in Bogo
 maestro test -e CUSTOMER_PHONE=9171234567 apps/mobile/.maestro/customer-pabili.yaml
 # rider-job.yaml needs RIDER_PHONE=9171234568; padeliver.yaml needs PADELIVER_PHONE=9171234569 and RIDER_PHONE
-bash scripts/e2e/maestro-android.sh       # all three in order, with retries (APKs in dist/)
+bash scripts/e2e/maestro-android.sh       # all three in order, with retries (APK in dist/)
 ```
 
 Phones go without the 63 prefix (the app's field already shows +63). Run `rider-job` right after `customer-pabili`: a rider has five minutes to accept a pick.
