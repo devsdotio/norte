@@ -3,6 +3,7 @@ import type { BottomTabBarProps } from "expo-router/tabs";
 import { View } from "react-native";
 
 import { FloatingTabBar, color, type TabItem } from "@/components/kit";
+import { useChats } from "@/features/chat/chat-context";
 import { openPicks } from "@/features/rider/home-state";
 import { OnlineButton } from "@/features/rider/OnlineButton";
 import { RiderWorkProvider, useRiderWork } from "@/features/rider/rider-work";
@@ -28,6 +29,7 @@ const FINISHING_TABS: Record<string, TabItem> = {
 
 function RiderTabBar(props: BottomTabBarProps) {
   const { area, incoming } = useRiderWork();
+  const { unread } = useChats();
   const now = useNow((incoming ?? []).length > 0);
   const waiting = openPicks(incoming, now).length;
   const finishing = area === "jobs";
@@ -36,7 +38,10 @@ function RiderTabBar(props: BottomTabBarProps) {
       {...props}
       items={finishing ? FINISHING_TABS : TABS}
       centerAction={finishing ? undefined : <OnlineButton />}
-      counts={{ jobs: { value: waiting, label: `${waiting} waiting for you` } }}
+      counts={{
+        jobs: { value: waiting, label: `${waiting} waiting for you` },
+        "rider-messages": { value: unread, label: `${unread} new` },
+      }}
     />
   );
 }

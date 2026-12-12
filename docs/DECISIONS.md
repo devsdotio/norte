@@ -350,7 +350,7 @@ The developer wants the map Angkas and Move It use, and Google store search need
 
 ## ADR-038 — In-errand chat; out-of-stock items settled in chat; cancel by agreement
 
-**Status:** Accepted (2026-12-07) — not built (F5.5). Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.
+**Status:** Accepted (2026-12-07) — chat built 2026-12-12 (F5.5, `20251212090000`); cancel by agreement not built. Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.
 
 - **One thread per errand.** It opens when the rider accepts and is read-only after delivery or cancel.
 - **Messages:** text and in-app camera photos (private bucket). Inserts go only through an RPC that checks the sender is the errand's customer or rider. Phone numbers are not shown.
@@ -361,6 +361,7 @@ The developer wants the map Angkas and Move It use, and Google store search need
   - only while shopping and before any receipt;
   - it releases the float and commission holds, has no cancel case, and isn't counted against the customer;
   - it is recorded on the rider for ops.
+- **As built (2026-12-12):** the chat also stays open while an errand is `disputed`. The customer sees "Your rider", not a name. A push says only that there is a message, at most once a minute per unread thread. An admin who took part in an errand can't read its chat as ops.
 
 ## ADR-039 — Rewards, referrals and a monthly reward budget
 

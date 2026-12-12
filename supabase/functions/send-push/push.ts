@@ -64,6 +64,11 @@ export const MESSAGES: Record<string, MessageText> = {
   on_the_way: { title: "On the way", body: "Your rider is heading to you." },
   delivered: { title: "Delivered", body: "Your errand is done. Thanks for using Norte." },
   errand_cancelled: { title: "Errand cancelled", body: "Your errand was cancelled. Open Norte for details." },
+  // Either side (F5.5). The message itself is never in the push: it shows on a locked screen.
+  message: {
+    title: "New message",
+    body: (d) => (d.side === "rider" ? "Your customer sent you a message." : "Your rider sent you a message."),
+  },
 };
 
 const JOB_KINDS = new Set(["job_picked", "job_cancelled"]);

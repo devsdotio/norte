@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { PUSH_KINDS, pushAudience, pushRoute } from "@norte/shared";
+import { PUSH_KINDS, pushRoute } from "@norte/shared";
 import { describe, expect, it, vi } from "vitest";
 
 import { ENTRY_PATH, RIDER_STEP_HREFS } from "./entry-route";
@@ -43,11 +43,12 @@ function screensFor(route: string): string[] {
 describe("routes opened from outside the tabs", () => {
   const ERRAND = "11111111-1111-4111-8111-111111111111";
   it.each(PUSH_KINDS.map((kind) => [kind]))("a tapped %s push opens one screen", (kind) => {
-    for (const errandId of [ERRAND, undefined]) {
-      const route = pushRoute({ kind, errandId }, pushAudience(kind));
-      expect(route).not.toBeNull();
-      expect(screensFor(route!), route!).toHaveLength(1);
-    }
+    const routes = [ERRAND, undefined].flatMap((errandId) =>
+      (["customer", "rider"] as const).map((side) => pushRoute({ kind, errandId, side }, side)),
+    );
+    const opened = routes.filter((route) => route !== null);
+    expect(opened.length).toBeGreaterThanOrEqual(2);
+    for (const route of opened) expect(screensFor(route), route).toHaveLength(1);
   });
 
   it.each(Object.entries(RIDER_STEP_HREFS))("the rider step %s opens one screen", (_step, href) => {

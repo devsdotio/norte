@@ -1,11 +1,12 @@
 import { errandStatusLabel, pinLabel, type LatLng, type RequestKind } from "@norte/shared";
 
+import { reviewPinReportAction } from "@/app/(admin)/errands/actions";
 import type { PinReportRow } from "@/lib/admin/pin-reports";
 import { Badge } from "@/components/ui/badge";
 import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
 
 import { CustomerLink } from "./errands-table";
-import { PinReportReviewControl } from "./pin-report-review-control";
+import { ReportReviewControl } from "./report-review-control";
 
 function mapLink(point: LatLng): string {
   return `https://www.openstreetmap.org/?mlat=${point.lat}&mlon=${point.lng}#map=18/${point.lat}/${point.lng}`;
@@ -82,7 +83,11 @@ export function PinReportsTable({ rows }: { rows: PinReportRow[] }) {
               )}
             </td>
             <td className="text-right">
-              <PinReportReviewControl reportId={row.id} />
+              <ReportReviewControl
+                reportId={row.id}
+                action={reviewPinReportAction}
+                placeholder="e.g. Called the customer; they fixed their saved pin"
+              />
             </td>
           </tr>
         ))}

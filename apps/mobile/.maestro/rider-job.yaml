@@ -11,6 +11,17 @@ name: Rider completes the Pabili
     env:
       RIDER_PHONE: ${RIDER_PHONE}
 
+# Tell the customer (F5.5), while the job is open. After delivery the chat is closed and this is skipped.
+- scrollUntilVisible:
+    element: "Message customer(, .*)?"
+    direction: DOWN
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: "Message customer(, .*)?"
+    file: subflows/rider-message.yaml
+
 # Pabili: confirmed → shopping → receipt (moves it to in transit).
 - runFlow:
     file: subflows/rider-advance.yaml
@@ -69,3 +80,16 @@ name: Rider completes the Pabili
     file: subflows/customer-sees-delivered.yaml
     env:
       PHONE: ${CUSTOMER_PHONE}
+
+# The customer reads what the rider wrote; the chat is closed now that the errand is delivered (F5.5).
+# The tab reads "Messages", or "Messages, 1 new" while something is unread.
+- tapOn: "Messages(, .*)?"
+- extendedWaitUntil:
+    visible: "Your rider, .*On my way na po.*"
+    timeout: 30000
+- tapOn: "Your rider, .*On my way na po.*"
+- extendedWaitUntil:
+    visible: "Rider: On my way na po.*"
+    timeout: 30000
+- assertVisible: "This errand has ended, so the chat is closed."
+- tapOn: "Back"

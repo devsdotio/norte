@@ -70,10 +70,20 @@ describe("messages", () => {
   });
 
   it("matches the push_outbox.kind check in the migration", () => {
-    const sql = readFileSync(new URL("../../migrations/20251211090000_push_notifications.sql", import.meta.url), "utf8");
-    const check = /kind text not null check \(kind in \(([\s\S]*?)\)\)/.exec(sql)?.[1] ?? "";
+    // The newest migration that sets the check (F5.5 added "message").
+    const sql = readFileSync(new URL("../../migrations/20251212090000_errand_chat.sql", import.meta.url), "utf8");
+    const check = /push_outbox_kind_check check \(kind in \(([\s\S]*?)\)\)/.exec(sql)?.[1] ?? "";
     const kinds = [...check.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
     assert.deepEqual(kinds, [...PUSH_KINDS].sort());
+  });
+
+  it("says who sent a chat message, and never what it says", () => {
+    const rider = messageFor("message", { side: "rider", body: "secret" });
+    const customer = messageFor("message", { side: "customer", body: "secret" });
+    assert.equal(rider.body, "Your customer sent you a message.");
+    assert.equal(customer.body, "Your rider sent you a message.");
+    assert.ok(!JSON.stringify([rider, customer]).includes("secret"));
+    assert.equal(rider.channelId, "updates");
   });
 
   it("rings the rider's jobs channel for a pick, the quieter channel otherwise", () => {

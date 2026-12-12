@@ -3,6 +3,7 @@ import {
   centavosToPhp,
   errandStatusLabel,
   errandStatusTone,
+  isChatOpen,
   opsCanCancel,
   toneFor,
   type ErrandStatus,
@@ -42,6 +43,11 @@ export function OverCapBadge() {
       Over new-customer limit
     </Badge>
   );
+}
+
+/** The customer and rider can write to each other from the accept on; afterwards the chat stays readable. */
+function hasChat(status: string): boolean {
+  return isChatOpen(status) || status === "delivered" || status === "cancelled";
 }
 
 export function ErrandsTable({
@@ -109,6 +115,11 @@ export function ErrandsTable({
                 {row.riderName ?? (
                   <span className="text-xs text-ink-subtle">Not assigned</span>
                 )}
+                {row.riderName && hasChat(row.status) ? (
+                  <Link className="mt-1 block text-xs text-info-ink underline" href={`/errands/${row.id}/chat`}>
+                    Chat
+                  </Link>
+                ) : null}
               </td>
               <td className="text-ink-muted">
                 {peso(row.estimatedGoodsCentavos)}

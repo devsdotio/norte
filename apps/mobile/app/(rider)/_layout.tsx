@@ -1,5 +1,6 @@
 import { Redirect, Stack, useSegments } from "expo-router";
 
+import { ChatProvider } from "@/features/chat/chat-context";
 import { useAuth } from "@/lib/auth-context";
 import { useSide } from "@/lib/side-context";
 import { shutOutOfRiderScreens } from "@/lib/side-state";
@@ -21,18 +22,21 @@ export default function RiderLayout() {
   }
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        animation: "ios_from_right",
-        gestureEnabled: true,
-        fullScreenGestureEnabled: true,
-      }}
-    >
-      <Stack.Screen name="gate" />
-      <Stack.Screen name="onboarding" />
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="credit" />
-    </Stack>
+    <ChatProvider side="rider">
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: "ios_from_right",
+          gestureEnabled: true,
+          fullScreenGestureEnabled: true,
+        }}
+      >
+        <Stack.Screen name="gate" />
+        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="credit" />
+        <Stack.Screen name="job-chat" />
+      </Stack>
+    </ChatProvider>
   );
 }

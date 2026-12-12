@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useAppLockStatus } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
+import { chatRouteAction, openChatErrandId, pushArrived } from "@/lib/open-chat";
 import { useLaunchReady } from "@/lib/launch-ready";
 import { loadNotifications, needsRegistration, pushRegistration, registeredAfterAuthChange } from "@/lib/push";
 import { useSide } from "@/lib/side-context";
@@ -11,10 +12,17 @@ import { isRiderTab, openRiderTab } from "@/lib/rider-nav";
 import { canRide } from "@/lib/side-state";
 import { useSwitchSide } from "@/lib/use-switch-side";
 
-/** A rider tab is reached without stacking a second set of tabs; anything else opens on top. */
+/**
+ * A rider tab is reached without stacking a second set of tabs, and a chat takes the place of the chat on screen;
+ * anything else opens on top.
+ */
 function openRoute(route: string, segments: readonly string[]) {
   if (isRiderTab(route)) openRiderTab(route, segments);
-  else router.push(route as Href);
+  else {
+    const action = chatRouteAction(route, openChatErrandId());
+    if (action === "replace") router.replace(route as Href);
+    else if (action === "push") router.push(route as Href);
+  }
 }
 
 /**
@@ -83,7 +91,8 @@ export function PushBridge() {
       if (cancelled) return;
       N.setNotificationHandler({
         handleNotification: async (n) => {
-          const show = showPushInForeground(n.request.content.data as PushData, sideRef.current);
+          pushArrived();
+          const show = showPushInForeground(n.request.content.data as PushData, sideRef.current, openChatErrandId());
           return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
         },
       });

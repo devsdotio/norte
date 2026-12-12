@@ -6,6 +6,11 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- Hosted has real pushes, tokens and settings. Start empty; the rollback brings them back.
+delete from public.push_outbox;
+delete from public.push_tokens;
+delete from public.push_settings;
+
 -- create_errand is service_role only since 20251204180000 (ADR-031); same wrapper as other tests.
 create function pg_temp.create_errand(
   p_zone_slug text, p_kind text, p_settlement_mode text, p_estimated_goods_centavos bigint,

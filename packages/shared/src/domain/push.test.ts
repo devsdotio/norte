@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   CUSTOMER_PUSH_KINDS,
+  EITHER_SIDE_PUSH_KINDS,
   PUSH_KINDS,
   RIDER_PUSH_KINDS,
   isPushKind,
@@ -15,7 +16,7 @@ const ERRAND = "11111111-2222-4333-8444-555555555555";
 
 describe("push kinds (F5.6, ADR-032)", () => {
   it("splits every kind between riders and customers, with no overlap", () => {
-    expect([...RIDER_PUSH_KINDS, ...CUSTOMER_PUSH_KINDS].sort()).toEqual([...PUSH_KINDS].sort());
+    expect([...RIDER_PUSH_KINDS, ...CUSTOMER_PUSH_KINDS, ...EITHER_SIDE_PUSH_KINDS].sort()).toEqual([...PUSH_KINDS].sort());
     for (const k of RIDER_PUSH_KINDS) expect(pushAudience(k)).toBe("rider");
     for (const k of CUSTOMER_PUSH_KINDS) expect(pushAudience(k)).toBe("customer");
   });
@@ -108,5 +109,36 @@ describe("pushTarget", () => {
   it("ignores an unknown kind", () => {
     expect(pushTarget({ kind: "nope" }, true)).toBeNull();
     expect(pushTarget(null, true)).toBeNull();
+  });
+});
+
+describe("chat messages (F5.5)", () => {
+  const forRider = { kind: "message", side: "rider", errandId: ERRAND };
+  const forCustomer = { kind: "message", side: "customer", errandId: ERRAND };
+
+  it("takes its side from the push", () => {
+    expect(pushAudience("message", "rider")).toBe("rider");
+    expect(pushAudience("message", "customer")).toBe("customer");
+    expect(pushAudience("message")).toBeNull();
+    expect(pushAudience("message", "admin")).toBeNull();
+  });
+
+  it("opens the thread on that side", () => {
+    expect(pushTarget(forRider, true)).toEqual({ side: "rider", route: `/job-chat?errand=${ERRAND}` });
+    expect(pushTarget(forCustomer, true)).toEqual({ side: "customer", route: `/chat?errand=${ERRAND}` });
+    expect(pushTarget(forRider, false)).toBeNull();
+    expect(pushTarget({ kind: "message", errandId: ERRAND }, true)).toBeNull();
+  });
+
+  it("opens the Messages tab when there is no valid errand id", () => {
+    expect(pushRoute({ ...forRider, errandId: "nope" }, "rider")).toBe("/(rider)/(tabs)/rider-messages");
+    expect(pushRoute({ ...forCustomer, errandId: undefined }, "customer")).toBe("/(customer)/(tabs)/messages");
+  });
+
+  it("shows no banner only for the thread on screen", () => {
+    expect(showPushInForeground(forRider, "rider", ERRAND)).toBe(false);
+    expect(showPushInForeground(forRider, "rider", "22222222-2222-4333-8444-555555555555")).toBe(true);
+    expect(showPushInForeground(forRider, "rider")).toBe(true);
+    expect(showPushInForeground({ kind: "delivered", errandId: ERRAND }, "customer", ERRAND)).toBe(true);
   });
 });

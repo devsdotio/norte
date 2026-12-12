@@ -1,0 +1,34 @@
+# Rider on Jobs with an accepted job: writes to the customer with a quick reply (F5.5) and goes back.
+# Resumable: the message is sent once; a retry that already sees it only goes back.
+# The bubble's label is "You: <text>, <time>", so it can't be confused with the quick reply or the text box.
+appId: com.norte
+---
+- scrollUntilVisible:
+    element: "Message customer(, .*)?"
+    centerElement: true
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Message customer(, .*)?"
+- extendedWaitUntil:
+    visible:
+      id: "chat-send"
+    timeout: 30000
+# An earlier attempt's message loads with the thread.
+- extendedWaitUntil:
+    visible: "You: On my way na po.*"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "You: On my way na po.*"
+    commands:
+      - tapOn: "Quick reply: On my way na po.*"
+      - tapOn:
+          id: "chat-send"
+      - extendedWaitUntil:
+          visible: "You: On my way na po.*"
+          timeout: 30000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Current"
+    timeout: 30000

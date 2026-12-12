@@ -34,6 +34,7 @@ import {
   tierCapForVehicle,
   validateCustomerName,
   validateRiderIdentity,
+  type AppSide,
   type CustomerTrustSettings,
   isOverGoodsCap,
   type KycDocumentKind,
@@ -1024,4 +1025,19 @@ export async function completeCustomerProfile(input: { displayName: string | nul
   }
   protoPrivacyVersion = CUSTOMER_PRIVACY_VERSION;
   await persistCustomer();
+}
+
+/* ------------------------------------------------------------------ */
+/* Chat (./chat.ts)                                                    */
+/* ------------------------------------------------------------------ */
+
+/** The errands one side can have a chat on, newest first. Orders have a simulated rider; jobs a sample customer. */
+export function chatErrands(side: AppSide): { errand: ErrandRow; otherName: string | null }[] {
+  const all = [...store.errands.values()].reverse();
+  if (side === "customer") {
+    return all.filter((e) => store.pickedAt.has(e.id)).map((e) => ({ errand: tick(e), otherName: null }));
+  }
+  return all
+    .filter((e) => !store.pickedAt.has(e.id) && e.id.startsWith("job-"))
+    .map((errand) => ({ errand, otherName: sampleErrandCustomer(errand.goodsCapCentavos).displayName }));
 }

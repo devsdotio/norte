@@ -20,9 +20,11 @@ insert into expected_fn (name, class) values
   ('admin_adjust_rider_credit', 'service'),
   ('admin_cancel_errand', 'service'),
   ('admin_customers', 'service'),
+  ('admin_errand_messages', 'service'),        -- F5.5: ops reads a thread
   ('admin_release_rider_claims', 'service'),
   ('admin_resolve_cancel_case', 'service'),
   ('admin_review_kyc_document', 'service'),
+  ('admin_review_message_report', 'service'),
   ('admin_review_pin_report', 'service'),
   ('admin_review_topup', 'service'),
   ('admin_rider_credit_balances', 'service'),
@@ -50,12 +52,15 @@ insert into expected_fn (name, class) values
   ('customer_select_rider_v2', 'client'),
   ('customer_zone_at', 'client'),              -- helper, but the app calls it (customer-address.ts)
   ('ensure_user_profile', 'client'),           -- customer RPC by design (20251128120000); no app caller today
+  ('errand_threads', 'client'),                -- F5.5: the Messages tab
   ('match_riders_nearby', 'client'),           -- helper, but the app calls it (errands.ts)
+  ('mark_errand_messages_read', 'client'),
   ('nearby_riders_preview', 'client'),         -- Home map rider cells (20251210090000)
   ('register_push_token', 'client'),          -- F5.6: the app registers its Expo push token
   ('unregister_push_token', 'client'),        -- F5.6: sign-out removes the token
   ('quote_delivery', 'client'),
   ('quote_rider_fees', 'client'),
+  ('report_errand_message', 'client'),
   ('rider_accept_errand', 'client'),
   ('rider_accept_kyc_consent', 'client'),
   ('rider_advance_errand', 'client'),
@@ -76,6 +81,7 @@ insert into expected_fn (name, class) values
   ('rider_update_declared_cash', 'client'),
   ('rider_update_location', 'client'),
   ('save_customer_address', 'client'),
+  ('send_errand_message', 'client'),
   -- internal: trigger functions
   ('ensure_rider_presence_row', 'internal'),
   ('errands_rider_fee_lock', 'internal'),
@@ -95,6 +101,7 @@ insert into expected_fn (name, class) values
   ('credit_release_job_hold', 'internal'),
   ('customer_order_gate', 'internal'),
   ('customer_track_record', 'internal'),
+  ('errand_chat_is_open', 'internal'),
   ('estimate_road_meters', 'internal'),
   ('fare_for_config', 'internal'),
   ('fare_for_distance', 'internal'),            -- called by fare_for_config

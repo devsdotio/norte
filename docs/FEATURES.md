@@ -69,7 +69,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [~] |
 | F5.3 | Background GPS & live map | Rider / Customer | 1 | [ ] |
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |
-| F5.5 | In-app chat per errand (text + photos, report), out-of-stock settled in chat, cancel by agreement (ADR-038) | Customer / Rider | 1 | [ ] |
+| F5.5 | In-app chat per errand (text + photos, report), out-of-stock settled in chat, cancel by agreement (ADR-038) | Customer / Rider | 1 | [~] |
 | F5.6 | Push notifications (offers, status, top-ups, KYC) + live errand status, Activity history, customer cancel (ADR-032) | Customer / Rider | 1 | [~] |
 | F5.7 | Rider side with tabs: Home (one thing to do now), Jobs (current / past), Messages, Account, and an Online button in the bar | Rider | 1 | [~] |
 

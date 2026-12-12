@@ -3,7 +3,7 @@
 **Date:** 2026-12-12 · **Dev:** Rendyll (Dev A)
 **Features:** F1.14 (new: welcome choice), F5.7 (new: rider tabs) with F6.4 (earnings view), F5.5 (chat)
 **ADR:** ADR-044 (new, amends ADR-043); chat follows ADR-038
-**Status:** approved by the developer 2026-12-12 · Parts 1 and 2 built; Part 3 not started
+**Status:** approved by the developer 2026-12-12 · all three parts built
 
 ## Why
 
@@ -107,7 +107,7 @@ of ADR-038, its own PR later), restyling the customer screens or the rider regis
 - **Fixes included** from that plan's audit: cash and receipt inputs shared between jobs (W1.5), errors shown beside
   the button that caused them (W1.6), the incoming job shown first (W1.7).
 
-## Part 3 — Chat (F5.5) · branch `feat/F5.5-errand-chat`
+## Part 3 — Chat (F5.5) · branch `feat/F5.5-chat`
 
 - **Rules (ADR-038):** one thread per errand; opens when the rider accepts; read-only once delivered or cancelled.
 - **Both sides:** the Messages tab lists threads (open first, then recent), replacing the customer's placeholder and the
