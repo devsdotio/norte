@@ -6,6 +6,7 @@ import {
   customerCancelPath,
   doorGoodsCentavos,
   doorSettlementDueCentavos,
+  isChatOpen,
 } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -19,6 +20,7 @@ import {
   space,
   type,
 } from "@/components/kit";
+import { MessageButton } from "@/features/chat/MessageButton";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow } from "@/lib/errands";
 
@@ -103,6 +105,11 @@ export function ErrandTracker({
           value={peso(centavosToPhp(dueAtDoor))}
         />
 
+        {isChatOpen(errand.status) ? (
+          <View style={{ marginTop: space.md }}>
+            <MessageButton errandId={errand.id} />
+          </View>
+        ) : null}
         {receipt || canCancel || onOpenDropoffPhoto ? (
           <View style={styles.actions}>
             {receipt ? (

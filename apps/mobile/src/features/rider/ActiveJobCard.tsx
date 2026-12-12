@@ -3,6 +3,7 @@ import {
   canReportWrongPin,
   centavosToPhp,
   doorGoodsCentavos,
+  isChatOpen,
   nextRiderStatus,
   reportablePins,
   type PinKind,
@@ -21,6 +22,7 @@ import {
   space,
   type,
 } from "@/components/kit";
+import { MessageButton } from "@/features/chat/MessageButton";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 
 import { ADVANCE_LABEL, STATUS_LABEL, jobStepFor, jobSteps } from "./catalog";
@@ -147,6 +149,8 @@ export function ActiveJobCard({
           </JobInfo>
         ) : null}
       </View>
+
+      {isChatOpen(job.status) ? <MessageButton errandId={job.id} /> : null}
 
       <JobMap job={job} navigate />
 

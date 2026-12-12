@@ -1,6 +1,7 @@
 import { Tabs } from "expo-router";
 
 import { FloatingTabBar, color, type TabItem } from "@/components/kit";
+import { useChats } from "@/features/chat/chat-context";
 
 /** Order here is the order in the bar; "services" is the raised centre button. */
 const TABS: Record<string, TabItem> = {
@@ -12,6 +13,7 @@ const TABS: Record<string, TabItem> = {
 };
 
 export default function CustomerTabsLayout() {
+  const { unread } = useChats();
   return (
     <Tabs
       screenOptions={{
@@ -21,7 +23,14 @@ export default function CustomerTabsLayout() {
         animation: "fade",
         freezeOnBlur: true,
       }}
-      tabBar={(props) => <FloatingTabBar {...props} items={TABS} center="services" />}
+      tabBar={(props) => (
+        <FloatingTabBar
+          {...props}
+          items={TABS}
+          center="services"
+          counts={{ messages: { value: unread, label: `${unread} new` } }}
+        />
+      )}
     >
       {Object.entries(TABS).map(([name, item]) => (
         <Tabs.Screen key={name} name={name} options={{ title: item.label }} />

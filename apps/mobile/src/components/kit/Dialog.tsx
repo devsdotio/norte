@@ -1,8 +1,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import {
   Animated,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -69,7 +71,7 @@ export function Dialog({
       statusBarTranslucent
       onRequestClose={() => onDismiss?.()}
     >
-      <View style={styles.root}>
+      <KeyboardAvoidingView style={styles.root} behavior="padding">
         <Animated.View
           style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: shown }]}
         >
@@ -105,19 +107,28 @@ export function Dialog({
             },
           ]}
         >
-          {icon ? (
-            <View style={styles.badge}>
-              <Icon name={icon} size={28} color={color.blue} />
-            </View>
-          ) : null}
-          <Text accessibilityRole="header" style={styles.title}>
-            {title}
-          </Text>
-          {body ? <Text style={styles.body}>{body}</Text> : null}
-          {children}
+          {/* A long form on a short phone, or with the keyboard up, scrolls; the buttons stay in reach. */}
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            alwaysBounceVertical={false}
+          >
+            {icon ? (
+              <View style={styles.badge}>
+                <Icon name={icon} size={28} color={color.blue} />
+              </View>
+            ) : null}
+            <Text accessibilityRole="header" style={styles.title}>
+              {title}
+            </Text>
+            {body ? <Text style={styles.body}>{body}</Text> : null}
+            {children}
+          </ScrollView>
           <View style={styles.actions}>{actions}</View>
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -135,11 +146,18 @@ const styles = StyleSheet.create({
   panel: {
     width: "100%",
     maxWidth: 400,
-    alignItems: "center",
+    maxHeight: "100%",
     padding: space.xl,
     borderRadius: radius.xl,
     backgroundColor: color.card,
     boxShadow: depth.float,
+  },
+  scroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  content: {
+    alignItems: "center",
   },
   badge: {
     width: 64,

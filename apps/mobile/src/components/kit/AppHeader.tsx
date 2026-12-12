@@ -47,6 +47,8 @@ type AppHeaderProps = {
   titleInBrandRow?: boolean;
   /** With `brand`: drawn at the far end of the logo row, after the place button (e.g. the map's recenter button). */
   brandAside?: React.ReactNode;
+  /** One row: Back beside a smaller title. For screens that need their height, e.g. a chat with the keyboard up. */
+  compact?: boolean;
 };
 
 /** Brand mark width in the header; about the eyebrow line's height plus a little. */
@@ -68,6 +70,7 @@ export function AppHeader({
   background,
   titleInBrandRow = false,
   brandAside,
+  compact = false,
 }: AppHeaderProps) {
   const blue = tone === "blue";
   const insets = useSafeAreaInsets();
@@ -82,6 +85,7 @@ export function AppHeader({
         blue && styles.blockBlue,
         attached && styles.blockAttached,
         background ? styles.blockWithBackground : null,
+        compact && styles.blockCompact,
         { paddingTop: insets.top + space.md },
       ]}
     >
@@ -91,7 +95,7 @@ export function AppHeader({
           {background}
         </Animated.View>
       ) : null}
-      {onBack ? (
+      {onBack && !compact ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"
@@ -147,6 +151,16 @@ export function AppHeader({
 
       {titleInBrandRow && brand ? null : (
       <View style={styles.titleRow}>
+        {onBack && compact ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            onPress={onBack}
+            style={({ pressed }) => [styles.backCompact, pressed && styles.pressed]}
+          >
+            <Icon name="arrow-back" size={20} color={color.white} />
+          </Pressable>
+        ) : null}
         <Pressable
           style={({ pressed }) => [styles.titleCol, pressed && styles.pressed]}
           onPress={onTitlePress}
@@ -155,13 +169,18 @@ export function AppHeader({
           accessibilityLabel={onTitlePress ? (titleActionLabel ?? `${eyebrow ?? ""} ${title}`) : undefined}
         >
           {eyebrow ? (
-            <View style={styles.eyebrowRow}>
+            <View style={[styles.eyebrowRow, compact && styles.eyebrowRowCompact]}>
               {eyebrowIcon ? <Icon name={eyebrowIcon} size={14} color={blue ? color.white : color.coral} /> : null}
-              <Text style={[styles.eyebrow, blue && styles.eyebrowBlue]}>{eyebrow}</Text>
+              <Text style={[styles.eyebrow, blue && styles.eyebrowBlue]} numberOfLines={compact ? 1 : undefined}>{eyebrow}</Text>
             </View>
           ) : null}
           <View style={styles.titleLine}>
-            <Text accessibilityRole="header" style={styles.title} numberOfLines={2} maxFontSizeMultiplier={1.4}>
+            <Text
+              accessibilityRole="header"
+              style={[styles.title, compact && styles.titleCompact]}
+              numberOfLines={compact ? 1 : 2}
+              maxFontSizeMultiplier={1.4}
+            >
               {title}
             </Text>
             {onTitlePress ? (
@@ -244,6 +263,9 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
     boxShadow: "none",
+  },
+  blockCompact: {
+    paddingBottom: space.lg,
   },
   strip: {
     backgroundColor: color.graphite,
@@ -337,6 +359,16 @@ const styles = StyleSheet.create({
     boxShadow: depth.tile,
     backgroundImage: sheen.dark,
   },
+  backCompact: {
+    width: TOUCH,
+    height: TOUCH,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.sm,
+    backgroundColor: color.graphiteRaised,
+    boxShadow: depth.tile,
+    backgroundImage: sheen.dark,
+  },
   backText: {
     ...type.label,
     color: color.white,
@@ -355,6 +387,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.xs,
     marginBottom: space.xs,
+  },
+  eyebrowRowCompact: {
+    marginBottom: 0,
   },
   eyebrow: {
     ...type.caption,
@@ -385,6 +420,9 @@ const styles = StyleSheet.create({
     ...type.display,
     flexShrink: 1,
     color: color.white,
+  },
+  titleCompact: {
+    ...type.title,
   },
   children: {
     marginTop: space.xl,

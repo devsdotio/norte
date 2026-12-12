@@ -1,7 +1,7 @@
 import { ERRAND_CHAT } from "@norte/shared";
 import { describe, expect, it } from "vitest";
 
-import { enterChat, openChatErrandId } from "../../lib/open-chat";
+import { chatRouteAction, enterChat, openChatErrandId } from "../../lib/open-chat";
 import type { ChatMessage } from "@/lib/errand-chat";
 
 import { chatItems, dayLabel, lastSeen, mergeMessages, newestUnread, stillSending, type Outgoing } from "./chat-state";
@@ -98,5 +98,12 @@ describe("the chat on screen", () => {
     expect(openChatErrandId()).toBe("b");
     leaveB();
     expect(openChatErrandId()).toBeNull();
+  });
+
+  it("is not stacked on itself by a tapped push", () => {
+    expect(chatRouteAction("/chat?errand=a", null)).toBe("push");
+    expect(chatRouteAction("/chat?errand=a", "a")).toBe("stay");
+    expect(chatRouteAction("/job-chat?errand=b", "a")).toBe("replace");
+    expect(chatRouteAction("/request?errand=a", "a")).toBe("push");
   });
 });
