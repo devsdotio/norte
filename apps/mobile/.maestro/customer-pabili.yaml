@@ -34,6 +34,19 @@ name: Customer Pabili to waiting for rider
           element: "Describe any errand"
           direction: DOWN
       - tapOn: "Describe any errand"
+      # Home can still be loading and move the row as the tap lands: tap once more if the form didn't open.
+      - extendedWaitUntil:
+          visible: "What do you need\\?"
+          timeout: 15000
+          optional: true
+      - runFlow:
+          when:
+            notVisible: "What do you need\\?"
+          commands:
+            - scrollUntilVisible:
+                element: "Describe any errand"
+                direction: DOWN
+            - tapOn: "Describe any errand"
       - extendedWaitUntil:
           visible: "What do you need\\?"
           timeout: 15000
