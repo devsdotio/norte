@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createPushRegistration, type PushRegistrationDeps } from "./push-registration";
+import {
+  createPushRegistration,
+  needsRegistration,
+  pushPermission,
+  registeredAfterAuthChange,
+  type PushRegistrationDeps,
+} from "./push-registration";
 
 const TOKEN = "ExponentPushToken[abc123def456]";
 
@@ -65,6 +71,28 @@ describe("push registration (F5.6)", () => {
     expect(noServer.token()).toBeNull();
   });
 
+  it("a phone that was never asked counts as undetermined, so the prompt is shown", () => {
+    // Android 13+: expo-notifications says "denied" on a fresh install, with canAskAgain still true.
+    expect(pushPermission({ status: "denied", canAskAgain: true })).toBe("undetermined");
+    expect(pushPermission({ status: "denied", canAskAgain: false })).toBe("denied");
+    expect(pushPermission({ status: "undetermined", canAskAgain: true })).toBe("undetermined");
+    expect(pushPermission({ status: "granted", canAskAgain: true })).toBe("granted");
+  });
+
+  it("says which step stopped a registration, and nothing when it works", async () => {
+    const run = async (over: Partial<PushRegistrationDeps>) => {
+      const onProblem = vi.fn();
+      await createPushRegistration(deps({ ...over, onProblem }).d).register({ ask: true });
+      return onProblem.mock.calls;
+    };
+    const noFcm = new Error("no FCM");
+    const down = new Error("500");
+    expect(await run({ getPermission: async () => "denied" })).toEqual([["permission"]]);
+    expect(await run({ getToken: async () => Promise.reject(noFcm) })).toEqual([["token", noFcm]]);
+    expect(await run({ register: async () => Promise.reject(down) })).toEqual([["server", down]]);
+    expect(await run({})).toEqual([]);
+  });
+
   it("unregisters the token it registered, once, and never throws", async () => {
     const { d, calls } = deps();
     const reg = createPushRegistration(d);
@@ -92,5 +120,26 @@ describe("push registration (F5.6)", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("push", () => {
+  it("re-registers this phone for the new account after a sign-in", () => {
+    expect(needsRegistration(null, "A")).toBe(true);
+    expect(needsRegistration("A", "B")).toBe(true);
+    expect(needsRegistration("A", "A")).toBe(false);
+  });
+
+  it("registers again when the same account signs out and back in", () => {
+    // Signed in as A and registered.
+    let registeredFor: string | null = "A";
+    // Sign-out (e.g. forgot PIN): the phone no longer counts as registered for anyone.
+    registeredFor = registeredAfterAuthChange(registeredFor, null);
+    expect(registeredFor).toBeNull();
+    // A signs in again: register again (sign-out unregistered the token).
+    registeredFor = registeredAfterAuthChange(registeredFor, "A");
+    expect(needsRegistration(registeredFor, "A")).toBe(true);
+    // While still signed in, nothing changes.
+    expect(registeredAfterAuthChange("A", "A")).toBe("A");
   });
 });

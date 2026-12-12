@@ -30,6 +30,7 @@ import {
   space,
 } from "@/components/kit";
 import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { SideSwitchFooter } from "@/features/shared/SideSwitchRow";
 import {
   useOnboardingDraft,
   useOnboardingNav,
@@ -39,6 +40,7 @@ import { useAuth } from "@/lib/auth-context";
 import { friendlyRiderKycError } from "@/lib/rider-errors";
 import { PHASE1_BOGO } from "@norte/shared";
 import { fetchRiderIdentity, saveRiderIdentity } from "@/lib/rider-identity";
+import { useRiderEntryRetry } from "@/lib/rider-entry";
 import { fetchOwnRiderProfile, registerRider } from "@/lib/rider-profile";
 
 const THIS_YEAR = new Date().getFullYear();
@@ -74,6 +76,7 @@ export default function RiderProfileScreen() {
   const chosenTier = parseTier(params.tier);
   const draft = useOnboardingDraft();
   const nav = useOnboardingNav();
+  const retryRiderEntry = useRiderEntryRetry();
   // What the rider typed here before leaving the step wins over the saved copy.
   const typed = draft.get().identity;
 
@@ -166,6 +169,9 @@ export default function RiderProfileScreen() {
       ? registered
       : await saveRiderIdentity(values);
     setSaving(false);
+    // The rider row now exists (F1.13): read the standing again, once this step's save is known, so "Become a
+    // rider" becomes a remembered rider side and the resolved step isn't the one just finished.
+    if (chosenTier && !registered.error) retryRiderEntry();
 
     if (result.error) {
       setError(result.error);
@@ -329,6 +335,7 @@ export default function RiderProfileScreen() {
           </Card>
         </Section>
       ) : null}
+      <SideSwitchFooter />
     </AppScreen>
   );
 }

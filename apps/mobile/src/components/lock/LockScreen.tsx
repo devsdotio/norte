@@ -25,12 +25,16 @@ import { PinPad } from "./PinPad";
 /**
  * The app's screens while the lock shows: still mounted and running, but hidden from screen readers
  * (Android has no accessibilityViewIsModal), so nothing under the lock can be read or tapped.
+ * `collapsable={false}`: otherwise React Native leaves this plain view out of the native tree and adds it back when
+ * importantForAccessibility changes, moving the whole app into a new parent in the same update that inserts the
+ * lock cover. That crashed Android right after a sign-in ("addViewAt: failed to insert view").
  */
 export function HideWhileLocked({ children }: { children: ReactNode }) {
   const { status } = useAppLock();
   const hidden = status === "locked" || status === "unknown";
   return (
     <View
+      collapsable={false}
       style={styles.fill}
       importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
       accessibilityElementsHidden={hidden}

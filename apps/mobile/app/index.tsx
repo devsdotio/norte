@@ -4,6 +4,7 @@ import { LaunchLoading } from "@/components/launch-loading";
 import { ProfileRetry } from "@/features/customer/ProfileRetry";
 import { useAuth } from "@/lib/auth-context";
 import { useEntryRoute } from "@/lib/launch-ready";
+import { useRiderEntryRetry } from "@/lib/rider-entry";
 
 /**
  * Entry: sends the person where `entryRoute` says. The launch splash (SplashOverlay, in the root layout) covers this
@@ -12,6 +13,7 @@ import { useEntryRoute } from "@/lib/launch-ready";
 export default function EntryRedirect() {
   const { supabaseConfigured, profileError, refreshProfile, signOut } = useAuth();
   const route = useEntryRoute();
+  const retryRiderEntry = useRiderEntryRetry();
 
   if (!supabaseConfigured) {
     return <Redirect href={{ pathname: "/(auth)/phone", params: { config: "missing" } }} />;
@@ -20,8 +22,12 @@ export default function EntryRedirect() {
   if (route.kind === "retry") {
     return (
       <ProfileRetry
-        message={profileError}
-        onRetry={() => void refreshProfile()}
+        message={profileError ?? "We couldn't load your account. Check your connection and try again."}
+        onRetry={() => {
+          // Either the customer profile or the rider standing couldn't be read: read both again.
+          retryRiderEntry();
+          void refreshProfile();
+        }}
         onSignOut={() => void signOut()}
       />
     );

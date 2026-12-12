@@ -7,7 +7,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 **State:** ✅ passes today · ⚠️ partly · ❌ not yet. Last checked **2026-12-10** (code + hosted DB; nothing yet checked by hand on a phone or in hosted admin).
 
 **How checked:** **SQL** = pgTAP on hosted (`pnpm test:db:hosted`) · **E2E** = `scripts/e2e/*` ·
-**Phone** = by hand in the app (`live:rider` / `live:customer`) · **Admin** = by hand in web-admin.
+**Phone** = by hand in the app (`live`) · **Admin** = by hand in web-admin.
 
 ## Rider
 
@@ -17,7 +17,8 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | R1a | The rider sets a PIN right after sign-up; reopening the app asks for the PIN or fingerprint, not a new code; 5 wrong PINs signs out | ⚠️ built (F1.12, ADR-042), Vitest for the rules; not yet tried on a phone | Phone | F1.12 |
 | R2 | Registers: picks tier, profile, in-app document photos, unit photo, consent, submits; one account per person enforced | ✅ | E2E `rider-flow.mjs`, SQL `kyc_review`, `rider_trust_lock` | F1.3, F1.4, F1.7, F1.8 |
 | R3 | Admin reviews each document with remarks; approves, **sends back** or rejects; the rider sees why | ⚠️ Send back built and on hosted (F1.10, SQL `admin_send_back`); not yet clicked through in admin (2026-12-10: hosted KYC queue empty, so nothing to send back; needs a test rider who submits) | Admin + Phone | F1.10 |
-| R4 | Tops up commission credit (amount + GCash reference number); admin approves; balance shows in the app | ✅ built (SQL `rider_credit`, prototype checked); not yet on a phone with hosted | SQL + Admin + Phone | F6.3, F7.6 |
+| R3a | A rider switches to ordering in Account and back; a rider with an online status goes offline first, and a rider with an active job is refused | ⚠️ built (F1.13, ADR-043), Vitest for the side rules; not yet tried on a phone | Phone | F1.13 |
+| R4 | Tops up commission credit (amount + GCash reference number); admin approves; balance shows on the rider side | ✅ built (SQL `rider_credit`, prototype checked); not yet on a phone with hosted | SQL + Admin + Phone | F6.3, F7.6 |
 | R5 | Goes online only when approved **and** credit ≥ ₱200; location shared while online; declares cash on hand | ✅ server refuses under ₱200 (SQL `rider_credit`); Home shows the balance and what to top up | SQL + Phone | F5.1, F6.1, F6.3 |
 | R6 | Is alerted at once (push) when picked or offered a job — both "Pick my rider" and "Fastest rider" | ⚠️ push with Norte closed built (F5.6 part 2, SQL `push_notifications`, `send-push` tests), on in hosted 2026-12-11, not yet seen on a phone; with Norte open: a pick buzzes and opens Jobs (F5.6 part 1); no push with the app closed yet; no Fastest rider | Phone | F5.6, F2.8 |
 | R7 | Accepts or declines within the window; can't hold two active jobs; accept checks float **and** credit | ✅ window, one-job, float and credit checks; accept is refused without credit for the commission (SQL `rider_credit`). Not yet checked on a phone | SQL `errand_lifecycle`, `rider_credit` | F2.3, F6.3 |

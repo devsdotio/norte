@@ -34,3 +34,13 @@ export function confirmAction(input: {
     );
   });
 }
+
+/** Tell the person something that needs no answer (an OK button). Native alert; the browser dialog on web. */
+export function showNotice(input: { title: string; message: string }): void {
+  if (Platform.OS === "web") {
+    const browserAlert = (globalThis as { alert?: (message: string) => void }).alert;
+    browserAlert?.(`${input.title}\n\n${input.message}`);
+    return;
+  }
+  Alert.alert(input.title, input.message);
+}

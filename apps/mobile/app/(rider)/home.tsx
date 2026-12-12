@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 
 import { RiderHomeView } from "@/features/rider/RiderHomeView";
 import { alertNewPick, usePickAlert } from "@/features/rider/use-pick-alert";
+import { SideSwitchRow } from "@/features/shared/SideSwitchRow";
 import { useAuth } from "@/lib/auth-context";
 import { haptics } from "@/lib/haptics";
 import { fetchCreditSummary, type CreditSummary } from "@/lib/rider-credit";
@@ -261,7 +262,12 @@ export default function RiderHomeScreen() {
       onRefreshLocation={() => void refreshLocationNow()}
       onOpenJobs={() => router.push("/jobs" as Href)}
       onOpenReview={() => router.push("/onboarding/review" as Href)}
-      account={{ phone: user?.phone, fallback: user?.id, onSignOut: () => void onSignOut() }}
+      account={{
+        phone: user?.phone,
+        fallback: user?.id,
+        onSignOut: () => void onSignOut(),
+        switchRow: <SideSwitchRow />,
+      }}
     />
   );
 }

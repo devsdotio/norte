@@ -3,10 +3,11 @@ import { StyleSheet, Text } from "react-native";
 
 import { AppHeader, AppScreen, Card, ListRow, Section, color, font } from "@/components/kit";
 import { AccountCard } from "@/features/shared/AccountCard";
+import { SideSwitchRow } from "@/features/shared/SideSwitchRow";
 import { useAuth } from "@/lib/auth-context";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
-/** Account tab: your name (riders see it), who is signed in, and sign out. */
+/** Account tab: your name (riders see it), who is signed in, switching to riding (F1.13), and sign out. */
 export default function AccountScreen() {
   const router = useRouter();
   const { user, profile, signOut } = useAuth();
@@ -27,7 +28,13 @@ export default function AccountScreen() {
           />
         </Card>
       </Section>
-      <AccountCard key="account" phone={user?.phone} fallback={user?.id} onSignOut={() => void signOut()} />
+      <AccountCard
+        key="account"
+        phone={user?.phone}
+        fallback={user?.id}
+        onSignOut={() => void signOut()}
+        switchRow={<SideSwitchRow />}
+      />
       {PROTOTYPE_MODE ? (
         <Section key="proto" title="About this build">
           <Card flush>

@@ -4,7 +4,7 @@
 
 ```
 apps/
-  mobile/        # Expo RN — customer + driver flavors (single codebase)
+  mobile/        # Expo RN — one app "Norte"; customer and rider sides (ADR-043)
   web-admin/     # Next.js App Router — admin + merchant ops
 packages/
   shared/        # Domain types, Zod, brand tokens, maps/payment interfaces

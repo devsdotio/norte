@@ -1,4 +1,4 @@
-import { appLockRequired } from "@norte/shared";
+import { appLockRequiredFor } from "@norte/shared";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Switch } from "react-native";
@@ -14,7 +14,8 @@ import {
 import { PinPad } from "@/components/lock/PinPad";
 import { appLockSupported, useAppLock } from "@/lib/app-lock-context";
 import { biometricsAvailable } from "@/lib/biometrics";
-import { getAppFlavor } from "@/lib/flavor";
+import { useSide } from "@/lib/side-context";
+import { isRiderRow } from "@/lib/side-state";
 
 const switchColors = {
   trackColor: { false: color.border, true: color.coral },
@@ -24,13 +25,18 @@ const switchColors = {
 
 /**
  * "App lock" in Account (F1.12, ADR-042): change the PIN, turn fingerprint/face on or off and, for
- * customers only, turn the lock off. Wrong PINs here count toward the same 5 tries.
+ * accounts with no rider row, turn the lock off. Wrong PINs here count toward the same 5 tries.
  */
 export function AppLockSettings() {
   const router = useRouter();
   const { hasLock, biometrics, setBiometricsEnabled, removeLock } =
     useAppLock();
-  const required = appLockRequired(getAppFlavor());
+  const { standing, riderStart } = useSide();
+  // A rider row (or "Become a rider") requires the lock on either side; "Turn off" only once the
+  // standing is read and there is no rider row.
+  const required =
+    riderStart || (isRiderRow(standing) && appLockRequiredFor(standing));
+  const mayTurnOff = standing === null && !required;
   const [canUseBiometrics, setCanUseBiometrics] = useState(false);
   const [turningOff, setTurningOff] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,14 +86,14 @@ export function AppLockSettings() {
               label="Change PIN"
               detail="Used to open Norte instead of an SMS code."
               onPress={() => router.push("/(auth)/set-pin?mode=change" as Href)}
-              divider={canUseBiometrics || !required}
+              divider={canUseBiometrics || mayTurnOff}
             />
             {canUseBiometrics ? (
               <ListRow
                 icon="finger-print"
                 label="Fingerprint / face"
                 detail="Unlock without typing your PIN."
-                divider={!required}
+                divider={mayTurnOff}
                 right={
                   <Switch
                     {...switchColors}
@@ -98,7 +104,7 @@ export function AppLockSettings() {
                 }
               />
             ) : null}
-            {required ? null : (
+            {!mayTurnOff ? null : (
               <ListRow
                 icon="lock-open-outline"
                 label="Turn off app lock"

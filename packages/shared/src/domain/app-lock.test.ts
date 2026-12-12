@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { PHASE1_BOGO } from "../config/pilot-bogo";
-import { afterWrongPin, appLockRequired, pinProblem, shouldAskForUnlock } from "./app-lock";
+import { appLockRequiredFor } from "./app-side";
+import { KycStatus } from "./enums";
+import { afterWrongPin, pinProblem, shouldAskForUnlock } from "./app-lock";
 
 const now = 1_800_000_000_000;
 const min = 60_000;
@@ -11,9 +13,10 @@ describe("app lock (F1.12, ADR-042)", () => {
     expect(PHASE1_BOGO.appLock).toEqual({ relockAfterMinutes: 5, maxPinAttempts: 5, pinLength: 4 });
   });
 
-  it("is required for riders only", () => {
-    expect(appLockRequired("rider")).toBe(true);
-    expect(appLockRequired("customer")).toBe(false);
+  it("is required for anyone with a rider row, on either side", () => {
+    expect(appLockRequiredFor({ kycStatus: KycStatus.Approved })).toBe(true);
+    expect(appLockRequiredFor({ kycStatus: KycStatus.Draft })).toBe(true);
+    expect(appLockRequiredFor(null)).toBe(false);
   });
 
   it("never asks without a lock", () => {

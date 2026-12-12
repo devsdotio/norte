@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Card, ListRow, Section } from "@/components/kit";
 
 import { AppLockSettings } from "./AppLockSettings";
@@ -7,10 +9,12 @@ type AccountCardProps = {
   /** Shown when there's no phone on the account (e.g. the user id). */
   fallback?: string | null;
   onSignOut: () => void;
+  /** A row shown above Sign out (the side switch, F1.13). */
+  switchRow?: ReactNode;
 };
 
 /** "App lock" and "Account" sections shared by the customer and rider home screens. */
-export function AccountCard({ phone, fallback, onSignOut }: AccountCardProps) {
+export function AccountCard({ phone, fallback, onSignOut, switchRow }: AccountCardProps) {
   return (
     <>
       <AppLockSettings />
@@ -23,6 +27,7 @@ export function AccountCard({ phone, fallback, onSignOut }: AccountCardProps) {
             }
             detail={phone ? "Signed in with this number" : "Signed in"}
           />
+          {switchRow}
           <ListRow
             icon="log-out-outline"
             label="Sign out"

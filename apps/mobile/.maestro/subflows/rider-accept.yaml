@@ -1,19 +1,18 @@
-# Rider app: sign in if needed, open Jobs, and accept the pick if it is still waiting.
+# One app: sign the rider in (switch-account.yaml signs out whoever else is signed in), go online
+# if offline (after signing in: signing out takes a rider offline), open Jobs, and accept the
+# pick if it is still waiting.
 # Resumable: on a retry the job may already be accepted (then there is no Accept, and the
 # caller's later steps pick up from the job's current stage).
 # env: RIDER_PHONE (number after +63).
-appId: com.norte.rider
+appId: com.norte
 ---
-- launchApp:
-    appId: com.norte.rider
-    permissions:
-      all: allow
 - runFlow:
-    file: sign-in.yaml
+    file: switch-account.yaml
     env:
-      APP_ID: com.norte.rider
-      PHONE_LOCAL: ${RIDER_PHONE}
-# Home may already have opened Jobs on its own (a new pick, use-pick-alert).
+      PHONE: ${RIDER_PHONE}
+      ROLE: rider
+- runFlow: rider-online.yaml
+# Online, Home may open Jobs on its own (a new pick, use-pick-alert).
 - runFlow:
     when:
       visible: "Incoming jobs"

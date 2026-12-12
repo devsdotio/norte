@@ -1,12 +1,11 @@
-import { appLockRequired } from "@norte/shared";
-
-import { useAppLock, type AppLockStatus } from "@/lib/app-lock-context";
+import { useAppLock } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
 import { useCustomerPlace } from "@/lib/customer-place-context";
 import { profileGate } from "@/lib/customer-profile";
 import { entryRoute, type EntryRoute } from "@/lib/entry-route";
-import { getAppFlavor } from "@/lib/flavor";
 import { useRiderEntry } from "@/lib/rider-entry";
+import { useSide } from "@/lib/side-context";
+import { riderNeedsLock } from "@/lib/side-state";
 
 /** Where the signed-in (or signed-out) person belongs right now; see `entryRoute`. */
 export function useEntryRoute(): EntryRoute {
@@ -14,22 +13,24 @@ export function useEntryRoute(): EntryRoute {
   const place = useCustomerPlace();
   const rider = useRiderEntry();
   const lock = useAppLock();
+  const { side, standing, rememberedSide, riderStart } = useSide();
   return entryRoute({
-    flavor: getAppFlavor(),
+    side,
+    rememberedSide,
+    riderStart,
     authLoading: loading,
     signedIn: !!session,
     profile: profileGate({ loading: profileLoading, profile }),
     place: { loading: place.loading, needsPlace: place.needsPlace },
     rider,
-    riderNeedsLock: riderNeedsLock(lock.status, lock.hasLock),
+    riderNeedsLock: riderNeedsLock({
+      lockStatus: lock.status,
+      hasLock: lock.hasLock,
+      standing,
+      riderStart,
+      rememberedSide,
+    }),
   });
-}
-
-/** Off (web, prototype, signed out): never; still reading: null; otherwise a rider with no lock needs one. */
-function riderNeedsLock(status: AppLockStatus, hasLock: boolean): boolean | null {
-  if (status === "off") return false;
-  if (status === "unknown") return null;
-  return appLockRequired("rider") && !hasLock;
 }
 
 /**

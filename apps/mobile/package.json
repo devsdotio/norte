@@ -5,14 +5,11 @@
   "main": "expo-router/entry",
   "scripts": {
     "dev": "expo start",
-    "dev:customer": "cross-env EXPO_PUBLIC_APP_FLAVOR=customer expo start",
-    "dev:rider": "cross-env EXPO_PUBLIC_APP_FLAVOR=rider expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "lint": "eslint src app --max-warnings 247",
+    "lint": "eslint src app --max-warnings 246",
     "typecheck": "tsc --noEmit",
-    "live:customer": "cross-env EXPO_PUBLIC_APP_FLAVOR=customer EXPO_PUBLIC_PROTOTYPE=0 expo start",
-    "live:rider": "cross-env EXPO_PUBLIC_APP_FLAVOR=rider EXPO_PUBLIC_PROTOTYPE=0 expo start",
+    "live": "cross-env EXPO_PUBLIC_PROTOTYPE=0 expo start",
     "test": "vitest run src"
   },
   "dependencies": {

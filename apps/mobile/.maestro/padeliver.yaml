@@ -1,21 +1,34 @@
 # A second customer places a Padeliver and picks the seeded rider; the rider picks it up,
-# delivers, photographs the drop-off and settles; the customer sees it Delivered.
-# env: PADELIVER_PHONE and RIDER_PHONE (numbers after +63). Runs after rider-job.yaml.
+# delivers, photographs the drop-off and settles; the customer sees it Delivered. One app: the
+# rider and the customer take turns on the same phone.
+# env: PADELIVER_PHONE and RIDER_PHONE (numbers after +63). Runs after rider-job.yaml, which ends
+# with the Pabili customer signed in (that sign-out left the rider offline).
 # Resumable: a retry reopens the errand from Activity if it is still in progress, and each rider
 # step runs only if the job is at that stage.
-appId: com.norte.customer
+appId: com.norte
 name: Padeliver from order to delivered
 ---
-# A different customer from customer-pabili.yaml: start signed out.
+# The rider signs in and goes online first, so the customer can pick them: the pick list only
+# offers online riders whose position is under 5 minutes old. Going online comes after signing in,
+# since signing out takes a rider offline.
+- runFlow:
+    file: subflows/switch-account.yaml
+    env:
+      PHONE: ${RIDER_PHONE}
+      ROLE: rider
+- runFlow: subflows/rider-online.yaml
+
+# The Padeliver customer on a cleared app. Clearing the app data drops the rider's session on this
+# phone without signing out, so the rider stays online for the pick below.
 - launchApp:
-    appId: com.norte.customer
+    appId: com.norte
     permissions:
       all: allow
     clearState: true
 - runFlow:
     file: subflows/sign-in.yaml
     env:
-      APP_ID: com.norte.customer
+      APP_ID: com.norte
       PHONE_LOCAL: ${PADELIVER_PHONE}
 - runFlow: subflows/customer-home.yaml
 - runFlow:
@@ -60,8 +73,10 @@ name: Padeliver from order to delivered
           element:
             id: "request-dropoff-landmark"
           direction: DOWN
-      - tapOn:
-          id: "request-dropoff-landmark"
+      - runFlow:
+          file: subflows/focus-field.yaml
+          env:
+            ID: "request-dropoff-landmark"
       - inputText: "Green door near Bogo Plaza"
       - hideKeyboard
       - scrollUntilVisible:
@@ -88,7 +103,8 @@ name: Padeliver from order to delivered
     direction: UP
     timeout: 30000
 
-# Rider: confirmed → picking up → in transit, then drop-off photo and settle.
+# Rider: signs in again (the customer signs out; switch-account.yaml), goes online if needed, then
+# confirmed → picking up → in transit, drop-off photo and settle.
 - runFlow:
     file: subflows/rider-accept.yaml
     env:
@@ -102,4 +118,7 @@ name: Padeliver from order to delivered
     env:
       LABEL: "Picked up. Head to customer"
 - runFlow: subflows/rider-dropoff-settle.yaml
-- runFlow: subflows/customer-sees-delivered.yaml
+- runFlow:
+    file: subflows/customer-sees-delivered.yaml
+    env:
+      PHONE: ${PADELIVER_PHONE}

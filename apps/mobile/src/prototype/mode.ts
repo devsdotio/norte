@@ -6,7 +6,7 @@
  *
  * - Development builds (`__DEV__`): ON by default — the app is a mock-up
  *   until the backend work starts. Set EXPO_PUBLIC_PROTOTYPE=0 to talk to the
- *   real Supabase project (see the `live:*` scripts in package.json).
+ *   real Supabase project (see the `live` script in package.json).
  * - Production builds: always OFF, whatever the env says.
  */
 export const PROTOTYPE_MODE: boolean =

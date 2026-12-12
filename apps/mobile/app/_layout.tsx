@@ -19,6 +19,7 @@ import { AppLockProvider } from "@/lib/app-lock-context";
 import { AuthProvider } from "@/lib/auth-context";
 import { CustomerPlaceProvider } from "@/lib/customer-place-context";
 import { RiderEntryProvider } from "@/lib/rider-entry";
+import { SideProvider } from "@/lib/side-context";
 import { brandColors } from "@norte/shared";
 
 // Keep the blue native splash up until the fonts are in and the first frame has laid out (Expo: call at module scope).
@@ -51,51 +52,62 @@ export default function RootLayout() {
     >
       <AuthProvider>
         <AppLockProvider>
-          <CustomerPlaceProvider>
-            <RiderEntryProvider>
-              <StatusBar style="light" />
-              <HideWhileLocked>
-                <Stack
-                  screenOptions={{
-                    // Every route draws its own header (AppHeader / auth hero).
-                    headerShown: false,
-                    headerStyle: { backgroundColor: brandColors.graphiteNavy },
-                    headerTintColor: brandColors.white,
-                    headerShadowVisible: false,
-                    contentStyle: { backgroundColor: brandColors.graphiteNavy },
-                    // Between whole areas (sign-in → Home) a short fade, not a slide.
-                    animation: "fade",
-                  }}
-                >
-                  <Stack.Screen
-                    name="index"
-                    // The launch splash draws on Electric Blue; other screens keep Graphite Navy.
-                    options={{
+          <RiderEntryProvider>
+            {/* The side (ordering or riding) reads the rider standing; the saved place reads the side. */}
+            <SideProvider>
+              <CustomerPlaceProvider>
+                <StatusBar style="light" />
+                <HideWhileLocked>
+                  <Stack
+                    screenOptions={{
+                      // Every route draws its own header (AppHeader / auth hero).
                       headerShown: false,
-                      contentStyle: { backgroundColor: brandColors.electricBlue },
+                      headerStyle: { backgroundColor: brandColors.graphiteNavy },
+                      headerTintColor: brandColors.white,
+                      headerShadowVisible: false,
+                      contentStyle: { backgroundColor: brandColors.graphiteNavy },
+                      // Between whole areas (sign-in → Home) a short fade, not a slide.
+                      animation: "fade",
                     }}
-                  />
-                  <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-                  <Stack.Screen
-                    name="(customer)"
-                    options={{ headerShown: false }}
-                  />
-                  <Stack.Screen name="(rider)" options={{ headerShown: false }} />
-                  <Stack.Screen name="prototype" options={{ headerShown: false }} />
-                  <Stack.Screen
-                    name="privacy"
-                    options={{ headerShown: false, animation: "slide_from_right" }}
-                  />
-                </Stack>
-              </HideWhileLocked>
-              {/* Push (F5.6): registers this phone and opens tapped pushes; renders nothing. */}
-              <PushBridge />
-              {/* App lock (F1.12): over the screens, which keep running underneath. */}
-              <LockScreen />
-              {/* Over everything once per cold start; the first route draws underneath it. */}
-              <SplashOverlay />
-            </RiderEntryProvider>
-          </CustomerPlaceProvider>
+                  >
+                    <Stack.Screen
+                      name="index"
+                      // The launch splash draws on Electric Blue; other screens keep Graphite Navy.
+                      options={{
+                        headerShown: false,
+                        contentStyle: { backgroundColor: brandColors.electricBlue },
+                      }}
+                    />
+                    {/* The same screen on its own path, for a side switch (ENTRY_PATH). */}
+                    <Stack.Screen
+                      name="entry"
+                      options={{
+                        headerShown: false,
+                        contentStyle: { backgroundColor: brandColors.electricBlue },
+                      }}
+                    />
+                    <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+                    <Stack.Screen
+                      name="(customer)"
+                      options={{ headerShown: false }}
+                    />
+                    <Stack.Screen name="(rider)" options={{ headerShown: false }} />
+                    <Stack.Screen name="prototype" options={{ headerShown: false }} />
+                    <Stack.Screen
+                      name="privacy"
+                      options={{ headerShown: false, animation: "slide_from_right" }}
+                    />
+                  </Stack>
+                </HideWhileLocked>
+                {/* Push (F5.6): registers this phone and opens tapped pushes; renders nothing. */}
+                <PushBridge />
+                {/* App lock (F1.12): over the screens, which keep running underneath. */}
+                <LockScreen />
+                {/* Over everything once per cold start; the first route draws underneath it. */}
+                <SplashOverlay />
+              </CustomerPlaceProvider>
+            </SideProvider>
+          </RiderEntryProvider>
         </AppLockProvider>
       </AuthProvider>
     </View>

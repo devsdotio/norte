@@ -1,0 +1,84 @@
+# One app (F1.13): a rider account opens on the rider side; "Switch to ordering" asks to go offline
+# and goes offline; the Name step shows once (the seeded rider has no customer name yet); customer
+# Home; "Switch to riding" opens rider Home, offline. A second trip to ordering skips Name. Nothing
+# is ordered. Runs last: it leaves the rider offline.
+# Labels: SideSwitchRow.tsx ("Switch to ordering" / "Switch to riding"), side-switch.ts
+# ("Go offline to order?" with "Go offline" / "Cancel"), RiderHomeView.tsx ("You're online" /
+# "You're offline"), app/(auth)/name.tsx.
+# Resumable: the Name step is answered only if shown; switch-account.yaml switches a rider left on
+# the ordering side back to riding.
+# env: RIDER_PHONE (number after +63).
+appId: com.norte
+name: Rider switches to ordering and back
+---
+# Rider side after signing in (a rider row opens there).
+- runFlow:
+    file: subflows/switch-account.yaml
+    env:
+      PHONE: ${RIDER_PHONE}
+      ROLE: rider
+# Online, so switching to ordering has to take the rider offline.
+- runFlow: subflows/rider-online.yaml
+
+- scrollUntilVisible:
+    element: "Switch to ordering(, .*)?"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Switch to ordering(, .*)?"
+# Native alert; Android may draw its buttons in capitals.
+- extendedWaitUntil:
+    visible: "Go offline to order\\?"
+    timeout: 30000
+- tapOn: "(?i)go offline"
+
+# Name once: the first time this rider orders.
+- extendedWaitUntil:
+    visible: "e.g. Maria Santos|I agree to the Norte privacy notice|Skip for now|Popular near you"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "e.g. Maria Santos"
+    commands:
+      - tapOn: "e.g. Maria Santos"
+      - inputText: "Device Rider"
+      - hideKeyboard
+# Consent, Continue, the place step and Home.
+- runFlow: subflows/customer-home.yaml
+
+# Back to riding: rider Home, now offline.
+- tapOn: "Account"
+- scrollUntilVisible:
+    element: "Switch to riding(, .*)?"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Switch to riding(, .*)?"
+- extendedWaitUntil:
+    visible: "Incoming jobs|You're offline"
+    timeout: 60000
+- runFlow: subflows/rider-home.yaml
+- assertVisible: "You're offline"
+
+# Offline now, so no question; and the Name step doesn't come back.
+- scrollUntilVisible:
+    element: "Switch to ordering(, .*)?"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Switch to ordering(, .*)?"
+- extendedWaitUntil:
+    visible: "e.g. Maria Santos|I agree to the Norte privacy notice|Skip for now|Popular near you"
+    timeout: 60000
+- assertNotVisible: "e.g. Maria Santos"
+- assertNotVisible: "I agree to the Norte privacy notice"
+- runFlow: subflows/customer-home.yaml
+
+# And back to riding, where the next run expects this rider.
+- tapOn: "Account"
+- scrollUntilVisible:
+    element: "Switch to riding(, .*)?"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Switch to riding(, .*)?"
+- extendedWaitUntil:
+    visible: "Incoming jobs|You're offline"
+    timeout: 60000
+- runFlow: subflows/rider-home.yaml

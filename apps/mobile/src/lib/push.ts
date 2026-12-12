@@ -10,7 +10,7 @@ import { Platform } from "react-native";
 
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
-import { createPushRegistration, type PushPermission } from "./push-registration";
+import { createPushRegistration, pushPermission } from "./push-registration";
 import { supabase } from "./supabase";
 
 type NotificationsModule = typeof import("expo-notifications");
@@ -29,16 +29,15 @@ export function loadNotifications(): Promise<NotificationsModule> {
   return notifications;
 }
 
-const permission = (status: string): PushPermission =>
-  status === "granted" ? "granted" : status === "denied" ? "denied" : "undetermined";
+export { needsRegistration, registeredAfterAuthChange } from "./push-registration";
 
 export const pushRegistration = createPushRegistration({
   platform: PROTOTYPE_MODE ? "prototype" : Platform.OS,
   projectId,
   isDevice: Device.isDevice,
   isExpoGo,
-  getPermission: async () => permission((await (await loadNotifications()).getPermissionsAsync()).status),
-  requestPermission: async () => permission((await (await loadNotifications()).requestPermissionsAsync()).status),
+  getPermission: async () => pushPermission(await (await loadNotifications()).getPermissionsAsync()),
+  requestPermission: async () => pushPermission(await (await loadNotifications()).requestPermissionsAsync()),
   setupChannels: async () => {
     if (Platform.OS !== "android") return;
     const N = await loadNotifications();
@@ -59,6 +58,11 @@ export const pushRegistration = createPushRegistration({
   register: async (token, platform) => {
     const { error } = await supabase.rpc("register_push_token", { p_token: token, p_platform: platform });
     if (error) throw error;
+  },
+  onProblem: (step, error) => {
+    if (!__DEV__) return;
+    const why = step === "permission" && !error ? "notifications are not allowed for Norte on this phone" : error;
+    console.warn(`[push] this phone is not registered (${step}):`, why);
   },
   unregister: async (token) => {
     const { error } = await supabase.rpc("unregister_push_token", { p_token: token });

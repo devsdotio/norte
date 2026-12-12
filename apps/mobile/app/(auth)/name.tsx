@@ -13,8 +13,8 @@ import { font, Icon } from "@/components/kit";
 import { Button, ErrorText, Field, FieldLabel } from "@/components/ui";
 import { useAuth } from "@/lib/auth-context";
 import { completeCustomerProfile, profileGate } from "@/lib/customer-profile";
-import { getAppFlavor } from "@/lib/flavor";
 import { haptics } from "@/lib/haptics";
+import { useSide } from "@/lib/side-context";
 import { useAdvance } from "@/lib/use-advance";
 
 /**
@@ -29,6 +29,7 @@ export default function NameScreen() {
   const editing = params.edit === "1";
   const { profile, profileLoading, profileError, refreshProfile } = useAuth();
   const { advance, stuck } = useAdvance("/(auth)/name");
+  const { side } = useSide();
 
   const [name, setName] = useState(editing ? (profile?.displayName ?? "") : "");
   const [agreed, setAgreed] = useState(false);
@@ -56,7 +57,8 @@ export default function NameScreen() {
     if (stuck) setCompleting(false);
   }, [stuck]);
 
-  if (getAppFlavor() !== "customer") return <Redirect href="/(rider)/gate" />;
+  // The name and consent belong to the ordering side; on the rider side, the entry decides.
+  if (side === "rider") return <Redirect href="/" />;
 
   const waiting = !editing && !step;
   const unreadable = waiting && gate.kind === "unknown";
