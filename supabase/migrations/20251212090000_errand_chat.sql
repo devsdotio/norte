@@ -9,6 +9,9 @@
 -- Writes only through the RPCs below (ADR-016). A message also queues a push (kind 'message', either side); the text
 -- of the message is never in the push. Published to Realtime: RLS lets only the two people receive a row.
 
+-- Takes short locks on errands, push_outbox and storage.objects: give up rather than make the app wait.
+set local lock_timeout = '5s';
+
 -- ---------------------------------------------------------------------------
 -- 1. Tables
 -- ---------------------------------------------------------------------------
@@ -37,6 +40,10 @@ create index errand_messages_thread_idx on public.errand_messages (errand_id, id
 create index errand_messages_unread_idx on public.errand_messages (recipient_id, errand_id) where read_at is null;
 -- The per-sender rate limit.
 create index errand_messages_sender_idx on public.errand_messages (sender_id, created_at desc);
+-- Opening a photo: the storage policy below finds its message.
+create index errand_messages_photo_idx on public.errand_messages (photo_path) where photo_path is not null;
+-- The rider's thread list (errand_threads): the older rider indexes leave out finished errands.
+create index errands_rider_created_idx on public.errands (rider_id, created_at desc) where rider_id is not null;
 
 alter table public.errand_messages enable row level security;
 
@@ -224,7 +231,7 @@ begin
     if split_part(p_photo_path, '/', 1) <> p_errand_id::text then
       raise exception 'photo path must live under the errand folder' using errcode = '22023';
     end if;
-    -- Their own upload, and really an image.
+    -- Their own upload, stored as an image (the type Storage recorded, as for drop-off photos).
     select o.metadata ->> 'mimetype' into v_mime
     from storage.objects as o
     where o.bucket_id = 'errand-chat' and o.name = p_photo_path and o.owner_id = v_uid::text;
@@ -332,12 +339,18 @@ begin
   with recent as (
     select e.id, e.kind, e.status, e.description, e.customer_id, e.updated_at,
       public.errand_chat_is_open(e.status) as chat_open
-    from public.errands as e
-    where ((p_side = 'customer' and e.customer_id = v_uid) or (p_side = 'rider' and e.rider_id = v_uid))
-      and e.rider_id is not null
-      and e.status in ('confirmed', 'purchasing', 'picking_up', 'in_transit', 'disputed', 'delivered', 'cancelled')
-    order by e.created_at desc
-    limit 100
+    from (
+      -- Two branches, so each side uses its own index.
+      (select c.* from public.errands as c
+        where p_side = 'customer' and c.customer_id = v_uid and c.rider_id is not null
+          and c.status in ('confirmed', 'purchasing', 'picking_up', 'in_transit', 'disputed', 'delivered', 'cancelled')
+        order by c.created_at desc limit 100)
+      union all
+      (select d.* from public.errands as d
+        where p_side = 'rider' and d.rider_id = v_uid
+          and d.status in ('confirmed', 'purchasing', 'picking_up', 'in_transit', 'disputed', 'delivered', 'cancelled')
+        order by d.created_at desc limit 100)
+    ) as e
   )
   select r.id, r.kind, r.status, r.description, r.chat_open,
     -- The rider already sees the customer's name on the job (rider_errand_customer). Customers don't get the rider's.
@@ -415,6 +428,10 @@ as $$
 #variable_conflict use_column
 begin
   perform public.assert_admin_actor(p_admin_id);
+  -- Their own errand is for someone else to look at: it would show them that they were reported.
+  if exists (select 1 from public.errands as e where e.id = p_errand_id and p_admin_id in (e.customer_id, e.rider_id)) then
+    raise exception 'You cannot review an errand you are part of.' using errcode = '42501';
+  end if;
   return query
   select t.id, t.sender_side, t.body, t.photo_path, t.created_at, t.read_at, t.report_status
   from (

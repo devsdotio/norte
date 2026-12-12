@@ -254,6 +254,14 @@ select ok((select count(*) > 0 from public.errand_messages), 'and can still be r
 select lives_ok($$select public.report_errand_message(pg_temp.mid('line 1'), 'other')$$, 'and reported');
 reset role;
 
+-- An admin who took part in the errand can't read it as ops (they would see who reported them).
+select set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+update public.profiles set role = 'admin' where id = pg_temp.u('d1');
+set local role service_role;
+select throws_like($$select public.admin_errand_messages(pg_temp.u('d1'), pg_temp.eid('chat main'))$$,
+  '%part of%', 'an admin cannot read an errand they are part of');
+reset role;
+
 -- 11. Realtime ----------------------------------------------------------------------------
 select ok(
   exists (select 1 from pg_catalog.pg_publication_tables
