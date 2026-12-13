@@ -35,7 +35,7 @@ name: Rider switches to ordering and back
 
 # Name once: the first time this rider orders.
 - extendedWaitUntil:
-    visible: "e.g. Maria Santos|I agree to the Norte privacy notice|Skip for now|Popular near you"
+    visible: "e.g. Maria Santos|I agree to the Norte privacy notice|Skip for now|Categories"
     timeout: 60000
 - runFlow:
     when:
@@ -69,7 +69,7 @@ name: Rider switches to ordering and back
     timeout: 30000
 - tapOn: "Switch to ordering(, .*)?"
 - extendedWaitUntil:
-    visible: "e.g. Maria Santos|I agree to the Norte privacy notice|Skip for now|Popular near you"
+    visible: "e.g. Maria Santos|I agree to the Norte privacy notice|Skip for now|Categories"
     timeout: 60000
 - assertNotVisible: "e.g. Maria Santos"
 - assertNotVisible: "I agree to the Norte privacy notice"
