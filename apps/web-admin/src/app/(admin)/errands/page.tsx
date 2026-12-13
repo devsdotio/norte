@@ -7,7 +7,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { ACTIVE_ERRAND_STATUSES } from "@/lib/admin/dashboard";
 import { fetchOpenMessageReports } from "@/lib/admin/errand-chat";
-import { fetchOpenCancelCases, fetchRecentErrands } from "@/lib/admin/errands";
+import { fetchOpenCancelCases, fetchReceipts, fetchRecentErrands } from "@/lib/admin/errands";
 import { fetchDropoffPhotoUrls, fetchOpenPinReports } from "@/lib/admin/pin-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
@@ -45,6 +45,11 @@ export default async function ErrandsPage() {
     ),
   );
 
+  // Receipts for both tables. If they can't be read, say so: a missing receipt would look like none was sent.
+  const receiptIds = [...new Set([...rows.map((r) => r.id), ...openCases.map((c) => c.errandId)])];
+  const receiptMap = await fetchReceipts(receiptIds).catch(() => null);
+  const receipts = Object.fromEntries(receiptMap ?? []);
+
   const active = rows.filter((r) => (ACTIVE_ERRAND_STATUSES as readonly string[]).includes(r.status)).length;
   const delivered = rows.filter((r) => r.status === "delivered").length;
 
@@ -77,6 +82,12 @@ export default async function ErrandsPage() {
         ]}
       />
 
+      {receiptMap ? null : (
+        <Notice tone="danger" title="Couldn't load receipts" className="mb-4">
+          Receipt amounts and photos are missing from the tables below. Refresh the page to try again.
+        </Notice>
+      )}
+
       {casesError ? (
         <Notice tone="danger" title="Couldn't load errands to settle" className="mb-4">
           {casesError}
@@ -89,7 +100,7 @@ export default async function ErrandsPage() {
             was taken off the rider&apos;s declared cash. Contact the rider, sort it out, then record
             what happened.
           </p>
-          <CancelCasesTable rows={openCases} />
+          <CancelCasesTable rows={openCases} receipts={receipts} />
         </Card>
       ) : null}
 
@@ -137,7 +148,7 @@ export default async function ErrandsPage() {
             {loadError}
           </Notice>
         ) : (
-          <ErrandsTable rows={rows} photoUrls={photoUrls} />
+          <ErrandsTable rows={rows} photoUrls={photoUrls} receipts={receipts} />
         )}
       </Card>
     </>

@@ -1,3 +1,4 @@
+import { receiptView, type ReceiptView } from "@/lib/admin/receipt-row";
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -79,6 +80,43 @@ export async function fetchRecentErrands(limit = 50): Promise<ErrandListRow[]> {
       overCapConfirmedAt: (row.receipt_over_cap_confirmed_at as string | null) ?? null,
     };
   });
+}
+
+/**
+ * Store receipts by errand id (F2.5): the total, how far over the budget it is, and a photo link that
+ * lasts an hour. A photo that can't be linked still shows its amount.
+ */
+export async function fetchReceipts(errandIds: string[]): Promise<Map<string, ReceiptView>> {
+  await assertAdmin();
+  const receipts = new Map<string, ReceiptView>();
+  if (errandIds.length === 0) return receipts;
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from("errand_receipts")
+    .select("errand_id, storage_path, goods_total_centavos, errand:errands!inner ( estimated_goods_centavos )")
+    .in("errand_id", errandIds);
+  if (error) {
+    throw new Error(error.message);
+  }
+  if (!data || data.length === 0) return receipts;
+
+  const signed = await supabase.storage
+    .from("errand-receipts")
+    .createSignedUrls(data.map((row) => row.storage_path as string), 60 * 60);
+  const byPath = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]));
+  for (const row of data) {
+    const join = row.errand as { estimated_goods_centavos: number } | { estimated_goods_centavos: number }[];
+    const errand = Array.isArray(join) ? join[0] : join;
+    receipts.set(
+      row.errand_id as string,
+      receiptView(
+        Number(row.goods_total_centavos),
+        Number(errand?.estimated_goods_centavos ?? 0),
+        byPath.get(row.storage_path as string) || null,
+      ),
+    );
+  }
+  return receipts;
 }
 
 /**

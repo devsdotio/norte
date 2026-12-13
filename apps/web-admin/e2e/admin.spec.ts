@@ -59,6 +59,16 @@ test("Customers: suspend with a reason, then reinstate", async ({ page }) => {
   await expect(status).toHaveText("Active");
 });
 
+test("Errands: receipts show their amount and open the photo", async ({ page }) => {
+  await page.goto("/errands");
+  const errands = page.getByRole("region", { name: "Errands", exact: true });
+  // Both seeded to-settle errands have a ₱90 receipt (scripts/e2e/seed-devices.mjs).
+  const link = errands.getByRole("link", { name: "Receipt ₱90.00" }).first();
+  await expect(link).toBeVisible();
+  const photo = await page.request.get((await link.getAttribute("href"))!);
+  expect(photo.ok()).toBe(true);
+});
+
 test("Errands: resolve the to-settle case with customer at fault", async ({ page }) => {
   await page.goto("/errands");
   const cases = page.getByRole("region", { name: "Cancelled errands to settle" });
