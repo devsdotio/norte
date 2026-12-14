@@ -134,4 +134,7 @@ taken as new F9.5 on `xyp-frontend` — **tell Rendyll**.
 - **`20251216090000_drop_suki_nickname.sql` on hosted (developer's yes):** rolled-back hosted SQL first —
   `customer_sukis` 35/35, `permission_matrix` 11/11 — then `db push`; `migration list` shows local = remote.
   All 47 migrations are on hosted.
+- **Committed on `xyp-frontend` (developer asked):** `ceaae65` chat motion, `dbe57c7` ratings + suki + tracker
+  fixes + docs. Left out `apps/mobile/app.config.ts` and `apps/mobile/google-services.json` (local EAS/Firebase,
+  "don't merge"). Not pushed; no PR yet. Vault refreshed (`graphify update .`, `export obsidian`, 5259 notes).
 
