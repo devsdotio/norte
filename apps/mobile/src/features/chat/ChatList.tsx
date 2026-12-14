@@ -1,13 +1,14 @@
 import { chatPreview } from "@norte/shared";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
   AppHeader,
   AppScreen,
   Card,
   EmptyState,
+  FadeIn,
   Icon,
   KitButton,
   Notice,
@@ -18,6 +19,7 @@ import {
   space,
   type,
 } from "@/components/kit";
+import { SPRING, staggerDelay, useReducedMotion } from "@/components/kit/motion";
 import type { ChatThread } from "@/lib/errand-chat";
 
 import { useChats } from "./chat-context";
@@ -105,7 +107,9 @@ function Threads({ threads }: { threads: ChatThread[] }) {
   return (
     <Card>
       {threads.map((thread, i) => (
-        <ThreadRow key={thread.errandId} thread={thread} divider={i < threads.length - 1} />
+        <FadeIn key={thread.errandId} delay={staggerDelay(i)}>
+          <ThreadRow thread={thread} divider={i < threads.length - 1} />
+        </FadeIn>
       ))}
     </Card>
   );
@@ -148,14 +152,28 @@ function ThreadRow({ thread, divider }: { thread: ChatThread; divider: boolean }
           <Text style={[styles.preview, unread && styles.previewUnread]} numberOfLines={1}>
             {preview}
           </Text>
-          {unread ? (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{thread.unread > 99 ? "99+" : thread.unread}</Text>
-            </View>
-          ) : null}
+          {unread ? <UnreadBadge count={thread.unread} /> : null}
         </View>
       </View>
     </Pressable>
+  );
+}
+
+/** The unread count pops when it changes, so a new message is noticed. */
+function UnreadBadge({ count }: { count: number }) {
+  const reduce = useReducedMotion();
+  const [pop] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (reduce) return;
+    pop.setValue(0.6);
+    const anim = Animated.spring(pop, { toValue: 1, useNativeDriver: true, ...SPRING.select });
+    anim.start();
+    return () => anim.stop();
+  }, [count, reduce, pop]);
+  return (
+    <Animated.View style={[styles.badge, { transform: [{ scale: pop }] }]}>
+      <Text style={styles.badgeText}>{count > 99 ? "99+" : count}</Text>
+    </Animated.View>
   );
 }
 
