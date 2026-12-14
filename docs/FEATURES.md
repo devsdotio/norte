@@ -89,7 +89,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 |----|---------|------|-------|--------|
 | F7.1 | Live trip share URL | Customer | 1 | [ ] |
 | F7.2 | Emergency SOS | Customer / Rider | 1 | [ ] |
-| F7.3 | Ratings (blind, both ways, "Top rider" badge, rider fault on cancel cases — ADR-040) & incident reports | Customer / Rider | 1 | [ ] |
+| F7.3 | Ratings (blind, both ways, "Top rider" badge, rider fault on cancel cases — ADR-040) & incident reports — part 1 (customer rates rider, server both ways) built, migration on hosted | Customer / Rider | 1 | [ ] |
 | F7.4 | Web admin (KYC, riders, zones, settings; disputes not built) | Admin | 1 | [~] |
 | F7.5 | Fare configuration per zone: flat / per-km / bands, distance basis, versioned (ADR-026; hosted Bogo ₱5 + ₱2/km, seed flat ₱55) | Admin | 1 | [~] |
 | F7.6 | Rider top-up approval (GCash reference number) + credit adjustments with reason (ADR-028) | Admin | 1 | [x] |
@@ -112,6 +112,7 @@ The blueprint's Food & Mart marketplace. Not in the Bogo pilot; the F2.7 store l
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
 | F9.1 | Customer rewards: welcome, come back, every 10th free, promo codes; one per errand, fee only | Customer | 1 | [ ] |
-| F9.2 | Rider rewards: milestone commission-free jobs, weekly goal credit, suki priority; promo credit for discounts (cash-out later) | Rider | 1 | [ ] |
-| F9.3 | Referrals: customer codes, rider codes/QR (rider's suki), limits | Customer / Rider | 1 | [ ] |
+| F9.2 | Rider rewards: milestone commission-free jobs, weekly goal credit; promo credit for discounts (cash-out later) | Rider | 1 | [ ] |
+| F9.3 | Referrals: customer codes, rider codes/QR, limits | Customer / Rider | 1 | [ ] |
 | F9.4 | Reward rules, monthly budget, counted-errand checks, reports (web-admin) | Admin | 1 | [ ] |
+| F9.5 | Suki riders: save a rider after 3 errands, book them directly (ADR-045) — built, migrations on hosted | Customer / Rider | 1 | [ ] |

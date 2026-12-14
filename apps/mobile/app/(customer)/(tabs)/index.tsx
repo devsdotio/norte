@@ -1,5 +1,5 @@
-import { router, type Href } from "expo-router";
-import { useMemo, useState } from "react";
+import { router, useFocusEffect, type Href } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 
 import {
@@ -24,12 +24,14 @@ import {
   useHomeMapCenter,
   useHomeMapRecenter,
 } from "@/features/customer/HomeHeaderMap";
+import { SukiStrip } from "@/features/customer/SukiStrip";
 import { CategoryCircles } from "@/features/stores/CategoryCircles";
 import { STORE_CATEGORIES, storesFor } from "@/features/stores/data";
 import { usePabiliList } from "@/features/stores/pabili-list";
 import { STORE_CARD_WIDTH, StoreCard } from "@/features/stores/StoreCard";
 import { useCustomerPlace } from "@/lib/customer-place-context";
 import { useNearbyRiders } from "@/lib/nearby-riders";
+import { fetchMySukis, type Suki } from "@/lib/suki";
 
 /** Customer Home: live map of riders ready now (header), categories and nearby stores. */
 export default function CustomerHomeScreen() {
@@ -44,6 +46,21 @@ export default function CustomerHomeScreen() {
   const me = useHomeMapCenter(place);
   const nearby = useNearbyRiders(me.center);
   const mapRecenter = useHomeMapRecenter();
+
+  // F9.5 — the customer's suki riders, fresh each time Home shows (availability changes by the minute).
+  const [sukis, setSukis] = useState<Suki[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      void fetchMySukis().then((result) => {
+        // A failed load keeps the last row; the row is a shortcut, not the only way to book.
+        if (live && result.sukis) setSukis(result.sukis);
+      });
+      return () => {
+        live = false;
+      };
+    }, []),
+  );
 
   return (
     <AppScreen
@@ -92,6 +109,16 @@ export default function CustomerHomeScreen() {
         </View>
       }
     >
+      {sukis.length > 0 ? (
+        <Section
+          key="sukis"
+          title="Your suki"
+          action={{ label: "Manage", onPress: () => router.push("/sukis" as Href) }}
+        >
+          <SukiStrip sukis={sukis} onBook={(suki) => router.push(`/request?suki=${suki.riderId}` as Href)} />
+        </Section>
+      ) : null}
+
       <Section key="categories" title="Categories">
         <CategoryCircles categories={STORE_CATEGORIES} selected={category} onSelect={setCategory} />
       </Section>

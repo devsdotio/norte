@@ -38,12 +38,13 @@ const SAMPLE_NEW_CUSTOMER_CAP = phpToCentavos(PHASE1_BOGO.newCustomerGoodsCapPhp
 export function sampleErrandCustomer(goodsCapCentavos: number | null): ErrandCustomer {
   return goodsCapCentavos != null
     ? { displayName: "Liza Ramos", record: { deliveredCount: 0, atFaultCancelCount: 1, wrongPinReports: 0 } }
-    : { displayName: "Mark Dela Cruz", record: { deliveredCount: 12, atFaultCancelCount: 0, wrongPinReports: 0 } };
+    : // A regular who saved the prototype rider as suki (F9.5).
+      { displayName: "Mark Dela Cruz", record: { deliveredCount: 12, atFaultCancelCount: 0, wrongPinReports: 0 }, isSuki: true };
 }
 
 export const SAMPLE_RIDERS: NearbyRider[] = [
-  { riderId: "demo-rider-1", vehicleTier: 2, distanceMeters: 420, availableFloatCentavos: 150_000 },
-  { riderId: "demo-rider-2", vehicleTier: 1, distanceMeters: 780, availableFloatCentavos: 50_000 },
+  { riderId: "demo-rider-1", vehicleTier: 2, distanceMeters: 420, availableFloatCentavos: 150_000, ratingAverage: 4.86, ratingCount: 23 },
+  { riderId: "demo-rider-2", vehicleTier: 1, distanceMeters: 780, availableFloatCentavos: 50_000, ratingAverage: 4.5, ratingCount: 6 },
   { riderId: "demo-rider-3", vehicleTier: 4, distanceMeters: 1_650, availableFloatCentavos: 500_000 },
 ];
 

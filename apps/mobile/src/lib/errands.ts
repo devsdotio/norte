@@ -36,6 +36,8 @@ export type ErrandRow = {
   dropoffPoint: LatLng | null;
   /** F1.2 — the new-customer goods cap this errand was made under; null = no cap. */
   goodsCapCentavos: number | null;
+  /** The rider picked for it (F9.5 suki); null before one is picked. Optional so older mocks still type-check. */
+  riderId?: string | null;
 };
 
 export type ErrandDbRow = {
@@ -55,11 +57,12 @@ export type ErrandDbRow = {
   pickup_location?: unknown;
   dropoff_location?: unknown;
   goods_cap_centavos?: number | string | null;
+  rider_id?: string | null;
 };
 
 /** Columns every errand read selects (needs the F3.3 migration on the project). */
 export const ERRAND_COLUMNS =
-  "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, service_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at, fare_basis, distance_meters, pickup_location, dropoff_location, goods_cap_centavos";
+  "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, service_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at, fare_basis, distance_meters, pickup_location, dropoff_location, goods_cap_centavos, rider_id";
 
 export function mapErrand(row: ErrandDbRow): ErrandRow {
   return {
@@ -78,6 +81,7 @@ export function mapErrand(row: ErrandDbRow): ErrandRow {
     distanceMeters: row.distance_meters ?? null,
     pickupPoint: parseEwkbPoint(row.pickup_location),
     dropoffPoint: parseEwkbPoint(row.dropoff_location),
+    riderId: row.rider_id ?? null,
     goodsCapCentavos: row.goods_cap_centavos == null ? null : Number(row.goods_cap_centavos),
   };
 }
@@ -92,6 +96,11 @@ export type NearbyRider = {
   /** Rider-basis errands only: this rider's quoted fee and the quote to pick with. */
   feeCentavos?: number;
   feeQuoteId?: string;
+  /** F9.5 — set when this rider is the customer's suki: the name the customer sees ("Kuya Juan" or "Juan D."). */
+  sukiName?: string;
+  /** F7.3 — average from customers, only once the rider has enough ratings (ADR-040). */
+  ratingAverage?: number;
+  ratingCount?: number;
 };
 
 type NearbyRiderDbRow = {
@@ -142,7 +151,7 @@ export async function selectRider(
   errandId: string,
   riderId: string,
 ): Promise<{ errand?: ErrandRow; error?: string }> {
-  if (PROTOTYPE_MODE) return proto.selectRider(errandId);
+  if (PROTOTYPE_MODE) return proto.selectRider(errandId, riderId);
   const { data, error } = await supabase.rpc("customer_select_rider", {
     p_errand_id: errandId,
     p_rider_id: riderId,
@@ -263,7 +272,12 @@ export async function fetchIncomingErrands(
   return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
 }
 
-export type ErrandCustomer = { displayName: string; record: CustomerTrackRecord };
+export type ErrandCustomer = {
+  displayName: string;
+  record: CustomerTrackRecord;
+  /** F9.5 — this customer saved the rider as suki (shown on open errands only). */
+  isSuki?: boolean;
+};
 
 type ErrandCustomerDbRow = {
   display_name: string | null;
@@ -278,7 +292,10 @@ type ErrandCustomerDbRow = {
  */
 export async function fetchErrandCustomer(errandId: string): Promise<ErrandCustomer | null> {
   if (PROTOTYPE_MODE) return proto.fetchErrandCustomer(errandId);
-  const { data, error } = await supabase.rpc("rider_errand_customer", { p_errand_id: errandId });
+  const [{ data, error }, suki] = await Promise.all([
+    supabase.rpc("rider_errand_customer", { p_errand_id: errandId }),
+    supabase.rpc("rider_errand_is_suki", { p_errand_id: errandId }),
+  ]);
   if (error) return null;
   const row = ((data ?? []) as ErrandCustomerDbRow[])[0];
   if (!row) return null;
@@ -289,6 +306,8 @@ export async function fetchErrandCustomer(errandId: string): Promise<ErrandCusto
       atFaultCancelCount: Number(row.at_fault_cancel_count ?? 0),
       wrongPinReports: 0,
     },
+    // Unknown (older project, or an error) reads as not suki.
+    isSuki: !suki.error && suki.data === true,
   };
 }
 

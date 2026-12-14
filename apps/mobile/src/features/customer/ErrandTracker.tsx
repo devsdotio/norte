@@ -8,6 +8,7 @@ import {
   doorSettlementDueCentavos,
   isChatOpen,
 } from "@norte/shared";
+import type React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -34,6 +35,8 @@ type ErrandTrackerProps = {
   onOpenReceipt: () => void;
   /** Set when the rider's drop-off photo can be opened (ADR-031). */
   onOpenDropoffPhoto?: () => void;
+  /** Shown right under the status card, e.g. the rating card once delivered (F7.3). */
+  afterStatus?: React.ReactNode;
 };
 
 /**
@@ -47,6 +50,7 @@ export function ErrandTracker({
   onCancel,
   onOpenReceipt,
   onOpenDropoffPhoto,
+  afterStatus,
 }: ErrandTrackerProps) {
   const goods = receipt ? receipt.goodsTotalCentavos : errand.estimatedGoodsCentavos;
   // Goods are due to the rider only when they fronted them (rider_settle_errand).
@@ -77,10 +81,17 @@ export function ErrandTracker({
         </View>
         {cancelled ? null : (
           <View style={{ marginTop: space.xl }}>
-            <StepProgress tone="blue" steps={trackStepsFor(errand.kind)} current={trackStepFor(errand.status)} />
+            <StepProgress
+              tone="blue"
+              steps={trackStepsFor(errand.kind)}
+              // Delivered: every step is done, the last one included.
+              current={errand.status === ErrandStatus.Delivered ? trackStepsFor(errand.kind).length : trackStepFor(errand.status)}
+            />
           </View>
         )}
       </Card>
+
+      {afterStatus}
 
       <Card>
         <Text style={styles.item} numberOfLines={2}>

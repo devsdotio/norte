@@ -59,6 +59,13 @@ insert into expected_fn (name, class) values
   ('register_push_token', 'client'),          -- F5.6: the app registers its Expo push token
   ('unregister_push_token', 'client'),        -- F5.6: sign-out removes the token
   ('quote_delivery', 'client'),
+  ('rate_errand', 'client'),                  -- F7.3 ratings (20251214090000)
+  ('errand_rating_states', 'client'),
+  ('rider_rating_summaries', 'client'),
+  ('set_suki', 'client'),                     -- F9.5 suki (20251215090000)
+  ('suki_states', 'client'),
+  ('my_sukis', 'client'),
+  ('rider_errand_is_suki', 'client'),
   ('quote_rider_fees', 'client'),
   ('report_errand_message', 'client'),
   ('rider_accept_errand', 'client'),
@@ -102,6 +109,11 @@ insert into expected_fn (name, class) values
   ('customer_order_gate', 'internal'),
   ('customer_track_record', 'internal'),
   ('errand_chat_is_open', 'internal'),
+  ('errand_delivered_at', 'internal'),
+  ('errand_rating_tag_allowed', 'internal'),
+  ('suki_errands_together', 'internal'),
+  ('rider_short_name', 'internal'),
+  ('rider_availability_word', 'internal'),
   ('estimate_road_meters', 'internal'),
   ('fare_for_config', 'internal'),
   ('fare_for_distance', 'internal'),            -- called by fare_for_config

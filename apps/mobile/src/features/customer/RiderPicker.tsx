@@ -1,4 +1,4 @@
-import { centavosToPhp } from "@norte/shared";
+import { centavosToPhp, formatRatingAverage } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -7,6 +7,7 @@ import {
   Icon,
   KitButton,
   color,
+  font,
   radius,
   space,
   type,
@@ -78,8 +79,34 @@ export function RiderPicker({ riders, matching, selectingId, onSelect, onRefresh
               <Icon name={tier.icon} size={24} color={color.graphite} />
             </View>
             <View style={styles.info}>
-              <Text style={styles.name}>{tier.label}</Text>
+              <View style={styles.nameRow}>
+                {rider.sukiName ? (
+                  // F9.5 — the customer's suki: their name, a heart. Still listed by distance like everyone.
+                  <Icon name="heart" size={14} color={color.coral} />
+                ) : null}
+                <Text
+                  style={styles.name}
+                  numberOfLines={1}
+                  accessibilityLabel={rider.sukiName ? `${rider.sukiName}, your suki` : undefined}
+                >
+                  {rider.sukiName ?? tier.label}
+                </Text>
+                {rider.ratingAverage != null && rider.ratingCount != null ? (
+                  <View
+                    style={styles.rating}
+                    accessible
+                    accessibilityLabel={`Rated ${formatRatingAverage(rider.ratingAverage)} out of 5 from ${rider.ratingCount} ratings`}
+                  >
+                    <Icon name="star" size={12} color={color.coral} />
+                    <Text style={styles.ratingText}>
+                      {formatRatingAverage(rider.ratingAverage)}
+                      <Text style={styles.ratingCount}> ({rider.ratingCount})</Text>
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
               <Text style={styles.detail}>
+                {rider.sukiName ? `${tier.label} · ` : ""}
                 {showFloat
                   ? `${distance(rider.distanceMeters)} · can front ${peso(centavosToPhp(rider.availableFloatCentavos))}`
                   : distance(rider.distanceMeters)}
@@ -123,10 +150,31 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+  },
   name: {
     ...type.label,
     color: color.text,
+    flexShrink: 1,
   },
+  rating: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  ratingText: {
+    ...type.caption,
+    fontFamily: font.bold,
+    color: color.text,
+  },
+  ratingCount: {
+    fontFamily: font.regular,
+    color: color.textMuted,
+  },
+
   fee: {
     ...type.label,
     color: color.text,

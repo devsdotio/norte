@@ -11,7 +11,7 @@ import {
   SettlementMode,
   type LatLng,
 } from "@norte/shared";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking } from "react-native";
 
@@ -59,7 +59,9 @@ import {
   type NearbyRider,
   type PabiliCategory,
 } from "@/lib/errands";
+import { fetchErrandRatingState, fetchRiderRatingSummaries, rateErrand, type ErrandRatingState } from "@/lib/ratings";
 import { readRiderGps } from "@/lib/rider-location";
+import { fetchMySukis, fetchSukiStates, setSuki, type Suki, type SukiState } from "@/lib/suki";
 import { QUICK_ITEMS, addQuickItem, budgetPresetsPhp, guessCategory, hasQuickItem } from "@/lib/request-shortcuts";
 
 /** Wait this long after a pin moves before asking for a new fee. */
@@ -68,7 +70,8 @@ const QUOTE_DEBOUNCE_MS = 400;
 export default function PabiliRequestScreen() {
   const list = usePabiliList();
   // `errand`: open an existing errand (from Activity, or after creating one).
-  const params = useLocalSearchParams<{ store?: string; errand?: string; kind?: string }>();
+  // `suki`: book that suki rider directly (from Home's "Your suki" row, F9.5).
+  const params = useLocalSearchParams<{ store?: string; errand?: string; kind?: string; suki?: string }>();
   // F3.1 — `kind=padeliver` opens the Padeliver form (from the Services tab).
   const padeliver = params.kind === RequestKind.Padeliver;
   const kind = padeliver ? RequestKind.Padeliver : RequestKind.Pabili;
@@ -128,6 +131,27 @@ export default function PabiliRequestScreen() {
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
   const [dropoffProof, setDropoffProof] = useState<DropoffProof | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  // An errand opened by id that hasn't loaded yet: the form stays hidden until it has (or failed).
+  const [openError, setOpenError] = useState<string | null>(null);
+  const opening = params.errand != null && created?.id !== params.errand;
+  // F7.3 — can this delivered errand still be rated, or what was given.
+  const [ratingState, setRatingState] = useState<ErrandRatingState | null>(null);
+  // F9.5 — the suki this request goes straight to, and the delivered errand's rider (make them your suki?).
+  const [pinned, setPinned] = useState<Suki | null>(null);
+  const [sukiState, setSukiState] = useState<SukiState | null>(null);
+  // Kept apart from riderError, which a rider-list reload clears: "Juan can't take this one" stays above the list.
+  const [sukiMiss, setSukiMiss] = useState<string | null>(null);
+  const pinnedName = pinned ? pinned.shortName : null;
+  useEffect(() => {
+    if (!params.suki || params.errand) return;
+    let live = true;
+    void fetchMySukis().then((result) => {
+      if (live) setPinned(result.sukis?.find((s) => s.riderId === params.suki) ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [params.suki, params.errand]);
 
   // The saved place loads after the first render: use its pin if none is set yet.
   useEffect(() => {
@@ -250,6 +274,26 @@ export default function PabiliRequestScreen() {
       });
     }
     setRiders(list);
+    // F7.3 averages (only riders with 5+ ratings come back) and F9.5 suki names; the list shows without
+    // waiting for them, and its order (nearest first) never changes.
+    const [summaries, mine] = await Promise.all([
+      fetchRiderRatingSummaries(list.map((r) => r.riderId)),
+      fetchMySukis(),
+    ]);
+    const sukiNames = new Map((mine.sukis ?? []).map((s) => [s.riderId, s.shortName]));
+    if (summaries.size > 0 || sukiNames.size > 0) {
+      setRiders((current) =>
+        current?.map((r) => {
+          const s = summaries.get(r.riderId);
+          const sukiName = sukiNames.get(r.riderId);
+          return {
+            ...r,
+            ...(s ? { ratingAverage: s.average, ratingCount: s.count } : {}),
+            ...(sukiName ? { sukiName } : {}),
+          };
+        }) ?? current,
+      );
+    }
   }, []);
 
   // Reload riders when the errand or its status changes, not on every live reload.
@@ -277,6 +321,7 @@ export default function PabiliRequestScreen() {
     if (result.errand) {
       setCreated(result.errand);
       setRiders(null);
+      setSukiMiss(null);
     }
   }
 
@@ -290,9 +335,9 @@ export default function PabiliRequestScreen() {
     if (!quiet) setRefreshing(false);
     if (result.error) {
       if (!quiet) setRiderError(result.error);
-      return;
+      return result.error;
     }
-    if (!result.errand) return;
+    if (!result.errand) return "We couldn't find that errand.";
     setCreated(result.errand);
 
     if (
@@ -313,6 +358,7 @@ export default function PabiliRequestScreen() {
     } else {
       setDropoffProof(null);
     }
+    return null;
   }, []);
 
   // A delivered errand counts towards lifting the new-customer limit.
@@ -326,9 +372,91 @@ export default function PabiliRequestScreen() {
   }
 
   // Opened from Activity (or the app restarted on this screen): load that errand.
+  // A failure is shown in place of the form, with Try again; a new load clears it when it lands.
+  const [openAttempt, setOpenAttempt] = useState(0);
   useEffect(() => {
-    if (params.errand) void reloadErrand(params.errand, true);
-  }, [params.errand, reloadErrand]);
+    if (!params.errand) return;
+    let live = true;
+    void reloadErrand(params.errand, true).then((error) => {
+      if (live) setOpenError(error);
+    });
+    return () => {
+      live = false;
+    };
+  }, [params.errand, openAttempt, reloadErrand]);
+
+  // F7.3 — once delivered, ask the server whether it can still be rated (the window is its call).
+  const deliveredId = created?.status === ErrandStatus.Delivered ? created.id : null;
+  useEffect(() => {
+    if (!deliveredId) return;
+    let live = true;
+    void fetchErrandRatingState(deliveredId).then((state) => {
+      if (live) setRatingState(state);
+    });
+    return () => {
+      live = false;
+    };
+  }, [deliveredId]);
+
+  // F9.5 — the delivered errand's rider: their name, errands together, and whether they can be saved as suki.
+  const deliveredRiderId = deliveredId ? (created?.riderId ?? null) : null;
+  useEffect(() => {
+    if (!deliveredRiderId) return;
+    let live = true;
+    void fetchSukiStates([deliveredRiderId]).then((states) => {
+      if (live) setSukiState(states.get(deliveredRiderId) ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [deliveredRiderId]);
+
+  async function onAddSuki() {
+    if (!deliveredRiderId) return "This rider can't be saved.";
+    const result = await setSuki(deliveredRiderId, true);
+    if (result.error) {
+      haptics.error();
+      void fetchSukiStates([deliveredRiderId]).then((states) => setSukiState(states.get(deliveredRiderId) ?? null));
+      return result.error;
+    }
+    haptics.success();
+    setSukiState((s) => (s ? { ...s, isSuki: true, canAdd: false } : s));
+    return null;
+  }
+
+  /**
+   * F9.5 — a request made for a suki goes straight to them through the normal pick (every rider check runs on
+   * the server). If they can't take it now, the errand waits for a rider and the list shows, with the order kept.
+   * Rider-based fares: each rider's fee is known only now, so the list shows the suki's fee to pick.
+   */
+  async function sendToPinned(errand: ErrandRow): Promise<ErrandRow> {
+    if (!pinned || errand.fareBasis === "rider_store_dropoff") return errand;
+    const picked = await selectRider(errand.id, pinned.riderId);
+    if (picked.error || !picked.errand) {
+      setSukiMiss(`${pinnedName ?? "Your suki"} can't take this errand right now. Pick another rider below.`);
+      return errand;
+    }
+    return picked.errand;
+  }
+
+  function clearPinned() {
+    setPinned(null);
+    router.setParams({ suki: undefined });
+  }
+
+  async function onSubmitRating(rating: { stars: number; tags: string[]; comment: string | null }) {
+    if (!deliveredId) return "This errand can't be rated.";
+    const result = await rateErrand({ errandId: deliveredId, ...rating });
+    if (result.error) {
+      haptics.error();
+      // Rated from another phone, or the window closed: show what the server says now.
+      void fetchErrandRatingState(deliveredId).then((state) => state && setRatingState(state));
+      return result.error;
+    }
+    haptics.success();
+    setRatingState((s) => (s ? { ...s, canRate: false, myStars: result.stars ?? rating.stars } : s));
+    return null;
+  }
 
   // F5.6 — status changes arrive live while the errand is open on screen.
   const liveId = created && isErrandOpen(created.status) ? created.id : null;
@@ -445,9 +573,11 @@ export default function PabiliRequestScreen() {
         setRiderError(`Your request is placed, but the seller proof didn't save: ${proof.error}`);
       }
     }
+    const placed = await sendToPinned(result.errand);
     setBusy(false);
-    setCreated(result.errand);
-    router.setParams({ errand: result.errand.id });
+    setCreated(placed);
+    router.setParams({ errand: placed.id, suki: undefined });
+    setPinned(null);
     setReceipt(null);
     setDropoffProof(null);
     setDescription("");
@@ -512,18 +642,20 @@ export default function PabiliRequestScreen() {
       pickupHint: pickupHint.trim() || undefined,
       settlementMode,
     });
-    setBusy(false);
-
-    if (result.error) {
-      setError(result.error);
+    if (result.error || !result.errand) {
+      setBusy(false);
+      setError(result.error ?? "Your request didn't go through. Please try again.");
       // The quote may be spent or stale now; price again for the next try.
       setQuote(null);
       void requestQuote();
       return;
     }
-    setCreated(result.errand ?? null);
+    const placed = await sendToPinned(result.errand);
+    setBusy(false);
+    setCreated(placed);
+    setPinned(null);
     // Keep the errand on screen if the app reloads; Activity links here the same way.
-    if (result.errand) router.setParams({ errand: result.errand.id });
+    router.setParams({ errand: placed.id, suki: undefined });
     list.clear();
     setReceipt(null);
     setDropoffProof(null);
@@ -596,7 +728,7 @@ export default function PabiliRequestScreen() {
         refreshing={refreshing}
         error={error}
         errorToken={errorState?.token}
-        riderError={riderError}
+        riderError={riderError ?? (created?.status === ErrandStatus.AwaitingRider ? sukiMiss : null)}
         onCreate={() => void onCreate()}
         onRefreshStatus={onRefreshStatus}
         cancelling={cancelling}
@@ -605,6 +737,25 @@ export default function PabiliRequestScreen() {
         onOpenDropoffPhoto={dropoffProof ? () => void onOpenDropoffPhoto() : undefined}
         onSelectRider={(id) => void onSelectRider(id)}
         onReloadRiders={() => created && void loadRiders(created)}
+        opening={
+          opening && params.errand
+            ? {
+                error: openError,
+                onRetry: () => {
+                  setOpenError(null);
+                  setOpenAttempt((n) => n + 1);
+                },
+              }
+            : null
+        }
+        // A state left over from another errand is never shown.
+        rating={{ state: ratingState?.errandId === deliveredId ? ratingState : null, onSubmit: onSubmitRating }}
+        suki={{
+          state: sukiState?.riderId === deliveredRiderId ? sukiState : null,
+          onAdd: onAddSuki,
+          onManage: () => router.push("/sukis" as Href),
+        }}
+        pinnedSuki={pinned && pinnedName ? { name: pinnedName, onClear: clearPinned } : null}
       />
       <PinPickerModal
         visible={picking != null}
