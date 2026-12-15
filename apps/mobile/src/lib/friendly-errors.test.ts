@@ -97,4 +97,16 @@ describe("friendlyError", () => {
     expect(friendlyError("")).toMatch(/try again/i);
     expect(friendlyError(undefined, "We couldn't load your errands.")).toBe("We couldn't load your errands.");
   });
+
+  it("explains the rating refusals (F7.3)", () => {
+    expect(friendlyError("already rated")).toBe("You've already rated this errand. Thanks!");
+    expect(friendlyError("rating window closed")).toBe("Ratings close 7 days after delivery.");
+    expect(friendlyError("only delivered errands can be rated")).toBe("You can rate once the errand is delivered.");
+    expect(friendlyError("comment too long")).toBe("Keep the note under 280 characters.");
+  });
+
+  it("explains the suki refusals (F9.5)", () => {
+    expect(friendlyError("suki needs 3 errands together")).toBe("You can save a rider as suki after 3 errands together.");
+    expect(friendlyError("suki list is full")).toBe("You already have 10 suki riders. Remove one to add another.");
+  });
 });

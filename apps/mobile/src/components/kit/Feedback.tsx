@@ -1,5 +1,5 @@
 import type React from "react";
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
@@ -41,7 +41,7 @@ const PILL: Record<PillTone, { bg: string; fg: string }> = {
 
 type StepProgressProps = {
   steps: readonly string[];
-  /** Index of the current step. */
+  /** Index of the current step; `steps.length` when every step is done. */
   current: number;
   /** "dark" inside a graphite block, "blue" on an Electric Blue header, "light" on cards. */
   tone?: "light" | "dark" | "blue";
@@ -84,47 +84,112 @@ const STEP_COLORS: Record<
  * Stepper, same language as sign-in: each step is a numbered node on the
  * line; finished steps show a check and a full line, the current node is
  * ringed. The line into the current step springs full when it is reached.
+ *
+ * The track spans the full width, so the first node lines up with the text
+ * above it and the last with the right edge. Labels sit under their nodes:
+ * the first starts at the left edge, the last ends at the right, the middle
+ * ones are centred, and each wraps to two lines instead of spilling.
  */
 export function StepProgress({ steps, current, tone = "dark" }: StepProgressProps) {
+  const c = STEP_COLORS[tone];
+  const stateOf = (i: number) => (i < current ? "done" : i === current ? "current" : "upcoming") as StepState;
+  const lastIndex = steps.length - 1;
   return (
     <View
-      style={styles.stepper}
       accessible
-      accessibilityLabel={`Step ${current + 1} of ${steps.length}: ${steps[current]}`}
+      accessibilityLabel={
+        current >= steps.length
+          ? `All ${steps.length} steps done`
+          : `Step ${current + 1} of ${steps.length}: ${steps[current]}`
+      }
     >
-      {steps.map((name, i) => (
-        <StepNode
-          key={name}
-          index={i}
-          name={name}
-          last={i === steps.length - 1}
-          state={i < current ? "done" : i === current ? "current" : "upcoming"}
-          tone={tone}
-        />
-      ))}
+      <View style={styles.stepTrack}>
+        {steps.map((name, i) => (
+          <Fragment key={name}>
+            <StepNode index={i} state={stateOf(i)} tone={tone} />
+            {/* The line out of a step is full once that step is done. */}
+            {i < lastIndex ? <StepLine on={stateOf(i) === "done"} track={c.track} /> : null}
+          </Fragment>
+        ))}
+      </View>
+      <StepLabels steps={steps} stateOf={stateOf} tone={tone} />
     </View>
   );
 }
 
-function StepNode({
-  index,
-  name,
-  last,
-  state,
+/** Smallest box a label gets, so one word ("Delivered", "Documents") is never split. */
+const STEP_LABEL_MIN = 64;
+const STEP_NODE = 24;
+
+/**
+ * Labels placed by percentage under their nodes, so they are right from the
+ * first frame at any width: centred on the node, the first pinned to the left
+ * edge and the last to the right. The row is inset by half a node, so node i
+ * sits at i / (n - 1) of it. A hidden copy of the longest label sets the height.
+ */
+function StepLabels({
+  steps,
+  stateOf,
   tone,
 }: {
-  index: number;
-  name: string;
-  last: boolean;
-  state: "done" | "current" | "upcoming";
+  steps: readonly string[];
+  stateOf: (i: number) => StepState;
   tone: StepTone;
 }) {
   const c = STEP_COLORS[tone];
+  const lastIndex = steps.length - 1;
+  const slot = lastIndex > 0 ? 100 / lastIndex : 100;
+  const box = { width: `${slot}%` as const, minWidth: STEP_LABEL_MIN };
+  const longest = steps.reduce((a, b) => (b.length > a.length ? b : a), "");
+  return (
+    <View style={styles.stepLabels}>
+      <Text
+        aria-hidden
+        numberOfLines={2}
+        maxFontSizeMultiplier={1.3}
+        style={[styles.stepLabel, styles.stepLabelSizer, box, { fontFamily: font.bold }]}
+      >
+        {longest}
+      </Text>
+      {steps.map((name, i) => {
+        const state = stateOf(i);
+        const place =
+          i === 0
+            ? { left: -STEP_NODE / 2, textAlign: "left" as const }
+            : i === lastIndex
+              ? { right: -STEP_NODE / 2, textAlign: "right" as const }
+              : // Inner padding keeps a gap to the neighbours: a tight label wraps instead of touching.
+                { left: `${i * slot - slot / 2}%` as const, textAlign: "center" as const, paddingHorizontal: 8 };
+        return (
+          <Text
+            key={name}
+            numberOfLines={2}
+            maxFontSizeMultiplier={1.3}
+            style={[
+              styles.stepLabel,
+              styles.stepLabelPlaced,
+              box,
+              place,
+              { color: c.label, opacity: tone === "blue" && state !== "current" ? 0.85 : 1 },
+              state === "current" && { color: c.labelOn, fontFamily: font.bold },
+            ]}
+          >
+            {name}
+          </Text>
+        );
+      })}
+    </View>
+  );
+}
+
+type StepState = "done" | "current" | "upcoming";
+
+/** The line between two nodes; fills from the left when `on`. */
+function StepLine({ on, track }: { on: boolean; track: string }) {
   const reduce = useReducedMotion();
-  const done = state === "done";
-  const fill = useRef(new Animated.Value(done ? 1 : 0)).current;
+  const fill = useRef(new Animated.Value(on ? 1 : 0)).current;
   useEffect(() => {
-    const to = done ? 1 : 0;
+    const to = on ? 1 : 0;
     if (reduce) {
       fill.setValue(to);
       return;
@@ -138,53 +203,38 @@ function StepNode({
     });
     anim.start();
     return () => anim.stop();
-  }, [done, reduce, fill]);
+  }, [on, reduce, fill]);
 
-  const track = c.track;
+  return (
+    <View style={[styles.stepLine, { backgroundColor: track }]}>
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          styles.stepLineFill,
+          { transformOrigin: "left", transform: [{ scaleX: fill }] },
+        ]}
+      />
+    </View>
+  );
+}
+
+function StepNode({ index, state, tone }: { index: number; state: StepState; tone: StepTone }) {
+  const c = STEP_COLORS[tone];
   const ring = state === "upcoming" ? c.ring : color.coral;
   return (
-    <View style={[styles.stepCol, last && styles.stepColLast]}>
-      <View style={styles.stepRow}>
-        <View style={[styles.stepNode, { backgroundColor: track, borderColor: ring }]}>
-          {done ? (
-            <View style={styles.stepNodeDone}>
-              <Icon name="checkmark" size={13} color={color.graphite} />
-            </View>
-          ) : (
-            <Text
-              style={[
-                styles.stepNum,
-                { color: state === "current" ? c.numOn : c.num },
-              ]}
-              maxFontSizeMultiplier={1.2}
-            >
-              {index + 1}
-            </Text>
-          )}
+    <View style={[styles.stepNode, { backgroundColor: c.track, borderColor: ring }]}>
+      {state === "done" ? (
+        <View style={styles.stepNodeDone}>
+          <Icon name="checkmark" size={13} color={color.graphite} />
         </View>
-        {last ? null : (
-          <View style={[styles.stepLine, { backgroundColor: track }]}>
-            <Animated.View
-              style={[
-                StyleSheet.absoluteFill,
-                styles.stepLineFill,
-                { transformOrigin: "left", transform: [{ scaleX: fill }] },
-              ]}
-            />
-          </View>
-        )}
-      </View>
-      <Text
-        numberOfLines={1}
-        maxFontSizeMultiplier={1.3}
-        style={[
-          styles.stepLabel,
-          { color: c.label, opacity: tone === "blue" && state !== "current" ? 0.85 : 1 },
-          state === "current" && { color: c.labelOn, fontFamily: font.bold },
-        ]}
-      >
-        {name}
-      </Text>
+      ) : (
+        <Text
+          style={[styles.stepNum, { color: state === "current" ? c.numOn : c.num }]}
+          maxFontSizeMultiplier={1.2}
+        >
+          {index + 1}
+        </Text>
+      )}
     </View>
   );
 }
@@ -371,25 +421,13 @@ const styles = StyleSheet.create({
     ...type.caption,
     fontFamily: font.bold,
   },
-  stepper: {
-    flexDirection: "row",
-  },
-  stepCol: {
-    flex: 1,
-    minWidth: 0,
-  },
-  // The last node has no line after it, so it only needs its own width.
-  // Longhands, not `flex: 0`: on web that becomes a zero flex-basis, the
-  // column collapses and step 5 and its label spill off the edge.
-  stepColLast: {
-    flexGrow: 0,
-    flexShrink: 0,
-    flexBasis: "auto",
-    alignItems: "flex-start",
-  },
-  stepRow: {
+  stepTrack: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  stepLabels: {
+    marginTop: 6,
+    marginHorizontal: 12, // half a node: node i sits at i / (n - 1) of this row
   },
   stepNode: {
     width: 24,
@@ -431,9 +469,17 @@ const styles = StyleSheet.create({
     backgroundImage: sheen.coral,
   },
   stepLabel: {
-    marginTop: 6,
     ...type.caption,
     fontSize: 12,
+    lineHeight: 15,
+  },
+  // Takes up the row's height in the layout; never seen.
+  stepLabelSizer: {
+    opacity: 0,
+  },
+  stepLabelPlaced: {
+    position: "absolute",
+    top: 0,
   },
   summary: {
     flexDirection: "row",

@@ -28,6 +28,18 @@ export default function AccountScreen() {
           />
         </Card>
       </Section>
+      <Section key="suki" title="Your suki">
+        <Card flush>
+          <ListRow
+            icon="heart-outline"
+            iconTone="coral"
+            label="Suki riders"
+            detail="Riders you saved to book directly."
+            onPress={() => router.push("/sukis")}
+            divider={false}
+          />
+        </Card>
+      </Section>
       <AccountCard
         key="account"
         phone={user?.phone}

@@ -37,6 +37,19 @@ const KNOWN: readonly [RegExp, string][] = [
   [/cannot cancel/i, "This errand can't be cancelled anymore. Pull down to see the latest."],
   [/errand not found/i, "We couldn't find that errand. It may have been cancelled."],
 
+  // Ratings (F7.3)
+  [/already rated/i, "You've already rated this errand. Thanks!"],
+  [/rating window closed/i, "Ratings close 7 days after delivery."],
+  [/only delivered errands can be rated/i, "You can rate once the errand is delivered."],
+  [/stars must be 1 to 5/i, "Tap a star to rate."],
+  [/unknown tag|at most 4 tags/i, "Some of those tags can't be used. Pick them again."],
+  [/comment too long/i, "Keep the note under 280 characters."],
+
+  // Suki riders (F9.5)
+  [/suki needs 3 errands together/i, "You can save a rider as suki after 3 errands together."],
+  [/suki list is full/i, "You already have 10 suki riders. Remove one to add another."],
+  [/cannot save yourself as suki/i, "You can't save yourself as suki."],
+
   // Chat
   [/message not found/i, "That message is no longer there."],
 

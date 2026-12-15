@@ -1,13 +1,14 @@
 import { StatusBar } from "expo-status-bar";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppHeader, EmptyState, KitButton, Notice, color, space, type } from "@/components/kit";
+import { AppHeader, EmptyState, FadeIn, KitButton, Notice, color, font, radius, space, type } from "@/components/kit";
 
 import { MessageBubble, OutgoingBubble } from "./ChatBubble";
 import { ChatComposer } from "./ChatComposer";
+import { Appear, BubbleEnter, EnterRegistry, EnterRegistryProvider } from "./chat-motion";
 import { useChats } from "./chat-context";
 import { chatItems, lastSeen, type ChatItem } from "./chat-state";
 import { ReportDialog } from "./ReportDialog";
@@ -22,6 +23,12 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
   const [checked, setChecked] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [reporting, setReporting] = useState<number | null>(null);
+  // New messages pop in; what was there when the chat opened doesn't.
+  const [registry] = useState(() => new EnterRegistry());
+  const loaded = chat.messages !== null;
+  useEffect(() => {
+    if (loaded) registry.markReady();
+  }, [loaded, registry]);
 
   useFocusEffect(
     useCallback(() => {
@@ -38,33 +45,44 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
   const seenId = messages ? lastSeen(messages) : null;
 
   const renderItem = ({ item }: { item: ChatItem }) => {
-    if (item.type === "day") return <Text style={styles.day}>{item.label}</Text>;
+    if (item.type === "day") {
+      return (
+        <View style={styles.dayWrap}>
+          <Text style={styles.day}>{item.label}</Text>
+        </View>
+      );
+    }
     if (item.type === "outgoing") {
       return (
-        <OutgoingBubble
-          outgoing={item.outgoing}
-          side={side}
-          canRetry={open}
-          onRetry={() => chat.retry(item.outgoing)}
-          onDiscard={() => chat.discard(item.outgoing)}
-        />
+        <BubbleEnter itemKey={item.key} fromRight>
+          <OutgoingBubble
+            outgoing={item.outgoing}
+            side={side}
+            canRetry={open}
+            onRetry={() => chat.retry(item.outgoing)}
+            onDiscard={() => chat.discard(item.outgoing)}
+          />
+        </BubbleEnter>
       );
     }
     const { message } = item;
     return (
-      <MessageBubble
-        message={message}
-        side={side}
-        seen={message.id === seenId}
-        selected={message.id === selected}
-        onSelect={() => setSelected((id) => (id === message.id ? null : message.id))}
-        onReport={() => setReporting(message.id)}
-      />
+      <BubbleEnter itemKey={item.key} fromRight={message.mine}>
+        <MessageBubble
+          message={message}
+          side={side}
+          seen={message.id === seenId}
+          selected={message.id === selected}
+          onSelect={() => setSelected((id) => (id === message.id ? null : message.id))}
+          onReport={() => setReporting(message.id)}
+        />
+      </BubbleEnter>
     );
   };
 
   return (
-    <KeyboardAvoidingView style={styles.root} behavior="padding">
+    <EnterRegistryProvider value={registry}>
+      <KeyboardAvoidingView style={styles.root} behavior="padding">
       <StatusBar style="light" />
       <AppHeader
         compact
@@ -92,15 +110,17 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
           {gone ? (
             <EmptyState icon="chatbubbles-outline" title="No chat here" body="This errand has no messages to show." />
           ) : (
-            <EmptyState
-              icon="chatbubbles-outline"
-              title="Say hello"
-              body={
-                side === "rider"
-                  ? "Tell the customer you're on it, or ask if something isn't clear."
-                  : "Tell your rider anything that helps, like the brand you want."
-              }
-            />
+            <FadeIn>
+              <EmptyState
+                icon="chatbubbles-outline"
+                title="Say hello"
+                body={
+                  side === "rider"
+                    ? "Tell the customer you're on it, or ask if something isn't clear."
+                    : "Tell your rider anything that helps, like the brand you want."
+                }
+              />
+            </FadeIn>
           )}
         </View>
       ) : (
@@ -121,7 +141,9 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
 
       {messages !== null && chat.error ? (
         <View style={styles.notice}>
-          <Notice>{chat.error}</Notice>
+          <Appear>
+            <Notice>{chat.error}</Notice>
+          </Appear>
         </View>
       ) : null}
 
@@ -143,7 +165,8 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
           }}
         />
       ) : null}
-    </KeyboardAvoidingView>
+      </KeyboardAvoidingView>
+    </EnterRegistryProvider>
   );
 }
 
@@ -164,11 +187,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.lg,
   },
+  dayWrap: {
+    alignItems: "center",
+    marginVertical: space.md,
+  },
   day: {
     ...type.micro,
+    fontFamily: font.semibold,
     color: color.textMuted,
-    textAlign: "center",
-    marginVertical: space.md,
+    paddingHorizontal: space.md,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: color.muted,
+    overflow: "hidden",
   },
   notice: {
     paddingHorizontal: space.lg,

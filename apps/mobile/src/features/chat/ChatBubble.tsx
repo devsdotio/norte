@@ -1,9 +1,10 @@
 import type { AppSide } from "@norte/shared";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, color, depth, font, radius, space, type } from "@/components/kit";
 import type { ChatMessage } from "@/lib/errand-chat";
 
+import { Appear, useSendingPulse } from "./chat-motion";
 import { timeLabel, type Outgoing } from "./chat-state";
 import { ChatPhoto } from "./ChatPhoto";
 
@@ -41,12 +42,26 @@ export function MessageBubble({
           <Text style={[styles.time, mine && styles.onDark]}>{timeLabel(message.createdAt)}</Text>
         </Pressable>
       </View>
-      {seen ? <Text style={styles.note}>Seen</Text> : null}
+      {seen ? (
+        <Appear>
+          <View style={styles.seen}>
+            <Icon name="checkmark-done" size={13} color={color.infoInk} />
+            <Text style={styles.note}>Seen</Text>
+          </View>
+        </Appear>
+      ) : null}
       {selected && !mine ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Report this message" onPress={onReport} style={styles.action}>
-          <Icon name="flag-outline" size={16} color={color.danger} />
-          <Text style={[styles.actionText, { color: color.danger }]}>Report</Text>
-        </Pressable>
+        <Appear>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Report this message"
+            onPress={onReport}
+            style={({ pressed }) => [styles.action, styles.reportPill, pressed && { opacity: 0.7 }]}
+          >
+            <Icon name="flag-outline" size={16} color={color.danger} />
+            <Text style={[styles.actionText, { color: color.danger }]}>Report</Text>
+          </Pressable>
+        </Appear>
       ) : null}
     </View>
   );
@@ -67,6 +82,7 @@ export function OutgoingBubble({
   onDiscard: () => void;
 }) {
   const failed = outgoing.error !== null;
+  const pulse = useSendingPulse(!failed);
   return (
     <View style={[styles.wrap, styles.right]}>
       <View
@@ -78,10 +94,13 @@ export function OutgoingBubble({
             {outgoing.text}
           </Text>
         ) : null}
-        <Text style={[styles.time, styles.onDark]}>{failed ? "Not sent" : "Sending…"}</Text>
+        <Animated.View style={[styles.statusRow, { opacity: pulse }]}>
+          <Icon name={failed ? "alert-circle-outline" : "time-outline"} size={12} color={color.white} />
+          <Text style={[styles.time, styles.onDark]}>{failed ? "Not sent" : "Sending…"}</Text>
+        </Animated.View>
       </View>
       {failed ? (
-        <>
+        <Appear>
           <Text accessibilityRole="alert" style={styles.error}>
             {outgoing.error}
           </Text>
@@ -96,7 +115,7 @@ export function OutgoingBubble({
               <Text style={styles.actionText}>Delete</Text>
             </Pressable>
           </View>
-        </>
+        </Appear>
       ) : null}
     </View>
   );
@@ -116,9 +135,9 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   bubble: {
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radius.md,
+    paddingHorizontal: space.md + 2,
+    paddingVertical: space.sm + 2,
+    borderRadius: radius.lg - 4,
     gap: space.xs,
   },
   words: {
@@ -126,19 +145,41 @@ const styles = StyleSheet.create({
   },
   theirs: {
     backgroundColor: color.card,
-    borderBottomLeftRadius: space.xs,
+    borderBottomLeftRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.border,
     boxShadow: depth.chip,
   },
   mineCustomer: {
     backgroundColor: color.blue,
-    borderBottomRightRadius: space.xs,
+    borderBottomRightRadius: 6,
+    boxShadow: depth.chip,
   },
   mineRider: {
     backgroundColor: color.graphite,
-    borderBottomRightRadius: space.xs,
+    borderBottomRightRadius: 6,
+    boxShadow: depth.chip,
   },
   sending: {
-    opacity: 0.7,
+    opacity: 0.75,
+  },
+  statusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-end",
+    gap: 3,
+  },
+  seen: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    marginTop: 2,
+  },
+  reportPill: {
+    marginTop: space.xs,
+    borderRadius: radius.pill,
+    backgroundColor: color.dangerSoft,
+    paddingHorizontal: space.md,
   },
   text: {
     ...type.body,
@@ -155,7 +196,6 @@ const styles = StyleSheet.create({
   note: {
     ...type.micro,
     color: color.textMuted,
-    marginTop: 2,
   },
   error: {
     ...type.caption,

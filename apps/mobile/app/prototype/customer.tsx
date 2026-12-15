@@ -29,6 +29,11 @@ export default function CustomerPrototype() {
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // F7.3 — the stars given once the sample errand is delivered.
+  const [myStars, setMyStars] = useState<number | null>(null);
+  // F9.5 — the gallery's rider has had 3 errands with this customer, so "make them your suki" shows.
+  const [isSuki, setIsSuki] = useState(false);
+  const [rateBy] = useState(() => new Date(Date.now() + 7 * 24 * 3600_000).toISOString());
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const sample = sampleErrand();
   const [dropoffPin, setDropoffPin] = useState<LatLng | null>(sample.dropoffPoint);
@@ -79,6 +84,7 @@ export default function CustomerPrototype() {
     later(700, () => {
       setBusy(false);
       setReceipt(null);
+      setMyStars(null);
       setErrand(
         sampleErrand({
           description: description.trim(),
@@ -154,6 +160,36 @@ export default function CustomerPrototype() {
       onOpenReceipt={() => setError(null)}
       onSelectRider={onSelectRider}
       onReloadRiders={findRiders}
+      rating={{
+        state: errand
+          ? {
+              errandId: errand.id,
+              canRate: myStars == null,
+              rateBy,
+              myStars,
+            }
+          : null,
+        onSubmit: (r) =>
+          new Promise((resolve) =>
+            later(600, () => {
+              setMyStars(r.stars);
+              resolve(null);
+            }),
+          ),
+      }}
+      suki={{
+        state: errand
+          ? { riderId: "demo-rider-1", shortName: "Juan D.", errandsTogether: 3, isSuki, canAdd: !isSuki }
+          : null,
+        onAdd: () =>
+          new Promise((resolve) =>
+            later(500, () => {
+              setIsSuki(true);
+              resolve(null);
+            }),
+          ),
+        onManage: () => setError(null),
+      }}
     />
     <PinPickerModal
       visible={picking != null}

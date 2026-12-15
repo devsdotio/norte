@@ -11,15 +11,17 @@ type ChipProps = {
   iconColor?: string;
   selected?: boolean;
   onPress?: () => void;
+  /** "checkbox" when several chips can be on at once (tags); "radio" (default) for one of a set. */
+  role?: "radio" | "checkbox";
 };
 
 /** Pill with an icon ("🥬 Vegan"). Selected = bevelled graphite. */
-export function Chip({ label, icon, iconColor, selected, onPress }: ChipProps) {
+export function Chip({ label, icon, iconColor, selected, onPress, role = "radio" }: ChipProps) {
   const press = usePressDepth({ maxTilt: 4, sink: 0.95 });
 
   return (
     <Pressable
-      accessibilityRole={onPress ? "radio" : "text"}
+      accessibilityRole={onPress ? role : "text"}
       accessibilityLabel={label}
       accessibilityState={{ selected: !!selected, checked: !!selected }}
       onPress={onPress}

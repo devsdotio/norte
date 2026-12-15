@@ -1,10 +1,13 @@
 import { QUICK_REPLY_BLANK, checkMessage, quickReplies, type AppSide } from "@norte/shared";
-import { useRef, useState, type ComponentRef } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, TOUCH, color, depth, font, radius, space, type } from "@/components/kit";
+import { SPRING, useReducedMotion } from "@/components/kit/motion";
 import { captureCameraPhoto } from "@/lib/errand-receipts";
+
+import { Appear } from "./chat-motion";
 
 type Photo = { uri: string; mimeType: string };
 
@@ -27,6 +30,19 @@ export function ChatComposer({
   // Set once to put the cursor on a quick reply's blank, then left to the person.
   const [selection, setSelection] = useState<{ start: number; end: number } | undefined>(undefined);
   const empty = !text.trim() && !photo;
+  const reduce = useReducedMotion();
+  // Send grows into its full size once there's something to send; its arrow flies off on send.
+  const [ready] = useState(() => new Animated.Value(empty ? 0 : 1));
+  const [fly] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reduce) {
+      ready.setValue(empty ? 0 : 1);
+      return;
+    }
+    const anim = Animated.spring(ready, { toValue: empty ? 0 : 1, useNativeDriver: true, ...SPRING.select });
+    anim.start();
+    return () => anim.stop();
+  }, [empty, reduce, ready]);
 
   /** Fills the box rather than sending, so it can be changed first. */
   function fill(reply: string) {
@@ -60,6 +76,14 @@ export function ChatComposer({
       return;
     }
     onSend(checked.text, photo);
+    if (!reduce) {
+      fly.setValue(0);
+      Animated.sequence([
+        Animated.timing(fly, { toValue: 1, duration: 160, useNativeDriver: true }),
+        Animated.timing(fly, { toValue: 2, duration: 0, useNativeDriver: true }),
+        Animated.spring(fly, { toValue: 0, useNativeDriver: true, ...SPRING.settle }),
+      ]).start();
+    }
     setText("");
     setPhoto(null);
     setError(null);
@@ -74,19 +98,12 @@ export function ChatComposer({
         contentContainerStyle={styles.replies}
       >
         {quickReplies(side).map((reply) => (
-          <Pressable
-            key={reply.label}
-            accessibilityRole="button"
-            accessibilityLabel={`Quick reply: ${reply.text}`}
-            onPress={() => fill(reply.text)}
-            style={({ pressed }) => [styles.reply, pressed && styles.pressed]}
-          >
-            <Text style={styles.replyText}>{reply.label}</Text>
-          </Pressable>
+          <QuickReply key={reply.label} label={reply.label} text={reply.text} onPress={() => fill(reply.text)} />
         ))}
       </ScrollView>
 
       {photo ? (
+        <Appear>
         <View style={styles.attached}>
           <Image source={{ uri: photo.uri }} style={styles.thumb} accessibilityLabel="Photo to send" />
           <Text style={styles.attachedText}>Photo ready to send</Text>
@@ -99,12 +116,15 @@ export function ChatComposer({
             <Icon name="close" size={20} color={color.text} />
           </Pressable>
         </View>
+        </Appear>
       ) : null}
 
       {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
+        <Appear>
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        </Appear>
       ) : null}
 
       <View style={styles.row}>
@@ -141,12 +161,54 @@ export function ChatComposer({
           accessibilityState={{ disabled: empty }}
           onPress={send}
           disabled={empty}
-          style={({ pressed }) => [styles.round, styles.send, empty && styles.sendEmpty, pressed && styles.pressed]}
+          style={({ pressed }) => [pressed && styles.pressed]}
         >
-          <Icon name="send" size={20} color={empty ? color.textMuted : color.graphite} />
+          <Animated.View
+            style={[
+              styles.round,
+              styles.send,
+              empty && styles.sendEmpty,
+              { transform: [{ scale: ready.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] },
+            ]}
+          >
+            <Animated.View
+              style={{
+                opacity: fly.interpolate({ inputRange: [0, 1, 1.5, 2], outputRange: [1, 0, 0, 0.2], extrapolate: "clamp" }),
+                transform: [
+                  { translateX: fly.interpolate({ inputRange: [0, 1, 2], outputRange: [0, 14, -10] }) },
+                  { translateY: fly.interpolate({ inputRange: [0, 1, 2], outputRange: [0, -6, 4] }) },
+                ],
+              }}
+            >
+              <Icon name="send" size={20} color={empty ? color.textMuted : color.graphite} />
+            </Animated.View>
+          </Animated.View>
         </Pressable>
       </View>
     </View>
+  );
+}
+
+/** A quick reply: dips when pressed, then fills the box. */
+function QuickReply({ label, text, onPress }: { label: string; text: string; onPress: () => void }) {
+  const reduce = useReducedMotion();
+  const [press] = useState(() => new Animated.Value(0));
+  const to = (value: number) =>
+    reduce ? press.setValue(0) : Animated.spring(press, { toValue: value, useNativeDriver: true, ...SPRING.press }).start();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Quick reply: ${text}`}
+      onPress={onPress}
+      onPressIn={() => to(1)}
+      onPressOut={() => to(0)}
+    >
+      <Animated.View
+        style={[styles.reply, { transform: [{ scale: press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.94] }) }] }]}
+      >
+        <Text style={styles.replyText}>{label}</Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
@@ -218,7 +280,7 @@ const styles = StyleSheet.create({
     maxHeight: 120,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
-    borderRadius: radius.md,
+    borderRadius: TOUCH / 2,
     borderWidth: 1,
     borderColor: color.border,
     backgroundColor: color.background,
@@ -229,9 +291,11 @@ const styles = StyleSheet.create({
   },
   send: {
     backgroundColor: color.coral,
+    boxShadow: depth.coralGlow,
   },
   sendEmpty: {
     backgroundColor: color.muted,
+    boxShadow: "none",
   },
   pressed: {
     opacity: 0.7,

@@ -17,6 +17,7 @@ import {
   BottomBar,
   Card,
   Chip,
+  EmptyState,
   HeaderBadge,
   Icon,
   KitButton,
@@ -33,11 +34,15 @@ import {
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { PabiliPaymentChoice } from "@/lib/customer-trust";
 import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+import type { ErrandRatingState } from "@/lib/ratings";
+import type { SukiState } from "@/lib/suki";
 
 import { CATEGORIES, peso } from "./catalog";
 import { DeliverySection, type DeliverySectionProps } from "./DeliverySection";
 import { ErrandTracker } from "./ErrandTracker";
+import { RateRiderCard } from "./RateRiderCard";
 import { RiderPicker } from "./RiderPicker";
+import { SukiCard } from "./SukiCard";
 
 const ACTIVE_STATUSES: ErrandStatus[] = [
   ErrandStatus.AwaitingRider,
@@ -107,6 +112,24 @@ export type CustomerHomeViewProps = {
   onOpenDropoffPhoto?: () => void;
   onSelectRider: (riderId: string) => void;
   onReloadRiders: () => void;
+  /**
+   * An errand opened by id (from Activity, a push, a reload) that hasn't loaded yet. The screen
+   * shows a loading state instead of the empty order form, so the form doesn't flash first.
+   */
+  opening?: { error: string | null; onRetry: () => void } | null;
+  /** F7.3 — rate the rider once the errand is delivered. Null until known, or when it can't be rated. */
+  rating?: {
+    state: ErrandRatingState | null;
+    onSubmit: (rating: { stars: number; tags: string[]; comment: string | null }) => Promise<string | null>;
+  };
+  /** F9.5 — under a delivered errand: the rider's name and, after 3 errands together, "make them your suki". */
+  suki?: {
+    state: SukiState | null;
+    onAdd: () => Promise<string | null>;
+    onManage: () => void;
+  };
+  /** F9.5 — booking a suki directly: the request goes straight to them. Null for the normal rider list. */
+  pinnedSuki?: { name: string; onClear: () => void } | null;
 };
 
 /** Customer home, layout only. The screen in app/(customer) owns the data. */
@@ -144,7 +167,8 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
   // While an errand is under way the screen follows it: no order form and no
   // Create button, so a second order isn't placed by accident. Once it is
   // delivered or cancelled, the form comes back for the next one.
-  const showForm = !hasActive;
+  const opening = p.opening != null;
+  const showForm = !hasActive && !opening;
   // Optional fields stay folded until wanted (or already filled), so the form asks less up front.
   const [showStore, setShowStore] = useState(() => form.pickupHint.trim() !== "");
   const [showProof, setShowProof] = useState(
@@ -175,7 +199,11 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           tone="blue"
           eyebrow={p.padeliver ? "Padeliver · Bogo City" : "Pabili · Bogo City"}
           title={
-            showForm ? (p.padeliver ? "What are we picking up?" : "What do you need?") : "Request placed"
+            opening
+              ? "Your errand"
+              : showForm
+                ? (p.padeliver ? "What are we picking up?" : "What do you need?")
+                : "Request placed"
           }
           onBack={p.onBack}
           right={
@@ -213,7 +241,14 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       bottomBar={
         showForm ? (
           <BottomBar>
-            <KitButton variant="accent" label="Create request" trailing={estimate} onPress={p.onCreate} loading={p.busy} />
+            <KitButton
+              variant="accent"
+              icon={p.pinnedSuki ? "heart" : undefined}
+              label={p.pinnedSuki ? `Send to ${p.pinnedSuki.name}` : "Create request"}
+              trailing={estimate}
+              onPress={p.onCreate}
+              loading={p.busy}
+            />
           </BottomBar>
         ) : undefined
       }
@@ -221,7 +256,22 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       {p.error ? <Notice key="error">{p.error}</Notice> : null}
       {p.riderError ? <Notice key="rider-error">{p.riderError}</Notice> : null}
 
-      {p.errand ? (
+      {opening ? (
+        <Card key="opening">
+          {p.opening?.error ? (
+            <EmptyState
+              icon="cloud-offline-outline"
+              title="Couldn't load your errand"
+              body={p.opening.error}
+              action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={p.opening.onRetry} />}
+            />
+          ) : (
+            <EmptyState icon="bag-handle-outline" loading title="Loading your errand…" />
+          )}
+        </Card>
+      ) : null}
+
+      {p.errand && !opening ? (
         <Section key="errand" title="Your errand">
           <ErrandTracker
             errand={p.errand}
@@ -230,11 +280,21 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             onCancel={p.onCancelErrand}
             onOpenReceipt={p.onOpenReceipt}
             onOpenDropoffPhoto={p.onOpenDropoffPhoto}
+            afterStatus={
+              p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state) ? (
+                <View key={p.errand.id} style={{ gap: space.md }}>
+                  {p.rating?.state ? <RateRiderCard state={p.rating.state} onSubmit={p.rating.onSubmit} /> : null}
+                  {p.suki?.state ? (
+                    <SukiCard state={p.suki.state} onAdd={p.suki.onAdd} onManage={p.suki.onManage} />
+                  ) : null}
+                </View>
+              ) : null
+            }
           />
         </Section>
       ) : null}
 
-      {p.errand?.status === ErrandStatus.AwaitingRider ? (
+      {!opening && p.errand?.status === ErrandStatus.AwaitingRider ? (
         <Section
           key="riders"
           title="Pick a rider"
@@ -249,6 +309,19 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             onRefresh={p.onReloadRiders}
           />
         </Section>
+      ) : null}
+
+      {showForm && p.pinnedSuki ? (
+        <Card key="suki-pinned" flush>
+          <ListRow
+            icon="heart"
+            iconTone="coral"
+            label={`Rider: ${p.pinnedSuki.name}`}
+            detail="Your suki. This request goes straight to them."
+            divider={false}
+            right={<KitButton variant="quiet" label="Change" onPress={p.pinnedSuki.onClear} />}
+          />
+        </Card>
       ) : null}
 
       {p.padeliver || !showForm ? null : (
