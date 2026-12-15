@@ -9,15 +9,17 @@ type CategoryCirclesProps = {
   selected: string | null;
   /** Tapping the selected one clears the filter. */
   onSelect: (value: string | null) => void;
+  /** Each circle opens something instead of staying selected. */
+  asLinks?: boolean;
 };
 
 /** Round category buttons with labels ("Burger · Sea Food · Dessert"). */
-export function CategoryCircles({ categories, selected, onSelect }: CategoryCirclesProps) {
+export function CategoryCircles({ categories, selected, onSelect, asLinks = false }: CategoryCirclesProps) {
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      accessibilityRole="radiogroup"
+      accessibilityRole={asLinks ? undefined : "radiogroup"}
       contentContainerStyle={styles.row}
       style={{ marginHorizontal: -space.xl }}
     >
@@ -26,6 +28,7 @@ export function CategoryCircles({ categories, selected, onSelect }: CategoryCirc
           key={c.value}
           category={c}
           selected={selected === c.value}
+          asLink={asLinks}
           onPress={() => onSelect(selected === c.value ? null : c.value)}
         />
       ))}
@@ -33,13 +36,23 @@ export function CategoryCircles({ categories, selected, onSelect }: CategoryCirc
   );
 }
 
-function Circle({ category, selected, onPress }: { category: Category; selected: boolean; onPress: () => void }) {
+function Circle({
+  category,
+  selected,
+  asLink,
+  onPress,
+}: {
+  category: Category;
+  selected: boolean;
+  asLink: boolean;
+  onPress: () => void;
+}) {
   const press = usePressDepth({ maxTilt: 8, sink: 0.92 });
   return (
     <Pressable
-      accessibilityRole="radio"
+      accessibilityRole={asLink ? "button" : "radio"}
       accessibilityLabel={category.label}
-      accessibilityState={{ selected, checked: selected }}
+      accessibilityState={asLink ? undefined : { selected, checked: selected }}
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}

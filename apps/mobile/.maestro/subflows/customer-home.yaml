@@ -20,7 +20,7 @@ appId: com.norte
     commands:
       - tapOn: "Continue"
       - extendedWaitUntil:
-          visible: "Skip for now|Popular near you"
+          visible: "Skip for now|Categories"
           timeout: 30000
 - runFlow:
     when:
@@ -28,7 +28,7 @@ appId: com.norte
     commands:
       - tapOn: "Skip for now"
       - extendedWaitUntil:
-          visible: "Protect your account|Popular near you"
+          visible: "Protect your account|Categories"
           timeout: 30000
 - runFlow:
     when:
@@ -36,5 +36,5 @@ appId: com.norte
     commands:
       - tapOn: "Skip"
 - extendedWaitUntil:
-    visible: "Popular near you"
+    visible: "Categories"
     timeout: 30000

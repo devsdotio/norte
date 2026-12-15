@@ -18,6 +18,7 @@ import { Linking } from "react-native";
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
 import type { StoreMode } from "@/features/customer/DeliverySection";
 import { PinPickerModal } from "@/features/map/PinPickerModal";
+import { parseCategoryParam } from "@/features/stores/category-link";
 import { usePabiliList } from "@/features/stores/pabili-list";
 import { useAuth } from "@/lib/auth-context";
 import { confirmAction } from "@/lib/confirm";
@@ -68,16 +69,18 @@ const QUOTE_DEBOUNCE_MS = 400;
 export default function PabiliRequestScreen() {
   const list = usePabiliList();
   // `errand`: open an existing errand (from Activity, or after creating one).
-  const params = useLocalSearchParams<{ store?: string; errand?: string; kind?: string }>();
+  const params = useLocalSearchParams<{ store?: string; errand?: string; kind?: string; category?: string }>();
   // F3.1 — `kind=padeliver` opens the Padeliver form (from the Services tab).
   const padeliver = params.kind === RequestKind.Padeliver;
   const kind = padeliver ? RequestKind.Padeliver : RequestKind.Pabili;
   // Prefill from the store page's Pabili list, when there is one.
   const fromList = list.count > 0;
   const [description, setDescription] = useState(() => (fromList ? list.describe() : ""));
-  const [category, setCategory] = useState<PabiliCategory>(() => list.store?.category ?? "grocery");
-  // The category follows what is typed until the customer picks one (or it came from a store's list).
-  const categoryPicked = useRef(fromList && list.store?.category != null);
+  // `category`: picked on Home.
+  const linkedCategory = parseCategoryParam(params.category);
+  const [category, setCategory] = useState<PabiliCategory>(() => linkedCategory ?? list.store?.category ?? "grocery");
+  // The category follows what is typed until the customer picks one (here, on Home, or through a store's list).
+  const categoryPicked = useRef(linkedCategory != null || (fromList && list.store?.category != null));
   useEffect(() => {
     if (categoryPicked.current) return;
     const guess = guessCategory(description);
