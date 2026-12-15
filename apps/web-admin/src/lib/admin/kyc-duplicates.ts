@@ -203,7 +203,7 @@ export async function fetchKycReuseFlags(
   const otherRiderIds = [...new Set(matches.map((match) => match.otherRiderId))];
   const { data: profiles, error: profileError } = await supabase
     .from("rider_profiles")
-    .select("profile_id, kyc_status, profiles ( display_name )")
+    .select("profile_id, kyc_status, profiles!rider_profiles_profile_id_fkey ( display_name )")
     .in("profile_id", otherRiderIds);
 
   if (profileError) {

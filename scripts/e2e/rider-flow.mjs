@@ -41,7 +41,7 @@ for (const [i, k] of ALL_KINDS.entries()) await upload(r2.t, k, 60 + i);
 x = await rpc(r2.t, "rider_submit_kyc"); check("second account with the same ID blocked", x.status === 409 && /already registered/.test(x.j.message), JSON.stringify(x));
 
 // admin queue embed used by web-admin
-const q = await api("/rest/v1/rider_profiles?select=profile_id,vehicle_tier,kyc_status,created_at,kyc_submitted_at,kyc_status_note,rider_identities(first_name,middle_name,last_name,birthdate,government_id_type,government_id_number),profiles(display_name,phone)&kyc_status=in.(pending,resubmit,rejected)", { token: SERVICE, key: SERVICE, method: "GET" });
+const q = await api("/rest/v1/rider_profiles?select=profile_id,vehicle_tier,kyc_status,created_at,kyc_submitted_at,kyc_status_note,rider_identities(first_name,middle_name,last_name,birthdate,government_id_type,government_id_number),profiles!rider_profiles_profile_id_fkey(display_name,phone)&kyc_status=in.(pending,resubmit,rejected)", { token: SERVICE, key: SERVICE, method: "GET" });
 check("admin queue query", q.status === 200 && q.j[0]?.rider_identities?.first_name === "Juan" && q.j[0]?.profiles?.display_name === "Juan Cruz", JSON.stringify(q));
 const sub = q.j[0].kyc_submitted_at;
 for (const k of ALL_KINDS) { x = await srpc("admin_review_kyc_document", { p_admin_id: ad.id, p_rider_id: r1.id, p_kind: k, p_approve: true, p_note: null, p_submitted_at: sub }); if (x.status >= 300) check("review " + k, false, JSON.stringify(x)); }
