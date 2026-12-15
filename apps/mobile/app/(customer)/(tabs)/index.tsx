@@ -25,15 +25,21 @@ import {
   useHomeMapRecenter,
 } from "@/features/customer/HomeHeaderMap";
 import { SukiStrip } from "@/features/customer/SukiStrip";
+import { categoryRequestPath } from "@/features/stores/category-link";
 import { CategoryCircles } from "@/features/stores/CategoryCircles";
 import { STORE_CATEGORIES, storesFor } from "@/features/stores/data";
 import { usePabiliList } from "@/features/stores/pabili-list";
 import { STORE_CARD_WIDTH, StoreCard } from "@/features/stores/StoreCard";
 import { useCustomerPlace } from "@/lib/customer-place-context";
+import type { PabiliCategory } from "@/lib/errands";
 import { useNearbyRiders } from "@/lib/nearby-riders";
 import { fetchMySukis, type Suki } from "@/lib/suki";
+import { PROTOTYPE_MODE } from "@/prototype/mode";
 
-/** Customer Home: live map of riders ready now (header), categories and nearby stores. */
+/**
+ * Customer Home: live map of riders ready now (header) and categories. The sample stores are for prototype builds;
+ * in a live build a category opens the request form (the real store list is F2.7).
+ */
 export default function CustomerHomeScreen() {
   const list = usePabiliList();
   const { place } = useCustomerPlace();
@@ -120,46 +126,63 @@ export default function CustomerHomeScreen() {
       ) : null}
 
       <Section key="categories" title="Categories">
-        <CategoryCircles categories={STORE_CATEGORIES} selected={category} onSelect={setCategory} />
-      </Section>
-
-      <Section
-        key="stores"
-        title="Popular near you"
-        hint="Swipe for more. A rider can also buy from anywhere else in Bogo."
-      >
-        {stores.length === 0 ? (
-          <Card>
-            <EmptyState
-              icon="storefront-outline"
-              title="No stores in this category"
-              body="Try another category, or describe the errand and a rider will find it."
-            />
-          </Card>
+        {PROTOTYPE_MODE ? (
+          <CategoryCircles categories={STORE_CATEGORIES} selected={category} onSelect={setCategory} />
         ) : (
-          // One short row that scrolls sideways, edge to edge; cards snap into place.
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            decelerationRate="fast"
-            snapToInterval={STORE_CARD_WIDTH + space.md}
-            snapToAlignment="start"
-            style={{ marginHorizontal: -space.xl }}
-            contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm }}
-          >
-            {stores.map((s) => (
-              <StoreCard key={s.id} store={s} onPress={() => router.push(`/store/${s.id}` as Href)} />
-            ))}
-          </ScrollView>
+          <CategoryCircles
+            asLinks
+            categories={STORE_CATEGORIES}
+            selected={null}
+            onSelect={(value) => {
+              if (value) router.push(categoryRequestPath(value as PabiliCategory | "palengke") as Href);
+            }}
+          />
         )}
       </Section>
+
+      {PROTOTYPE_MODE ? (
+        <Section
+          key="stores"
+          title="Popular near you"
+          hint="Swipe for more. A rider can also buy from anywhere else in Bogo."
+        >
+          {stores.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon="storefront-outline"
+                title="No stores in this category"
+                body="Try another category, or describe the errand and a rider will find it."
+              />
+            </Card>
+          ) : (
+            // One short row that scrolls sideways, edge to edge; cards snap into place.
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              decelerationRate="fast"
+              snapToInterval={STORE_CARD_WIDTH + space.md}
+              snapToAlignment="start"
+              style={{ marginHorizontal: -space.xl }}
+              contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm }}
+            >
+              {stores.map((s) => (
+                <StoreCard key={s.id} store={s} onPress={() => router.push(`/store/${s.id}` as Href)} />
+              ))}
+            </ScrollView>
+          )}
+        </Section>
+      ) : null}
 
       <Card key="any" flush>
         <ListRow
           icon="create-outline"
           iconTone="coral"
           label="Describe any errand"
-          detail="Not listed? Tell us what you need and a rider buys it for you."
+          detail={
+            PROTOTYPE_MODE
+              ? "Not listed? Tell us what you need and a rider buys it for you."
+              : "Tell us what you need and a rider buys it for you."
+          }
           divider={false}
           onPress={openRequest}
         />

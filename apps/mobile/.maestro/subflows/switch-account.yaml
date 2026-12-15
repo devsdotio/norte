@@ -5,7 +5,7 @@
 # rider goes online after this (rider-online.yaml), never before.
 # Resumable: when PHONE is already the account signed in, nothing is signed out; a rider left on
 # the ordering side switches back to riding.
-# Ends on customer Home ("Popular near you") or on rider Home, scrolled to the top (rider-home.yaml).
+# Ends on customer Home ("Categories") or on rider Home, scrolled to the top (rider-home.yaml).
 appId: com.norte
 ---
 - launchApp:
@@ -36,7 +36,7 @@ appId: com.norte
 # Customer side: the Account tab (past the name, place and lock offers if shown).
 - runFlow:
     when:
-      visible: "Popular near you|Skip for now|Protect your account|e.g. Maria Santos|I agree to the Norte privacy notice"
+      visible: "Categories|Skip for now|Protect your account|e.g. Maria Santos|I agree to the Norte privacy notice"
     commands:
       - runFlow: customer-home.yaml
       - tapOn: "Account"
@@ -70,7 +70,7 @@ appId: com.norte
     commands:
       - runFlow:
           when:
-            notVisible: "Popular near you|Skip for now|Protect your account|e.g. Maria Santos|I agree to the Norte privacy notice"
+            notVisible: "Categories|Skip for now|Protect your account|e.g. Maria Santos|I agree to the Norte privacy notice"
           commands:
             - tapOn: "Home"
       - runFlow: customer-home.yaml
@@ -83,7 +83,7 @@ appId: com.norte
     commands:
       - runFlow:
           when:
-            visible: "Popular near you|Skip for now|Protect your account|Switch to riding(, .*)?"
+            visible: "Categories|Skip for now|Protect your account|Switch to riding(, .*)?"
           commands:
             - runFlow:
                 when:

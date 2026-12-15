@@ -3,9 +3,13 @@
  * suggested stores, no menu integration). Store names are fictional. Prices
  * are approximate; the rider buys at the store's price and the customer pays
  * the receipt total at the door.
+ *
+ * Prototype builds only: in a live build `storesFor` and `findStore` give nothing,
+ * so nobody is shown a store, rating or price that doesn't exist.
  */
 import type { IconName } from "@/components/kit";
 import type { PabiliCategory } from "@/lib/errands";
+import { PROTOTYPE_MODE } from "../../prototype/mode";
 
 export type StorePick = {
   id: string;
@@ -121,11 +125,12 @@ export const STORES: Store[] = [
 
 /** Palengke stores are filed as "other" for the errand category. */
 export function storesFor(filter: string | null): Store[] {
+  if (!PROTOTYPE_MODE) return [];
   if (!filter) return STORES;
   if (filter === "palengke") return STORES.filter((s) => s.id === "cogon-market");
   return STORES.filter((s) => s.category === filter);
 }
 
 export function findStore(id: string | undefined): Store | undefined {
-  return STORES.find((s) => s.id === id);
+  return PROTOTYPE_MODE ? STORES.find((s) => s.id === id) : undefined;
 }

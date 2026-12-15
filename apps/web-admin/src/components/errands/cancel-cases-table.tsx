@@ -1,17 +1,25 @@
 import type { CancelCaseRow } from "@/lib/admin/errands";
+import type { ReceiptView } from "@/lib/admin/receipt-row";
 import { errandStatusLabel } from "@norte/shared";
 
 import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
 
 import { CancelCaseResolveControl } from "./cancel-case-resolve-control";
-import { CustomerLink, OverCapBadge, peso } from "./errands-table";
+import { CustomerLink, OverCapBadge, ReceiptPhotoLink, peso } from "./errands-table";
 
 /**
  * "To settle": Pabili errands cancelled after the rider started shopping with
  * their own cash. The amount was taken off the rider's declared cash; ops
  * records what happened.
  */
-export function CancelCasesTable({ rows }: { rows: CancelCaseRow[] }) {
+export function CancelCasesTable({
+  rows,
+  receipts = {},
+}: {
+  rows: CancelCaseRow[];
+  /** Store receipts by errand id. */
+  receipts?: Record<string, ReceiptView>;
+}) {
   return (
     <TableFrame minWidth={860} label="Cancelled errands to settle">
       <thead className={tableHead}>
@@ -51,6 +59,7 @@ export function CancelCasesTable({ rows }: { rows: CancelCaseRow[] }) {
                   <span className="block text-xs text-ink-muted">
                     on the receipt · budget {peso(row.budgetGoodsCentavos)}
                   </span>
+                  <ReceiptPhotoLink url={receipts[row.errandId]?.url} label="Receipt photo" />
                 </>
               ) : (
                 <>
