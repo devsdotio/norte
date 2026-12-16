@@ -19,6 +19,7 @@
 -- The chat RPCs (F5.5: errand_threads, send_errand_message, mark_errand_messages_read, report_errand_message,
 -- admin_errand_messages, admin_review_message_report) are checked by actor in errand_chat.test.sql.
 -- rider_release_errand (F5.2) is checked by actor in rider_release.test.sql.
+-- cancel_active_errand succeeds only for the customer while confirmed: checked in rider_cancel.test.sql (20251222090000).
 -- rider_request_budget, customer_answer_budget and admin_answer_budget (F6.5) are checked by actor in goods_budget.test.sql.
 --
 -- Actors: anon (signed out) · c_own (owns the errands) · c_other · c_susp (suspended) · r_pick (picked rider)
@@ -460,7 +461,7 @@ select pg_temp.as_('r_pick');
 select lives_ok($$select public.rider_settle_errand(pg_temp.eid('pa main'), 200000)$$, 'rider_settle_errand works for r_pick');
 select is(pg_temp.st('pa main'), 'delivered/r_pick', 'pa main is delivered');
 
--- 4. 'pa case': r_pick drops it mid-shopping (cancel_active_errand), ops settle the case ---------------
+-- 4. 'pa case': r_pick can't drop it mid-shopping (cancel_active_errand); ops cancel it and settle the case ---------------
 select pg_temp.as_('c_own');
 create temp table qc as select * from public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 10000);
 select public.create_errand_v2((select id from qc), 'rider_fronts_cod', 10000, 'Plaza', 'pa case');
@@ -468,8 +469,12 @@ select public.customer_select_rider(pg_temp.eid('pa case'), pg_temp.u('r_pick'))
 select pg_temp.as_('r_pick');
 select public.rider_accept_errand(pg_temp.eid('pa case'));
 select public.rider_advance_errand(pg_temp.eid('pa case'), 'purchasing');
-select lives_ok($$select public.cancel_active_errand(pg_temp.eid('pa case'))$$, 'cancel_active_errand works for r_pick');
-select isnt(pg_temp.case_id(), null, 'dropping pa case opens a cancel case');
+select throws_ok($$select public.cancel_active_errand(pg_temp.eid('pa case'))$$, '42501', null, 'cancel_active_errand refuses r_pick');
+select is(pg_temp.st('pa case'), 'purchasing/r_pick', 'the refusal leaves pa case shopping');
+set local role service_role;
+select lives_ok($$select public.admin_cancel_errand(pg_temp.u('adm'), pg_temp.eid('pa case'), 'Rider asked ops to cancel mid-shopping')$$, 'admin_cancel_errand works for adm mid-shopping');
+set local role authenticated;
+select isnt(pg_temp.case_id(), null, 'cancelling pa case opens a cancel case');
 
 set local role service_role;
 select throws_ok($$select public.admin_resolve_cancel_case(pg_temp.u('c_other'), pg_temp.case_id(), 'rider_kept_goods', null, null, false)$$, null, null, 'admin_resolve_cancel_case refuses notadm');

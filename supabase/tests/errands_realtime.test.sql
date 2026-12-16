@@ -6,6 +6,15 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- Ops cancels for the rider (20251222090000: riders can't cancel a job). A dedicated admin, party to no errand.
+insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
+values ('00000000-0000-4000-8000-00000000ad01', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+  '639990009901', now());
+update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-00000000ad01';
+create function pg_temp.ops_cancel(p_errand uuid) returns public.errands language sql security definer as
+  $o$select * from public.admin_cancel_errand('00000000-0000-4000-8000-00000000ad01', p_errand, 'Ops cancelled the job in this test')$o$;
+grant execute on function pg_temp.ops_cancel(uuid) to public;
+
 -- create_errand is service_role only since 20251204180000 (ADR-031). Tests still use it as a
 -- shortcut: this wrapper runs it as service_role; auth.uid() is still the acting customer.
 create function pg_temp.create_errand(
@@ -125,7 +134,7 @@ select pg_temp.act_as('00000000-0000-4000-8000-0000000000f1');
 select throws_ok($$select public.customer_cancel_errand(pg_temp.eid('rt first'))$$, 'P0001', null,
   'a cancelled errand cannot be cancelled again');
 
--- 5. Once the rider starts, only the rider (or ops, admin_cancel_errand) can cancel (20251204130000)
+-- 5. Once the rider starts, only ops can cancel (admin_cancel_errand; 20251204130000, 20251222090000)
 select public.customer_select_rider(pg_temp.eid('rt second'), '00000000-0000-4000-8000-0000000000f3');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000f3');
 select public.rider_accept_errand(pg_temp.eid('rt second'));
@@ -136,17 +145,19 @@ select throws_like($$select public.cancel_active_errand(pg_temp.eid('rt second')
 select is((select status from public.errands where id = pg_temp.eid('rt second')), 'purchasing',
   'the errand carries on');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000f3');
-select is((select status from public.cancel_active_errand(pg_temp.eid('rt second'))), 'cancelled',
-  'the rider can still drop it');
+select throws_ok($$select public.cancel_active_errand(pg_temp.eid('rt second'))$$, '42501', null,
+  'the rider cannot drop it');
+select is((select status from pg_temp.ops_cancel(pg_temp.eid('rt second'))), 'cancelled',
+  'ops can cancel it');
 select is((select reserved_float_centavos from public.rider_presence
            where rider_id = '00000000-0000-4000-8000-0000000000f3'), 0::bigint,
-  'dropping mid-shopping releases the rider''s float');
+  'cancelling mid-shopping releases the rider''s float');
 reset role;
 select ok(
   exists (select 1 from public.errand_status_events
           where errand_id = pg_temp.eid('rt second') and from_status = 'purchasing'
-            and to_status = 'cancelled' and actor_id = '00000000-0000-4000-8000-0000000000f3'),
-  'the rider''s drop is in the audit trail');
+            and to_status = 'cancelled' and actor_id = '00000000-0000-4000-8000-00000000ad01'),
+  'the ops cancel is in the audit trail');
 
 -- Padeliver: refused while picking up and while on the way.
 set local role authenticated;

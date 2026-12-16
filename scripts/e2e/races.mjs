@@ -172,10 +172,12 @@ async function receiptTwice() {
 }
 
 async function cancelAndSettle() {
+  // Riders can't cancel (20251222090000): the race is ops cancelling while the rider settles.
+  const ad = await makeAdmin(phone());
   const { r, id, credit0 } = await errandAt("in_transit");
   const [due, commission] = psql(`select ${GOODS} + delivery_fee_centavos + service_fee_centavos || '|' || round(delivery_fee_centavos * 0.12)::bigint from public.errands where id = '${id}'`).split("|").map(Number);
   const [cancel, settle] = await Promise.all([
-    rpc(r.t, "cancel_active_errand", { p_errand_id: id }),
+    srpc("admin_cancel_errand", { p_admin_id: ad.id, p_errand_id: id, p_note: "E2E race: ops cancels" }),
     rpc(r.t, "rider_settle_errand", { p_errand_id: id, p_cash_collected_centavos: due }),
   ]);
   const delivered = won(settle);
