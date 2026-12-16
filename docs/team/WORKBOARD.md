@@ -31,6 +31,7 @@
 - Staging check · `docs/staging-check-2026-12-10` · started 2026-12-10 · no new features: refresh stale status docs, open `staging` → `main` (starts nightly e2e), redeploy web-admin from staging, click through `PILOT_CHECKLIST.md` in admin + app
 - F1.1 · `feat/F1.1-semaphore-sms-hook` · started 2026-12-10 · P2 real SMS OTP: Supabase Send SMS Hook → Semaphore Edge Function, built and tested without credits; goes live once Semaphore credits + sender name are in place
 - F7.5 follow-up · not started · Bogo fare locked per-km ₱5 + ₱2/km (2026-12-09, `PHASE1_LOCKED.md`), but "Delivery from ₱55" still shows in the customer app (home banner, store page, `StoreCard`) and the web-admin sidebar, read from `PHASE1_BOGO.deliveryFeeBasePhp`; make them follow the zone's fare config
+- F5.2 / F5.3 location checks · `fix/rider-location-checks` · 2026-12-16 · migration `20251220090000` **not on hosted** (SQL tests pass there, rolled back) · rider positions must be valid coordinates, inside the zone or within 1 km, and are written at most every 5 s · **next: PR to staging after #62, then `npx supabase db push --linked`**
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
