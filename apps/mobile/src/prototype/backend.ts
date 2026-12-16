@@ -768,6 +768,13 @@ export async function declineErrand(errandId: string): Promise<{ errand?: Errand
   return { errand: update(errandId, { status: ErrandStatus.AwaitingRider, confirmExpiresAt: null }) };
 }
 
+/** F5.2 — the rider gives the job back; the customer picks again. */
+export async function releaseErrand(errandId: string): Promise<{ error?: string }> {
+  await protoDelay(500);
+  update(errandId, { status: ErrandStatus.AwaitingRider, confirmExpiresAt: null });
+  return {};
+}
+
 export async function advanceErrand(errandId: string, toStatus: ErrandStatus): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(500);
   if (toStatus === ErrandStatus.Delivered) return { error: "Settle the cash at the door to complete delivery." };

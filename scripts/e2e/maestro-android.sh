@@ -108,6 +108,9 @@ run_flow() {
   for attempt in 1 2; do
     echo "::group::$name (attempt $attempt)"
     adb logcat -c || true
+    # Riders are offered only with a location from the last 10 minutes (20251217090000); the seeded
+    # rider's presence is older than that by now.
+    node scripts/e2e/refresh-device-rider.mjs || echo "::warning::could not refresh the device rider's location"
     # Both dirs the same, flattened: maestro.log, commands JSON and failure screenshots together.
     if maestro test "${ENV_ARGS[@]}" \
       --format junit --output "$OUT/$name-$attempt.xml" \

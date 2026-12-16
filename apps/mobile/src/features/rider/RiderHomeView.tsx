@@ -1,4 +1,4 @@
-import { nextRiderStatus, type EarningsSummary } from "@norte/shared";
+import { PHASE1_BOGO, nextRiderStatus, type EarningsSummary } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -168,7 +168,7 @@ function Now(p: RiderHomeViewProps) {
           <EmptyState
             icon="radio-outline"
             title="Waiting for a customer"
-            body="Customers near you can pick you now. Your phone buzzes when someone does. Keep Norte open so your location stays fresh."
+            body={`Customers near you can pick you now. Your phone buzzes when someone does. Keep Norte open: after ${PHASE1_BOGO.riderLocationMaxAgeMinutes} minutes closed, customers can't pick you.`}
           />
         </Card>
       );

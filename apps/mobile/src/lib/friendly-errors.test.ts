@@ -26,6 +26,18 @@ describe("friendlyError", () => {
     expect(friendlyError("Choose a barangay from the list")).toMatch(/pick your barangay/i);
   });
 
+  it("explains a rider who gave a job back or went quiet (F5.2)", () => {
+    expect(friendlyError("rider location is out of date")).toBe(
+      "That rider hasn't been active for a while. Please pick another one.",
+    );
+    expect(friendlyError("This rider gave this errand back. Pick another one.")).toBe(
+      "This rider gave this errand back. Pick another one.",
+    );
+    expect(friendlyError("This job can't be given back now. Contact Norte.")).toBe(
+      "This job can't be given back now. Contact Norte.",
+    );
+  });
+
   it("never shows database wording", () => {
     const out = friendlyError('duplicate key value violates unique constraint "errands_pkey"');
     expect(out).not.toMatch(/constraint|key|errands/i);
