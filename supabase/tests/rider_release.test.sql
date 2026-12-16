@@ -121,7 +121,7 @@ reset role;
 select is((select reason || ' from ' || from_status from public.errand_rider_releases where errand_id = pg_temp.eid('rl pabili')),
   'vehicle from confirmed', 'ops sees why and when');
 select is((select note from public.errand_status_events where errand_id = pg_temp.eid('rl pabili')
-           and to_status = 'awaiting_rider' order by created_at desc limit 1), 'vehicle', 'the status history keeps the reason');
+           and from_status = 'confirmed' and to_status = 'awaiting_rider'), 'vehicle', 'the status history keeps the reason');
 select is((select array_agg(kind) from public.push_outbox where recipient_id = pg_temp.u('c1')), array['rider_unavailable'],
   'the customer is told to pick someone else');
 select is((select count(*)::int from public.push_outbox where recipient_id = pg_temp.u('d1')), 0, 'rider A gets no push');
@@ -182,7 +182,7 @@ select public.rider_advance_errand(pg_temp.eid('rl shopping'), 'purchasing');
 select throws_like(format('select public.rider_release_errand(%L, %L)', pg_temp.eid('rl shopping'), 'emergency'),
   '%can''t be given back%', 'while shopping the rider cannot give it back');
 select public.rider_submit_receipt(pg_temp.eid('rl shopping'), pg_temp.eid('rl shopping') || '/r.jpg', 'image/jpeg', 15000);
-select public.rider_advance_errand(pg_temp.eid('rl shopping'), 'in_transit');
+-- The receipt moved it to in_transit.
 select throws_like(format('select public.rider_release_errand(%L, %L)', pg_temp.eid('rl shopping'), 'emergency'),
   '%can''t be given back%', 'or while delivering');
 select is((select status from public.errands where id = pg_temp.eid('rl shopping')), 'in_transit', 'the errand is unchanged');

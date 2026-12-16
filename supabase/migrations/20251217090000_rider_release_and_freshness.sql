@@ -705,4 +705,4 @@ $$;
 
 revoke all on function public.rider_location_is_fresh(timestamptz) from public, anon, authenticated, service_role;
 revoke all on function public.rider_release_errand(uuid, text) from public, anon, authenticated, service_role;
-grant execute on function public.rider_release_errand(uuid, text) to authenticated;
+grant execute on function public.rider_release_errand(uuid, text) to authenticated, service_role;
