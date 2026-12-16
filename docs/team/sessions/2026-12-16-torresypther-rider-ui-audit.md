@@ -31,7 +31,7 @@ problems (touch targets, states, contrast, kit use, outdoor readability); fix pa
   (`JobInfo`, `CustomerLine`), and "Pin was wrong?" / "Can't do this job?" sitting above the stage's
   main action in `ActiveJobCard`.
 - Map pins not seen in the prototype (tiles don't load offline); the page HTML was checked instead.
-- Nothing committed.
+- Committed as `8bd415b` and pushed to `origin/xyp-frontend` (2026-12-16).
 
 ## Verification
 - `pnpm typecheck`: pass. `pnpm test`: 953 pass (shared 599, web-admin 28, mobile 326).
