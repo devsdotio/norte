@@ -23,7 +23,8 @@ Pull `origin/staging` (up to PR 61, `7cbac84`) into `xyp-frontend`.
 - None.
 
 ## Not done / loose ends
-- `apps/mobile/app.config.ts` and `google-services.json` (own EAS/Firebase project) stay uncommitted on purpose; `apps/web-admin/tsconfig.tsbuildinfo` is a build artifact, also uncommitted. The merge did not touch them.
+- `apps/mobile/app.config.ts` and `google-services.json` (own EAS/Firebase project) stay uncommitted on purpose. Later the same day they were hidden locally with `git update-index --skip-worktree` (this machine only; undo with `--no-skip-worktree`). A pull that changes either file upstream will stop on them.
+- `apps/web-admin/tsconfig.tsbuildinfo` was tracked by mistake (already matched by `*.tsbuildinfo`): untracked in `00a5da5`, pushed.
 - Our F9.5 suki / F7.3 ratings screens not checked in the app next to the new budget-approval and give-back flows.
 - `docs/PHASE1_STATUS.md` infra line still says 44 migrations (repo has 49, head `20251218090000`); `AGENTS.md` is current.
 
@@ -33,4 +34,5 @@ Pull `origin/staging` (up to PR 61, `7cbac84`) into `xyp-frontend`.
 - SQL tests not run here.
 
 ## For Rendyll
+- `apps/web-admin/tsconfig.tsbuildinfo` is no longer tracked (`00a5da5`); your local copy stays, git just stops showing it.
 - `xyp-frontend` now has your PRs 57–61 on top of F7.3 ratings and F9.5 suki. No new migrations from our side.
