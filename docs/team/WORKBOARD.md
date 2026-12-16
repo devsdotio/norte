@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-16 · by Torresypther with Claude Code (staging to PR 61 merged into `xyp-frontend`, not pushed)
+**Last updated:** 2026-12-16 · by Torresypther with Claude Code (staging to PR 61 merged into `xyp-frontend`, pushed)
 
 ## Dev A — Rendyll · in progress
 
@@ -47,7 +47,7 @@
 - F7.3 ratings part 1 + tracker fixes · `xyp-frontend` · built 2026-12-14, committed `dbe57c7`, pushed 2026-12-15 · taken over from Dev A's "Rewards and ratings" claim with the developer's OK (tell Rendyll) · migration `20251214090000_errand_ratings.sql` **on hosted 2026-12-14** (SQL `errand_ratings` 34/34 + `permission_matrix` 11/11 there first, rolled back) · app code still uncommitted · customer "How was your rider?" card, Activity "Rate rider" pill, ★ average in the picker · status-card stepper no longer overflows (kit `StepProgress`, also the rider job card and onboarding header) · opening an errand no longer flashes the order form · plan `docs/superpowers/plans/2026-12-14-rider-rating-and-tracker-fixes.md` · log `sessions/2026-12-14-torresypther-ratings.md`
 - Chat motion polish (F5.5 files, Rendyll's) · `xyp-frontend` · committed `ceaae65` on `xyp-frontend`, pushed 2026-12-15 · bubbles spring in, send/seen/report motions, reduced-motion aware · tell Rendyll
 - F9.5 suki riders · `xyp-frontend` · **built 2026-12-14, committed `dbe57c7`, pushed 2026-12-15** · ADR-045: customer saves a rider after 3 delivered errands (max 10), books them in one tap (nickname removed by `20251216090000`, on hosted); rider list stays nearest first · migration `20251215090000_customer_sukis.sql` **on hosted 2026-12-14** (SQL `customer_sukis` 40/40 + `permission_matrix` 11/11 on hosted, rolled back) · F9.x is Dev A's claim: taken as new F9.5 (tell Rendyll) · plan `docs/superpowers/plans/2026-12-14-suki-riders.md` · checked in the browser prototype (suki card, Home row, one-tap booking, Your suki screen) · next: rider notice text → phone check
-- Staging sync · `xyp-frontend` · staging to PR 61 (F5.2 rider gives a job back, F6.5 over-budget approval, KYC queue fix) merged 2026-12-16 (`34a9fa1`), **not pushed** · no conflicts · 953 tests pass · log `sessions/2026-12-16-torresypther-staging-merge.md`
+- Staging sync · `xyp-frontend` · staging to PR 61 (F5.2 rider gives a job back, F6.5 over-budget approval, KYC queue fix) merged 2026-12-16 (`34a9fa1`), pushed · no conflicts · 953 tests pass · log `sessions/2026-12-16-torresypther-staging-merge.md`
 - EAS (F5.6) · `xyp-frontend` · own project `@xy_pher/norte` in `apps/mobile/app.config.ts` + own Firebase `norte-mo` in `google-services.json`, **both uncommitted, don't merge** · FCM V1 key on EAS · first build failed (run from repo root) · next: `EXPO_PUBLIC_SUPABASE_ANON_KEY` on EAS, `development` build from `apps/mobile` · log `sessions/2026-12-13-torresypther-main-sync-eas.md`
 
 ## Up next (shared, ordered)

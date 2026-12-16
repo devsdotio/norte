@@ -12,7 +12,7 @@ features: [F5.2, F6.5, F4]
 Pull `origin/staging` (up to PR 61, `7cbac84`) into `xyp-frontend`.
 
 ## Done
-- Merge commit `34a9fa1` on `xyp-frontend`, no conflicts. **Not pushed.**
+- Merge commit `34a9fa1` on `xyp-frontend`, no conflicts, pushed to `origin/xyp-frontend`.
 - Brought in from staging (Rendyll's pilot-safety PRs):
   - PR 57: admin KYC queue names its link to `profiles`.
   - PR 58/59 F5.2: riders can give a job back before buying; riders with a location older than 10 min are not offered. Migration `20251217090000_rider_release_and_freshness.sql` (on hosted).
