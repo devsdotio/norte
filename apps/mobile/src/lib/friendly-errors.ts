@@ -25,6 +25,7 @@ const KNOWN: readonly [RegExp, string][] = [
   [/estimated goods required/i, "Add a rough total for your items so your rider knows how much to bring."],
   [/cannot select self/i, "You can't pick yourself as the rider."],
   [/rider (not online|is outside)/i, "That rider just went offline. Please pick another one."],
+  [/over_budget_needs_approval/i, "This is more than the customer's budget. Ask them to approve the new total first."],
   [/rider location is out of date/i, "That rider hasn't been active for a while. Please pick another one."],
   [/rider already has an active errand/i, "That rider is busy with another errand. Please pick another one."],
   [/rider does not accept (pabili|padeliver)/i, "That rider doesn't take this kind of errand. Please pick another one."],

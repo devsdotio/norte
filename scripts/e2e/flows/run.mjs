@@ -12,7 +12,7 @@
 import { check, failures, makeAdmin, stack } from "../lib.mjs";
 import { Stop } from "./errand.mjs";
 
-const FLOWS = ["pabili-cod", "pabili-pay-store", "padeliver", "cancel-to-settle", "over-cap-receipt", "suspend", "rider-release"];
+const FLOWS = ["pabili-cod", "pabili-pay-store", "padeliver", "cancel-to-settle", "over-cap-receipt", "suspend", "rider-release", "over-budget"];
 const PHONES_PER_FLOW = 4;
 
 const wanted = process.argv.slice(2);
@@ -33,7 +33,7 @@ function freeTag() {
   throw new Error("No free phone tag left for 6399903xxxxx on this stack. Use a fresh stack.");
 }
 const tag = freeTag();
-// slot: the flow's index in FLOWS (0–6); 9 is the runner's admin.
+// slot: the flow's index in FLOWS (0–7); 9 is the runner's admin.
 const phone = (slot, i) => `6399903${slot}${tag}${String(i).padStart(2, "0")}`;
 
 let admin;

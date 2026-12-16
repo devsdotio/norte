@@ -142,3 +142,15 @@ describe("chat messages (F5.5)", () => {
     expect(showPushInForeground({ kind: "delivered", errandId: ERRAND }, "customer", ERRAND)).toBe(true);
   });
 });
+
+describe("budget pushes (F6.5)", () => {
+  it("a rider's request goes to the customer and opens the errand", () => {
+    expect(pushAudience("budget_request")).toBe("customer");
+    expect(pushRoute({ kind: "budget_request", errandId: ERRAND }, "customer")).toBe(`/request?errand=${ERRAND}`);
+  });
+
+  it("the answer goes to the rider and opens Jobs", () => {
+    expect(pushAudience("budget_answer")).toBe("rider");
+    expect(pushRoute({ kind: "budget_answer", errandId: ERRAND }, "rider")).toBe("/(rider)/(tabs)/jobs");
+  });
+});

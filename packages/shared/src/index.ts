@@ -20,6 +20,7 @@ export * from "./domain/errand-transitions";
 export * from "./domain/errand-chat";
 export * from "./domain/ratings";
 export * from "./domain/rider-release";
+export * from "./domain/goods-budget";
 export * from "./domain/suki";
 export * from "./domain/match";
 export * from "./domain/app-lock";

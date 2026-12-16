@@ -19,6 +19,7 @@
 -- The chat RPCs (F5.5: errand_threads, send_errand_message, mark_errand_messages_read, report_errand_message,
 -- admin_errand_messages, admin_review_message_report) are checked by actor in errand_chat.test.sql.
 -- rider_release_errand (F5.2) is checked by actor in rider_release.test.sql.
+-- rider_request_budget, customer_answer_budget and admin_answer_budget (F6.5) are checked by actor in goods_budget.test.sql.
 --
 -- Actors: anon (signed out) · c_own (owns the errands) · c_other · c_susp (suspended) · r_pick (picked rider)
 -- · r_other (approved, not picked) · r_pend (pending KYC) · adm (admin through service_role) · notadm

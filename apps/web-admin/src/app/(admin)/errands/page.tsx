@@ -1,10 +1,12 @@
 import { AdminHeader } from "@/components/admin/header";
+import { BudgetRequestsTable } from "@/components/errands/budget-requests-table";
 import { CancelCasesTable } from "@/components/errands/cancel-cases-table";
 import { ErrandsTable } from "@/components/errands/errands-table";
 import { MessageReportsTable } from "@/components/errands/message-reports-table";
 import { PinReportsTable } from "@/components/errands/pin-reports-table";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
+import { fetchPendingBudgetRequests } from "@/lib/admin/budget-requests";
 import { ACTIVE_ERRAND_STATUSES } from "@/lib/admin/dashboard";
 import { fetchOpenMessageReports } from "@/lib/admin/errand-chat";
 import { fetchOpenCancelCases, fetchReceipts, fetchRecentErrands } from "@/lib/admin/errands";
@@ -12,12 +14,18 @@ import { fetchDropoffPhotoUrls, fetchOpenPinReports } from "@/lib/admin/pin-repo
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 export default async function ErrandsPage() {
-  const [errands, cases, pins, reports] = await Promise.allSettled([
+  const [errands, cases, pins, reports, budgets] = await Promise.allSettled([
     fetchRecentErrands(),
     fetchOpenCancelCases(),
     fetchOpenPinReports(),
     fetchOpenMessageReports(),
+    fetchPendingBudgetRequests(),
   ]);
+  const pendingBudgets = budgets.status === "fulfilled" ? budgets.value : [];
+  const budgetsError =
+    budgets.status === "rejected"
+      ? friendlyAdminError(budgets.reason, "We couldn't load the budget requests. Refresh the page to try again.")
+      : null;
   const rows = errands.status === "fulfilled" ? errands.value : [];
   const loadError =
     errands.status === "rejected"
@@ -87,6 +95,21 @@ export default async function ErrandsPage() {
           Receipt amounts and photos are missing from the tables below. Refresh the page to try again.
         </Notice>
       )}
+
+      {budgetsError ? (
+        <Notice tone="danger" title="Couldn't load budget requests" className="mb-4">
+          {budgetsError}
+        </Notice>
+      ) : pendingBudgets.length > 0 ? (
+        <Card className="mb-4">
+          <CardTitle className="mb-1">Waiting for a bigger budget ({pendingBudgets.length})</CardTitle>
+          <p className="mb-2 text-xs text-ink-muted">
+            The rider is in the store and the items cost more than 110% of the customer&apos;s budget. The customer
+            answers in the app; if they call instead, answer for them here with what they said.
+          </p>
+          <BudgetRequestsTable rows={pendingBudgets} />
+        </Card>
+      ) : null}
 
       {casesError ? (
         <Notice tone="danger" title="Couldn't load errands to settle" className="mb-4">

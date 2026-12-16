@@ -47,6 +47,21 @@ grant execute on function pg_temp.act_as(text) to public;
 create function pg_temp.eid(p_desc text) returns uuid language sql security definer as
   'select id from public.errands where description = p_desc';
 grant execute on function pg_temp.eid(text) to public;
+-- F6.5 (20251218090000): a receipt above 110% of the budget needs an approved request first. The rider asks, the
+-- customer approves, and the rider acts again.
+create function pg_temp.approve_budget(p_errand uuid, p_total bigint) returns void language plpgsql as $f$
+declare
+  v_rider uuid := (select rider_id from public.errands where id = p_errand);
+  v_customer uuid := (select customer_id from public.errands where id = p_errand);
+  v_request uuid;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', v_rider, 'role', 'authenticated')::text, true);
+  select id into v_request from public.rider_request_budget(p_errand, p_total);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_customer, 'role', 'authenticated')::text, true);
+  perform public.customer_answer_budget(v_request, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_rider, 'role', 'authenticated')::text, true);
+end $f$;
+grant execute on function pg_temp.approve_budget(uuid, bigint) to public;
 create function pg_temp.errand(p_desc text) returns public.errands language sql security definer as
   'select * from public.errands where description = p_desc';
 grant execute on function pg_temp.errand(text) to public;
@@ -96,6 +111,7 @@ select public.rider_update_declared_cash(150000);
 -- 1. receipt_under_cap_ok ------------------------------------------------------------------
 select pg_temp.shopping('00000000-0000-4000-8000-0000000013c1', 'oc under', 10000);
 select is((pg_temp.errand('oc under')).goods_cap_centavos, 30000::bigint, 'the errand records the ₱300 cap');
+select pg_temp.approve_budget(pg_temp.eid('oc under'), 30000);
 select is((select status from public.rider_submit_receipt(pg_temp.eid('oc under'), pg_temp.eid('oc under') || '/r.jpg', 'image/jpeg', 30000)),
   'in_transit', 'receipt_under_cap_ok: a receipt at the cap needs no confirmation');
 select is((pg_temp.errand('oc under')).receipt_over_cap_confirmed_at, null::timestamptz,
@@ -111,6 +127,7 @@ select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('oc over'), pg
   'P0001', 'over_new_customer_cap', 'receipt_over_cap_needs_confirm: an explicit false is refused too');
 select is((pg_temp.errand('oc over')).status, 'purchasing', 'receipt_over_cap_needs_confirm: the errand stays in purchasing');
 select is(pg_temp.receipts('oc over'), 0, 'receipt_over_cap_needs_confirm: no receipt is recorded');
+select pg_temp.approve_budget(pg_temp.eid('oc over'), 45000);
 select is((select status from public.rider_submit_receipt(pg_temp.eid('oc over'), pg_temp.eid('oc over') || '/r.jpg', 'image/jpeg', 45000, true)),
   'in_transit', 'receipt_over_cap_confirmed_is_stamped: a confirmed over-cap receipt is accepted');
 select is((pg_temp.errand('oc over')).receipt_over_cap_confirmed_at, now(),
@@ -126,6 +143,7 @@ set local role authenticated;
 select pg_temp.shopping('00000000-0000-4000-8000-0000000013c3', 'oc no cap', 10000);
 select is((pg_temp.errand('oc no cap')).goods_cap_centavos, null::bigint, 'the errand has no cap');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000013d1');
+select pg_temp.approve_budget(pg_temp.eid('oc no cap'), 90000);
 select is((select status from public.rider_submit_receipt(pg_temp.eid('oc no cap'), pg_temp.eid('oc no cap') || '/r.jpg', 'image/jpeg', 90000)),
   'in_transit', 'receipt_no_cap_errand_unchanged: a large receipt needs no confirmation');
 select is((pg_temp.errand('oc no cap')).receipt_over_cap_confirmed_at, null::timestamptz,
