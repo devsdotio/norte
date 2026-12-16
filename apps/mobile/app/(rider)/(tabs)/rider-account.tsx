@@ -221,7 +221,7 @@ export default function RiderAccountScreen() {
               right={
                 <KitButton
                   variant="quiet"
-                  label="Refresh"
+                  label="Send now"
                   onPress={() => void work.sendLocation().then(setLocationNote)}
                   loading={work.busy === "loc"}
                 />

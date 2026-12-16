@@ -24,7 +24,9 @@ export function StatusPill({
   return (
     <View style={[styles.pill, { backgroundColor: t.bg }]}>
       {icon ? <Icon name={icon} size={14} color={t.fg} /> : null}
-      <Text style={[styles.pillText, { color: t.fg }]}>{label}</Text>
+      <Text style={[styles.pillText, { color: t.fg }]} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }

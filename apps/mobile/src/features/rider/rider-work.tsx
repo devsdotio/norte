@@ -144,7 +144,7 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
       setRiderError(null);
     } catch (err: unknown) {
       // What was read before stays on screen: a signal drop must not empty a working rider's app.
-      setRiderError(err instanceof Error ? err.message : "We couldn't load your rider details.");
+      setRiderError(err instanceof Error ? err.message : "We couldn't load your rider details. Pull down to try again.");
     }
     // Credit and earnings on their own: if one can't load, the rest still works.
     void fetchCreditSummary().then(setCredit, () => setCredit(null));
@@ -165,7 +165,7 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
       // A newer read is on its way or already shown.
       if (read !== jobsRead.current) return;
       if (picks.error || jobs.error || !picks.errands || !jobs.errands) {
-        if (!quiet) setJobsError(picks.error ?? jobs.error ?? "We couldn't load your jobs.");
+        if (!quiet) setJobsError(picks.error ?? jobs.error ?? "We couldn't load your jobs. Pull down to try again.");
         return;
       }
       setJobsError(null);

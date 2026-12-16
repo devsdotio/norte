@@ -208,9 +208,7 @@ function Figure({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   title: {
-    ...type.title,
-    fontSize: 19,
-    lineHeight: 24,
+    ...type.section,
     color: color.text,
   },
   today: {

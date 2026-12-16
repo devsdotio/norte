@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   when: {
-    ...type.micro,
+    ...type.caption,
     color: color.textMuted,
   },
   errand: {

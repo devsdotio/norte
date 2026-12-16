@@ -120,9 +120,7 @@ const styles = StyleSheet.create({
     color: color.text,
   },
   title: {
-    ...type.title,
-    fontSize: 19,
-    lineHeight: 24,
+    ...type.section,
     color: color.text,
   },
   actions: {

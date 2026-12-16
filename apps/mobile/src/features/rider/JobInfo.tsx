@@ -6,7 +6,7 @@ import { Icon, color, space, type, type IconName } from "@/components/kit";
 export function JobInfo({ icon, children }: { icon: IconName; children: string }) {
   return (
     <View style={styles.row}>
-      <Icon name={icon} size={16} color={color.textMuted} />
+      <Icon name={icon} size={18} color={color.textMuted} />
       <Text style={styles.text} numberOfLines={2}>
         {children}
       </Text>
@@ -20,10 +20,10 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: space.sm,
   },
+  // Body size in text colour: these lines carry the drop-off, budget and cash, read in the sun.
   text: {
-    ...type.caption,
-    fontSize: 14,
-    color: color.textMuted,
+    ...type.body,
+    color: color.text,
     flex: 1,
   },
 });

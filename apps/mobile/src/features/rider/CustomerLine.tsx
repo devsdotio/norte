@@ -14,7 +14,7 @@ export function CustomerLine({ customer }: { customer: ErrandCustomer | null | u
   return (
     <View style={{ gap: space.xs }}>
       <View style={styles.row}>
-        <Icon name="person-outline" size={16} color={color.textMuted} />
+        <Icon name="person-outline" size={18} color={color.textMuted} />
         <Text style={styles.text} numberOfLines={2}>
           <Text style={styles.name}>{customer.displayName}</Text>
           {` · ${label.text}`}
@@ -24,7 +24,9 @@ export function CustomerLine({ customer }: { customer: ErrandCustomer | null | u
       {customer.isSuki ? (
         <View style={styles.suki} accessible accessibilityLabel="Your suki customer. They saved you to book you directly.">
           <Icon name="heart" size={13} color={color.coral} />
-          <Text style={styles.sukiText}>Your suki customer</Text>
+          <Text style={styles.sukiText} numberOfLines={1}>
+            Your suki customer
+          </Text>
         </View>
       ) : null}
     </View>
@@ -38,8 +40,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   text: {
-    ...type.caption,
-    fontSize: 14,
+    ...type.body,
     color: color.textMuted,
     flex: 1,
   },
@@ -59,7 +60,6 @@ const styles = StyleSheet.create({
   },
   sukiText: {
     ...type.caption,
-    fontSize: 12,
     fontFamily: font.semibold,
     color: color.text,
   },

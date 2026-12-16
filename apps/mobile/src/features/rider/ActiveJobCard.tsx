@@ -167,31 +167,6 @@ export function ActiveJobCard({
 
       <JobMap job={job} navigate />
 
-      {canReportWrongPin(job.status) && pinsLeft.length > 0 ? (
-        <KitButton
-          variant="quiet"
-          icon="flag-outline"
-          label="Pin was wrong?"
-          onPress={pinReport.onOpen}
-          disabled={locked}
-        />
-      ) : pinReport.reported.length > 0 ? (
-        <JobInfo icon="flag-outline">Pin reported. Norte will follow up; your fee stays the same.</JobInfo>
-      ) : null}
-
-      {release && riderReleasable(job.status) ? (
-        <KitButton
-          variant="quiet"
-          icon="return-up-back-outline"
-          label="Can't do this job?"
-          onPress={release.onOpen}
-          disabled={locked}
-        />
-      ) : job.status === ErrandStatus.Purchasing || job.status === ErrandStatus.InTransit ? (
-        // Goods may be in hand or bought with the rider's cash: ops sorts it out (an admin cancel opens a case to settle).
-        <JobInfo icon="help-circle-outline">Problem with this job? Contact Norte.</JobInfo>
-      ) : null}
-
       <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />
 
       {isPabili && job.status === ErrandStatus.Purchasing ? (
@@ -251,8 +226,10 @@ export function ActiveJobCard({
             {settle.tipCentavos > 0 ? <SummaryRow label="Tip" value={peso(settle.tipCentavos)} /> : null}
             <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
           </View>
-          <View style={styles.pair}>
-            <View style={{ flex: 1 }}>
+          {/* Stacked, not side by side: full-width fields at the door, one-handed. */}
+          <View style={styles.fields}>
+            {/* A gap between the field and "Exact", so a thumb doesn't hit both. */}
+            <View style={styles.fields}>
               <TextField
                 label="Cash collected"
                 prefix="₱"
@@ -270,7 +247,7 @@ export function ActiveJobCard({
                 disabled={settle.busy || locked}
               />
             </View>
-            <View style={{ flex: 1 }}>
+            <View>
               <TextField
                 label="Tip (optional)"
                 prefix="₱"
@@ -304,15 +281,39 @@ export function ActiveJobCard({
           />
         </>
       ) : null}
+
+      {/* The exits come after the stage's main action, so the one button the rider needs every time stays first. */}
+      {canReportWrongPin(job.status) && pinsLeft.length > 0 ? (
+        <KitButton
+          variant="quiet"
+          icon="flag-outline"
+          label="Pin was wrong?"
+          onPress={pinReport.onOpen}
+          disabled={locked}
+        />
+      ) : pinReport.reported.length > 0 ? (
+        <JobInfo icon="flag-outline">Pin reported. Norte will follow up; your fee stays the same.</JobInfo>
+      ) : null}
+
+      {release && riderReleasable(job.status) ? (
+        <KitButton
+          variant="quiet"
+          icon="return-up-back-outline"
+          label="Can't do this job?"
+          onPress={release.onOpen}
+          disabled={locked}
+        />
+      ) : job.status === ErrandStatus.Purchasing || job.status === ErrandStatus.InTransit ? (
+        // Goods may be in hand or bought with the rider's cash: ops sorts it out (an admin cancel opens a case to settle).
+        <JobInfo icon="help-circle-outline">Problem with this job? Contact Norte.</JobInfo>
+      ) : null}
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
   title: {
-    ...type.title,
-    fontSize: 19,
-    lineHeight: 24,
+    ...type.section,
     color: color.text,
   },
   stage: {
@@ -330,8 +331,7 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     marginTop: -space.sm,
   },
-  pair: {
-    flexDirection: "row",
+  fields: {
     gap: space.sm,
   },
 });

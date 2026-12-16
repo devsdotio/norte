@@ -360,7 +360,7 @@ export default function RiderVehicleScreen() {
               photoDone
                 ? requiredFields.length > 0
                   ? "Save and continue"
-                  : "Continue"
+                  : "Continue to review"
                 : "Take the unit photo first"
             }
             icon={photoDone ? "arrow-forward" : undefined}
@@ -404,7 +404,7 @@ export default function RiderVehicleScreen() {
               ) : photoDone ? (
                 <StatusPill tone="muted" label="Retake" />
               ) : (
-                <StatusPill tone="coral" icon="camera" label="Capture" />
+                <StatusPill tone="coral" icon="camera" label="Take photo" />
               )
             }
           />
