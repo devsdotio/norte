@@ -1,7 +1,7 @@
 // Pabili, the customer pays the store (customer_paid_seller): ₱800 for a new customer. No cap (the
 // rider fronts nothing), no float hold, and the door total is the fees only.
 import { makeCustomer, makeReadyRider } from "../lib.mjs";
-import { advance, dropoffProof, errand, expect, ledger, order, pickAndAccept, presence, receipt, settleAndCheck, show, sumCredit } from "./errand.mjs";
+import { advance, commissionOf, dropoffProof, errand, expect, ledger, order, pickAndAccept, presence, receipt, settleAndCheck, show, sumCredit } from "./errand.mjs";
 
 const GOODS = 80000, RECEIPT = 78000;
 
@@ -16,7 +16,7 @@ export default async function pabiliPayStore({ phones }) {
   const credit0 = sumCredit(r.id), reserved0 = presence(r.id).reserved;
   const accepted = await pickAndAccept(c, r, e.id);
   expect("confirmed with no float hold", accepted.status === "confirmed" && accepted.reserved_float_centavos === 0 && presence(r.id).reserved === reserved0, { accepted, presence: presence(r.id) });
-  expect("commission still held at accept", show(ledger(e.id)) === show([`hold:${-Math.round(accepted.delivery_fee_centavos * 0.12)}`]), ledger(e.id));
+  expect("commission still held at accept", show(ledger(e.id)) === show([`hold:${-commissionOf(accepted.delivery_fee_centavos)}`]), ledger(e.id));
 
   await advance(r, e.id, "purchasing");
   await receipt(r, e.id, RECEIPT);

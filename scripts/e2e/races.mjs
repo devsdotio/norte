@@ -12,7 +12,7 @@
 // Leaves one permanent change on the shared stack: if payment_settings has no GCash details, the
 // top-up race sets them (top-ups are refused without them); the other settings are kept as they were.
 //
-// Credit arithmetic: c = commission = round(delivery fee × 0.12). Accept writes hold −c; cancel writes
+// Credit arithmetic: c = commission = commission_for_delivery_fee(delivery fee). Accept writes hold −c; cancel writes
 // release +c; settle writes release +c and commission −c. Credit baselines are taken BEFORE accept.
 //   SUPABASE_WORKDIR=<dir> SUPABASE_DB_CONTAINER=supabase_db_<project> pnpm test:e2e:races
 import { api, bogoPins, check, failures, makeAdmin, makeCustomer, makeReadyRider, png, rpc, srpc, stack } from "./lib.mjs";
@@ -58,7 +58,7 @@ const orderBody = (quoteId, description) => ({
   p_quote_id: quoteId, p_settlement_mode: "rider_fronts_cod", p_estimated_goods_centavos: GOODS,
   p_dropoff_landmark: "Plaza", p_description: description,
 });
-const commissionOf = (errandId) => Number(psql(`select round(delivery_fee_centavos * 0.12)::bigint from public.errands where id = '${errandId}'`));
+const commissionOf = (errandId) => Number(psql(`select public.commission_for_delivery_fee(delivery_fee_centavos) from public.errands where id = '${errandId}'`));
 const order = async (c, description) => need("create errand", await rpc(c.t, "create_errand_v2", orderBody(await quote(c), description))).j.id;
 
 /** Storage API upload by the rider; the bucket policies need the errand in the right status. */
@@ -173,7 +173,7 @@ async function receiptTwice() {
 
 async function cancelAndSettle() {
   const { r, id, credit0 } = await errandAt("in_transit");
-  const [due, commission] = psql(`select ${GOODS} + delivery_fee_centavos + service_fee_centavos || '|' || round(delivery_fee_centavos * 0.12)::bigint from public.errands where id = '${id}'`).split("|").map(Number);
+  const [due, commission] = psql(`select ${GOODS} + delivery_fee_centavos + service_fee_centavos || '|' || public.commission_for_delivery_fee(delivery_fee_centavos) from public.errands where id = '${id}'`).split("|").map(Number);
   const [cancel, settle] = await Promise.all([
     rpc(r.t, "cancel_active_errand", { p_errand_id: id }),
     rpc(r.t, "rider_settle_errand", { p_errand_id: id, p_cash_collected_centavos: due }),

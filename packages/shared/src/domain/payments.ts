@@ -16,7 +16,11 @@ export const DEFAULT_BOGO_DELIVERY_FEE_MIN_PHP = 50;
 /** @deprecated Use PHASE1_BOGO.deliveryFeeBasePhp */
 export const DEFAULT_BOGO_DELIVERY_FEE_MAX_PHP = 60;
 
-/** Pilot default — locked in PHASE1_BOGO */
+/**
+ * Norte's commission on the delivery fee (ADR-010, locked in PHASE1_LOCKED.md). The one app-side copy of the rate:
+ * `PHASE1_BOGO.commissionRateOnDelivery` reads it, and commission-rate.test.ts fails if the database
+ * (`commission_for_delivery_fee`) or the e2e scripts ever use another one.
+ */
 export const PILOT_PLATFORM_COMMISSION_RATE = 0.12;
 
 export function computePlatformCommissionOnDeliveryPhp(

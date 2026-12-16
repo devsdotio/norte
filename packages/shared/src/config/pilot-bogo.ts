@@ -2,6 +2,7 @@ import { VehicleTier } from "../domain/enums";
 import {
   DEFAULT_FLOAT_RESERVE_MULTIPLIER,
   DEFAULT_TIER_CASH_CAP_PHP,
+  PILOT_PLATFORM_COMMISSION_RATE,
 } from "../domain/payments";
 
 /**
@@ -27,8 +28,8 @@ export const PHASE1_BOGO = {
   newCustomerUntilDelivered: 2,
   floatReserveMultiplier: DEFAULT_FLOAT_RESERVE_MULTIPLIER,
   tierCashCapPhp: { ...DEFAULT_TIER_CASH_CAP_PHP },
-  /** Platform commission on delivery fee only during pilot */
-  commissionRateOnDelivery: 0.12,
+  /** Platform commission on delivery fee only during pilot. Pinned to `commission_for_delivery_fee` in SQL (commission-rate.test.ts). */
+  commissionRateOnDelivery: PILOT_PLATFORM_COMMISSION_RATE,
   /** Commission credit needed to go online (ADR-028). Default for `payment_settings`; ops can change it. */
   commissionWalletMinBalancePhp: 200,
   /** Smallest and largest single GCash top-up request (defaults for `payment_settings`). */
