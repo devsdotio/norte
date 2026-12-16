@@ -26,6 +26,15 @@ describe("friendlyError", () => {
     expect(friendlyError("Choose a barangay from the list")).toMatch(/pick your barangay/i);
   });
 
+  it("explains a receipt above the budget (F6.5)", () => {
+    expect(friendlyError("over_budget_needs_approval")).toBe(
+      "This is more than the customer's budget. Ask them to approve the new total first.",
+    );
+    expect(friendlyError("That total is within the budget. Go ahead and buy.")).toBe(
+      "That total is within the budget. Go ahead and buy.",
+    );
+  });
+
   it("explains a rider who gave a job back or went quiet (F5.2)", () => {
     expect(friendlyError("rider location is out of date")).toBe(
       "That rider hasn't been active for a while. Please pick another one.",

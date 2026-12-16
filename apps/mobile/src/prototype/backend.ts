@@ -45,6 +45,7 @@ import {
 } from "@norte/shared";
 
 import { pesoFromCentavos } from "../features/shared/money";
+import type { BudgetRequest } from "@/lib/budget-requests";
 import type { CustomerAddress } from "@/lib/customer-address";
 import type { CreditLedgerRow, CreditSummary, TopupRequestRow, TopupSettings } from "@/lib/rider-credit";
 import type { DeliveryQuote, RiderFeeQuote } from "@/lib/delivery-quote";
@@ -766,6 +767,46 @@ export async function acceptErrand(errandId: string): Promise<{ errand?: ErrandR
 export async function declineErrand(errandId: string): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(400);
   return { errand: update(errandId, { status: ErrandStatus.AwaitingRider, confirmExpiresAt: null }) };
+}
+
+// F6.5 — budget requests, newest last.
+const budgetRequests: BudgetRequest[] = [];
+
+export function budgetRequestsFor(errandId: string): BudgetRequest[] {
+  return budgetRequests.filter((r) => r.errandId === errandId).reverse().map((r) => ({ ...r }));
+}
+
+export async function requestBudget(
+  errandId: string,
+  goodsCentavos: number,
+  note: string | null,
+): Promise<{ request?: BudgetRequest; error?: string }> {
+  await protoDelay(400);
+  const errand = store.errands.get(errandId);
+  if (!errand) return { error: "We couldn't find that errand." };
+  for (const r of budgetRequests) if (r.errandId === errandId && r.status === "pending") r.status = "replaced";
+  const request: BudgetRequest = {
+    id: `budget-${budgetRequests.length + 1}`,
+    errandId,
+    status: "pending",
+    requestedCentavos: goodsCentavos,
+    budgetCentavos: errand.estimatedGoodsCentavos,
+    serviceFeeCentavos: errand.serviceFeeCentavos ?? 0,
+    note: note?.trim() || null,
+    createdAt: new Date().toISOString(),
+    decidedAt: null,
+  };
+  budgetRequests.push(request);
+  return { request };
+}
+
+export async function answerBudget(requestId: string, approve: boolean): Promise<{ request?: BudgetRequest; error?: string }> {
+  await protoDelay(400);
+  const request = budgetRequests.find((r) => r.id === requestId);
+  if (!request || request.status !== "pending") return { error: "This request was already answered." };
+  request.status = approve ? "approved" : "declined";
+  request.decidedAt = new Date().toISOString();
+  return { request: { ...request } };
 }
 
 /** F5.2 — the rider gives the job back; the customer picks again. */

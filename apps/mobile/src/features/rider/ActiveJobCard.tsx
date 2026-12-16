@@ -26,6 +26,7 @@ import {
 import { MessageButton } from "@/features/chat/MessageButton";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 
+import { BudgetRequestForm, type BudgetForm } from "./BudgetRequestForm";
 import { ADVANCE_LABEL, STATUS_LABEL, jobStepFor, jobSteps } from "./catalog";
 import { CustomerLine } from "./CustomerLine";
 import { JobInfo } from "./JobInfo";
@@ -90,6 +91,8 @@ type ActiveJobCardProps = {
   error?: string | null;
   onAdvance: () => void;
   receipt: ReceiptForm;
+  /** F6.5 — ask the customer for a bigger budget while shopping (not when they paid the store). */
+  budget?: BudgetForm;
   settle: SettleForm;
   dropoff: DropoffForm;
   pinReport: PinReportForm;
@@ -113,6 +116,7 @@ export function ActiveJobCard({
   dropoff,
   pinReport,
   release,
+  budget,
   sellerProof,
   customer,
 }: ActiveJobCardProps) {
@@ -194,6 +198,7 @@ export function ActiveJobCard({
         <View style={styles.stage}>
           <Text style={styles.stageTitle}>Receipt</Text>
           <Text style={styles.stageHint}>Photograph the store receipt, then head to the customer.</Text>
+          {budget ? <BudgetRequestForm form={budget} locked={locked} /> : null}
           <TextField
             label="Receipt total"
             testID="receipt-total"

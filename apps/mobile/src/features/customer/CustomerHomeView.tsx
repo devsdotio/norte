@@ -39,6 +39,7 @@ import type { SukiState } from "@/lib/suki";
 
 import { CATEGORIES, peso } from "./catalog";
 import { DeliverySection, type DeliverySectionProps } from "./DeliverySection";
+import { BudgetRequestCard, type BudgetRequestCardProps } from "./BudgetRequestCard";
 import { ErrandTracker } from "./ErrandTracker";
 import { RateRiderCard } from "./RateRiderCard";
 import { RiderPicker } from "./RiderPicker";
@@ -103,6 +104,8 @@ export type CustomerHomeViewProps = {
   /** Changes with every new error; the screen scrolls up to show it. */
   errorToken?: number;
   riderError: string | null;
+  /** F6.5 — the rider's request for a bigger budget, while it waits. */
+  budgetRequest?: BudgetRequestCardProps | null;
   onCreate: () => void;
   onRefreshStatus: () => void;
   /** F5.6 — cancel before the rider starts shopping. */
@@ -269,6 +272,10 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             <EmptyState icon="bag-handle-outline" loading title="Loading your errand…" />
           )}
         </Card>
+      ) : null}
+
+      {p.budgetRequest && p.errand?.status === ErrandStatus.Purchasing && !opening ? (
+        <BudgetRequestCard key="budget-request" {...p.budgetRequest} />
       ) : null}
 
       {p.errand && !opening ? (

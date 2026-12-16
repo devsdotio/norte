@@ -24,6 +24,7 @@ import {
   type SellerProofView,
   type SettleForm,
 } from "./ActiveJobCard";
+import type { BudgetForm } from "./BudgetRequestForm";
 import { secondsLeft } from "./catalog";
 import { openPicks } from "./home-state";
 import { IncomingJobCard } from "./IncomingJobCard";
@@ -53,6 +54,8 @@ export type RiderJobsViewProps = {
   settleFor: (job: ErrandRow) => SettleForm;
   dropoffFor: (job: ErrandRow) => DropoffForm;
   pinReportFor: (job: ErrandRow) => PinReportForm;
+  /** F6.5 — the budget box on a Pabili being bought with the rider's cash. */
+  budgetFor?: (job: ErrandRow) => BudgetForm | undefined;
   /** F5.2 — "Can't do this job?" on a job given back before anything is in hand. */
   releaseFor?: (job: ErrandRow) => ReleaseForm;
   /** F1.2 — the customer's name and track record per job, once loaded. */
@@ -199,6 +202,7 @@ function CurrentJobs(p: RiderJobsViewProps) {
                 dropoff={p.dropoffFor(job)}
                 pinReport={p.pinReportFor(job)}
                 release={p.releaseFor?.(job)}
+                budget={p.budgetFor?.(job)}
                 sellerProof={p.sellerProofFor?.(job) ?? null}
                 customer={p.customerFor?.(job) ?? null}
               />

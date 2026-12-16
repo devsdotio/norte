@@ -81,7 +81,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F6.2 | Customer prefund (Xendit GCash/Maya/QRPh) | Customer | 1 | [ ] |
 | F6.3 | Rider commission credit: prepaid top-up, held per job, deducted on delivery; ₱200 to go online (ADR-028) | Rider | 1 | [x] |
 | F6.4 | Credit ledger + rider earnings history (append-only, job_kind + job_id) | Rider / Admin | 1 | [~] |
-| F6.5 | Over-estimate / receipt mismatch approval flow | Customer / Rider | 1 | [ ] |
+| F6.5 | Over-estimate / receipt mismatch approval flow | Customer / Rider | 1 | [~] |
 
 ## 1.7 Trust, safety, admin
 

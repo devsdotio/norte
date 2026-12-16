@@ -43,6 +43,13 @@ import {
   type ErrandReceiptRow,
 } from "@/lib/errand-receipts";
 import {
+  answerBudget,
+  budgetDoorEstimateCentavos,
+  budgetState,
+  fetchBudgetRequests,
+  type BudgetRequest,
+} from "@/lib/budget-requests";
+import {
   attachSellerProof,
   fetchDropoffProof,
   proofSignedUrl,
@@ -139,6 +146,9 @@ export default function PabiliRequestScreen() {
   const [riderError, setRiderError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
+  // F6.5 — the rider's pending request for a bigger budget.
+  const [budgetRequest, setBudgetRequest] = useState<BudgetRequest | null>(null);
+  const [budgetBusy, setBudgetBusy] = useState(false);
   const [dropoffProof, setDropoffProof] = useState<DropoffProof | null>(null);
   const [cancelling, setCancelling] = useState(false);
   // An errand opened by id that hasn't loaded yet: the form stays hidden until it has (or failed).
@@ -361,6 +371,17 @@ export default function PabiliRequestScreen() {
     }
     if (!result.errand) return "We couldn't find that errand.";
     setCreated(result.errand);
+
+    // F6.5: requests and answers touch the errand, so a live reload brings them.
+    if (result.errand.kind === RequestKind.Pabili && result.errand.status === ErrandStatus.Purchasing) {
+      const budgetResult = await fetchBudgetRequests(result.errand.id);
+      if (!budgetResult.error) {
+        const latest = budgetState(budgetResult.requests).latest;
+        setBudgetRequest(latest?.status === "pending" ? latest : null);
+      }
+    } else {
+      setBudgetRequest(null);
+    }
 
     if (
       result.errand.kind === RequestKind.Pabili &&
@@ -690,6 +711,20 @@ export default function PabiliRequestScreen() {
     setQuote(null);
   }
 
+  async function onAnswerBudget(approve: boolean) {
+    if (!budgetRequest) return;
+    setBudgetBusy(true);
+    setRiderError(null);
+    const result = await answerBudget(budgetRequest.id, approve);
+    setBudgetBusy(false);
+    if (result.error) {
+      setRiderError(result.error);
+      if (created) void reloadErrand(created.id, true);
+      return;
+    }
+    setBudgetRequest(null);
+  }
+
   return (
     <>
       <CustomerHomeView
@@ -751,6 +786,17 @@ export default function PabiliRequestScreen() {
         error={error}
         errorToken={errorState?.token}
         riderError={riderError ?? (created?.status === ErrandStatus.AwaitingRider ? (handedBack ?? sukiMiss) : null)}
+        budgetRequest={
+          budgetRequest && created
+            ? {
+                request: budgetRequest,
+                doorEstimateCentavos: budgetDoorEstimateCentavos(created, budgetRequest),
+                busy: budgetBusy,
+                onApprove: () => void onAnswerBudget(true),
+                onKeep: () => void onAnswerBudget(false),
+              }
+            : null
+        }
         onCreate={() => void onCreate()}
         onRefreshStatus={onRefreshStatus}
         cancelling={cancelling}
