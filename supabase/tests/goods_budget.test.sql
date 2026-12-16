@@ -138,8 +138,11 @@ select is((select note from public.errand_budget_requests where id = pg_temp.req
 select is((select requested_goods_centavos || '/' || budget_goods_centavos from public.errand_budget_requests
            where id = pg_temp.req('gb cod')), '15000/10000', 'with the new total and the budget');
 select is((select service_fee_centavos from public.errand_budget_requests where id = pg_temp.req('gb cod')),
-  (select greatest(e.service_fee_centavos, coalesce(public.service_fee_for_goods(f.service_fee_bands, 15000), 0))
-   from public.errands as e join public.zone_fare_config as f on f.id = e.fare_config_id where e.id = pg_temp.eid('gb cod')),
+  -- As rider_submit_receipt charges it: the errand's own fare version, never below the quoted fee.
+  (select greatest(e.service_fee_centavos, coalesce((
+     select public.service_fee_for_goods(f.service_fee_bands, 15000)
+     from public.zone_fare_config as f where f.id = e.fare_config_id), 0))
+   from public.errands as e where e.id = pg_temp.eid('gb cod')),
   'and the service fee the customer would pay for it');
 select is(pg_temp.pushes('c1', 'budget_request'), 1, 'the customer gets a push');
 select ok((select (data ->> 'errandId')::uuid = pg_temp.eid('gb cod') and not data ? 'amountCentavos'
