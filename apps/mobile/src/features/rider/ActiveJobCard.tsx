@@ -6,6 +6,7 @@ import {
   isChatOpen,
   nextRiderStatus,
   reportablePins,
+  riderReleasable,
   type PinKind,
 } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
@@ -68,6 +69,11 @@ export type DropoffForm = {
   busy: boolean;
 };
 
+/** "Can't do this job?" (F5.2): opens ReleaseJobDialog. */
+export type ReleaseForm = {
+  onOpen: () => void;
+};
+
 /** "Pin was wrong" (ADR-031). */
 export type PinReportForm = {
   reported: PinKind[];
@@ -87,6 +93,8 @@ type ActiveJobCardProps = {
   settle: SettleForm;
   dropoff: DropoffForm;
   pinReport: PinReportForm;
+  /** F5.2 — give the job back while nothing is in hand. */
+  release?: ReleaseForm;
   sellerProof?: SellerProofView | null;
   /** F1.2 — the customer's name and track record; null until loaded or if hidden. */
   customer?: ErrandCustomer | null;
@@ -104,6 +112,7 @@ export function ActiveJobCard({
   settle,
   dropoff,
   pinReport,
+  release,
   sellerProof,
   customer,
 }: ActiveJobCardProps) {
@@ -164,6 +173,19 @@ export function ActiveJobCard({
         />
       ) : pinReport.reported.length > 0 ? (
         <JobInfo icon="flag-outline">Pin reported. Norte will follow up; your fee stays the same.</JobInfo>
+      ) : null}
+
+      {release && riderReleasable(job.status) ? (
+        <KitButton
+          variant="quiet"
+          icon="return-up-back-outline"
+          label="Can't do this job?"
+          onPress={release.onOpen}
+          disabled={locked}
+        />
+      ) : job.status === ErrandStatus.Purchasing || job.status === ErrandStatus.InTransit ? (
+        // Goods may be in hand or bought with the rider's cash: ops sorts it out (an admin cancel opens a case to settle).
+        <JobInfo icon="help-circle-outline">Problem with this job? Contact Norte.</JobInfo>
       ) : null}
 
       <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />

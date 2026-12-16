@@ -151,6 +151,8 @@ export default function PabiliRequestScreen() {
   const [sukiState, setSukiState] = useState<SukiState | null>(null);
   // Kept apart from riderError, which a rider-list reload clears: "Juan can't take this one" stays above the list.
   const [sukiMiss, setSukiMiss] = useState<string | null>(null);
+  // F5.2 — the rider gave the job back: the list reloads and says why.
+  const [handedBack, setHandedBack] = useState<string | null>(null);
   const pinnedName = pinned ? pinned.shortName : null;
   useEffect(() => {
     if (!params.suki || params.errand) return;
@@ -309,9 +311,18 @@ export default function PabiliRequestScreen() {
   // Reload riders when the errand or its status changes, not on every live reload.
   const createdRef = useRef(created);
   createdRef.current = created;
+  const lastStatusRef = useRef<{ id: string; status: ErrandStatus } | null>(null);
   useEffect(() => {
     const errand = createdRef.current;
+    const before = lastStatusRef.current;
+    lastStatusRef.current = errand ? { id: errand.id, status: errand.status } : null;
     if (!errand || errand.status !== ErrandStatus.AwaitingRider) return;
+    if (
+      before?.id === errand.id &&
+      (before.status === ErrandStatus.Confirmed || before.status === ErrandStatus.PickingUp)
+    ) {
+      setHandedBack("Your rider can't do this errand. Pick another one.");
+    }
     void loadRiders(errand);
   }, [created?.id, created?.status, loadRiders]);
 
@@ -332,6 +343,7 @@ export default function PabiliRequestScreen() {
       setCreated(result.errand);
       setRiders(null);
       setSukiMiss(null);
+      setHandedBack(null);
     }
   }
 
@@ -738,7 +750,7 @@ export default function PabiliRequestScreen() {
         refreshing={refreshing}
         error={error}
         errorToken={errorState?.token}
-        riderError={riderError ?? (created?.status === ErrandStatus.AwaitingRider ? sukiMiss : null)}
+        riderError={riderError ?? (created?.status === ErrandStatus.AwaitingRider ? (handedBack ?? sukiMiss) : null)}
         onCreate={() => void onCreate()}
         onRefreshStatus={onRefreshStatus}
         cancelling={cancelling}

@@ -9,6 +9,7 @@ import {
   phpToCentavos,
   riderEarnedCentavos,
   type PinKind,
+  type RiderReleaseReason,
 } from "@norte/shared";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
@@ -29,7 +30,7 @@ import {
   submitErrandReceipt,
   type PickedReceiptImage,
 } from "@/lib/errand-receipts";
-import { advanceErrand, fetchErrand, settleErrand, type ErrandRow } from "@/lib/errands";
+import { advanceErrand, fetchErrand, releaseErrand, settleErrand, type ErrandRow } from "@/lib/errands";
 import { haptics } from "@/lib/haptics";
 import {
   fetchDropoffProof,
@@ -65,6 +66,9 @@ export default function RiderJobsScreen() {
   const [pinReports, setPinReports] = useState<Set<string>>(new Set());
   const [pinJob, setPinJob] = useState<ErrandRow | null>(null);
   const [pinBusy, setPinBusy] = useState(false);
+  // F5.2 — the job whose "Can't do this job?" dialog is open.
+  const [releaseJob, setReleaseJob] = useState<ErrandRow | null>(null);
+  const [releaseBusy, setReleaseBusy] = useState(false);
   // F3.4 — what the customer said about paying the seller, per Padeliver job.
   const [sellerProofs, setSellerProofs] = useState<Record<string, SellerProof>>({});
   const [done, setDone] = useState<{ text: string } | null>(null);
@@ -255,6 +259,24 @@ export default function RiderJobsScreen() {
     setPinReports((prev) => new Set(prev).add(`${pinJob.id}:${pin}`));
   }
 
+  async function onRelease(reason: RiderReleaseReason) {
+    const job = releaseJob;
+    if (!job) return;
+    setReleaseBusy(true);
+    setJobError(job.id, null);
+    const result = await releaseErrand(job.id, reason);
+    setReleaseBusy(false);
+    setReleaseJob(null);
+    if (result.error) {
+      haptics.error();
+      setJobError(job.id, result.error);
+      return;
+    }
+    haptics.success();
+    setDone({ text: "Job given back. The customer will pick another rider." });
+    await work.jobsChanged();
+  }
+
   async function onOpenSellerScreenshot(job: ErrandRow, storagePath: string) {
     const result = await proofSignedUrl(storagePath);
     if (result.error || !result.url) {
@@ -395,6 +417,7 @@ export default function RiderJobsScreen() {
         busy: dropoffBusyId === job.id,
       })}
       pinReportFor={(job) => ({ reported: reportedPins(job), onOpen: () => setPinJob(job) })}
+      releaseFor={(job) => ({ onOpen: () => setReleaseJob(job) })}
       customerFor={(job) => work.customers[job.id] ?? null}
       sellerProofFor={(job) => {
         const proof = sellerProofs[job.id];
@@ -404,6 +427,12 @@ export default function RiderJobsScreen() {
           note: proof.note,
           onOpenScreenshot: path ? () => void onOpenSellerScreenshot(job, path) : undefined,
         };
+      }}
+      releaseDialog={{
+        job: releaseJob,
+        busy: releaseBusy,
+        onSubmit: (reason) => void onRelease(reason),
+        onClose: () => setReleaseJob(null),
       }}
       pinDialog={{
         job: pinJob,
