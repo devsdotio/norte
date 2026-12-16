@@ -21,7 +21,7 @@ Pass 1 (committed `8bd415b`, pushed):
   text on coral is graphite (`onBrandColor.sunsetCoral`).
 - `apps/mobile/src/features/chat/ChatBubble.tsx`: `minHeight: 44` → `TOUCH`.
 
-Pass 2 (uncommitted), per-rule tables in `docs/plans/2026-12-16-rider-ui-ux-audit.md`:
+Pass 2 (committed `3324b8d`, pushed), per-rule tables in `docs/plans/2026-12-16-rider-ui-ux-audit.md`:
 - `src/features/rider/ActiveJobCard.tsx`: pin report and give-back moved after the stage's main
   button; cash and tip fields stacked; title `type.section`.
 - `IncomingJobCard.tsx`, `RiderHomeView.tsx`: titles `type.section` (was `title` forced to 19/24).
@@ -35,7 +35,7 @@ Pass 2 (uncommitted), per-rule tables in `docs/plans/2026-12-16-rider-ui-ux-audi
   "Capture" → "Take photo", "Got it" → "See my status" (`review.tsx`), "Refresh" → "Send now"
   (`rider-account.tsx`); fallback errors in `jobs.tsx` (×3) and `rider-work.tsx` (×2) now say what to do.
 
-Pass 3 (uncommitted, scope note from the developer's session): audited the rules that carry over to
+Pass 3 (committed `3324b8d`, pushed; scope note from the developer's session): audited the rules that carry over to
 RN (static-first loading, concentric radii, shared modal padding, row heights, nowrap pills, emoji
 glyphs, 8 px target spacing, thumb reach) and marked the Inertia/Tailwind/table rules N/A.
 - `kit/Feedback.tsx` `StatusPill` and the suki pill (`CustomerLine.tsx`): `numberOfLines={1}`.
@@ -52,7 +52,7 @@ glyphs, 8 px target spacing, thumb reach) and marked the Inertia/Tailwind/table 
 - Job titles go to `type.section` (18/24, same weight) instead of adding a 19 pt ramp role.
 
 ## Not done / loose ends
-- Passes 2 and 3 are not committed.
+- Passes 2 and 3 committed together as `3324b8d` and pushed to `origin/xyp-frontend`.
 - Needs both devs: the kit's radius scale vs card/dialog padding (concentric radii).
 - Not seen on screen: the give-back button (prototype doesn't pass `release`), the stacked cash/tip
   fields (the web prototype can't take the receipt photo), `ProfileRetry` (not reachable in the prototype).
