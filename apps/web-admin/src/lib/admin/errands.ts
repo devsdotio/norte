@@ -1,3 +1,5 @@
+import { isErrandStuck, type ErrandStatus } from "@norte/shared";
+
 import { receiptView, type ReceiptView } from "@/lib/admin/receipt-row";
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -15,6 +17,10 @@ export type ErrandListRow = {
   dropoffLandmark: string;
   /** F1.2: the rider confirmed a receipt over the new-customer limit. */
   overCapConfirmedAt: string | null;
+  /** When the status last changed (`errands.status_changed_at`). */
+  statusChangedAt: string | null;
+  /** Shopping or delivering with no status change for `PHASE1_BOGO.stuckJobAfterMinutes`: ops calls both sides. */
+  stuck: boolean;
 };
 
 type ProfileJoin = { display_name: string | null; phone: string | null };
@@ -43,6 +49,7 @@ export async function fetchRecentErrands(limit = 50): Promise<ErrandListRow[]> {
       id,
       kind,
       status,
+      status_changed_at,
       created_at,
       customer_id,
       receipt_over_cap_confirmed_at,
@@ -78,6 +85,8 @@ export async function fetchRecentErrands(limit = 50): Promise<ErrandListRow[]> {
       deliveryFeeCentavos: Number(row.delivery_fee_centavos ?? 0),
       dropoffLandmark: row.dropoff_landmark as string,
       overCapConfirmedAt: (row.receipt_over_cap_confirmed_at as string | null) ?? null,
+      statusChangedAt: (row.status_changed_at as string | null) ?? null,
+      stuck: isErrandStuck(row.status as ErrandStatus, (row.status_changed_at as string | null) ?? null),
     };
   });
 }
