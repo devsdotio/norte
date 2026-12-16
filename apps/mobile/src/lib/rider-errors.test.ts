@@ -53,3 +53,10 @@ describe("riderErrorKind", () => {
     expect(riderErrorKind(undefined)).toBeNull();
   });
 });
+
+describe("riderErrorKind over budget (F6.5)", () => {
+  it("recognises a receipt above the budget limit", () => {
+    expect(riderErrorKind("over_budget_needs_approval")).toBe("over_budget");
+    expect(riderErrorKind(" over_budget_needs_approval ")).toBe("over_budget");
+  });
+});

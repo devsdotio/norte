@@ -15,9 +15,9 @@ ADR-037 and ADR-038. No row in `docs/BLUEPRINT_ALIGNMENT.md` is OPEN.
 | PR | Branch | Feature IDs | Migration |
 |----|--------|-------------|-----------|
 | 1 | `fix/F2.7-no-sample-stores` | F2.7 (cleanup), F7.4 | none |
-| 2 | `feat/F5.2-rider-release` | F5.2, F5.5 (part) | `20251213090000_rider_release_and_freshness.sql` |
-| 3 | `feat/F6.5-budget-approval` | F6.5 | `20251214090000_goods_budget_requests.sql` |
-| 4 | `feat/F7.4-support-contact` | F7.4 | `20251215090000_support_contact.sql` |
+| 2 | `feat/F5.2-rider-release` | F5.2, F5.5 (part) | `20251217090000_rider_release_and_freshness.sql` |
+| 3 | `feat/F6.5-budget-approval` | F6.5 | `20251218090000_goods_budget_requests.sql` |
+| 4 | `feat/F7.4-support-contact` | F7.4 | `20251219090000_support_contact.sql` |
 
 ## Global Constraints
 
@@ -127,7 +127,7 @@ expect(parseCategoryParam(undefined)).toBeNull();
 ### Task 3: `rider_release_errand`
 
 **Files:**
-- Create: `supabase/migrations/20251213090000_rider_release_and_freshness.sql`
+- Create: `supabase/migrations/20251217090000_rider_release_and_freshness.sql`
 - Test: `supabase/tests/rider_release.test.sql`
 - Modify: `supabase/tests/{permission_matrix,permission_actors}.test.sql`
 
@@ -232,7 +232,7 @@ preview, so rider B would see the last line between A and the customer.
 ### Task 8: Requests in the database
 
 **Files:**
-- Create: `supabase/migrations/20251214090000_goods_budget_requests.sql`; Test: `supabase/tests/goods_budget.test.sql`
+- Create: `supabase/migrations/20251218090000_goods_budget_requests.sql`; Test: `supabase/tests/goods_budget.test.sql`
 - Modify: `packages/shared/src/domain/push.ts` + test; `supabase/functions/send-push/push.ts` + test; permission tests
 
 **Interfaces:**
@@ -285,7 +285,7 @@ preview, so rider B would see the last line between A and the customer.
 
 ### Task 10: Setting and admin form
 
-**Files:** Create `supabase/migrations/20251215090000_support_contact.sql`, `supabase/tests/support_contact.test.sql`,
+**Files:** Create `supabase/migrations/20251219090000_support_contact.sql`, `supabase/tests/support_contact.test.sql`,
 `apps/web-admin/src/components/settings/support-contact-form.tsx`; Modify admin `lib/admin/credit.ts`, settings `page.tsx` and `actions.ts`, permission tests
 
 **Interfaces:**

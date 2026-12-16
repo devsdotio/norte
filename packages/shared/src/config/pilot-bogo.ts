@@ -40,6 +40,8 @@ export const PHASE1_BOGO = {
   autoReassignOnDecline: false,
   /** Foreground GPS refresh while rider is online (seconds). See docs/SCALABILITY.md */
   riderLocationRefreshSeconds: 60,
+  /** A rider is offered and can be picked only with a location this recent (F5.2, `rider_location_is_fresh`). */
+  riderLocationMaxAgeMinutes: 10,
   /** KYC images kept after a rider is deactivated (docs/COMPLIANCE.md). */
   kycRetentionMonthsAfterDeactivation: 12,
   /** Riders handle cash and goods on the road. Mirrored in `rider_save_identity`. */

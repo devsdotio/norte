@@ -18,6 +18,7 @@ grant select on expected_fn to public;
 insert into expected_fn (name, class) values
   -- service: web-admin calls these through createServiceClient()
   ('admin_adjust_rider_credit', 'service'),
+  ('admin_answer_budget', 'service'),           -- F6.5
   ('admin_cancel_errand', 'service'),
   ('admin_customers', 'service'),
   ('admin_errand_messages', 'service'),        -- F5.5: ops reads a thread
@@ -74,6 +75,9 @@ insert into expected_fn (name, class) values
   ('rider_credit_summary', 'client'),
   ('rider_decline_errand', 'client'),
   ('rider_errand_customer', 'client'),
+  ('rider_release_errand', 'client'),         -- F5.2: the rider gives a job back (20251217090000)
+  ('rider_request_budget', 'client'),           -- F6.5
+  ('customer_answer_budget', 'client'),         -- F6.5
   ('rider_register', 'client'),
   ('rider_report_wrong_pin', 'client'),
   ('rider_request_topup', 'client'),
@@ -113,6 +117,9 @@ insert into expected_fn (name, class) values
   ('errand_rating_tag_allowed', 'internal'),
   ('suki_errands_together', 'internal'),
   ('rider_short_name', 'internal'),
+  ('rider_location_is_fresh', 'internal'),   -- F5.2: the 10-minute location rule
+  ('errand_goods_limit_centavos', 'internal'),  -- F6.5
+  ('answer_budget_request', 'internal'),        -- F6.5, called by customer_/admin_answer_budget
   ('rider_availability_word', 'internal'),
   ('estimate_road_meters', 'internal'),
   ('fare_for_config', 'internal'),

@@ -2,7 +2,7 @@
  * Push notifications (F5.6 part 2, ADR-032): which events notify whom, and where a tap opens the app.
  *
  * The server decides when a push is queued (database triggers → `push_outbox`, migrations
- * `20251211090000_push_notifications.sql`, `20251212090000_errand_chat.sql`) and the `send-push` Edge Function writes the text. The kinds
+ * `20251211090000_push_notifications.sql`, `20251212090000_errand_chat.sql`, `20251218090000_goods_budget_requests.sql`) and the `send-push` Edge Function writes the text. The kinds
  * here must match the `push_outbox.kind` check constraint and the function's message table (both are
  * checked against this list by tests).
  *
@@ -22,6 +22,8 @@ export const RIDER_PUSH_KINDS = [
   /** Ops sent the registration back for a fix. */
   "kyc_resubmit",
   "kyc_rejected",
+  /** F6.5: the customer (or ops) answered the rider's request for a bigger budget. */
+  "budget_answer",
 ] as const;
 
 export const CUSTOMER_PUSH_KINDS = [
@@ -36,6 +38,8 @@ export const CUSTOMER_PUSH_KINDS = [
   "delivered",
   /** Cancelled by the rider or ops (never pushed to the person who cancelled). */
   "errand_cancelled",
+  /** F6.5: the rider asks to spend more than the budget. Never carries the amounts. */
+  "budget_request",
 ] as const;
 
 /** Sent to either side; the push itself says which (`data.side`). */
@@ -80,6 +84,7 @@ export function pushRoute(data: PushData | null | undefined, side: AppSide): str
   switch (kind) {
     case "job_picked":
     case "job_cancelled":
+    case "budget_answer":
       return "/(rider)/(tabs)/jobs";
     case "topup_approved":
     case "topup_rejected":

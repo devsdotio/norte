@@ -43,6 +43,13 @@ import {
   type ErrandReceiptRow,
 } from "@/lib/errand-receipts";
 import {
+  answerBudget,
+  budgetDoorEstimateCentavos,
+  budgetState,
+  fetchBudgetRequests,
+  type BudgetRequest,
+} from "@/lib/budget-requests";
+import {
   attachSellerProof,
   fetchDropoffProof,
   proofSignedUrl,
@@ -139,6 +146,9 @@ export default function PabiliRequestScreen() {
   const [riderError, setRiderError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
+  // F6.5 — the rider's pending request for a bigger budget.
+  const [budgetRequest, setBudgetRequest] = useState<BudgetRequest | null>(null);
+  const [budgetBusy, setBudgetBusy] = useState(false);
   const [dropoffProof, setDropoffProof] = useState<DropoffProof | null>(null);
   const [cancelling, setCancelling] = useState(false);
   // An errand opened by id that hasn't loaded yet: the form stays hidden until it has (or failed).
@@ -151,6 +161,8 @@ export default function PabiliRequestScreen() {
   const [sukiState, setSukiState] = useState<SukiState | null>(null);
   // Kept apart from riderError, which a rider-list reload clears: "Juan can't take this one" stays above the list.
   const [sukiMiss, setSukiMiss] = useState<string | null>(null);
+  // F5.2 — the rider gave the job back: the list reloads and says why.
+  const [handedBack, setHandedBack] = useState<string | null>(null);
   const pinnedName = pinned ? pinned.shortName : null;
   useEffect(() => {
     if (!params.suki || params.errand) return;
@@ -309,9 +321,18 @@ export default function PabiliRequestScreen() {
   // Reload riders when the errand or its status changes, not on every live reload.
   const createdRef = useRef(created);
   createdRef.current = created;
+  const lastStatusRef = useRef<{ id: string; status: ErrandStatus } | null>(null);
   useEffect(() => {
     const errand = createdRef.current;
+    const before = lastStatusRef.current;
+    lastStatusRef.current = errand ? { id: errand.id, status: errand.status } : null;
     if (!errand || errand.status !== ErrandStatus.AwaitingRider) return;
+    if (
+      before?.id === errand.id &&
+      (before.status === ErrandStatus.Confirmed || before.status === ErrandStatus.PickingUp)
+    ) {
+      setHandedBack("Your rider can't do this errand. Pick another one.");
+    }
     void loadRiders(errand);
   }, [created?.id, created?.status, loadRiders]);
 
@@ -332,6 +353,7 @@ export default function PabiliRequestScreen() {
       setCreated(result.errand);
       setRiders(null);
       setSukiMiss(null);
+      setHandedBack(null);
     }
   }
 
@@ -349,6 +371,17 @@ export default function PabiliRequestScreen() {
     }
     if (!result.errand) return "We couldn't find that errand.";
     setCreated(result.errand);
+
+    // F6.5: requests and answers touch the errand, so a live reload brings them.
+    if (result.errand.kind === RequestKind.Pabili && result.errand.status === ErrandStatus.Purchasing) {
+      const budgetResult = await fetchBudgetRequests(result.errand.id);
+      if (!budgetResult.error) {
+        const latest = budgetState(budgetResult.requests).latest;
+        setBudgetRequest(latest?.status === "pending" ? latest : null);
+      }
+    } else {
+      setBudgetRequest(null);
+    }
 
     if (
       result.errand.kind === RequestKind.Pabili &&
@@ -678,6 +711,20 @@ export default function PabiliRequestScreen() {
     setQuote(null);
   }
 
+  async function onAnswerBudget(approve: boolean) {
+    if (!budgetRequest) return;
+    setBudgetBusy(true);
+    setRiderError(null);
+    const result = await answerBudget(budgetRequest.id, approve);
+    setBudgetBusy(false);
+    if (result.error) {
+      setRiderError(result.error);
+      if (created) void reloadErrand(created.id, true);
+      return;
+    }
+    setBudgetRequest(null);
+  }
+
   return (
     <>
       <CustomerHomeView
@@ -738,7 +785,18 @@ export default function PabiliRequestScreen() {
         refreshing={refreshing}
         error={error}
         errorToken={errorState?.token}
-        riderError={riderError ?? (created?.status === ErrandStatus.AwaitingRider ? sukiMiss : null)}
+        riderError={riderError ?? (created?.status === ErrandStatus.AwaitingRider ? (handedBack ?? sukiMiss) : null)}
+        budgetRequest={
+          budgetRequest && created
+            ? {
+                request: budgetRequest,
+                doorEstimateCentavos: budgetDoorEstimateCentavos(created, budgetRequest),
+                busy: budgetBusy,
+                onApprove: () => void onAnswerBudget(true),
+                onKeep: () => void onAnswerBudget(false),
+              }
+            : null
+        }
         onCreate={() => void onCreate()}
         onRefreshStatus={onRefreshStatus}
         cancelling={cancelling}

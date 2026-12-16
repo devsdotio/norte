@@ -56,6 +56,11 @@ export const MESSAGES: Record<string, MessageText> = {
   kyc_approved: { title: "You're approved", body: "You can go online and take jobs." },
   kyc_resubmit: { title: "Your registration needs a fix", body: "Open Norte to see what to change." },
   kyc_rejected: { title: "Registration not approved", body: "Open Norte for details." },
+  // F6.5. Never the amounts: they show on a locked screen.
+  budget_answer: {
+    title: "Budget answered",
+    body: (d) => (d.approved === true ? "Your customer approved the new total. Go ahead and buy." : "Your customer kept their budget."),
+  },
   // Customer
   rider_accepted: { title: "Your rider accepted", body: "Your rider is on your errand." },
   rider_unavailable: { title: "Pick another rider", body: "Your rider can't take this errand. Choose another one." },
@@ -64,6 +69,7 @@ export const MESSAGES: Record<string, MessageText> = {
   on_the_way: { title: "On the way", body: "Your rider is heading to you." },
   delivered: { title: "Delivered", body: "Your errand is done. Thanks for using Norte." },
   errand_cancelled: { title: "Errand cancelled", body: "Your errand was cancelled. Open Norte for details." },
+  budget_request: { title: "Your rider needs a bigger budget", body: "Open Norte to approve it or keep your budget." },
   // Either side (F5.5). The message itself is never in the push: it shows on a locked screen.
   message: {
     title: "New message",

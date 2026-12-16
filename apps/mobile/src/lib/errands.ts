@@ -6,6 +6,7 @@ import {
   type ErrandStatus,
   type LatLng,
   type RequestKind,
+  type RiderReleaseReason,
   type CustomerTrackRecord,
   type SettlementMode,
 } from "@norte/shared";
@@ -387,6 +388,17 @@ export async function advanceErrand(
     return { error: "We couldn't update the errand. Please try again." };
   }
   return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/**
+ * F5.2 — the rider gives an accepted job back while nothing is in hand (`riderReleasable`). The errand returns to
+ * the customer, who picks someone else; the rider's float and commission hold come back.
+ */
+export async function releaseErrand(errandId: string, reason: RiderReleaseReason): Promise<{ error?: string }> {
+  if (PROTOTYPE_MODE) return proto.releaseErrand(errandId);
+  const { error } = await supabase.rpc("rider_release_errand", { p_errand_id: errandId, p_reason: reason });
+  if (error) return { error: friendlyError(error.message) };
+  return {};
 }
 
 /** F2.3 — decline sends the request back to the customer for a re-pick. */

@@ -6,6 +6,7 @@ import {
   isChatOpen,
   nextRiderStatus,
   reportablePins,
+  riderReleasable,
   type PinKind,
 } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
@@ -25,6 +26,7 @@ import {
 import { MessageButton } from "@/features/chat/MessageButton";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 
+import { BudgetRequestForm, type BudgetForm } from "./BudgetRequestForm";
 import { ADVANCE_LABEL, STATUS_LABEL, jobStepFor, jobSteps } from "./catalog";
 import { CustomerLine } from "./CustomerLine";
 import { JobInfo } from "./JobInfo";
@@ -68,6 +70,11 @@ export type DropoffForm = {
   busy: boolean;
 };
 
+/** "Can't do this job?" (F5.2): opens ReleaseJobDialog. */
+export type ReleaseForm = {
+  onOpen: () => void;
+};
+
 /** "Pin was wrong" (ADR-031). */
 export type PinReportForm = {
   reported: PinKind[];
@@ -84,9 +91,13 @@ type ActiveJobCardProps = {
   error?: string | null;
   onAdvance: () => void;
   receipt: ReceiptForm;
+  /** F6.5 — ask the customer for a bigger budget while shopping (not when they paid the store). */
+  budget?: BudgetForm;
   settle: SettleForm;
   dropoff: DropoffForm;
   pinReport: PinReportForm;
+  /** F5.2 — give the job back while nothing is in hand. */
+  release?: ReleaseForm;
   sellerProof?: SellerProofView | null;
   /** F1.2 — the customer's name and track record; null until loaded or if hidden. */
   customer?: ErrandCustomer | null;
@@ -104,6 +115,8 @@ export function ActiveJobCard({
   settle,
   dropoff,
   pinReport,
+  release,
+  budget,
   sellerProof,
   customer,
 }: ActiveJobCardProps) {
@@ -166,12 +179,26 @@ export function ActiveJobCard({
         <JobInfo icon="flag-outline">Pin reported. Norte will follow up; your fee stays the same.</JobInfo>
       ) : null}
 
+      {release && riderReleasable(job.status) ? (
+        <KitButton
+          variant="quiet"
+          icon="return-up-back-outline"
+          label="Can't do this job?"
+          onPress={release.onOpen}
+          disabled={locked}
+        />
+      ) : job.status === ErrandStatus.Purchasing || job.status === ErrandStatus.InTransit ? (
+        // Goods may be in hand or bought with the rider's cash: ops sorts it out (an admin cancel opens a case to settle).
+        <JobInfo icon="help-circle-outline">Problem with this job? Contact Norte.</JobInfo>
+      ) : null}
+
       <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />
 
       {isPabili && job.status === ErrandStatus.Purchasing ? (
         <View style={styles.stage}>
           <Text style={styles.stageTitle}>Receipt</Text>
           <Text style={styles.stageHint}>Photograph the store receipt, then head to the customer.</Text>
+          {budget ? <BudgetRequestForm form={budget} locked={locked} /> : null}
           <TextField
             label="Receipt total"
             testID="receipt-total"
