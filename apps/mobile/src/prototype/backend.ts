@@ -856,7 +856,6 @@ export async function submitErrandReceipt(input: {
 export async function settleErrand(input: {
   errandId: string;
   cashCollectedCentavos: number;
-  tipCentavos: number;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(700);
   const errand = store.errands.get(input.errandId);
@@ -870,7 +869,6 @@ export async function settleErrand(input: {
     }),
     deliveryFeeCentavos: errand.deliveryFeeCentavos,
     serviceFeeCentavos: errand.serviceFeeCentavos,
-    tipCentavos: input.tipCentavos,
   });
   if (input.cashCollectedCentavos < due) return { error: `Collect at least ${peso(due)} before completing.` };
   store.settlements.unshift({
@@ -880,7 +878,7 @@ export async function settleErrand(input: {
     dropoffLandmark: errand.dropoffLandmark,
     deliveryFeeCentavos: errand.deliveryFeeCentavos,
     serviceFeeCentavos: errand.serviceFeeCentavos,
-    tipCentavos: input.tipCentavos,
+    tipCentavos: 0,
     commissionCentavos: commissionOnDeliveryCentavos(errand.deliveryFeeCentavos),
     createdAt: nowIso(),
   });

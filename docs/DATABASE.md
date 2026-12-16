@@ -142,7 +142,7 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251216090000_drop_suki_nickname.sql` (47 files, all on hosted). `20251207090000` only revokes EXECUTE on 35 internal triggers and helpers (SQL `permission_matrix`, RISK_SCENARIOS P1).
+Migrations live in `supabase/migrations/`; head is `20251219090000_audit_receipt_tip_matching_fixes.sql` (50 files; all on hosted except `20251219090000`). `20251207090000` only revokes EXECUTE on 35 internal triggers and helpers (SQL `permission_matrix`, RISK_SCENARIOS P1).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
@@ -155,6 +155,7 @@ Migrations live in `supabase/migrations/`; head is `20251216090000_drop_suki_nic
 | Chat (F5.5, ADR-038; on hosted 2026-12-12) | `errand_messages`, `errand_message_reports`; `push_outbox.kind` gains `message` | `20251212090000` (RPCs `send_errand_message`, `mark_errand_messages_read`, `errand_threads`, `report_errand_message`, `admin_errand_messages`, `admin_review_message_report`; bucket `errand-chat`; index `errands_rider_created_idx`; SQL `errand_chat`) |
 | Ratings (F7.3, ADR-040; on hosted 2026-12-14) | `errand_ratings` | `20251214090000` (RPCs `rate_errand`, `errand_rating_states`, `rider_rating_summaries`; internal `errand_delivered_at`, `errand_rating_tag_allowed`; SQL `errand_ratings`) |
 | Suki riders (F9.5, ADR-045; on hosted 2026-12-14) | `customer_sukis` | `20251215090000`, `20251216090000` (RPCs `set_suki`, `suki_states`, `my_sukis`, `rider_errand_is_suki`; internal `suki_errands_together`, `rider_short_name`, `rider_availability_word`; SQL `customer_sukis`) |
+| Audit fixes (2026-12-16; **not on hosted yet**) | — (function changes) | `20251219090000`: `rider_submit_receipt` requires the rider's own photo in Storage (`errand-receipts`); `rider_settle_errand` records no tip (`p_tip_centavos` ignored); `quote_rider_fees` uses `rider_location_is_fresh` (10 min) and rounds the rider leg up to 100 m; new client RPC `customer_match_riders(errand_id)` (caller's own errand awaiting a rider, distance rounded to 100 m) and `match_riders_nearby` becomes internal. SQL `audit_fixes` |
 | **Not migrated** | `ledger_entries`, `payment_intents`; planned by ADR-027: `job_offers` | — |
 | Push (F5.6 part 2, ADR-032; on hosted 2026-12-11, `push_settings` saved) | `push_tokens`, `push_outbox`, `push_settings` | `20251211090000` (`pg_net` call to `send-push` after commit, cron `push-dispatch` each minute and `push-purge` daily; SQL `push_notifications`) |
 | Optional / deferred | `float_reservations` (reserve is denormalized on `errands.reserved_float_centavos` + `rider_presence.reserved_float_centavos`), `zone_fare_config` and `delivery_quotes` are built; the app uses `create_errand_v2`; the old `create_errand` is **service_role only** since `20251204180000` (ADR-031). Same migration: `zone_fare_config.service_fee_bands` (jsonb `[{over_centavos, fee_centavos}]`, ADR-029), `delivery_quotes.goods_centavos` + `service_fee_centavos`, `errands.service_fee_centavos`, `errand_settlements.service_fee_centavos`; helpers `pricing_meters()` (under 150 m prices as 0 m) and `service_fee_for_goods()` (internal) | — |

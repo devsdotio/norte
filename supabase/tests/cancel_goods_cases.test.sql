@@ -4,6 +4,17 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
+create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  select 'errand-receipts', p_errand || '/r.jpg', (select e.rider_id from public.errands as e where e.id = p_errand)::text,
+         '{"mimetype":"image/jpeg"}'
+  where not exists (select 1 from storage.objects as o where o.bucket_id = 'errand-receipts' and o.name = p_errand || '/r.jpg');
+  return p_errand || '/r.jpg';
+end $rp$;
+grant execute on function pg_temp.receipt_photo(uuid) to public;
+
 -- create_errand is service_role only since 20251204180000 (ADR-031). Tests still use it as a
 -- shortcut: this wrapper runs it as service_role; auth.uid() is still the acting customer.
 create function pg_temp.create_errand(
@@ -65,7 +76,7 @@ begin
     perform public.rider_advance_errand(pg_temp.eid(p_desc), 'purchasing');
   end if;
   if p_to = 'in_transit' and p_kind = 'pabili' then
-    perform public.rider_submit_receipt(pg_temp.eid(p_desc), pg_temp.eid(p_desc) || '/r.jpg', 'image/jpeg', 8000);
+    perform public.rider_submit_receipt(pg_temp.eid(p_desc), pg_temp.receipt_photo(pg_temp.eid(p_desc)), 'image/jpeg', 8000);
   end if;
   if p_kind = 'padeliver' and p_to = 'in_transit' then
     perform public.rider_advance_errand(pg_temp.eid(p_desc), 'picking_up');

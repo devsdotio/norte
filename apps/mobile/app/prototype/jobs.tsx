@@ -26,7 +26,6 @@ export default function JobsPrototype() {
   const [photo, setPhoto] = useState(false);
   const [receiptGoods, setReceiptGoods] = useState(0);
   const [cash, setCash] = useState("");
-  const [tip, setTip] = useState("");
   const [busy, setBusy] = useState(false);
   // One message, shown on the card it is about.
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
@@ -48,15 +47,11 @@ export default function JobsPrototype() {
     };
   }, []);
 
-  const tipCentavos = () => {
-    const n = Number.parseFloat(tip.replace(/,/g, ""));
-    return Number.isFinite(n) && n > 0 ? phpToCentavos(n) : 0;
-  };
   // Goods are collected at the door only on a rider-fronted Pabili.
   const doorGoods = (job: ErrandRow) =>
     doorGoodsCentavos({ kind: job.kind, settlementMode: job.settlementMode, goodsCentavos: receiptGoods });
   const due = (job: ErrandRow) =>
-    doorSettlementDueCentavos({ goodsCentavos: doorGoods(job), deliveryFeeCentavos: job.deliveryFeeCentavos, serviceFeeCentavos: job.serviceFeeCentavos, tipCentavos: tipCentavos() });
+    doorSettlementDueCentavos({ goodsCentavos: doorGoods(job), deliveryFeeCentavos: job.deliveryFeeCentavos, serviceFeeCentavos: job.serviceFeeCentavos });
 
   function act(job: ErrandRow, fn: () => void) {
     setActingId(job.id);
@@ -127,11 +122,8 @@ export default function JobsPrototype() {
       settleFor={(job) => ({
         dueCentavos: due(job),
         receiptGoodsCentavos: doorGoods(job),
-        tipCentavos: tipCentavos(),
         cash,
         onCash: setCash,
-        tip,
-        onTip: setTip,
         busy,
         onSubmit: () => {
           const n = Number.parseFloat(cash.replace(/,/g, ""));
@@ -145,7 +137,6 @@ export default function JobsPrototype() {
             setBusy(false);
             setActiveJobs((prev) => prev.filter((j) => j.id !== job.id));
             setCash("");
-            setTip("");
             setReceiptAmount("");
             setPhoto(false);
             setDropoffPhoto(false);

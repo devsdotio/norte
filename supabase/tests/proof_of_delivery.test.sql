@@ -5,6 +5,17 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
+create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  select 'errand-receipts', p_errand || '/r.jpg', (select e.rider_id from public.errands as e where e.id = p_errand)::text,
+         '{"mimetype":"image/jpeg"}'
+  where not exists (select 1 from storage.objects as o where o.bucket_id = 'errand-receipts' and o.name = p_errand || '/r.jpg');
+  return p_errand || '/r.jpg';
+end $rp$;
+grant execute on function pg_temp.receipt_photo(uuid) to public;
+
 -- Fixtures: a1 admin, c1 customer, c2 other customer, r1 rider, r2 other rider -----------------
 insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at) values
   ('00000000-0000-4000-8000-0000000009a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000091', now()),
@@ -135,7 +146,7 @@ select throws_like(format('select public.rider_submit_dropoff_proof(%L, %L, %L)'
   '%not in transit%', 'no drop-off photo while still shopping');
 select throws_ok(format($f$insert into storage.objects (bucket_id, name) values ('job-proofs', %L)$f$,
     pg_temp.eid('pod main') || '/early.jpg'), '42501', null, 'no photo upload while still shopping');
-select public.rider_submit_receipt(pg_temp.eid('pod main'), pg_temp.eid('pod main') || '/r.jpg', 'image/jpeg', 30000);
+select public.rider_submit_receipt(pg_temp.eid('pod main'), pg_temp.receipt_photo(pg_temp.eid('pod main')), 'image/jpeg', 30000);
 select lives_ok(format($f$insert into storage.objects (bucket_id, name) values ('job-proofs', %L)$f$,
     pg_temp.eid('pod main') || '/direct.jpg'), 'the rider can upload into the errand folder in transit');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000009d2');
