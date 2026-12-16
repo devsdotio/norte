@@ -1,7 +1,7 @@
 import type { AppSide } from "@norte/shared";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Icon, color, depth, font, radius, space, type } from "@/components/kit";
+import { Icon, TOUCH, color, depth, font, radius, space, type } from "@/components/kit";
 import type { ChatMessage } from "@/lib/errand-chat";
 
 import { Appear, useSendingPulse } from "./chat-motion";
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.xs,
-    minHeight: 44,
+    minHeight: TOUCH,
     paddingHorizontal: space.sm,
   },
   actionText: {

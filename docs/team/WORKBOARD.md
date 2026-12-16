@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-16 · by Torresypther with Claude Code (staging to PR 61 merged into `xyp-frontend`, pushed)
+**Last updated:** 2026-12-16 · by Torresypther with Claude Code (rider UI/UX audit, map palette fix)
 
 ## Dev A — Rendyll · in progress
 
@@ -48,6 +48,7 @@
 - Chat motion polish (F5.5 files, Rendyll's) · `xyp-frontend` · committed `ceaae65` on `xyp-frontend`, pushed 2026-12-15 · bubbles spring in, send/seen/report motions, reduced-motion aware · tell Rendyll
 - F9.5 suki riders · `xyp-frontend` · **built 2026-12-14, committed `dbe57c7`, pushed 2026-12-15** · ADR-045: customer saves a rider after 3 delivered errands (max 10), books them in one tap (nickname removed by `20251216090000`, on hosted); rider list stays nearest first · migration `20251215090000_customer_sukis.sql` **on hosted 2026-12-14** (SQL `customer_sukis` 40/40 + `permission_matrix` 11/11 on hosted, rolled back) · F9.x is Dev A's claim: taken as new F9.5 (tell Rendyll) · plan `docs/superpowers/plans/2026-12-14-suki-riders.md` · checked in the browser prototype (suki card, Home row, one-tap booking, Your suki screen) · next: rider notice text → phone check
 - Staging sync · `xyp-frontend` · staging to PR 61 (F5.2 rider gives a job back, F6.5 over-budget approval, KYC queue fix) merged 2026-12-16 (`34a9fa1`), pushed · no conflicts · 953 tests pass · log `sessions/2026-12-16-torresypther-staging-merge.md`
+- Rider UI/UX audit · `xyp-frontend` · 2026-12-16, uncommitted · rider screens already on the kit palette; fixed the last literals: `map-html.ts` (old coral `#F26B4F`, old navy, grey placeholder → brand tokens; count badge text graphite on coral) and `ChatBubble.tsx` `44` → `TOUCH` (Rendyll's F5.5 file, same value) · 8 UX findings, none fixed, most in Rendyll's files: `docs/plans/2026-12-16-rider-ui-ux-audit.md` · log `sessions/2026-12-16-torresypther-rider-ui-audit.md`
 - EAS (F5.6) · `xyp-frontend` · own project `@xy_pher/norte` in `apps/mobile/app.config.ts` + own Firebase `norte-mo` in `google-services.json`, **both uncommitted, don't merge** · FCM V1 key on EAS · first build failed (run from repo root) · next: `EXPO_PUBLIC_SUPABASE_ANON_KEY` on EAS, `development` build from `apps/mobile` · log `sessions/2026-12-13-torresypther-main-sync-eas.md`
 
 ## Up next (shared, ordered)
