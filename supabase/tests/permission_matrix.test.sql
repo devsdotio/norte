@@ -136,6 +136,8 @@ insert into expected_fn (name, class) values
   ('push_dispatch', 'internal'),               -- trigger + cron: pg_net call to send-push
   ('push_enqueue', 'internal'),
   ('push_on_errand_change', 'internal'),
+  ('expire_stale_jobs', 'internal'),          -- F2.3: timeouts sweep, pg_cron (20251221090000)
+  ('errands_touch_status_changed_at', 'internal'), -- trigger (20251221090000)
   ('push_on_kyc_change', 'internal'),
   ('push_on_topup_review', 'internal'),
   ('push_outbox_after_insert', 'internal'),
