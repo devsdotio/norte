@@ -6,6 +6,25 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- Ops cancels for the rider (20251222090000: riders can't cancel a job). A dedicated admin, party to no errand.
+insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
+values ('00000000-0000-4000-8000-00000000ad01', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+  '639990009901', now());
+update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-00000000ad01';
+create function pg_temp.ops_cancel(p_errand uuid) returns public.errands language sql security definer as
+  $o$select * from public.admin_cancel_errand('00000000-0000-4000-8000-00000000ad01', p_errand, 'Ops cancelled the job in this test')$o$;
+grant execute on function pg_temp.ops_cancel(uuid) to public;
+-- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
+create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  select 'errand-receipts', p_errand || '/r.jpg', (select e.rider_id from public.errands as e where e.id = p_errand)::text,
+         '{"mimetype":"image/jpeg"}'
+  where not exists (select 1 from storage.objects as o where o.bucket_id = 'errand-receipts' and o.name = p_errand || '/r.jpg');
+  return p_errand || '/r.jpg';
+end $rp$;
+grant execute on function pg_temp.receipt_photo(uuid) to public;
+
 create function pg_temp.create_errand(p_desc text) returns public.errands language sql security definer as $w$
   select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', p_desc, null, null, null, false);
 $w$;
@@ -69,7 +88,7 @@ grant execute on function pg_temp.shopping(text, text) to public;
 create function pg_temp.deliver(p_customer text, p_desc text) returns void language plpgsql as $$
 begin
   perform pg_temp.shopping(p_customer, p_desc);
-  perform public.rider_submit_receipt(pg_temp.eid(p_desc), pg_temp.eid(p_desc) || '/r.jpg', 'image/jpeg', 8000);
+  perform public.rider_submit_receipt(pg_temp.eid(p_desc), pg_temp.receipt_photo(pg_temp.eid(p_desc)), 'image/jpeg', 8000);
   perform pg_temp.dropoff_photo(pg_temp.eid(p_desc));
   perform public.rider_settle_errand(pg_temp.eid(p_desc), 200000);
 end $$;
@@ -117,7 +136,7 @@ select is((select row(short_name, errands_together, is_suki, can_add)::text
            from public.suki_states(array[pg_temp.u('d1')])),
   '("Juan D.",0,f,f)', 'the rider doing the errand shows by short name; nothing delivered yet');
 select pg_temp.as_('d1');
-select public.rider_submit_receipt(pg_temp.eid('suki 1'), pg_temp.eid('suki 1') || '/r.jpg', 'image/jpeg', 8000);
+select public.rider_submit_receipt(pg_temp.eid('suki 1'), pg_temp.receipt_photo(pg_temp.eid('suki 1')), 'image/jpeg', 8000);
 select pg_temp.dropoff_photo(pg_temp.eid('suki 1'));
 select public.rider_settle_errand(pg_temp.eid('suki 1'), 200000);
 select pg_temp.as_('c1');
@@ -127,7 +146,7 @@ select pg_temp.deliver('c1', 'suki 2');
 -- A cancelled errand does not count.
 select pg_temp.shopping('c1', 'suki cancelled');
 select pg_temp.as_('d1');
-select public.cancel_active_errand(pg_temp.eid('suki cancelled'));
+select pg_temp.ops_cancel(pg_temp.eid('suki cancelled'));
 select pg_temp.as_('c1');
 select is((select errands_together from public.suki_states(array[pg_temp.u('d1')])), 2,
   'two delivered; the cancelled one is not counted');
@@ -167,7 +186,7 @@ select pg_temp.as_('c1');
 select is((select availability from public.my_sukis() where rider_id = pg_temp.u('d1')), 'busy',
   'on a job: busy');
 select pg_temp.as_('d1');
-select public.cancel_active_errand(pg_temp.eid('suki busy'));
+select pg_temp.ops_cancel(pg_temp.eid('suki busy'));
 select public.rider_set_online(false);
 select pg_temp.as_('c1');
 select is((select availability from public.my_sukis() where rider_id = pg_temp.u('d1')), 'offline',

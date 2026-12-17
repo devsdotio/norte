@@ -48,13 +48,14 @@ insert into expected_fn (name, class) values
   ('customer_attach_seller_proof', 'client'),
   ('customer_cancel_errand', 'client'),
   ('customer_complete_profile', 'client'),
+  ('customer_match_riders', 'client'),          -- F2.2: the rider list for the caller's own errand (20251219090000)
   ('customer_expire_rider_confirm', 'client'), -- customer RPC by design (20251127170000); no app caller today
   ('customer_select_rider', 'client'),
   ('customer_select_rider_v2', 'client'),
   ('customer_zone_at', 'client'),              -- helper, but the app calls it (customer-address.ts)
   ('ensure_user_profile', 'client'),           -- customer RPC by design (20251128120000); no app caller today
   ('errand_threads', 'client'),                -- F5.5: the Messages tab
-  ('match_riders_nearby', 'client'),           -- helper, but the app calls it (errands.ts)
+  ('match_riders_nearby', 'internal'),         -- called by customer_match_riders and quote_rider_fees (20251219090000)
   ('mark_errand_messages_read', 'client'),
   ('nearby_riders_preview', 'client'),         -- Home map rider cells (20251210090000)
   ('register_push_token', 'client'),          -- F5.6: the app registers its Expo push token
@@ -135,6 +136,8 @@ insert into expected_fn (name, class) values
   ('push_dispatch', 'internal'),               -- trigger + cron: pg_net call to send-push
   ('push_enqueue', 'internal'),
   ('push_on_errand_change', 'internal'),
+  ('expire_stale_jobs', 'internal'),          -- F2.3: timeouts sweep, pg_cron (20251221090000)
+  ('errands_touch_status_changed_at', 'internal'), -- trigger (20251221090000)
   ('push_on_kyc_change', 'internal'),
   ('push_on_topup_review', 'internal'),
   ('push_outbox_after_insert', 'internal'),
@@ -147,6 +150,7 @@ insert into expected_fn (name, class) values
   ('rider_credit_lock', 'internal'),
   ('rider_kyc_is_editable', 'internal'),
   ('rider_lock_editable', 'internal'),
+  ('rider_checked_point', 'internal'),        -- F5.2: rider position checks (20251220090000)
   ('rider_name_is_valid', 'internal'),
   ('rider_required_kyc_kinds', 'internal'),
   ('rider_sync_display_name', 'internal'),
