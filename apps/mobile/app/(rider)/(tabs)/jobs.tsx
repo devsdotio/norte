@@ -46,7 +46,7 @@ import {
 import { useNow } from "@/lib/use-now";
 
 /** What the rider has typed or photographed for one job, not sent yet. */
-type JobForm = { receiptAmount: string; receiptImage: PickedReceiptImage | null; cash: string; tip: string };
+type JobForm = { receiptAmount: string; receiptImage: PickedReceiptImage | null; cash: string };
 /** F6.5 — a Pabili being bought with money the customer pays back has a budget the rider may ask to raise. */
 function hasBudget(job: ErrandRow): boolean {
   return (
@@ -56,7 +56,7 @@ function hasBudget(job: ErrandRow): boolean {
   );
 }
 
-const EMPTY_FORM: JobForm = { receiptAmount: "", receiptImage: null, cash: "", tip: "" };
+const EMPTY_FORM: JobForm = { receiptAmount: "", receiptImage: null, cash: "" };
 
 /** Rider Jobs (F5.7): new requests, the job in hand with its receipt and cash steps, and past jobs (F6.4). */
 export default function RiderJobsScreen() {
@@ -347,11 +347,6 @@ export default function RiderJobsScreen() {
     return (["pickup", "dropoff"] as PinKind[]).filter((pin) => pinReports.has(`${job.id}:${pin}`));
   }
 
-  function tipCentavos(job: ErrandRow): number {
-    const tipPhp = Number.parseFloat(formOf(job).tip.replace(/,/g, ""));
-    return Number.isFinite(tipPhp) && tipPhp > 0 ? phpToCentavos(tipPhp) : 0;
-  }
-
   /** Receipt goods collected at the door: only on a rider-fronted Pabili (F2.4). */
   function doorGoodsFor(job: ErrandRow): number {
     return doorGoodsCentavos({
@@ -366,21 +361,15 @@ export default function RiderJobsScreen() {
       goodsCentavos: doorGoodsFor(job),
       deliveryFeeCentavos: job.deliveryFeeCentavos,
       serviceFeeCentavos: job.serviceFeeCentavos,
-      tipCentavos: tipCentavos(job),
     });
   }
 
   async function onSettle(job: ErrandRow) {
-    const { cash, tip } = formOf(job);
+    const { cash } = formOf(job);
     const cashPhp = Number.parseFloat(cash.replace(/,/g, ""));
-    const tipPhp = tip.trim() ? Number.parseFloat(tip.replace(/,/g, "")) : 0;
 
     if (!Number.isFinite(cashPhp) || cashPhp < 0) {
       setJobError(job.id, "Enter the cash you collected at the door.");
-      return;
-    }
-    if (!Number.isFinite(tipPhp) || tipPhp < 0) {
-      setJobError(job.id, "Tip must be zero or more.");
       return;
     }
 
@@ -395,7 +384,6 @@ export default function RiderJobsScreen() {
     const result = await settleErrand({
       errandId: job.id,
       cashCollectedCentavos: phpToCentavos(cashPhp),
-      tipCentavos: phpToCentavos(tipPhp),
     });
 
     if (result.error) {
@@ -410,7 +398,7 @@ export default function RiderJobsScreen() {
     const earned = riderEarnedCentavos({
       deliveryFeeCentavos: job.deliveryFeeCentavos,
       serviceFeeCentavos: job.serviceFeeCentavos,
-      tipCentavos: phpToCentavos(tipPhp),
+      tipCentavos: 0,
       commissionCentavos: commissionOnDeliveryCentavos(job.deliveryFeeCentavos),
     });
     setDone({ text: `Delivered. You earned ${pesoFromCentavos(earned)}.` });
@@ -460,11 +448,8 @@ export default function RiderJobsScreen() {
       settleFor={(job) => ({
         dueCentavos: dueCentavosFor(job),
         receiptGoodsCentavos: doorGoodsFor(job),
-        tipCentavos: tipCentavos(job),
         cash: formOf(job).cash,
         onCash: (text) => editForm(job, { cash: text }),
-        tip: formOf(job).tip,
-        onTip: (text) => editForm(job, { tip: text }),
         onSubmit: () => void onSettle(job),
         busy: settleBusyId === job.id,
       })}

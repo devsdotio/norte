@@ -6,7 +6,7 @@
 -- RPCs checked (permission_matrix expected_fn: every 'client' row + every 'service' row named admin_*):
 --   client: cancel_active_errand, create_errand_v2, customer_attach_seller_proof, customer_cancel_errand,
 --     customer_complete_profile, customer_expire_rider_confirm, customer_select_rider, customer_select_rider_v2,
---     customer_zone_at, ensure_user_profile, match_riders_nearby, nearby_riders_preview, quote_delivery, register_push_token, unregister_push_token, quote_rider_fees,
+--     customer_zone_at, ensure_user_profile, nearby_riders_preview, quote_delivery, register_push_token, unregister_push_token, quote_rider_fees,
 --     rider_accept_errand, rider_accept_kyc_consent, rider_advance_errand, rider_credit_summary,
 --     rider_decline_errand, rider_errand_customer, rider_register, rider_report_wrong_pin, rider_request_topup,
 --     rider_save_identity, rider_save_vehicle, rider_set_online, rider_set_service_toggles, rider_settle_errand,
@@ -19,6 +19,7 @@
 -- The chat RPCs (F5.5: errand_threads, send_errand_message, mark_errand_messages_read, report_errand_message,
 -- admin_errand_messages, admin_review_message_report) are checked by actor in errand_chat.test.sql.
 -- rider_release_errand (F5.2) is checked by actor in rider_release.test.sql.
+-- customer_match_riders (F2.2) is checked by actor in audit_fixes.test.sql; match_riders_nearby is internal.
 -- rider_request_budget, customer_answer_budget and admin_answer_budget (F6.5) are checked by actor in goods_budget.test.sql.
 --
 -- Actors: anon (signed out) · c_own (owns the errands) · c_other · c_susp (suspended) · r_pick (picked rider)
@@ -31,6 +32,17 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
+
+-- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
+create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  select 'errand-receipts', p_errand || '/r.jpg', (select e.rider_id from public.errands as e where e.id = p_errand)::text,
+         '{"mimetype":"image/jpeg"}'
+  where not exists (select 1 from storage.objects as o where o.bucket_id = 'errand-receipts' and o.name = p_errand || '/r.jpg');
+  return p_errand || '/r.jpg';
+end $rp$;
+grant execute on function pg_temp.receipt_photo(uuid) to public;
 
 -- Helpers ------------------------------------------------------------------------------------------
 create function pg_temp.u(p text) returns uuid language sql immutable as $$
@@ -315,7 +327,8 @@ set local role authenticated;
 
 -- 3. Errand 'pa main' through every state, picked by r_pick --------------------------------------------
 select pg_temp.as_('c_own');
-select lives_ok($$select public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000)$$, 'match_riders_nearby works for c_own');
+-- match_riders_nearby is internal since 20251219090000 (the app calls customer_match_riders, checked in audit_fixes.test.sql).
+select throws_ok($$select public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000)$$, '42501', null, 'match_riders_nearby refuses c_own');
 select lives_ok($$select public.nearby_riders_preview('bogo-city', 124.0, 11.05)$$, 'nearby_riders_preview works for c_own');
 select lives_ok($$select public.register_push_token('ExponentPushToken[actor-c-own-0000]', 'android')$$, 'register_push_token works for c_own');
 select lives_ok($$select public.unregister_push_token('ExponentPushToken[actor-c-own-0000]')$$, 'unregister_push_token works for c_own');
@@ -393,23 +406,23 @@ select lives_ok($$select public.rider_advance_errand(pg_temp.eid('pa main'), 'pu
 -- 3d. purchasing: rider_submit_receipt, rider_report_wrong_pin
 select pg_temp.upload('errand-receipts', pg_temp.eid('pa main') || '/r.jpg', 'r_pick');
 select pg_temp.as_('c_own');
-select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.eid('pa main') || '/r.jpg', 'image/jpeg', 8000)$$, null, null, 'rider_submit_receipt refuses c_own');
+select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.receipt_photo(pg_temp.eid('pa main')), 'image/jpeg', 8000)$$, null, null, 'rider_submit_receipt refuses c_own');
 select throws_ok($$select public.rider_report_wrong_pin(pg_temp.eid('pa main'), 'dropoff', 'House is two streets over')$$, null, null, 'rider_report_wrong_pin refuses c_own');
 select pg_temp.as_('c_other');
-select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.eid('pa main') || '/r.jpg', 'image/jpeg', 8000)$$, null, null, 'rider_submit_receipt refuses c_other');
+select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.receipt_photo(pg_temp.eid('pa main')), 'image/jpeg', 8000)$$, null, null, 'rider_submit_receipt refuses c_other');
 select throws_ok($$select public.rider_report_wrong_pin(pg_temp.eid('pa main'), 'dropoff', 'House is two streets over')$$, null, null, 'rider_report_wrong_pin refuses c_other');
 select pg_temp.as_('c_susp');
-select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.eid('pa main') || '/r.jpg', 'image/jpeg', 8000)$$, null, null, 'rider_submit_receipt refuses c_susp');
+select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.receipt_photo(pg_temp.eid('pa main')), 'image/jpeg', 8000)$$, null, null, 'rider_submit_receipt refuses c_susp');
 select throws_ok($$select public.rider_report_wrong_pin(pg_temp.eid('pa main'), 'dropoff', 'House is two streets over')$$, null, null, 'rider_report_wrong_pin refuses c_susp');
 select pg_temp.as_('r_other');
-select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.eid('pa main') || '/r.jpg', 'image/jpeg', 8000)$$, null, null, 'rider_submit_receipt refuses r_other');
+select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.receipt_photo(pg_temp.eid('pa main')), 'image/jpeg', 8000)$$, null, null, 'rider_submit_receipt refuses r_other');
 select throws_ok($$select public.rider_report_wrong_pin(pg_temp.eid('pa main'), 'dropoff', 'House is two streets over')$$, null, null, 'rider_report_wrong_pin refuses r_other');
 select pg_temp.as_('r_pend');
-select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.eid('pa main') || '/r.jpg', 'image/jpeg', 8000)$$, null, null, 'rider_submit_receipt refuses r_pend');
+select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.receipt_photo(pg_temp.eid('pa main')), 'image/jpeg', 8000)$$, null, null, 'rider_submit_receipt refuses r_pend');
 select throws_ok($$select public.rider_report_wrong_pin(pg_temp.eid('pa main'), 'dropoff', 'House is two streets over')$$, null, null, 'rider_report_wrong_pin refuses r_pend');
 set local role anon;
 select pg_temp.as_('anon');
-select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.eid('pa main') || '/r.jpg', 'image/jpeg', 8000)$$, '42501', null, 'rider_submit_receipt refuses anon');
+select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.receipt_photo(pg_temp.eid('pa main')), 'image/jpeg', 8000)$$, '42501', null, 'rider_submit_receipt refuses anon');
 select throws_ok($$select public.rider_report_wrong_pin(pg_temp.eid('pa main'), 'dropoff', 'House is two streets over')$$, '42501', null, 'rider_report_wrong_pin refuses anon');
 set local role authenticated;
 select is(pg_temp.st('pa main'), 'purchasing/r_pick', 'rider_submit_receipt refusals leave pa main purchasing');
@@ -417,7 +430,7 @@ select is(pg_temp.q(format('select count(*) from public.errand_receipts where er
 select is(pg_temp.q(format('select count(*) from public.job_pin_reports where job_id = %L', pg_temp.eid('pa main'))), '0', 'rider_report_wrong_pin refusals record no report');
 select pg_temp.as_('r_pick');
 select lives_ok($$select public.rider_report_wrong_pin(pg_temp.eid('pa main'), 'dropoff', 'House is two streets over')$$, 'rider_report_wrong_pin works for r_pick');
-select lives_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.eid('pa main') || '/r.jpg', 'image/jpeg', 8000)$$, 'rider_submit_receipt works for r_pick');
+select lives_ok($$select public.rider_submit_receipt(pg_temp.eid('pa main'), pg_temp.receipt_photo(pg_temp.eid('pa main')), 'image/jpeg', 8000)$$, 'rider_submit_receipt works for r_pick');
 
 -- 3e. in_transit: rider_submit_dropoff_proof, rider_settle_errand
 select pg_temp.upload('job-proofs', pg_temp.eid('pa main') || '/d.jpg', 'r_pick');

@@ -6,6 +6,29 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- match_riders_nearby is internal since 20251219090000; its matching rules are still checked here, as the database runs it.
+create function pg_temp.match_riders_nearby(p_zone_slug text, p_lng double precision, p_lat double precision, p_kind text,
+  p_settlement_mode text default 'rider_fronts_cod', p_estimated_goods_centavos bigint default 0,
+  p_radius_meters double precision default 8000, p_limit integer default 20, p_delivery_fee_centavos bigint default null)
+returns table (rider_id uuid, vehicle_tier smallint, distance_meters double precision, available_float_centavos bigint,
+  pabili_enabled boolean, padeliver_enabled boolean)
+language sql security definer as $mr$
+  select * from public.match_riders_nearby(p_zone_slug, p_lng, p_lat, p_kind, p_settlement_mode, p_estimated_goods_centavos,
+    p_radius_meters, p_limit, p_delivery_fee_centavos)
+$mr$;
+grant execute on function pg_temp.match_riders_nearby(text, double precision, double precision, text, text, bigint, double precision, integer, bigint) to public;
+
+-- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
+create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  select 'errand-receipts', p_errand || '/r.jpg', (select e.rider_id from public.errands as e where e.id = p_errand)::text,
+         '{"mimetype":"image/jpeg"}'
+  where not exists (select 1 from storage.objects as o where o.bucket_id = 'errand-receipts' and o.name = p_errand || '/r.jpg');
+  return p_errand || '/r.jpg';
+end $rp$;
+grant execute on function pg_temp.receipt_photo(uuid) to public;
+
 -- create_errand is service_role only since 20251204180000 (ADR-031). Tests still use it as a
 -- shortcut: this wrapper runs it as service_role; auth.uid() is still the acting customer.
 create function pg_temp.create_errand(
@@ -89,13 +112,13 @@ select throws_ok($$select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fr
 select throws_ok($$select pg_temp.create_errand('nowhere', 'pabili', 'rider_fronts_cod', 1000, 'Plaza', 'bad zone')$$, 'P0001', null, 'unknown zone refused');
 select throws_ok($$select pg_temp.create_errand('bogo-city', 'padeliver', 'rider_fronts_cod', 0, 'Plaza')$$, 'P0001', null, 'padeliver must be paid to the seller');
 select is(
-  (select array_agg(rider_id) from public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 100000)),
+  (select array_agg(rider_id) from pg_temp.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 100000)),
   array['00000000-0000-4000-8000-0000000000d1'::uuid], 'only the rider with enough float is listed');
 select is(
-  (select count(*)::int from public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000)),
+  (select count(*)::int from pg_temp.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000)),
   2, 'both riders are listed for a small budget');
 select is(
-  (select count(*)::int from public.match_riders_nearby('bogo-city', 125.0, 11.05, 'pabili', 'rider_fronts_cod', 10000)),
+  (select count(*)::int from pg_temp.match_riders_nearby('bogo-city', 125.0, 11.05, 'pabili', 'rider_fronts_cod', 10000)),
   0, 'far riders are not listed');
 
 -- 3. Service toggles (F5.1) ---------------------------------------------------------
@@ -103,7 +126,7 @@ select pg_temp.act_as('00000000-0000-4000-8000-0000000000d1');
 select public.rider_set_service_toggles(false, true);
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000e1');
 select is(
-  (select count(*)::int from public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 100000)),
+  (select count(*)::int from pg_temp.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 100000)),
   0, 'pabili off hides the rider');
 select throws_ok(
   $$select public.customer_select_rider(pg_temp.eid('main errand'), '00000000-0000-4000-8000-0000000000d1')$$,
@@ -186,7 +209,7 @@ select throws_ok(
   $$select public.rider_submit_receipt(pg_temp.eid('main errand'), 'somewhere-else/r.jpg', 'image/jpeg', 90000)$$,
   'P0001', null, 'receipt photo must belong to this errand');
 select is(
-  (select status from public.rider_submit_receipt(pg_temp.eid('main errand'), pg_temp.eid('main errand') || '/r.jpg', 'image/jpeg', 90000)),
+  (select status from public.rider_submit_receipt(pg_temp.eid('main errand'), pg_temp.receipt_photo(pg_temp.eid('main errand')), 'image/jpeg', 90000)),
   'in_transit', 'receipt moves the errand to in transit');
 select throws_ok($$select public.rider_advance_errand(pg_temp.eid('main errand'), 'delivered')$$, 'P0001', null, 'delivered only happens through settlement');
 select pg_temp.dropoff_photo(pg_temp.eid('main errand'));
@@ -195,7 +218,7 @@ select is((select status from public.rider_settle_errand(pg_temp.eid('main erran
 select is((select reserved_float_centavos from public.rider_presence), 0::bigint, 'settlement releases the float');
 select results_eq(
   $$select goods_centavos, delivery_fee_centavos, tip_centavos, commission_centavos, change_centavos from public.errand_settlements$$,
-  $$values (90000::bigint, 5500::bigint, 1000::bigint, 660::bigint, 3500::bigint)$$,
+  $$values (90000::bigint, 5500::bigint, 0::bigint, 660::bigint, 4500::bigint)$$,
   'settlement uses the receipt total and 12% of the fee only');
 select throws_ok($$select public.rider_settle_errand(pg_temp.eid('main errand'), 100000)$$, 'P0001', null, 'cannot settle twice');
 
@@ -225,7 +248,7 @@ select throws_ok($$select public.rider_update_location(124.0, 11.05)$$, 'P0001',
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000e1');
 select ok(
   not exists (
-    select 1 from public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 1000)
+    select 1 from pg_temp.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 1000)
     where rider_id = '00000000-0000-4000-8000-0000000000d1'),
   'offline rider is not listed');
 

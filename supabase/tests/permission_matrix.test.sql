@@ -48,13 +48,14 @@ insert into expected_fn (name, class) values
   ('customer_attach_seller_proof', 'client'),
   ('customer_cancel_errand', 'client'),
   ('customer_complete_profile', 'client'),
+  ('customer_match_riders', 'client'),          -- F2.2: the rider list for the caller's own errand (20251219090000)
   ('customer_expire_rider_confirm', 'client'), -- customer RPC by design (20251127170000); no app caller today
   ('customer_select_rider', 'client'),
   ('customer_select_rider_v2', 'client'),
   ('customer_zone_at', 'client'),              -- helper, but the app calls it (customer-address.ts)
   ('ensure_user_profile', 'client'),           -- customer RPC by design (20251128120000); no app caller today
   ('errand_threads', 'client'),                -- F5.5: the Messages tab
-  ('match_riders_nearby', 'client'),           -- helper, but the app calls it (errands.ts)
+  ('match_riders_nearby', 'internal'),         -- called by customer_match_riders and quote_rider_fees (20251219090000)
   ('mark_errand_messages_read', 'client'),
   ('nearby_riders_preview', 'client'),         -- Home map rider cells (20251210090000)
   ('register_push_token', 'client'),          -- F5.6: the app registers its Expo push token
