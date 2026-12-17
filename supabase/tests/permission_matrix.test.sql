@@ -148,6 +148,7 @@ insert into expected_fn (name, class) values
   ('rider_credit_lock', 'internal'),
   ('rider_kyc_is_editable', 'internal'),
   ('rider_lock_editable', 'internal'),
+  ('rider_checked_point', 'internal'),        -- F5.2: rider position checks (20251220090000)
   ('rider_name_is_valid', 'internal'),
   ('rider_required_kyc_kinds', 'internal'),
   ('rider_sync_display_name', 'internal'),
