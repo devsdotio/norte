@@ -12,6 +12,16 @@ update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-00
 create function pg_temp.ops_cancel(p_errand uuid) returns public.errands language sql security definer as
   $o$select * from public.admin_cancel_errand('00000000-0000-4000-8000-00000000ad01', p_errand, 'Ops cancelled the job in this test')$o$;
 grant execute on function pg_temp.ops_cancel(uuid) to public;
+-- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
+create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  select 'errand-receipts', p_errand || '/r.jpg', (select e.rider_id from public.errands as e where e.id = p_errand)::text,
+         '{"mimetype":"image/jpeg"}'
+  where not exists (select 1 from storage.objects as o where o.bucket_id = 'errand-receipts' and o.name = p_errand || '/r.jpg');
+  return p_errand || '/r.jpg';
+end $rp$;
+grant execute on function pg_temp.receipt_photo(uuid) to public;
 
 -- create_errand is service_role only since 20251204180000 (ADR-031). Tests still use it as a
 -- shortcut: this wrapper runs it as service_role; auth.uid() is still the acting customer.
@@ -109,7 +119,7 @@ select public.rider_update_declared_cash(150000);
 
 -- 1. History: one delivered (with a wrong-pin report), two ops cancels mid-shopping -----------
 select pg_temp.shopping('tr delivered');
-select public.rider_submit_receipt(pg_temp.eid('tr delivered'), pg_temp.eid('tr delivered') || '/r.jpg', 'image/jpeg', 8000);
+select public.rider_submit_receipt(pg_temp.eid('tr delivered'), pg_temp.receipt_photo(pg_temp.eid('tr delivered')), 'image/jpeg', 8000);
 select public.rider_report_wrong_pin(pg_temp.eid('tr delivered'), 'dropoff', 'House is two streets over');
 select pg_temp.dropoff_photo(pg_temp.eid('tr delivered'));
 select is((select status from public.rider_settle_errand(pg_temp.eid('tr delivered'), 200000)), 'delivered',

@@ -48,11 +48,8 @@ export type SettleForm = {
   dueCentavos: number;
   /** Receipt goods collected at the door (0 when the customer paid the store). */
   receiptGoodsCentavos: number;
-  tipCentavos: number;
   cash: string;
   onCash: (text: string) => void;
-  tip: string;
-  onTip: (text: string) => void;
   onSubmit: () => void;
   busy: boolean;
 };
@@ -248,38 +245,25 @@ export function ActiveJobCard({
             {job.serviceFeeCentavos > 0 ? (
               <SummaryRow label="Service fee" value={peso(job.serviceFeeCentavos)} />
             ) : null}
-            {settle.tipCentavos > 0 ? <SummaryRow label="Tip" value={peso(settle.tipCentavos)} /> : null}
             <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
           </View>
-          <View style={styles.pair}>
-            <View style={{ flex: 1 }}>
-              <TextField
-                label="Cash collected"
-                prefix="₱"
-                keyboardType="decimal-pad"
-                value={settle.cash}
-                onChangeText={settle.onCash}
-                placeholder="0"
-              />
-              {/* The amount is right above; one tap instead of retyping it. */}
-              <KitButton
-                variant="quiet"
-                icon="checkmark-circle-outline"
-                label={`Exact ${peso(settle.dueCentavos)}`}
-                onPress={() => settle.onCash(String(centavosToPhp(settle.dueCentavos)))}
-                disabled={settle.busy || locked}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <TextField
-                label="Tip (optional)"
-                prefix="₱"
-                keyboardType="decimal-pad"
-                value={settle.tip}
-                onChangeText={settle.onTip}
-                placeholder="0"
-              />
-            </View>
+          <View>
+            <TextField
+              label="Cash collected"
+              prefix="₱"
+              keyboardType="decimal-pad"
+              value={settle.cash}
+              onChangeText={settle.onCash}
+              placeholder="0"
+            />
+            {/* The amount is right above; one tap instead of retyping it. */}
+            <KitButton
+              variant="quiet"
+              icon="checkmark-circle-outline"
+              label={`Exact ${peso(settle.dueCentavos)}`}
+              onPress={() => settle.onCash(String(centavosToPhp(settle.dueCentavos)))}
+              disabled={settle.busy || locked}
+            />
           </View>
           {problem}
           <KitButton
@@ -329,9 +313,5 @@ const styles = StyleSheet.create({
     ...type.caption,
     color: color.textMuted,
     marginTop: -space.sm,
-  },
-  pair: {
-    flexDirection: "row",
-    gap: space.sm,
   },
 });

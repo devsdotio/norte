@@ -13,6 +13,28 @@ update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-00
 create function pg_temp.ops_cancel(p_errand uuid) returns public.errands language sql security definer as
   $o$select * from public.admin_cancel_errand('00000000-0000-4000-8000-00000000ad01', p_errand, 'Ops cancelled the job in this test')$o$;
 grant execute on function pg_temp.ops_cancel(uuid) to public;
+-- match_riders_nearby is internal since 20251219090000; its matching rules are still checked here, as the database runs it.
+create function pg_temp.match_riders_nearby(p_zone_slug text, p_lng double precision, p_lat double precision, p_kind text,
+  p_settlement_mode text default 'rider_fronts_cod', p_estimated_goods_centavos bigint default 0,
+  p_radius_meters double precision default 8000, p_limit integer default 20, p_delivery_fee_centavos bigint default null)
+returns table (rider_id uuid, vehicle_tier smallint, distance_meters double precision, available_float_centavos bigint,
+  pabili_enabled boolean, padeliver_enabled boolean)
+language sql security definer as $mr$
+  select * from public.match_riders_nearby(p_zone_slug, p_lng, p_lat, p_kind, p_settlement_mode, p_estimated_goods_centavos,
+    p_radius_meters, p_limit, p_delivery_fee_centavos)
+$mr$;
+grant execute on function pg_temp.match_riders_nearby(text, double precision, double precision, text, text, bigint, double precision, integer, bigint) to public;
+
+-- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
+create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  select 'errand-receipts', p_errand || '/r.jpg', (select e.rider_id from public.errands as e where e.id = p_errand)::text,
+         '{"mimetype":"image/jpeg"}'
+  where not exists (select 1 from storage.objects as o where o.bucket_id = 'errand-receipts' and o.name = p_errand || '/r.jpg');
+  return p_errand || '/r.jpg';
+end $rp$;
+grant execute on function pg_temp.receipt_photo(uuid) to public;
 
 -- create_errand is service_role only since 20251204180000 (ADR-031). Tests still use it as a
 -- shortcut: this wrapper runs it as service_role; auth.uid() is still the acting customer.
@@ -214,17 +236,17 @@ select public.rider_update_declared_cash(150000);
 select pg_temp.act_as('00000000-0000-4000-8000-0000000007a1');
 select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'cr first');
 select ok(
-  (select count(*) = 2 from public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000,
+  (select count(*) = 2 from pg_temp.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000,
      8000, 20, (select delivery_fee_centavos from public.errands where description = 'cr first'))
    where rider_id in ('00000000-0000-4000-8000-0000000007a2', '00000000-0000-4000-8000-0000000007a3')),
   'both riders can cover this commission');
 select ok(
-  (select count(*) = 1 from public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000,
+  (select count(*) = 1 from pg_temp.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000,
      8000, 20, 220000)
    where rider_id in ('00000000-0000-4000-8000-0000000007a2', '00000000-0000-4000-8000-0000000007a3')),
   'a fee whose commission is above ₱250 hides the rider with ₱250 of credit');
 select ok(
-  (select count(*) = 2 from public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000)
+  (select count(*) = 2 from pg_temp.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000)
    where rider_id in ('00000000-0000-4000-8000-0000000007a2', '00000000-0000-4000-8000-0000000007a3')),
   'old callers without a fee still get the list');
 select is((select status from public.customer_select_rider(pg_temp.eid('cr first'), '00000000-0000-4000-8000-0000000007a2')),
@@ -239,7 +261,7 @@ select is((select held_centavos from public.rider_credit_summary()), pg_temp.fee
   'the rider sees it as held');
 select is(pg_temp.entries('cr first'), array['hold'], 'one hold for the job');
 select public.rider_advance_errand(pg_temp.eid('cr first'), 'purchasing');
-select public.rider_submit_receipt(pg_temp.eid('cr first'), pg_temp.eid('cr first') || '/r.jpg', 'image/jpeg', 9000);
+select public.rider_submit_receipt(pg_temp.eid('cr first'), pg_temp.receipt_photo(pg_temp.eid('cr first')), 'image/jpeg', 9000);
 select pg_temp.dropoff_photo(pg_temp.eid('cr first'));
 select public.rider_settle_errand(pg_temp.eid('cr first'), 100000);
 select is(pg_temp.credit('00000000-0000-4000-8000-0000000007a2'), 30000 - pg_temp.fee_hold('cr first'),
