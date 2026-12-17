@@ -35,6 +35,7 @@
 - F5.2 / F5.3 location checks · `fix/rider-location-checks` · 2026-12-16 · migration `20251220090000` **not on hosted** (SQL tests pass there, rolled back) · rider positions must be valid coordinates, inside the zone or within 1 km, and are written at most every 5 s · **next: PR to staging after #62, then `npx supabase db push --linked`**
 - F2.3 / F5.2 job timeouts · `fix/job-timeouts` · 2026-12-16 · migration `20251221090000` **not on hosted** (SQL tests pass there, rolled back) · accepted-not-started 30 min → given back; unpicked 2 h → cancelled; stale online 30 min → offline; shopping/delivering 2 h → **Stuck** badge on admin Errands · **next: PR to staging, then `npx supabase db push --linked` before the admin deploy**
 - F5.2 / F7.4 riders can't cancel · `fix/rider-cancel-after-pickup` · 2026-12-16 · migration `20251222090000` **not on hosted** (SQL tests pass there, rolled back) · `cancel_active_errand` refuses riders at every stage; before pickup they give the job back, after it ops cancels · **next: PR to staging, then `npx supabase db push --linked`**
+- F6.3 commission rate pinned · `fix/commission-rate-config` · 2026-12-16 · no migration · 12% stays fixed; one shared constant, e2e scripts use one copy, `commission-rate.test.ts` fails if SQL, shared and e2e disagree or another SQL function computes it · **next: PR to staging**
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
