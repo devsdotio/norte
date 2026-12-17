@@ -51,7 +51,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 ## Infrastructure checklist
 
-- [x] `supabase/migrations/*.sql` in repo — **44 files**, head `20251212090000_errand_chat.sql` (F5.5 chat); all 44 applied to hosted `NorteExpress` (`20251207090000_permission_fixes.sql`, test hardening PR 36: revokes EXECUTE on 35 internal triggers/helpers, on hosted 2026-12-10; `20251210090000` on 2026-12-10 after `pnpm test:db:hosted` 10/10; the 4 customer-trust migrations `20251206090000`–`20251206120000` pushed 2026-12-05 after PR 32 merged)
+- [x] `supabase/migrations/*.sql` in repo — **53 files**, head `20251222090000_customer_only_cancel.sql`; all but the last four (`20251219090000`–`20251222090000`, merged to staging 2026-12-17) applied to hosted `NorteExpress` (`20251207090000_permission_fixes.sql`, test hardening PR 36: revokes EXECUTE on 35 internal triggers/helpers, on hosted 2026-12-10; `20251210090000` on 2026-12-10 after `pnpm test:db:hosted` 10/10; the 4 customer-trust migrations `20251206090000`–`20251206120000` pushed 2026-12-05 after PR 32 merged)
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`

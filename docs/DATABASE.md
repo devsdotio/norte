@@ -142,7 +142,7 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 ## Implementation status (migrations)
 
-Migrations live in `supabase/migrations/`; head is `20251219090000_audit_receipt_tip_matching_fixes.sql` (50 files; all on hosted except `20251219090000`). `20251207090000` only revokes EXECUTE on 35 internal triggers and helpers (SQL `permission_matrix`, RISK_SCENARIOS P1).
+Migrations live in `supabase/migrations/`; head is `20251222090000_customer_only_cancel.sql` (53 files; all on hosted except `20251219090000`–`20251222090000`, merged to staging 2026-12-17 in PRs #62, #63, #64, #66). `20251207090000` only revokes EXECUTE on 35 internal triggers and helpers (SQL `permission_matrix`, RISK_SCENARIOS P1).
 
 | Group | Tables migrated | Migration(s) |
 |-------|-----------------|--------------|
