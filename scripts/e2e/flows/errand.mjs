@@ -48,8 +48,11 @@ export const ledger = (id) => psql(`select entry || ':' || amount_centavos from 
 // ---------------------------------------------------------------------------------------------------
 // Money rules, recomputed here so the .mjs runs without tsx (CI's database job has no TS runtime)
 // ---------------------------------------------------------------------------------------------------
-/** commission_for_delivery_fee (20251204160000): round(fee × 0.12), 12% of the delivery fee only. */
-export const commissionOf = (feeCentavos) => Math.round(feeCentavos * 0.12);
+/** Norte's commission rate. Equal to PILOT_PLATFORM_COMMISSION_RATE and to commission_for_delivery_fee in SQL
+ * (packages/shared/src/domain/commission-rate.test.ts checks both). The only copy in the e2e scripts. */
+export const COMMISSION_RATE = 0.12;
+/** commission_for_delivery_fee (20251204160000): round(fee × rate), on the delivery fee only. */
+export const commissionOf = (feeCentavos) => Math.round(feeCentavos * COMMISSION_RATE);
 /** ceil(goods × 1.1): float_reserve_centavos (20251127160000). */
 export const floatFor = (goodsCentavos) => Math.ceil((goodsCentavos * 11) / 10);
 /**

@@ -62,14 +62,13 @@ import {
   createPabiliErrand,
   createPadeliverErrand,
   fetchErrand,
-  matchNearbyRiders,
+  matchRidersForErrand,
   selectRider,
   type ErrandRow,
   type NearbyRider,
   type PabiliCategory,
 } from "@/lib/errands";
 import { fetchErrandRatingState, fetchRiderRatingSummaries, rateErrand, type ErrandRatingState } from "@/lib/ratings";
-import { readRiderGps } from "@/lib/rider-location";
 import { fetchMySukis, fetchSukiStates, setSuki, type Suki, type SukiState } from "@/lib/suki";
 import { QUICK_ITEMS, addQuickItem, budgetPresetsPhp, guessCategory, hasQuickItem } from "@/lib/request-shortcuts";
 
@@ -258,28 +257,9 @@ export default function PabiliRequestScreen() {
     setRiderError(null);
     setRiders(null);
 
-    // Riders near the store (or the drop-off); the phone's GPS only for older errands.
-    let origin: LatLng | null = errand.pickupPoint ?? errand.dropoffPoint;
-    if (!origin) {
-      const gps = await readRiderGps();
-      if (!gps.coords) {
-        setMatching(false);
-        setRiderError(gps.error ?? "We couldn't get your location. Please try again.");
-        return;
-      }
-      origin = gps.coords;
-    }
-
+    // Riders near the errand's store (or drop-off), chosen by the server from the errand itself.
     const [result, fees] = await Promise.all([
-      matchNearbyRiders({
-        lng: origin.lng,
-        lat: origin.lat,
-        kind: errand.kind,
-        settlementMode: errand.settlementMode,
-        estimatedGoodsCentavos: errand.estimatedGoodsCentavos,
-        // Per-rider fees (rider_store_dropoff) are checked in quoteRiderFees instead.
-        deliveryFeeCentavos: errand.fareBasis === "rider_store_dropoff" ? null : errand.deliveryFeeCentavos,
-      }),
+      matchRidersForErrand(errand),
       errand.fareBasis === "rider_store_dropoff" ? quoteRiderFees(errand.id) : Promise.resolve(null),
     ]);
     setMatching(false);

@@ -1,7 +1,7 @@
 // F5.2: rider A accepts a COD Pabili and gives it back; the customer can't pick A again, picks rider B, who shops,
 // delivers and settles. A ends with all their float and credit back; B is held and charged on their own.
 import { makeCustomer, makeReadyRider, rpc, stack } from "../lib.mjs";
-import { advance, doorDue, dropoffProof, errand, expect, floatFor, must, order, pickAndAccept, presence, receipt, refused, show, sumCredit } from "./errand.mjs";
+import { advance, commissionOf, doorDue, dropoffProof, errand, expect, floatFor, must, order, pickAndAccept, presence, receipt, refused, show, sumCredit } from "./errand.mjs";
 
 const GOODS = 20000, RECEIPT = 18000;
 const { psql } = stack();
@@ -17,7 +17,7 @@ export default async function riderRelease({ phones }) {
   const e = await order(c, { goods: GOODS, description: "flow rider release" });
   const creditA0 = sumCredit(a.id), reservedA0 = presence(a.id).reserved;
   const creditB0 = sumCredit(b.id), reservedB0 = presence(b.id).reserved;
-  const hold = Math.round(e.delivery_fee_centavos * 0.12);
+  const hold = commissionOf(e.delivery_fee_centavos);
 
   await pickAndAccept(c, a, e.id);
   expect("rider A holds the float and the commission", presence(a.id).reserved === reservedA0 + floatFor(GOODS) && sumCredit(a.id) === creditA0 - hold,

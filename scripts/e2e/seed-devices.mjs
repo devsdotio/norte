@@ -16,7 +16,7 @@
 import { randomBytes } from "node:crypto";
 import { writeFileSync } from "node:fs";
 
-import { api, completeCustomerProfile, freshStack, login, makeCustomer, makePendingRider, makeReadyRider, readyRider, rpc, stack } from "./lib.mjs";
+import { api, completeCustomerProfile, freshStack, login, makeCustomer, makePendingRider, makeReadyRider, readyRider, rpc, srpc, stack } from "./lib.mjs";
 import { advance, cancelCase, dropoffProof, doorDue, errand, must, order, pickAndAccept, receipt } from "./flows/errand.mjs";
 
 const OUT = new URL("./.seed.json", import.meta.url);
@@ -55,7 +55,7 @@ async function makeEmailAdmin() {
   if (c.status >= 300 || !c.j?.id) throw new Error(`admin user: HTTP ${c.status}`);
   psql(`update public.profiles set role = 'admin', display_name = 'Seed Admin' where id = '${c.j.id}'`);
   if (psql(`select role from public.profiles where id = '${c.j.id}'`) !== "admin") throw new Error("admin user: role not set");
-  return { email, password };
+  return { id: c.j.id, email, password };
 }
 
 async function main() {
@@ -87,7 +87,8 @@ async function main() {
     await pickAndAccept(c, r, e.id);
     await advance(r, e.id, "purchasing");
     await receipt(r, e.id, 9000);
-    must("rider cancels after the receipt", await rpc(r.t, "cancel_active_errand", { p_errand_id: e.id }));
+    // Riders can't cancel (20251222090000): ops cancels.
+    must("ops cancels after the receipt", await srpc("admin_cancel_errand", { p_admin_id: admin.id, p_errand_id: e.id, p_note: "Seed: rider asked ops to cancel" }));
     must("open cancel case", { status: 200, j: cancelCase(e.id) }, cancelCase(e.id)?.status === "open");
     caseIds.push(cancelCase(e.id).id);
   }

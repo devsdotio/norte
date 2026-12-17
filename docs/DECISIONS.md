@@ -466,3 +466,12 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Availability** of a suki is a word only (available / on a job / offline), never a position.
 - **The rider** sees "Your suki customer" on that customer's **open** errands only (not on finished ones, so a later removal can't show who removed them).
 - **Rejected:** automatic suki at 3 errands (the customer decides); a private nickname for a suki (dropped by the developer; the short name is enough); a combined "create and pick" RPC (it would copy `customer_select_rider`'s checks).
+
+## ADR-046 — Tips are not recorded at settlement
+
+**Status:** Accepted (2026-12-16, developer), migration `20251219090000` (not on hosted yet).
+
+- The rider's settle screen no longer asks for a tip, and `rider_settle_errand` records `tip_centavos = 0` whatever the app sends (older apps still settle).
+- **Why:** only the rider typed the tip and the customer never confirmed it, so a rider could log the customer's change as a tip. It only fed the rider's own earnings line and added a field to the busiest screen.
+- Cash above the amount due is recorded as change. What the customer tells the rider to keep stays between them, off Norte's records.
+- **Rejected:** a tip limit set by ops (still unconfirmed by the customer); a customer-confirmed tip (a new flow for little gain in the pilot).

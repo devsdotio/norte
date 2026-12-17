@@ -37,7 +37,7 @@ grant execute on function pg_temp.eid(text) to public;
 create function pg_temp.located(p_age interval) returns void language sql security definer as
   $$update public.rider_presence set last_location_at = now() - p_age where rider_id = pg_temp.u('f1')$$;
 grant execute on function pg_temp.located(interval) to public;
-create function pg_temp.listed() returns boolean language sql as
+create function pg_temp.listed() returns boolean language sql security definer as
   $$select exists (select 1 from public.match_riders_nearby('bogo-city', 124.0, 11.05, 'pabili', 'rider_fronts_cod', 10000)
                    where rider_id = pg_temp.u('f1'))$$;
 grant execute on function pg_temp.listed() to public;
