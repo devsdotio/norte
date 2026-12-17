@@ -47,8 +47,7 @@ export function OverCapBadge() {
 }
 
 /** No status change for 2 hours while shopping or delivering (`isErrandStuck`): call the rider and the customer. */
-export function StuckBadge({ since }: { since: string | null }) {
-  const hours = since ? Math.floor((Date.now() - new Date(since).getTime()) / 3_600_000) : null;
+export function StuckBadge({ hours }: { hours: number | null }) {
   return (
     <Badge tone="danger" className="mt-1 flex w-fit">
       {hours != null && hours >= 2 ? `Stuck · no change for ${hours} h` : "Stuck"}
@@ -138,7 +137,7 @@ export function ErrandsTable({
                 <Badge tone={toneFor(errandStatusTone, row.status)}>
                   {errandStatusLabel[row.status as keyof typeof errandStatusLabel] ?? row.status}
                 </Badge>
-                {row.stuck ? <StuckBadge since={row.statusChangedAt} /> : null}
+                {row.stuck ? <StuckBadge hours={row.hoursSinceStatusChange} /> : null}
                 {photoUrls[row.id] ? (
                   <a
                     className="mt-1 block text-xs text-info-ink underline"
