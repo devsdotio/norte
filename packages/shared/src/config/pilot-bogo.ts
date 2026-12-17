@@ -42,6 +42,10 @@ export const PHASE1_BOGO = {
   riderLocationRefreshSeconds: 60,
   /** A rider is offered and can be picked only with a location this recent (F5.2, `rider_location_is_fresh`). */
   riderLocationMaxAgeMinutes: 10,
+  /** A rider position is stored only inside the zone or this close to its edge (F5.2, `rider_checked_point`). */
+  riderZoneBufferMeters: 1000,
+  /** The server skips a rider position sent sooner than this after the last one (`rider_update_location`). */
+  riderLocationMinWriteSeconds: 5,
   /** Accepted (or heading to a Padeliver pickup) and not started this long: the server gives the job back (`expire_stale_jobs`). */
   acceptedJobTimeoutMinutes: 30,
   /** A request nobody picked this long is cancelled (`expire_stale_jobs`). */

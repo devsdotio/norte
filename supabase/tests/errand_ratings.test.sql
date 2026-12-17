@@ -5,6 +5,17 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
+create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  select 'errand-receipts', p_errand || '/r.jpg', (select e.rider_id from public.errands as e where e.id = p_errand)::text,
+         '{"mimetype":"image/jpeg"}'
+  where not exists (select 1 from storage.objects as o where o.bucket_id = 'errand-receipts' and o.name = p_errand || '/r.jpg');
+  return p_errand || '/r.jpg';
+end $rp$;
+grant execute on function pg_temp.receipt_photo(uuid) to public;
+
 -- create_errand is service_role only (ADR-031); this wrapper runs it as service_role for the acting customer.
 create function pg_temp.create_errand(p_desc text) returns public.errands language sql security definer as $w$
   select public.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', p_desc, null, null, null, false);
@@ -64,7 +75,7 @@ grant execute on function pg_temp.shopping(text) to public;
 create function pg_temp.deliver(p_desc text) returns void language plpgsql as $$
 begin
   perform pg_temp.shopping(p_desc);
-  perform public.rider_submit_receipt(pg_temp.eid(p_desc), pg_temp.eid(p_desc) || '/r.jpg', 'image/jpeg', 8000);
+  perform public.rider_submit_receipt(pg_temp.eid(p_desc), pg_temp.receipt_photo(pg_temp.eid(p_desc)), 'image/jpeg', 8000);
   perform pg_temp.dropoff_photo(pg_temp.eid(p_desc));
   perform public.rider_settle_errand(pg_temp.eid(p_desc), 200000);
 end $$;

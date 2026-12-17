@@ -4,6 +4,17 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
+create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  select 'errand-receipts', p_errand || '/r.jpg', (select e.rider_id from public.errands as e where e.id = p_errand)::text,
+         '{"mimetype":"image/jpeg"}'
+  where not exists (select 1 from storage.objects as o where o.bucket_id = 'errand-receipts' and o.name = p_errand || '/r.jpg');
+  return p_errand || '/r.jpg';
+end $rp$;
+grant execute on function pg_temp.receipt_photo(uuid) to public;
+
 -- create_errand is service_role only since 20251204180000 (ADR-031). Tests still use it as a
 -- shortcut: this wrapper runs it as service_role; auth.uid() is still the acting customer.
 create function pg_temp.create_errand(
@@ -112,7 +123,7 @@ select public.rider_update_declared_cash(150000);
 select pg_temp.shopping('00000000-0000-4000-8000-0000000013c1', 'oc under', 10000);
 select is((pg_temp.errand('oc under')).goods_cap_centavos, 30000::bigint, 'the errand records the ₱300 cap');
 select pg_temp.approve_budget(pg_temp.eid('oc under'), 30000);
-select is((select status from public.rider_submit_receipt(pg_temp.eid('oc under'), pg_temp.eid('oc under') || '/r.jpg', 'image/jpeg', 30000)),
+select is((select status from public.rider_submit_receipt(pg_temp.eid('oc under'), pg_temp.receipt_photo(pg_temp.eid('oc under')), 'image/jpeg', 30000)),
   'in_transit', 'receipt_under_cap_ok: a receipt at the cap needs no confirmation');
 select is((pg_temp.errand('oc under')).receipt_over_cap_confirmed_at, null::timestamptz,
   'receipt_under_cap_ok: nothing is stamped');
@@ -121,14 +132,14 @@ select is((pg_temp.settle('oc under')).status, 'delivered', 'the under-cap erran
 -- 2. receipt_over_cap_needs_confirm / receipt_over_cap_confirmed_is_stamped -----------------
 select pg_temp.shopping('00000000-0000-4000-8000-0000000013c2', 'oc over', 10000);
 select pg_temp.act_as('00000000-0000-4000-8000-0000000013d1');
-select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('oc over'), pg_temp.eid('oc over') || '/r.jpg', 'image/jpeg', 30001)$$,
+select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('oc over'), pg_temp.receipt_photo(pg_temp.eid('oc over')), 'image/jpeg', 30001)$$,
   'P0001', 'over_new_customer_cap', 'receipt_over_cap_needs_confirm: one centavo over is refused without the flag');
-select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('oc over'), pg_temp.eid('oc over') || '/r.jpg', 'image/jpeg', 45000, false)$$,
+select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('oc over'), pg_temp.receipt_photo(pg_temp.eid('oc over')), 'image/jpeg', 45000, false)$$,
   'P0001', 'over_new_customer_cap', 'receipt_over_cap_needs_confirm: an explicit false is refused too');
 select is((pg_temp.errand('oc over')).status, 'purchasing', 'receipt_over_cap_needs_confirm: the errand stays in purchasing');
 select is(pg_temp.receipts('oc over'), 0, 'receipt_over_cap_needs_confirm: no receipt is recorded');
 select pg_temp.approve_budget(pg_temp.eid('oc over'), 45000);
-select is((select status from public.rider_submit_receipt(pg_temp.eid('oc over'), pg_temp.eid('oc over') || '/r.jpg', 'image/jpeg', 45000, true)),
+select is((select status from public.rider_submit_receipt(pg_temp.eid('oc over'), pg_temp.receipt_photo(pg_temp.eid('oc over')), 'image/jpeg', 45000, true)),
   'in_transit', 'receipt_over_cap_confirmed_is_stamped: a confirmed over-cap receipt is accepted');
 select is((pg_temp.errand('oc over')).receipt_over_cap_confirmed_at, now(),
   'receipt_over_cap_confirmed_is_stamped: the confirmation time is stored');
@@ -144,7 +155,7 @@ select pg_temp.shopping('00000000-0000-4000-8000-0000000013c3', 'oc no cap', 100
 select is((pg_temp.errand('oc no cap')).goods_cap_centavos, null::bigint, 'the errand has no cap');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000013d1');
 select pg_temp.approve_budget(pg_temp.eid('oc no cap'), 90000);
-select is((select status from public.rider_submit_receipt(pg_temp.eid('oc no cap'), pg_temp.eid('oc no cap') || '/r.jpg', 'image/jpeg', 90000)),
+select is((select status from public.rider_submit_receipt(pg_temp.eid('oc no cap'), pg_temp.receipt_photo(pg_temp.eid('oc no cap')), 'image/jpeg', 90000)),
   'in_transit', 'receipt_no_cap_errand_unchanged: a large receipt needs no confirmation');
 select is((pg_temp.errand('oc no cap')).receipt_over_cap_confirmed_at, null::timestamptz,
   'receipt_no_cap_errand_unchanged: nothing is stamped');
@@ -159,13 +170,13 @@ reset role;
 select public.admin_set_customer_trust_settings('00000000-0000-4000-8000-0000000013a1', 100000, 2, 2);
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-4000-8000-0000000013d1');
-select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('oc recorded'), pg_temp.eid('oc recorded') || '/r.jpg', 'image/jpeg', 50000)$$,
+select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('oc recorded'), pg_temp.receipt_photo(pg_temp.eid('oc recorded')), 'image/jpeg', 50000)$$,
   'P0001', 'over_new_customer_cap', 'receipt_uses_cap_recorded_on_errand: raising the setting later does not lift the errand''s cap');
 reset role;
 select public.admin_set_customer_trust_settings('00000000-0000-4000-8000-0000000013a1', 30000, 0, 2);
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-4000-8000-0000000013d1');
-select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('oc recorded'), pg_temp.eid('oc recorded') || '/r.jpg', 'image/jpeg', 50000)$$,
+select throws_ok($$select public.rider_submit_receipt(pg_temp.eid('oc recorded'), pg_temp.receipt_photo(pg_temp.eid('oc recorded')), 'image/jpeg', 50000)$$,
   'P0001', 'over_new_customer_cap', 'receipt_uses_cap_recorded_on_errand: switching the cap off later does not lift it either');
 reset role;
 
