@@ -37,6 +37,7 @@ describe("prototype customer data across reloads", () => {
     expect(await reloaded.fetchOwnCustomerProfile()).toEqual({
       displayName: "Maria Santos",
       privacyVersion: CUSTOMER_PRIVACY_VERSION,
+      onHold: false,
     });
     expect((await reloaded.fetchDefaultCustomerAddress())?.landmark).toBe("blue gate");
   });

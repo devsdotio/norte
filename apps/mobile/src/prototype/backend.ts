@@ -595,6 +595,7 @@ export async function createPadeliverErrand(input: {
   pickupHint?: string;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(700);
+  if (protoCustomerOnHold) return { error: PROTO_ON_HOLD_ERROR };
   const quote = protoQuotes.get(input.quoteId);
   if (!quote) return { error: "That fee quote was not found. Check the fee again." };
   if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
@@ -632,6 +633,7 @@ export async function createPabiliErrand(input: {
   settlementMode: SettlementMode;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(700);
+  if (protoCustomerOnHold) return { error: PROTO_ON_HOLD_ERROR };
   const quote = protoQuotes.get(input.quoteId);
   if (!quote) return { error: "That fee quote was not found. Check the fee again." };
   if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
@@ -1059,10 +1061,21 @@ let protoPrivacyVersion: string | null = null;
 export async function fetchOwnCustomerProfile(): Promise<{
   displayName: string;
   privacyVersion: string | null;
+  onHold: boolean;
 }> {
   await protoDelay(200);
   await hydrateCustomer();
-  return { displayName: store.displayName ?? "", privacyVersion: protoPrivacyVersion };
+  return { displayName: store.displayName ?? "", privacyVersion: protoPrivacyVersion, onHold: protoCustomerOnHold };
+}
+
+/**
+ * F1.2 — try the "account on hold" screens (Account → About this build). Mirrors `customer_order_gate`: new errands
+ * are refused with the server's sentence. Not saved across reloads; sample accounts start active.
+ */
+let protoCustomerOnHold = false;
+const PROTO_ON_HOLD_ERROR = "Your account is on hold. Contact Norte support.";
+export function setPrototypeCustomerOnHold(onHold: boolean): void {
+  protoCustomerOnHold = onHold;
 }
 
 /** Mirrors customer_complete_profile: null keeps the name; consent is always the current version. */

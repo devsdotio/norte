@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking } from "react-native";
 
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
+import { OnHoldScreen, isOnHoldError } from "@/features/customer/OnHold";
 import type { StoreMode } from "@/features/customer/DeliverySection";
 import { PinPickerModal } from "@/features/map/PinPickerModal";
 import { parseCategoryParam } from "@/features/stores/category-link";
@@ -188,7 +189,12 @@ export default function PabiliRequestScreen() {
 
   // F1.2 — a new customer's cash-on-delivery limit. If it can't load, no hint;
   // create_errand_v2 still enforces the limit and its refusal is shown as written.
-  const { session } = useAuth();
+  const { session, profile, refreshProfile } = useAuth();
+  // F1.2: read the hold status again when a new request opens (ops may have put the account on hold since sign-in).
+  useEffect(() => {
+    if (!params.errand) void refreshProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
+  }, []);
   const customerId = session?.user.id ?? null;
   const [trust, setTrust] = useState<CustomerTrust | null>(null);
   const loadTrust = useCallback(async () => {
@@ -584,6 +590,7 @@ export default function PabiliRequestScreen() {
     if (result.error || !result.errand) {
       setBusy(false);
       setError(result.error ?? "Your request didn't go through. Please try again.");
+      if (isOnHoldError(result.error)) void refreshProfile();
       setQuote(null);
       void requestQuote();
       return;
@@ -668,6 +675,7 @@ export default function PabiliRequestScreen() {
     if (result.error || !result.errand) {
       setBusy(false);
       setError(result.error ?? "Your request didn't go through. Please try again.");
+      if (isOnHoldError(result.error)) void refreshProfile();
       // The quote may be spent or stale now; price again for the next try.
       setQuote(null);
       void requestQuote();
@@ -703,6 +711,11 @@ export default function PabiliRequestScreen() {
       return;
     }
     setBudgetRequest(null);
+  }
+
+  // F1.2: on hold, a new request is refused by the server; say so before the form, not after it.
+  if (profile?.onHold && !params.errand && !created) {
+    return <OnHoldScreen onBack={() => router.back()} />;
   }
 
   return (

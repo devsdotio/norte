@@ -24,12 +24,14 @@ import {
   useHomeMapCenter,
   useHomeMapRecenter,
 } from "@/features/customer/HomeHeaderMap";
+import { OnHoldNotice } from "@/features/customer/OnHold";
 import { SukiStrip } from "@/features/customer/SukiStrip";
 import { categoryRequestPath } from "@/features/stores/category-link";
 import { CategoryCircles } from "@/features/stores/CategoryCircles";
 import { STORE_CATEGORIES, storesFor } from "@/features/stores/data";
 import { usePabiliList } from "@/features/stores/pabili-list";
 import { STORE_CARD_WIDTH, StoreCard } from "@/features/stores/StoreCard";
+import { useAuth } from "@/lib/auth-context";
 import { useCustomerPlace } from "@/lib/customer-place-context";
 import type { PabiliCategory } from "@/lib/errands";
 import { useNearbyRiders } from "@/lib/nearby-riders";
@@ -43,6 +45,7 @@ import { PROTOTYPE_MODE } from "@/prototype/mode";
 export default function CustomerHomeScreen() {
   const list = usePabiliList();
   const { place } = useCustomerPlace();
+  const { profile } = useAuth();
   const [category, setCategory] = useState<string | null>(null);
 
   const stores = useMemo(() => storesFor(category), [category]);
@@ -115,6 +118,7 @@ export default function CustomerHomeScreen() {
         </View>
       }
     >
+      {profile?.onHold ? <OnHoldNotice key="on-hold" /> : null}
       {sukis.length > 0 ? (
         <Section
           key="sukis"
