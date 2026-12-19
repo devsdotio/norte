@@ -47,6 +47,6 @@ parcel that may still be with the rider. Now it opens a "to settle" case ops can
 - `rls-reviewer`: no blocking issues; its fix (ADR-048 is only on #75) and nits applied as comments/ADR wording.
 
 ## For Dev B
-- Migration `20251225090000_padeliver_parcel_cases.sql` is **not on hosted**. Push it after `20251223090000` (#75, merged)
-  and `20251224090000` (#76) are on hosted, with the developer's go-ahead.
+- Migration `20251225090000_padeliver_parcel_cases.sql` is **not on hosted**. `20251223090000` and `20251224090000` (#75, #76)
+  are on hosted since 2026-12-19, so this is the only one left; push it with the developer's go-ahead.
 - `errand_cancel_cases` rows now have `kind`; code that lists cases should not assume a Pabili.
