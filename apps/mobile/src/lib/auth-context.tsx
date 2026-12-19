@@ -1,4 +1,4 @@
-import type { Session, User } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type Session, type User } from "@supabase/supabase-js";
 import {
   createContext,
   useCallback,
@@ -208,9 +208,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return { error: offlineError };
         },
         unregisterPush: () => pushRegistration.unregister(),
-        signOut: () => supabase.auth.signOut({ scope: options?.scope ?? "global" }),
-      });
-      // Only once signed out: a failed sign-out (offline) keeps the session, so it keeps its lock too.
+        signOut: (scope) => supabase.auth.signOut({ scope }),
+        // No signal: `signOutSteps` signs this phone out instead of every device.
+        isNetworkError: isAuthRetryableFetchError,
+      }, { scope: options?.scope ?? "global" });
+      // Only once signed out: a refused sign-out keeps the session, so it keeps its lock too.
       if (!error && userId) await appLockStore.clearLock(userId).catch(() => undefined);
     },
     [session],

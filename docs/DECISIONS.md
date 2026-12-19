@@ -438,7 +438,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
   - A failed rider-standing read with nothing remembered shows a retry; with a remembered side, that side is used after the lock check.
   - Switching to ordering is refused if the rider has an active job, or if going offline or the check fails.
   - Every rider onboarding and review screen offers "Switch to ordering".
-  - Sign-out takes an online rider offline first (bounded, about 4 s) before removing the push token.
+  - Sign-out takes an online rider offline first (bounded, about 4 s) before removing the push token. It never waits on going offline, and without signal it still signs the phone out: a sign-out of every device that can't reach the server falls back to this phone only (2026-12-19, `fix/rider-offline-sign-out`). A rider left online sends no location, so they're offered no jobs after 10 minutes and switched offline after 30 (`expire_stale_jobs`).
 - **No database change:** no migration, RLS or RPC change, no `profiles.role` change.
 - **Limits:** splitting back into two apps later stays possible; the remembered side is not shared across phones.
 
@@ -485,3 +485,14 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Why:** the repo is private on GitHub Free (2,000 Actions minutes a month). In December ~170 CI runs (three billed jobs each) and ~30 e2e runs used all of it by the 16th; further minutes are billed. No branch rule requires CI, so merges are not blocked.
 - **Cost:** the e2e flows, races and device tests no longer run unless someone starts them, and nothing checks a PR if the author skips `pnpm verify`. Start CI by hand for risky changes, or put the triggers back when the repo goes public or gets more minutes.
 - **Rejected:** keeping CI on PRs only (still ~6–8 min per push); a self-hosted runner (a machine to keep up).
+
+## ADR-048 — A Padeliver can't be given back once the rider heads to the pickup
+
+**Status:** Accepted (2026-12-19, developer), migration `20251223090000` (not on hosted yet).
+
+- `rider_release_errand` accepts only `confirmed`. After "Head to pickup" (`picking_up`) the rider sees "Contact Norte" and ops cancels (`admin_cancel_errand`), as for a Pabili once shopping starts.
+- `expire_stale_jobs` gives back only `confirmed` jobs after 30 minutes. A `picking_up` job with no status change for 2 hours is flagged "Stuck" on the admin Errands page (`STUCK_JOB_STATUSES`).
+- **Why:** the server can't tell whether the parcel is already in hand while heading to the pickup. A rider holding it could give the job back, and the next rider would find nothing at the seller.
+- **Cost:** a rider who can't make it after tapping "Head to pickup" (a flat tire on the way) must contact Norte instead of giving the job back.
+- **Known gap (from before this change):** an ops cancel opens a "to settle" case only for a Pabili being shopped or delivered (`release_errand_float_on_cancel`). Cancelling a Padeliver in `picking_up` or `in_transit` records nothing about a parcel that may be with the rider; ops follows it up by phone until a parcel case exists.
+- **Rejected:** a pickup photo alone (a rider who skips it can still give the job back); allowing it with an ops alert (ops follows up after the parcel is already lost track of); a 15-minute window (a guess at how close the seller is).
