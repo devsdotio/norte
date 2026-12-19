@@ -46,7 +46,7 @@ export function OverCapBadge() {
   );
 }
 
-/** No status change for 2 hours while shopping or delivering (`isErrandStuck`): call the rider and the customer. */
+/** No status change for 2 hours while shopping, heading to a pickup or delivering (`isErrandStuck`): call the rider and the customer. */
 export function StuckBadge({ hours }: { hours: number | null }) {
   return (
     <Badge tone="danger" className="mt-1 flex w-fit">
