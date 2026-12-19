@@ -45,9 +45,14 @@ export type ReceiptForm = {
 };
 
 export type SettleForm = {
-  dueCentavos: number;
+  /** null until the receipt total is read on a rider-fronted Pabili: never show fees alone as the amount. */
+  dueCentavos: number | null;
   /** Receipt goods collected at the door (0 when the customer paid the store). */
   receiptGoodsCentavos: number;
+  /** Why `dueCentavos` is null. */
+  unknown?: "loading" | "error";
+  /** Read the receipt again after a failed lookup. */
+  onRetry?: () => void;
   cash: string;
   onCash: (text: string) => void;
   onSubmit: () => void;
@@ -237,34 +242,21 @@ export function ActiveJobCard({
             disabled={dropoff.busy || locked}
           />
           <Text style={styles.stageTitle}>Cash at the door</Text>
-          <View>
-            {isPabili && settle.receiptGoodsCentavos > 0 ? (
-              <SummaryRow label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} />
-            ) : null}
-            <SummaryRow label="Delivery" value={peso(job.deliveryFeeCentavos)} />
-            {job.serviceFeeCentavos > 0 ? (
-              <SummaryRow label="Service fee" value={peso(job.serviceFeeCentavos)} />
-            ) : null}
-            <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
-          </View>
-          <View>
-            <TextField
-              label="Cash collected"
-              prefix="₱"
-              keyboardType="decimal-pad"
-              value={settle.cash}
-              onChangeText={settle.onCash}
-              placeholder="0"
-            />
-            {/* The amount is right above; one tap instead of retyping it. */}
-            <KitButton
-              variant="quiet"
-              icon="checkmark-circle-outline"
-              label={`Exact ${peso(settle.dueCentavos)}`}
-              onPress={() => settle.onCash(String(centavosToPhp(settle.dueCentavos)))}
-              disabled={settle.busy || locked}
-            />
-          </View>
+          {settle.dueCentavos == null ? (
+            // A rider-fronted Pabili whose receipt total isn't read: fees alone would be too little to collect.
+            <View style={{ gap: space.sm }}>
+              <Notice tone={settle.unknown === "error" ? "danger" : "info"}>
+                {settle.unknown === "error"
+                  ? "We couldn't load the receipt total, so the amount to collect isn't shown. Check your signal and try again."
+                  : "Loading the receipt total…"}
+              </Notice>
+              {settle.unknown === "error" && settle.onRetry ? (
+                <KitButton variant="outline" icon="refresh" label="Retry" onPress={settle.onRetry} disabled={settle.busy || locked} />
+              ) : null}
+            </View>
+          ) : (
+            <CashAtDoor job={job} isPabili={isPabili} settle={{ ...settle, dueCentavos: settle.dueCentavos }} locked={locked} />
+          )}
           {problem}
           <KitButton
             variant={dropoff.photoTaken ? mainVariant : "primary"}
@@ -272,7 +264,7 @@ export function ActiveJobCard({
             icon="checkmark-done"
             onPress={settle.onSubmit}
             loading={settle.busy}
-            disabled={settle.busy || locked || !dropoff.photoTaken}
+            disabled={settle.busy || locked || !dropoff.photoTaken || settle.dueCentavos == null}
           />
         </View>
       ) : next ? (
@@ -289,6 +281,50 @@ export function ActiveJobCard({
         </>
       ) : null}
     </Card>
+  );
+}
+
+/** The amount to collect, once it is known, and the cash field with its one-tap exact amount. */
+function CashAtDoor({
+  job,
+  isPabili,
+  settle,
+  locked,
+}: {
+  job: ErrandRow;
+  isPabili: boolean;
+  settle: SettleForm & { dueCentavos: number };
+  locked: boolean;
+}) {
+  return (
+    <>
+      <View>
+        {isPabili && settle.receiptGoodsCentavos > 0 ? (
+          <SummaryRow label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} />
+        ) : null}
+        <SummaryRow label="Delivery" value={peso(job.deliveryFeeCentavos)} />
+        {job.serviceFeeCentavos > 0 ? <SummaryRow label="Service fee" value={peso(job.serviceFeeCentavos)} /> : null}
+        <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
+      </View>
+      <View>
+        <TextField
+          label="Cash collected"
+          prefix="₱"
+          keyboardType="decimal-pad"
+          value={settle.cash}
+          onChangeText={settle.onCash}
+          placeholder="0"
+        />
+        {/* The amount is right above; one tap instead of retyping it. */}
+        <KitButton
+          variant="quiet"
+          icon="checkmark-circle-outline"
+          label={`Exact ${peso(settle.dueCentavos)}`}
+          onPress={() => settle.onCash(String(centavosToPhp(settle.dueCentavos)))}
+          disabled={settle.busy || locked}
+        />
+      </View>
+    </>
   );
 }
 
