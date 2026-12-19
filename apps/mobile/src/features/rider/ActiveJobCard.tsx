@@ -138,15 +138,42 @@ export function ActiveJobCard({
   return (
     <Card style={{ gap: space.lg }}>
       <View style={{ gap: space.sm }}>
-        <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
+        {/* Status, and what the rider earns in a price pill: the same top row as the incoming card. */}
+        <View style={styles.top}>
+          <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
+          <StatusPill
+            size="lg"
+            tone="success"
+            label={`+${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+            accessibilityLabel={`You earn ${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+          />
+        </View>
         <Text style={styles.title} numberOfLines={3}>
           {job.description ?? (isPabili ? "Pabili request" : "Padeliver request")}
         </Text>
         <CustomerLine customer={customer} />
-        <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
-        {job.goodsCapCentavos != null ? (
-          <JobInfo icon="alert-circle-outline">{newCustomerSpendLine(job.goodsCapCentavos)}</JobInfo>
+        {/* Money to keep in mind on this job, as pills: what to collect at the door and the new-customer cap. */}
+        {job.status !== ErrandStatus.InTransit || job.goodsCapCentavos != null ? (
+          <View style={styles.facts}>
+            {job.status !== ErrandStatus.InTransit ? (
+              <StatusPill
+                tone="info"
+                icon="cash-outline"
+                label={`Collect ~${peso(estDoorGoods + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+                accessibilityLabel={`Est. collect at door ${peso(estDoorGoods + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+              />
+            ) : null}
+            {job.goodsCapCentavos != null ? (
+              <StatusPill
+                tone="warning"
+                icon="alert-circle-outline"
+                label={`New customer · max ${peso(job.goodsCapCentavos)}`}
+                accessibilityLabel={newCustomerSpendLine(job.goodsCapCentavos)}
+              />
+            ) : null}
+          </View>
         ) : null}
+        <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
         {!isPabili && job.pickupHint ? <JobInfo icon="cube-outline">{job.pickupHint}</JobInfo> : null}
         {sellerProof ? (
           <JobInfo icon="receipt-outline">
@@ -155,11 +182,6 @@ export function ActiveJobCard({
         ) : null}
         {sellerProof?.onOpenScreenshot ? (
           <KitButton variant="quiet" icon="image-outline" label="View payment screenshot" onPress={sellerProof.onOpenScreenshot} />
-        ) : null}
-        {job.status !== ErrandStatus.InTransit ? (
-          <JobInfo icon="cash-outline">
-            {`Est. collect at door ${peso(estDoorGoods + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
-          </JobInfo>
         ) : null}
       </View>
 
@@ -312,6 +334,17 @@ export function ActiveJobCard({
 }
 
 const styles = StyleSheet.create({
+  top: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.sm,
+  },
+  facts: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space.sm,
+  },
   title: {
     ...type.section,
     color: color.text,

@@ -5,7 +5,7 @@ import {
   AppHeader,
   AppScreen,
   Card,
-  Chip,
+  Segmented,
   EmptyState,
   KitButton,
   Notice,
@@ -28,6 +28,7 @@ import type { BudgetForm } from "./BudgetRequestForm";
 import { secondsLeft } from "./catalog";
 import { openPicks } from "./home-state";
 import { IncomingJobCard } from "./IncomingJobCard";
+import { RiderStatusChip } from "./RiderStatusChip";
 import { PastJobsList, type PastJobs } from "./PastJobsList";
 import { PinReportDialog } from "./PinReportDialog";
 import { ReleaseJobDialog } from "./ReleaseJobDialog";
@@ -39,6 +40,8 @@ export type RiderJobsViewProps = {
   onTab: (tab: JobsTab) => void;
   jobs: ErrandRow[] | null;
   activeJobs: ErrandRow[];
+  /** Online status for the header chip; null while it loads (no chip). */
+  online?: boolean | null;
   refreshing: boolean;
   /** Couldn't load the jobs. Errors on one job show on its card (`errorFor`). */
   error: string | null;
@@ -94,10 +97,17 @@ export function RiderJobsView(p: RiderJobsViewProps) {
       onRefresh={p.onReload}
       scrollToTopOn={p.done}
       header={
-        <AppHeader tone="blue" eyebrow="Norte Rider" title="Jobs" onBack={p.onBack}>
+        <AppHeader
+          tone="blue"
+          compact
+          eyebrow="Norte Rider"
+          title="Jobs"
+          onBack={p.onBack}
+          right={p.online == null ? undefined : <RiderStatusChip online={p.online} />}
+        >
           <View style={styles.row}>
-            <StatTile tone="blue" label="Waiting for you" value={String(waiting)} accent={waiting > 0} />
-            <StatTile tone="blue" label="In progress" value={String(p.activeJobs.length)} />
+            <StatTile tone="blue" icon="notifications-outline" label="Waiting for you" value={String(waiting)} accent={waiting > 0} />
+            <StatTile tone="blue" icon="bicycle" label="In progress" value={String(p.activeJobs.length)} />
           </View>
         </AppHeader>
       }
@@ -109,10 +119,16 @@ export function RiderJobsView(p: RiderJobsViewProps) {
       ) : null}
       {p.error ? <Notice key="error">{p.error}</Notice> : null}
 
-      <View key="tabs" style={styles.row} accessibilityRole="radiogroup">
-        <Chip label="Current" selected={p.tab === "current"} onPress={() => p.onTab("current")} />
-        <Chip label="Past" selected={p.tab === "past"} onPress={() => p.onTab("past")} />
-      </View>
+      <Segmented
+        key="tabs"
+        accessibilityLabel="Jobs"
+        value={p.tab}
+        onChange={p.onTab}
+        segments={[
+          { key: "current", label: "Current", count: (p.jobs?.length ?? 0) + p.activeJobs.length },
+          { key: "past", label: "Past" },
+        ]}
+      />
 
       <View key="list">
         {p.tab === "past" ? <PastJobsList earnings={p.earnings} past={p.past} /> : <CurrentJobs {...p} />}

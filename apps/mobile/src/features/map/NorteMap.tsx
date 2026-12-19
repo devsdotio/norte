@@ -20,7 +20,7 @@ import {
   type MapPin,
   type MapPoint,
 } from "./map-html";
-import { MAP_AUTO_RETRIES, MAP_DRAWN_TIMEOUT_MS, MapFallback, MapLoading } from "./MapFallback";
+import { MAP_AUTO_RETRIES, MAP_DRAWN_TIMEOUT_MS, MAP_QUIET_RETRY_MS, MapFallback, MapLoading } from "./MapFallback";
 import { PIN_COLORS } from "./pin-colors";
 
 /**
@@ -71,11 +71,16 @@ export type NorteMapProps = {
   style?: StyleProp<ViewStyle>;
   ref?: Ref<NorteMapHandle>;
   accessibilityLabel?: string;
+  /**
+   * The map is only a backdrop (rider Home): no "Loading map…" cover and no "Map didn't load" panel, which
+   * would collide with the screen's own content. A failed map leaves the background and retries on its own.
+   */
+  quiet?: boolean;
 };
 
 /** OpenFreeMap tiles in a WebView (ADR-025). No API key; works in Expo Go. */
 export function NorteMap(props: NorteMapProps) {
-  const { initialCenter, initialZoom, interactive = true, cooperative = false, pins, fitPins = false, fitPadding } = props;
+  const { initialCenter, initialZoom, interactive = true, cooperative = false, pins, fitPins = false, fitPadding, quiet = false, style: boxStyle } = props;
   const web = useRef<MapWebViewHandle>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -112,6 +117,19 @@ export function NorteMap(props: NorteMapProps) {
     return () => clearTimeout(t);
   }, [drawn, reloadKey]);
 
+  // A quiet map never shows the error panel: it keeps retrying in the background.
+  useEffect(() => {
+    if (!failed || !quiet) return;
+    const t = setTimeout(() => {
+      autoRetries.current = 0;
+      setFailed(false);
+      setReady(false);
+      setDrawn(false);
+      setReloadKey((k) => k + 1);
+    }, MAP_QUIET_RETRY_MS);
+    return () => clearTimeout(t);
+  }, [failed, quiet]);
+
   function onMessage(event: WebViewMessageEvent) {
     const m = parseMapMessage(event.nativeEvent.data);
     if (!m) return;
@@ -135,6 +153,7 @@ export function NorteMap(props: NorteMapProps) {
     }
   }
 
+  if (failed && quiet) return <View style={boxStyle} />;
   if (failed) {
     return (
       <MapFallback
@@ -177,7 +196,7 @@ export function NorteMap(props: NorteMapProps) {
         }}
         style={styles.web}
       />
-      {drawn ? null : <MapLoading />}
+      {drawn || quiet ? null : <MapLoading />}
     </View>
   );
 }

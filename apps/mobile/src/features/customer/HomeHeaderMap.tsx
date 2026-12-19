@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, color, depth, font, radius, space, type, withAlpha } from "@/components/kit";
 import { useScrollLock } from "@/components/kit/AppScreen";
-import { useReducedMotion } from "@/components/kit/motion";
+import { LOOP_NATIVE_DRIVER, useReducedMotion } from "@/components/kit/motion";
 import { NorteMap, type NorteMapHandle } from "@/features/map/NorteMap";
 import type { MapPin } from "@/features/map/map-html";
 import type { CustomerAddress } from "@/lib/customer-address";
@@ -149,7 +149,7 @@ export function HomeMapLive({ summary, error }: { summary: NearbyRiderSummary | 
       return;
     }
     const loop = Animated.loop(
-      Animated.timing(pulse, { toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: LOOP_NATIVE_DRIVER }),
     );
     loop.start();
     return () => loop.stop();

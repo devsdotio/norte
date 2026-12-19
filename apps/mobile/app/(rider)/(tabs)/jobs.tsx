@@ -429,6 +429,7 @@ export default function RiderJobsScreen() {
 
   return (
     <RiderJobsView
+      online={work.online}
       tab={tab}
       onTab={setTab}
       jobs={incoming}

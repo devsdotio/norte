@@ -349,7 +349,7 @@ export function EmptyState({
     <View style={styles.empty}>
       <View style={styles.emptyIcon}>
         {loading ? (
-          <ActivityIndicator color={color.coral} />
+          <ActivityIndicator color={color.blue} />
         ) : (
           <Icon name={icon} size={24} color={color.coral} />
         )}
@@ -372,16 +372,38 @@ export function StatTile({
   value,
   accent,
   tone = "graphite",
+  icon,
 }: {
   label: string;
   value: string;
   accent?: boolean;
   tone?: "graphite" | "blue";
+  /** Small badge beside the label; coral when `accent` (something needs the rider). */
+  icon?: IconName;
 }) {
   const blue = tone === "blue";
   return (
-    <View style={[styles.stat, blue && styles.statOnBlue]}>
-      <Text style={[styles.statLabel, blue && styles.statLabelOnBlue]}>{label}</Text>
+    <View style={[styles.stat, blue && styles.statOnBlue]} accessible accessibilityLabel={`${label}: ${value}`}>
+      <View style={styles.statHead}>
+        <Text style={[styles.statLabel, blue && styles.statLabelOnBlue, styles.statLabelFlex]} numberOfLines={2}>
+          {label}
+        </Text>
+        {icon ? (
+          <View
+            style={[
+              styles.statBadge,
+              blue ? styles.statBadgeOnBlue : styles.statBadgeOnDark,
+              accent && styles.statBadgeAccent,
+            ]}
+          >
+            <Icon
+              name={icon}
+              size={16}
+              color={accent ? color.graphite : blue ? color.blue : color.white}
+            />
+          </View>
+        ) : null}
+      </View>
       <Text
         style={[
           styles.statValue,
@@ -591,6 +613,33 @@ const styles = StyleSheet.create({
   statLabel: {
     ...type.caption,
     color: color.onGraphiteMuted,
+  },
+  statHead: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space.sm,
+  },
+  statLabelFlex: {
+    flex: 1,
+    minWidth: 0,
+  },
+  statBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statBadgeOnBlue: {
+    backgroundColor: color.infoSoft,
+  },
+  statBadgeOnDark: {
+    backgroundColor: color.graphite,
+  },
+  statBadgeAccent: {
+    backgroundColor: color.coral,
+    boxShadow: depth.buttonAccent,
+    backgroundImage: sheen.coral,
   },
   statLabelOnBlue: {
     color: color.textMuted,

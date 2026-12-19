@@ -402,12 +402,15 @@ export async function releaseErrand(errandId: string, reason: RiderReleaseReason
 }
 
 /** F2.3 — decline sends the request back to the customer for a re-pick. */
+/** F2.3: the reason (typed or a suggestion) is required and kept for ops (`rider_decline_errand`, 20251227090000). */
 export async function declineErrand(
   errandId: string,
+  reason: string,
 ): Promise<{ errand?: ErrandRow; error?: string }> {
   if (PROTOTYPE_MODE) return proto.declineErrand(errandId);
   const { data, error } = await supabase.rpc("rider_decline_errand", {
     p_errand_id: errandId,
+    p_reason: reason,
   });
 
   if (error) {

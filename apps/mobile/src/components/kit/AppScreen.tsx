@@ -237,7 +237,7 @@ export function AppScreen({
             <RefreshControl
               refreshing={!!refreshing}
               onRefresh={onRefresh}
-              tintColor={color.coral}
+              tintColor={color.blue}
             />
           ) : undefined
         }

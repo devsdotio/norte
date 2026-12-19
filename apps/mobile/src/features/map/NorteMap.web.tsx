@@ -7,7 +7,7 @@ import {
   serializeMapCommand,
   type MapCommand,
 } from "./map-html";
-import { MAP_AUTO_RETRIES, MAP_DRAWN_TIMEOUT_MS, MapFallback, MapLoading } from "./MapFallback";
+import { MAP_AUTO_RETRIES, MAP_DRAWN_TIMEOUT_MS, MAP_QUIET_RETRY_MS, MapFallback, MapLoading } from "./MapFallback";
 import type { NorteMapProps } from "./NorteMap";
 import { PIN_COLORS } from "./pin-colors";
 
@@ -25,7 +25,7 @@ const host = (globalThis as unknown as { window: HostWindow }).window;
 
 /** Web build of NorteMap: the same page in a sandboxed iframe. */
 export function NorteMap(props: NorteMapProps) {
-  const { initialCenter, initialZoom, interactive = true, cooperative = false, pins, fitPins = false, fitPadding } = props;
+  const { initialCenter, initialZoom, interactive = true, cooperative = false, pins, fitPins = false, fitPadding, quiet = false, style: boxStyle } = props;
   const frame = useRef<IFrame | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -78,6 +78,19 @@ export function NorteMap(props: NorteMapProps) {
     if (ready) send({ cmd: "setPins", pins: pins ?? [], fit: fitPins, padding: fitPadding });
   }, [ready, pins, fitPins, fitPadding]);
 
+  // A quiet map never shows the error panel: it keeps retrying in the background.
+  useEffect(() => {
+    if (!failed || !quiet) return;
+    const t = setTimeout(() => {
+      autoRetries.current = 0;
+      setFailed(false);
+      setReady(false);
+      setDrawn(false);
+      setReloadKey((k) => k + 1);
+    }, MAP_QUIET_RETRY_MS);
+    return () => clearTimeout(t);
+  }, [failed, quiet]);
+
   // Lift the cover anyway if "drawn" never comes (slow tiles, or a page that hangs before "ready"),
   // so the cover can't hide the map for good. Counted from each (re)load of the page.
   useEffect(() => {
@@ -86,6 +99,7 @@ export function NorteMap(props: NorteMapProps) {
     return () => clearTimeout(t);
   }, [drawn, reloadKey]);
 
+  if (failed && quiet) return <View style={boxStyle} />;
   if (failed) {
     return (
       <MapFallback
@@ -114,7 +128,7 @@ export function NorteMap(props: NorteMapProps) {
         // iframe's default 300×150 in some browsers, which drew the map into a corner of the card.
         style: { border: 0, position: "absolute", top: 0, left: 0, width: "100%", height: "100%", display: "block" },
       })}
-      {drawn ? null : <MapLoading />}
+      {drawn || quiet ? null : <MapLoading />}
     </View>
   );
 }

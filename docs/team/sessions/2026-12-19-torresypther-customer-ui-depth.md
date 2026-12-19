@@ -80,7 +80,7 @@ screens only**; rider Home as a map (driver-app pattern); offer card keeps its l
 - Checks: typecheck pass, 954 tests, lint 245; seen in the prototype with headless Chromium (Home map, Jobs scrolled
   with pinned bar, Accept blocked after accepting). An independent checker was reviewing at handoff.
 
-## Fourth batch (uncommitted after `afa369d`): checker fixes, status chip, pills
+## Fourth batch (committed `86838bd`, not pushed): checker fixes, status chip, pills
 - Checker fixes: `homeState` now shows the job in hand before a new pick (one job at a time; test renamed and
   logged in `docs/team/TEST_CHANGES.md`); Maestro `rider-accept.yaml` skips Accept when "Finish your current job…"
   shows (logged); collapsing headers (rider Home too) get the tab-bar clearance; "You're on a job" uses a still
@@ -91,6 +91,51 @@ screens only**; rider Home as a map (driver-app pattern); offer card keeps its l
 - `StatusPill`: soft `success`/`info`/`warning` tones (from `uiTone`) and `size="lg"`. Incoming job card: fee as a
   large green pill; budget, who fronts the money and the new-customer cap as pills.
 - typecheck pass; 955 tests (mobile 328); lint 245; all 1827 existing tests in place; seen in the prototype.
+
+## Fifth batch (uncommitted after `86838bd`): accept hand-off, decline reason, pills, header, segmented switch
+- Accepting on Home "did nothing" was the **prototype only**: `app/prototype/rider.tsx` wired Accept to navigation and
+  the Jobs prototype restarted its own samples. Live `rider-work.accept` was fine. Prototype Home now accepts in place
+  and "Open job" passes `?accepted=<id>`; Jobs starts with it in progress (`src/prototype/accepted.ts` + test).
+- **Decline reason (F2.3), new migration `20251227090000_rider_decline_reason.sql` — NOT on hosted yet:**
+  `rider_decline_errand(errand, reason)` (required, trimmed, 1–200) writes `errand_rider_declines` (RLS: rider reads own,
+  customer never, service_role for admin); the one-argument version stays for older builds. The RLS reviewer caught that
+  `errand_status_events.note` is readable by the customer, so the reason is not stored there. Shared
+  `domain/rider-decline.ts` (+ tests, suggestions); `DeclineJobDialog` (suggestion pills fill a text field, red
+  "Decline request"), opened by `rider-work.decline` and both prototypes. SQL test `rider_decline_reason.test.sql`
+  written, **not run**: `test:db:hosted` needs the developer's yes for the production project; no Docker here.
+- Active job card: earnings price pill beside the status, "Collect ~₱…" and the new-customer cap as pills.
+- Headers: `HeaderChip` extracted (logo-row chip); Jobs and Commission credit use the compact one-row header; Jobs and
+  Account show `RiderStatusChip` (Status · Online/Offline) top right.
+- Jobs: Current/Past is a full-width `Segmented` (new kit piece) with the Current count.
+- typecheck pass; 962 tests (shared 603, mobile 331); lint 245; all 1827 existing tests in place; seen in the prototype.
+
+## Sixth batch (uncommitted): filter, GO_BACK, stat tiles, job disc, palette audit, looping animations, quiet map
+
+- **Coral active filter**: `Segmented` active segment is coral with graphite label and count badge (asked for orange).
+- **GO_BACK warning** ("not handled by any navigator"): screens opened with no history (web reload, deep link) called
+  `router.back()`. New `src/lib/go-back.ts` `goBack(fallback)` (+2 tests) replaces back in `(auth)/verify.tsx`,
+  `(customer)/request.tsx`, `(customer)/sukis.tsx`, `prototype/jobs.tsx`. Unused `router` imports removed.
+- **Stat tiles**: `StatTile` takes an `icon`: 28 pt round badge beside the label (infoSoft/blue on white tiles,
+  coral with graphite icon when `accent`). Used on Jobs (bell, bicycle), rider account (cash, card), credit (wallet, lock).
+- **Job in hand on Home**: `WaitingRing tone="coral"`: coral disc with graphite bike, speed lines streaming behind
+  it and small road bumps, white pulse ring around the disc. First try (rocking bike) was rejected as awkward.
+- **Looping animations froze on web** (root cause): `Animated.loop` with `useNativeDriver: true` plays one pass on
+  react-native-web and stops on its last frame. Measured with Playwright (computed transforms unchanged over time),
+  fixed by `LOOP_NATIVE_DRIVER = Platform.OS !== "web"` in `kit/motion.tsx`, used by all 4 loops (usePulse, chat
+  sending pulse, customer HomeHeaderMap pulse, rider WaitingRing + speed lines). Phones keep the native driver.
+- **Palette audit**: Sunset Coral `#FF7A59` is 2.6:1 on white (fine as a fill under graphite, 7.2:1; too weak as
+  text or a spinner); Electric Blue `#3760F8` is 5.0:1. Fixed: DateField "Done" coral text → blue; loading spinners
+  and pull-to-refresh coral → blue (EmptyState, AppScreen, ChatThread, DeliverySection), so loading is blue on both
+  sides; dialog/date-sheet scrims → new `color.scrim` (were two literals, 0.5 and 0.45). Reported, not changed:
+  "selected" has three colours (Chip blue, Segmented coral by request, OptionCard graphite/blue rim); legacy
+  `auth-shell.tsx`, `ui.tsx`, `otp-field.tsx` and `hero-artifacts.tsx` still write `brandColors` and rgba literals,
+  including a hand-written coral focus ring; coral heart/star icons are decorative beside text, so left.
+- **Overlap on rider Home when the map fails**: the full "Map didn't load" panel sat under the online ring.
+  `NorteMap` gets `quiet` (both builds): no loading cover, no error panel, retries alone every
+  `MAP_QUIET_RETRY_MS` (20 s). Rider Home's backdrop map uses it; job maps keep the panel. Checked with map
+  requests blocked in Playwright.
+- Checks: typecheck 3/3, tests 964 (shared 603, web-admin 28, mobile 333), mobile lint 0 errors / 244 warnings
+  (ratchet 245), `check:tests` OK 1827.
 
 ## Decisions
 - Softening is done once in the shared tokens, so customer, rider **and web admin** (tailwind reads
@@ -116,5 +161,7 @@ screens only**; rider Home as a map (driver-app pattern); offer card keeps its l
   after; mobile lint 0 errors / 245 warnings (at the ratchet); shared lint clean.
 
 ## For Rendyll
+- **Apply migration `20251227090000_rider_decline_reason.sql`** once it is merged (after its SQL test passes on hosted); app builds from this branch call `rider_decline_errand(errand, reason)`.
+- `ActiveJobCard.tsx`, `IncomingJobCard.tsx`, `RiderJobsView.tsx`, `RiderHomeView.tsx`, `rider-work.tsx` changed (pills, one job at a time, decline dialog, map Home); expect conflicts with staging's `ActiveJobCard` changes.
 - `uiDepth` outer shadows are softer across all portals, web admin included; new `uiDepth.object` and
   `KitButton` `danger` are available. No rider feature files touched, no migrations.

@@ -135,7 +135,7 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
           keyboardDismissMode="interactive"
           onEndReachedThreshold={0.3}
           onEndReached={() => void chat.loadOlder()}
-          ListFooterComponent={chat.loadingOlder ? <ActivityIndicator color={color.coral} /> : undefined}
+          ListFooterComponent={chat.loadingOlder ? <ActivityIndicator color={color.blue} /> : undefined}
         />
       )}
 

@@ -103,7 +103,7 @@ function FeeLine(p: DeliverySectionProps) {
   if (p.quoting) {
     return (
       <View style={styles.loadingRow} accessibilityLiveRegion="polite">
-        <ActivityIndicator color={color.coral} />
+        <ActivityIndicator color={color.blue} />
         <Text style={styles.muted}>Working out the delivery fee…</Text>
       </View>
     );

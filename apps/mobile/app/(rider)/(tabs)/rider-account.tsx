@@ -17,6 +17,7 @@ import {
   space,
   type,
 } from "@/components/kit";
+import { RiderStatusChip } from "@/features/rider/RiderStatusChip";
 import { formatLocationTime, kycLabelFor } from "@/features/rider/catalog";
 import { creditSummaryDetail, needsCreditToGoOnline } from "@/features/rider/credit-catalog";
 import { useRiderWork } from "@/features/rider/rider-work";
@@ -99,13 +100,14 @@ export default function RiderAccountScreen() {
       header={
         <AppHeader
           tone="blue"
+          right={work.online == null ? undefined : <RiderStatusChip online={work.online} />}
           eyebrow={tier != null ? `Tier ${tier} rider` : "Rider"}
           title={person?.displayName.trim() || "Account"}
         >
           {approved ? (
             <View style={{ flexDirection: "row", gap: space.sm }}>
-              <StatTile tone="blue" label="Cash you can front" value={toFront != null ? peso(toFront) : "—"} />
-              <StatTile tone="blue" label="Commission credit" value={credit ? pesoFromCentavos(credit.availableCentavos) : "—"} />
+              <StatTile tone="blue" icon="cash-outline" label="Cash you can front" value={toFront != null ? peso(toFront) : "—"} />
+              <StatTile tone="blue" icon="card-outline" label="Commission credit" value={credit ? pesoFromCentavos(credit.availableCentavos) : "—"} />
             </View>
           ) : null}
         </AppHeader>

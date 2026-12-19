@@ -148,7 +148,7 @@ function OnMap(p: RiderHomeViewProps) {
     case "pick":
       return <WaitingRing title="New request below" />;
     case "job":
-      return <WaitingRing icon="bicycle" pulse={false} title="You're on a job" />;
+      return <WaitingRing icon="bicycle" tone="coral" title="You're on a job" />;
   }
 }
 

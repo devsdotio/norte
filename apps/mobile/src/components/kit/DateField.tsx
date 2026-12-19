@@ -373,7 +373,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   backdrop: {
-    backgroundColor: "rgba(18, 20, 31, 0.45)",
+    backgroundColor: color.scrim,
   },
   sheet: {
     paddingHorizontal: space.lg,
@@ -409,7 +409,7 @@ const styles = StyleSheet.create({
   done: {
     ...type.body,
     fontFamily: font.bold,
-    color: color.coral,
+    color: color.blue,
     textAlign: "right",
   },
   sheetTitle: {

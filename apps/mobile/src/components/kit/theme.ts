@@ -47,6 +47,8 @@ export const color = {
   warningSoft: uiColor.warningSoft,
   success: uiColor.success,
   successSoft: uiColor.successSoft,
+  /** Dim layer behind a dialog or sheet (Graphite Navy at 50%). */
+  scrim: "rgba(18, 20, 31, 0.5)",
 } as const;
 
 export const space = uiSpace;

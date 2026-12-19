@@ -18,6 +18,8 @@ export function MapLoading() {
 /** Shown when the map page or its tiles cannot load (offline, blocked CDN). */
 /** Quiet reloads after a failed load before the fallback shows. */
 export const MAP_AUTO_RETRIES = 2;
+/** A `quiet` map (a backdrop) that failed tries again on its own after this long. */
+export const MAP_QUIET_RETRY_MS = 20000;
 
 export function MapFallback({ style, onRetry }: { style?: StyleProp<ViewStyle>; onRetry: () => void }) {
   return (

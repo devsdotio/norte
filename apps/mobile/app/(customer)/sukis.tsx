@@ -22,6 +22,7 @@ import {
 import { TIER } from "@/features/customer/catalog";
 import { haptics } from "@/lib/haptics";
 import { fetchMySukis, setSuki, type Suki } from "@/lib/suki";
+import { goBack } from "@/lib/go-back";
 
 /**
  * F9.5 — the customer's suki riders (ADR-045): who's available now and book one directly. Removing is kept out
@@ -69,7 +70,7 @@ export default function SukisScreen() {
           tone="blue"
           eyebrow={sukis ? `${sukis.length} of ${SUKI.maxPerCustomer}` : "Your riders"}
           title="Your suki"
-          onBack={() => router.back()}
+          onBack={() => goBack("/(customer)/(tabs)/account")}
         />
       }
     >

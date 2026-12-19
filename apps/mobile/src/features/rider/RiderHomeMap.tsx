@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, color, depth, font, radius, sheen, space, type, withAlpha, type IconName } from "@/components/kit";
 import { useHeaderCollapse } from "@/components/kit/AppScreen";
-import { usePressDepth, useReducedMotion } from "@/components/kit/motion";
+import { LOOP_NATIVE_DRIVER, usePressDepth, useReducedMotion } from "@/components/kit/motion";
 import { NorteMap } from "@/features/map/NorteMap";
 import type { MapPin } from "@/features/map/map-html";
 import { readGrantedPosition } from "@/lib/rider-location";
@@ -60,6 +60,7 @@ export function RiderMapLayer({ center, known, ready }: ReturnType<typeof useRid
           initialCenter={center}
           initialZoom={MAP_ZOOM}
           interactive={false}
+          quiet
           pins={pins}
           style={styles.fill}
         />
@@ -163,22 +164,36 @@ export function WaitingRing({
   body,
   icon = "radio-outline",
   pulse: pulsing = true,
+  tone = "calm",
 }: {
   title: string;
   body?: string;
   icon?: IconName;
   pulse?: boolean;
+  /** "coral" marks a job in hand, so it reads apart from the calm waiting disc. */
+  tone?: "calm" | "coral";
 }) {
   const reduce = useReducedMotion();
   const [pulse] = useState(() => new Animated.Value(0));
+  const [ride] = useState(() => new Animated.Value(0));
+  const onJob = tone === "coral";
   useEffect(() => {
     if (reduce || !pulsing) return;
     const loop = Animated.loop(
-      Animated.timing(pulse, { toValue: 1, duration: 1800, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 1, duration: 1800, easing: Easing.out(Easing.quad), useNativeDriver: LOOP_NATIVE_DRIVER }),
     );
     loop.start();
     return () => loop.stop();
   }, [reduce, pulsing, pulse]);
+  // A job in hand: speed lines stream past the bike and it bumps over the road, so the disc reads as "moving".
+  useEffect(() => {
+    if (reduce || !onJob) return;
+    const loop = Animated.loop(
+      Animated.timing(ride, { toValue: 1, duration: SPEED_MS, easing: Easing.linear, useNativeDriver: LOOP_NATIVE_DRIVER }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reduce, onJob, ride]);
   return (
     <View style={styles.go} accessible accessibilityLiveRegion="polite" accessibilityLabel={body ? `${title}. ${body}` : title}>
       <View style={styles.waitWrap}>
@@ -193,8 +208,34 @@ export function WaitingRing({
           ]}
         />
         ) : null}
-        <View style={styles.waitDisc}>
-          <Icon name={icon} size={40} color={color.blue} />
+        <View style={[styles.waitDisc, onJob && styles.waitDiscCoral]}>
+          {onJob ? (
+            <View style={styles.rideRow}>
+              <View style={styles.speedLines}>
+                {SPEED_LINES.map((line) => (
+                  <Animated.View
+                    key={line.phase}
+                    style={[
+                      styles.speedLine,
+                      { width: line.width },
+                      reduce ? null : streak(ride, line.phase),
+                    ]}
+                  />
+                ))}
+              </View>
+              <Animated.View
+                style={{
+                  transform: [
+                    { translateY: ride.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -1.5, 0, -1, 0] }) },
+                  ],
+                }}
+              >
+                <Icon name={icon} size={40} color={color.graphite} />
+              </Animated.View>
+            </View>
+          ) : (
+            <Icon name={icon} size={40} color={color.blue} />
+          )}
         </View>
       </View>
       <Text style={styles.caption}>{title}</Text>
@@ -204,6 +245,28 @@ export function WaitingRing({
 }
 
 const fill = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const;
+
+/** One pass of the speed lines, in ms: quick enough to read as speed, slow enough not to flicker. */
+const SPEED_MS = 650;
+/** Three streaks behind the bike, each starting a third of a pass after the one before. */
+const SPEED_LINES = [
+  { phase: 0, width: 14 },
+  { phase: 1 / 3, width: 10 },
+  { phase: 2 / 3, width: 12 },
+] as const;
+/** A streak that slides back (right to left) and fades, offset by `phase` within one pass. */
+function streak(t: Animated.Value, phase: number) {
+  const cut = 1 - phase;
+  // Wraps the shared 0→1 clock so this streak's pass starts at `phase`.
+  const local: Animated.AnimatedInterpolation<number> = t.interpolate({
+    inputRange: phase === 0 ? [0, 1] : [0, cut, cut + 0.0001, 1],
+    outputRange: phase === 0 ? [0, 1] : [phase, 1, 0, phase],
+  });
+  return {
+    opacity: local.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 0.6, 0] }),
+    transform: [{ translateX: local.interpolate({ inputRange: [0, 1], outputRange: [6, -10] }) }],
+  };
+}
 const blue = (alpha: number) => withAlpha(color.blue, alpha);
 
 const styles = StyleSheet.create({
@@ -317,5 +380,25 @@ const styles = StyleSheet.create({
     backgroundColor: color.card,
     boxShadow: depth.float,
     backgroundImage: sheen.light,
+  },
+  rideRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  speedLines: {
+    width: 16,
+    marginRight: 2,
+    gap: 5,
+    alignItems: "flex-end",
+  },
+  speedLine: {
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: color.graphite,
+  },
+  waitDiscCoral: {
+    backgroundColor: color.coral,
+    boxShadow: depth.buttonAccent,
+    backgroundImage: sheen.coral,
   },
 });
