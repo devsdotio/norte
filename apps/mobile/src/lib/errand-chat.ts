@@ -121,6 +121,9 @@ export async function fetchChatMessages(
   return { messages: ((data ?? []) as MessageRow[]).map((row) => toMessage(row, userId)) };
 }
 
+/** Chat photos already in Storage: a retried send skips the upload (the path is fixed by the message's clientId). */
+const uploadedChatPhotos = new Set<string>();
+
 function extensionForMime(mime: string): string {
   if (mime === "image/png") return "png";
   if (mime === "image/webp") return "webp";
@@ -141,9 +144,12 @@ export async function sendChatMessage(input: {
   if (PROTOTYPE_MODE) return proto.sendMessage(input);
 
   let path: string | null = null;
+  let mimeType = "image/jpeg";
   if (input.photo) {
-    const mimeType = resolveKycMime(input.photo.uri, input.photo.mimeType);
+    mimeType = resolveKycMime(input.photo.uri, input.photo.mimeType);
     path = `${input.errandId}/${input.clientId}.${extensionForMime(mimeType)}`;
+  }
+  if (input.photo && path && !uploadedChatPhotos.has(path)) {
     let bytes: ArrayBuffer;
     try {
       bytes = await readFileAsArrayBuffer(input.photo.uri);
@@ -153,6 +159,7 @@ export async function sendChatMessage(input: {
     const { error } = await supabase.storage.from(BUCKET).upload(path, bytes, { upsert: false, contentType: mimeType });
     // Already there: an earlier try uploaded it and then failed to send.
     if (error && !/already exists|duplicate/i.test(error.message)) return { error: friendlyError(error.message) };
+    uploadedChatPhotos.add(path);
   }
 
   const { data, error } = await supabase.rpc("send_errand_message", {
