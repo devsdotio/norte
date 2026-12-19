@@ -1,4 +1,5 @@
 import { VehicleTier } from "./enums";
+import { fitLongEdge } from "./photos";
 
 /** Rider KYC uploads — private bucket `kyc-documents`; rows in `rider_kyc_documents`. */
 export const KycDocumentKind = {
@@ -99,9 +100,7 @@ export function kycPhotoResize(
   width: number,
   height: number,
 ): { width: number } | { height: number } | null {
-  if (!(width > 0 && height > 0)) return null;
-  if (Math.max(width, height) <= KYC_PHOTO_MAX_EDGE_PX) return null;
-  return width >= height ? { width: KYC_PHOTO_MAX_EDGE_PX } : { height: KYC_PHOTO_MAX_EDGE_PX };
+  return fitLongEdge(width, height, KYC_PHOTO_MAX_EDGE_PX);
 }
 
 /** Structured unit details — read straight off the license and OR/CR. */

@@ -5,6 +5,7 @@ export * from "./brand/status-tones";
 export * from "./config/pilot-bogo";
 export * from "./domain/enums";
 export * from "./domain/kyc";
+export * from "./domain/photos";
 export * from "./domain/fares";
 export * from "./domain/service-fee";
 export * from "./domain/proof";
