@@ -77,6 +77,7 @@ insert into expected_fn (name, class) values
   ('rider_decline_errand', 'client'),
   ('rider_errand_customer', 'client'),
   ('rider_release_errand', 'client'),         -- F5.2: the rider gives a job back (20251217090000)
+  ('job_photo_is_recorded', 'client'),        -- F2.5/F3.4: rider leftover-photo delete policies call it as the caller (20251224090000)
   ('rider_request_budget', 'client'),           -- F6.5
   ('customer_answer_budget', 'client'),         -- F6.5
   ('rider_register', 'client'),

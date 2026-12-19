@@ -26,6 +26,21 @@ export async function uploadOnce(input: {
   return { path };
 }
 
+/**
+ * The photo at `keptPath` is recorded: returns the other photos uploaded for this errand in this bucket (retakes,
+ * submits the server refused) so the caller can remove them, and forgets them all. A later submit is a new upload.
+ */
+export function takeLeftovers(bucket: string, errandId: string, keptPath: string): string[] {
+  const prefix = `${bucket}|${errandId}|`;
+  const leftovers: string[] = [];
+  for (const [k, path] of uploaded) {
+    if (!k.startsWith(prefix)) continue;
+    uploaded.delete(k);
+    if (path !== keptPath && !leftovers.includes(path)) leftovers.push(path);
+  }
+  return leftovers;
+}
+
 /** The photo is recorded: a later submit with the same file is a new upload. */
 export function forgetUpload(bucket: string, errandId: string, fileUri: string): void {
   uploaded.delete(key(bucket, errandId, fileUri));
