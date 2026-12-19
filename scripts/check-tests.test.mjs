@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { removedTitles, testTitles } from "./check-tests.mjs";
+import { changedCases, removedTitles, testCases, testTitles } from "./check-tests.mjs";
 
 test("reads vitest titles", () => {
   const source = `
@@ -39,4 +39,31 @@ test("reads pgTAP descriptions", () => {
 test("finds removed, renamed and de-duplicated titles", () => {
   assert.deepEqual(removedTitles(["a", "b", "b"], ["a", "b", "c"]), ["b"]);
   assert.deepEqual(removedTitles(["a"], ["a", "new"]), []);
+});
+
+test("counts each test's assertions inside its own body", () => {
+  const source = `
+    it("two", () => {
+      const s = "{ not a brace }";
+      expect(s).toBe(s);
+      expect.soft(1).toBe(1);
+    });
+    test("node", () => { assert.equal(1, 1); assert(true); });
+    it("none", () => {});
+  `;
+  assert.deepEqual(
+    testCases("a.test.ts", source).map((c) => [c.title, c.assertions]),
+    [["two", 2], ["node", 2], ["none", 0]],
+  );
+  assert.deepEqual(testCases("supabase/tests/a.test.sql", "select ok(true, 'x');"), []);
+});
+
+test("flags a test that kept its title but asserts less, and lists other edits", () => {
+  const before = testCases("a.test.ts", `it("a", () => { expect(1).toBe(1); expect(2).toBe(2); }); it("b", () => { expect(1).toBe(1); });`);
+  const after = testCases("a.test.ts", `it("a", () => { expect(1).toBe(1); }); it("b", () => { expect(1).toBe(2); }); it("c", () => {});`);
+  assert.deepEqual(changedCases(before, after), {
+    weakened: [{ title: "a", before: 2, after: 1 }],
+    edited: ["b"],
+  });
+  assert.deepEqual(changedCases(before, before), { weakened: [], edited: [] });
 });

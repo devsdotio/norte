@@ -483,5 +483,6 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - `ci.yml` and `nightly-e2e.yml` trigger only on `workflow_dispatch`: no runs on PRs, pushes to `main`/`staging`, or a schedule.
 - Before a PR, run `pnpm verify` (typecheck, lint, check-tests against `origin/staging`, unit tests, fare fixture, Edge Function tests), plus `pnpm test:db:hosted` when SQL changes. The PR template asks for it.
 - **Why:** the repo is private on GitHub Free (2,000 Actions minutes a month). In December ~170 CI runs (three billed jobs each) and ~30 e2e runs used all of it by the 16th; further minutes are billed. No branch rule requires CI, so merges are not blocked.
+- `pnpm verify` also builds the admin (`next build`) and bundles the app for Android (`expo export`), since nothing else checks a build before merge (2026-12-19, `pnpm build:check`).
 - **Cost:** the e2e flows, races and device tests no longer run unless someone starts them, and nothing checks a PR if the author skips `pnpm verify`. Start CI by hand for risky changes, or put the triggers back when the repo goes public or gets more minutes.
 - **Rejected:** keeping CI on PRs only (still ~6–8 min per push); a self-hosted runner (a machine to keep up).

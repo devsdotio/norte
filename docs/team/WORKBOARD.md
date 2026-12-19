@@ -3,11 +3,12 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-19 · by Rendyll with Claude Code (settle amount)
+**Last updated:** 2026-12-19 · by Rendyll with Claude Code (tooling guards)
 
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
+- Tooling guards · `chore/tooling-guards` · 2026-12-19 · PR to staging · admin server client is `server-only` (a client import fails the build); `pnpm verify` now builds the admin and bundles the app (`build:check`, ~3 min); check-tests also fails a test that kept its title but asserts less · no migration, no app change
 - Settle amount · `fix/settle-receipt-lookup` · 2026-12-19 · PR to staging · a failed receipt lookup no longer shows fees alone as the amount to collect; the settle step shows Retry and Complete stays off · app only, no migration · not tried on a phone
 - CI by hand only (ADR-047) · `chore/actions-manual-only` · 2026-12-19 · merged to staging (#71) · Actions minutes for the month ran out; `ci.yml` and `nightly-e2e.yml` only run when started by hand; run `pnpm verify` before a PR (+ `pnpm test:db:hosted` for SQL)
 - Rider photo uploads · `fix/rider-photo-uploads` · 2026-12-19 · merged to staging (#70) · photos shrunk to 1600 px and re-saved without EXIF/GPS before upload; a re-submitted receipt or drop-off photo is uploaded once · app only, no migration · not tried on a phone

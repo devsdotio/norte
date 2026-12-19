@@ -29,7 +29,7 @@ Existing tests are the record of what already works. When you change anything:
 3. **Edit an existing test only when the behaviour it checks was deliberately changed**, and log it in `docs/team/TEST_CHANGES.md`. A red test means the code is wrong until shown otherwise; never loosen, skip or delete one to get a green build.
 4. **Run every suite again** before handing off.
 
-`scripts/check-tests.mjs` enforces point 3 in CI by test title. It cannot see an assertion loosened under the same title, so reviewers check that in the diff.
+`scripts/check-tests.mjs` enforces point 3 (run by `pnpm verify`). It fails when a test title disappears, and when a Vitest / node:test test keeps its title but makes fewer assertions (`expect`, `assert`) than at the merge-base, unless `TEST_CHANGES.md` lists it with a reason. A test whose body changed otherwise is printed as a warning when it isn't logged. It counts assertions, not what they check: an assertion loosened in place (a weaker matcher, a changed expected value) still only shows as a warning, so reviewers check the diff. pgTAP files are compared by title, and each pgTAP assertion is its own title.
 
 ## Pyramid (by package)
 
@@ -69,7 +69,8 @@ node scripts/gen-fare-cases.mjs --check  # fail if the generated fixture is stal
 **GitHub Actions runs nothing on its own since 2026-12-19 (ADR-047).** The private repo's 2,000 free minutes a month ran out: every PR push and every merge ran three CI jobs, plus the nightly e2e. Run the PR checks on your own machine instead:
 
 ```bash
-pnpm verify          # typecheck, lint, check-tests (against origin/staging), unit tests, fare fixture, Edge Function tests
+pnpm verify          # typecheck, lint, check-tests (against origin/staging), unit tests, fare fixture, Edge Function tests, build:check
+pnpm build:check     # admin `next build` + an Android bundle of the app (`expo export`), ~3 min: catches what typecheck can't (server-only imports, bundler errors)
 pnpm test:db:hosted  # SQL tests on hosted, rolled back: when a PR touches SQL, RPCs or migrations (add --with-migration <file> for a new one)
 ```
 
