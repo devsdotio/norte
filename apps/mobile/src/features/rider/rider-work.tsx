@@ -45,7 +45,7 @@ import { alertNewPick } from "./pick-alert";
 /** How often to re-check a pick waiting for confirm (see useLiveErrands). */
 const INCOMING_POLL_MS = 15_000;
 
-type Busy = "online" | "cash" | "services" | "loc" | "signout";
+type Busy = "online" | "cash" | "services" | "loc";
 
 export type RiderWork = {
   /** Which rider screens this account may use; null until known. */
@@ -86,8 +86,6 @@ export type RiderWork = {
   saveCash: (php: number) => Promise<{ error?: string }>;
   toggleService: (kind: "pabili" | "padeliver", next: boolean) => Promise<{ error?: string }>;
   sendLocation: () => Promise<string>;
-  /** Goes offline first, so customers don't keep seeing a rider whose app is signed out. */
-  goOfflineToLeave: () => Promise<{ error?: string }>;
 };
 
 const RiderWorkContext = createContext<RiderWork | null>(null);
@@ -396,14 +394,6 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
       : "Location updated.";
   }
 
-  async function goOfflineToLeave() {
-    if (!online) return {};
-    setBusy("signout");
-    const result = await setRiderOnline({ online: false, zoneId: "" });
-    setBusy(null);
-    return result.error ? { error: `Could not go offline: ${result.error}` } : {};
-  }
-
   const copy = useMemo(() => (block ? onlineBlockCopy(block, credit) : null), [block, credit]);
 
   function fixBlock(reason: OnlineBlock) {
@@ -445,7 +435,6 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
     saveCash,
     toggleService,
     sendLocation,
-    goOfflineToLeave,
   };
 
   return (

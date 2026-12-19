@@ -438,7 +438,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
   - A failed rider-standing read with nothing remembered shows a retry; with a remembered side, that side is used after the lock check.
   - Switching to ordering is refused if the rider has an active job, or if going offline or the check fails.
   - Every rider onboarding and review screen offers "Switch to ordering".
-  - Sign-out takes an online rider offline first (bounded, about 4 s) before removing the push token.
+  - Sign-out takes an online rider offline first (bounded, about 4 s) before removing the push token. It never waits on going offline, and without signal it still signs the phone out: a sign-out of every device that can't reach the server falls back to this phone only (2026-12-19, `fix/rider-offline-sign-out`). A rider left online sends no location, so they're offered no jobs after 10 minutes and switched offline after 30 (`expire_stale_jobs`).
 - **No database change:** no migration, RLS or RPC change, no `profiles.role` change.
 - **Limits:** splitting back into two apps later stays possible; the remembered side is not shared across phones.
 
