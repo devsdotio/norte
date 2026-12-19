@@ -155,13 +155,13 @@ select is((pg_temp.case_for('gc on the way')).cancelled_from, 'in_transit', 'and
 select is((pg_temp.case_for('gc on the way')).cancelled_by, '00000000-0000-4000-8000-0000000000b3'::uuid,
   'and that ops cancelled it');
 
--- 5. Padeliver: no rider cash, no case ----------------------------------------------------
+-- 5. Padeliver: no rider cash, a parcel case only (20251225090000) ------------------------
 set local role authenticated;
 select pg_temp.job('gc padeliver', 'padeliver', 'customer_paid_seller', 0, 'in_transit');
 select pg_temp.ops_cancel(pg_temp.eid('gc padeliver'));
 reset role;
-select is((select count(*)::int from public.errand_cancel_cases where errand_id = pg_temp.eid('gc padeliver')), 0,
-  'a Padeliver cancel opens no case');
+select is((select kind from public.errand_cancel_cases where errand_id = pg_temp.eid('gc padeliver')), 'parcel',
+  'a Padeliver cancel opens a parcel case, not a goods case');
 select is(pg_temp.declared(), 142000::bigint, 'and leaves declared cash alone');
 
 -- Ops cancels a pick still waiting for the rider: no case.

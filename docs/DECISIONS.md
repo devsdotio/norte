@@ -495,5 +495,15 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - `expire_stale_jobs` gives back only `confirmed` jobs after 30 minutes. A `picking_up` job with no status change for 2 hours is flagged "Stuck" on the admin Errands page (`STUCK_JOB_STATUSES`).
 - **Why:** the server can't tell whether the parcel is already in hand while heading to the pickup. A rider holding it could give the job back, and the next rider would find nothing at the seller.
 - **Cost:** a rider who can't make it after tapping "Head to pickup" (a flat tire on the way) must contact Norte instead of giving the job back.
-- **Known gap (from before this change):** an ops cancel opens a "to settle" case only for a Pabili being shopped or delivered (`release_errand_float_on_cancel`). Cancelling a Padeliver in `picking_up` or `in_transit` records nothing about a parcel that may be with the rider; ops follows it up by phone until a parcel case exists.
+- **Known gap (from before this change):** an ops cancel opens a "to settle" case only for a Pabili being shopped or delivered (`release_errand_float_on_cancel`). Cancelling a Padeliver in `picking_up` or `in_transit` records nothing about a parcel that may be with the rider; ops followed it up by phone. **Closed by ADR-049** (`20251225090000`): such a cancel now opens a parcel case.
 - **Rejected:** a pickup photo alone (a rider who skips it can still give the job back); allowing it with an ops alert (ops follows up after the parcel is already lost track of); a 15-minute window (a guess at how close the seller is).
+
+## ADR-049 — A cancelled Padeliver after pickup opens a parcel case
+
+**Status:** Accepted (2026-12-19, developer), migration `20251225090000` (not on hosted yet). Closes the "Known gap" in ADR-048.
+
+- When ops cancels a Padeliver in `picking_up` or `in_transit` (`admin_cancel_errand`), `release_errand_float_on_cancel` opens a "to settle" case of kind `parcel` in `errand_cancel_cases`. A Padeliver cancelled earlier (`confirmed` or before) opens none.
+- The case is about **custody only**: no amounts, and the rider's declared cash is not touched (a Padeliver needs no rider cash; the delivery fee was never collected). Ops closes it with where the parcel ended up: returned to the seller, delivered to the customer, or never picked up. The "customer's fault" answer (F1.2) is asked as for a goods case.
+- It reuses `errand_cancel_cases` with a `kind` column (`goods` | `parcel`), so it shows on the same admin "To settle" list and closes through the same `admin_resolve_cancel_case`, which refuses the other kind's outcomes. One table check ties `cancelled_from`, `outcome` and the amount columns to the kind.
+- **Why:** with ADR-048 an ops cancel is the only way out of a Padeliver pickup, and nothing recorded that the parcel may still be with the rider.
+- **Rejected:** recording money on a parcel case (a delivery fee owed, a fee for the trip made): no money changed hands, and who would pay what is a separate decision; a separate `errand_parcel_cases` table (a second list and resolve RPC for the same ops job).
