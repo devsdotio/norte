@@ -25,6 +25,7 @@ export * from "./domain/job-timeouts";
 export * from "./domain/support-contact";
 export * from "./domain/goods-budget";
 export * from "./domain/suki";
+export * from "./domain/recent-orders";
 export * from "./domain/match";
 export * from "./domain/app-lock";
 export * from "./domain/app-side";

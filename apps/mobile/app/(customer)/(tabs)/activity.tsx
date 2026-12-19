@@ -1,4 +1,4 @@
-import { ErrandStatus, centavosToPhp, isErrandOpen } from "@norte/shared";
+import { ErrandStatus, RequestKind, centavosToPhp, isErrandOpen } from "@norte/shared";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 
@@ -26,6 +26,14 @@ function whenLabel(iso: string): string {
 
 function openErrand(id: string) {
   router.push({ pathname: "/request", params: { errand: id } } as unknown as Href);
+}
+
+/** How many "Order again" rows Activity shows. */
+const ORDER_AGAIN_ROWS = 3;
+
+/** A new order prefilled from this one, opened at the review (spec 2026-12-19-pabili-flow-v3). */
+function orderAgain(id: string) {
+  router.push({ pathname: "/request", params: { again: id } } as unknown as Href);
 }
 
 /** F5.6 — the customer's errands, newest first; open ones update live. */
@@ -78,6 +86,15 @@ export default function ActivityScreen() {
 
   const open = (errands ?? []).filter((e) => isErrandOpen(e.status));
   const past = (errands ?? []).filter((e) => !isErrandOpen(e.status));
+  // "Order again": the last few finished Pabili orders, one per set of items, newest first. A row of its own
+  // (not a button inside the errand's row), so it's one big tap to a prefilled review.
+  const again = past
+    .filter((e) => e.kind === RequestKind.Pabili && (e.description ?? "").trim() !== "")
+    .filter(
+      (e, i, all) =>
+        all.findIndex((x) => x.description?.trim().toLowerCase() === e.description?.trim().toLowerCase()) === i,
+    )
+    .slice(0, ORDER_AGAIN_ROWS);
 
   const row = (e: ActivityErrand, last: boolean) => (
     <ListRow
@@ -112,6 +129,25 @@ export default function ActivityScreen() {
             }
           />
         </Card>
+      ) : null}
+
+      {again.length > 0 ? (
+        <Section key="again" title="Order again" hint="Same items, budget and drop-off. You check it before it's sent.">
+          <Card>
+            {again.map((e, i) => (
+              <ListRow
+                key={`again-${e.id}`}
+                icon="refresh"
+                iconTone="coral"
+                label={e.description ?? "Pabili"}
+                detail={`Budget ${peso(centavosToPhp(e.estimatedGoodsCentavos))}`}
+                onPress={() => orderAgain(e.id)}
+                accessibilityHint="Opens a new order with these items, ready to check"
+                divider={i < again.length - 1}
+              />
+            ))}
+          </Card>
+        </Section>
       ) : null}
 
       {open.length > 0 ? (
