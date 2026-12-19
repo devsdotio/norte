@@ -97,7 +97,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 | F2.7 | Store list + search | ⬜ | **Planned, Phase 1** (ADR-037, spec `2026-12-07-pabili-ordering-v2-design.md`): "anywhere" default, recent stores, `stores` (listed/pending/hidden), Google search on tap, ops New stores queue. The sample stores (`apps/mobile/src/features/stores/data.ts`) show in prototype builds only; in a live build a Home category opens the request form with that category picked |
 | F2.8 | Fastest rider | ⬜ | ADR-027: offer to the closest eligible riders, first to accept wins |
 | F2.9 | Pabili service fee | ✅ | Built (`20251204180000`, ADR-029): ops sets bands per zone on the fare version (web-admin `/zones`, default none = ₱0); `quote_delivery` takes the item budget and locks the fee; `create_errand_v2` refuses a budget that changes it; a receipt over a higher band raises it (never lowers it); collected at the door, 100% to the rider, no commission. SQL `fare_guards_service_fee`; app shows it on the quote, tracker and rider cards |
-| F2.6 | Door COD settlement | ✅ | `rider_settle_errand` records `errand_settlements` (receipt goods + delivery fee + tip, 12% commission on delivery, change) and delivers; `rider_advance_errand` cannot deliver |
+| F2.6 | Door COD settlement | ✅ | `rider_settle_errand` records `errand_settlements` (receipt goods + delivery fee + service fee, 12% commission on delivery, change; tips not recorded, ADR-046) and delivers; `rider_advance_errand` cannot deliver. The rider's settle step shows no amount on a rider-fronted Pabili until the receipt total is read: a failed lookup shows Retry and blocks Complete instead of showing fees alone (`features/rider/settle-amount.ts`, `fix/settle-receipt-lookup`) |
 
 ### 1.3 Norte Padeliver
 
