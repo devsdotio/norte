@@ -137,6 +137,9 @@ screens only**; rider Home as a map (driver-app pattern); offer card keeps its l
 - Checks: typecheck 3/3, tests 964 (shared 603, web-admin 28, mobile 333), mobile lint 0 errors / 244 warnings
   (ratchet 245), `check:tests` OK 1827.
 
+- Committed as `77ab134` (not pushed). Hosted SQL test of the decline reason, rolled back:
+  `rider_decline_reason.test.sql` 18/18 ok (2026-12-20). The full SQL suite with the migration was not run.
+
 ## Decisions
 - Softening is done once in the shared tokens, so customer, rider **and web admin** (tailwind reads
   `uiDepth`) move together.
