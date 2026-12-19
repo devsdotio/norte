@@ -1,15 +1,13 @@
-# Free-tier CI: typecheck + lint + domain tests (~2–5 min/run on Ubuntu).
+# CI: typecheck + lint + domain tests, Edge Function tests, SQL + e2e on a local Supabase stack.
+# Manual only since 2026-12-19: the private repo's 2,000 free Actions minutes ran out (every PR push and every
+# merge ran three jobs). Run it from the Actions tab ("Run workflow") when it matters; day to day, run the same
+# checks locally with `pnpm verify` (docs/TESTING.md → Before you open a PR).
 # See docs/TESTING.md — lint errors block; existing warnings are listed in docs/team/LINT_BASELINE.md.
 
 name: CI
 
 on:
-  push:
-    branches: [main, staging]
-  pull_request:
-    paths-ignore:
-      - "**/*.md"
-      - ".github/pull_request_template.md"
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}

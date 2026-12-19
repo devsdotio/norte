@@ -55,7 +55,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 - [x] Storage buckets created by migrations: `kyc-documents` (`20251128100000_*`; client writes revoked, JPEG only), `errand-receipts` (`20251129130000_*`)
 - [x] `kyc-upload` Edge Function deployed to hosted `NorteExpress` (version 2, JWT verification on; accepts `vehicle_photo`)
 - [x] **Web-admin access control** — `/login`, middleware, `profiles.role = admin`; first admin promoted via SQL in `supabase/README.md`
-- [x] Test layers (ADR-034, `feat/test-hardening`): SQL permission matrix + per-actor tests, fast-check property tests, `scripts/e2e` races and whole-flow HTTP tests on every PR, nightly Playwright (admin, daily) and Maestro (mobile, Mon/Thu; first green run 48302428624), lint in CI with a warning ratchet (`--max-warnings` mobile 168, web-admin 2, shared 0; `docs/team/LINT_BASELINE.md`), `docs/RISK_SCENARIOS.md`
+- [x] Test layers (ADR-034, `feat/test-hardening`): SQL permission matrix + per-actor tests, fast-check property tests, `scripts/e2e` races and whole-flow HTTP tests in CI (by hand since 2026-12-19, ADR-047), nightly Playwright (admin, daily) and Maestro (mobile, Mon/Thu; first green run 48302428624), lint in CI with a warning ratchet (`--max-warnings` mobile 168, web-admin 2, shared 0; `docs/team/LINT_BASELINE.md`), `docs/RISK_SCENARIOS.md`
 - [x] SQL tests run on hosted inside a rolled-back transaction (`pnpm test:db:hosted`; re-run 2026-12-09 with `--with-migration`, all files green); CI runs them on a local stack plus `scripts/e2e/rider-flow.mjs`
 - [x] pg_cron on hosted: `expire-stale-rider-confirms` (every minute), `purge-delivery-quotes` (daily 03:17)
 - [ ] `apps/mobile/.env` and `apps/web-admin/.env` set (`README.md` → Environment)
@@ -184,7 +184,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 - KYC retention has no deactivation flag or purge job — the 12-month policy is documented, not enforced
 - Camera-only capture blocks gallery reuse but is **not** liveness: a photo of a photo can still pass a manual check; face-match stays Phase 2
 - `supabase/seed.sql` is empty, so `db reset` yields no test customer/rider
-- `scripts/e2e/rider-flow.mjs` stops at "rider goes online"; whole errands (Pabili COD and pay-store, Padeliver, cancel to settle, over-cap receipt, suspend) are covered by `scripts/e2e/flows/` on every PR (ADR-034)
+- `scripts/e2e/rider-flow.mjs` stops at "rider goes online"; whole errands (Pabili COD and pay-store, Padeliver, cancel to settle, over-cap receipt, suspend) are covered by `scripts/e2e/flows/` in CI, started by hand (ADR-047) (ADR-034)
 - Git remote is still `devsdotio/sugo` after the `norte` rename; `supabase/config.toml` sets `site_url` to port **3000** while web-admin runs on **3001**
 - `eas.json` has development and preview builds (one app, F1.13) on the EAS project `@rrndxx/norte` (FCM key upload and first build pending); no Sentry; the map has not been tried on a phone yet
 - Palette: Sunset Coral (ADR-024) with Figtree in tokens, web-admin and mobile; logo (winged-F, Electric Blue) and animated launch splash in place 2026-12-09 — native splash and new icons still to be checked on a device build

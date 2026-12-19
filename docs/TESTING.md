@@ -41,7 +41,7 @@ Existing tests are the record of what already works. When you change anything:
 | Races (ADR-034) | `scripts/e2e/races.mjs` (`pnpm test:e2e:races`), local stack, two calls at once, HTTP result + DB end state, a setup failure is retried once with new actors; a failed check never is | pick vs pick + accept, quote reuse, expired quote, double receipt, cancel vs settle, double top-up approval |
 | Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod, splash timing (`splash-timeline.test.ts`) |
 | Web admin | Vitest + **Playwright** nightly (`apps/web-admin/e2e`, `.github/workflows/nightly-e2e.yml`; fresh local stack seeded by `scripts/e2e/seed-devices.mjs`, ADR-034) | KYC queue, Customers suspend/reinstate, cancel cases, Settings |
-| E2E | HTTP flows on every PR (`scripts/e2e/flows/run.mjs`, `pnpm test:e2e:flows`; each flow asserts the door total, commission ledger, credit and float at the end) + **Maestro** nightly (`apps/mobile/.maestro`: Android customer and rider release builds via `expo prebuild` + Gradle, emulator) — all on a **fresh local Supabase stack in CI**, test phones with fixed codes in the local `config.toml` only; no shared test project (ADR-034) | Pabili (COD, pay the store), Padeliver, cancel → "to settle", over-cap receipt, suspend |
+| E2E | HTTP flows in CI, by hand (ADR-047) (`scripts/e2e/flows/run.mjs`, `pnpm test:e2e:flows`; each flow asserts the door total, commission ledger, credit and float at the end) + **Maestro** nightly (`apps/mobile/.maestro`: Android customer and rider release builds via `expo prebuild` + Gradle, emulator) — all on a **fresh local Supabase stack in CI**, test phones with fixed codes in the local `config.toml` only; no shared test project (ADR-034) | Pabili (COD, pay the store), Padeliver, cancel → "to settle", over-cap receipt, suspend |
 
 Each package has its own `vitest.config.ts`, so Vitest never picks up a `vite.config.ts` from a parent folder
 (a stray one in the home folder broke the mobile and admin suites before 2026-12-09).
@@ -64,27 +64,37 @@ node scripts/gen-fare-cases.mjs          # regenerate the fare cases the SQL tes
 node scripts/gen-fare-cases.mjs --check  # fail if the generated fixture is stale (CI)
 ```
 
-## CI (GitHub Actions)
+## Before you open a PR: `pnpm verify`
 
-Workflow: **`.github/workflows/ci.yml`** runs on:
+**GitHub Actions runs nothing on its own since 2026-12-19 (ADR-047).** The private repo's 2,000 free minutes a month ran out: every PR push and every merge ran three CI jobs, plus the nightly e2e. Run the PR checks on your own machine instead:
 
-- **Push** to `main` or `staging`
-- **Pull requests** (skips when the diff is **markdown-only**, to save free minutes)
+```bash
+pnpm verify          # typecheck, lint, check-tests (against origin/staging), unit tests, fare fixture, Edge Function tests
+pnpm test:db:hosted  # SQL tests on hosted, rolled back: when a PR touches SQL, RPCs or migrations (add --with-migration <file> for a new one)
+```
+
+Say in the PR's test plan that you ran them. The e2e scripts (`scripts/e2e/`) need a local Supabase stack (Docker); without one, start CI by hand.
+
+## CI (GitHub Actions) — by hand only
+
+Both workflows run only when started from the Actions tab ("Run workflow") or with `gh workflow run ci.yml --ref <branch>` / `gh workflow run nightly-e2e.yml --ref <branch>`. Each run uses Actions minutes; the free 2,000 reset on the 1st of the month. Start CI by hand for a change the local checks can't cover (the e2e flows, a clean install).
+
+Workflow **`.github/workflows/ci.yml`**:
 
 Job **verify**: `pnpm install --frozen-lockfile` → `pnpm typecheck` → `pnpm lint` → `check-tests` → `pnpm test`. Job **database**: local Supabase from zero → `supabase test db` → `scripts/e2e/rider-flow.mjs` → `scripts/e2e/races.mjs` → `scripts/e2e/flows/run.mjs` → `scripts/e2e/sms-hook.mjs` (the job turns the `send-sms` hook on in log mode before `supabase start`; a non-test number gets its code through the real hook and signs in, phones `6399904xxxxx`, ADR-041). Job **functions**: `pnpm test:functions` on Node 22.
 
 | Plan | Cost |
 |------|------|
 | **Public repo** | Unlimited Linux minutes |
-| **Private repo (GitHub Free)** | 2,000 min/month — this job is typically **&lt;5 min** per run |
+| **Private repo (GitHub Free)** | 2,000 min/month. One CI run bills three jobs (about 6–8 min); the month ran out on 2026-12-16 with ~170 CI runs and ~30 e2e runs |
 
-**Lint is in CI (ADR-034):** `pnpm lint` runs in the verify job after typecheck. Errors block PRs; recommended presets plus `no-floating-promises` in `packages/shared`. Existing warnings are in a one-time baseline, `docs/team/LINT_BASELINE.md` — do not add new ones.
+**Lint (ADR-034):** `pnpm lint` runs in `pnpm verify` and in CI's verify job after typecheck. Errors block PRs; recommended presets plus `no-floating-promises` in `packages/shared`. Existing warnings are in a one-time baseline, `docs/team/LINT_BASELINE.md` — do not add new ones.
 
 **Retries:** device flows get one automatic retry (`scripts/e2e/maestro-android.sh`). Races retry only a failed *setup* (a fixture call that threw, printed `::warning::RETRY <name> (setup)`); a failed invariant or assertion fails at once, because a retry could hide an intermittent money bug. The HTTP flows never retry. Failing twice is a failure, never silently quarantined. Real-life cases and the test that covers each: **`docs/RISK_SCENARIOS.md`**.
 
 ### Nightly e2e (`.github/workflows/nightly-e2e.yml`)
 
-Runs on a schedule and on demand (`gh workflow run nightly-e2e.yml --ref <branch>`, which runs both jobs). **Scheduled runs start only once `nightly-e2e.yml` is on the default branch (`main`)**; until then run it with `workflow_dispatch`. GitHub runs a schedule from the default branch's copy of the file, but each job's checkout takes `staging` on scheduled runs (`ref: ${{ github.event_name == 'schedule' && 'staging' || github.ref }}`), so the nightly tests staging, where features merge, not a rarely updated `main`. **admin** runs every night at 02:00 Manila; **mobile** only on Monday and Thursday at 02:30 Manila (its own cron). The repo is private (2,000 free Actions minutes a month), and two release builds plus an emulator run cost far more than the admin job. Two jobs, each on its own fresh local stack seeded by `node scripts/e2e/seed-devices.mjs` (mobile seeds after its builds, just before the emulator run):
+**By hand only since 2026-12-19 (ADR-047):** `gh workflow run nightly-e2e.yml --ref <branch>` runs both jobs. The jobs keep their schedule conditions so the crons can be put back. When they were on: GitHub runs a schedule from the default branch's copy of the file, but each job's checkout takes `staging` on scheduled runs (`ref: ${{ github.event_name == 'schedule' && 'staging' || github.ref }}`), so the nightly tests staging, where features merge, not a rarely updated `main`. **admin** runs every night at 02:00 Manila; **mobile** only on Monday and Thursday at 02:30 Manila (its own cron). The repo is private (2,000 free Actions minutes a month), and two release builds plus an emulator run cost far more than the admin job. Two jobs, each on its own fresh local stack seeded by `node scripts/e2e/seed-devices.mjs` (mobile seeds after its builds, just before the emulator run):
 
 - **admin**: Playwright against web-admin (`apps/web-admin/e2e`).
 - **mobile**: builds one release APK, `dist/norte.apk` (`expo prebuild --platform android --clean`, then `./gradlew assembleRelease`, signed with the debug keystore, Supabase URL `http://10.0.2.2:54321` and the local anon key; `NORTE_E2E_CLEARTEXT=1` lets only this build use http, see `apps/mobile/app.config.ts`), boots an API 34 emulator whose back camera is the virtual scene, and runs `scripts/e2e/maestro-android.sh`: `customer-pabili.yaml` → `rider-job.yaml` → `padeliver.yaml`, in that order (the rider accepts the customer's errand), each retried once. All three run even if one fails: `rider-job` is skipped when `customer-pabili` failed, since it needs that errand, and the script exits non-zero if any flow failed.
