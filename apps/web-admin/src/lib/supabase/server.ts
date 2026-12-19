@@ -1,3 +1,6 @@
+// Server-only: this file can create a service-role client. Importing it from a client component fails the build.
+import "server-only";
+
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";

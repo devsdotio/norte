@@ -15,12 +15,12 @@ appId: ${APP_ID}
 # A cold release start on the swiftshader emulator can be slow, and a system dialog may cover the
 # app: wait a first while, close any dialog, then wait again (120 s in all at most).
 - extendedWaitUntil:
-    visible: "Order something(, .*)?|Send code|Enter your PIN|You're online|You're offline|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
+    visible: "Order something(, .*)?|Send code|Enter your PIN|You're online|You're offline|Skip for now|Categories|Continue|Accept|No requests yet|Loading jobs…"
     timeout: 60000
     optional: true
 - runFlow: dismiss-system-dialogs.yaml
 - extendedWaitUntil:
-    visible: "Order something(, .*)?|Send code|Enter your PIN|You're online|You're offline|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
+    visible: "Order something(, .*)?|Send code|Enter your PIN|You're online|You're offline|Skip for now|Categories|Continue|Accept|No requests yet|Loading jobs…"
     timeout: 60000
 # First open: choose a side.
 - runFlow:
@@ -80,7 +80,7 @@ appId: ${APP_ID}
       # The 6th digit verifies on its own (app/(auth)/verify.tsx).
       - inputText: "123456"
       - extendedWaitUntil:
-          visible: "Choose a 4-digit PIN|You're online|You're offline|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
+          visible: "Choose a 4-digit PIN|You're online|You're offline|Skip for now|Categories|Continue|Accept|No requests yet|Loading jobs…"
           timeout: 60000
 # Relaunched with the sign-in kept: unlock.
 - runFlow:
@@ -108,7 +108,7 @@ appId: ${APP_ID}
           optional: true
       - inputText: "2580"
       - extendedWaitUntil:
-          visible: "Use fingerprint or face to unlock\\?|You're online|You're offline|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
+          visible: "Use fingerprint or face to unlock\\?|You're online|You're offline|Skip for now|Categories|Continue|Accept|No requests yet|Loading jobs…"
           timeout: 30000
       - runFlow:
           when:
@@ -116,5 +116,5 @@ appId: ${APP_ID}
           commands:
             - tapOn: "Not now"
 - extendedWaitUntil:
-    visible: "You're online|You're offline|Skip for now|Popular near you|Continue|Accept|No requests yet|Loading jobs…"
+    visible: "You're online|You're offline|Skip for now|Categories|Continue|Accept|No requests yet|Loading jobs…"
     timeout: 60000

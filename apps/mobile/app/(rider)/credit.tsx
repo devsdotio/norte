@@ -25,6 +25,7 @@ import {
   topupAmountCentavos,
   topupStatusForRider,
 } from "@/features/rider/credit-catalog";
+import { ContactNorte } from "@/features/shared/ContactNorte";
 import { pesoFromCentavos } from "@/features/shared/money";
 import { useAuth } from "@/lib/auth-context";
 import { haptics } from "@/lib/haptics";
@@ -168,7 +169,10 @@ export default function RiderCreditScreen() {
 
       <Section key="topup" title="Top up" hint="Send GCash to Norte, then tell us the amount and reference number.">
         {settings && !topupsOpen ? (
-          <Notice>Top-ups aren&apos;t open yet. Contact Norte to add credit.</Notice>
+          <View>
+            <Notice>Top-ups aren&apos;t open yet. Contact Norte to add credit.</Notice>
+            <ContactNorte compact />
+          </View>
         ) : (
           <Card style={{ gap: space.md }}>
             <View style={{ gap: space.xs }}>

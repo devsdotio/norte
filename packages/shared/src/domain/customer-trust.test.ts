@@ -6,6 +6,7 @@ import {
   CUSTOMER_PRIVACY_VERSION,
   defaultPaymentChoice,
   isOverGoodsCap,
+  nextPaymentChoice,
   newCustomerGoodsLimit,
   trackRecordLabel,
   validateCustomerName,
@@ -108,5 +109,36 @@ describe("defaultPaymentChoice", () => {
 
   it("keeps cash on delivery once the customer has no limit", () => {
     expect(defaultPaymentChoice(CAP * 100, null)).toBe(SettlementMode.RiderFrontsCod);
+  });
+});
+
+describe("nextPaymentChoice", () => {
+  const COD = SettlementMode.RiderFrontsCod;
+  const STORE = SettlementMode.CustomerPaidSeller;
+
+  it("keeps the choice while the limit is unknown", () => {
+    expect(nextPaymentChoice({ current: STORE, touched: true, prevOver: null, over: null })).toBe(STORE);
+  });
+
+  it("keeps the choice when a reload fails after the limit was known", () => {
+    expect(nextPaymentChoice({ current: STORE, touched: true, prevOver: false, over: null })).toBe(STORE);
+  });
+
+  it("keeps the customer's pick when the limit loads late", () => {
+    expect(nextPaymentChoice({ current: COD, touched: true, prevOver: null, over: true })).toBe(COD);
+    expect(nextPaymentChoice({ current: STORE, touched: true, prevOver: null, over: false })).toBe(STORE);
+  });
+
+  it("suggests paying the store when the limit loads and the budget is over it", () => {
+    expect(nextPaymentChoice({ current: COD, touched: false, prevOver: null, over: true })).toBe(STORE);
+  });
+
+  it("re-suggests when the budget crosses the limit, even after a pick", () => {
+    expect(nextPaymentChoice({ current: COD, touched: true, prevOver: false, over: true })).toBe(STORE);
+    expect(nextPaymentChoice({ current: STORE, touched: true, prevOver: true, over: false })).toBe(COD);
+  });
+
+  it("keeps the choice while the budget stays on one side", () => {
+    expect(nextPaymentChoice({ current: STORE, touched: true, prevOver: false, over: false })).toBe(STORE);
   });
 });

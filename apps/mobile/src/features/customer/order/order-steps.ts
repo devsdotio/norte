@@ -1,0 +1,87 @@
+import type { LatLng } from "@norte/shared";
+
+/**
+ * The Pabili order stepper (spec 2026-12-19-pabili-flow-v3, §1): one question per step, a review at the end.
+ * Pure rules, so they're tested without rendering. Padeliver keeps its one-page form for now.
+ */
+export const ORDER_STEPS = ["Items", "Drop-off", "Store", "Review"] as const;
+
+export type OrderStep = 0 | 1 | 2 | 3;
+
+export const REVIEW_STEP = 3 as const;
+
+/** The screen title for each step. */
+export const ORDER_STEP_TITLES: Record<OrderStep, string> = {
+  0: "What do you need?",
+  1: "Where should we bring it?",
+  2: "Which store?",
+  3: "Check your order",
+};
+
+export type OrderDraft = {
+  description: string;
+  /** As typed, e.g. "1,250". */
+  budget: string;
+  dropoffPin: LatLng | null;
+  dropoffLandmark: string;
+  storeMode: "any" | "pin";
+  storePin: LatLng | null;
+};
+
+/** The budget in pesos, or null when it isn't a positive amount. */
+export function parseBudgetPhp(budget: string): number | null {
+  const php = Number.parseFloat(budget.replace(/,/g, ""));
+  return Number.isFinite(php) && php > 0 ? php : null;
+}
+
+/** What still stops this step, in the words the customer sees, or null when it's done. */
+function ownIssue(step: Exclude<OrderStep, 3>, d: OrderDraft): string | null {
+  switch (step) {
+    case 0:
+      if (d.description.trim().length < 3) return "Tell us what to buy, at least 3 characters, e.g. \"2 kg rice\".";
+      if (parseBudgetPhp(d.budget) == null) {
+        return "Add an estimated budget in pesos so we can match a rider who can front it.";
+      }
+      return null;
+    case 1:
+      if (!d.dropoffPin) return "Choose where we bring it: your saved place, where you are now, or a pin on the map.";
+      if (d.dropoffLandmark.trim() === "") return "Add a drop-off landmark so your rider can find the exact door.";
+      return null;
+    case 2:
+      if (d.storeMode === "pin" && !d.storePin) return "Pin the store on the map, or choose \"Rider picks the store\".";
+      return null;
+  }
+}
+
+/** The first step that isn't done yet, or the review when everything is. */
+export function firstIncompleteStep(d: OrderDraft): OrderStep {
+  for (const step of [0, 1, 2] as const) {
+    if (ownIssue(step, d)) return step;
+  }
+  return REVIEW_STEP;
+}
+
+/**
+ * What stops Continue on this step. On the review, the issue of the first unfinished step (and which step it is),
+ * so the screen can send the customer straight there.
+ */
+export function orderStepIssue(step: OrderStep, d: OrderDraft): { message: string; step: OrderStep } | null {
+  if (step === REVIEW_STEP) {
+    const open = firstIncompleteStep(d);
+    if (open === REVIEW_STEP) return null;
+    return { message: ownIssue(open, d) ?? "", step: open };
+  }
+  const message = ownIssue(step, d);
+  return message ? { message, step } : null;
+}
+
+/** Where Continue goes: the next step, or straight back to the review after an Edit from it. */
+export function stepAfter(step: OrderStep, returnToReview: boolean): OrderStep {
+  if (returnToReview || step >= REVIEW_STEP) return REVIEW_STEP;
+  return (step + 1) as OrderStep;
+}
+
+/** Where Back goes inside the flow, or null on the first step (Back leaves the form). */
+export function stepBefore(step: OrderStep): OrderStep | null {
+  return step === 0 ? null : ((step - 1) as OrderStep);
+}

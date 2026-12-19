@@ -4,12 +4,9 @@
 
 name: Nightly e2e
 
+# Manual only since 2026-12-19: the private repo's 2,000 free Actions minutes ran out. The jobs keep their
+# schedule conditions so the crons can be put back as they were (admin "0 18 * * *", mobile "30 18 * * 0,3").
 on:
-  schedule:
-    - cron: "0 18 * * *" # admin: daily, 02:00 Asia/Manila
-    # mobile: Mon and Thu 02:30 Asia/Manila only. The repo is private (2,000 free minutes a month)
-    # and a release build plus an emulator run cost far more than the admin job.
-    - cron: "30 18 * * 0,3"
   workflow_dispatch:
 
 concurrency:

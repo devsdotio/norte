@@ -1,4 +1,4 @@
-import { PHASE1_BOGO, type EarningsSummary, type PinKind } from "@norte/shared";
+import { PHASE1_BOGO, type EarningsSummary, type PinKind, type RiderReleaseReason } from "@norte/shared";
 import { StyleSheet, View } from "react-native";
 
 import {
@@ -20,14 +20,17 @@ import {
   type DropoffForm,
   type PinReportForm,
   type ReceiptForm,
+  type ReleaseForm,
   type SellerProofView,
   type SettleForm,
 } from "./ActiveJobCard";
+import type { BudgetForm } from "./BudgetRequestForm";
 import { secondsLeft } from "./catalog";
 import { openPicks } from "./home-state";
 import { IncomingJobCard } from "./IncomingJobCard";
 import { PastJobsList, type PastJobs } from "./PastJobsList";
 import { PinReportDialog } from "./PinReportDialog";
+import { ReleaseJobDialog } from "./ReleaseJobDialog";
 
 export type JobsTab = "current" | "past";
 
@@ -51,10 +54,21 @@ export type RiderJobsViewProps = {
   settleFor: (job: ErrandRow) => SettleForm;
   dropoffFor: (job: ErrandRow) => DropoffForm;
   pinReportFor: (job: ErrandRow) => PinReportForm;
+  /** F6.5 — the budget box on a Pabili being bought with the rider's cash. */
+  budgetFor?: (job: ErrandRow) => BudgetForm | undefined;
+  /** F5.2 — "Can't do this job?" on a job given back before anything is in hand. */
+  releaseFor?: (job: ErrandRow) => ReleaseForm;
   /** F1.2 — the customer's name and track record per job, once loaded. */
   customerFor?: (job: ErrandRow) => ErrandCustomer | null;
   /** Padeliver seller-paid proof, when the customer added one. */
   sellerProofFor?: (job: ErrandRow) => SellerProofView | null;
+  /** The job whose "Can't do this job?" dialog is open. */
+  releaseDialog?: {
+    job: ErrandRow | null;
+    busy: boolean;
+    onSubmit: (reason: RiderReleaseReason) => void;
+    onClose: () => void;
+  };
   /** The job whose "Pin was wrong" dialog is open. */
   pinDialog: {
     job: ErrandRow | null;
@@ -104,6 +118,7 @@ export function RiderJobsView(p: RiderJobsViewProps) {
       </View>
 
       <PinReportDialog key="pin-dialog" {...p.pinDialog} />
+      {p.releaseDialog ? <ReleaseJobDialog key="release-dialog" {...p.releaseDialog} /> : null}
     </AppScreen>
   );
 }
@@ -186,6 +201,8 @@ function CurrentJobs(p: RiderJobsViewProps) {
                 settle={p.settleFor(job)}
                 dropoff={p.dropoffFor(job)}
                 pinReport={p.pinReportFor(job)}
+                release={p.releaseFor?.(job)}
+                budget={p.budgetFor?.(job)}
                 sellerProof={p.sellerProofFor?.(job) ?? null}
                 customer={p.customerFor?.(job) ?? null}
               />

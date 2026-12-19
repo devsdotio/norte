@@ -1,6 +1,7 @@
 import { PinKind } from "@norte/shared";
 
 import { readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
+import { takeLeftovers, uploadOnce } from "./upload-once";
 import { supabase } from "./supabase";
 import { friendlyError } from "./friendly-errors";
 import * as proto from "@/prototype/backend";
@@ -29,23 +30,33 @@ export async function submitDropoffProof(input: {
 }): Promise<{ proof?: DropoffProof; error?: string }> {
   if (PROTOTYPE_MODE) return proto.submitDropoffProof(input.errandId);
   const mimeType = resolveKycMime(input.fileUri, input.mimeType);
-  const suffix = Math.random().toString(36).slice(2, 10);
-  const path = `${input.errandId}/dropoff-${Date.now()}-${suffix}.${extensionForMime(mimeType)}`;
-
-  let bytes: ArrayBuffer;
-  try {
-    bytes = await readFileAsArrayBuffer(input.fileUri);
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : "We couldn't open that photo. Please take it again." };
-  }
-
-  const { error: storageError } = await supabase.storage.from(BUCKET).upload(path, bytes, {
-    upsert: false,
-    contentType: mimeType,
+  // A retry after a failed save reuses the upload: riders can't delete files in this bucket.
+  const uploaded = await uploadOnce({
+    bucket: BUCKET,
+    errandId: input.errandId,
+    fileUri: input.fileUri,
+    newPath: () => {
+      const suffix = Math.random().toString(36).slice(2, 10);
+      return `${input.errandId}/dropoff-${Date.now()}-${suffix}.${extensionForMime(mimeType)}`;
+    },
+    upload: async (path) => {
+      let bytes: ArrayBuffer;
+      try {
+        bytes = await readFileAsArrayBuffer(input.fileUri);
+      } catch (e) {
+        return { error: e instanceof Error ? e.message : "We couldn't open that photo. Please take it again." };
+      }
+      const { error } = await supabase.storage.from(BUCKET).upload(path, bytes, { upsert: false, contentType: mimeType });
+      return error ? { error: friendlyError(error.message) } : {};
+    },
   });
-  if (storageError) {
-    return { error: friendlyError(storageError.message) };
+  if (!uploaded.path) {
+    return { error: uploaded.error ?? "We couldn't upload the photo. Please try again." };
   }
+  const path = uploaded.path;
+  // A retake replaces the recorded photo; the one it replaces is removed afterwards (20251224090000).
+  const previous = await fetchDropoffProof(input.errandId);
+  const previousPath = previous.proof?.storagePath ?? null;
 
   const { data, error } = await supabase.rpc("rider_submit_dropoff_proof", {
     p_errand_id: input.errandId,
@@ -59,6 +70,10 @@ export async function submitDropoffProof(input: {
   if (!row) {
     return { error: "We couldn't save the photo. Please try again." };
   }
+  const leftovers = takeLeftovers(BUCKET, input.errandId, row.storage_path);
+  if (previousPath && previousPath !== row.storage_path && !leftovers.includes(previousPath)) leftovers.push(previousPath);
+  // Best effort: a failure leaves a file behind, nothing else.
+  if (leftovers.length > 0) void supabase.storage.from(BUCKET).remove(leftovers).catch(() => undefined);
   return { proof: { storagePath: row.storage_path, createdAt: row.created_at } };
 }
 

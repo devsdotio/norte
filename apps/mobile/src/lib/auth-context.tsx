@@ -1,4 +1,4 @@
-import type { Session, User } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type Session, type User } from "@supabase/supabase-js";
 import {
   createContext,
   useCallback,
@@ -17,6 +17,7 @@ import { pushRegistration } from "./push";
 import { fetchOwnRiderPresence, setRiderOnline } from "./rider-presence";
 import { signOutSteps } from "./sign-out";
 import { clearPlaceSkipped } from "./customer-address";
+import { clearRecentOrders } from "./recent-orders";
 import { fetchOwnCustomerProfile, type CustomerProfile } from "./customer-profile";
 import { supabase, supabaseConfigured } from "./supabase";
 import { friendlyOtpVerifyError, friendlyPhoneAuthError, toE164Philippines } from "./phone";
@@ -189,6 +190,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // A skipped Location step is offered again on the next sign-in; the app lock is set up again too.
       const userId = session?.user.id;
       if (userId) await clearPlaceSkipped(userId);
+      // Recent orders stay on the phone only while this account is signed in.
+      if (userId) await clearRecentOrders(userId);
       if (PROTOTYPE_MODE) {
         setSession(null);
         return;
@@ -208,9 +211,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return { error: offlineError };
         },
         unregisterPush: () => pushRegistration.unregister(),
-        signOut: () => supabase.auth.signOut({ scope: options?.scope ?? "global" }),
-      });
-      // Only once signed out: a failed sign-out (offline) keeps the session, so it keeps its lock too.
+        signOut: (scope) => supabase.auth.signOut({ scope }),
+        // No signal: `signOutSteps` signs this phone out instead of every device.
+        isNetworkError: isAuthRetryableFetchError,
+      }, { scope: options?.scope ?? "global" });
+      // Only once signed out: a refused sign-out keeps the session, so it keeps its lock too.
       if (!error && userId) await appLockStore.clearLock(userId).catch(() => undefined);
     },
     [session],

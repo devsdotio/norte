@@ -45,6 +45,7 @@ import {
 } from "@norte/shared";
 
 import { pesoFromCentavos } from "../features/shared/money";
+import type { BudgetRequest } from "@/lib/budget-requests";
 import type { CustomerAddress } from "@/lib/customer-address";
 import type { CreditLedgerRow, CreditSummary, TopupRequestRow, TopupSettings } from "@/lib/rider-credit";
 import type { DeliveryQuote, RiderFeeQuote } from "@/lib/delivery-quote";
@@ -99,6 +100,10 @@ type Store = {
   /** Commission credit (ADR-028), newest last. */
   ledger: CreditLedgerRow[];
   topups: TopupRequestRow[];
+  /** Stars the prototype customer gave, per errand (F7.3). */
+  ratings: Map<string, number>;
+  /** The prototype customer's suki riders (F9.5), by rider id. */
+  sukis: Map<string, { createdAt: string }>;
   seq: number;
 };
 
@@ -118,6 +123,9 @@ const store: Store = {
   sellerProofs: new Map(),
   incomingSeeded: false,
   settlements: [],
+  ratings: new Map(),
+  // Ana is already a suki, so the Home row and direct booking can be tried at once.
+  sukis: new Map([["demo-rider-2", { createdAt: "2026-11-20T08:00:00.000Z" }]]),
   // Starts with enough to go online, so the prototype rider can try jobs at once.
   ledger: [
     {
@@ -152,6 +160,11 @@ export async function simulatedCapture(): Promise<{ uri: string; mimeType: strin
  * button). It used to approve by itself 5 s after submit, which looked like
  * a real app letting unapproved riders in.
  */
+/** F7.4 — sample support contact so the Contact Norte buttons show in prototype builds (never on hosted). */
+export function supportContact(): { phone: string | null; facebookUrl: string | null } {
+  return { phone: "09170000000", facebookUrl: "https://m.me/norte.prototype" };
+}
+
 export function simulateOpsApproval() {
   const p = store.profile;
   if (!p || p.kycStatus !== KycStatus.Pending) return;
@@ -577,7 +590,7 @@ export async function selectRiderAtFee(
   const fees = errand ? (await quoteRiderFees(errandId)).fees ?? [] : [];
   const picked = fees.find((f) => f.riderId === riderId);
   if (errand && picked) store.errands.set(errandId, { ...errand, deliveryFeeCentavos: picked.feeCentavos });
-  return selectRider(errandId);
+  return selectRider(errandId, riderId);
 }
 
 export async function createPadeliverErrand(input: {
@@ -587,6 +600,7 @@ export async function createPadeliverErrand(input: {
   pickupHint?: string;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(700);
+  if (protoCustomerOnHold) return { error: PROTO_ON_HOLD_ERROR };
   const quote = protoQuotes.get(input.quoteId);
   if (!quote) return { error: "That fee quote was not found. Check the fee again." };
   if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
@@ -624,6 +638,7 @@ export async function createPabiliErrand(input: {
   settlementMode: SettlementMode;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(700);
+  if (protoCustomerOnHold) return { error: PROTO_ON_HOLD_ERROR };
   const quote = protoQuotes.get(input.quoteId);
   if (!quote) return { error: "That fee quote was not found. Check the fee again." };
   if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
@@ -677,13 +692,14 @@ export async function matchNearbyRiders(input: {
   };
 }
 
-export async function selectRider(errandId: string): Promise<{ errand?: ErrandRow; error?: string }> {
+export async function selectRider(errandId: string, riderId?: string): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(700);
   const errand = store.errands.get(errandId);
   if (!errand) return { error: "That request no longer exists." };
   store.pickedAt.set(errandId, Date.now());
   const next = {
     ...errand,
+    riderId: riderId ?? errand.riderId ?? null,
     status: ErrandStatus.AwaitingConfirm,
     confirmExpiresAt: new Date(Date.now() + PHASE1_BOGO.riderConfirmTimeoutSeconds * 1000).toISOString(),
   };
@@ -760,6 +776,53 @@ export async function declineErrand(errandId: string): Promise<{ errand?: Errand
   return { errand: update(errandId, { status: ErrandStatus.AwaitingRider, confirmExpiresAt: null }) };
 }
 
+// F6.5 — budget requests, newest last.
+const budgetRequests: BudgetRequest[] = [];
+
+export function budgetRequestsFor(errandId: string): BudgetRequest[] {
+  return budgetRequests.filter((r) => r.errandId === errandId).reverse().map((r) => ({ ...r }));
+}
+
+export async function requestBudget(
+  errandId: string,
+  goodsCentavos: number,
+  note: string | null,
+): Promise<{ request?: BudgetRequest; error?: string }> {
+  await protoDelay(400);
+  const errand = store.errands.get(errandId);
+  if (!errand) return { error: "We couldn't find that errand." };
+  for (const r of budgetRequests) if (r.errandId === errandId && r.status === "pending") r.status = "replaced";
+  const request: BudgetRequest = {
+    id: `budget-${budgetRequests.length + 1}`,
+    errandId,
+    status: "pending",
+    requestedCentavos: goodsCentavos,
+    budgetCentavos: errand.estimatedGoodsCentavos,
+    serviceFeeCentavos: errand.serviceFeeCentavos ?? 0,
+    note: note?.trim() || null,
+    createdAt: new Date().toISOString(),
+    decidedAt: null,
+  };
+  budgetRequests.push(request);
+  return { request };
+}
+
+export async function answerBudget(requestId: string, approve: boolean): Promise<{ request?: BudgetRequest; error?: string }> {
+  await protoDelay(400);
+  const request = budgetRequests.find((r) => r.id === requestId);
+  if (!request || request.status !== "pending") return { error: "This request was already answered." };
+  request.status = approve ? "approved" : "declined";
+  request.decidedAt = new Date().toISOString();
+  return { request: { ...request } };
+}
+
+/** F5.2 — the rider gives the job back; the customer picks again. */
+export async function releaseErrand(errandId: string): Promise<{ error?: string }> {
+  await protoDelay(500);
+  update(errandId, { status: ErrandStatus.AwaitingRider, confirmExpiresAt: null });
+  return {};
+}
+
 export async function advanceErrand(errandId: string, toStatus: ErrandStatus): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(500);
   if (toStatus === ErrandStatus.Delivered) return { error: "Settle the cash at the door to complete delivery." };
@@ -800,7 +863,6 @@ export async function submitErrandReceipt(input: {
 export async function settleErrand(input: {
   errandId: string;
   cashCollectedCentavos: number;
-  tipCentavos: number;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(700);
   const errand = store.errands.get(input.errandId);
@@ -814,7 +876,6 @@ export async function settleErrand(input: {
     }),
     deliveryFeeCentavos: errand.deliveryFeeCentavos,
     serviceFeeCentavos: errand.serviceFeeCentavos,
-    tipCentavos: input.tipCentavos,
   });
   if (input.cashCollectedCentavos < due) return { error: `Collect at least ${peso(due)} before completing.` };
   store.settlements.unshift({
@@ -824,7 +885,7 @@ export async function settleErrand(input: {
     dropoffLandmark: errand.dropoffLandmark,
     deliveryFeeCentavos: errand.deliveryFeeCentavos,
     serviceFeeCentavos: errand.serviceFeeCentavos,
-    tipCentavos: input.tipCentavos,
+    tipCentavos: 0,
     commissionCentavos: commissionOnDeliveryCentavos(errand.deliveryFeeCentavos),
     createdAt: nowIso(),
   });
@@ -1005,10 +1066,21 @@ let protoPrivacyVersion: string | null = null;
 export async function fetchOwnCustomerProfile(): Promise<{
   displayName: string;
   privacyVersion: string | null;
+  onHold: boolean;
 }> {
   await protoDelay(200);
   await hydrateCustomer();
-  return { displayName: store.displayName ?? "", privacyVersion: protoPrivacyVersion };
+  return { displayName: store.displayName ?? "", privacyVersion: protoPrivacyVersion, onHold: protoCustomerOnHold };
+}
+
+/**
+ * F1.2 — try the "account on hold" screens (Account → About this build). Mirrors `customer_order_gate`: new errands
+ * are refused with the server's sentence. Not saved across reloads; sample accounts start active.
+ */
+let protoCustomerOnHold = false;
+const PROTO_ON_HOLD_ERROR = "Your account is on hold. Contact Norte support.";
+export function setPrototypeCustomerOnHold(onHold: boolean): void {
+  protoCustomerOnHold = onHold;
 }
 
 /** Mirrors customer_complete_profile: null keeps the name; consent is always the current version. */
@@ -1040,4 +1112,127 @@ export function chatErrands(side: AppSide): { errand: ErrandRow; otherName: stri
   return all
     .filter((e) => !store.pickedAt.has(e.id) && e.id.startsWith("job-"))
     .map((errand) => ({ errand, otherName: sampleErrandCustomer(errand.goodsCapCentavos).displayName }));
+}
+
+/* ---------- Ratings (F7.3) ---------- */
+
+/** Demo riders' averages (the first two have enough ratings to show one). */
+const PROTO_RIDER_RATINGS: Record<string, { average: number; count: number }> = {
+  "demo-rider-1": { average: 4.86, count: 23 },
+  "demo-rider-2": { average: 4.5, count: 6 },
+  "demo-rider-3": { average: 5, count: 2 },
+};
+
+function protoDeliveredAt(errandId: string): number | null {
+  const errand = store.errands.get(errandId);
+  const picked = store.pickedAt.get(errandId);
+  if (!errand || picked == null || tick(errand).status !== ErrandStatus.Delivered) return null;
+  return picked + (CUSTOMER_TIMELINE[CUSTOMER_TIMELINE.length - 1]?.at ?? 0);
+}
+
+export async function fetchErrandRatingStates(
+  errandIds: string[],
+): Promise<{ states?: { errandId: string; canRate: boolean; rateBy: string | null; myStars: number | null }[]; error?: string }> {
+  await protoDelay(200);
+  return {
+    states: errandIds
+      .filter((id) => store.errands.has(id))
+      .map((id) => {
+        const deliveredAt = protoDeliveredAt(id);
+        const rateBy = deliveredAt == null ? null : new Date(deliveredAt + 7 * 24 * 3600_000).toISOString();
+        const myStars = store.ratings.get(id) ?? null;
+        return { errandId: id, canRate: deliveredAt != null && myStars == null, rateBy, myStars };
+      }),
+  };
+}
+
+export async function rateErrand(input: {
+  errandId: string;
+  stars: number;
+  tags: string[];
+  comment: string | null;
+}): Promise<{ stars?: number; error?: string }> {
+  await protoDelay(500);
+  if (protoDeliveredAt(input.errandId) == null) return { error: "only delivered errands can be rated" };
+  if (store.ratings.has(input.errandId)) return { error: "already rated" };
+  store.ratings.set(input.errandId, input.stars);
+  return { stars: input.stars };
+}
+
+export async function fetchRiderRatingSummaries(
+  riderIds: string[],
+): Promise<{ summaries?: { riderId: string; average: number; count: number }[]; error?: string }> {
+  await protoDelay(150);
+  return {
+    summaries: riderIds.flatMap((riderId) => {
+      const r = PROTO_RIDER_RATINGS[riderId];
+      return r && r.count >= 5 ? [{ riderId, average: r.average, count: r.count }] : [];
+    }),
+  };
+}
+
+/* ---------- Suki riders (F9.5) ---------- */
+
+/** Demo riders as a customer who has had them sees them: verified short name, errands before this session. */
+const PROTO_SUKI_RIDERS: Record<string, { shortName: string; vehicleTier: number; pastErrands: number; availability: "available" | "busy" | "offline" }> = {
+  "demo-rider-1": { shortName: "Juan D.", vehicleTier: 2, pastErrands: 2, availability: "available" },
+  "demo-rider-2": { shortName: "Ana R.", vehicleTier: 1, pastErrands: 5, availability: "available" },
+  "demo-rider-3": { shortName: "Mark T.", vehicleTier: 4, pastErrands: 0, availability: "busy" },
+};
+
+function protoErrandsTogether(riderId: string): number {
+  let delivered = 0;
+  for (const e of store.errands.values()) {
+    if (e.riderId === riderId && tick(e).status === ErrandStatus.Delivered) delivered++;
+  }
+  return (PROTO_SUKI_RIDERS[riderId]?.pastErrands ?? 0) + delivered;
+}
+
+function protoHadRider(riderId: string): boolean {
+  if ((PROTO_SUKI_RIDERS[riderId]?.pastErrands ?? 0) > 0) return true;
+  for (const e of store.errands.values()) if (e.riderId === riderId) return true;
+  return false;
+}
+
+export async function fetchMySukis(): Promise<{
+  sukis?: { riderId: string; shortName: string; vehicleTier: number; errandsTogether: number; availability: "available" | "busy" | "offline"; createdAt: string }[];
+  error?: string;
+}> {
+  await protoDelay(250);
+  return {
+    sukis: [...store.sukis.entries()].flatMap(([riderId, s]) => {
+      const r = PROTO_SUKI_RIDERS[riderId];
+      return r
+        ? [{ riderId, shortName: r.shortName, vehicleTier: r.vehicleTier, errandsTogether: protoErrandsTogether(riderId), availability: r.availability, createdAt: s.createdAt }]
+        : [];
+    }),
+  };
+}
+
+export async function fetchSukiStates(riderIds: string[]): Promise<{
+  states?: { riderId: string; shortName: string; errandsTogether: number; isSuki: boolean; canAdd: boolean }[];
+}> {
+  await protoDelay(200);
+  return {
+    states: riderIds.flatMap((riderId) => {
+      const r = PROTO_SUKI_RIDERS[riderId];
+      if (!r || !protoHadRider(riderId)) return [];
+      const together = protoErrandsTogether(riderId);
+      const isSuki = store.sukis.has(riderId);
+      return [{ riderId, shortName: r.shortName, errandsTogether: together, isSuki, canAdd: !isSuki && together >= 3 }];
+    }),
+  };
+}
+
+export async function setSuki(riderId: string, on: boolean): Promise<{ isSuki?: boolean; error?: string }> {
+  await protoDelay(400);
+  if (!on) {
+    store.sukis.delete(riderId);
+    return { isSuki: false };
+  }
+  if (store.sukis.has(riderId)) return { isSuki: true };
+  if (protoErrandsTogether(riderId) < 3) return { error: "suki needs 3 errands together" };
+  if (store.sukis.size >= 10) return { error: "suki list is full" };
+  store.sukis.set(riderId, { createdAt: new Date().toISOString() });
+  return { isSuki: true };
 }

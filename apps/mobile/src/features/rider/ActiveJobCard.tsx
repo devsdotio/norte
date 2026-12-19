@@ -6,6 +6,7 @@ import {
   isChatOpen,
   nextRiderStatus,
   reportablePins,
+  riderReleasable,
   type PinKind,
 } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
@@ -25,32 +26,48 @@ import {
 import { MessageButton } from "@/features/chat/MessageButton";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 
+import { BudgetRequestForm, type BudgetForm } from "./BudgetRequestForm";
 import { ADVANCE_LABEL, STATUS_LABEL, jobStepFor, jobSteps } from "./catalog";
 import { CustomerLine } from "./CustomerLine";
 import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
 import { newCustomerSpendLine } from "./over-cap";
+import { ReceiptSheet } from "./ReceiptSheet";
 
+import { ContactNorte } from "@/features/shared/ContactNorte";
 import { pesoFromCentavos as peso } from "@/features/shared/money";
 
+/** Done shopping (spec 2026-12-19 §4.3): camera, then the total on a keypad sheet, then a swipe. */
 export type ReceiptForm = {
   amount: string;
-  onAmount: (text: string) => void;
+  /** From the latest value, so two quick taps in one frame both count. */
+  onAmount: (update: (prev: string) => string) => void;
   photoAttached: boolean;
-  onAttach: () => void;
+  /** Shown in the sheet; absent in the prototype. */
+  photoUri?: string | null;
+  /** Done shopping: the camera if there is no photo yet, then the sheet. */
+  onDone: () => void;
+  onRetake: () => void;
+  sheetOpen: boolean;
+  /** Closes the sheet; the photo and the total are kept. */
+  onClose: () => void;
   onSubmit: () => void;
+  /** F6.5: over what the rider may spend, the swipe asks the customer for the typed total. */
+  onAskApproval?: () => void;
   busy: boolean;
 };
 
 export type SettleForm = {
-  dueCentavos: number;
+  /** null until the receipt total is read on a rider-fronted Pabili: never show fees alone as the amount. */
+  dueCentavos: number | null;
   /** Receipt goods collected at the door (0 when the customer paid the store). */
   receiptGoodsCentavos: number;
-  tipCentavos: number;
+  /** Why `dueCentavos` is null. */
+  unknown?: "loading" | "error";
+  /** Read the receipt again after a failed lookup. */
+  onRetry?: () => void;
   cash: string;
   onCash: (text: string) => void;
-  tip: string;
-  onTip: (text: string) => void;
   onSubmit: () => void;
   busy: boolean;
 };
@@ -66,6 +83,11 @@ export type DropoffForm = {
   photoTaken: boolean;
   onTake: () => void;
   busy: boolean;
+};
+
+/** "Can't do this job?" (F5.2): opens ReleaseJobDialog. */
+export type ReleaseForm = {
+  onOpen: () => void;
 };
 
 /** "Pin was wrong" (ADR-031). */
@@ -84,9 +106,13 @@ type ActiveJobCardProps = {
   error?: string | null;
   onAdvance: () => void;
   receipt: ReceiptForm;
+  /** F6.5 — ask the customer for a bigger budget while shopping (not when they paid the store). */
+  budget?: BudgetForm;
   settle: SettleForm;
   dropoff: DropoffForm;
   pinReport: PinReportForm;
+  /** F5.2 — give the job back while nothing is in hand. */
+  release?: ReleaseForm;
   sellerProof?: SellerProofView | null;
   /** F1.2 — the customer's name and track record; null until loaded or if hidden. */
   customer?: ErrandCustomer | null;
@@ -104,6 +130,8 @@ export function ActiveJobCard({
   settle,
   dropoff,
   pinReport,
+  release,
+  budget,
   sellerProof,
   customer,
 }: ActiveJobCardProps) {
@@ -166,37 +194,43 @@ export function ActiveJobCard({
         <JobInfo icon="flag-outline">Pin reported. Norte will follow up; your fee stays the same.</JobInfo>
       ) : null}
 
+      {release && riderReleasable(job.status) ? (
+        <KitButton
+          variant="quiet"
+          icon="return-up-back-outline"
+          label="Can't do this job?"
+          onPress={release.onOpen}
+          disabled={locked}
+        />
+      ) : job.status === ErrandStatus.Purchasing || job.status === ErrandStatus.InTransit ? (
+        // Goods may be in hand or bought with the rider's cash: ops sorts it out (an admin cancel opens a case to settle).
+        <View>
+          <JobInfo icon="help-circle-outline">Problem with this job? Contact Norte.</JobInfo>
+          <ContactNorte compact />
+        </View>
+      ) : null}
+
       <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />
 
       {isPabili && job.status === ErrandStatus.Purchasing ? (
         <View style={styles.stage}>
-          <Text style={styles.stageTitle}>Receipt</Text>
-          <Text style={styles.stageHint}>Photograph the store receipt, then head to the customer.</Text>
-          <TextField
-            label="Receipt total"
-            testID="receipt-total"
-            prefix="₱"
-            keyboardType="decimal-pad"
-            value={receipt.amount}
-            onChangeText={receipt.onAmount}
-            placeholder="0.00"
-          />
-          <KitButton
-            variant="outline"
-            icon={receipt.photoAttached ? "checkmark-circle" : "camera-outline"}
-            label={receipt.photoAttached ? "Photo taken. Retake it" : "Take receipt photo"}
-            onPress={receipt.onAttach}
-            disabled={receipt.busy || locked}
-          />
-          {problem}
+          <Text style={styles.stageTitle}>Shopping</Text>
+          <Text style={styles.stageHint}>
+            {receipt.photoAttached
+              ? "Receipt photo taken. Enter the total to head out."
+              : "Paid? Tap Done shopping and snap the receipt."}
+          </Text>
+          {budget ? <BudgetRequestForm form={budget} locked={locked} /> : null}
+          {receipt.sheetOpen ? null : problem}
           <KitButton
             variant={mainVariant}
-            label="Submit receipt & head out"
-            icon="arrow-forward"
-            onPress={receipt.onSubmit}
+            label={receipt.photoAttached ? "Enter receipt total" : "Done shopping"}
+            icon={receipt.photoAttached ? "keypad-outline" : "camera-outline"}
+            onPress={receipt.onDone}
             loading={receipt.busy}
             disabled={receipt.busy || locked}
           />
+          <ReceiptSheet job={job} receipt={receipt} budget={budget} error={error ?? null} locked={locked} />
         </View>
       ) : job.status === ErrandStatus.InTransit ? (
         <View style={styles.stage}>
@@ -213,47 +247,21 @@ export function ActiveJobCard({
             disabled={dropoff.busy || locked}
           />
           <Text style={styles.stageTitle}>Cash at the door</Text>
-          <View>
-            {isPabili && settle.receiptGoodsCentavos > 0 ? (
-              <SummaryRow label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} />
-            ) : null}
-            <SummaryRow label="Delivery" value={peso(job.deliveryFeeCentavos)} />
-            {job.serviceFeeCentavos > 0 ? (
-              <SummaryRow label="Service fee" value={peso(job.serviceFeeCentavos)} />
-            ) : null}
-            {settle.tipCentavos > 0 ? <SummaryRow label="Tip" value={peso(settle.tipCentavos)} /> : null}
-            <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
-          </View>
-          <View style={styles.pair}>
-            <View style={{ flex: 1 }}>
-              <TextField
-                label="Cash collected"
-                prefix="₱"
-                keyboardType="decimal-pad"
-                value={settle.cash}
-                onChangeText={settle.onCash}
-                placeholder="0"
-              />
-              {/* The amount is right above; one tap instead of retyping it. */}
-              <KitButton
-                variant="quiet"
-                icon="checkmark-circle-outline"
-                label={`Exact ${peso(settle.dueCentavos)}`}
-                onPress={() => settle.onCash(String(centavosToPhp(settle.dueCentavos)))}
-                disabled={settle.busy || locked}
-              />
+          {settle.dueCentavos == null ? (
+            // A rider-fronted Pabili whose receipt total isn't read: fees alone would be too little to collect.
+            <View style={{ gap: space.sm }}>
+              <Notice tone={settle.unknown === "error" ? "danger" : "info"}>
+                {settle.unknown === "error"
+                  ? "We couldn't load the receipt total, so the amount to collect isn't shown. Check your signal and try again."
+                  : "Loading the receipt total…"}
+              </Notice>
+              {settle.unknown === "error" && settle.onRetry ? (
+                <KitButton variant="outline" icon="refresh" label="Retry" onPress={settle.onRetry} disabled={settle.busy || locked} />
+              ) : null}
             </View>
-            <View style={{ flex: 1 }}>
-              <TextField
-                label="Tip (optional)"
-                prefix="₱"
-                keyboardType="decimal-pad"
-                value={settle.tip}
-                onChangeText={settle.onTip}
-                placeholder="0"
-              />
-            </View>
-          </View>
+          ) : (
+            <CashAtDoor job={job} isPabili={isPabili} settle={{ ...settle, dueCentavos: settle.dueCentavos }} locked={locked} />
+          )}
           {problem}
           <KitButton
             variant={dropoff.photoTaken ? mainVariant : "primary"}
@@ -261,7 +269,7 @@ export function ActiveJobCard({
             icon="checkmark-done"
             onPress={settle.onSubmit}
             loading={settle.busy}
-            disabled={settle.busy || locked || !dropoff.photoTaken}
+            disabled={settle.busy || locked || !dropoff.photoTaken || settle.dueCentavos == null}
           />
         </View>
       ) : next ? (
@@ -278,6 +286,50 @@ export function ActiveJobCard({
         </>
       ) : null}
     </Card>
+  );
+}
+
+/** The amount to collect, once it is known, and the cash field with its one-tap exact amount. */
+function CashAtDoor({
+  job,
+  isPabili,
+  settle,
+  locked,
+}: {
+  job: ErrandRow;
+  isPabili: boolean;
+  settle: SettleForm & { dueCentavos: number };
+  locked: boolean;
+}) {
+  return (
+    <>
+      <View>
+        {isPabili && settle.receiptGoodsCentavos > 0 ? (
+          <SummaryRow label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} />
+        ) : null}
+        <SummaryRow label="Delivery" value={peso(job.deliveryFeeCentavos)} />
+        {job.serviceFeeCentavos > 0 ? <SummaryRow label="Service fee" value={peso(job.serviceFeeCentavos)} /> : null}
+        <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
+      </View>
+      <View>
+        <TextField
+          label="Cash collected"
+          prefix="₱"
+          keyboardType="decimal-pad"
+          value={settle.cash}
+          onChangeText={settle.onCash}
+          placeholder="0"
+        />
+        {/* The amount is right above; one tap instead of retyping it. */}
+        <KitButton
+          variant="quiet"
+          icon="checkmark-circle-outline"
+          label={`Exact ${peso(settle.dueCentavos)}`}
+          onPress={() => settle.onCash(String(centavosToPhp(settle.dueCentavos)))}
+          disabled={settle.busy || locked}
+        />
+      </View>
+    </>
   );
 }
 
@@ -302,9 +354,5 @@ const styles = StyleSheet.create({
     ...type.caption,
     color: color.textMuted,
     marginTop: -space.sm,
-  },
-  pair: {
-    flexDirection: "row",
-    gap: space.sm,
   },
 });

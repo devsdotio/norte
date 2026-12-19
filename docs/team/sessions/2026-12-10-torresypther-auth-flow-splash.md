@@ -125,3 +125,11 @@ home screens, and audit the rest of the UI/UX (subagents + review skills) into a
   unbounded radius, so riders can be triangulated. Suggest rounding distance to 100 m and clamping the radius.
 - Plan W2.3–W2.4 touch the Pabili form (`request.tsx`) — coordinate with your Pabili ordering v2 before either starts.
 - Please weigh in on D1 (rider CTA colour) and D3 (account deletion RPC — needs a migration).
+
+## Committed and pushed (end of session)
+
+`xyp-frontend` pushed to origin (`811974f..fb973dc`): `88da810` plus 7 commits (`0d78764` shared, `139666a` db,
+`16b9395` rider GPS, `9c2b31e` sign-in fix, `f4fcc5d` request form, `9f33f24` Home map, `fb973dc` docs).
+**PR not opened**: `gh` is not signed in on this machine. Open it into `staging`
+(https://github.com/devsdotio/norte/compare/staging...xyp-frontend?expand=1) or run `gh auth login` and ask again.
+This log update itself is not committed.

@@ -25,6 +25,8 @@ const KNOWN: readonly [RegExp, string][] = [
   [/estimated goods required/i, "Add a rough total for your items so your rider knows how much to bring."],
   [/cannot select self/i, "You can't pick yourself as the rider."],
   [/rider (not online|is outside)/i, "That rider just went offline. Please pick another one."],
+  [/over_budget_needs_approval/i, "This is more than the customer's budget. Ask them to approve the new total first."],
+  [/rider location is out of date/i, "That rider hasn't been active for a while. Please pick another one."],
   [/rider already has an active errand/i, "That rider is busy with another errand. Please pick another one."],
   [/rider does not accept (pabili|padeliver)/i, "That rider doesn't take this kind of errand. Please pick another one."],
   [/rider insufficient float|insufficient float to accept/i,
@@ -36,6 +38,19 @@ const KNOWN: readonly [RegExp, string][] = [
   [/confirm window still active/i, "The customer still has time to confirm. Please wait a moment."],
   [/cannot cancel/i, "This errand can't be cancelled anymore. Pull down to see the latest."],
   [/errand not found/i, "We couldn't find that errand. It may have been cancelled."],
+
+  // Ratings (F7.3)
+  [/already rated/i, "You've already rated this errand. Thanks!"],
+  [/rating window closed/i, "Ratings close 7 days after delivery."],
+  [/only delivered errands can be rated/i, "You can rate once the errand is delivered."],
+  [/stars must be 1 to 5/i, "Tap a star to rate."],
+  [/unknown tag|at most 4 tags/i, "Some of those tags can't be used. Pick them again."],
+  [/comment too long/i, "Keep the note under 280 characters."],
+
+  // Suki riders (F9.5)
+  [/suki needs 3 errands together/i, "You can save a rider as suki after 3 errands together."],
+  [/suki list is full/i, "You already have 10 suki riders. Remove one to add another."],
+  [/cannot save yourself as suki/i, "You can't save yourself as suki."],
 
   // Chat
   [/message not found/i, "That message is no longer there."],

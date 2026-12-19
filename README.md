@@ -86,7 +86,7 @@ numbers can sign in. In order:
    Auth → Rate limits (SMS per hour) and the OTP expiry.
 
 Locally the hook is off; to try it in log mode (prints the code, texts nothing), follow the comment
-above `[auth.hook.send_sms]` in `supabase/config.toml`. CI does the same on every PR.
+above `[auth.hook.send_sms]` in `supabase/config.toml`. CI does the same when started by hand (ADR-047).
 
 #### Push notifications (Expo + Firebase) — F5.6, ADR-032
 
@@ -206,7 +206,7 @@ Web admin (`pnpm --filter @norte/web-admin <script>`): `dev`, `build`, `start` (
 | `supabase/config.toml` | Supabase CLI / local stack settings |
 | `packages/shared/src/config/pilot-bogo.ts` | `PHASE1_BOGO`: zone slug, timeouts, cash caps, map centre ([`docs/PHASE1_LOCKED.md`](./docs/PHASE1_LOCKED.md)) |
 | `.npmrc` | `node-linker=hoisted` — every package installs into the root `node_modules` |
-| `.github/workflows/ci.yml` | CI: `verify` (typecheck, tests) and `database` (SQL tests + e2e on a local stack) |
+| `.github/workflows/ci.yml` | CI, by hand only (ADR-047): `verify` (typecheck, tests) and `database` (SQL tests + e2e on a local stack). Locally: `pnpm verify` |
 
 ### Checks before a PR
 

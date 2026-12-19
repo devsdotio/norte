@@ -75,7 +75,7 @@ export async function fetchKycQueue(): Promise<KycQueueRow[]> {
       kyc_submitted_at,
       kyc_status_note,
       rider_identities ( first_name, middle_name, last_name, birthdate, government_id_type, government_id_number ),
-      profiles ( display_name, phone )
+      profiles!rider_profiles_profile_id_fkey ( display_name, phone )
     `,
     )
     .in("kyc_status", [KycStatus.Pending, KycStatus.Resubmit, KycStatus.Rejected])

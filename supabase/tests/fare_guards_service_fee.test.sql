@@ -5,6 +5,17 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
+create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  select 'errand-receipts', p_errand || '/r.jpg', (select e.rider_id from public.errands as e where e.id = p_errand)::text,
+         '{"mimetype":"image/jpeg"}'
+  where not exists (select 1 from storage.objects as o where o.bucket_id = 'errand-receipts' and o.name = p_errand || '/r.jpg');
+  return p_errand || '/r.jpg';
+end $rp$;
+grant execute on function pg_temp.receipt_photo(uuid) to public;
+
 -- Fixtures: aa admin, cc customer, dd rider near the store ---------------------------------------
 insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at) values
   ('00000000-0000-4000-8000-0000000006aa', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000061', now()),
@@ -35,6 +46,21 @@ create function pg_temp.dropoff_photo(p_errand uuid) returns void language sql s
   $$insert into public.job_proofs (job_kind, job_id, kind, rider_id, storage_path, mime_type)
     select 'errand', e.id, 'dropoff', e.rider_id, e.id || '/d.jpg', 'image/jpeg' from public.errands as e where e.id = p_errand$$;
 grant execute on function pg_temp.dropoff_photo(uuid) to public;
+-- F6.5 (20251218090000): a receipt above 110% of the budget needs an approved request first. The rider asks, the
+-- customer approves, and the rider acts again.
+create function pg_temp.approve_budget(p_errand uuid, p_total bigint) returns void language plpgsql as $f$
+declare
+  v_rider uuid := (select rider_id from public.errands where id = p_errand);
+  v_customer uuid := (select customer_id from public.errands where id = p_errand);
+  v_request uuid;
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', v_rider, 'role', 'authenticated')::text, true);
+  select id into v_request from public.rider_request_budget(p_errand, p_total);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_customer, 'role', 'authenticated')::text, true);
+  perform public.customer_answer_budget(v_request, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', v_rider, 'role', 'authenticated')::text, true);
+end $f$;
+grant execute on function pg_temp.approve_budget(uuid, bigint) to public;
 create function pg_temp.act_as(p_id text) returns void language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',
@@ -130,7 +156,7 @@ select public.customer_select_rider((select id from e_mid), '00000000-0000-4000-
 select pg_temp.act_as('00000000-0000-4000-8000-0000000006dd');
 select public.rider_accept_errand((select id from e_mid));
 select public.rider_advance_errand((select id from e_mid), 'purchasing');
-select public.rider_submit_receipt((select id from e_mid), (select id from e_mid) || '/r.jpg', 'image/jpeg', 65000);
+select public.rider_submit_receipt((select id from e_mid), pg_temp.receipt_photo((select id from e_mid)), 'image/jpeg', 65000);
 select pg_temp.dropoff_photo((select id from e_mid));
 select throws_like(
   format('select public.rider_settle_errand(%L, %s)', (select id from e_mid),
@@ -158,8 +184,13 @@ select public.customer_select_rider((select id from e_low), '00000000-0000-4000-
 select pg_temp.act_as('00000000-0000-4000-8000-0000000006dd');
 select public.rider_accept_errand((select id from e_low));
 select public.rider_advance_errand((select id from e_low), 'purchasing');
+-- F6.5: a rider can't ask for more cash than they carry, so this one carries ₱2,500 (fixture).
+reset role;
+update public.rider_presence set declared_cash_centavos = 250000 where rider_id = '00000000-0000-4000-8000-0000000006dd';
+set local role authenticated;
+select pg_temp.approve_budget((select id from e_low), 200000);
 select is(
-  (select service_fee_centavos from public.rider_submit_receipt((select id from e_low), (select id from e_low) || '/r.jpg', 'image/jpeg', 200000)),
+  (select service_fee_centavos from public.rider_submit_receipt((select id from e_low), pg_temp.receipt_photo((select id from e_low)), 'image/jpeg', 200000)),
   2000::bigint, 'a ₱2,000 receipt re-prices the service fee to its band');
 select pg_temp.dropoff_photo((select id from e_low));
 select throws_like(

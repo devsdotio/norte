@@ -1,14 +1,14 @@
 import {
   ErrandStatus,
+  SettlementMode,
   centavosToPhp,
   commissionOnDeliveryCentavos,
-  doorGoodsCentavos,
-  doorSettlementDueCentavos,
   isOverGoodsCap,
   nextRiderStatus,
   phpToCentavos,
   riderEarnedCentavos,
   type PinKind,
+  type RiderReleaseReason,
 } from "@norte/shared";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
@@ -17,6 +17,7 @@ import { Linking } from "react-native";
 import { openPicks } from "@/features/rider/home-state";
 import { overCapConfirmMessage } from "@/features/rider/over-cap";
 import { RiderJobsView, type JobsTab } from "@/features/rider/RiderJobsView";
+import { settleAmount, type ReceiptTotal } from "@/features/rider/settle-amount";
 import { useRiderWork } from "@/features/rider/rider-work";
 import { usePastJobs } from "@/features/rider/use-past-jobs";
 import { pesoFromCentavos } from "@/features/shared/money";
@@ -29,7 +30,8 @@ import {
   submitErrandReceipt,
   type PickedReceiptImage,
 } from "@/lib/errand-receipts";
-import { advanceErrand, fetchErrand, settleErrand, type ErrandRow } from "@/lib/errands";
+import { budgetState, fetchBudgetRequests, requestBudget, type BudgetState } from "@/lib/budget-requests";
+import { advanceErrand, fetchErrand, releaseErrand, settleErrand, type ErrandRow } from "@/lib/errands";
 import { haptics } from "@/lib/haptics";
 import {
   fetchDropoffProof,
@@ -43,8 +45,17 @@ import {
 import { useNow } from "@/lib/use-now";
 
 /** What the rider has typed or photographed for one job, not sent yet. */
-type JobForm = { receiptAmount: string; receiptImage: PickedReceiptImage | null; cash: string; tip: string };
-const EMPTY_FORM: JobForm = { receiptAmount: "", receiptImage: null, cash: "", tip: "" };
+type JobForm = { receiptAmount: string; receiptImage: PickedReceiptImage | null; cash: string };
+/** F6.5 — a Pabili being bought with money the customer pays back has a budget the rider may ask to raise. */
+function hasBudget(job: ErrandRow): boolean {
+  return (
+    job.kind === "pabili" &&
+    job.status === ErrandStatus.Purchasing &&
+    job.settlementMode !== SettlementMode.CustomerPaidSeller
+  );
+}
+
+const EMPTY_FORM: JobForm = { receiptAmount: "", receiptImage: null, cash: "" };
 
 /** Rider Jobs (F5.7): new requests, the job in hand with its receipt and cash steps, and past jobs (F6.4). */
 export default function RiderJobsScreen() {
@@ -58,13 +69,24 @@ export default function RiderJobsScreen() {
   const [advancingId, setAdvancingId] = useState<string | null>(null);
   const [receiptBusyId, setReceiptBusyId] = useState<string | null>(null);
   const [settleBusyId, setSettleBusyId] = useState<string | null>(null);
-  const [receiptTotals, setReceiptTotals] = useState<Record<string, number>>({});
+  // A job missing here is still loading; "error" means the lookup failed (the settle step offers Retry).
+  const [receiptTotals, setReceiptTotals] = useState<Record<string, Exclude<ReceiptTotal, undefined>>>({});
+  const [detailsAttempt, setDetailsAttempt] = useState(0);
   // ADR-031: drop-off photo per job, and pins already reported (`${id}:${pin}`).
   const [dropoffTaken, setDropoffTaken] = useState<Record<string, boolean>>({});
   const [dropoffBusyId, setDropoffBusyId] = useState<string | null>(null);
   const [pinReports, setPinReports] = useState<Set<string>>(new Set());
   const [pinJob, setPinJob] = useState<ErrandRow | null>(null);
   const [pinBusy, setPinBusy] = useState(false);
+  // F6.5 — budget requests per Pabili being bought, and the "Costs more than the budget?" form.
+  const [budgets, setBudgets] = useState<Record<string, BudgetState>>({});
+  const [budgetForms, setBudgetForms] = useState<Record<string, { open: boolean; amount: string; note: string }>>({});
+  const [budgetBusyId, setBudgetBusyId] = useState<string | null>(null);
+  // Done shopping: the job whose receipt keypad sheet is open.
+  const [receiptSheetId, setReceiptSheetId] = useState<string | null>(null);
+  // F5.2 — the job whose "Can't do this job?" dialog is open.
+  const [releaseJob, setReleaseJob] = useState<ErrandRow | null>(null);
+  const [releaseBusy, setReleaseBusy] = useState(false);
   // F3.4 — what the customer said about paying the seller, per Padeliver job.
   const [sellerProofs, setSellerProofs] = useState<Record<string, SellerProof>>({});
   const [done, setDone] = useState<{ text: string } | null>(null);
@@ -97,9 +119,10 @@ export default function RiderJobsScreen() {
   useEffect(() => {
     let cancelled = false;
     const loadDetails = async () => {
-      const totals: Record<string, number> = {};
+      const totals: Record<string, Exclude<ReceiptTotal, undefined>> = {};
       const photos: Record<string, boolean> = {};
       const sellers: Record<string, SellerProof> = {};
+      const budgetStates: Record<string, BudgetState> = {};
       const inTransit = active.filter((row) => row.status === ErrandStatus.InTransit);
       const [reports] = await Promise.all([
         fetchMyPinReports(active.map((row) => row.id)),
@@ -107,12 +130,19 @@ export default function RiderJobsScreen() {
           .filter((row) => row.kind === "pabili")
           .map(async (row) => {
             const result = await fetchErrandReceipt(row.id);
-            if (result.receipt) totals[row.id] = result.receipt.goodsTotalCentavos;
+            // In transit always has a receipt: none, or a failed read, is an error, never ₱0 of goods.
+            totals[row.id] = result.receipt ? result.receipt.goodsTotalCentavos : "error";
           }),
         ...inTransit.map(async (row) => {
           const result = await fetchDropoffProof(row.id);
           photos[row.id] = result.proof != null;
         }),
+        ...active
+          .filter((row) => hasBudget(row))
+          .map(async (row) => {
+            const result = await fetchBudgetRequests(row.id);
+            if (!result.error) budgetStates[row.id] = budgetState(result.requests);
+          }),
         ...active
           .filter((row) => row.kind === "padeliver")
           .map(async (row) => {
@@ -122,6 +152,7 @@ export default function RiderJobsScreen() {
       ]);
       if (cancelled) return;
       setSellerProofs(sellers);
+      setBudgets(budgetStates);
       setReceiptTotals(totals);
       setDropoffTaken(photos);
       setPinReports(reports);
@@ -130,22 +161,32 @@ export default function RiderJobsScreen() {
     return () => {
       cancelled = true;
     };
-  }, [active]);
+  }, [active, detailsAttempt]);
 
   const formOf = (job: ErrandRow) => forms[job.id] ?? EMPTY_FORM;
   function editForm(job: ErrandRow, change: Partial<JobForm>) {
     setForms((prev) => ({ ...prev, [job.id]: { ...(prev[job.id] ?? EMPTY_FORM), ...change } }));
   }
 
-  async function onPickReceipt(job: ErrandRow) {
+  /** The camera; true when a photo was taken. */
+  async function onPickReceipt(job: ErrandRow): Promise<boolean> {
     setJobError(job.id, null);
     const capture = await captureErrandReceiptPhoto();
     if ("error" in capture) {
       setJobError(job.id, capture.error);
-      return;
+      return false;
     }
-    if ("cancelled" in capture) return;
+    if ("cancelled" in capture) return false;
     editForm(job, { receiptImage: capture.photo });
+    return true;
+  }
+
+  /** Done shopping: the camera at once, then the keypad sheet. With a photo already taken, straight to the sheet. */
+  async function onDoneShopping(job: ErrandRow) {
+    if (formOf(job).receiptImage || (await onPickReceipt(job))) {
+      setJobError(job.id, null);
+      setReceiptSheetId(job.id);
+    }
   }
 
   function askOverCap(capCentavos: number): Promise<boolean> {
@@ -205,13 +246,26 @@ export default function RiderJobsScreen() {
       result = await send(true);
     }
 
+    if (result.kind === "over_budget") {
+      // F6.5: keep the photo and the total; the rider asks the customer, then submits again.
+      // The sheet's budget check was out of date: close it, so the card's ask form shows.
+      setReceiptBusyId(null);
+      setReceiptSheetId(null);
+      editBudget(job, { open: true, amount: receiptAmount });
+      setJobError(job.id, "This is more than the budget. Ask the customer below, then submit the receipt again.");
+      return;
+    }
+
     if (result.error) {
       setReceiptBusyId(null);
+      haptics.error();
       setJobError(job.id, result.error);
       return;
     }
+    haptics.success();
     await work.jobsChanged();
     setReceiptBusyId(null);
+    setReceiptSheetId(null);
     editForm(job, { receiptAmount: "", receiptImage: null });
   }
 
@@ -255,6 +309,51 @@ export default function RiderJobsScreen() {
     setPinReports((prev) => new Set(prev).add(`${pinJob.id}:${pin}`));
   }
 
+  const budgetFormOf = (job: ErrandRow) => budgetForms[job.id] ?? { open: false, amount: "", note: "" };
+  function editBudget(job: ErrandRow, change: Partial<{ open: boolean; amount: string; note: string }>) {
+    setBudgetForms((prev) => ({ ...prev, [job.id]: { ...budgetFormOf(job), ...change } }));
+  }
+
+  /** `amountText`: the receipt sheet asks for its typed total; the card's form for its own. */
+  async function onAskBudget(job: ErrandRow, amountText = budgetFormOf(job).amount) {
+    const totalPhp = Number.parseFloat(amountText.replace(/,/g, ""));
+    if (!Number.isFinite(totalPhp) || totalPhp <= 0) {
+      setJobError(job.id, "Enter the new total.");
+      return;
+    }
+    setBudgetBusyId(job.id);
+    setJobError(job.id, null);
+    const result = await requestBudget({ errandId: job.id, goodsCentavos: phpToCentavos(totalPhp), note: budgetFormOf(job).note });
+    setBudgetBusyId(null);
+    if (result.error || !result.request) {
+      haptics.error();
+      setJobError(job.id, result.error ?? "We couldn't send that. Please try again.");
+      return;
+    }
+    haptics.success();
+    const request = result.request;
+    setBudgets((prev) => ({ ...prev, [job.id]: { latest: request, approvedCentavos: prev[job.id]?.approvedCentavos ?? null } }));
+    editBudget(job, { open: false, note: "" });
+  }
+
+  async function onRelease(reason: RiderReleaseReason) {
+    const job = releaseJob;
+    if (!job) return;
+    setReleaseBusy(true);
+    setJobError(job.id, null);
+    const result = await releaseErrand(job.id, reason);
+    setReleaseBusy(false);
+    setReleaseJob(null);
+    if (result.error) {
+      haptics.error();
+      setJobError(job.id, result.error);
+      return;
+    }
+    haptics.success();
+    setDone({ text: "Job given back. The customer will pick another rider." });
+    await work.jobsChanged();
+  }
+
   async function onOpenSellerScreenshot(job: ErrandRow, storagePath: string) {
     const result = await proofSignedUrl(storagePath);
     if (result.error || !result.url) {
@@ -268,44 +367,32 @@ export default function RiderJobsScreen() {
     return (["pickup", "dropoff"] as PinKind[]).filter((pin) => pinReports.has(`${job.id}:${pin}`));
   }
 
-  function tipCentavos(job: ErrandRow): number {
-    const tipPhp = Number.parseFloat(formOf(job).tip.replace(/,/g, ""));
-    return Number.isFinite(tipPhp) && tipPhp > 0 ? phpToCentavos(tipPhp) : 0;
-  }
-
-  /** Receipt goods collected at the door: only on a rider-fronted Pabili (F2.4). */
-  function doorGoodsFor(job: ErrandRow): number {
-    return doorGoodsCentavos({
+  /** The door amount (F2.6): receipt goods on a rider-fronted Pabili plus fees; unknown until the receipt is read. */
+  function amountFor(job: ErrandRow) {
+    return settleAmount({
       kind: job.kind,
       settlementMode: job.settlementMode,
-      goodsCentavos: receiptTotals[job.id] ?? 0,
-    });
-  }
-
-  function dueCentavosFor(job: ErrandRow): number {
-    return doorSettlementDueCentavos({
-      goodsCentavos: doorGoodsFor(job),
       deliveryFeeCentavos: job.deliveryFeeCentavos,
       serviceFeeCentavos: job.serviceFeeCentavos,
-      tipCentavos: tipCentavos(job),
+      receiptTotal: receiptTotals[job.id],
     });
   }
 
   async function onSettle(job: ErrandRow) {
-    const { cash, tip } = formOf(job);
+    const { cash } = formOf(job);
     const cashPhp = Number.parseFloat(cash.replace(/,/g, ""));
-    const tipPhp = tip.trim() ? Number.parseFloat(tip.replace(/,/g, "")) : 0;
 
     if (!Number.isFinite(cashPhp) || cashPhp < 0) {
       setJobError(job.id, "Enter the cash you collected at the door.");
       return;
     }
-    if (!Number.isFinite(tipPhp) || tipPhp < 0) {
-      setJobError(job.id, "Tip must be zero or more.");
+
+    const amount = amountFor(job);
+    if (!amount.known) {
+      setJobError(job.id, "We couldn't load the receipt total yet. Tap Retry, then collect.");
       return;
     }
-
-    const due = dueCentavosFor(job);
+    const due = amount.dueCentavos;
     if (phpToCentavos(cashPhp) < due) {
       setJobError(job.id, `Collect at least ₱${centavosToPhp(due).toLocaleString("en-PH")} before completing.`);
       return;
@@ -316,7 +403,6 @@ export default function RiderJobsScreen() {
     const result = await settleErrand({
       errandId: job.id,
       cashCollectedCentavos: phpToCentavos(cashPhp),
-      tipCentavos: phpToCentavos(tipPhp),
     });
 
     if (result.error) {
@@ -331,7 +417,7 @@ export default function RiderJobsScreen() {
     const earned = riderEarnedCentavos({
       deliveryFeeCentavos: job.deliveryFeeCentavos,
       serviceFeeCentavos: job.serviceFeeCentavos,
-      tipCentavos: phpToCentavos(tipPhp),
+      tipCentavos: 0,
       commissionCentavos: commissionOnDeliveryCentavos(job.deliveryFeeCentavos),
     });
     setDone({ text: `Delivered. You earned ${pesoFromCentavos(earned)}.` });
@@ -372,29 +458,58 @@ export default function RiderJobsScreen() {
       }}
       receiptFor={(job) => ({
         amount: formOf(job).receiptAmount,
-        onAmount: (text) => editForm(job, { receiptAmount: text }),
+        onAmount: (update) =>
+          setForms((prev) => {
+            const form = prev[job.id] ?? EMPTY_FORM;
+            return { ...prev, [job.id]: { ...form, receiptAmount: update(form.receiptAmount) } };
+          }),
         photoAttached: formOf(job).receiptImage != null,
-        onAttach: () => void onPickReceipt(job),
+        photoUri: formOf(job).receiptImage?.uri ?? null,
+        onDone: () => void onDoneShopping(job),
+        onRetake: () => void onPickReceipt(job),
+        sheetOpen: receiptSheetId === job.id && job.status === ErrandStatus.Purchasing,
+        onClose: () => setReceiptSheetId(null),
         onSubmit: () => void onSubmitReceipt(job),
+        onAskApproval: hasBudget(job) ? () => void onAskBudget(job, formOf(job).receiptAmount) : undefined,
         busy: receiptBusyId === job.id,
       })}
-      settleFor={(job) => ({
-        dueCentavos: dueCentavosFor(job),
-        receiptGoodsCentavos: doorGoodsFor(job),
-        tipCentavos: tipCentavos(job),
-        cash: formOf(job).cash,
-        onCash: (text) => editForm(job, { cash: text }),
-        tip: formOf(job).tip,
-        onTip: (text) => editForm(job, { tip: text }),
-        onSubmit: () => void onSettle(job),
-        busy: settleBusyId === job.id,
-      })}
+      settleFor={(job) => {
+        const amount = amountFor(job);
+        return {
+          dueCentavos: amount.known ? amount.dueCentavos : null,
+          receiptGoodsCentavos: amount.known ? amount.goodsCentavos : 0,
+          unknown: amount.known ? undefined : amount.reason,
+          onRetry: () => setDetailsAttempt((n) => n + 1),
+          cash: formOf(job).cash,
+          onCash: (text) => editForm(job, { cash: text }),
+          onSubmit: () => void onSettle(job),
+          busy: settleBusyId === job.id,
+        };
+      }}
       dropoffFor={(job) => ({
         photoTaken: dropoffTaken[job.id] === true,
         onTake: () => void onTakeDropoff(job),
         busy: dropoffBusyId === job.id,
       })}
       pinReportFor={(job) => ({ reported: reportedPins(job), onOpen: () => setPinJob(job) })}
+      releaseFor={(job) => ({ onOpen: () => setReleaseJob(job) })}
+      budgetFor={(job) =>
+        hasBudget(job)
+          ? {
+              budgetCentavos: job.estimatedGoodsCentavos,
+              state: budgets[job.id] ?? { latest: null, approvedCentavos: null },
+              open: budgetFormOf(job).open,
+              onOpen: () => editBudget(job, { open: true }),
+              onClose: () => editBudget(job, { open: false }),
+              amount: budgetFormOf(job).amount,
+              onAmount: (text) => editBudget(job, { amount: text }),
+              note: budgetFormOf(job).note,
+              onNote: (text) => editBudget(job, { note: text }),
+              onSubmit: () => void onAskBudget(job),
+              busy: budgetBusyId === job.id,
+            }
+          : undefined
+      }
       customerFor={(job) => work.customers[job.id] ?? null}
       sellerProofFor={(job) => {
         const proof = sellerProofs[job.id];
@@ -404,6 +519,12 @@ export default function RiderJobsScreen() {
           note: proof.note,
           onOpenScreenshot: path ? () => void onOpenSellerScreenshot(job, path) : undefined,
         };
+      }}
+      releaseDialog={{
+        job: releaseJob,
+        busy: releaseBusy,
+        onSubmit: (reason) => void onRelease(reason),
+        onClose: () => setReleaseJob(null),
       }}
       pinDialog={{
         job: pinJob,

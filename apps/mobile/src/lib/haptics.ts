@@ -14,6 +14,8 @@ function run(effect: () => Promise<void>) {
 }
 
 export const haptics = {
+  /** A light tick for a step forward or a one-tap fill (order stepper). */
+  tap: () => run(() => Haptics.selectionAsync()),
   /** Something the person did worked: code verified, place saved, pin added. */
   success: () => run(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
   /** It didn't: wrong code, couldn't send, couldn't save. */

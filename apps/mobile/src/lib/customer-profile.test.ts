@@ -59,7 +59,7 @@ describe("profileGate", () => {
 
   it("asks for name and consent when the row has neither", () => {
     expect(
-      profileGate({ loading: false, profile: { displayName: "", privacyVersion: null } }),
+      profileGate({ loading: false, profile: { displayName: "", privacyVersion: null, onHold: false } }),
     ).toEqual({ kind: "step", name: true, consent: true });
   });
 
@@ -67,7 +67,7 @@ describe("profileGate", () => {
     expect(
       profileGate({
         loading: false,
-        profile: { displayName: "Maria", privacyVersion: CUSTOMER_PRIVACY_VERSION },
+        profile: { displayName: "Maria", privacyVersion: CUSTOMER_PRIVACY_VERSION, onHold: false },
       }),
     ).toEqual({ kind: "step", name: false, consent: false });
   });

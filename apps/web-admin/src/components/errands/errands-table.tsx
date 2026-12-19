@@ -1,4 +1,5 @@
 import type { ErrandListRow } from "@/lib/admin/errands";
+import type { ReceiptView } from "@/lib/admin/receipt-row";
 import {
   centavosToPhp,
   errandStatusLabel,
@@ -45,6 +46,42 @@ export function OverCapBadge() {
   );
 }
 
+/** No status change for 2 hours while shopping, heading to a pickup or delivering (`isErrandStuck`): call the rider and the customer. */
+export function StuckBadge({ hours }: { hours: number | null }) {
+  return (
+    <Badge tone="danger" className="mt-1 flex w-fit">
+      {hours != null && hours >= 2 ? `Stuck · no change for ${hours} h` : "Stuck"}
+    </Badge>
+  );
+}
+
+/** Opens the rider's receipt photo in a new tab; nothing when there is no link. */
+export function ReceiptPhotoLink({ url, label }: { url: string | null | undefined; label: string }) {
+  if (!url) return null;
+  return (
+    <a className="mt-1 block text-xs text-info-ink underline" href={url} target="_blank" rel="noreferrer">
+      {label}
+    </a>
+  );
+}
+
+/** The receipt total under the budget, and how far over it went. */
+function ReceiptLine({ receipt }: { receipt: ReceiptView }) {
+  const total = `Receipt ${peso(receipt.goodsCentavos)}`;
+  return (
+    <>
+      {receipt.url ? (
+        <ReceiptPhotoLink url={receipt.url} label={total} />
+      ) : (
+        <span className="mt-1 block text-xs">{total} (photo couldn&apos;t be loaded)</span>
+      )}
+      {receipt.overBudgetCentavos > 0 ? (
+        <span className="block text-xs font-semibold text-ink">{peso(receipt.overBudgetCentavos)} over budget</span>
+      ) : null}
+    </>
+  );
+}
+
 /** The customer and rider can write to each other from the accept on; afterwards the chat stays readable. */
 function hasChat(status: string): boolean {
   return isChatOpen(status) || status === "delivered" || status === "cancelled";
@@ -53,10 +90,13 @@ function hasChat(status: string): boolean {
 export function ErrandsTable({
   rows,
   photoUrls = {},
+  receipts = {},
 }: {
   rows: ErrandListRow[];
   /** Signed drop-off photo links by errand id (ADR-031). */
   photoUrls?: Record<string, string>;
+  /** Store receipts by errand id. */
+  receipts?: Record<string, ReceiptView>;
 }) {
   if (rows.length === 0) {
     return (
@@ -97,6 +137,7 @@ export function ErrandsTable({
                 <Badge tone={toneFor(errandStatusTone, row.status)}>
                   {errandStatusLabel[row.status as keyof typeof errandStatusLabel] ?? row.status}
                 </Badge>
+                {row.stuck ? <StuckBadge hours={row.hoursSinceStatusChange} /> : null}
                 {photoUrls[row.id] ? (
                   <a
                     className="mt-1 block text-xs text-info-ink underline"
@@ -123,6 +164,7 @@ export function ErrandsTable({
               </td>
               <td className="text-ink-muted">
                 {peso(row.estimatedGoodsCentavos)}
+                {receipts[row.id] ? <ReceiptLine receipt={receipts[row.id]!} /> : null}
                 {row.overCapConfirmedAt ? <OverCapBadge /> : null}
               </td>
               <td className="text-ink-muted">{peso(row.deliveryFeeCentavos)}</td>

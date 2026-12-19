@@ -48,7 +48,11 @@ export function nextRiderStatus(
   }
 }
 
-/** Active statuses a **rider** may cancel from (`cancel_active_errand`). Customers: see `customerCancelPath`. */
+/**
+ * Active statuses an accepted errand can still be cancelled from: by ops (`admin_cancel_errand`). Riders can't cancel
+ * (20251222090000): they give the job back before buying or picking up (`riderReleasable`), and ask ops after that.
+ * Customers: see `customerCancelPath`.
+ */
 export const ACTIVE_CANCELLABLE: readonly ErrandStatus[] = [
   ErrandStatus.Confirmed,
   ErrandStatus.Purchasing,

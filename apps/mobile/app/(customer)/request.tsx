@@ -4,20 +4,36 @@ import {
   centavosToPhp,
   formatPlace,
   isErrandOpen,
-  defaultPaymentChoice,
+  nextPaymentChoice,
   newCustomerGoodsLimit,
   phpToCentavos,
   quoteIsFresh,
   SettlementMode,
   type LatLng,
+  type RecentOrder,
 } from "@norte/shared";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking } from "react-native";
 
+import { CATEGORIES } from "@/features/customer/catalog";
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
+import type { DropoffSource } from "@/features/customer/order/OrderSteps";
+import {
+  REVIEW_STEP,
+  firstIncompleteStep,
+  orderStepIssue,
+  stepAfter,
+  stepBefore,
+  type OrderDraft,
+  type OrderStep,
+} from "@/features/customer/order/order-steps";
+import { loadRecentOrders, saveRecentOrder } from "@/lib/recent-orders";
+import { readRiderGps } from "@/lib/rider-location";
+import { OnHoldScreen, isOnHoldError } from "@/features/customer/OnHold";
 import type { StoreMode } from "@/features/customer/DeliverySection";
 import { PinPickerModal } from "@/features/map/PinPickerModal";
+import { parseCategoryParam } from "@/features/stores/category-link";
 import { usePabiliList } from "@/features/stores/pabili-list";
 import { useAuth } from "@/lib/auth-context";
 import { confirmAction } from "@/lib/confirm";
@@ -42,6 +58,13 @@ import {
   type ErrandReceiptRow,
 } from "@/lib/errand-receipts";
 import {
+  answerBudget,
+  budgetDoorEstimateCentavos,
+  budgetState,
+  fetchBudgetRequests,
+  type BudgetRequest,
+} from "@/lib/budget-requests";
+import {
   attachSellerProof,
   fetchDropoffProof,
   proofSignedUrl,
@@ -53,13 +76,14 @@ import {
   createPabiliErrand,
   createPadeliverErrand,
   fetchErrand,
-  matchNearbyRiders,
+  matchRidersForErrand,
   selectRider,
   type ErrandRow,
   type NearbyRider,
   type PabiliCategory,
 } from "@/lib/errands";
-import { readRiderGps } from "@/lib/rider-location";
+import { fetchErrandRatingState, fetchRiderRatingSummaries, rateErrand, type ErrandRatingState } from "@/lib/ratings";
+import { fetchMySukis, fetchSukiStates, setSuki, type Suki, type SukiState } from "@/lib/suki";
 import { QUICK_ITEMS, addQuickItem, budgetPresetsPhp, guessCategory, hasQuickItem } from "@/lib/request-shortcuts";
 
 /** Wait this long after a pin moves before asking for a new fee. */
@@ -68,16 +92,28 @@ const QUOTE_DEBOUNCE_MS = 400;
 export default function PabiliRequestScreen() {
   const list = usePabiliList();
   // `errand`: open an existing errand (from Activity, or after creating one).
-  const params = useLocalSearchParams<{ store?: string; errand?: string; kind?: string }>();
+  // `suki`: book that suki rider directly (from Home's "Your suki" row, F9.5).
+  // `category`: preselect a Pabili category (from Home's category circles in a live build).
+  const params = useLocalSearchParams<{
+    store?: string;
+    errand?: string;
+    kind?: string;
+    suki?: string;
+    category?: string;
+    /** "Order again" from Activity: prefill from that errand and open the review. */
+    again?: string;
+  }>();
   // F3.1 — `kind=padeliver` opens the Padeliver form (from the Services tab).
   const padeliver = params.kind === RequestKind.Padeliver;
   const kind = padeliver ? RequestKind.Padeliver : RequestKind.Pabili;
   // Prefill from the store page's Pabili list, when there is one.
   const fromList = list.count > 0;
   const [description, setDescription] = useState(() => (fromList ? list.describe() : ""));
-  const [category, setCategory] = useState<PabiliCategory>(() => list.store?.category ?? "grocery");
-  // The category follows what is typed until the customer picks one (or it came from a store's list).
-  const categoryPicked = useRef(fromList && list.store?.category != null);
+  // `category`: picked on Home.
+  const linkedCategory = parseCategoryParam(params.category);
+  const [category, setCategory] = useState<PabiliCategory>(() => linkedCategory ?? list.store?.category ?? "grocery");
+  // The category follows what is typed until the customer picks one (here, on Home, or through a store's list).
+  const categoryPicked = useRef(linkedCategory != null || (fromList && list.store?.category != null));
   useEffect(() => {
     if (categoryPicked.current) return;
     const guess = guessCategory(description);
@@ -126,12 +162,49 @@ export default function PabiliRequestScreen() {
   const [riderError, setRiderError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
+  // F6.5 — the rider's pending request for a bigger budget.
+  const [budgetRequest, setBudgetRequest] = useState<BudgetRequest | null>(null);
+  const [budgetBusy, setBudgetBusy] = useState(false);
   const [dropoffProof, setDropoffProof] = useState<DropoffProof | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  // An errand opened by id that hasn't loaded yet: the form stays hidden until it has (or failed).
+  const [openError, setOpenError] = useState<string | null>(null);
+  const opening = params.errand != null && created?.id !== params.errand;
+  // F7.3 — can this delivered errand still be rated, or what was given.
+  const [ratingState, setRatingState] = useState<ErrandRatingState | null>(null);
+  // F9.5 — the suki this request goes straight to, and the delivered errand's rider (make them your suki?).
+  const [pinned, setPinned] = useState<Suki | null>(null);
+  const [sukiState, setSukiState] = useState<SukiState | null>(null);
+  // Kept apart from riderError, which a rider-list reload clears: "Juan can't take this one" stays above the list.
+  const [sukiMiss, setSukiMiss] = useState<string | null>(null);
+  // F5.2 — the rider gave the job back: the list reloads and says why.
+  const [handedBack, setHandedBack] = useState<string | null>(null);
+  const pinnedName = pinned ? pinned.shortName : null;
+  useEffect(() => {
+    if (!params.suki || params.errand) return;
+    let live = true;
+    void fetchMySukis().then((result) => {
+      if (live) setPinned(result.sukis?.find((s) => s.riderId === params.suki) ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [params.suki, params.errand]);
+
+  // Pabili order stepper (spec 2026-12-19-pabili-flow-v3, §1). Padeliver keeps the one-page form.
+  const [step, setStep] = useState<OrderStep>(0);
+  // After an Edit from the review, Continue goes straight back to it.
+  const [returnToReview, setReturnToReview] = useState(false);
+  const [dropoffSource, setDropoffSource] = useState<DropoffSource | null>(place?.location ? "saved" : null);
+  const [locating, setLocating] = useState(false);
+  const [recent, setRecent] = useState<RecentOrder[]>([]);
 
   // The saved place loads after the first render: use its pin if none is set yet.
   useEffect(() => {
-    if (place?.location) setDropoffPin((current) => current ?? place.location);
+    if (!place?.location || dropoffPin) return;
+    setDropoffPin(place.location);
+    setDropoffSource("saved");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the place arrives, never over a chosen pin
   }, [place]);
 
   const storeReady = storeMode === "any" || storePin != null;
@@ -143,8 +216,26 @@ export default function PabiliRequestScreen() {
 
   // F1.2 — a new customer's cash-on-delivery limit. If it can't load, no hint;
   // create_errand_v2 still enforces the limit and its refusal is shown as written.
-  const { session } = useAuth();
+  const { session, profile, refreshProfile } = useAuth();
+  // F1.2: read the hold status again when a new request opens (ops may have put the account on hold since sign-in).
+  useEffect(() => {
+    if (!params.errand) void refreshProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
+  }, []);
   const customerId = session?.user.id ?? null;
+
+  // Recent orders on this phone (not for Padeliver).
+  useEffect(() => {
+    if (!customerId || padeliver) return;
+    let live = true;
+    void loadRecentOrders(customerId).then((list) => {
+      if (live) setRecent(list);
+    });
+    return () => {
+      live = false;
+    };
+  }, [customerId, padeliver]);
+
   const [trust, setTrust] = useState<CustomerTrust | null>(null);
   const loadTrust = useCallback(async () => {
     if (!customerId || padeliver) return;
@@ -159,13 +250,126 @@ export default function PabiliRequestScreen() {
   }, [loadTrust]);
   const goodsLimit = trust ? newCustomerGoodsLimit(trust.deliveredCount, trust.settings) : null;
 
-  // F2.4 (partial) — who pays the store. Re-suggested only when the budget crosses
-  // the limit, so the customer's own choice survives further typing.
+  // F2.4 (partial) — who pays the store. Re-suggested only when the budget crosses the limit; a late or
+  // failed read of the customer's record never resets their own pick (`nextPaymentChoice`).
   const [paymentChoice, setPaymentChoice] = useState<PabiliPaymentChoice>(SettlementMode.RiderFrontsCod);
-  const suggestedChoice = defaultPaymentChoice(budgetCentavos ?? 0, goodsLimit);
-  useEffect(() => {
-    setPaymentChoice(suggestedChoice);
-  }, [suggestedChoice]);
+  const [choiceTouched, setChoiceTouched] = useState(false);
+  // null while the record isn't loaded; an experienced customer (no limit) is never over.
+  const overLimit = trust == null ? null : goodsLimit != null && (budgetCentavos ?? 0) > goodsLimit;
+  const [seenOverLimit, setSeenOverLimit] = useState<boolean | null>(null);
+  if (overLimit !== seenOverLimit) {
+    setSeenOverLimit(overLimit);
+    setPaymentChoice((current) =>
+      nextPaymentChoice({ current, touched: choiceTouched, prevOver: seenOverLimit, over: overLimit }),
+    );
+  }
+
+  // ── Order stepper ──────────────────────────────────────────────────────────
+  const draft: OrderDraft = { description, budget, dropoffPin, dropoffLandmark: dropoff, storeMode, storePin };
+
+  function onContinue() {
+    const issue = orderStepIssue(step, draft);
+    if (issue) {
+      haptics.error();
+      setError(issue.message);
+      return;
+    }
+    haptics.tap();
+    setError(null);
+    setStep(stepAfter(step, returnToReview));
+    setReturnToReview(false);
+  }
+
+  function onStepBack() {
+    const back = stepBefore(step);
+    if (back == null) return;
+    setError(null);
+    setReturnToReview(false);
+    setStep(back);
+  }
+
+  function onEditStep(target: OrderStep) {
+    setError(null);
+    setReturnToReview(true);
+    setStep(target);
+  }
+
+  function onRecentOrder(order: RecentOrder) {
+    haptics.tap();
+    setDescription(order.description);
+    setBudget(String(order.budgetPhp));
+    const known = CATEGORIES.find((c) => c.value === order.category);
+    if (known) {
+      categoryPicked.current = true;
+      setCategory(known.value);
+    }
+  }
+
+  function onSavedDropoff() {
+    if (!place?.location) return;
+    setDropoffPin(place.location);
+    setDropoffSource("saved");
+    setDropoff(savedDropoff);
+  }
+
+  async function onHereDropoff() {
+    setError(null);
+    setLocating(true);
+    const fix = await readRiderGps();
+    setLocating(false);
+    if (!fix.coords) {
+      haptics.error();
+      setError(
+        fix.denied
+          ? "Norte can't see your location. Allow it in your phone's settings, or choose on the map."
+          : (fix.error ?? "We couldn't find your location. Try again, or choose on the map."),
+      );
+      return;
+    }
+    haptics.tap();
+    setDropoffPin({ lat: fix.coords.lat, lng: fix.coords.lng });
+    setDropoffSource("here");
+    // The saved place's landmark doesn't describe where the customer is now.
+    if (dropoff === savedDropoff) setDropoff("");
+  }
+
+  /** "Order again": the same items, budget, drop-off, store and payment; the fee is quoted again. */
+  function prefillFrom(errand: ErrandRow) {
+    if (errand.kind !== RequestKind.Pabili) return;
+    const text = errand.description ?? "";
+    categoryPicked.current = false;
+    setDescription(text);
+    setBudget(String(centavosToPhp(errand.estimatedGoodsCentavos)));
+    setDropoff(errand.dropoffLandmark);
+    const savedPin = place?.location ?? null;
+    if (errand.dropoffPoint) {
+      setDropoffPin(errand.dropoffPoint);
+      const atSaved =
+        savedPin != null && savedPin.lat === errand.dropoffPoint.lat && savedPin.lng === errand.dropoffPoint.lng;
+      setDropoffSource(atSaved ? "saved" : "map");
+    }
+    setStoreMode(errand.pickupPoint ? "pin" : "any");
+    setStorePin(errand.pickupPoint);
+    setPickupHint(errand.pickupHint ?? "");
+    if (
+      errand.settlementMode === SettlementMode.RiderFrontsCod ||
+      errand.settlementMode === SettlementMode.CustomerPaidSeller
+    ) {
+      setChoiceTouched(true);
+      setPaymentChoice(errand.settlementMode);
+    }
+    setReturnToReview(false);
+    setStep(
+      firstIncompleteStep({
+        description: text,
+        budget: String(centavosToPhp(errand.estimatedGoodsCentavos)),
+        dropoffPin: errand.dropoffPoint,
+        dropoffLandmark: errand.dropoffLandmark,
+        storeMode: errand.pickupPoint ? "pin" : "any",
+        storePin: errand.pickupPoint,
+      }),
+    );
+  }
 
   /** Ask the server for a fee; only the newest request's answer is kept. */
   const requestQuote = useCallback(async (): Promise<DeliveryQuote | null> => {
@@ -206,28 +410,9 @@ export default function PabiliRequestScreen() {
     setRiderError(null);
     setRiders(null);
 
-    // Riders near the store (or the drop-off); the phone's GPS only for older errands.
-    let origin: LatLng | null = errand.pickupPoint ?? errand.dropoffPoint;
-    if (!origin) {
-      const gps = await readRiderGps();
-      if (!gps.coords) {
-        setMatching(false);
-        setRiderError(gps.error ?? "We couldn't get your location. Please try again.");
-        return;
-      }
-      origin = gps.coords;
-    }
-
+    // Riders near the errand's store (or drop-off), chosen by the server from the errand itself.
     const [result, fees] = await Promise.all([
-      matchNearbyRiders({
-        lng: origin.lng,
-        lat: origin.lat,
-        kind: errand.kind,
-        settlementMode: errand.settlementMode,
-        estimatedGoodsCentavos: errand.estimatedGoodsCentavos,
-        // Per-rider fees (rider_store_dropoff) are checked in quoteRiderFees instead.
-        deliveryFeeCentavos: errand.fareBasis === "rider_store_dropoff" ? null : errand.deliveryFeeCentavos,
-      }),
+      matchRidersForErrand(errand),
       errand.fareBasis === "rider_store_dropoff" ? quoteRiderFees(errand.id) : Promise.resolve(null),
     ]);
     setMatching(false);
@@ -250,14 +435,43 @@ export default function PabiliRequestScreen() {
       });
     }
     setRiders(list);
+    // F7.3 averages (only riders with 5+ ratings come back) and F9.5 suki names; the list shows without
+    // waiting for them, and its order (nearest first) never changes.
+    const [summaries, mine] = await Promise.all([
+      fetchRiderRatingSummaries(list.map((r) => r.riderId)),
+      fetchMySukis(),
+    ]);
+    const sukiNames = new Map((mine.sukis ?? []).map((s) => [s.riderId, s.shortName]));
+    if (summaries.size > 0 || sukiNames.size > 0) {
+      setRiders((current) =>
+        current?.map((r) => {
+          const s = summaries.get(r.riderId);
+          const sukiName = sukiNames.get(r.riderId);
+          return {
+            ...r,
+            ...(s ? { ratingAverage: s.average, ratingCount: s.count } : {}),
+            ...(sukiName ? { sukiName } : {}),
+          };
+        }) ?? current,
+      );
+    }
   }, []);
 
   // Reload riders when the errand or its status changes, not on every live reload.
   const createdRef = useRef(created);
   createdRef.current = created;
+  const lastStatusRef = useRef<{ id: string; status: ErrandStatus } | null>(null);
   useEffect(() => {
     const errand = createdRef.current;
+    const before = lastStatusRef.current;
+    lastStatusRef.current = errand ? { id: errand.id, status: errand.status } : null;
     if (!errand || errand.status !== ErrandStatus.AwaitingRider) return;
+    if (
+      before?.id === errand.id &&
+      (before.status === ErrandStatus.Confirmed || before.status === ErrandStatus.PickingUp)
+    ) {
+      setHandedBack("Your rider can't do this errand. Pick another one.");
+    }
     void loadRiders(errand);
   }, [created?.id, created?.status, loadRiders]);
 
@@ -277,6 +491,8 @@ export default function PabiliRequestScreen() {
     if (result.errand) {
       setCreated(result.errand);
       setRiders(null);
+      setSukiMiss(null);
+      setHandedBack(null);
     }
   }
 
@@ -290,10 +506,21 @@ export default function PabiliRequestScreen() {
     if (!quiet) setRefreshing(false);
     if (result.error) {
       if (!quiet) setRiderError(result.error);
-      return;
+      return result.error;
     }
-    if (!result.errand) return;
+    if (!result.errand) return "We couldn't find that errand.";
     setCreated(result.errand);
+
+    // F6.5: requests and answers touch the errand, so a live reload brings them.
+    if (result.errand.kind === RequestKind.Pabili && result.errand.status === ErrandStatus.Purchasing) {
+      const budgetResult = await fetchBudgetRequests(result.errand.id);
+      if (!budgetResult.error) {
+        const latest = budgetState(budgetResult.requests).latest;
+        setBudgetRequest(latest?.status === "pending" ? latest : null);
+      }
+    } else {
+      setBudgetRequest(null);
+    }
 
     if (
       result.errand.kind === RequestKind.Pabili &&
@@ -313,6 +540,7 @@ export default function PabiliRequestScreen() {
     } else {
       setDropoffProof(null);
     }
+    return null;
   }, []);
 
   // A delivered errand counts towards lifting the new-customer limit.
@@ -326,9 +554,122 @@ export default function PabiliRequestScreen() {
   }
 
   // Opened from Activity (or the app restarted on this screen): load that errand.
+  // A failure is shown in place of the form, with Try again; a new load clears it when it lands.
+  const [openAttempt, setOpenAttempt] = useState(0);
   useEffect(() => {
-    if (params.errand) void reloadErrand(params.errand, true);
-  }, [params.errand, reloadErrand]);
+    if (!params.errand) return;
+    let live = true;
+    void reloadErrand(params.errand, true).then((error) => {
+      if (live) setOpenError(error);
+    });
+    return () => {
+      live = false;
+    };
+  }, [params.errand, openAttempt, reloadErrand]);
+
+  // "Order again" from Activity: read that errand and open the review, prefilled. Once only.
+  useEffect(() => {
+    if (!params.again || params.errand || padeliver) return;
+    const againId = params.again;
+    let live = true;
+    void fetchErrand(againId).then((result) => {
+      if (!live) return;
+      router.setParams({ again: undefined });
+      if (result.errand) prefillFrom(result.errand);
+      else setError(result.error ?? "We couldn't load that order. Fill it in below.");
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per `again`; prefillFrom reads the latest place
+  }, [params.again, params.errand, padeliver]);
+
+  /** "Order again" under a delivered or cancelled errand on this screen: a fresh order, prefilled. */
+  function onOrderAgain() {
+    if (!created) return;
+    const from = created;
+    router.setParams({ errand: undefined });
+    setCreated(null);
+    setRiders(null);
+    setReceipt(null);
+    setDropoffProof(null);
+    setRatingState(null);
+    setSukiState(null);
+    prefillFrom(from);
+  }
+
+  // F7.3 — once delivered, ask the server whether it can still be rated (the window is its call).
+  const deliveredId = created?.status === ErrandStatus.Delivered ? created.id : null;
+  useEffect(() => {
+    if (!deliveredId) return;
+    let live = true;
+    void fetchErrandRatingState(deliveredId).then((state) => {
+      if (live) setRatingState(state);
+    });
+    return () => {
+      live = false;
+    };
+  }, [deliveredId]);
+
+  // F9.5 — the delivered errand's rider: their name, errands together, and whether they can be saved as suki.
+  const deliveredRiderId = deliveredId ? (created?.riderId ?? null) : null;
+  useEffect(() => {
+    if (!deliveredRiderId) return;
+    let live = true;
+    void fetchSukiStates([deliveredRiderId]).then((states) => {
+      if (live) setSukiState(states.get(deliveredRiderId) ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [deliveredRiderId]);
+
+  async function onAddSuki() {
+    if (!deliveredRiderId) return "This rider can't be saved.";
+    const result = await setSuki(deliveredRiderId, true);
+    if (result.error) {
+      haptics.error();
+      void fetchSukiStates([deliveredRiderId]).then((states) => setSukiState(states.get(deliveredRiderId) ?? null));
+      return result.error;
+    }
+    haptics.success();
+    setSukiState((s) => (s ? { ...s, isSuki: true, canAdd: false } : s));
+    return null;
+  }
+
+  /**
+   * F9.5 — a request made for a suki goes straight to them through the normal pick (every rider check runs on
+   * the server). If they can't take it now, the errand waits for a rider and the list shows, with the order kept.
+   * Rider-based fares: each rider's fee is known only now, so the list shows the suki's fee to pick.
+   */
+  async function sendToPinned(errand: ErrandRow): Promise<ErrandRow> {
+    if (!pinned || errand.fareBasis === "rider_store_dropoff") return errand;
+    const picked = await selectRider(errand.id, pinned.riderId);
+    if (picked.error || !picked.errand) {
+      setSukiMiss(`${pinnedName ?? "Your suki"} can't take this errand right now. Pick another rider below.`);
+      return errand;
+    }
+    return picked.errand;
+  }
+
+  function clearPinned() {
+    setPinned(null);
+    router.setParams({ suki: undefined });
+  }
+
+  async function onSubmitRating(rating: { stars: number; tags: string[]; comment: string | null }) {
+    if (!deliveredId) return "This errand can't be rated.";
+    const result = await rateErrand({ errandId: deliveredId, ...rating });
+    if (result.error) {
+      haptics.error();
+      // Rated from another phone, or the window closed: show what the server says now.
+      void fetchErrandRatingState(deliveredId).then((state) => state && setRatingState(state));
+      return result.error;
+    }
+    haptics.success();
+    setRatingState((s) => (s ? { ...s, canRate: false, myStars: result.stars ?? rating.stars } : s));
+    return null;
+  }
 
   // F5.6 — status changes arrive live while the errand is open on screen.
   const liveId = created && isErrandOpen(created.status) ? created.id : null;
@@ -433,6 +774,7 @@ export default function PabiliRequestScreen() {
     if (result.error || !result.errand) {
       setBusy(false);
       setError(result.error ?? "Your request didn't go through. Please try again.");
+      if (isOnHoldError(result.error)) void refreshProfile();
       setQuote(null);
       void requestQuote();
       return;
@@ -445,9 +787,11 @@ export default function PabiliRequestScreen() {
         setRiderError(`Your request is placed, but the seller proof didn't save: ${proof.error}`);
       }
     }
+    const placed = await sendToPinned(result.errand);
     setBusy(false);
-    setCreated(result.errand);
-    router.setParams({ errand: result.errand.id });
+    setCreated(placed);
+    router.setParams({ errand: placed.id, suki: undefined });
+    setPinned(null);
     setReceipt(null);
     setDropoffProof(null);
     setDescription("");
@@ -464,6 +808,16 @@ export default function PabiliRequestScreen() {
     const text = description.trim();
     const landmark = dropoff.trim();
     const budgetPhp = Number.parseFloat(budget.replace(/,/g, ""));
+
+    // Stepper: anything missing sends the customer to that step, with the reason (and Continue comes back here).
+    const missing = orderStepIssue(REVIEW_STEP, draft);
+    if (missing) {
+      haptics.error();
+      setReturnToReview(true);
+      setStep(missing.step);
+      setError(missing.message);
+      return;
+    }
 
     if (text.length < 3) {
       setError("Tell us what to buy, at least 3 characters, e.g. \"2 kg rice\".");
@@ -512,19 +866,38 @@ export default function PabiliRequestScreen() {
       pickupHint: pickupHint.trim() || undefined,
       settlementMode,
     });
-    setBusy(false);
-
-    if (result.error) {
-      setError(result.error);
+    if (result.error || !result.errand) {
+      setBusy(false);
+      setError(result.error ?? "Your request didn't go through. Please try again.");
+      if (isOnHoldError(result.error)) void refreshProfile();
       // The quote may be spent or stale now; price again for the next try.
       setQuote(null);
       void requestQuote();
       return;
     }
-    setCreated(result.errand ?? null);
+    // Remembered on this phone for "Order again" chips; never blocks the order.
+    if (customerId) {
+      void saveRecentOrder(customerId, {
+        description: text,
+        budgetPhp,
+        category,
+        orderedAt: new Date().toISOString(),
+      }).then(setRecent);
+    }
+    const placed = await sendToPinned(result.errand);
+    setBusy(false);
+    setCreated(placed);
+    setPinned(null);
     // Keep the errand on screen if the app reloads; Activity links here the same way.
-    if (result.errand) router.setParams({ errand: result.errand.id });
+    router.setParams({ errand: placed.id, suki: undefined });
     list.clear();
+    // The next order starts again at step 1, from the saved place.
+    setStep(0);
+    setReturnToReview(false);
+    if (place?.location) {
+      setDropoffPin(place.location);
+      setDropoffSource("saved");
+    }
     setReceipt(null);
     setDropoffProof(null);
     setDescription("");
@@ -534,6 +907,25 @@ export default function PabiliRequestScreen() {
     setStorePin(null);
     setStoreMode("any");
     setQuote(null);
+  }
+
+  async function onAnswerBudget(approve: boolean) {
+    if (!budgetRequest) return;
+    setBudgetBusy(true);
+    setRiderError(null);
+    const result = await answerBudget(budgetRequest.id, approve);
+    setBudgetBusy(false);
+    if (result.error) {
+      setRiderError(result.error);
+      if (created) void reloadErrand(created.id, true);
+      return;
+    }
+    setBudgetRequest(null);
+  }
+
+  // F1.2: on hold, a new request is refused by the server; say so before the form, not after it.
+  if (profile?.onHold && !params.errand && !created) {
+    return <OnHoldScreen onBack={() => router.back()} />;
   }
 
   return (
@@ -550,7 +942,10 @@ export default function PabiliRequestScreen() {
         }}
         payment={{
           choice: paymentChoice,
-          onChoice: setPaymentChoice,
+          onChoice: (choice) => {
+            setChoiceTouched(true);
+            setPaymentChoice(choice);
+          },
           capHint: trust && goodsLimit !== null ? newCustomerCapHint(trust.settings) : null,
         }}
         form={{
@@ -596,7 +991,18 @@ export default function PabiliRequestScreen() {
         refreshing={refreshing}
         error={error}
         errorToken={errorState?.token}
-        riderError={riderError}
+        riderError={riderError ?? (created?.status === ErrandStatus.AwaitingRider ? (handedBack ?? sukiMiss) : null)}
+        budgetRequest={
+          budgetRequest && created
+            ? {
+                request: budgetRequest,
+                doorEstimateCentavos: budgetDoorEstimateCentavos(created, budgetRequest),
+                busy: budgetBusy,
+                onApprove: () => void onAnswerBudget(true),
+                onKeep: () => void onAnswerBudget(false),
+              }
+            : null
+        }
         onCreate={() => void onCreate()}
         onRefreshStatus={onRefreshStatus}
         cancelling={cancelling}
@@ -605,6 +1011,53 @@ export default function PabiliRequestScreen() {
         onOpenDropoffPhoto={dropoffProof ? () => void onOpenDropoffPhoto() : undefined}
         onSelectRider={(id) => void onSelectRider(id)}
         onReloadRiders={() => created && void loadRiders(created)}
+        opening={
+          opening && params.errand
+            ? {
+                error: openError,
+                onRetry: () => {
+                  setOpenError(null);
+                  setOpenAttempt((n) => n + 1);
+                },
+              }
+            : null
+        }
+        // A state left over from another errand is never shown.
+        rating={{ state: ratingState?.errandId === deliveredId ? ratingState : null, onSubmit: onSubmitRating }}
+        suki={{
+          state: sukiState?.riderId === deliveredRiderId ? sukiState : null,
+          onAdd: onAddSuki,
+          onManage: () => router.push("/sukis" as Href),
+        }}
+        pinnedSuki={pinned && pinnedName ? { name: pinnedName, onClear: clearPinned } : null}
+        stepper={
+          padeliver
+            ? null
+            : {
+                step,
+                onContinue,
+                onStepBack,
+                onEdit: onEditStep,
+                recent,
+                onRecent: onRecentOrder,
+                categoryLabel: CATEGORIES.find((c) => c.value === category)?.label ?? "Other",
+                dropoff: {
+                  savedLabel: place?.location ? savedDropoff : null,
+                  source: dropoffSource,
+                  onSaved: onSavedDropoff,
+                  onHere: () => void onHereDropoff(),
+                  locating,
+                  onMap: () => setPicking("dropoff"),
+                },
+              }
+        }
+        onOrderAgain={
+          created &&
+          created.kind === RequestKind.Pabili &&
+          (created.status === ErrandStatus.Delivered || created.status === ErrandStatus.Cancelled)
+            ? onOrderAgain
+            : undefined
+        }
       />
       <PinPickerModal
         visible={picking != null}
@@ -614,7 +1067,10 @@ export default function PabiliRequestScreen() {
         onClose={() => setPicking(null)}
         onConfirm={(point) => {
           if (picking === "pickup") setStorePin(point);
-          else setDropoffPin(point);
+          else {
+            setDropoffPin(point);
+            setDropoffSource("map");
+          }
           setPicking(null);
         }}
       />

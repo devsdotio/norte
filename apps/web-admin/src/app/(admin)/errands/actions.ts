@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { answerBudgetRequest } from "@/lib/admin/budget-requests";
 import { reviewMessageReport } from "@/lib/admin/errand-chat";
 import { cancelErrandAsAdmin, resolveCancelCase } from "@/lib/admin/errands";
 import { reviewPinReport } from "@/lib/admin/pin-reports";
@@ -50,4 +51,13 @@ export async function reviewPinReportAction(reportId: string, note: string): Pro
 /** Close a reported chat message (F5.5). */
 export async function reviewMessageReportAction(reportId: string, note: string): Promise<ErrandActionResult> {
   return run(() => reviewMessageReport(reportId, note));
+}
+
+/** Answer a rider's budget request for a customer who called (F6.5). */
+export async function answerBudgetRequestAction(
+  requestId: string,
+  approve: boolean,
+  note: string,
+): Promise<ErrandActionResult> {
+  return run(() => answerBudgetRequest(requestId, approve, note));
 }

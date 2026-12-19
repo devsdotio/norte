@@ -26,6 +26,27 @@ describe("friendlyError", () => {
     expect(friendlyError("Choose a barangay from the list")).toMatch(/pick your barangay/i);
   });
 
+  it("explains a receipt above the budget (F6.5)", () => {
+    expect(friendlyError("over_budget_needs_approval")).toBe(
+      "This is more than the customer's budget. Ask them to approve the new total first.",
+    );
+    expect(friendlyError("That total is within the budget. Go ahead and buy.")).toBe(
+      "That total is within the budget. Go ahead and buy.",
+    );
+  });
+
+  it("explains a rider who gave a job back or went quiet (F5.2)", () => {
+    expect(friendlyError("rider location is out of date")).toBe(
+      "That rider hasn't been active for a while. Please pick another one.",
+    );
+    expect(friendlyError("This rider gave this errand back. Pick another one.")).toBe(
+      "This rider gave this errand back. Pick another one.",
+    );
+    expect(friendlyError("This job can't be given back now. Contact Norte.")).toBe(
+      "This job can't be given back now. Contact Norte.",
+    );
+  });
+
   it("never shows database wording", () => {
     const out = friendlyError('duplicate key value violates unique constraint "errands_pkey"');
     expect(out).not.toMatch(/constraint|key|errands/i);
@@ -96,5 +117,17 @@ describe("friendlyError", () => {
   it("uses the fallback for empty input", () => {
     expect(friendlyError("")).toMatch(/try again/i);
     expect(friendlyError(undefined, "We couldn't load your errands.")).toBe("We couldn't load your errands.");
+  });
+
+  it("explains the rating refusals (F7.3)", () => {
+    expect(friendlyError("already rated")).toBe("You've already rated this errand. Thanks!");
+    expect(friendlyError("rating window closed")).toBe("Ratings close 7 days after delivery.");
+    expect(friendlyError("only delivered errands can be rated")).toBe("You can rate once the errand is delivered.");
+    expect(friendlyError("comment too long")).toBe("Keep the note under 280 characters.");
+  });
+
+  it("explains the suki refusals (F9.5)", () => {
+    expect(friendlyError("suki needs 3 errands together")).toBe("You can save a rider as suki after 3 errands together.");
+    expect(friendlyError("suki list is full")).toBe("You already have 10 suki riders. Remove one to add another.");
   });
 });

@@ -1,14 +1,17 @@
 import { CUSTOMER_PRIVACY_VERSION } from "@norte/shared";
 
+import { isOnHoldStatus } from "./customer-hold";
 import { friendlyError } from "./friendly-errors";
 import { supabase } from "./supabase";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
-/** The signed-in person's own name and privacy consent (F1.2). */
+/** The signed-in person's own name and privacy consent (F1.2), and whether ops put the account on hold. */
 export type CustomerProfile = {
   displayName: string;
   privacyVersion: string | null;
+  /** `customer_status = 'suspended'`: the server refuses new errands (`customer_order_gate`). */
+  onHold: boolean;
 };
 
 /**
@@ -48,14 +51,19 @@ export async function fetchOwnCustomerProfile(userId: string): Promise<CustomerP
   if (PROTOTYPE_MODE) return proto.fetchOwnCustomerProfile();
   const { data, error } = await supabase
     .from("profiles")
-    .select("display_name, customer_privacy_version")
+    .select("display_name, customer_privacy_version, customer_status")
     .eq("id", userId)
     .maybeSingle();
   if (error) throw new Error(friendlyError(error.message));
-  const row = data as { display_name: string | null; customer_privacy_version: string | null } | null;
+  const row = data as {
+    display_name: string | null;
+    customer_privacy_version: string | null;
+    customer_status: string | null;
+  } | null;
   return {
     displayName: row?.display_name ?? "",
     privacyVersion: row?.customer_privacy_version ?? null,
+    onHold: isOnHoldStatus(row?.customer_status),
   };
 }
 

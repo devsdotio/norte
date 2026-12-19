@@ -265,7 +265,8 @@ export function HomeMapReady({
         ? "Riders come online through the day."
         : "Looking around your place…";
   return (
-    <View style={styles.ready}>
+    // A capsule while closed; softer corners once it opens to list the services.
+    <View style={[styles.ready, choosing ? styles.readyOpen : styles.readyClosed]}>
       {choosing ? (
         <View style={styles.services}>
           {HOME_SERVICES.map((svc) => {
@@ -451,9 +452,15 @@ const styles = StyleSheet.create({
   ready: {
     gap: space.sm + 2,
     padding: space.sm + 2,
-    borderRadius: radius.lg,
     backgroundColor: color.white,
     boxShadow: depth.float,
+  },
+  readyClosed: {
+    borderRadius: radius.pill,
+    paddingLeft: space.md,
+  },
+  readyOpen: {
+    borderRadius: radius.xl,
   },
   readyRow: {
     flexDirection: "row",

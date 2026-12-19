@@ -380,7 +380,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
   - every 20 counted jobs, the next 3 jobs have no commission;
   - 15 counted jobs a week (Mon–Sun, Asia/Manila) earns ₱50 credit;
   - a rider referral code/QR (₱20 per referred customer's first counted errand, including when that rider delivers it, at most 10 a month);
-  - suki priority in the picker (3+ counted errands, or signed up with the rider's code);
+  - ~~suki priority in the picker (3+ counted errands, or signed up with the rider's code)~~ — replaced by ADR-045 (2026-12-14): the customer saves a suki after 3 errands; the list stays nearest first;
   - "Top rider" badge (ADR-040).
 - **The rider is made whole** for a customer discount with `promo` credit (new ledger entries `promo`, `bonus`, `commission_waived`). Commission is still 12% of the full fee. Promo and bonus credit is tracked apart from top-ups so it can be **cashed out later** when payouts exist. It counts as available credit now. Riders see "₱35 cash + ₱20 credit" before accepting.
 - **Lifecycle:** the quote previews a reward; `create_errand_v2` reserves it (refused with "check the fee again" if it's gone); delivery spends it; cancel releases it.
@@ -390,11 +390,12 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 
 ## ADR-040 — Ratings and rider fault on cancel cases
 
-**Status:** Accepted (2026-12-07) — not built (F7.3). Spec: `docs/superpowers/specs/2026-12-07-rewards-ratings-design.md`.
+**Status:** Accepted (2026-12-07) — part 1 built on `xyp-frontend` 2026-12-14 (migration `20251214090000`, on hosted 2026-12-14; customer → rider card; plan `docs/superpowers/plans/2026-12-14-rider-rating-and-tracker-fixes.md`). Top rider badge, rider fault and the rider → customer card still to build. Spec: `docs/superpowers/specs/2026-12-07-rewards-ratings-design.md`.
 
 - Customer and rider rate each other 1–5 stars after a **delivered** errand, once each, within 7 days, with an optional comment.
 - **Blind:** the other side sees only averages; comments are seen by ops only.
 - Averages show in the picker after 5 ratings; riders see the customer's average next to the track record (ADR-033).
+- **Averages lag a day and round to 0.1** (2026-12-14, rls-reviewer): an average that moved live with an exact count would reveal the stars of the latest rating (average × count = sum). Server tags must match the score's mood (praise 4–5, problems 1–3).
 - **"Top rider":** average ≥ 4.7 over the last 30 ratings, at least 20 ratings, and no rider-at-fault cancels in 30 days (all ops-set).
 - **Rider fault:** resolving a cancel case also asks "Was this the rider's fault?" (`errand_cancel_cases.rider_at_fault`). Earlier cases count as not at fault.
 - Ratings of 2 stars or below go to an ops list; ops decides any action, and nothing is automatic.
@@ -437,7 +438,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
   - A failed rider-standing read with nothing remembered shows a retry; with a remembered side, that side is used after the lock check.
   - Switching to ordering is refused if the rider has an active job, or if going offline or the check fails.
   - Every rider onboarding and review screen offers "Switch to ordering".
-  - Sign-out takes an online rider offline first (bounded, about 4 s) before removing the push token.
+  - Sign-out takes an online rider offline first (bounded, about 4 s) before removing the push token. It never waits on going offline, and without signal it still signs the phone out: a sign-out of every device that can't reach the server falls back to this phone only (2026-12-19, `fix/rider-offline-sign-out`). A rider left online sends no location, so they're offered no jobs after 10 minutes and switched offline after 30 (`expire_stale_jobs`).
 - **No database change:** no migration, RLS or RPC change, no `profiles.role` change.
 - **Limits:** splitting back into two apps later stays possible; the remembered side is not shared across phones.
 
@@ -452,3 +453,57 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Unfinished registration:** "ride" is the one choice that holds across restarts while there is no rider row, so someone who quits at the PIN step carries on. Switching to ordering ends it.
 - **Rejected:** a role on the profile (needs a migration, and one person can be both) and asking on every launch.
 - **No database change.**
+
+## ADR-045 — Suki: the customer saves a rider after 3 errands and books them directly
+
+**Status:** Accepted (2026-12-14, developer) — built on `xyp-frontend` (F9.5), migration `20251215090000` **on hosted 2026-12-14** (SQL `customer_sukis` 40/40 there first, rolled back). Amends ADR-039 (suki) and extends ADR-027 ("Pick my rider"). Plan: `docs/superpowers/plans/2026-12-14-suki-riders.md`.
+
+- **The customer's choice, unlocked at 3.** After **3 delivered errands** with the same rider, the customer may save that rider as their *suki* (counted errands once F9.4 exists). Nothing is saved, suggested or ranked automatically. At most **10** sukis; removed at any time.
+- **Rider suggestions stay by location.** The rider list is nearest first for everyone; a suki keeps its place and only shows a heart and its name. ADR-039's "suki listed first" and the F9.2 "suki priority" reward are dropped, and a rider's referral code no longer makes them a suki.
+- **Direct booking** is the normal create + `customer_select_rider`, so every rider check (approved, online, zone, service, float, credit, one job) still runs. If the suki can't take it, the errand waits for a rider and the list shows, with the order kept. Rider-based fares (`rider_store_dropoff`): the list shows the suki's own fee to pick, since it's known only after the errand exists.
+- **Names (RA 10173):** customers see a suki's verified short name ("Juan D.": first name + last initial, from `rider_identities`, only while the rider is approved), only for riders they have had (delivered, or accepted and doing their errand now) — never before the rider accepts. The anonymous list for other riders is unchanged. The rider privacy notice must say so (bump `KYC_CONSENT_VERSION`).
+- **No nickname** (developer, 2026-12-14; built then removed by `20251216090000`): a suki shows only their verified short name. Removing a suki is behind a press-and-hold on its card.
+- **Availability** of a suki is a word only (available / on a job / offline), never a position.
+- **The rider** sees "Your suki customer" on that customer's **open** errands only (not on finished ones, so a later removal can't show who removed them).
+- **Rejected:** automatic suki at 3 errands (the customer decides); a private nickname for a suki (dropped by the developer; the short name is enough); a combined "create and pick" RPC (it would copy `customer_select_rider`'s checks).
+
+## ADR-046 — Tips are not recorded at settlement
+
+**Status:** Accepted (2026-12-16, developer), migration `20251219090000` (on hosted 2026-12-17).
+
+- The rider's settle screen no longer asks for a tip, and `rider_settle_errand` records `tip_centavos = 0` whatever the app sends (older apps still settle).
+- **Why:** only the rider typed the tip and the customer never confirmed it, so a rider could log the customer's change as a tip. It only fed the rider's own earnings line and added a field to the busiest screen.
+- Cash above the amount due is recorded as change. What the customer tells the rider to keep stays between them, off Norte's records.
+- **Rejected:** a tip limit set by ops (still unconfirmed by the customer); a customer-confirmed tip (a new flow for little gain in the pilot).
+
+## ADR-047 — GitHub Actions runs only by hand
+
+**Status:** Accepted (2026-12-19, developer). Changes ADR-034's "HTTP flows on every PR" and its nightly schedule.
+
+- `ci.yml` and `nightly-e2e.yml` trigger only on `workflow_dispatch`: no runs on PRs, pushes to `main`/`staging`, or a schedule.
+- Before a PR, run `pnpm verify` (typecheck, lint, check-tests against `origin/staging`, unit tests, fare fixture, Edge Function tests), plus `pnpm test:db:hosted` when SQL changes. The PR template asks for it.
+- **Why:** the repo is private on GitHub Free (2,000 Actions minutes a month). In December ~170 CI runs (three billed jobs each) and ~30 e2e runs used all of it by the 16th; further minutes are billed. No branch rule requires CI, so merges are not blocked.
+- `pnpm verify` also builds the admin (`next build`) and bundles the app for Android (`expo export`), since nothing else checks a build before merge (2026-12-19, `pnpm build:check`).
+- **Cost:** the e2e flows, races and device tests no longer run unless someone starts them, and nothing checks a PR if the author skips `pnpm verify`. Start CI by hand for risky changes, or put the triggers back when the repo goes public or gets more minutes.
+- **Rejected:** keeping CI on PRs only (still ~6–8 min per push); a self-hosted runner (a machine to keep up).
+
+## ADR-048 — A Padeliver can't be given back once the rider heads to the pickup
+
+**Status:** Accepted (2026-12-19, developer), migration `20251223090000` (on hosted 2026-12-19).
+
+- `rider_release_errand` accepts only `confirmed`. After "Head to pickup" (`picking_up`) the rider sees "Contact Norte" and ops cancels (`admin_cancel_errand`), as for a Pabili once shopping starts.
+- `expire_stale_jobs` gives back only `confirmed` jobs after 30 minutes. A `picking_up` job with no status change for 2 hours is flagged "Stuck" on the admin Errands page (`STUCK_JOB_STATUSES`).
+- **Why:** the server can't tell whether the parcel is already in hand while heading to the pickup. A rider holding it could give the job back, and the next rider would find nothing at the seller.
+- **Cost:** a rider who can't make it after tapping "Head to pickup" (a flat tire on the way) must contact Norte instead of giving the job back.
+- **Known gap (from before this change):** an ops cancel opens a "to settle" case only for a Pabili being shopped or delivered (`release_errand_float_on_cancel`). Cancelling a Padeliver in `picking_up` or `in_transit` records nothing about a parcel that may be with the rider; ops followed it up by phone. **Closed by ADR-049** (`20251225090000`): such a cancel now opens a parcel case.
+- **Rejected:** a pickup photo alone (a rider who skips it can still give the job back); allowing it with an ops alert (ops follows up after the parcel is already lost track of); a 15-minute window (a guess at how close the seller is).
+
+## ADR-049 — A cancelled Padeliver after pickup opens a parcel case
+
+**Status:** Accepted (2026-12-19, developer), migration `20251225090000` (on hosted 2026-12-19). Closes the "Known gap" in ADR-048.
+
+- When ops cancels a Padeliver in `picking_up` or `in_transit` (`admin_cancel_errand`), `release_errand_float_on_cancel` opens a "to settle" case of kind `parcel` in `errand_cancel_cases`. A Padeliver cancelled earlier (`confirmed` or before) opens none.
+- The case is about **custody only**: no amounts, and the rider's declared cash is not touched (a Padeliver needs no rider cash; the delivery fee was never collected). Ops closes it with where the parcel ended up: returned to the seller, delivered to the customer, or never picked up. The "customer's fault" answer (F1.2) is asked as for a goods case.
+- It reuses `errand_cancel_cases` with a `kind` column (`goods` | `parcel`), so it shows on the same admin "To settle" list and closes through the same `admin_resolve_cancel_case`, which refuses the other kind's outcomes. One table check ties `cancelled_from`, `outcome` and the amount columns to the kind.
+- **Why:** with ADR-048 an ops cancel is the only way out of a Padeliver pickup, and nothing recorded that the parcel may still be with the rider.
+- **Rejected:** recording money on a parcel case (a delivery fee owed, a fee for the trip made): no money changed hands, and who would pay what is a separate decision; a separate `errand_parcel_cases` table (a second list and resolve RPC for the same ops job).

@@ -24,9 +24,9 @@ export default function JobsPrototype() {
   const [actingId, setActingId] = useState<string | null>(null);
   const [receiptAmount, setReceiptAmount] = useState("");
   const [photo, setPhoto] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [receiptGoods, setReceiptGoods] = useState(0);
   const [cash, setCash] = useState("");
-  const [tip, setTip] = useState("");
   const [busy, setBusy] = useState(false);
   // One message, shown on the card it is about.
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
@@ -48,15 +48,11 @@ export default function JobsPrototype() {
     };
   }, []);
 
-  const tipCentavos = () => {
-    const n = Number.parseFloat(tip.replace(/,/g, ""));
-    return Number.isFinite(n) && n > 0 ? phpToCentavos(n) : 0;
-  };
   // Goods are collected at the door only on a rider-fronted Pabili.
   const doorGoods = (job: ErrandRow) =>
     doorGoodsCentavos({ kind: job.kind, settlementMode: job.settlementMode, goodsCentavos: receiptGoods });
   const due = (job: ErrandRow) =>
-    doorSettlementDueCentavos({ goodsCentavos: doorGoods(job), deliveryFeeCentavos: job.deliveryFeeCentavos, serviceFeeCentavos: job.serviceFeeCentavos, tipCentavos: tipCentavos() });
+    doorSettlementDueCentavos({ goodsCentavos: doorGoods(job), deliveryFeeCentavos: job.deliveryFeeCentavos, serviceFeeCentavos: job.serviceFeeCentavos });
 
   function act(job: ErrandRow, fn: () => void) {
     setActingId(job.id);
@@ -100,7 +96,18 @@ export default function JobsPrototype() {
         amount: receiptAmount,
         onAmount: setReceiptAmount,
         photoAttached: photo,
-        onAttach: () => setPhoto(true),
+        onDone: () => {
+          setPhoto(true);
+          setSheetOpen(true);
+        },
+        onRetake: () => setPhoto(true),
+        sheetOpen: sheetOpen && job.status === ErrandStatus.Purchasing,
+        onClose: () => setSheetOpen(false),
+        // F6.5 stand-in: no customer to answer here, so it only says it was sent.
+        onAskApproval: () => {
+          setSheetOpen(false);
+          setProblem({ id: job.id, text: "Sent. The customer is asked to approve the new total." });
+        },
         busy,
         onSubmit: async () => {
           const n = Number.parseFloat(receiptAmount.replace(/,/g, ""));
@@ -119,6 +126,7 @@ export default function JobsPrototype() {
           setBusy(true);
           later(800, () => {
             setBusy(false);
+            setSheetOpen(false);
             setReceiptGoods(phpToCentavos(n));
             setActiveJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, status: ErrandStatus.InTransit } : j)));
           });
@@ -127,11 +135,8 @@ export default function JobsPrototype() {
       settleFor={(job) => ({
         dueCentavos: due(job),
         receiptGoodsCentavos: doorGoods(job),
-        tipCentavos: tipCentavos(),
         cash,
         onCash: setCash,
-        tip,
-        onTip: setTip,
         busy,
         onSubmit: () => {
           const n = Number.parseFloat(cash.replace(/,/g, ""));
@@ -145,7 +150,6 @@ export default function JobsPrototype() {
             setBusy(false);
             setActiveJobs((prev) => prev.filter((j) => j.id !== job.id));
             setCash("");
-            setTip("");
             setReceiptAmount("");
             setPhoto(false);
             setDropoffPhoto(false);

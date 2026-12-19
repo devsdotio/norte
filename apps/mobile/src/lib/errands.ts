@@ -1,11 +1,11 @@
 import {
-  PHASE1_BOGO,
   customerCancelPath,
   parseEwkbPoint,
   type DistanceBasis,
   type ErrandStatus,
   type LatLng,
   type RequestKind,
+  type RiderReleaseReason,
   type CustomerTrackRecord,
   type SettlementMode,
 } from "@norte/shared";
@@ -36,6 +36,8 @@ export type ErrandRow = {
   dropoffPoint: LatLng | null;
   /** F1.2 — the new-customer goods cap this errand was made under; null = no cap. */
   goodsCapCentavos: number | null;
+  /** The rider picked for it (F9.5 suki); null before one is picked. Optional so older mocks still type-check. */
+  riderId?: string | null;
 };
 
 export type ErrandDbRow = {
@@ -55,11 +57,12 @@ export type ErrandDbRow = {
   pickup_location?: unknown;
   dropoff_location?: unknown;
   goods_cap_centavos?: number | string | null;
+  rider_id?: string | null;
 };
 
 /** Columns every errand read selects (needs the F3.3 migration on the project). */
 export const ERRAND_COLUMNS =
-  "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, service_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at, fare_basis, distance_meters, pickup_location, dropoff_location, goods_cap_centavos";
+  "id, kind, status, settlement_mode, estimated_goods_centavos, delivery_fee_centavos, service_fee_centavos, description, dropoff_landmark, pickup_hint, confirm_expires_at, fare_basis, distance_meters, pickup_location, dropoff_location, goods_cap_centavos, rider_id";
 
 export function mapErrand(row: ErrandDbRow): ErrandRow {
   return {
@@ -78,6 +81,7 @@ export function mapErrand(row: ErrandDbRow): ErrandRow {
     distanceMeters: row.distance_meters ?? null,
     pickupPoint: parseEwkbPoint(row.pickup_location),
     dropoffPoint: parseEwkbPoint(row.dropoff_location),
+    riderId: row.rider_id ?? null,
     goodsCapCentavos: row.goods_cap_centavos == null ? null : Number(row.goods_cap_centavos),
   };
 }
@@ -92,6 +96,11 @@ export type NearbyRider = {
   /** Rider-basis errands only: this rider's quoted fee and the quote to pick with. */
   feeCentavos?: number;
   feeQuoteId?: string;
+  /** F9.5 — set when this rider is the customer's suki: the name the customer sees ("Kuya Juan" or "Juan D."). */
+  sukiName?: string;
+  /** F7.3 — average from customers, only once the rider has enough ratings (ADR-040). */
+  ratingAverage?: number;
+  ratingCount?: number;
 };
 
 type NearbyRiderDbRow = {
@@ -101,26 +110,13 @@ type NearbyRiderDbRow = {
   available_float_centavos: number;
 };
 
-/** F5.2 / F2.2 — eligible riders near the customer, filtered server-side. */
-export async function matchNearbyRiders(input: {
-  lng: number;
-  lat: number;
-  kind: RequestKind;
-  settlementMode: SettlementMode;
-  estimatedGoodsCentavos: number;
-  /** The errand's locked fee: riders whose credit can't cover its commission are left out (ADR-028). */
-  deliveryFeeCentavos?: number | null;
-}): Promise<{ riders?: NearbyRider[]; error?: string }> {
-  if (PROTOTYPE_MODE) return proto.matchNearbyRiders(input);
-  const { data, error } = await supabase.rpc("match_riders_nearby", {
-    p_zone_slug: PHASE1_BOGO.zoneSlug,
-    p_lng: input.lng,
-    p_lat: input.lat,
-    p_kind: input.kind,
-    p_settlement_mode: input.settlementMode,
-    p_estimated_goods_centavos: input.estimatedGoodsCentavos,
-    p_delivery_fee_centavos: input.deliveryFeeCentavos ?? null,
-  });
+/**
+ * F5.2 / F2.2 — eligible riders for the customer's own errand awaiting a rider, filtered server-side from its store
+ * pin (or drop-off), nearest first. Distance is rounded to 100 m so the list can't locate a rider (20251219090000).
+ */
+export async function matchRidersForErrand(errand: ErrandRow): Promise<{ riders?: NearbyRider[]; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.matchNearbyRiders(errand);
+  const { data, error } = await supabase.rpc("customer_match_riders", { p_errand_id: errand.id });
 
   if (error) {
     return { error: friendlyError(error.message) };
@@ -142,7 +138,7 @@ export async function selectRider(
   errandId: string,
   riderId: string,
 ): Promise<{ errand?: ErrandRow; error?: string }> {
-  if (PROTOTYPE_MODE) return proto.selectRider(errandId);
+  if (PROTOTYPE_MODE) return proto.selectRider(errandId, riderId);
   const { data, error } = await supabase.rpc("customer_select_rider", {
     p_errand_id: errandId,
     p_rider_id: riderId,
@@ -263,7 +259,12 @@ export async function fetchIncomingErrands(
   return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
 }
 
-export type ErrandCustomer = { displayName: string; record: CustomerTrackRecord };
+export type ErrandCustomer = {
+  displayName: string;
+  record: CustomerTrackRecord;
+  /** F9.5 — this customer saved the rider as suki (shown on open errands only). */
+  isSuki?: boolean;
+};
 
 type ErrandCustomerDbRow = {
   display_name: string | null;
@@ -278,7 +279,10 @@ type ErrandCustomerDbRow = {
  */
 export async function fetchErrandCustomer(errandId: string): Promise<ErrandCustomer | null> {
   if (PROTOTYPE_MODE) return proto.fetchErrandCustomer(errandId);
-  const { data, error } = await supabase.rpc("rider_errand_customer", { p_errand_id: errandId });
+  const [{ data, error }, suki] = await Promise.all([
+    supabase.rpc("rider_errand_customer", { p_errand_id: errandId }),
+    supabase.rpc("rider_errand_is_suki", { p_errand_id: errandId }),
+  ]);
   if (error) return null;
   const row = ((data ?? []) as ErrandCustomerDbRow[])[0];
   if (!row) return null;
@@ -289,6 +293,8 @@ export async function fetchErrandCustomer(errandId: string): Promise<ErrandCusto
       atFaultCancelCount: Number(row.at_fault_cancel_count ?? 0),
       wrongPinReports: 0,
     },
+    // Unknown (older project, or an error) reads as not suki.
+    isSuki: !suki.error && suki.data === true,
   };
 }
 
@@ -328,17 +334,15 @@ export async function fetchActiveErrands(
   return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
 }
 
-/** F2.6 — rider records the cash collected at the door; this delivers the errand. */
+/** F2.6 — rider records the cash collected at the door; this delivers the errand. Tips aren't recorded (20251219090000). */
 export async function settleErrand(input: {
   errandId: string;
   cashCollectedCentavos: number;
-  tipCentavos: number;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   if (PROTOTYPE_MODE) return proto.settleErrand(input);
   const { data, error } = await supabase.rpc("rider_settle_errand", {
     p_errand_id: input.errandId,
     p_cash_collected_centavos: input.cashCollectedCentavos,
-    p_tip_centavos: input.tipCentavos,
   });
 
   if (error) {
@@ -368,6 +372,17 @@ export async function advanceErrand(
     return { error: "We couldn't update the errand. Please try again." };
   }
   return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/**
+ * F5.2 — the rider gives an accepted job back while nothing is in hand (`riderReleasable`). The errand returns to
+ * the customer, who picks someone else; the rider's float and commission hold come back.
+ */
+export async function releaseErrand(errandId: string, reason: RiderReleaseReason): Promise<{ error?: string }> {
+  if (PROTOTYPE_MODE) return proto.releaseErrand(errandId);
+  const { error } = await supabase.rpc("rider_release_errand", { p_errand_id: errandId, p_reason: reason });
+  if (error) return { error: friendlyError(error.message) };
+  return {};
 }
 
 /** F2.3 — decline sends the request back to the customer for a re-pick. */

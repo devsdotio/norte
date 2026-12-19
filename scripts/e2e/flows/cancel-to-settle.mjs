@@ -1,7 +1,7 @@
-// Cancelled after the receipt: the rider's fronted cash becomes an open "to settle" case; ops settles
+// Cancelled by ops after the receipt (riders can't cancel, 20251222090000): the rider's fronted cash becomes an open "to settle" case; ops settles
 // it as the customer's fault (a no-show), and the customer's track record shows one no-show.
 import { makeCustomer, makeReadyRider, rpc, srpc, stack } from "../lib.mjs";
-import { advance, cancelCase, errand, expect, ledger, must, order, pickAndAccept, presence, receipt, refused, show, sumCredit } from "./errand.mjs";
+import { advance, cancelCase, commissionOf, errand, expect, ledger, must, order, pickAndAccept, presence, receipt, refused, show, sumCredit } from "./errand.mjs";
 
 const GOODS = 10000, RECEIPT = 9000;
 const { psql } = stack();
@@ -20,7 +20,10 @@ export default async function cancelToSettle({ admin, phones }) {
   const declared0 = presence(r.id).declared;
 
   refused("the customer can't cancel once the rider has shopped", await rpc(c.t, "cancel_active_errand", { p_errand_id: e.id }), /already started/);
-  must("the rider cancels (drops) after the receipt", await rpc(r.t, "cancel_active_errand", { p_errand_id: e.id }));
+  refused("the rider can't cancel after the receipt", await rpc(r.t, "cancel_active_errand", { p_errand_id: e.id }), /contact Norte/);
+  must("ops cancels after the receipt", await srpc("admin_cancel_errand", {
+    p_admin_id: admin.id, p_errand_id: e.id, p_note: "E2E: the rider asked ops to cancel",
+  }));
 
   const after = errand(e.id);
   const k = must("a cancel case was written", { status: 200, j: cancelCase(e.id) }, cancelCase(e.id) !== null).j;
@@ -32,7 +35,7 @@ export default async function cancelToSettle({ admin, phones }) {
   expect("float released, declared cash down by the receipt total", after.reserved_float_centavos === 0 && p.reserved === reserved0
     && p.declared === Math.max(declared0 - RECEIPT, p.reserved), { declared0, p });
   // Accept: hold −c. Cancel: release +c only, no commission (nothing was delivered).
-  const c1 = Math.round(after.delivery_fee_centavos * 0.12);
+  const c1 = commissionOf(after.delivery_fee_centavos);
   expect("ledger: hold released, no commission", show(ledger(e.id)) === show([`hold:${-c1}`, `release:${c1}`].sort()), ledger(e.id));
   expect("rider credit back to the pre-accept balance", sumCredit(r.id) === credit0, `${credit0} -> ${sumCredit(r.id)}`);
   expect("no no-shows before ops decides", noShows(c.id) === 0, String(noShows(c.id)));
