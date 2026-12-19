@@ -489,7 +489,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 
 ## ADR-048 — A Padeliver can't be given back once the rider heads to the pickup
 
-**Status:** Accepted (2026-12-19, developer), migration `20251223090000` (not on hosted yet).
+**Status:** Accepted (2026-12-19, developer), migration `20251223090000` (on hosted 2026-12-19).
 
 - `rider_release_errand` accepts only `confirmed`. After "Head to pickup" (`picking_up`) the rider sees "Contact Norte" and ops cancels (`admin_cancel_errand`), as for a Pabili once shopping starts.
 - `expire_stale_jobs` gives back only `confirmed` jobs after 30 minutes. A `picking_up` job with no status change for 2 hours is flagged "Stuck" on the admin Errands page (`STUCK_JOB_STATUSES`).
