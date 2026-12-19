@@ -3,12 +3,13 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-19 · by Rendyll with Claude Code (CI by hand only)
+**Last updated:** 2026-12-19 · by Rendyll with Claude Code (CI by hand only, rider photo uploads)
 
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
-- CI by hand only (ADR-047) · `chore/actions-manual-only` · 2026-12-19 · PR to staging · Actions minutes for the month ran out; `ci.yml` and `nightly-e2e.yml` only run when started by hand; run `pnpm verify` before a PR (+ `pnpm test:db:hosted` for SQL)
+- CI by hand only (ADR-047) · `chore/actions-manual-only` · 2026-12-19 · merged to staging (#71) · Actions minutes for the month ran out; `ci.yml` and `nightly-e2e.yml` only run when started by hand; run `pnpm verify` before a PR (+ `pnpm test:db:hosted` for SQL)
+- Rider photo uploads · `fix/rider-photo-uploads` · 2026-12-19 · merged to staging (#70) · photos shrunk to 1600 px and re-saved without EXIF/GPS before upload; a re-submitted receipt or drop-off photo is uploaded once · app only, no migration · not tried on a phone
 - Audit fixes · #62, #63, #64, #66, #67, #68 merged to staging 2026-12-17 · receipt photo check, no tips, errand-bound rider list (#62), rider location checks (#63), job timeouts + admin Stuck badge (#64), riders can't cancel (#66), 12% commission pinned (#67), suspended-customer notice (#68) · migrations `20251219090000`–`20251222090000` **on hosted 2026-12-17**; cron `expire-stale-jobs` running, first run cancelled 7 unpicked Pabili requests from 3–10 Dec · **next: deploy admin (Errands page needs `status_changed_at`) and ship a new app build — installed builds can't pick a rider until updated (#62)**
 - Pilot safety (plan `docs/superpowers/plans/2026-12-13-pilot-safety.md`, 4 PRs) · started 2026-12-13 · PR 1 (#54) and the KYC query fix (#57) merged to staging · PR 2 F5.2 (#58) merged and migration `20251217090000` on hosted 2026-12-16 · rider gives a job back before buying, riders with a location older than 10 min not offered · PR 3 F6.5 (#60) merged and migration `20251218090000` + `send-push` v4 on hosted 2026-12-16 · the customer approves a receipt above 110% of the budget · **next: phone check of giving a job back and going over budget, then PR 4 F7.4 support contact**
 - F1.13 / F1.14 / F5.7 / F6.4 / F5.5 · **merged to staging 2026-12-12** (PRs 48, 49, 50, 51), migration `20251212090000` and `send-push` on hosted · one app "Norte" (ADR-043), welcome choice (ADR-044), rider tabs + earnings, in-errand chat (ADR-038) · nightly emulator flows pass, chat included · **next: phone check with the dev build** (`pnpm live`): customer account, repeated sign-in/out, a push each way, a chat with a photo, reports in admin · logs `sessions/2026-12-12-rendyll-{one-app,welcome,rider-tabs,chat}.md`
