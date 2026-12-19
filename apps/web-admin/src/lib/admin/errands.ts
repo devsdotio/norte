@@ -1,4 +1,4 @@
-import { isErrandStuck, type ErrandStatus } from "@norte/shared";
+import { CancelCaseKind, isErrandStuck, type ErrandStatus } from "@norte/shared";
 
 import { receiptView, type ReceiptView } from "@/lib/admin/receipt-row";
 import { assertAdmin } from "@/lib/admin/session";
@@ -160,6 +160,8 @@ export async function cancelErrandAsAdmin(errandId: string, note: string): Promi
 export type CancelCaseRow = {
   id: string;
   errandId: string;
+  /** `goods`: a Pabili the rider paid for · `parcel`: a Padeliver parcel that may be with the rider (no amounts). */
+  kind: CancelCaseKind;
   cancelledFrom: string;
   createdAt: string;
   riderName: string;
@@ -175,8 +177,9 @@ export type CancelCaseRow = {
 };
 
 /**
- * Open "to settle" cases (20251204150000): a Pabili the rider paid for was
- * cancelled after shopping started. Oldest first — the longest-waiting rider on top.
+ * Open "to settle" cases: a Pabili the rider paid for was cancelled after
+ * shopping started (20251204150000), or a Padeliver after "Head to pickup"
+ * (20251225090000, parcel case). Oldest first — the longest-waiting rider on top.
  */
 export async function fetchOpenCancelCases(): Promise<CancelCaseRow[]> {
   await assertAdmin();
@@ -187,6 +190,7 @@ export async function fetchOpenCancelCases(): Promise<CancelCaseRow[]> {
       id,
       errand_id,
       customer_id,
+      kind,
       cancelled_from,
       created_at,
       receipt_goods_centavos,
@@ -214,6 +218,7 @@ export async function fetchOpenCancelCases(): Promise<CancelCaseRow[]> {
     return {
       id: row.id as string,
       errandId: row.errand_id as string,
+      kind: row.kind === CancelCaseKind.Parcel ? CancelCaseKind.Parcel : CancelCaseKind.Goods,
       cancelledFrom: row.cancelled_from as string,
       createdAt: row.created_at as string,
       riderName: displayName(rider, "Rider"),
