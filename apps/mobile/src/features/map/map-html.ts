@@ -225,9 +225,12 @@ export function buildMapHtml(opts: MapPageOptions): string {
       if (map.setPixelRatio) map.setPixelRatio(window.devicePixelRatio);
       map.resize();
       if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+      else if (mq.removeListener) mq.removeListener(onChange);
       watchPixelRatio();
     };
+    // Older Safari has only addListener.
     if (mq.addEventListener) mq.addEventListener("change", onChange);
+    else if (mq.addListener) mq.addListener(onChange);
   })();
   map.on("load", function () { ready = true; send({ type: "ready" }); emitCenter(); });
   // A load that never finishes (style or tiles stuck on a bad connection) counts as a failure, so the app reloads.

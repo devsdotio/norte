@@ -14,6 +14,11 @@ type AppHeaderProps = {
   eyebrow?: string;
   /** Icon before the eyebrow, e.g. "location" for a delivery place. */
   eyebrowIcon?: React.ComponentProps<typeof Icon>["name"];
+  /**
+   * With `titleInBrandRow`: colour of the chip's round icon. "info" (blue, default) for a place, "success" for a
+   * live state (a rider online), "muted" for an idle one (offline).
+   */
+  eyebrowIconTone?: "info" | "success" | "muted";
   /** Makes the eyebrow + title tappable (shows a chevron), e.g. to change the place. */
   onTitlePress?: () => void;
   /** Spoken label for the tappable title. */
@@ -51,6 +56,13 @@ type AppHeaderProps = {
   compact?: boolean;
 };
 
+/** The logo-row chip's round icon, per `eyebrowIconTone`. */
+const CHIP_ICON = {
+  info: { bg: color.infoSoft, fg: color.blue },
+  success: { bg: color.successSoft, fg: color.success },
+  muted: { bg: color.muted, fg: color.textMuted },
+} as const;
+
 /** Brand mark width in the header; about the eyebrow line's height plus a little. */
 const BRAND_MARK_WIDTH = 30;
 
@@ -59,6 +71,7 @@ export function AppHeader({
   title,
   eyebrow,
   eyebrowIcon,
+  eyebrowIconTone = "info",
   onTitlePress,
   titleActionLabel,
   right,
@@ -139,14 +152,17 @@ export function AppHeader({
               hitSlop={6}
               style={({ pressed }) => [styles.place, pressed && styles.pressed]}
             >
+              {/* One round icon says what the chip is about at a glance, instead of an 11 pt icon in the eyebrow. */}
+              {eyebrowIcon ? (
+                <View style={[styles.placeIcon, { backgroundColor: CHIP_ICON[eyebrowIconTone].bg }]}>
+                  <Icon name={eyebrowIcon} size={16} color={CHIP_ICON[eyebrowIconTone].fg} />
+                </View>
+              ) : null}
               <View style={styles.placeText}>
                 {eyebrow ? (
-                  <View style={styles.placeEyebrowRow}>
-                    {eyebrowIcon ? <Icon name={eyebrowIcon} size={11} color={color.coral} /> : null}
-                    <Text style={styles.placeEyebrow} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                      {eyebrow}
-                    </Text>
-                  </View>
+                  <Text style={styles.placeEyebrow} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                    {eyebrow}
+                  </Text>
                 ) : null}
                 <Text style={styles.placeTitle} numberOfLines={1} maxFontSizeMultiplier={1.2}>
                   {title}
@@ -297,14 +313,23 @@ const styles = StyleSheet.create({
     marginLeft: "auto",
     flexDirection: "row",
     alignItems: "center",
-    gap: space.xs,
-    maxWidth: 200,
-    minHeight: 44,
-    paddingLeft: space.md,
-    paddingRight: space.sm + 2,
+    gap: space.sm,
+    maxWidth: 220,
+    minHeight: 48,
+    paddingVertical: space.xs + 2,
+    paddingLeft: space.xs + 2,
+    paddingRight: space.lg,
     borderRadius: radius.pill,
     backgroundColor: color.white,
-    boxShadow: depth.card,
+    boxShadow: depth.float,
+    backgroundImage: sheen.light,
+  },
+  placeIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
   },
   onTop: {
     // Back and the title stay over the lower part of the header, which slides up under them.
@@ -320,21 +345,14 @@ const styles = StyleSheet.create({
   placeText: {
     flexShrink: 1,
   },
-  placeEyebrowRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-  },
   placeEyebrow: {
-    fontFamily: font.semibold,
-    fontSize: 10,
-    lineHeight: 12,
-    letterSpacing: 0.3,
+    ...type.micro,
+    letterSpacing: 0.2,
     color: color.textMuted,
   },
   placeTitle: {
+    ...type.label,
     fontFamily: font.extrabold,
-    fontSize: 14,
     lineHeight: 18,
     color: color.graphite,
   },

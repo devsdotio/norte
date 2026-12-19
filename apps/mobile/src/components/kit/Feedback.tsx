@@ -8,23 +8,35 @@ import { color, depth, sheen, font, radius, space, type } from "./theme";
 
 /* ---------- StatusPill ---------- */
 
-type PillTone = "coral" | "blue" | "graphite" | "muted" | "danger";
+type PillTone = "coral" | "blue" | "graphite" | "muted" | "danger" | "success" | "info" | "warning";
 
-/** Small tag ("Promocode Confirmed"). */
+/**
+ * Small tag ("Promocode Confirmed") or a highlighted key fact on a card (a price, a budget). Soft tones (`success`,
+ * `info`, `warning`, `muted`, `danger`) are a tint with AA ink (`uiTone`); `size="lg"` is for the card's one price.
+ */
 export function StatusPill({
   label,
   tone = "coral",
   icon,
+  size = "md",
+  accessibilityLabel,
 }: {
   label: string;
   tone?: PillTone;
   icon?: IconName;
+  size?: "md" | "lg";
+  accessibilityLabel?: string;
 }) {
   const t = PILL[tone];
+  const lg = size === "lg";
   return (
-    <View style={[styles.pill, { backgroundColor: t.bg }]}>
-      {icon ? <Icon name={icon} size={14} color={t.fg} /> : null}
-      <Text style={[styles.pillText, { color: t.fg }]} numberOfLines={1}>
+    <View
+      style={[styles.pill, lg && styles.pillLg, { backgroundColor: t.bg }]}
+      accessible={!!accessibilityLabel}
+      accessibilityLabel={accessibilityLabel}
+    >
+      {icon ? <Icon name={icon} size={lg ? 18 : 14} color={t.fg} /> : null}
+      <Text style={[styles.pillText, lg && styles.pillTextLg, { color: t.fg }]} numberOfLines={1}>
         {label}
       </Text>
     </View>
@@ -37,6 +49,9 @@ const PILL: Record<PillTone, { bg: string; fg: string }> = {
   graphite: { bg: color.graphite, fg: color.white },
   muted: { bg: color.muted, fg: color.textMuted },
   danger: { bg: color.dangerSoft, fg: color.danger },
+  success: { bg: color.successSoft, fg: color.success },
+  info: { bg: color.infoSoft, fg: color.infoInk },
+  warning: { bg: color.warningSoft, fg: color.warning },
 };
 
 /* ---------- StepProgress ---------- */
@@ -429,9 +444,18 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: radius.sm - 4,
   },
+  pillLg: {
+    paddingHorizontal: space.md + 2,
+    paddingVertical: space.xs + 2,
+    borderRadius: radius.sm,
+  },
   pillText: {
     ...type.caption,
     fontFamily: font.bold,
+  },
+  pillTextLg: {
+    ...type.section,
+    fontFamily: font.extrabold,
   },
   stepTrack: {
     flexDirection: "row",

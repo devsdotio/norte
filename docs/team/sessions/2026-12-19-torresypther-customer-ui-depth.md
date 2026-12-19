@@ -80,6 +80,18 @@ screens only**; rider Home as a map (driver-app pattern); offer card keeps its l
 - Checks: typecheck pass, 954 tests, lint 245; seen in the prototype with headless Chromium (Home map, Jobs scrolled
   with pinned bar, Accept blocked after accepting). An independent checker was reviewing at handoff.
 
+## Fourth batch (uncommitted after `afa369d`): checker fixes, status chip, pills
+- Checker fixes: `homeState` now shows the job in hand before a new pick (one job at a time; test renamed and
+  logged in `docs/team/TEST_CHANGES.md`); Maestro `rider-accept.yaml` skips Accept when "Finish your current job…"
+  shows (logged); collapsing headers (rider Home too) get the tab-bar clearance; "You're on a job" uses a still
+  bicycle ring; GO glyph size is a named constant; the pixel-ratio watcher falls back to `addListener`.
+- Logo-row chip (`AppHeader` `titleInBrandRow`, shared with customer Home's place chip): a 32 pt round icon
+  (`eyebrowIconTone` info/success/muted) instead of an 11 pt eyebrow icon, more padding, micro + label type.
+  Rider: power (offline, muted) / radio (online, green).
+- `StatusPill`: soft `success`/`info`/`warning` tones (from `uiTone`) and `size="lg"`. Incoming job card: fee as a
+  large green pill; budget, who fronts the money and the new-customer cap as pills.
+- typecheck pass; 955 tests (mobile 328); lint 245; all 1827 existing tests in place; seen in the prototype.
+
 ## Decisions
 - Softening is done once in the shared tokens, so customer, rider **and web admin** (tailwind reads
   `uiDepth`) move together.

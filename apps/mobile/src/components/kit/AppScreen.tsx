@@ -230,7 +230,7 @@ export function AppScreen({
           useNativeDriver: true,
         })}
         contentContainerStyle={{
-          paddingBottom: (bottomBar ? 112 : space.xxxl + (pinHeader ? TAB_BAR_CLEARANCE : 0)) + insets.bottom,
+          paddingBottom: (bottomBar ? 112 : space.xxxl + (collapsing ? TAB_BAR_CLEARANCE : 0)) + insets.bottom,
         }}
         refreshControl={
           onRefresh ? (

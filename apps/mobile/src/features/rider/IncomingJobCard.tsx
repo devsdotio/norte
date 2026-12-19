@@ -64,7 +64,13 @@ export function IncomingJobCard({
             remaining == null ? "Waiting" : expired ? "Window expired" : `Confirm in ${formatCountdown(remaining)}`
           }
         />
-        <Text style={styles.fee}>+{peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}</Text>
+        {/* What the rider earns: the card's one price, in a pill so it's found at a glance. */}
+        <StatusPill
+          size="lg"
+          tone="success"
+          label={`+${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+          accessibilityLabel={`You earn ${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+        />
       </View>
 
       <Text style={styles.title} numberOfLines={3}>
@@ -73,18 +79,33 @@ export function IncomingJobCard({
 
       <View style={{ gap: space.sm }}>
         <CustomerLine customer={customer} />
-        {isPadeliver ? (
-          <JobInfo icon="cube-outline">Pick up and deliver. No cash to front.</JobInfo>
-        ) : fronts ? (
-          <JobInfo icon="wallet-outline">{`Budget ${peso(job.estimatedGoodsCentavos)}. You front this.`}</JobInfo>
-        ) : (
-          <JobInfo icon="wallet-outline">
-            {`Budget ${peso(job.estimatedGoodsCentavos)}. The customer pays the store.`}
-          </JobInfo>
-        )}
-        {job.goodsCapCentavos != null ? (
-          <JobInfo icon="alert-circle-outline">{newCustomerSpendLine(job.goodsCapCentavos)}</JobInfo>
-        ) : null}
+        {/* Money facts as pills: the budget, who pays the store, and the new-customer cap, read in one line. */}
+        <View style={styles.facts}>
+          {isPadeliver ? (
+            <StatusPill tone="success" icon="cube-outline" label="No cash to front" />
+          ) : (
+            <>
+              <StatusPill
+                tone="info"
+                icon="wallet-outline"
+                label={`Budget ${peso(job.estimatedGoodsCentavos)}`}
+              />
+              {fronts ? (
+                <StatusPill tone="warning" icon="cash-outline" label="You front this" />
+              ) : (
+                <StatusPill tone="muted" icon="storefront-outline" label="Customer pays store" />
+              )}
+            </>
+          )}
+          {job.goodsCapCentavos != null ? (
+            <StatusPill
+              tone="warning"
+              icon="alert-circle-outline"
+              label={`New customer · max ${peso(job.goodsCapCentavos)}`}
+              accessibilityLabel={newCustomerSpendLine(job.goodsCapCentavos)}
+            />
+          ) : null}
+        </View>
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
         {job.pickupHint ? (
           <JobInfo icon={isPadeliver ? "cube-outline" : "storefront-outline"}>{job.pickupHint}</JobInfo>
@@ -123,9 +144,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  fee: {
-    ...type.title,
-    color: color.text,
+  facts: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space.sm,
   },
   title: {
     ...type.section,

@@ -9,6 +9,10 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-19 · `apps/mobile/.maestro/subflows/rider-accept.yaml` · accept step · with a job in progress Accept is now off with "Finish your current job…" (one job at a time); the step taps Accept only when that line is not shown. Assertions unchanged
+
+- 2026-12-19 · `apps/mobile/src/features/rider/home-state.test.ts` · "puts a new pick first, even during a job" · one job at a time: rider Home now shows the job in hand before a new pick (the server allows one open errand per rider, and Accept is off while a job is in progress); replaced by "shows the job in hand first, even with a new pick (one job at a time)", plus "shows a new pick when there is no job in hand"
+
 - 2026-12-10 · `apps/mobile/.maestro/subflows/sign-in.yaml`, `apps/mobile/.maestro/subflows/customer-home.yaml` · sign-in and customer Home subflows · riders must set a PIN after sign-in and enter it after each relaunch, and new customers see a "Protect your account" offer after the place step (F1.12, ADR-042); the subflows set/enter PIN 2580, tap "Not now" on the fingerprint offer and "Skip" on the customer offer. Assertions unchanged
 
 - 2026-12-05 · `supabase/tests/cancel_goods_cases.test.sql` · "apps cannot settle a case", "web-admin (service role) can settle a case" and every `admin_resolve_cancel_case` call · `admin_resolve_cancel_case` gained a required `p_customer_at_fault boolean` (F1.2, 20251206120000; the five-argument version is dropped). The two privilege checks name the six-argument signature, and each call passes `false` as the new last argument; titles, inputs and expected results otherwise unchanged

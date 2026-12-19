@@ -22,6 +22,8 @@ import { readGrantedPosition } from "@/lib/rider-location";
 const WINDOW_HEIGHT = 360;
 const MAP_ZOOM = 15;
 const GO_SIZE = 132;
+/** The "GO" in the round button: a glyph sized to its 132 pt disc, above the type ramp's largest step (display 30). */
+const GO_TEXT = { fontSize: 40, lineHeight: 44 };
 
 /** Where the rider is: the phone's position if location is already allowed (never asks here), else the zone centre. */
 export function useRiderMapCenter(): { center: LatLng; known: boolean; ready: boolean } {
@@ -152,21 +154,35 @@ export function GoButton({
   );
 }
 
-/** Online and waiting: a calm pulsing ring where the button was, with what is happening under it. */
-export function WaitingRing({ title, body }: { title: string; body?: string }) {
+/**
+ * Where the button was when there is nothing to tap: a ring with what is happening under it. Pulses while waiting;
+ * still (`pulse={false}`) for a settled state such as being on a job.
+ */
+export function WaitingRing({
+  title,
+  body,
+  icon = "radio-outline",
+  pulse: pulsing = true,
+}: {
+  title: string;
+  body?: string;
+  icon?: IconName;
+  pulse?: boolean;
+}) {
   const reduce = useReducedMotion();
   const [pulse] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    if (reduce) return;
+    if (reduce || !pulsing) return;
     const loop = Animated.loop(
       Animated.timing(pulse, { toValue: 1, duration: 1800, easing: Easing.out(Easing.quad), useNativeDriver: true }),
     );
     loop.start();
     return () => loop.stop();
-  }, [reduce, pulse]);
+  }, [reduce, pulsing, pulse]);
   return (
     <View style={styles.go} accessible accessibilityLiveRegion="polite" accessibilityLabel={body ? `${title}. ${body}` : title}>
       <View style={styles.waitWrap}>
+        {pulsing ? (
         <Animated.View
           style={[
             styles.waitPulse,
@@ -176,8 +192,9 @@ export function WaitingRing({ title, body }: { title: string; body?: string }) {
             },
           ]}
         />
+        ) : null}
         <View style={styles.waitDisc}>
-          <Icon name="radio-outline" size={40} color={color.blue} />
+          <Icon name={icon} size={40} color={color.blue} />
         </View>
       </View>
       <Text style={styles.caption}>{title}</Text>
@@ -263,8 +280,7 @@ const styles = StyleSheet.create({
   },
   goText: {
     ...type.display,
-    fontSize: 40,
-    lineHeight: 44,
+    ...GO_TEXT,
     color: color.graphite,
   },
   caption: {

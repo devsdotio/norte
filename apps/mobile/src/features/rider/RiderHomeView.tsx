@@ -85,6 +85,8 @@ export function RiderHomeView(p: RiderHomeViewProps) {
           titleInBrandRow
           background={<RiderMapLayer {...me} />}
           eyebrow={p.tier != null ? `Tier ${p.tier} rider` : "Rider"}
+          eyebrowIcon={p.online ? "radio" : "power"}
+          eyebrowIconTone={p.online ? "success" : "muted"}
           title={p.online == null ? "Getting your status…" : p.online ? "You're online" : "You're offline"}
         >
           <RiderMapWindow
@@ -146,7 +148,7 @@ function OnMap(p: RiderHomeViewProps) {
     case "pick":
       return <WaitingRing title="New request below" />;
     case "job":
-      return <WaitingRing title="You're on a job" />;
+      return <WaitingRing icon="bicycle" pulse={false} title="You're on a job" />;
   }
 }
 
