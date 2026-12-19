@@ -3,7 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 
 import { readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
 import { preparePhotoForUpload } from "./photo-prep";
-import { forgetUpload, uploadOnce } from "./upload-once";
+import { takeLeftovers, uploadOnce } from "./upload-once";
 import { supabase } from "./supabase";
 import { friendlyError } from "./friendly-errors";
 import { riderErrorKind, type RiderErrorKind } from "./rider-errors";
@@ -141,7 +141,10 @@ export async function submitErrandReceipt(input: {
     return { error: "We couldn't save the receipt. Please try again." };
   }
 
-  forgetUpload(BUCKET, input.errandId, input.fileUri);
+  // Earlier photos of this receipt (retakes, refused submits) are no longer needed; the rider may remove their own
+  // unrecorded photos (20251224090000). Best effort: a failure leaves a file behind, nothing else.
+  const leftovers = takeLeftovers(BUCKET, input.errandId, path);
+  if (leftovers.length > 0) void supabase.storage.from(BUCKET).remove(leftovers).catch(() => undefined);
   const row = data as { id: string; status: string };
   return { errand: { id: row.id, status: row.status as ErrandStatus } };
 }
