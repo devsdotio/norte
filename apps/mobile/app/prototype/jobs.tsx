@@ -24,6 +24,7 @@ export default function JobsPrototype() {
   const [actingId, setActingId] = useState<string | null>(null);
   const [receiptAmount, setReceiptAmount] = useState("");
   const [photo, setPhoto] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [receiptGoods, setReceiptGoods] = useState(0);
   const [cash, setCash] = useState("");
   const [busy, setBusy] = useState(false);
@@ -95,7 +96,18 @@ export default function JobsPrototype() {
         amount: receiptAmount,
         onAmount: setReceiptAmount,
         photoAttached: photo,
-        onAttach: () => setPhoto(true),
+        onDone: () => {
+          setPhoto(true);
+          setSheetOpen(true);
+        },
+        onRetake: () => setPhoto(true),
+        sheetOpen: sheetOpen && job.status === ErrandStatus.Purchasing,
+        onClose: () => setSheetOpen(false),
+        // F6.5 stand-in: no customer to answer here, so it only says it was sent.
+        onAskApproval: () => {
+          setSheetOpen(false);
+          setProblem({ id: job.id, text: "Sent. The customer is asked to approve the new total." });
+        },
         busy,
         onSubmit: async () => {
           const n = Number.parseFloat(receiptAmount.replace(/,/g, ""));
@@ -114,6 +126,7 @@ export default function JobsPrototype() {
           setBusy(true);
           later(800, () => {
             setBusy(false);
+            setSheetOpen(false);
             setReceiptGoods(phpToCentavos(n));
             setActiveJobs((prev) => prev.map((j) => (j.id === job.id ? { ...j, status: ErrandStatus.InTransit } : j)));
           });

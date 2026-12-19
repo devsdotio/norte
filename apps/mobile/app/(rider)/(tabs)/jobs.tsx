@@ -82,6 +82,8 @@ export default function RiderJobsScreen() {
   const [budgets, setBudgets] = useState<Record<string, BudgetState>>({});
   const [budgetForms, setBudgetForms] = useState<Record<string, { open: boolean; amount: string; note: string }>>({});
   const [budgetBusyId, setBudgetBusyId] = useState<string | null>(null);
+  // Done shopping: the job whose receipt keypad sheet is open.
+  const [receiptSheetId, setReceiptSheetId] = useState<string | null>(null);
   // F5.2 — the job whose "Can't do this job?" dialog is open.
   const [releaseJob, setReleaseJob] = useState<ErrandRow | null>(null);
   const [releaseBusy, setReleaseBusy] = useState(false);
@@ -166,15 +168,25 @@ export default function RiderJobsScreen() {
     setForms((prev) => ({ ...prev, [job.id]: { ...(prev[job.id] ?? EMPTY_FORM), ...change } }));
   }
 
-  async function onPickReceipt(job: ErrandRow) {
+  /** The camera; true when a photo was taken. */
+  async function onPickReceipt(job: ErrandRow): Promise<boolean> {
     setJobError(job.id, null);
     const capture = await captureErrandReceiptPhoto();
     if ("error" in capture) {
       setJobError(job.id, capture.error);
-      return;
+      return false;
     }
-    if ("cancelled" in capture) return;
+    if ("cancelled" in capture) return false;
     editForm(job, { receiptImage: capture.photo });
+    return true;
+  }
+
+  /** Done shopping: the camera at once, then the keypad sheet. With a photo already taken, straight to the sheet. */
+  async function onDoneShopping(job: ErrandRow) {
+    if (formOf(job).receiptImage || (await onPickReceipt(job))) {
+      setJobError(job.id, null);
+      setReceiptSheetId(job.id);
+    }
   }
 
   function askOverCap(capCentavos: number): Promise<boolean> {
@@ -236,7 +248,9 @@ export default function RiderJobsScreen() {
 
     if (result.kind === "over_budget") {
       // F6.5: keep the photo and the total; the rider asks the customer, then submits again.
+      // The sheet's budget check was out of date: close it, so the card's ask form shows.
       setReceiptBusyId(null);
+      setReceiptSheetId(null);
       editBudget(job, { open: true, amount: receiptAmount });
       setJobError(job.id, "This is more than the budget. Ask the customer below, then submit the receipt again.");
       return;
@@ -244,11 +258,14 @@ export default function RiderJobsScreen() {
 
     if (result.error) {
       setReceiptBusyId(null);
+      haptics.error();
       setJobError(job.id, result.error);
       return;
     }
+    haptics.success();
     await work.jobsChanged();
     setReceiptBusyId(null);
+    setReceiptSheetId(null);
     editForm(job, { receiptAmount: "", receiptImage: null });
   }
 
@@ -297,8 +314,9 @@ export default function RiderJobsScreen() {
     setBudgetForms((prev) => ({ ...prev, [job.id]: { ...budgetFormOf(job), ...change } }));
   }
 
-  async function onAskBudget(job: ErrandRow) {
-    const totalPhp = Number.parseFloat(budgetFormOf(job).amount.replace(/,/g, ""));
+  /** `amountText`: the receipt sheet asks for its typed total; the card's form for its own. */
+  async function onAskBudget(job: ErrandRow, amountText = budgetFormOf(job).amount) {
+    const totalPhp = Number.parseFloat(amountText.replace(/,/g, ""));
     if (!Number.isFinite(totalPhp) || totalPhp <= 0) {
       setJobError(job.id, "Enter the new total.");
       return;
@@ -440,10 +458,19 @@ export default function RiderJobsScreen() {
       }}
       receiptFor={(job) => ({
         amount: formOf(job).receiptAmount,
-        onAmount: (text) => editForm(job, { receiptAmount: text }),
+        onAmount: (update) =>
+          setForms((prev) => {
+            const form = prev[job.id] ?? EMPTY_FORM;
+            return { ...prev, [job.id]: { ...form, receiptAmount: update(form.receiptAmount) } };
+          }),
         photoAttached: formOf(job).receiptImage != null,
-        onAttach: () => void onPickReceipt(job),
+        photoUri: formOf(job).receiptImage?.uri ?? null,
+        onDone: () => void onDoneShopping(job),
+        onRetake: () => void onPickReceipt(job),
+        sheetOpen: receiptSheetId === job.id && job.status === ErrandStatus.Purchasing,
+        onClose: () => setReceiptSheetId(null),
         onSubmit: () => void onSubmitReceipt(job),
+        onAskApproval: hasBudget(job) ? () => void onAskBudget(job, formOf(job).receiptAmount) : undefined,
         busy: receiptBusyId === job.id,
       })}
       settleFor={(job) => {
