@@ -52,7 +52,8 @@ export function IncomingJobCard({
       <View style={styles.top}>
         <StatusPill
           icon={expired ? "close-circle" : urgent ? "alarm-outline" : "timer-outline"}
-          tone={expired || urgent ? "danger" : "coral"}
+          // Calm until the last minute: Accept stays the only coral thing on the card.
+          tone={expired || urgent ? "danger" : "muted"}
           label={
             remaining == null ? "Waiting" : expired ? "Window expired" : `Confirm in ${formatCountdown(remaining)}`
           }
@@ -84,7 +85,7 @@ export function IncomingJobCard({
         ) : null}
       </View>
 
-      <JobMap job={job} height={120} />
+      <JobMap job={job} height={150} />
 
       {error ? <Notice>{error}</Notice> : null}
 

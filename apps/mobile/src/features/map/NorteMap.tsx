@@ -20,7 +20,7 @@ import {
   type MapPin,
   type MapPoint,
 } from "./map-html";
-import { MAP_AUTO_RETRIES, MapFallback } from "./MapFallback";
+import { MAP_AUTO_RETRIES, MAP_DRAWN_TIMEOUT_MS, MapFallback, MapLoading } from "./MapFallback";
 import { PIN_COLORS } from "./pin-colors";
 
 /**
@@ -79,6 +79,8 @@ export function NorteMap(props: NorteMapProps) {
   const web = useRef<MapWebViewHandle>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  // False until the tiles have drawn: a cover hides the half-loaded map.
+  const [drawn, setDrawn] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   // Quiet reloads before showing "Map didn't load": a first load on a weak signal often fails once.
   const autoRetries = useRef(0);
@@ -102,16 +104,31 @@ export function NorteMap(props: NorteMapProps) {
     if (ready) send({ cmd: "setPins", pins: pins ?? [], fit: fitPins, padding: fitPadding });
   }, [ready, pins, fitPins, fitPadding]);
 
+  // Lift the cover anyway if "drawn" never comes (slow tiles, or a page that hangs before "ready"),
+  // so the cover can't hide the map for good. Counted from each (re)load of the page.
+  useEffect(() => {
+    if (drawn) return;
+    const t = setTimeout(() => setDrawn(true), MAP_DRAWN_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [drawn, reloadKey]);
+
   function onMessage(event: WebViewMessageEvent) {
     const m = parseMapMessage(event.nativeEvent.data);
     if (!m) return;
     if (m.type === "ready") {
       setFailed(false);
       setReady(true);
+    } else if (m.type === "drawn") {
+      setDrawn(true);
     } else if (m.type === "error") {
       if (autoRetries.current < MAP_AUTO_RETRIES) {
         autoRetries.current += 1;
-        setTimeout(() => setReloadKey((k) => k + 1), 800 * autoRetries.current);
+        setTimeout(() => {
+          // A fresh page: wait for its own "ready" (so pins go to it) and cover it until it draws.
+          setReady(false);
+          setDrawn(false);
+          setReloadKey((k) => k + 1);
+        }, 800 * autoRetries.current);
       } else setFailed(true);
     } else if (m.type === "center") {
       onCenter.current?.({ lng: m.lng, lat: m.lat });
@@ -126,6 +143,7 @@ export function NorteMap(props: NorteMapProps) {
           autoRetries.current = 0;
           setFailed(false);
           setReady(false);
+          setDrawn(false);
           setReloadKey((k) => k + 1);
         }}
       />
@@ -159,6 +177,7 @@ export function NorteMap(props: NorteMapProps) {
         }}
         style={styles.web}
       />
+      {drawn ? null : <MapLoading />}
     </View>
   );
 }

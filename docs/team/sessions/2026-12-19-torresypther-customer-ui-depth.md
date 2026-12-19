@@ -14,7 +14,7 @@ shadows, visual hierarchy, typography on the ramp, icons, and the UI/UX rules. T
 had a full rules audit on 2026-12-16 (`docs/plans/2026-12-16-rider-ui-ux-audit.md`), so this pass
 targets the customer side and the shared kit/tokens.
 
-## Done (uncommitted on `xyp-frontend`)
+## Done (committed `dd8e065` on `xyp-frontend`, not pushed)
 - `packages/shared/src/brand/design-tokens.ts`: every **outer** (non-inset) layer of `uiDepth` is about
   30% fainter (e.g. `buttonAccent` coral glow 0.35 → 0.24, `headerBlue` 0.38 → 0.24, `header` 0.22 →
   0.14, `AMBIENT` 0.06 → 0.045). The inset bevels (`*_EDGE`, `pressed`, `well*`, `focus`) are
@@ -38,6 +38,28 @@ targets the customer side and the shared kit/tokens.
   vertical only, because the chips sit 4 pt apart in one horizontal row.
 - WORKBOARD claim added.
 
+## Done after the commit (uncommitted): rider incoming job card + calmer rider palette
+Asked from a screenshot of the incoming job card (half-drawn map, colour-only legend, two corals).
+The developer chose "same brand, calmer use": coral only for each rider screen's one main action.
+- `src/features/map/map-html.ts`: the page sends a new `{ type: "drawn" }` once the view is idle after
+  `setPins` (`map.once("idle")` + `triggerRepaint`); `parseMapMessage` accepts it (test in `map-html.test.ts`).
+- `NorteMap.tsx` / `NorteMap.web.tsx`: a "Loading map…" cover (`MapLoading` in `MapFallback.tsx`) until
+  `drawn`, lifted after `MAP_DRAWN_TIMEOUT_MS` (8 s) anyway; customer maps get it too. The half-drawn map in
+  the screenshot was tiles still loading; it could not be reproduced once loaded (Playwright, 390 and 402 px).
+- `IncomingJobCard.tsx`: countdown pill `muted` until the last minute (then `danger`); map 120 → 150 pt
+  (same as the active job card).
+- `JobMap.tsx`: legend is pin icons in the pin colours plus words ("Store", "Drop-off", "Any nearby store",
+  "… store to drop-off") instead of "Coral: drop-off · any nearby store".
+- Rider registration: "Capture"/"Take photo"/"Selfie" pills and upload spinners coral → blue
+  (`documents.tsx`, `vehicle.tsx`); rider account switch track coral → blue (`rider-account.tsx`), and the app-lock switch on both sides.
+- Kept coral: main actions, the suki heart/pill, registration icon tiles (`ListRow iconTone` has no blue).
+- Checked in the web prototype with headless Chromium (`/prototype/jobs`, tiles delayed to see the cover).
+  typecheck pass; 954 tests (mobile 327); lint 245. An independent checker reviewed it; fixed from its report: the app-lock switch
+  (`AppLockSettings.tsx`, both sides) is blue too, so rider Account doesn't show a blue and a coral switch;
+  an auto-reload after a map error now resets `ready`/`drawn` (also fixes pins going to the old page, a
+  bug from before); the cover's 12 s fallback counts from each page load, so a page that hangs before
+  "ready" can't keep it up.
+
 ## Decisions
 - Softening is done once in the shared tokens, so customer, rider **and web admin** (tailwind reads
   `uiDepth`) move together.
@@ -56,6 +78,8 @@ targets the customer side and the shared kit/tokens.
   merging it conflicts in `ActiveJobCard.tsx`, `WORKBOARD.md`, and `tsconfig.tsbuildinfo` (keep deleted).
 
 ## Verification
+- Web prototype started (`npx expo start --web` in `apps/mobile`, port 8081) and the bundle builds
+  (1287 modules); the rider screens were not looked at by the agent.
 - `pnpm typecheck` 3/3 pass; `pnpm test` 953 pass (shared 599, mobile 326, web-admin 28), before and
   after; mobile lint 0 errors / 245 warnings (at the ratchet); shared lint clean.
 

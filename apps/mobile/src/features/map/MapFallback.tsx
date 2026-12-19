@@ -1,6 +1,19 @@
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { EmptyState, KitButton, color } from "@/components/kit";
+import { EmptyState, KitButton, color, space, type } from "@/components/kit";
+
+/** ms after the map page starts loading before the loading cover lifts anyway (a "drawn" that never comes). Same as the page's own load timeout. */
+export const MAP_DRAWN_TIMEOUT_MS = 12000;
+
+/** Covers the map until its tiles have drawn, so a half-loaded map never shows. */
+export function MapLoading() {
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.loading]} pointerEvents="none">
+      <ActivityIndicator color={color.blue} />
+      <Text style={styles.loadingText}>Loading map…</Text>
+    </View>
+  );
+}
 
 /** Shown when the map page or its tiles cannot load (offline, blocked CDN). */
 /** Quiet reloads after a failed load before the fallback shows. */
@@ -21,4 +34,12 @@ export function MapFallback({ style, onRetry }: { style?: StyleProp<ViewStyle>; 
 
 const styles = StyleSheet.create({
   box: { alignItems: "center", justifyContent: "center", backgroundColor: color.lavenderSoft },
+  loading: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.sm,
+    backgroundColor: color.lavenderSoft,
+  },
+  loadingText: { ...type.caption, color: color.textMuted },
 });

@@ -56,6 +56,13 @@ describe("parseMapMessage", () => {
     expect(parseMapMessage({ type: "ready" })).toBeNull();
     expect(parseMapMessage("x".repeat(5000))).toBeNull();
   });
+  it("accepts drawn, and the page sends it once the view is idle after pins are set", () => {
+    expect(parseMapMessage(msg({ type: "drawn" }))).toEqual({ type: "drawn" });
+    expect(parseMapMessage(JSON.stringify({ source: "other", type: "drawn" }))).toBeNull();
+    const html = buildMapHtml(opts);
+    expect(html).toContain('map.once("idle"');
+    expect(html).toContain('send({ type: "drawn" })');
+  });
 });
 
 describe("map commands", () => {

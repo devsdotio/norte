@@ -28,6 +28,8 @@ export const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 /** Messages the page sends to the app. */
 export type MapMessage =
   | { type: "ready" }
+  /** The map has finished drawing its tiles after the pins were set (the host stops showing "Loading map…"). */
+  | { type: "drawn" }
   | { type: "center"; lng: number; lat: number; zoom: number }
   | { type: "error"; message: string };
 
@@ -56,6 +58,7 @@ export function parseMapMessage(raw: unknown): MapMessage | null {
   }
   if (m.source !== MAP_MESSAGE_SOURCE) return null;
   if (m.type === "ready") return { type: "ready" };
+  if (m.type === "drawn") return { type: "drawn" };
   if (m.type === "center" && inWorld(m.lng, m.lat) && finite(m.zoom)) {
     return { type: "center", lng: m.lng as number, lat: m.lat as number, zoom: m.zoom };
   }
@@ -283,6 +286,9 @@ export function buildMapHtml(opts: MapPageOptions): string {
       markers.push(marker.setLngLat([p.lng, p.lat]).addTo(map));
       bounds.extend([p.lng, p.lat]);
     });
+    // Tell the host once everything in view has drawn; the repaint makes sure "idle" fires even if nothing moved.
+    map.once("idle", function () { send({ type: "drawn" }); });
+    map.triggerRepaint();
     if (!fit || markers.length === 0) return;
     if (markers.length === 1) map.jumpTo({ center: bounds.getCenter(), zoom: Math.max(map.getZoom(), 15) });
     else map.fitBounds(bounds, { padding: padding || 48, maxZoom: 16, duration: 0 });

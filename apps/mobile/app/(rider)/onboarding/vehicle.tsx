@@ -400,11 +400,11 @@ export default function RiderVehicleScreen() {
             onPress={() => void onCapture()}
             right={
               capturing ? (
-                <ActivityIndicator color={color.coral} />
+                <ActivityIndicator color={color.blue} />
               ) : photoDone ? (
                 <StatusPill tone="muted" label="Retake" />
               ) : (
-                <StatusPill tone="coral" icon="camera" label="Take photo" />
+                <StatusPill tone="blue" icon="camera" label="Take photo" />
               )
             }
           />
