@@ -38,7 +38,7 @@ closed top-ups) with no way to do it. Give ops a place to set a support phone an
 - Not tried on a phone (does `tel:` open the dialer; does `m.me` open Messenger).
 
 ## Verification
-- `node scripts/test-db-hosted.mjs --with-migration …` (rolled back): `support_contact` 26/26, `permission_matrix` 11/11.
+- `node scripts/test-db-hosted.mjs --with-migration …` (rolled back): `support_contact` 26/26, `permission_matrix` 11/11. After merging #78: all 37 SQL files pass with `20251225090000` and `20251226090000` applied, once `rider_trust_lock`'s "anon can execute nothing" check allowed `support_contact()` (logged in TEST_CHANGES).
 - Unit: shared `support-contact` 8, mobile `support-contact` 7. `pnpm verify` passes (shared 637, mobile 358, admin 28; admin build and Android bundle); the first run hit a 5 s timeout in `commission-rate.test.ts` while Metro ran alongside, rerun alone it passed.
 - Browser prototype: Call Norte / Message on Facebook on the code screen (once Resend is available), the customer Account Help section and the on-hold notice. The rider job card, customer errand card, credit, review and privacy screens were not opened.
 - rls-reviewer: nothing blocking; its test and naming suggestions applied.
