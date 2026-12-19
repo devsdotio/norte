@@ -469,9 +469,19 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 
 ## ADR-046 — Tips are not recorded at settlement
 
-**Status:** Accepted (2026-12-16, developer), migration `20251219090000` (not on hosted yet).
+**Status:** Accepted (2026-12-16, developer), migration `20251219090000` (on hosted 2026-12-17).
 
 - The rider's settle screen no longer asks for a tip, and `rider_settle_errand` records `tip_centavos = 0` whatever the app sends (older apps still settle).
 - **Why:** only the rider typed the tip and the customer never confirmed it, so a rider could log the customer's change as a tip. It only fed the rider's own earnings line and added a field to the busiest screen.
 - Cash above the amount due is recorded as change. What the customer tells the rider to keep stays between them, off Norte's records.
 - **Rejected:** a tip limit set by ops (still unconfirmed by the customer); a customer-confirmed tip (a new flow for little gain in the pilot).
+
+## ADR-047 — GitHub Actions runs only by hand
+
+**Status:** Accepted (2026-12-19, developer). Changes ADR-034's "HTTP flows on every PR" and its nightly schedule.
+
+- `ci.yml` and `nightly-e2e.yml` trigger only on `workflow_dispatch`: no runs on PRs, pushes to `main`/`staging`, or a schedule.
+- Before a PR, run `pnpm verify` (typecheck, lint, check-tests against `origin/staging`, unit tests, fare fixture, Edge Function tests), plus `pnpm test:db:hosted` when SQL changes. The PR template asks for it.
+- **Why:** the repo is private on GitHub Free (2,000 Actions minutes a month). In December ~170 CI runs (three billed jobs each) and ~30 e2e runs used all of it by the 16th; further minutes are billed. No branch rule requires CI, so merges are not blocked.
+- **Cost:** the e2e flows, races and device tests no longer run unless someone starts them, and nothing checks a PR if the author skips `pnpm verify`. Start CI by hand for risky changes, or put the triggers back when the repo goes public or gets more minutes.
+- **Rejected:** keeping CI on PRs only (still ~6–8 min per push); a self-hosted runner (a machine to keep up).
