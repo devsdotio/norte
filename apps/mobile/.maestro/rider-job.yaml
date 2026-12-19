@@ -28,8 +28,8 @@ name: Rider completes the Pabili
     env:
       LABEL: "Start shopping"
 
-# Receipt, if the job is still shopping. The photo is held in memory until Submit, so a retry
-# takes it again.
+# Receipt, if the job is still shopping: Done shopping → camera → total on the keypad sheet → swipe.
+# The photo is held in memory until the swipe, so a retry takes it again.
 # "Current" sits at the top of Jobs ("Jobs" also names the tab, which is always on screen).
 - scrollUntilVisible:
     element: "Current"
@@ -37,42 +37,35 @@ name: Rider completes the Pabili
     timeout: 10000
     optional: true
 - scrollUntilVisible:
-    element: "Take receipt photo"
+    element: "Done shopping"
     centerElement: true
     direction: DOWN
     timeout: 30000
     optional: true
 - runFlow:
     when:
-      visible: "Take receipt photo"
+      visible: "Done shopping"
     commands:
-      - scrollUntilVisible:
-          element:
-            id: "receipt-total"
-          direction: UP
-      - tapOn:
-          id: "receipt-total"
-      # Under the new customer's ₱300 limit, so no over-limit question.
-      - inputText: "240"
-      - hideKeyboard
-      - scrollUntilVisible:
-          element: "Take receipt photo"
-          centerElement: true
-          direction: DOWN
-      - tapOn: "Take receipt photo"
+      - tapOn: "Done shopping"
       - runFlow: subflows/camera-photo.yaml
-      - scrollUntilVisible:
-          element: "Photo taken. Retake it"
-          direction: DOWN
-          timeout: 30000
-      - scrollUntilVisible:
-          element: "Submit receipt & head out"
-          centerElement: true
-          direction: DOWN
-          timeout: 30000
-      - tapOn: "Submit receipt & head out"
       - extendedWaitUntil:
-          notVisible: "Submit receipt & head out"
+          visible: "Receipt total"
+          timeout: 30000
+      # Under the new customer's ₱300 limit, so no over-limit question.
+      - tapOn:
+          id: "receipt-key-2"
+      - tapOn:
+          id: "receipt-key-4"
+      - tapOn:
+          id: "receipt-key-0"
+      - assertVisible: "₱240"
+      # The swipe sits at the bottom of the sheet; drag its knob from the left edge to the right.
+      - swipe:
+          start: "12%, 94%"
+          end: "96%, 94%"
+          duration: 600
+      - extendedWaitUntil:
+          notVisible: "Receipt total"
           timeout: 60000
 
 - runFlow: subflows/rider-dropoff-settle.yaml

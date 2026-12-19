@@ -32,16 +32,28 @@ import { CustomerLine } from "./CustomerLine";
 import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
 import { newCustomerSpendLine } from "./over-cap";
+import { ReceiptSheet } from "./ReceiptSheet";
 
 import { ContactNorte } from "@/features/shared/ContactNorte";
 import { pesoFromCentavos as peso } from "@/features/shared/money";
 
+/** Done shopping (spec 2026-12-19 §4.3): camera, then the total on a keypad sheet, then a swipe. */
 export type ReceiptForm = {
   amount: string;
-  onAmount: (text: string) => void;
+  /** From the latest value, so two quick taps in one frame both count. */
+  onAmount: (update: (prev: string) => string) => void;
   photoAttached: boolean;
-  onAttach: () => void;
+  /** Shown in the sheet; absent in the prototype. */
+  photoUri?: string | null;
+  /** Done shopping: the camera if there is no photo yet, then the sheet. */
+  onDone: () => void;
+  onRetake: () => void;
+  sheetOpen: boolean;
+  /** Closes the sheet; the photo and the total are kept. */
+  onClose: () => void;
   onSubmit: () => void;
+  /** F6.5: over what the rider may spend, the swipe asks the customer for the typed total. */
+  onAskApproval?: () => void;
   busy: boolean;
 };
 
@@ -202,34 +214,23 @@ export function ActiveJobCard({
 
       {isPabili && job.status === ErrandStatus.Purchasing ? (
         <View style={styles.stage}>
-          <Text style={styles.stageTitle}>Receipt</Text>
-          <Text style={styles.stageHint}>Photograph the store receipt, then head to the customer.</Text>
+          <Text style={styles.stageTitle}>Shopping</Text>
+          <Text style={styles.stageHint}>
+            {receipt.photoAttached
+              ? "Receipt photo taken. Enter the total to head out."
+              : "Paid? Tap Done shopping and snap the receipt."}
+          </Text>
           {budget ? <BudgetRequestForm form={budget} locked={locked} /> : null}
-          <TextField
-            label="Receipt total"
-            testID="receipt-total"
-            prefix="₱"
-            keyboardType="decimal-pad"
-            value={receipt.amount}
-            onChangeText={receipt.onAmount}
-            placeholder="0.00"
-          />
-          <KitButton
-            variant="outline"
-            icon={receipt.photoAttached ? "checkmark-circle" : "camera-outline"}
-            label={receipt.photoAttached ? "Photo taken. Retake it" : "Take receipt photo"}
-            onPress={receipt.onAttach}
-            disabled={receipt.busy || locked}
-          />
-          {problem}
+          {receipt.sheetOpen ? null : problem}
           <KitButton
             variant={mainVariant}
-            label="Submit receipt & head out"
-            icon="arrow-forward"
-            onPress={receipt.onSubmit}
+            label={receipt.photoAttached ? "Enter receipt total" : "Done shopping"}
+            icon={receipt.photoAttached ? "keypad-outline" : "camera-outline"}
+            onPress={receipt.onDone}
             loading={receipt.busy}
             disabled={receipt.busy || locked}
           />
+          <ReceiptSheet job={job} receipt={receipt} budget={budget} error={error ?? null} locked={locked} />
         </View>
       ) : job.status === ErrandStatus.InTransit ? (
         <View style={styles.stage}>
