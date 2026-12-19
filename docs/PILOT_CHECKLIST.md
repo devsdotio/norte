@@ -54,7 +54,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 | O4 | Cancels a stuck errand with a reason; the rider's float is released and the reason logged | ⚠️ Built (`admin_cancel_errand`, SQL test); not yet clicked in admin (2026-12-10: no open errand on hosted to cancel) | Admin + SQL `admin_cancel_errand` | F7.4 |
 | O5 | A Pabili cancelled after the rider paid shows under **To settle**; ops records the outcome (paid back + amount, kept goods, returned, nothing bought) | ⚠️ Built (`errand_cancel_cases`, SQL test); not yet clicked in admin (2026-12-10: To settle is 0 on hosted) | Admin + SQL `cancel_goods_cases` | F7.4 |
 | O6 | Sees a reported chat message, reads that errand's chat with its photos, and marks the report reviewed | ⚠️ built (F5.5, SQL `errand_chat`); on hosted 2026-12-12, not yet clicked in admin | Admin + SQL | F5.5 |
-| O7 | Sets the support phone or Facebook link in Settings; the app's **Call Norte** / **Message on Facebook** buttons dial or open it, also on the code screen before sign-in | ⚠️ built (F7.4, SQL `support_contact`); migration not on hosted yet, not tried on a phone | Admin + device | F7.4 |
+| O7 | Sets the support phone or Facebook link in Settings; the app's **Call Norte** / **Message on Facebook** buttons dial or open it, also on the code screen before sign-in | ⚠️ built (F7.4, SQL `support_contact`); on hosted 2026-12-19; no contact entered in Settings yet, not tried on a phone | Admin + device | F7.4 |
 
 ## Order of work
 

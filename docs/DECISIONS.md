@@ -500,7 +500,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 
 ## ADR-049 — A cancelled Padeliver after pickup opens a parcel case
 
-**Status:** Accepted (2026-12-19, developer), migration `20251225090000` (not on hosted yet). Closes the "Known gap" in ADR-048.
+**Status:** Accepted (2026-12-19, developer), migration `20251225090000` (on hosted 2026-12-19). Closes the "Known gap" in ADR-048.
 
 - When ops cancels a Padeliver in `picking_up` or `in_transit` (`admin_cancel_errand`), `release_errand_float_on_cancel` opens a "to settle" case of kind `parcel` in `errand_cancel_cases`. A Padeliver cancelled earlier (`confirmed` or before) opens none.
 - The case is about **custody only**: no amounts, and the rider's declared cash is not touched (a Padeliver needs no rider cash; the delivery fee was never collected). Ops closes it with where the parcel ended up: returned to the seller, delivered to the customer, or never picked up. The "customer's fault" answer (F1.2) is asked as for a goods case.
