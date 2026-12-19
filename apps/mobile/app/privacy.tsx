@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { StyleSheet, Text } from "react-native";
 
 import { AppHeader, AppScreen, Card, color, space, type } from "@/components/kit";
+import { ContactNorte } from "@/features/shared/ContactNorte";
 
 /** The customer privacy notice (F1.2) as plain text; opened from the Name step. */
 export default function PrivacyScreen() {
@@ -25,6 +26,7 @@ export default function PrivacyScreen() {
           </Text>
         ))}
         <Text style={[styles.version, styles.gap]}>{`Version ${CUSTOMER_PRIVACY_VERSION}`}</Text>
+        <ContactNorte />
       </Card>
     </AppScreen>
   );

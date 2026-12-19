@@ -35,6 +35,7 @@ import {
   type,
 } from "@/components/kit";
 import { onboardingHeader } from "@/features/rider/OnboardingHeader";
+import { ContactNorte } from "@/features/shared/ContactNorte";
 import { SideSwitchFooter } from "@/features/shared/SideSwitchRow";
 import { useOnboardingNav } from "@/features/rider/onboarding-flow";
 import { TIER } from "@/features/shared/tiers";
@@ -254,6 +255,7 @@ export default function RiderReviewScreen() {
       }
     >
       {error ? <Notice>{error}</Notice> : null}
+      {status === KycStatus.Suspended || status === KycStatus.Rejected ? <ContactNorte /> : null}
       {editable && !hasConsent ? (
         <Notice>
           Consent is missing — retake any document so we can record it.

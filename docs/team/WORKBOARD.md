@@ -3,11 +3,12 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-19 · by Rendyll with Claude Code (migrations pushed)
+**Last updated:** 2026-12-19 · by Rendyll with Claude Code (F7.4 support contact built)
 
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
+- F7.4 support contact (pilot-safety PR 4) · `feat/F7.4-support-contact` · 2026-12-19 · built, PR to staging · ops sets a support phone / Facebook link in admin Settings; Call Norte / Message on Facebook buttons wherever the app says to contact Norte, before sign-in too · migration `20251226090000` **not on hosted** · no button until ops enters a value · not tried on a phone
 - Tooling guards · `chore/tooling-guards` · 2026-12-19 · merged to staging (#77) · admin server client is `server-only` (a client import fails the build); `pnpm verify` now builds the admin and bundles the app (`build:check`, ~3 min); check-tests also fails a test that kept its title but asserts less · no migration, no app change
 - Settle amount · `fix/settle-receipt-lookup` · 2026-12-19 · merged to staging (#72) · a failed receipt lookup no longer shows fees alone as the amount to collect; the settle step shows Retry and Complete stays off · app only, no migration · not tried on a phone
 - Photo leftovers · `fix/photo-leftovers` · 2026-12-19 · merged to staging (#76) · riders' retaken/refused receipt photos and replaced drop-off photos are removed once the real one is recorded; a retried chat send uploads its photo once · migration `20251224090000` on hosted 2026-12-19, app change ships with the next build · not tried on a phone

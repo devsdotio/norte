@@ -21,6 +21,7 @@ import { formatLocationTime, kycLabelFor } from "@/features/rider/catalog";
 import { creditSummaryDetail, needsCreditToGoOnline } from "@/features/rider/credit-catalog";
 import { useRiderWork } from "@/features/rider/rider-work";
 import { AccountCard } from "@/features/shared/AccountCard";
+import { HelpSection } from "@/features/shared/ContactNorte";
 import { peso, pesoFromCentavos } from "@/features/shared/money";
 import { SideSwitchRow } from "@/features/shared/SideSwitchRow";
 import { useAuth } from "@/lib/auth-context";
@@ -237,6 +238,7 @@ export default function RiderAccountScreen() {
         onSignOut={() => void onSignOut()}
         switchRow={<SideSwitchRow />}
       />
+      <HelpSection key="help" />
     </AppScreen>
   );
 }
