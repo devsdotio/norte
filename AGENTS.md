@@ -95,7 +95,7 @@ Both devs run the same local tools, so use them before opening or grepping files
 pnpm install
 pnpm typecheck
 pnpm test
-pnpm verify                               # before a PR: what CI used to run (CI is by hand only, ADR-047)
+pnpm verify                               # before a PR: what CI used to run + admin and app builds (CI is by hand only, ADR-047)
 pnpm check:tests                          # existing tests still in place
 pnpm test:functions                       # Edge Function logic (Node 22.18+)
 node scripts/ai-setup.mjs                 # once per dev: graphify + knowledge graph + git hooks (free)

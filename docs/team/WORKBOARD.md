@@ -3,13 +3,14 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-19 · by Rendyll with Claude Code (photo leftovers)
+**Last updated:** 2026-12-19 · by Rendyll with Claude Code (tooling guards)
 
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
-- Photo leftovers · `fix/photo-leftovers` · 2026-12-19 · merged to staging (#76) · riders' retaken/refused receipt photos and replaced drop-off photos are removed once the real one is recorded; a retried chat send uploads its photo once · **migration `20251224090000` to push after merge**, app change ships with the next build · not tried on a phone
+- Tooling guards · `chore/tooling-guards` · 2026-12-19 · merged to staging (#77) · admin server client is `server-only` (a client import fails the build); `pnpm verify` now builds the admin and bundles the app (`build:check`, ~3 min); check-tests also fails a test that kept its title but asserts less · no migration, no app change
 - Settle amount · `fix/settle-receipt-lookup` · 2026-12-19 · merged to staging (#72) · a failed receipt lookup no longer shows fees alone as the amount to collect; the settle step shows Retry and Complete stays off · app only, no migration · not tried on a phone
+- Photo leftovers · `fix/photo-leftovers` · 2026-12-19 · merged to staging (#76) · riders' retaken/refused receipt photos and replaced drop-off photos are removed once the real one is recorded; a retried chat send uploads its photo once · **migration `20251224090000` to push after merge**, app change ships with the next build · not tried on a phone
 - No give-back after pickup (ADR-048) · `fix/padeliver-pickup-proof` · 2026-12-19 · merged to staging (#75) · a Padeliver can't be given back once the rider taps Head to pickup (rider or 30-min timeout); a stalled pickup is flagged Stuck · **migration `20251223090000` to push after merge** · no app build needed
 - Offline sign-out · `fix/rider-offline-sign-out` · 2026-12-19 · merged to staging (#74) · riders (and customers) can sign out without signal; the phone signs out locally and an online rider is cleaned up by `expire_stale_jobs` · app only, no migration · not tried on a phone
 - Payment choice · `fix/payment-choice-reset` · 2026-12-19 · merged to staging (#73) · the Pabili form no longer resets the customer's own payment pick when their record loads late or a reload fails; it re-suggests only when the budget crosses the limit · app + shared rule, no migration · not tried on a phone
