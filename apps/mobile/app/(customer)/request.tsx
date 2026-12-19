@@ -4,7 +4,7 @@ import {
   centavosToPhp,
   formatPlace,
   isErrandOpen,
-  defaultPaymentChoice,
+  nextPaymentChoice,
   newCustomerGoodsLimit,
   phpToCentavos,
   quoteIsFresh,
@@ -210,13 +210,19 @@ export default function PabiliRequestScreen() {
   }, [loadTrust]);
   const goodsLimit = trust ? newCustomerGoodsLimit(trust.deliveredCount, trust.settings) : null;
 
-  // F2.4 (partial) — who pays the store. Re-suggested only when the budget crosses
-  // the limit, so the customer's own choice survives further typing.
+  // F2.4 (partial) — who pays the store. Re-suggested only when the budget crosses the limit; a late or
+  // failed read of the customer's record never resets their own pick (`nextPaymentChoice`).
   const [paymentChoice, setPaymentChoice] = useState<PabiliPaymentChoice>(SettlementMode.RiderFrontsCod);
-  const suggestedChoice = defaultPaymentChoice(budgetCentavos ?? 0, goodsLimit);
-  useEffect(() => {
-    setPaymentChoice(suggestedChoice);
-  }, [suggestedChoice]);
+  const [choiceTouched, setChoiceTouched] = useState(false);
+  // null while the record isn't loaded; an experienced customer (no limit) is never over.
+  const overLimit = trust == null ? null : goodsLimit != null && (budgetCentavos ?? 0) > goodsLimit;
+  const [seenOverLimit, setSeenOverLimit] = useState<boolean | null>(null);
+  if (overLimit !== seenOverLimit) {
+    setSeenOverLimit(overLimit);
+    setPaymentChoice((current) =>
+      nextPaymentChoice({ current, touched: choiceTouched, prevOver: seenOverLimit, over: overLimit }),
+    );
+  }
 
   /** Ask the server for a fee; only the newest request's answer is kept. */
   const requestQuote = useCallback(async (): Promise<DeliveryQuote | null> => {
@@ -732,7 +738,10 @@ export default function PabiliRequestScreen() {
         }}
         payment={{
           choice: paymentChoice,
-          onChoice: setPaymentChoice,
+          onChoice: (choice) => {
+            setChoiceTouched(true);
+            setPaymentChoice(choice);
+          },
           capHint: trust && goodsLimit !== null ? newCustomerCapHint(trust.settings) : null,
         }}
         form={{
