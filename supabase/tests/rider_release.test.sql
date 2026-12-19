@@ -204,11 +204,12 @@ select public.customer_select_rider(pg_temp.eid('rl parcel'), pg_temp.u('d1'));
 select pg_temp.as_('d1');
 select public.rider_accept_errand(pg_temp.eid('rl parcel'));
 select public.rider_advance_errand(pg_temp.eid('rl parcel'), 'picking_up');
-select is((select status from public.rider_release_errand(pg_temp.eid('rl parcel'), 'too_far')), 'awaiting_rider',
-  'a Padeliver can be given back on the way to the pickup');
+-- 20251223090000: once heading to the pickup the parcel may be in hand, so only ops can take the job back.
+select throws_like(format('select public.rider_release_errand(%L, %L)', pg_temp.eid('rl parcel'), 'too_far'),
+  '%can''t be given back%', 'a Padeliver can''t be given back once heading to the pickup');
 reset role;
-select is((select from_status from public.errand_rider_releases where errand_id = pg_temp.eid('rl parcel')), 'picking_up',
-  'from picking up');
+select is((select status from public.errands where id = pg_temp.eid('rl parcel')), 'picking_up',
+  'it stays picking up');
 
 -- 8. Nobody writes releases directly ------------------------------------------------------------------
 select ok(not has_table_privilege('authenticated', 'public.errand_rider_releases', 'insert')

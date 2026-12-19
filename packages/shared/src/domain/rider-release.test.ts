@@ -11,15 +11,17 @@ const SQL = readFileSync(
   join(__dirname, "../../../../supabase/migrations/20251217090000_rider_release_and_freshness.sql"),
   "utf8",
 );
+// rider_release_errand as it is today (only the status check changed).
+const CURRENT_SQL = readFileSync(join(__dirname, "../../../../supabase/migrations/20251223090000_padeliver_no_giveback_after_pickup.sql"), "utf8");
 
 describe("riderReleasable", () => {
-  it("is true only while nothing is in hand: confirmed, or on the way to a pickup", () => {
+  it("is true only before the rider starts: confirmed", () => {
     const allowed = Object.values(ErrandStatus).filter(riderReleasable);
-    expect(allowed.sort()).toEqual([ErrandStatus.Confirmed, ErrandStatus.PickingUp].sort());
+    expect(allowed).toEqual([ErrandStatus.Confirmed]);
   });
 
   it("matches the statuses rider_release_errand accepts", () => {
-    expect(SQL).toContain("if v_row.status not in ('confirmed', 'picking_up') then");
+    expect(CURRENT_SQL).toContain("if v_row.status <> 'confirmed' then");
   });
 });
 

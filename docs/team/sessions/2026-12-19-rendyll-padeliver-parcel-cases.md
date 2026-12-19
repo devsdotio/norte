@@ -36,8 +36,7 @@ parcel that may still be with the rider. Now it opens a "to settle" case ops can
   column (ADR-049). The F1.2 "customer's fault" answer is still required when settling.
 
 ## Not done / loose ends
-- ADR-048 (on PR #75's branch, not on staging) still says "Known gap … until a parcel case exists". Once #75 is
-  merged, change that bullet to "Closed by ADR-049 (`20251225090000`)".
+- #75 merged while this PR was open; staging merged in and ADR-048's "Known gap" bullet now says it is closed by ADR-049.
 - Admin view not checked in a browser (no parcel case exists on hosted until the migration is pushed).
 - The rider app doesn't show the case (riders can read their own rows; no screen yet, same as goods cases).
 
@@ -48,6 +47,6 @@ parcel that may still be with the rider. Now it opens a "to settle" case ops can
 - `rls-reviewer`: no blocking issues; its fix (ADR-048 is only on #75) and nits applied as comments/ADR wording.
 
 ## For Dev B
-- Migration `20251225090000_padeliver_parcel_cases.sql` is **not on hosted**. Push it after #75/#76
-  (`20251223090000`, `20251224090000`) are on hosted, with the developer's go-ahead.
+- Migration `20251225090000_padeliver_parcel_cases.sql` is **not on hosted**. Push it after `20251223090000` (#75, merged)
+  and `20251224090000` (#76) are on hosted, with the developer's go-ahead.
 - `errand_cancel_cases` rows now have `kind`; code that lists cases should not assume a Pabili.
