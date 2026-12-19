@@ -22,6 +22,7 @@ export * from "./domain/errand-chat";
 export * from "./domain/ratings";
 export * from "./domain/rider-release";
 export * from "./domain/job-timeouts";
+export * from "./domain/support-contact";
 export * from "./domain/goods-budget";
 export * from "./domain/suki";
 export * from "./domain/match";

@@ -4,6 +4,7 @@ import { StyleSheet, Text } from "react-native";
 import { AppHeader, AppScreen, Card, ListRow, Section, color, font } from "@/components/kit";
 import { OnHoldNotice } from "@/features/customer/OnHold";
 import { AccountCard } from "@/features/shared/AccountCard";
+import { HelpSection } from "@/features/shared/ContactNorte";
 import { SideSwitchRow } from "@/features/shared/SideSwitchRow";
 import { useAuth } from "@/lib/auth-context";
 import { setPrototypeCustomerOnHold } from "@/prototype/backend";
@@ -50,6 +51,7 @@ export default function AccountScreen() {
         onSignOut={() => void signOut()}
         switchRow={<SideSwitchRow />}
       />
+      <HelpSection key="help" />
       {PROTOTYPE_MODE ? (
         <Section key="proto" title="About this build">
           <Card flush>

@@ -11,7 +11,7 @@ select no_plan();
 -- class: 'client'   = authenticated may execute, anon may not
 --        'service'  = service_role only (admin_* and server-side helpers)
 --        'internal' = nobody outside the database (triggers, helpers called by other functions)
---        'public'   = anon may execute (expected: none today)
+--        'public'   = anon may execute (only support_contact, F7.4, 20251226090000)
 create temp table expected_fn (name text primary key, class text not null check (class in ('client','service','internal','public')));
 grant select on expected_fn to public;
 
@@ -76,6 +76,8 @@ insert into expected_fn (name, class) values
   ('rider_credit_summary', 'client'),
   ('rider_decline_errand', 'client'),
   ('rider_errand_customer', 'client'),
+  ('support_contact', 'public'),            -- F7.4: support phone / Facebook link before sign-in (20251226090000)
+  ('admin_set_support_contact', 'service'),   -- F7.4: ops sets them (20251226090000)
   ('rider_release_errand', 'client'),         -- F5.2: the rider gives a job back (20251217090000)
   ('job_photo_is_recorded', 'client'),        -- F2.5/F3.4: rider leftover-photo delete policies call it as the caller (20251224090000)
   ('rider_request_budget', 'client'),           -- F6.5
@@ -213,8 +215,9 @@ select is(
   'fn_grants_match: EXECUTE for anon/authenticated/service_role matches the class (array shows mismatches)');
 
 select is(
-  (select count(*)::int from pg_temp.fn_grant_report() as r where r.anon_x),
-  0, 'fn_grants_match: no public function is executable by anon (class public is unused)');
+  (select coalesce(array_agg(r.sig order by r.sig), '{}') from pg_temp.fn_grant_report() as r where r.anon_x),
+  array['support_contact()']::text[],
+  'fn_grants_match: support_contact is the only public function anon may execute');
 
 -- definer_has_search_path: SECURITY DEFINER functions pin an empty search_path.
 select is(

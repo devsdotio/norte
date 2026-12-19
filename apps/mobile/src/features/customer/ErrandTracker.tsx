@@ -22,6 +22,7 @@ import {
   type,
 } from "@/components/kit";
 import { MessageButton } from "@/features/chat/MessageButton";
+import { ContactNorte } from "@/features/shared/ContactNorte";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow } from "@/lib/errands";
 
@@ -65,6 +66,8 @@ export function ErrandTracker({
   // F2.4 — the customer paid the store; the rider only collects the fees.
   const paysStore = errand.kind === RequestKind.Pabili && errand.settlementMode === SettlementMode.CustomerPaidSeller;
   const cancelled = errand.status === ErrandStatus.Cancelled;
+  // F7.4 — past the point the customer can cancel, a problem goes to Norte.
+  const contactNorte = !canCancel && !cancelled && errand.status !== ErrandStatus.Delivered;
 
   return (
     <View style={{ gap: space.md }}>
@@ -153,6 +156,7 @@ export function ErrandTracker({
             ) : null}
           </View>
         ) : null}
+        {contactNorte ? <ContactNorte /> : null}
       </Card>
     </View>
   );

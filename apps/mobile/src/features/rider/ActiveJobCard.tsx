@@ -33,6 +33,7 @@ import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
 import { newCustomerSpendLine } from "./over-cap";
 
+import { ContactNorte } from "@/features/shared/ContactNorte";
 import { pesoFromCentavos as peso } from "@/features/shared/money";
 
 export type ReceiptForm = {
@@ -191,7 +192,10 @@ export function ActiveJobCard({
         />
       ) : job.status === ErrandStatus.Purchasing || job.status === ErrandStatus.InTransit ? (
         // Goods may be in hand or bought with the rider's cash: ops sorts it out (an admin cancel opens a case to settle).
-        <JobInfo icon="help-circle-outline">Problem with this job? Contact Norte.</JobInfo>
+        <View>
+          <JobInfo icon="help-circle-outline">Problem with this job? Contact Norte.</JobInfo>
+          <ContactNorte compact />
+        </View>
       ) : null}
 
       <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />

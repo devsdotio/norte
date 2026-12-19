@@ -160,6 +160,11 @@ export async function simulatedCapture(): Promise<{ uri: string; mimeType: strin
  * button). It used to approve by itself 5 s after submit, which looked like
  * a real app letting unapproved riders in.
  */
+/** F7.4 — sample support contact so the Contact Norte buttons show in prototype builds (never on hosted). */
+export function supportContact(): { phone: string | null; facebookUrl: string | null } {
+  return { phone: "09170000000", facebookUrl: "https://m.me/norte.prototype" };
+}
+
 export function simulateOpsApproval() {
   const p = store.profile;
   if (!p || p.kycStatus !== KycStatus.Pending) return;

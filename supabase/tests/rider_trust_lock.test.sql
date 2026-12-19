@@ -63,12 +63,12 @@ begin
   end loop;
 end $$;
 
--- 1. Nothing is callable signed out; internals are not callable signed in -----
+-- 1. Only the support contact is callable signed out (F7.4, 20251226090000); internals are not callable signed in
 select is(
-  (select count(*)::int from pg_proc p
+  (select coalesce(array_agg(p.oid::regprocedure::text order by 1), '{}') from pg_proc p
    where p.pronamespace = 'public'::regnamespace
      and has_function_privilege('anon', p.oid, 'execute')),
-  0, 'anon can execute nothing in public');
+  array['support_contact()']::text[], 'anon can execute only support_contact in public');
 select ok(not has_function_privilege('authenticated', f, 'execute'), f || ' is internal')
 from unnest(array[
   'public.release_errand_float(uuid)',
