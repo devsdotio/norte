@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-16 · by Torresypther with Claude Code (rider UI/UX audit passes 2–3: vault rules)
+**Last updated:** 2026-12-19 · by Torresypther with Claude Code (customer UI/UX pass, softer depth tokens)
 
 ## Dev A — Rendyll · in progress
 
@@ -50,6 +50,7 @@
 - Staging sync · `xyp-frontend` · staging to PR 61 (F5.2 rider gives a job back, F6.5 over-budget approval, KYC queue fix) merged 2026-12-16 (`34a9fa1`), pushed · no conflicts · 953 tests pass · log `sessions/2026-12-16-torresypther-staging-merge.md`
 - Rider UI/UX audit · `xyp-frontend` · pass 1 (palette: `map-html.ts`, `ChatBubble.tsx`) committed `8bd415b`, pushed · pass 2 2026-12-16 against the vault UI/UX rules, committed `3324b8d`, pushed: 7 of 8 findings fixed (exits below the main action and stacked cash/tip in `ActiveJobCard`, 16 px job facts, ramp titles, chat caption times, `ProfileRetry` on the light kit), 5 button labels and 5 fallback errors reworded; pass 3: one-line pills, 8 pt gap at the cash field, Inertia/Tailwind rules N/A · keeps argued (no optimistic accept per ADR-016, badge/bubble micro text, map legend, home action above the tab bar) · **both devs:** kit radii aren't concentric (Card 24/16, Dialog 32/20 vs 18 buttons) · visual/copy only, several in Rendyll's files (listed under "For Rendyll") · per-rule table in `docs/plans/2026-12-16-rider-ui-ux-audit.md` · log `sessions/2026-12-16-torresypther-rider-ui-audit.md`
 - EAS (F5.6) · `xyp-frontend` · own project `@xy_pher/norte` in `apps/mobile/app.config.ts` + own Firebase `norte-mo` in `google-services.json`, **both uncommitted, don't merge; hidden locally with `skip-worktree` 2026-12-16** · FCM V1 key on EAS · first build failed (run from repo root) · next: `EXPO_PUBLIC_SUPABASE_ANON_KEY` on EAS, `development` build from `apps/mobile` · log `sessions/2026-12-13-torresypther-main-sync-eas.md`
+- Customer UI/UX pass + softer depth · `xyp-frontend` · built 2026-12-19, **uncommitted** · `uiDepth` outer shadows ~30% softer (mobile + web admin), new `uiDepth.object`, `KitButton` `danger` (suki Remove), customer screens back on the type ramp, quick-chip 44 pt targets · 953 tests pass, lint at ratchet · next: look in the prototype/phone, then commit · rider feature files untouched · log `sessions/2026-12-19-torresypther-customer-ui-depth.md`
 
 ## Up next (shared, ordered)
 

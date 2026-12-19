@@ -416,9 +416,9 @@ const styles = StyleSheet.create({
     backgroundColor: color.textSubtle,
   },
   liveCount: {
+    ...type.caption,
     fontFamily: font.extrabold,
-    fontSize: 13,
-    lineHeight: 16,
+    lineHeight: 16, // the live pill's fixed height
     color: color.graphite,
   },
   liveSub: {
@@ -480,9 +480,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   readyTitle: {
+    ...type.body,
     fontFamily: font.extrabold,
-    fontSize: 16,
-    lineHeight: 20,
     letterSpacing: -0.3,
     color: color.graphite,
   },
@@ -537,9 +536,9 @@ const styles = StyleSheet.create({
     backgroundColor: color.white,
   },
   serviceLabel: {
+    ...type.caption,
     fontFamily: font.extrabold,
-    fontSize: 13,
-    lineHeight: 16,
+    lineHeight: 16, // fixed service tile height
     color: color.graphite,
   },
   serviceLabelSoon: {

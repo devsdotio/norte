@@ -190,17 +190,14 @@ function SukiRow({
                 {`Remove ${name} from your suki? They won't be told. You can save them again from any errand they deliver to you.`}
               </Text>
               <View style={styles.removeActions}>
-                <KitButton variant="quiet" label="Keep" onPress={onToggleRemove} />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${name}`}
-                  disabled={removing}
+                <KitButton
+                  variant="danger"
+                  icon="trash-outline"
+                  label={`Remove ${first}`}
                   onPress={() => void remove()}
-                  style={({ pressed }) => [styles.removeButton, pressed && { opacity: 0.85 }]}
-                >
-                  <Icon name="trash-outline" size={16} color={color.white} />
-                  <Text style={styles.removeButtonText}>{removing ? "Removing…" : "Remove"}</Text>
-                </Pressable>
+                  loading={removing}
+                />
+                <KitButton variant="quiet" label="Keep" onPress={onToggleRemove} disabled={removing} />
               </View>
             </View>
           </FadeIn>
@@ -282,25 +279,9 @@ const styles = StyleSheet.create({
     ...type.caption,
     color: color.text,
   },
+  // Like kit Dialog actions: the chosen action first, the way out below it.
   removeActions: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
     gap: space.sm,
-  },
-  removeButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minHeight: 44,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.pill,
-    backgroundColor: color.danger,
-  },
-  removeButtonText: {
-    fontFamily: font.bold,
-    fontSize: 15,
-    color: color.white,
   },
   tip: {
     flexDirection: "row",

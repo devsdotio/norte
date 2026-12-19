@@ -30,6 +30,7 @@ import {
   font,
   radius,
   space,
+  type,
 } from "@/components/kit";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { PabiliPaymentChoice } from "@/lib/customer-trust";
@@ -489,6 +490,8 @@ function QuickItem({ label, added, onPress }: { label: string; added: boolean; o
       accessibilityLabel={added ? `${label}, added` : `Add ${label}`}
       accessibilityState={{ selected: added }}
       onPress={onPress}
+      // 34 pt chip, 44 pt tall target (TOUCH); vertical only, so chips 4 pt apart don't share taps.
+      hitSlop={{ top: 5, bottom: 5 }}
       style={({ pressed }) => [quick.chip, added && quick.chipAdded, pressed && quick.pressed]}
     >
       <Icon name={added ? "checkmark" : "add"} size={14} color={added ? color.blue : color.white} />
@@ -519,8 +522,8 @@ const quick = StyleSheet.create({
     opacity: 0.8,
   },
   text: {
+    ...type.caption,
     fontFamily: font.bold,
-    fontSize: 13,
     color: color.white,
   },
   textAdded: {

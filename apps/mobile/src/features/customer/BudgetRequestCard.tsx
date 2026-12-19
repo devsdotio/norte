@@ -38,7 +38,7 @@ export function BudgetRequestCard({ request, doorEstimateCentavos, busy, onAppro
 
 const styles = StyleSheet.create({
   body: { gap: space.sm },
-  title: { ...type.title, fontSize: 17, lineHeight: 22, color: color.text },
+  title: { ...type.section, color: color.text },
   line: { ...type.body, color: color.text },
   note: { ...type.caption, color: color.textMuted },
 });
