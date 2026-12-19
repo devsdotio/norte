@@ -49,12 +49,14 @@ export function ChatList() {
 
   return (
     <AppScreen
-      stickyColor={rider ? undefined : color.blue}
+      // Both sides' headers are Electric Blue; the rider's stays pinned like the other rider screens.
+      pinHeader={rider}
+      stickyColor={color.blue}
       refreshing={refreshing}
       onRefresh={() => void refresh()}
       header={
         <AppHeader
-          tone={rider ? "graphite" : "blue"}
+          tone="blue"
           eyebrow={rider ? "Chat with your customer" : "Chat with your rider"}
           title="Messages"
         />

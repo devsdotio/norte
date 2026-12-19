@@ -92,18 +92,20 @@ export default function RiderAccountScreen() {
 
   return (
     <AppScreen
+      pinHeader
       refreshing={work.refreshing}
       onRefresh={() => void work.refresh()}
       scrollToTopOn={leaveError}
       header={
         <AppHeader
+          tone="blue"
           eyebrow={tier != null ? `Tier ${tier} rider` : "Rider"}
           title={person?.displayName.trim() || "Account"}
         >
           {approved ? (
             <View style={{ flexDirection: "row", gap: space.sm }}>
-              <StatTile label="Cash you can front" value={toFront != null ? peso(toFront) : "—"} />
-              <StatTile label="Commission credit" value={credit ? pesoFromCentavos(credit.availableCentavos) : "—"} />
+              <StatTile tone="blue" label="Cash you can front" value={toFront != null ? peso(toFront) : "—"} />
+              <StatTile tone="blue" label="Commission credit" value={credit ? pesoFromCentavos(credit.availableCentavos) : "—"} />
             </View>
           ) : null}
         </AppHeader>

@@ -215,6 +215,20 @@ export function buildMapHtml(opts: MapPageOptions): string {
     return;
   }
   if (cfg.interactive && map.touchZoomRotate) map.touchZoomRotate.disableRotation();
+  // Redraw at the right size when the frame is resized or the screen's pixel ratio changes (browser zoom, a phone
+  // emulator toggled), so the map never stays drawn into one corner of its box.
+  window.addEventListener("resize", function () { map.resize(); });
+  (function watchPixelRatio() {
+    if (!window.matchMedia) return;
+    var mq = window.matchMedia("(resolution: " + window.devicePixelRatio + "dppx)");
+    var onChange = function () {
+      if (map.setPixelRatio) map.setPixelRatio(window.devicePixelRatio);
+      map.resize();
+      if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+      watchPixelRatio();
+    };
+    if (mq.addEventListener) mq.addEventListener("change", onChange);
+  })();
   map.on("load", function () { ready = true; send({ type: "ready" }); emitCenter(); });
   // A load that never finishes (style or tiles stuck on a bad connection) counts as a failure, so the app reloads.
   setTimeout(function () { if (!ready) send({ type: "error", message: "map-timeout" }); }, 12000);

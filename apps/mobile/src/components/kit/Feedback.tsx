@@ -348,21 +348,31 @@ export function EmptyState({
 
 /* ---------- StatTile ---------- */
 
-/** Figure on the graphite header ("Available float  ₱1,200"). */
+/**
+ * Figure in a header block ("Available float  ₱1,200"). On a blue header (`tone="blue"`) it is a raised white tile
+ * with graphite text; `accent` is then Electric Blue (coral on white is below AA for a figure).
+ */
 export function StatTile({
   label,
   value,
   accent,
+  tone = "graphite",
 }: {
   label: string;
   value: string;
   accent?: boolean;
+  tone?: "graphite" | "blue";
 }) {
+  const blue = tone === "blue";
   return (
-    <View style={styles.stat}>
-      <Text style={styles.statLabel}>{label}</Text>
+    <View style={[styles.stat, blue && styles.statOnBlue]}>
+      <Text style={[styles.statLabel, blue && styles.statLabelOnBlue]}>{label}</Text>
       <Text
-        style={[styles.statValue, accent && { color: color.coral }]}
+        style={[
+          styles.statValue,
+          blue && styles.statValueOnBlue,
+          accent && { color: blue ? color.blue : color.coral },
+        ]}
         numberOfLines={1}
         adjustsFontSizeToFit
       >
@@ -549,10 +559,20 @@ const styles = StyleSheet.create({
     boxShadow: depth.tile,
     backgroundImage: sheen.dark,
   },
+  statOnBlue: {
+    backgroundColor: color.card,
+    boxShadow: depth.chip,
+    backgroundImage: sheen.light,
+  },
   statLabel: {
     ...type.caption,
-    fontSize: 12,
     color: color.onGraphiteMuted,
+  },
+  statLabelOnBlue: {
+    color: color.textMuted,
+  },
+  statValueOnBlue: {
+    color: color.text,
   },
   statValue: {
     ...type.title,

@@ -21,6 +21,11 @@ type IncomingJobCardProps = {
   locked: boolean;
   /** This screen's main action: Accept is coral. */
   main?: boolean;
+  /**
+   * The rider already has a job in progress. One job at a time (the server allows one open errand per rider), so
+   * Accept is off with the reason; Decline still works.
+   */
+  busy?: boolean;
   /** Why accepting or declining failed, shown above the buttons. */
   error?: string | null;
   onAccept: () => void;
@@ -35,6 +40,7 @@ export function IncomingJobCard({
   acting,
   locked,
   main,
+  busy = false,
   error,
   onAccept,
   onDecline,
@@ -87,6 +93,7 @@ export function IncomingJobCard({
 
       <JobMap job={job} height={150} />
 
+      {busy ? <Notice tone="info">Finish your current job before you accept another. You can decline this one.</Notice> : null}
       {error ? <Notice>{error}</Notice> : null}
 
       {/* Accept is the main action: twice as wide, on the thumb side. Decline
@@ -98,11 +105,11 @@ export function IncomingJobCard({
         <View style={{ flex: 2 }}>
           <KitButton
             label="Accept"
-            variant={main ? "accent" : "primary"}
+            variant={main && !busy ? "accent" : "primary"}
             icon="checkmark"
             onPress={onAccept}
             loading={acting}
-            disabled={expired || locked}
+            disabled={expired || locked || busy}
           />
         </View>
       </View>

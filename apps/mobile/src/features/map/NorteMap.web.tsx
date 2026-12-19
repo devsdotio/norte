@@ -110,11 +110,13 @@ export function NorteMap(props: NorteMapProps) {
         title: props.accessibilityLabel ?? "Map",
         // Scripts and the attribution links only; no access to the app page.
         sandbox: "allow-scripts allow-popups allow-popups-to-escape-sandbox",
-        style: { border: 0, width: "100%", height: "100%" },
+        // Pinned to the box's edges, not percentage sizes: a percentage height inside a flex box can resolve to the
+        // iframe's default 300×150 in some browsers, which drew the map into a corner of the card.
+        style: { border: 0, position: "absolute", top: 0, left: 0, width: "100%", height: "100%", display: "block" },
       })}
       {drawn ? null : <MapLoading />}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ box: { overflow: "hidden" } });
+const styles = StyleSheet.create({ box: { position: "relative", overflow: "hidden" } });

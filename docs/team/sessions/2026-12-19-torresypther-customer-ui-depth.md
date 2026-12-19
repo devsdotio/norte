@@ -60,6 +60,26 @@ The developer chose "same brand, calmer use": coral only for each rider screen's
   bug from before); the cover's 12 s fallback counts from each page load, so a page that hangs before
   "ready" can't keep it up.
 
+## Third batch (uncommitted after `1434d9d`): blue pinned rider headers, map Home, one job at a time
+Developer's calls (asked in session): rider headers Electric Blue; headers pinned as a compact bar on **rider
+screens only**; rider Home as a map (driver-app pattern); offer card keeps its layout.
+- Kit: `AppScreen` `pinHeader` (reuses the collapsing header; content ends `TAB_BAR_CLEARANCE` above the tab bar);
+  `AppHeader` keeps Back + title in place while the rest slides under, children fade, reports its pinned height
+  (`useHeaderPin`); customer Home's map header unchanged. `StatTile tone="blue"` (white tile, accent blue).
+  `withAlpha()` in `kit/theme.ts` (customer `HomeHeaderMap` scrims use it).
+- Rider Jobs, Account, Commission credit, Messages (`ChatList`, both sides now blue): blue header, `pinHeader` on rider.
+- Rider Home (`RiderHomeView.tsx`, new `RiderHomeMap.tsx`): map of the rider's area in the header, "Today" pill,
+  big round GO / fix button or a waiting ring in the middle, status chip in the logo row, "This week" below;
+  pinned logo row (`headerPinnedHeight` 72). The plain offline card is gone (GO is on the map).
+- One job at a time: the DB already allows one open errand per rider, pending picks included
+  (`errands_one_active_per_rider_idx`, `customer_select_rider`). The prototype's 2 picks can't happen live. UI now
+  matches: `IncomingJobCard busy` turns Accept off with a reason while a job is in progress; Jobs lists
+  "In progress" above "New" and the active job's button is the coral one.
+- Map: the web iframe is pinned to its box's edges (the "quarter map" in the developer's browser; not reproduced
+  here), and the page redraws on resize and pixel-ratio change.
+- Checks: typecheck pass, 954 tests, lint 245; seen in the prototype with headless Chromium (Home map, Jobs scrolled
+  with pinned bar, Accept blocked after accepting). An independent checker was reviewing at handoff.
+
 ## Decisions
 - Softening is done once in the shared tokens, so customer, rider **and web admin** (tailwind reads
   `uiDepth`) move together.

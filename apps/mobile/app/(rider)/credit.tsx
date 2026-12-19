@@ -143,17 +143,19 @@ export default function RiderCreditScreen() {
 
   return (
     <AppScreen
+      pinHeader
       refreshing={refreshing}
       onRefresh={() => void onRefresh()}
       header={
-        <AppHeader eyebrow="Rider" title="Commission credit" onBack={() => (router.canGoBack() ? router.back() : openRiderTab("/(rider)/(tabs)/home", ["(rider)"]))}>
+        <AppHeader tone="blue" eyebrow="Rider" title="Commission credit" onBack={() => (router.canGoBack() ? router.back() : openRiderTab("/(rider)/(tabs)/home", ["(rider)"]))}>
           <View style={{ flexDirection: "row", gap: space.sm }}>
             <StatTile
+              tone="blue"
               label="Available"
               value={summary ? pesoFromCentavos(summary.availableCentavos) : "—"}
               accent
             />
-            <StatTile label="Held for jobs" value={summary ? pesoFromCentavos(summary.heldCentavos) : "—"} />
+            <StatTile tone="blue" label="Held for jobs" value={summary ? pesoFromCentavos(summary.heldCentavos) : "—"} />
           </View>
         </AppHeader>
       }

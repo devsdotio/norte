@@ -96,6 +96,13 @@ export const type = {
   micro: ramp("micro"),
 } as const;
 
+/** A theme colour (hex) at `alpha`, for scrims and gradients over maps: `withAlpha(color.blue, 0.8)`. */
+export function withAlpha(hex: string, alpha: number): string {
+  const h = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 /** Minimum touch target (iOS HIG 44pt). */
 export const TOUCH = uiTouchTarget;
 

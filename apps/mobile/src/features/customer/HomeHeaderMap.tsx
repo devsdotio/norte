@@ -1,11 +1,11 @@
 import type React from "react";
-import { RequestKind, brandColors, type LatLng, type NearbyRiderSummary } from "@norte/shared";
+import { RequestKind, type LatLng, type NearbyRiderSummary } from "@norte/shared";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon, color, depth, font, radius, space, type } from "@/components/kit";
+import { Icon, color, depth, font, radius, space, type, withAlpha } from "@/components/kit";
 import { useScrollLock } from "@/components/kit/AppScreen";
 import { useReducedMotion } from "@/components/kit/motion";
 import { NorteMap, type NorteMapHandle } from "@/features/map/NorteMap";
@@ -24,11 +24,7 @@ import { readGrantedPosition } from "@/lib/rider-location";
  */
 
 /** Electric Blue at `alpha`, for the scrims. */
-function blue(alpha: number): string {
-  const hex = brandColors.electricBlue.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
+const blue = (alpha: number) => withAlpha(color.blue, alpha);
 
 /** Clear band below the title block, where the map shows and can be moved. */
 const WINDOW_HEIGHT = 300;

@@ -20,6 +20,7 @@ import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 import type { CreditSummary } from "@/lib/rider-credit";
 
 import { ADVANCE_LABEL, STATUS_LABEL, secondsLeft } from "./catalog";
+import { GoButton, RiderMapLayer, RiderMapWindow, TodayPill, WaitingRing, useRiderMapCenter } from "./RiderHomeMap";
 import { CustomerLine } from "./CustomerLine";
 import type { HomeState } from "./home-state";
 import { IncomingJobCard } from "./IncomingJobCard";
@@ -59,18 +60,44 @@ export type RiderHomeViewProps = {
   onRefresh: () => void;
 };
 
-/** Rider Home, layout only: the one thing that matters now, then today. The screen in (rider)/(tabs)/home owns the data. */
+/** Height of the logo row that stays pinned at the top while the page scrolls (below the status bar). */
+const PINNED_HEADER = 72;
+
+/**
+ * Rider Home, layout only. The header is a map of the rider's area with today's figures and the one thing to do now
+ * (go online, fix what stops it, or wait) in the middle; a new request or the current job comes first below it, then
+ * the week. The screen in (rider)/(tabs)/home owns the data.
+ */
 export function RiderHomeView(p: RiderHomeViewProps) {
+  const me = useRiderMapCenter();
+  const today = p.earnings?.today;
+  // What to show under the map now (a request, the job, or why going online is blocked); nothing leaves no gap.
+  const now = nowSection(p);
   return (
     <AppScreen
+      headerPinnedHeight={PINNED_HEADER}
       refreshing={p.refreshing}
       onRefresh={p.onRefresh}
       header={
         <AppHeader
           brand
+          tone="blue"
+          titleInBrandRow
+          background={<RiderMapLayer {...me} />}
           eyebrow={p.tier != null ? `Tier ${p.tier} rider` : "Rider"}
           title={p.online == null ? "Getting your status…" : p.online ? "You're online" : "You're offline"}
-        />
+        >
+          <RiderMapWindow
+            pill={
+              <TodayPill
+                earned={today ? pesoFromCentavos(today.earnedCentavos) : "—"}
+                jobs={today ? String(today.jobs) : "—"}
+              />
+            }
+          >
+            <OnMap {...p} />
+          </RiderMapWindow>
+        </AppHeader>
       }
     >
       {p.error ? <Notice key="error">{p.error}</Notice> : null}
@@ -87,29 +114,46 @@ export function RiderHomeView(p: RiderHomeViewProps) {
         </Card>
       ) : null}
 
-      <View key="now">
-        <Now {...p} />
-      </View>
+      {now ? <View key="now">{now}</View> : null}
 
-      <Section key="today" title="Today" action={{ label: "Past jobs", onPress: p.onOpenPast }}>
+      <Section key="week" title="This week" action={{ label: "Past jobs", onPress: p.onOpenPast }}>
         <Card style={styles.today}>
-          <Figure label="You earned" value={p.earnings ? pesoFromCentavos(p.earnings.today.earnedCentavos) : "—"} />
+          <Figure label="You earned" value={p.earnings ? pesoFromCentavos(p.earnings.week.earnedCentavos) : "—"} />
           <View style={styles.rule} />
-          <Figure label="Jobs done" value={p.earnings ? String(p.earnings.today.jobs) : "—"} />
+          <Figure label="Jobs done" value={p.earnings ? String(p.earnings.week.jobs) : "—"} />
         </Card>
       </Section>
     </AppScreen>
   );
 }
 
-function Now(p: RiderHomeViewProps) {
+/** The middle of the map: the one thing to do now when there is no job or request to show below. */
+function OnMap(p: RiderHomeViewProps) {
   switch (p.state.kind) {
     case "loading":
-      return (
-        <Card>
-          <EmptyState icon="flash-outline" loading title="Checking for jobs…" />
-        </Card>
+      return <WaitingRing title="Checking for jobs…" />;
+    case "waiting":
+      return <WaitingRing title="Waiting for a customer" body="Your phone buzzes when someone picks you." />;
+    case "offline": {
+      const stop = p.stop ? onlineBlockCopy(p.stop, p.credit) : null;
+      const reason = p.stop;
+      return stop && reason ? (
+        <GoButton icon={stop.icon} caption={stop.fix} onPress={() => p.onFix(reason)} />
+      ) : (
+        <GoButton label="GO" caption="Go online" busy={p.goingOnline} onPress={p.onGoOnline} />
       );
+    }
+    case "pick":
+      return <WaitingRing title="New request below" />;
+    case "job":
+      return <WaitingRing title="You're on a job" />;
+  }
+}
+
+function nowSection(p: RiderHomeViewProps) {
+  switch (p.state.kind) {
+    case "loading":
+      return null;
     case "pick": {
       const job = p.state.job;
       return (
@@ -164,33 +208,18 @@ function Now(p: RiderHomeViewProps) {
     }
     case "waiting":
       return (
-        <Card>
-          <EmptyState
-            icon="radio-outline"
-            title="Waiting for a customer"
-            body={`Customers near you can pick you now. Your phone buzzes when someone does. Keep Norte open: after ${PHASE1_BOGO.riderLocationMaxAgeMinutes} minutes closed, customers can't pick you.`}
-          />
-        </Card>
+        <Notice tone="info">
+          {`Customers near you can pick you now. Keep Norte open: after ${PHASE1_BOGO.riderLocationMaxAgeMinutes} minutes closed, customers can't pick you.`}
+        </Notice>
       );
     case "offline": {
+      // The button is on the map. Here only what stops going online, and why; plain offline needs no card.
       const stop = p.stop ? onlineBlockCopy(p.stop, p.credit) : null;
-      const reason = p.stop;
-      return (
+      return stop ? (
         <Card>
-          <EmptyState
-            icon={stop?.icon ?? "power"}
-            title={stop?.title ?? "Ready to ride?"}
-            body={stop?.body ?? "Go online and customers near you can pick you."}
-            action={
-              stop && reason ? (
-                <KitButton variant="accent" label={stop.fix} onPress={() => p.onFix(reason)} />
-              ) : (
-                <KitButton variant="accent" label="Go online" onPress={p.onGoOnline} loading={p.goingOnline} />
-              )
-            }
-          />
+          <EmptyState icon={stop.icon} title={stop.title} body={stop.body} />
         </Card>
-      );
+      ) : null;
     }
   }
 }

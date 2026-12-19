@@ -3,7 +3,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSplashCatch } from "../splash/useSplashCatch";
-import { useHeaderCollapse } from "./AppScreen";
+import { useHeaderCollapse, useHeaderPin } from "./AppScreen";
 import { Icon } from "./Icon";
 import { LogoMark } from "./logo";
 import { TOUCH, color, depth, sheen, font, radius, space, type } from "./theme";
@@ -77,6 +77,14 @@ export function AppHeader({
   // Home is not all blue, so the splash's blue fades while its emblem lands here.
   const splash = useSplashCatch("differs", brand);
   const collapse = useHeaderCollapse();
+  const reportPin = useHeaderPin();
+  // A pinned header (AppScreen `pinHeader`): Back and the title row stay where they are while the block scrolls up
+  // under them, and the lower part fades as it slides away. Home's map header (title in the brand row) keeps its own.
+  const keepTop = collapse != null && !titleInBrandRow && !background;
+  const stay = keepTop ? [styles.onTop, { transform: [{ translateY: collapse }] }] : null;
+  const fade = keepTop
+    ? { opacity: collapse.interpolate({ inputRange: [0, 48], outputRange: [1, 0], extrapolate: "clamp" as const }) }
+    : null;
 
   return (
     <View
@@ -96,6 +104,7 @@ export function AppHeader({
         </Animated.View>
       ) : null}
       {onBack && !compact ? (
+        <Animated.View style={stay}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"
@@ -106,6 +115,7 @@ export function AppHeader({
           <Icon name="arrow-back" size={18} color={color.white} />
           <Text style={styles.backText}>Back</Text>
         </Pressable>
+        </Animated.View>
       ) : null}
 
       {brand ? (
@@ -150,7 +160,14 @@ export function AppHeader({
       ) : null}
 
       {titleInBrandRow && brand ? null : (
-      <View style={styles.titleRow}>
+      <Animated.View
+        style={[styles.titleRow, stay]}
+        onLayout={
+          reportPin
+            ? (e) => reportPin(e.nativeEvent.layout.y + e.nativeEvent.layout.height - insets.top + space.md)
+            : undefined
+        }
+      >
         {onBack && compact ? (
           <Pressable
             accessibilityRole="button"
@@ -191,14 +208,14 @@ export function AppHeader({
           </View>
         </Pressable>
         {right}
-      </View>
+      </Animated.View>
       )}
 
       {children ? (
         // Over a background (the Home map) empty space lets touches through to it.
-        <View style={styles.children} pointerEvents={background ? "box-none" : "auto"}>
+        <Animated.View style={[styles.children, fade]} pointerEvents={background ? "box-none" : "auto"}>
           {children}
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -288,6 +305,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: color.white,
     boxShadow: depth.card,
+  },
+  onTop: {
+    // Back and the title stay over the lower part of the header, which slides up under them.
+    zIndex: 2,
   },
   brandRowOnTop: {
     // Over the content below it when the header has collapsed into a strip.
