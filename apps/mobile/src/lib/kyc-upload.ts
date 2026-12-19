@@ -1,14 +1,14 @@
 import {
   KycDocumentKind,
-  kycPhotoResize,
+  KYC_PHOTO_MAX_EDGE_PX,
   type KycDocumentKind as KycDocKind,
   type KycDocumentReviewStatus,
 } from "@norte/shared";
 import * as FileSystem from "expo-file-system/legacy";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 
 import { buildMultipartBody } from "./multipart";
+import { preparePhotoForUpload } from "./photo-prep";
 import { supabase, supabaseAnonKey, supabaseConfigured, supabaseUrl } from "./supabase";
 import { Platform } from "react-native";
 import * as proto from "@/prototype/backend";
@@ -105,24 +105,8 @@ export async function captureKycPhoto(
   }
 
   const asset = result.assets[0];
-  return shrinkKycPhoto(asset.uri, asset.width, asset.height);
-}
-
-/**
- * Full-size photos are too big for the upload function, so every capture is
- * resized to KYC_PHOTO_MAX_EDGE_PX and re-saved as JPEG (also converts HEIC).
- */
-async function shrinkKycPhoto(
-  uri: string,
-  width: number,
-  height: number,
-): Promise<{ uri: string; mimeType: string }> {
-  const context = ImageManipulator.manipulate(uri);
-  const size = kycPhotoResize(width, height);
-  if (size) context.resize(size);
-  const image = await context.renderAsync();
-  const saved = await image.saveAsync({ compress: 0.85, format: SaveFormat.JPEG });
-  return { uri: saved.uri, mimeType: "image/jpeg" };
+  // Full-size photos are too big for the upload function: KYC_PHOTO_MAX_EDGE_PX, re-saved as JPEG.
+  return preparePhotoForUpload(asset.uri, asset.width, asset.height, KYC_PHOTO_MAX_EDGE_PX);
 }
 
 /**

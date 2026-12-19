@@ -6,6 +6,7 @@ import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import { AuthShell, STEP_COMPLETE_MS, authStepsFor } from "@/components/auth-shell";
 import { OtpField } from "@/components/otp-field";
 import { Button, ErrorText } from "@/components/ui";
+import { ContactNorte } from "@/features/shared/ContactNorte";
 import { useAuth } from "@/lib/auth-context";
 import { maskPhoneE164 } from "@/lib/phone";
 import { haptics } from "@/lib/haptics";
@@ -176,6 +177,7 @@ export default function VerifyScreen() {
           <Text style={styles.linkText}>Change number</Text>
         </Pressable>
       </View>
+      {secondsLeft <= 0 ? <ContactNorte compact /> : null}
     </AuthShell>
   );
 }

@@ -94,7 +94,8 @@ export function DeliverySection(p: DeliverySectionProps) {
   );
 }
 
-function FeeLine(p: DeliverySectionProps) {
+/** The server's fee for the current pins, or why there isn't one yet. Also used by the order stepper's store step. */
+export function FeeLine(p: DeliverySectionProps) {
   // The drop-off row already says the pin is needed for the fee.
   if (!p.dropoffPin) return null;
   if (p.storeMode === "pin" && !p.storePin) {

@@ -50,6 +50,27 @@ export function defaultPaymentChoice(
     : SettlementMode.RiderFrontsCod;
 }
 
+type PabiliChoice = typeof SettlementMode.RiderFrontsCod | typeof SettlementMode.CustomerPaidSeller;
+
+/**
+ * F2.4 — who pays the store, as the budget or the customer's limit changes. `over` is whether the budget is over
+ * the new-customer limit, or null while the customer's record isn't loaded (or failed to load).
+ * - Unknown, or no change: keep the current choice. A late or failed read never resets it.
+ * - The limit has just loaded and the customer already picked: keep their pick.
+ * - Otherwise (the budget crossed the limit): suggest paying the store over it, cash on delivery under it.
+ */
+export function nextPaymentChoice(input: {
+  current: PabiliChoice;
+  touched: boolean;
+  prevOver: boolean | null;
+  over: boolean | null;
+}): PabiliChoice {
+  const { current, touched, prevOver, over } = input;
+  if (over === null || over === prevOver) return current;
+  if (prevOver === null && touched) return current;
+  return over ? SettlementMode.CustomerPaidSeller : SettlementMode.RiderFrontsCod;
+}
+
 export type CustomerTrackRecord = {
   deliveredCount: number;
   atFaultCancelCount: number;

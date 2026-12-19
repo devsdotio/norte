@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  ORDER_STEPS,
+  REVIEW_STEP,
+  firstIncompleteStep,
+  orderStepIssue,
+  parseBudgetPhp,
+  stepAfter,
+  stepBefore,
+  type OrderDraft,
+} from "./order-steps";
+
+const pin = { lat: 11.05, lng: 124.0 };
+
+const complete: OrderDraft = {
+  description: "2 kg rice",
+  budget: "250",
+  dropoffPin: pin,
+  dropoffLandmark: "Blue gate beside Bogo Plaza",
+  storeMode: "any",
+  storePin: null,
+};
+
+describe("parseBudgetPhp", () => {
+  it("reads pesos with thousands commas", () => {
+    expect(parseBudgetPhp("1,250")).toBe(1250);
+    expect(parseBudgetPhp("99.5")).toBe(99.5);
+  });
+
+  it("is null for nothing, zero or text", () => {
+    expect(parseBudgetPhp("")).toBeNull();
+    expect(parseBudgetPhp("0")).toBeNull();
+    expect(parseBudgetPhp("-5")).toBeNull();
+    expect(parseBudgetPhp("abc")).toBeNull();
+  });
+});
+
+describe("orderStepIssue", () => {
+  it("lets a complete draft through every step", () => {
+    for (let s = 0; s < ORDER_STEPS.length; s++) {
+      expect(orderStepIssue(s as 0 | 1 | 2 | 3, complete)).toBeNull();
+    }
+  });
+
+  it("step 1 needs items and a budget", () => {
+    expect(orderStepIssue(0, { ...complete, description: "ab" })?.message).toMatch(/what to buy/);
+    expect(orderStepIssue(0, { ...complete, budget: "" })?.message).toMatch(/budget/);
+  });
+
+  it("step 2 needs a drop-off pin and a landmark", () => {
+    expect(orderStepIssue(1, { ...complete, dropoffPin: null })?.message).toMatch(/where we bring it/);
+    expect(orderStepIssue(1, { ...complete, dropoffLandmark: "  " })?.message).toMatch(/landmark/);
+  });
+
+  it("step 3 needs a store pin only when the customer chose a store", () => {
+    expect(orderStepIssue(2, { ...complete, storeMode: "pin", storePin: null })?.message).toMatch(/Pin the store/);
+    expect(orderStepIssue(2, { ...complete, storeMode: "pin", storePin: pin })).toBeNull();
+    expect(orderStepIssue(2, { ...complete, storeMode: "any", storePin: null })).toBeNull();
+  });
+
+  it("a step only checks its own question", () => {
+    expect(orderStepIssue(0, { ...complete, dropoffPin: null })).toBeNull();
+  });
+
+  it("the review names the first unfinished step", () => {
+    expect(orderStepIssue(REVIEW_STEP, { ...complete, dropoffLandmark: "", storeMode: "pin" })).toEqual({
+      message: expect.stringMatching(/landmark/),
+      step: 1,
+    });
+  });
+});
+
+describe("firstIncompleteStep", () => {
+  it("is the review when nothing is missing (Order again lands there)", () => {
+    expect(firstIncompleteStep(complete)).toBe(REVIEW_STEP);
+  });
+
+  it("is the earliest step with something missing", () => {
+    expect(firstIncompleteStep({ ...complete, budget: "" })).toBe(0);
+    expect(firstIncompleteStep({ ...complete, dropoffPin: null, storeMode: "pin" })).toBe(1);
+    expect(firstIncompleteStep({ ...complete, storeMode: "pin" })).toBe(2);
+  });
+});
+
+describe("stepAfter / stepBefore", () => {
+  it("Continue moves one step at a time", () => {
+    expect(stepAfter(0, false)).toBe(1);
+    expect(stepAfter(2, false)).toBe(REVIEW_STEP);
+    expect(stepAfter(REVIEW_STEP, false)).toBe(REVIEW_STEP);
+  });
+
+  it("after an Edit from the review, Continue goes straight back to it", () => {
+    expect(stepAfter(0, true)).toBe(REVIEW_STEP);
+    expect(stepAfter(1, true)).toBe(REVIEW_STEP);
+  });
+
+  it("Back moves one step, and leaves the form only from the first", () => {
+    expect(stepBefore(REVIEW_STEP)).toBe(2);
+    expect(stepBefore(1)).toBe(0);
+    expect(stepBefore(0)).toBeNull();
+  });
+});

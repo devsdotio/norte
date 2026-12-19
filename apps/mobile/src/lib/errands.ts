@@ -1,5 +1,4 @@
 import {
-  PHASE1_BOGO,
   customerCancelPath,
   parseEwkbPoint,
   type DistanceBasis,
@@ -111,26 +110,13 @@ type NearbyRiderDbRow = {
   available_float_centavos: number;
 };
 
-/** F5.2 / F2.2 — eligible riders near the customer, filtered server-side. */
-export async function matchNearbyRiders(input: {
-  lng: number;
-  lat: number;
-  kind: RequestKind;
-  settlementMode: SettlementMode;
-  estimatedGoodsCentavos: number;
-  /** The errand's locked fee: riders whose credit can't cover its commission are left out (ADR-028). */
-  deliveryFeeCentavos?: number | null;
-}): Promise<{ riders?: NearbyRider[]; error?: string }> {
-  if (PROTOTYPE_MODE) return proto.matchNearbyRiders(input);
-  const { data, error } = await supabase.rpc("match_riders_nearby", {
-    p_zone_slug: PHASE1_BOGO.zoneSlug,
-    p_lng: input.lng,
-    p_lat: input.lat,
-    p_kind: input.kind,
-    p_settlement_mode: input.settlementMode,
-    p_estimated_goods_centavos: input.estimatedGoodsCentavos,
-    p_delivery_fee_centavos: input.deliveryFeeCentavos ?? null,
-  });
+/**
+ * F5.2 / F2.2 — eligible riders for the customer's own errand awaiting a rider, filtered server-side from its store
+ * pin (or drop-off), nearest first. Distance is rounded to 100 m so the list can't locate a rider (20251219090000).
+ */
+export async function matchRidersForErrand(errand: ErrandRow): Promise<{ riders?: NearbyRider[]; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.matchNearbyRiders(errand);
+  const { data, error } = await supabase.rpc("customer_match_riders", { p_errand_id: errand.id });
 
   if (error) {
     return { error: friendlyError(error.message) };
@@ -348,17 +334,15 @@ export async function fetchActiveErrands(
   return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
 }
 
-/** F2.6 — rider records the cash collected at the door; this delivers the errand. */
+/** F2.6 — rider records the cash collected at the door; this delivers the errand. Tips aren't recorded (20251219090000). */
 export async function settleErrand(input: {
   errandId: string;
   cashCollectedCentavos: number;
-  tipCentavos: number;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   if (PROTOTYPE_MODE) return proto.settleErrand(input);
   const { data, error } = await supabase.rpc("rider_settle_errand", {
     p_errand_id: input.errandId,
     p_cash_collected_centavos: input.cashCollectedCentavos,
-    p_tip_centavos: input.tipCentavos,
   });
 
   if (error) {

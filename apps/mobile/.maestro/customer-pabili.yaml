@@ -50,19 +50,11 @@ name: Customer Pabili to waiting for rider
       - extendedWaitUntil:
           visible: "What do you need\\?"
           timeout: 15000
+      # The order stepper (spec 2026-12-19-pabili-flow-v3): items → drop-off → store → review.
+      # Step 1: what to buy and the budget.
       - tapOn: "What to buy"
       - inputText: "Maestro Pabili 2 kg rice"
       - hideKeyboard
-      # Drop-off pin: the picker opens on the Bogo map centre with the pin fixed in the middle
-      # (PinPickerModal), so confirming places it at the centre. The store stays "Any nearby store".
-      - tapOn: "Pin your drop-off"
-      - extendedWaitUntil:
-          visible: "Confirm pin"
-          timeout: 15000
-      - tapOn: "Confirm pin"
-      - extendedWaitUntil:
-          visible: "Drop-off pinned"
-          timeout: 15000
       - scrollUntilVisible:
           element:
             id: "request-budget"
@@ -73,6 +65,20 @@ name: Customer Pabili to waiting for rider
             ID: "request-budget"
       - inputText: "250"
       - hideKeyboard
+      - tapOn: "Continue"
+      # Step 2: the drop-off. "Choose on the map" works with or without a saved place: the picker opens on
+      # the Bogo map centre with the pin fixed in the middle (PinPickerModal), so confirming places it there.
+      - extendedWaitUntil:
+          visible: "Where should we bring it\\?"
+          timeout: 15000
+      - tapOn: "Choose on the map.*"
+      - extendedWaitUntil:
+          visible: "Confirm pin"
+          timeout: 15000
+      - tapOn: "Confirm pin"
+      - extendedWaitUntil:
+          visible: "Pinned. Tap to move the pin"
+          timeout: 15000
       - scrollUntilVisible:
           element:
             id: "request-dropoff-landmark"
@@ -81,13 +87,24 @@ name: Customer Pabili to waiting for rider
           file: subflows/focus-field.yaml
           env:
             ID: "request-dropoff-landmark"
+      # A saved place fills the landmark in: replace it.
+      - eraseText: 80
       - inputText: "Blue gate beside Bogo Plaza"
       - hideKeyboard
-      - scrollUntilVisible:
-          element:
-            text: "Create request"
+      - tapOn: "Continue"
+      # Step 3: the store stays "Rider picks the store", payment stays "Rider pays".
+      - extendedWaitUntil:
+          visible: "Which store\\?"
+          timeout: 15000
+      - tapOn: "Continue"
+      # Step 4: review, then order.
+      - extendedWaitUntil:
+          visible: "Check your order"
+          timeout: 15000
+      - extendedWaitUntil:
+          visible: "Estimated total"
           timeout: 30000
-      - tapOn: "Create request"
+      - tapOn: "Find a rider"
       - extendedWaitUntil:
           visible: "Request placed"
           timeout: 30000

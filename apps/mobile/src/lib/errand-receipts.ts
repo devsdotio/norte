@@ -2,6 +2,8 @@ import type { ErrandStatus } from "@norte/shared";
 import * as ImagePicker from "expo-image-picker";
 
 import { readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
+import { preparePhotoForUpload } from "./photo-prep";
+import { takeLeftovers, uploadOnce } from "./upload-once";
 import { supabase } from "./supabase";
 import { friendlyError } from "./friendly-errors";
 import { riderErrorKind, type RiderErrorKind } from "./rider-errors";
@@ -82,12 +84,8 @@ export async function captureCameraPhoto(subject: string): Promise<ReceiptCaptur
   }
 
   const asset = result.assets[0];
-  return {
-    photo: {
-      uri: asset.uri,
-      mimeType: resolveKycMime(asset.uri, asset.mimeType ?? asset.type),
-    },
-  };
+  // Smaller and without the camera's EXIF/GPS data (ERRAND_PHOTO_MAX_EDGE_PX, re-saved as JPEG).
+  return { photo: await preparePhotoForUpload(asset.uri, asset.width, asset.height) };
 }
 
 /**
@@ -104,23 +102,27 @@ export async function submitErrandReceipt(input: {
 }): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string; kind?: RiderErrorKind }> {
   if (PROTOTYPE_MODE) return proto.submitErrandReceipt(input);
   const mimeType = resolveKycMime(input.fileUri, input.mimeType);
-  const path = receiptPath(input.errandId, mimeType);
-
-  let arrayBuffer: ArrayBuffer;
-  try {
-    arrayBuffer = await readFileAsArrayBuffer(input.fileUri);
-  } catch (e) {
-    return { error: e instanceof Error ? e.message : "We couldn't open that receipt photo. Please take it again." };
-  }
-
-  const { error: storageError } = await supabase.storage.from(BUCKET).upload(path, arrayBuffer, {
-    upsert: false,
-    contentType: mimeType,
+  // Submitting the same photo again (over-cap confirm, budget approval, a retry) reuses the first upload.
+  const uploaded = await uploadOnce({
+    bucket: BUCKET,
+    errandId: input.errandId,
+    fileUri: input.fileUri,
+    newPath: () => receiptPath(input.errandId, mimeType),
+    upload: async (path) => {
+      let arrayBuffer: ArrayBuffer;
+      try {
+        arrayBuffer = await readFileAsArrayBuffer(input.fileUri);
+      } catch (e) {
+        return { error: e instanceof Error ? e.message : "We couldn't open that receipt photo. Please take it again." };
+      }
+      const { error } = await supabase.storage.from(BUCKET).upload(path, arrayBuffer, { upsert: false, contentType: mimeType });
+      return error ? { error: friendlyError(error.message) } : {};
+    },
   });
-
-  if (storageError) {
-    return { error: storageError.message };
+  if (!uploaded.path) {
+    return { error: uploaded.error ?? "We couldn't upload the receipt photo. Please try again." };
   }
+  const path = uploaded.path;
 
   const { data, error } = await supabase.rpc("rider_submit_receipt", {
     p_errand_id: input.errandId,
@@ -139,6 +141,10 @@ export async function submitErrandReceipt(input: {
     return { error: "We couldn't save the receipt. Please try again." };
   }
 
+  // Earlier photos of this receipt (retakes, refused submits) are no longer needed; the rider may remove their own
+  // unrecorded photos (20251224090000). Best effort: a failure leaves a file behind, nothing else.
+  const leftovers = takeLeftovers(BUCKET, input.errandId, path);
+  if (leftovers.length > 0) void supabase.storage.from(BUCKET).remove(leftovers).catch(() => undefined);
   const row = data as { id: string; status: string };
   return { errand: { id: row.id, status: row.status as ErrandStatus } };
 }

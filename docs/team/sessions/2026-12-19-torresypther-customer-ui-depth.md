@@ -140,6 +140,20 @@ screens only**; rider Home as a map (driver-app pattern); offer card keeps its l
 - Committed as `77ab134` (not pushed). Hosted SQL test of the decline reason, rolled back:
   `rider_decline_reason.test.sql` 18/18 ok (2026-12-20). The full SQL suite with the migration was not run.
 
+## Staging merge (2026-12-20)
+
+- Merged `origin/staging` (60 commits: PRs to F7.4 support contact, Padeliver parcel cases, audit fixes) into `xyp-frontend`.
+- Conflicts and how they were settled:
+  - `ActiveJobCard.tsx`: kept the pills and the exits moved below the stage's main action (this branch); took staging's
+    `CashAtDoor` component (unknown receipt total notice, no tip field) and its compact `ContactNorte` under "Problem
+    with this job?"; re-applied the gap between "Cash collected" and "Exact" inside `CashAtDoor`.
+  - `(customer)/(tabs)/account.tsx`: both imports (`type` for the ramp, staging's `OnHoldNotice`).
+  - `kit/index.ts`: both exports (`Segmented`, staging's `SwipeButton`).
+  - `apps/web-admin/tsconfig.tsbuildinfo`: kept deleted (git-ignored build output).
+  - `DATABASE.md`, `TEST_CHANGES.md`, `WORKBOARD.md`: both sides kept.
+- After the merge: typecheck 3/3, tests 1075 (shared 657, mobile 390, web-admin 28), mobile lint 0 errors / 243
+  warnings, `check:tests` OK. Migration `20251227090000` still sorts after staging's head `20251226090000`.
+
 ## Decisions
 - Softening is done once in the shared tokens, so customer, rider **and web admin** (tailwind reads
   `uiDepth`) move together.

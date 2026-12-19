@@ -160,6 +160,11 @@ export async function simulatedCapture(): Promise<{ uri: string; mimeType: strin
  * button). It used to approve by itself 5 s after submit, which looked like
  * a real app letting unapproved riders in.
  */
+/** F7.4 — sample support contact so the Contact Norte buttons show in prototype builds (never on hosted). */
+export function supportContact(): { phone: string | null; facebookUrl: string | null } {
+  return { phone: "09170000000", facebookUrl: "https://m.me/norte.prototype" };
+}
+
 export function simulateOpsApproval() {
   const p = store.profile;
   if (!p || p.kycStatus !== KycStatus.Pending) return;
@@ -595,6 +600,7 @@ export async function createPadeliverErrand(input: {
   pickupHint?: string;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(700);
+  if (protoCustomerOnHold) return { error: PROTO_ON_HOLD_ERROR };
   const quote = protoQuotes.get(input.quoteId);
   if (!quote) return { error: "That fee quote was not found. Check the fee again." };
   if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
@@ -632,6 +638,7 @@ export async function createPabiliErrand(input: {
   settlementMode: SettlementMode;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(700);
+  if (protoCustomerOnHold) return { error: PROTO_ON_HOLD_ERROR };
   const quote = protoQuotes.get(input.quoteId);
   if (!quote) return { error: "That fee quote was not found. Check the fee again." };
   if (quote.used) return { error: "That fee quote was already used. Check the fee again." };
@@ -856,7 +863,6 @@ export async function submitErrandReceipt(input: {
 export async function settleErrand(input: {
   errandId: string;
   cashCollectedCentavos: number;
-  tipCentavos: number;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   await protoDelay(700);
   const errand = store.errands.get(input.errandId);
@@ -870,7 +876,6 @@ export async function settleErrand(input: {
     }),
     deliveryFeeCentavos: errand.deliveryFeeCentavos,
     serviceFeeCentavos: errand.serviceFeeCentavos,
-    tipCentavos: input.tipCentavos,
   });
   if (input.cashCollectedCentavos < due) return { error: `Collect at least ${peso(due)} before completing.` };
   store.settlements.unshift({
@@ -880,7 +885,7 @@ export async function settleErrand(input: {
     dropoffLandmark: errand.dropoffLandmark,
     deliveryFeeCentavos: errand.deliveryFeeCentavos,
     serviceFeeCentavos: errand.serviceFeeCentavos,
-    tipCentavos: input.tipCentavos,
+    tipCentavos: 0,
     commissionCentavos: commissionOnDeliveryCentavos(errand.deliveryFeeCentavos),
     createdAt: nowIso(),
   });
@@ -1061,10 +1066,21 @@ let protoPrivacyVersion: string | null = null;
 export async function fetchOwnCustomerProfile(): Promise<{
   displayName: string;
   privacyVersion: string | null;
+  onHold: boolean;
 }> {
   await protoDelay(200);
   await hydrateCustomer();
-  return { displayName: store.displayName ?? "", privacyVersion: protoPrivacyVersion };
+  return { displayName: store.displayName ?? "", privacyVersion: protoPrivacyVersion, onHold: protoCustomerOnHold };
+}
+
+/**
+ * F1.2 — try the "account on hold" screens (Account → About this build). Mirrors `customer_order_gate`: new errands
+ * are refused with the server's sentence. Not saved across reloads; sample accounts start active.
+ */
+let protoCustomerOnHold = false;
+const PROTO_ON_HOLD_ERROR = "Your account is on hold. Contact Norte support.";
+export function setPrototypeCustomerOnHold(onHold: boolean): void {
+  protoCustomerOnHold = onHold;
 }
 
 /** Mirrors customer_complete_profile: null keeps the name; consent is always the current version. */

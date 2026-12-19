@@ -11,7 +11,7 @@ select no_plan();
 -- class: 'client'   = authenticated may execute, anon may not
 --        'service'  = service_role only (admin_* and server-side helpers)
 --        'internal' = nobody outside the database (triggers, helpers called by other functions)
---        'public'   = anon may execute (expected: none today)
+--        'public'   = anon may execute (only support_contact, F7.4, 20251226090000)
 create temp table expected_fn (name text primary key, class text not null check (class in ('client','service','internal','public')));
 grant select on expected_fn to public;
 
@@ -48,13 +48,14 @@ insert into expected_fn (name, class) values
   ('customer_attach_seller_proof', 'client'),
   ('customer_cancel_errand', 'client'),
   ('customer_complete_profile', 'client'),
+  ('customer_match_riders', 'client'),          -- F2.2: the rider list for the caller's own errand (20251219090000)
   ('customer_expire_rider_confirm', 'client'), -- customer RPC by design (20251127170000); no app caller today
   ('customer_select_rider', 'client'),
   ('customer_select_rider_v2', 'client'),
   ('customer_zone_at', 'client'),              -- helper, but the app calls it (customer-address.ts)
   ('ensure_user_profile', 'client'),           -- customer RPC by design (20251128120000); no app caller today
   ('errand_threads', 'client'),                -- F5.5: the Messages tab
-  ('match_riders_nearby', 'client'),           -- helper, but the app calls it (errands.ts)
+  ('match_riders_nearby', 'internal'),         -- called by customer_match_riders and quote_rider_fees (20251219090000)
   ('mark_errand_messages_read', 'client'),
   ('nearby_riders_preview', 'client'),         -- Home map rider cells (20251210090000)
   ('register_push_token', 'client'),          -- F5.6: the app registers its Expo push token
@@ -75,7 +76,10 @@ insert into expected_fn (name, class) values
   ('rider_credit_summary', 'client'),
   ('rider_decline_errand', 'client'),
   ('rider_errand_customer', 'client'),
+  ('support_contact', 'public'),            -- F7.4: support phone / Facebook link before sign-in (20251226090000)
+  ('admin_set_support_contact', 'service'),   -- F7.4: ops sets them (20251226090000)
   ('rider_release_errand', 'client'),         -- F5.2: the rider gives a job back (20251217090000)
+  ('job_photo_is_recorded', 'client'),        -- F2.5/F3.4: rider leftover-photo delete policies call it as the caller (20251224090000)
   ('rider_request_budget', 'client'),           -- F6.5
   ('customer_answer_budget', 'client'),         -- F6.5
   ('rider_register', 'client'),
@@ -135,6 +139,8 @@ insert into expected_fn (name, class) values
   ('push_dispatch', 'internal'),               -- trigger + cron: pg_net call to send-push
   ('push_enqueue', 'internal'),
   ('push_on_errand_change', 'internal'),
+  ('expire_stale_jobs', 'internal'),          -- F2.3: timeouts sweep, pg_cron (20251221090000)
+  ('errands_touch_status_changed_at', 'internal'), -- trigger (20251221090000)
   ('push_on_kyc_change', 'internal'),
   ('push_on_topup_review', 'internal'),
   ('push_outbox_after_insert', 'internal'),
@@ -147,6 +153,7 @@ insert into expected_fn (name, class) values
   ('rider_credit_lock', 'internal'),
   ('rider_kyc_is_editable', 'internal'),
   ('rider_lock_editable', 'internal'),
+  ('rider_checked_point', 'internal'),        -- F5.2: rider position checks (20251220090000)
   ('rider_name_is_valid', 'internal'),
   ('rider_required_kyc_kinds', 'internal'),
   ('rider_sync_display_name', 'internal'),
@@ -208,8 +215,9 @@ select is(
   'fn_grants_match: EXECUTE for anon/authenticated/service_role matches the class (array shows mismatches)');
 
 select is(
-  (select count(*)::int from pg_temp.fn_grant_report() as r where r.anon_x),
-  0, 'fn_grants_match: no public function is executable by anon (class public is unused)');
+  (select coalesce(array_agg(r.sig order by r.sig), '{}') from pg_temp.fn_grant_report() as r where r.anon_x),
+  array['support_contact()']::text[],
+  'fn_grants_match: support_contact is the only public function anon may execute');
 
 -- definer_has_search_path: SECURITY DEFINER functions pin an empty search_path.
 select is(

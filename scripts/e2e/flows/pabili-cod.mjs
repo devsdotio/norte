@@ -1,6 +1,6 @@
 // Pabili, rider fronts the cash (COD): ₱250 budget for a new customer, ₱240 receipt, settled at the door.
 import { makeCustomer, makeReadyRider, rpc } from "../lib.mjs";
-import { advance, dropoffProof, expect, floatFor, ledger, must, order, pickAndAccept, presence, receipt, settleAndCheck, show, sumCredit } from "./errand.mjs";
+import { advance, commissionOf, dropoffProof, expect, floatFor, ledger, must, order, pickAndAccept, presence, receipt, settleAndCheck, show, sumCredit } from "./errand.mjs";
 
 const GOODS = 25000, RECEIPT = 24000, NEW_CUSTOMER_CAP = 30000, FEE = 5500;
 
@@ -20,7 +20,7 @@ export default async function pabiliCod({ phones }) {
   const accepted = await pickAndAccept(c, r, e.id);
   expect("confirmed with a float hold of ceil(₱250 × 1.1)", accepted.status === "confirmed" && accepted.reserved_float_centavos === floatFor(GOODS)
     && presence(r.id).reserved === reserved0 + floatFor(GOODS), { accepted, presence: presence(r.id) });
-  expect("commission held at accept", show(ledger(e.id)) === show([`hold:${-Math.round(FEE * 0.12)}`]), ledger(e.id));
+  expect("commission held at accept", show(ledger(e.id)) === show([`hold:${-commissionOf(FEE)}`]), ledger(e.id));
 
   await advance(r, e.id, "purchasing");
   const inTransit = await receipt(r, e.id, RECEIPT);

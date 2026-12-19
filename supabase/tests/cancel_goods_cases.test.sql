@@ -4,6 +4,25 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- Ops cancels for the rider (20251222090000: riders can't cancel a job). A dedicated admin, party to no errand.
+insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
+values ('00000000-0000-4000-8000-00000000ad01', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+  '639990009901', now());
+update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-00000000ad01';
+create function pg_temp.ops_cancel(p_errand uuid) returns public.errands language sql security definer as
+  $o$select * from public.admin_cancel_errand('00000000-0000-4000-8000-00000000ad01', p_errand, 'Ops cancelled the job in this test')$o$;
+grant execute on function pg_temp.ops_cancel(uuid) to public;
+-- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
+create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  select 'errand-receipts', p_errand || '/r.jpg', (select e.rider_id from public.errands as e where e.id = p_errand)::text,
+         '{"mimetype":"image/jpeg"}'
+  where not exists (select 1 from storage.objects as o where o.bucket_id = 'errand-receipts' and o.name = p_errand || '/r.jpg');
+  return p_errand || '/r.jpg';
+end $rp$;
+grant execute on function pg_temp.receipt_photo(uuid) to public;
+
 -- create_errand is service_role only since 20251204180000 (ADR-031). Tests still use it as a
 -- shortcut: this wrapper runs it as service_role; auth.uid() is still the acting customer.
 create function pg_temp.create_errand(
@@ -65,7 +84,7 @@ begin
     perform public.rider_advance_errand(pg_temp.eid(p_desc), 'purchasing');
   end if;
   if p_to = 'in_transit' and p_kind = 'pabili' then
-    perform public.rider_submit_receipt(pg_temp.eid(p_desc), pg_temp.eid(p_desc) || '/r.jpg', 'image/jpeg', 8000);
+    perform public.rider_submit_receipt(pg_temp.eid(p_desc), pg_temp.receipt_photo(pg_temp.eid(p_desc)), 'image/jpeg', 8000);
   end if;
   if p_kind = 'padeliver' and p_to = 'in_transit' then
     perform public.rider_advance_errand(pg_temp.eid(p_desc), 'picking_up');
@@ -98,23 +117,23 @@ select pg_temp.act_as('00000000-0000-4000-8000-0000000000b2');
 select public.rider_set_online(true, (select id from public.service_zones where slug = 'bogo-city'), 124.0, 11.05);
 select public.rider_update_declared_cash(150000);
 
--- 2. Rider drops while confirmed: nothing bought, no case --------------------------------
+-- 2. Ops cancels while confirmed (riders can't cancel): nothing bought, no case --------------------------------
 select pg_temp.job('gc confirmed', 'pabili', 'rider_fronts_cod', 10000, 'confirmed');
-select public.cancel_active_errand(pg_temp.eid('gc confirmed'));
+select pg_temp.ops_cancel(pg_temp.eid('gc confirmed'));
 select is(pg_temp.declared(), 150000::bigint, 'a drop before shopping leaves declared cash alone');
 select is((select count(*)::int from public.errand_cancel_cases where errand_id = pg_temp.eid('gc confirmed')), 0,
   'and opens no case');
 
--- 3. Rider drops mid-shopping, no receipt yet: budget counted as spent --------------------
+-- 3. Ops cancels mid-shopping, no receipt yet: budget counted as spent --------------------
 select pg_temp.job('gc shopping', 'pabili', 'rider_fronts_cod', 10000, 'purchasing');
-select public.cancel_active_errand(pg_temp.eid('gc shopping'));
+select pg_temp.ops_cancel(pg_temp.eid('gc shopping'));
 select is(pg_temp.declared(), 140000::bigint, 'the goods budget comes off the rider''s declared cash');
 select is((select reserved_float_centavos from public.rider_presence
            where rider_id = '00000000-0000-4000-8000-0000000000b2'), 0::bigint, 'nothing stays reserved');
 select is((pg_temp.case_for('gc shopping')).status, 'open', 'a case is opened');
 select is((pg_temp.case_for('gc shopping')).assumed_spent_centavos, 10000::bigint, 'it records what was taken off');
 select is((pg_temp.case_for('gc shopping')).receipt_goods_centavos, null::bigint, 'with no receipt total');
-select is((pg_temp.case_for('gc shopping')).cancelled_by, '00000000-0000-4000-8000-0000000000b2'::uuid,
+select is((pg_temp.case_for('gc shopping')).cancelled_by, '00000000-0000-4000-8000-00000000ad01'::uuid,
   'and who cancelled');
 select is((select count(*)::int from public.errand_cancel_cases), 1, 'the rider sees their own case');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000b1');
@@ -136,13 +155,13 @@ select is((pg_temp.case_for('gc on the way')).cancelled_from, 'in_transit', 'and
 select is((pg_temp.case_for('gc on the way')).cancelled_by, '00000000-0000-4000-8000-0000000000b3'::uuid,
   'and that ops cancelled it');
 
--- 5. Padeliver: no rider cash, no case ----------------------------------------------------
+-- 5. Padeliver: no rider cash, a parcel case only (20251225090000) ------------------------
 set local role authenticated;
 select pg_temp.job('gc padeliver', 'padeliver', 'customer_paid_seller', 0, 'in_transit');
-select public.cancel_active_errand(pg_temp.eid('gc padeliver'));
+select pg_temp.ops_cancel(pg_temp.eid('gc padeliver'));
 reset role;
-select is((select count(*)::int from public.errand_cancel_cases where errand_id = pg_temp.eid('gc padeliver')), 0,
-  'a Padeliver cancel opens no case');
+select is((select kind from public.errand_cancel_cases where errand_id = pg_temp.eid('gc padeliver')), 'parcel',
+  'a Padeliver cancel opens a parcel case, not a goods case');
 select is(pg_temp.declared(), 142000::bigint, 'and leaves declared cash alone');
 
 -- Ops cancels a pick still waiting for the rider: no case.
@@ -179,7 +198,7 @@ select public.customer_select_rider(pg_temp.eid('gc admin order'), '00000000-000
 select pg_temp.act_as('00000000-0000-4000-8000-0000000000b2');
 select public.rider_accept_errand(pg_temp.eid('gc admin order'));
 select public.rider_advance_errand(pg_temp.eid('gc admin order'), 'purchasing');
-select public.cancel_active_errand(pg_temp.eid('gc admin order'));
+select pg_temp.ops_cancel(pg_temp.eid('gc admin order'));
 reset role;
 select throws_ok(
   $$select public.admin_resolve_cancel_case('00000000-0000-4000-8000-0000000000b4', (pg_temp.case_for('gc admin order')).id, 'nothing_bought', null, null, false)$$,

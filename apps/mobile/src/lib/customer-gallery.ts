@@ -1,6 +1,6 @@
 import * as ImagePicker from "expo-image-picker";
 
-import { resolveKycMime } from "./kyc-upload";
+import { preparePhotoForUpload } from "./photo-prep";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
@@ -24,5 +24,6 @@ export async function pickSellerScreenshot(): Promise<{ uri: string; mimeType: s
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.85, allowsEditing: false });
   if (result.canceled || !result.assets[0]) return { cancelled: true };
   const asset = result.assets[0];
-  return { uri: asset.uri, mimeType: resolveKycMime(asset.uri, asset.mimeType ?? asset.type) };
+  // Smaller, and without the gallery photo's EXIF/GPS data.
+  return preparePhotoForUpload(asset.uri, asset.width, asset.height);
 }

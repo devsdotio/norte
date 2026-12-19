@@ -6,6 +6,17 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
+create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  select 'errand-receipts', p_errand || '/r.jpg', (select e.rider_id from public.errands as e where e.id = p_errand)::text,
+         '{"mimetype":"image/jpeg"}'
+  where not exists (select 1 from storage.objects as o where o.bucket_id = 'errand-receipts' and o.name = p_errand || '/r.jpg');
+  return p_errand || '/r.jpg';
+end $rp$;
+grant execute on function pg_temp.receipt_photo(uuid) to public;
+
 -- create_errand is service_role only (ADR-031); this wrapper runs it as service_role for the acting customer.
 create function pg_temp.create_errand(p_kind text, p_mode text, p_goods bigint, p_desc text) returns public.errands
 language sql security definer as $w$
@@ -155,7 +166,7 @@ insert into public.rider_credit_ledger (rider_id, entry, amount_centavos, job_ki
 values (pg_temp.u('d3'), 'hold', -100, 'errand', pg_temp.eid('rl pabili'), now() + interval '1 minute');
 select pg_temp.as_('d2');
 select public.rider_advance_errand(pg_temp.eid('rl pabili'), 'purchasing');
-select public.rider_submit_receipt(pg_temp.eid('rl pabili'), pg_temp.eid('rl pabili') || '/r.jpg', 'image/jpeg', 15000);
+select public.rider_submit_receipt(pg_temp.eid('rl pabili'), pg_temp.receipt_photo(pg_temp.eid('rl pabili')), 'image/jpeg', 15000);
 select pg_temp.dropoff_photo(pg_temp.eid('rl pabili'));
 select is((select status from public.rider_settle_errand(pg_temp.eid('rl pabili'), 100000)), 'delivered', 'rider B delivers');
 select is((select held_centavos from public.rider_credit_summary()), 0::bigint, 'nothing is held for rider B any more');
@@ -181,7 +192,7 @@ select public.rider_accept_errand(pg_temp.eid('rl shopping'));
 select public.rider_advance_errand(pg_temp.eid('rl shopping'), 'purchasing');
 select throws_like(format('select public.rider_release_errand(%L, %L)', pg_temp.eid('rl shopping'), 'emergency'),
   '%can''t be given back%', 'while shopping the rider cannot give it back');
-select public.rider_submit_receipt(pg_temp.eid('rl shopping'), pg_temp.eid('rl shopping') || '/r.jpg', 'image/jpeg', 15000);
+select public.rider_submit_receipt(pg_temp.eid('rl shopping'), pg_temp.receipt_photo(pg_temp.eid('rl shopping')), 'image/jpeg', 15000);
 -- The receipt moved it to in_transit.
 select throws_like(format('select public.rider_release_errand(%L, %L)', pg_temp.eid('rl shopping'), 'emergency'),
   '%can''t be given back%', 'or while delivering');
@@ -193,11 +204,12 @@ select public.customer_select_rider(pg_temp.eid('rl parcel'), pg_temp.u('d1'));
 select pg_temp.as_('d1');
 select public.rider_accept_errand(pg_temp.eid('rl parcel'));
 select public.rider_advance_errand(pg_temp.eid('rl parcel'), 'picking_up');
-select is((select status from public.rider_release_errand(pg_temp.eid('rl parcel'), 'too_far')), 'awaiting_rider',
-  'a Padeliver can be given back on the way to the pickup');
+-- 20251223090000: once heading to the pickup the parcel may be in hand, so only ops can take the job back.
+select throws_like(format('select public.rider_release_errand(%L, %L)', pg_temp.eid('rl parcel'), 'too_far'),
+  '%can''t be given back%', 'a Padeliver can''t be given back once heading to the pickup');
 reset role;
-select is((select from_status from public.errand_rider_releases where errand_id = pg_temp.eid('rl parcel')), 'picking_up',
-  'from picking up');
+select is((select status from public.errands where id = pg_temp.eid('rl parcel')), 'picking_up',
+  'it stays picking up');
 
 -- 8. Nobody writes releases directly ------------------------------------------------------------------
 select ok(not has_table_privilege('authenticated', 'public.errand_rider_releases', 'insert')

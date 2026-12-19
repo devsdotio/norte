@@ -438,7 +438,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
   - A failed rider-standing read with nothing remembered shows a retry; with a remembered side, that side is used after the lock check.
   - Switching to ordering is refused if the rider has an active job, or if going offline or the check fails.
   - Every rider onboarding and review screen offers "Switch to ordering".
-  - Sign-out takes an online rider offline first (bounded, about 4 s) before removing the push token.
+  - Sign-out takes an online rider offline first (bounded, about 4 s) before removing the push token. It never waits on going offline, and without signal it still signs the phone out: a sign-out of every device that can't reach the server falls back to this phone only (2026-12-19, `fix/rider-offline-sign-out`). A rider left online sends no location, so they're offered no jobs after 10 minutes and switched offline after 30 (`expire_stale_jobs`).
 - **No database change:** no migration, RLS or RPC change, no `profiles.role` change.
 - **Limits:** splitting back into two apps later stays possible; the remembered side is not shared across phones.
 
@@ -466,3 +466,44 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Availability** of a suki is a word only (available / on a job / offline), never a position.
 - **The rider** sees "Your suki customer" on that customer's **open** errands only (not on finished ones, so a later removal can't show who removed them).
 - **Rejected:** automatic suki at 3 errands (the customer decides); a private nickname for a suki (dropped by the developer; the short name is enough); a combined "create and pick" RPC (it would copy `customer_select_rider`'s checks).
+
+## ADR-046 — Tips are not recorded at settlement
+
+**Status:** Accepted (2026-12-16, developer), migration `20251219090000` (on hosted 2026-12-17).
+
+- The rider's settle screen no longer asks for a tip, and `rider_settle_errand` records `tip_centavos = 0` whatever the app sends (older apps still settle).
+- **Why:** only the rider typed the tip and the customer never confirmed it, so a rider could log the customer's change as a tip. It only fed the rider's own earnings line and added a field to the busiest screen.
+- Cash above the amount due is recorded as change. What the customer tells the rider to keep stays between them, off Norte's records.
+- **Rejected:** a tip limit set by ops (still unconfirmed by the customer); a customer-confirmed tip (a new flow for little gain in the pilot).
+
+## ADR-047 — GitHub Actions runs only by hand
+
+**Status:** Accepted (2026-12-19, developer). Changes ADR-034's "HTTP flows on every PR" and its nightly schedule.
+
+- `ci.yml` and `nightly-e2e.yml` trigger only on `workflow_dispatch`: no runs on PRs, pushes to `main`/`staging`, or a schedule.
+- Before a PR, run `pnpm verify` (typecheck, lint, check-tests against `origin/staging`, unit tests, fare fixture, Edge Function tests), plus `pnpm test:db:hosted` when SQL changes. The PR template asks for it.
+- **Why:** the repo is private on GitHub Free (2,000 Actions minutes a month). In December ~170 CI runs (three billed jobs each) and ~30 e2e runs used all of it by the 16th; further minutes are billed. No branch rule requires CI, so merges are not blocked.
+- `pnpm verify` also builds the admin (`next build`) and bundles the app for Android (`expo export`), since nothing else checks a build before merge (2026-12-19, `pnpm build:check`).
+- **Cost:** the e2e flows, races and device tests no longer run unless someone starts them, and nothing checks a PR if the author skips `pnpm verify`. Start CI by hand for risky changes, or put the triggers back when the repo goes public or gets more minutes.
+- **Rejected:** keeping CI on PRs only (still ~6–8 min per push); a self-hosted runner (a machine to keep up).
+
+## ADR-048 — A Padeliver can't be given back once the rider heads to the pickup
+
+**Status:** Accepted (2026-12-19, developer), migration `20251223090000` (on hosted 2026-12-19).
+
+- `rider_release_errand` accepts only `confirmed`. After "Head to pickup" (`picking_up`) the rider sees "Contact Norte" and ops cancels (`admin_cancel_errand`), as for a Pabili once shopping starts.
+- `expire_stale_jobs` gives back only `confirmed` jobs after 30 minutes. A `picking_up` job with no status change for 2 hours is flagged "Stuck" on the admin Errands page (`STUCK_JOB_STATUSES`).
+- **Why:** the server can't tell whether the parcel is already in hand while heading to the pickup. A rider holding it could give the job back, and the next rider would find nothing at the seller.
+- **Cost:** a rider who can't make it after tapping "Head to pickup" (a flat tire on the way) must contact Norte instead of giving the job back.
+- **Known gap (from before this change):** an ops cancel opens a "to settle" case only for a Pabili being shopped or delivered (`release_errand_float_on_cancel`). Cancelling a Padeliver in `picking_up` or `in_transit` records nothing about a parcel that may be with the rider; ops followed it up by phone. **Closed by ADR-049** (`20251225090000`): such a cancel now opens a parcel case.
+- **Rejected:** a pickup photo alone (a rider who skips it can still give the job back); allowing it with an ops alert (ops follows up after the parcel is already lost track of); a 15-minute window (a guess at how close the seller is).
+
+## ADR-049 — A cancelled Padeliver after pickup opens a parcel case
+
+**Status:** Accepted (2026-12-19, developer), migration `20251225090000` (on hosted 2026-12-19). Closes the "Known gap" in ADR-048.
+
+- When ops cancels a Padeliver in `picking_up` or `in_transit` (`admin_cancel_errand`), `release_errand_float_on_cancel` opens a "to settle" case of kind `parcel` in `errand_cancel_cases`. A Padeliver cancelled earlier (`confirmed` or before) opens none.
+- The case is about **custody only**: no amounts, and the rider's declared cash is not touched (a Padeliver needs no rider cash; the delivery fee was never collected). Ops closes it with where the parcel ended up: returned to the seller, delivered to the customer, or never picked up. The "customer's fault" answer (F1.2) is asked as for a goods case.
+- It reuses `errand_cancel_cases` with a `kind` column (`goods` | `parcel`), so it shows on the same admin "To settle" list and closes through the same `admin_resolve_cancel_case`, which refuses the other kind's outcomes. One table check ties `cancelled_from`, `outcome` and the amount columns to the kind.
+- **Why:** with ADR-048 an ops cancel is the only way out of a Padeliver pickup, and nothing recorded that the parcel may still be with the rider.
+- **Rejected:** recording money on a parcel case (a delivery fee owed, a fee for the trip made): no money changed hands, and who would pay what is a separate decision; a separate `errand_parcel_cases` table (a second list and resolve RPC for the same ops job).

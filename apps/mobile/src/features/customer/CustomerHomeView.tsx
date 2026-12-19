@@ -7,9 +7,10 @@ import {
   doorGoodsCentavos,
   doorSettlementDueCentavos,
   phpToCentavos,
+  type RecentOrder,
 } from "@norte/shared";
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import {
   AppHeader,
@@ -25,6 +26,7 @@ import {
   Notice,
   OptionCard,
   Section,
+  StepProgress,
   TextField,
   color,
   font,
@@ -45,6 +47,8 @@ import { ErrandTracker } from "./ErrandTracker";
 import { RateRiderCard } from "./RateRiderCard";
 import { RiderPicker } from "./RiderPicker";
 import { SukiCard } from "./SukiCard";
+import { DropoffStep, ItemsStep, ReviewStep, StoreStep, type DropoffStepProps } from "./order/OrderSteps";
+import { ORDER_STEPS, ORDER_STEP_TITLES, REVIEW_STEP, type OrderStep } from "./order/order-steps";
 
 const ACTIVE_STATUSES: ErrandStatus[] = [
   ErrandStatus.AwaitingRider,
@@ -134,6 +138,24 @@ export type CustomerHomeViewProps = {
   };
   /** F9.5 — booking a suki directly: the request goes straight to them. Null for the normal rider list. */
   pinnedSuki?: { name: string; onClear: () => void } | null;
+  /**
+   * The Pabili order stepper (spec 2026-12-19-pabili-flow-v3, §1): one question per screen, then a review.
+   * Absent: the one-page form (Padeliver keeps it for now).
+   */
+  /** Under a delivered or cancelled Pabili: start the same order again, prefilled, at the review. */
+  onOrderAgain?: () => void;
+  stepper?: {
+    step: OrderStep;
+    onContinue: () => void;
+    /** Back inside the flow (header and Android back), from step 2 on. */
+    onStepBack: () => void;
+    /** From the review: open that step; its Continue comes straight back. */
+    onEdit: (step: OrderStep) => void;
+    recent: RecentOrder[];
+    onRecent: (order: RecentOrder) => void;
+    dropoff: Omit<DropoffStepProps, "dropoffPin" | "landmark" | "onLandmark">;
+    categoryLabel: string;
+  } | null;
 };
 
 /** Customer home, layout only. The screen in app/(customer) owns the data. */
@@ -178,6 +200,21 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
   const [showProof, setShowProof] = useState(
     () => !!p.sellerProof && (p.sellerProof.screenshotAdded || p.sellerProof.note !== ""),
   );
+  // The Pabili form is the stepper; Padeliver (and an errand on screen) never are.
+  const stepper = showForm && !p.padeliver ? (p.stepper ?? null) : null;
+  const step = stepper?.step ?? null;
+  // The one-page form's sections, when there is no stepper.
+  const longForm = showForm && !stepper;
+  const stepBack = stepper && step != null && step > 0 ? stepper.onStepBack : null;
+  // Android's back button moves back a step too, instead of leaving half an order.
+  useEffect(() => {
+    if (!stepBack || Platform.OS === "web") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      stepBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [stepBack]);
   const paysStore = p.payment?.choice === SettlementMode.CustomerPaidSeller;
   const budgetHint =
     p.payment?.capHint ??
@@ -196,7 +233,8 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       refreshing={p.refreshing}
       // Up to a new error, or to a new errand: the form above it collapses, so
       // the old scroll offset would leave the page part-way down.
-      scrollToTopOn={p.errorToken ?? (hasActive ? p.errand?.id : undefined)}
+      // A new step starts at its top, like a new screen.
+      scrollToTopOn={p.errorToken ?? (hasActive ? p.errand?.id : step != null ? `step-${step}` : undefined)}
       onRefresh={p.errand ? p.onRefreshStatus : undefined}
       header={
         <AppHeader
@@ -205,18 +243,25 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           title={
             opening
               ? "Your errand"
-              : showForm
-                ? (p.padeliver ? "What are we picking up?" : "What do you need?")
-                : "Request placed"
+              : step != null
+                ? ORDER_STEP_TITLES[step]
+                : showForm
+                  ? (p.padeliver ? "What are we picking up?" : "What do you need?")
+                  : "Request placed"
           }
-          onBack={p.onBack}
+          onBack={stepBack ?? p.onBack}
           right={
             hasActive ? (
               <HeaderBadge icon="bag-handle-outline" label="1" accessibilityLabel="1 active errand" />
             ) : undefined
           }
         >
-          {showForm ? (
+          {step != null ? (
+            <View style={{ marginBottom: step === 0 ? space.md : 0 }}>
+              <StepProgress steps={ORDER_STEPS} current={step} tone="blue" />
+            </View>
+          ) : null}
+          {showForm && (step == null || step === 0) ? (
           <TextField
             icon="search"
             value={form.description}
@@ -226,7 +271,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             multiline
           />
           ) : null}
-          {showForm && form.quickItems?.length && form.onQuickItem ? (
+          {showForm && (step == null || step === 0) && form.quickItems?.length && form.onQuickItem ? (
             // Common items, one tap each: less typing for the usual errands.
             <ScrollView
               horizontal
@@ -243,12 +288,16 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </AppHeader>
       }
       bottomBar={
-        showForm ? (
+        stepper && step != null && step < REVIEW_STEP ? (
+          <BottomBar>
+            <KitButton variant="accent" label="Continue" onPress={stepper.onContinue} />
+          </BottomBar>
+        ) : showForm ? (
           <BottomBar>
             <KitButton
               variant="accent"
               icon={p.pinnedSuki ? "heart" : undefined}
-              label={p.pinnedSuki ? `Send to ${p.pinnedSuki.name}` : "Create request"}
+              label={p.pinnedSuki ? `Send to ${p.pinnedSuki.name}` : stepper ? "Find a rider" : "Create request"}
               trailing={estimate}
               onPress={p.onCreate}
               loading={p.busy}
@@ -302,6 +351,16 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </Section>
       ) : null}
 
+      {!opening && p.errand && p.onOrderAgain ? (
+        <KitButton
+          key="order-again"
+          variant="outline"
+          icon="refresh"
+          label="Order this again"
+          onPress={p.onOrderAgain}
+        />
+      ) : null}
+
       {!opening && p.errand?.status === ErrandStatus.AwaitingRider ? (
         <Section
           key="riders"
@@ -319,7 +378,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </Section>
       ) : null}
 
-      {showForm && p.pinnedSuki ? (
+      {showForm && p.pinnedSuki && (step == null || step === 0 || step === REVIEW_STEP) ? (
         <Card key="suki-pinned" flush>
           <ListRow
             icon="heart"
@@ -332,7 +391,53 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </Card>
       ) : null}
 
-      {p.padeliver || !showForm ? null : (
+      {stepper && step === 0 ? (
+        <ItemsStep
+          key="step-items"
+          recent={stepper.recent}
+          onRecent={stepper.onRecent}
+          category={form.category}
+          onCategory={form.onCategory}
+          budget={form.budget}
+          onBudget={form.onBudget}
+          budgetPresets={form.budgetPresets ?? []}
+          budgetHint={budgetHint}
+        />
+      ) : null}
+      {stepper && step === 1 ? (
+        <DropoffStep
+          key="step-dropoff"
+          {...stepper.dropoff}
+          dropoffPin={p.delivery.dropoffPin}
+          landmark={form.dropoff}
+          onLandmark={form.onDropoff}
+        />
+      ) : null}
+      {stepper && step === 2 ? (
+        <StoreStep
+          key="step-store"
+          delivery={p.delivery}
+          storeName={form.pickupHint}
+          onStoreName={form.onPickupHint}
+          payment={p.payment ? { choice: p.payment.choice, onChoice: p.payment.onChoice } : null}
+        />
+      ) : null}
+      {stepper && step === REVIEW_STEP ? (
+        <ReviewStep
+          key="step-review"
+          description={form.description}
+          categoryLabel={stepper.categoryLabel}
+          budget={form.budget}
+          landmark={form.dropoff}
+          storeMode={p.delivery.storeMode}
+          storeName={form.pickupHint}
+          paymentChoice={p.payment?.choice ?? SettlementMode.RiderFrontsCod}
+          delivery={p.delivery}
+          onEdit={stepper.onEdit}
+        />
+      ) : null}
+
+      {p.padeliver || !longForm ? null : (
       <Section key="category" title="Category">
         <ScrollView
           horizontal
@@ -354,13 +459,13 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       </Section>
       )}
 
-      {showForm ? (
+      {longForm ? (
         <Section key="delivery" title="Delivery" hint="The fee is worked out from your pins and fixed when you order.">
           <DeliverySection {...p.delivery} />
         </Section>
       ) : null}
 
-      {showForm ? (
+      {longForm ? (
       <Section key="details" title="Details">
         <Card>
           <View style={{ gap: space.lg }}>
@@ -414,7 +519,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       </Section>
       ) : null}
 
-      {showForm && !p.padeliver && p.payment ? (
+      {longForm && !p.padeliver && p.payment ? (
         <Section key="payment" title="Paying for the items">
           <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
             <OptionCard

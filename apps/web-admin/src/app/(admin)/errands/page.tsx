@@ -119,9 +119,10 @@ export default async function ErrandsPage() {
         <Card className="mb-4">
           <CardTitle className="mb-1">To settle ({openCases.length})</CardTitle>
           <p className="mb-2 text-xs text-ink-muted">
-            Pabili errands cancelled after the rider started shopping with their own cash. The amount
-            was taken off the rider&apos;s declared cash. Contact the rider, sort it out, then record
-            what happened.
+            Pabili errands cancelled after the rider started shopping with their own cash (the amount
+            was taken off the rider&apos;s declared cash), and Padeliver errands cancelled after the
+            rider headed to the pickup (the parcel may be with them). Contact the rider, sort it out,
+            then record what happened.
           </p>
           <CancelCasesTable rows={openCases} receipts={receipts} />
         </Card>

@@ -25,6 +25,7 @@ export { ListRow } from "./ListRow";
 export { LogoMark } from "./logo";
 export { Section } from "./Section";
 export { Segmented } from "./Segmented";
+export { SwipeButton } from "./SwipeButton";
 export { TextField } from "./TextField";
 export { FadeIn, useReducedMotion, usePressDepth, usePulse } from "./motion";
 export { TOUCH, color, depth, font, radius, shadow, sheen, space, type, withAlpha } from "./theme";

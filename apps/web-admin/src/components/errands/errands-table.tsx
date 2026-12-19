@@ -46,6 +46,15 @@ export function OverCapBadge() {
   );
 }
 
+/** No status change for 2 hours while shopping, heading to a pickup or delivering (`isErrandStuck`): call the rider and the customer. */
+export function StuckBadge({ hours }: { hours: number | null }) {
+  return (
+    <Badge tone="danger" className="mt-1 flex w-fit">
+      {hours != null && hours >= 2 ? `Stuck · no change for ${hours} h` : "Stuck"}
+    </Badge>
+  );
+}
+
 /** Opens the rider's receipt photo in a new tab; nothing when there is no link. */
 export function ReceiptPhotoLink({ url, label }: { url: string | null | undefined; label: string }) {
   if (!url) return null;
@@ -128,6 +137,7 @@ export function ErrandsTable({
                 <Badge tone={toneFor(errandStatusTone, row.status)}>
                   {errandStatusLabel[row.status as keyof typeof errandStatusLabel] ?? row.status}
                 </Badge>
+                {row.stuck ? <StuckBadge hours={row.hoursSinceStatusChange} /> : null}
                 {photoUrls[row.id] ? (
                   <a
                     className="mt-1 block text-xs text-info-ink underline"

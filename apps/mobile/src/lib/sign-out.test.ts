@@ -102,3 +102,53 @@ describe("auth", () => {
     }
   });
 });
+
+describe("sign-out without signal", () => {
+  const offline = new Error("offline");
+  const isNetworkError = (error: unknown) => error === offline;
+
+  function recorder(answer: (scope: string) => { error?: unknown }) {
+    const scopes: string[] = [];
+    return {
+      scopes,
+      deps: {
+        isOnlineRider: async () => false,
+        goOffline: async () => ({}),
+        unregisterPush: async () => {},
+        signOut: async (scope: "global" | "local") => {
+          scopes.push(scope);
+          return answer(scope);
+        },
+        isNetworkError,
+      },
+    };
+  }
+
+  it("falls back to signing this phone out when the global sign-out can't reach the server", async () => {
+    const r = recorder((scope) => (scope === "global" ? { error: offline } : {}));
+    await expect(signOutSteps(r.deps)).resolves.toEqual({});
+    expect(r.scopes).toEqual(["global", "local"]);
+  });
+
+  it("counts a local sign-out as done when only its server request failed", async () => {
+    const r = recorder(() => ({ error: offline }));
+    await expect(signOutSteps(r.deps)).resolves.toEqual({});
+    expect(r.scopes).toEqual(["global", "local"]);
+    const local = recorder(() => ({ error: offline }));
+    await expect(signOutSteps(local.deps, { scope: "local" })).resolves.toEqual({});
+    expect(local.scopes).toEqual(["local"]);
+  });
+
+  it("keeps a refusal from the server as an error, with no fallback", async () => {
+    const refused = { status: 500 };
+    const r = recorder(() => ({ error: refused }));
+    await expect(signOutSteps(r.deps)).resolves.toEqual({ error: refused });
+    expect(r.scopes).toEqual(["global"]);
+  });
+
+  it("signs out of every device when there is signal", async () => {
+    const r = recorder(() => ({}));
+    await expect(signOutSteps(r.deps)).resolves.toEqual({});
+    expect(r.scopes).toEqual(["global"]);
+  });
+});

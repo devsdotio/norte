@@ -6,6 +6,15 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
 
+-- Ops cancels for the rider (20251222090000: riders can't cancel a job). A dedicated admin, party to no errand.
+insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
+values ('00000000-0000-4000-8000-00000000ad01', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+  '639990009901', now());
+update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-00000000ad01';
+create function pg_temp.ops_cancel(p_errand uuid) returns public.errands language sql security definer as
+  $o$select * from public.admin_cancel_errand('00000000-0000-4000-8000-00000000ad01', p_errand, 'Ops cancelled the job in this test')$o$;
+grant execute on function pg_temp.ops_cancel(uuid) to public;
+
 -- Hosted has real pushes, tokens and settings. Start empty; the rollback brings them back.
 delete from public.push_outbox;
 delete from public.push_tokens;
@@ -194,11 +203,13 @@ select public.customer_select_rider(
   '00000000-0000-4000-8000-0000000005d1');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000005d1');
 select public.rider_accept_errand(pg_temp.eid('push rider cancels'));
-select public.cancel_active_errand(pg_temp.eid('push rider cancels'));
+-- Riders can't cancel (20251222090000): ops does, and both sides hear.
+select pg_temp.as_system();
+select pg_temp.ops_cancel(pg_temp.eid('push rider cancels'));
 select ok('errand_cancelled:push rider cancels' = any(pg_temp.pushes('00000000-0000-4000-8000-0000000005c2')),
-  'a rider cancel tells the customer');
-select ok(not ('job_cancelled:push rider cancels' = any(pg_temp.pushes('00000000-0000-4000-8000-0000000005d1'))),
-  'the rider who cancelled is not told');
+  'an ops cancel tells the customer');
+select ok('job_cancelled:push rider cancels' = any(pg_temp.pushes('00000000-0000-4000-8000-0000000005d1')),
+  'and tells the rider');
 reset role;
 -- Ops cancels a disputed errand: the rider still on it hears too.
 select pg_temp.as_system();

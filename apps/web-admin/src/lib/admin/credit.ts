@@ -1,4 +1,12 @@
-import { PHASE1_BOGO, isTopupStatus, phpToCentavos, type TopupStatus } from "@norte/shared";
+import {
+  PHASE1_BOGO,
+  isTopupStatus,
+  normalizeSupportFacebookUrl,
+  normalizeSupportPhone,
+  phpToCentavos,
+  type SupportContact,
+  type TopupStatus,
+} from "@norte/shared";
 
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -92,6 +100,35 @@ export async function fetchPaymentSettings(): Promise<PaymentSettings> {
     topupMaxCentavos: Number(data.topup_max_centavos),
     updatedAt: data.updated_at,
   };
+}
+
+/** F7.4 — Norte's support phone and Facebook link (`payment_settings`, 20251226090000). */
+export async function fetchSupportContact(): Promise<SupportContact> {
+  await assertAdmin();
+  const { data, error } = await createServiceClient()
+    .from("payment_settings")
+    .select("support_phone, support_facebook_url")
+    .eq("id", true)
+    .single();
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return { phone: data.support_phone, facebookUrl: data.support_facebook_url };
+}
+
+/** Saved through `admin_set_support_contact`, which checks the same rules (`supportContactProblem`). Blank clears. */
+export async function saveSupportContact(input: { phone: string; facebookUrl: string }): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_set_support_contact", {
+    p_admin_id: admin.userId,
+    p_phone: normalizeSupportPhone(input.phone),
+    p_facebook_url: normalizeSupportFacebookUrl(input.facebookUrl),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
 }
 
 /** Waiting top-ups, oldest first (the order riders sent them). */

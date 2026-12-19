@@ -10,7 +10,8 @@
     "lint": "eslint src app --max-warnings 245",
     "typecheck": "tsc --noEmit",
     "live": "cross-env EXPO_PUBLIC_PROTOTYPE=0 expo start",
-    "test": "vitest run src"
+    "test": "vitest run src",
+    "bundle:check": "expo export --platform android --output-dir .expo/bundle-check"
   },
   "dependencies": {
     "@expo-google-fonts/figtree": "^0.4.1",
