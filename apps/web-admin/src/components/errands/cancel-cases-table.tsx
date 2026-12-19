@@ -1,6 +1,6 @@
 import type { CancelCaseRow } from "@/lib/admin/errands";
 import type { ReceiptView } from "@/lib/admin/receipt-row";
-import { errandStatusLabel } from "@norte/shared";
+import { CancelCaseKind, errandStatusLabel } from "@norte/shared";
 
 import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
 
@@ -9,8 +9,9 @@ import { CustomerLink, OverCapBadge, ReceiptPhotoLink, peso } from "./errands-ta
 
 /**
  * "To settle": Pabili errands cancelled after the rider started shopping with
- * their own cash. The amount was taken off the rider's declared cash; ops
- * records what happened.
+ * their own cash (the amount was taken off the rider's declared cash), and
+ * Padeliver errands cancelled after "Head to pickup" (parcel custody, no
+ * amounts). Ops records what happened.
  */
 export function CancelCasesTable({
   rows,
@@ -29,7 +30,7 @@ export function CancelCasesTable({
           <th>Rider</th>
           <th>Customer</th>
           <th>Drop-off</th>
-          <th>Goods</th>
+          <th>Goods or parcel</th>
           <th className="text-right">
             <span className="sr-only">Actions</span>
           </th>
@@ -53,7 +54,16 @@ export function CancelCasesTable({
             </td>
             <td className="text-ink-muted">{row.dropoffLandmark}</td>
             <td>
-              {row.receiptGoodsCentavos != null ? (
+              {row.kind === CancelCaseKind.Parcel ? (
+                <>
+                  <span className="font-semibold">Padeliver parcel</span>
+                  <span className="block text-xs text-ink-muted">
+                    {row.cancelledFrom === "picking_up"
+                      ? "may be with the rider (was heading to the pickup)"
+                      : "with the rider (was on the way to the customer)"}
+                  </span>
+                </>
+              ) : row.receiptGoodsCentavos != null ? (
                 <>
                   <span className="font-semibold">{peso(row.receiptGoodsCentavos)}</span>
                   <span className="block text-xs text-ink-muted">
@@ -72,6 +82,7 @@ export function CancelCasesTable({
             <td className="text-right">
               <CancelCaseResolveControl
                 caseId={row.id}
+                kind={row.kind}
                 suggestedCentavos={row.receiptGoodsCentavos ?? row.assumedSpentCentavos}
               />
             </td>

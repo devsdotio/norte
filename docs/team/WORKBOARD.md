@@ -3,11 +3,12 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-19 · by Rendyll with Claude Code (payment choice)
+**Last updated:** 2026-12-19 · by Rendyll with Claude Code (Padeliver parcel cases)
 
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
+- F3.4 / F7.4 Padeliver parcel cases (ADR-049) · `fix/padeliver-cancel-case` · 2026-12-19 · PR to staging · an ops cancel of a Padeliver in `picking_up`/`in_transit` opens a parcel "to settle" case (custody only, no amounts; reuses `errand_cancel_cases` with `kind`); admin To settle list shows it and offers parcel outcomes · migration `20251225090000` **not on hosted** (push after #75/#76 merge, with the developer's go-ahead)
 - Payment choice · `fix/payment-choice-reset` · 2026-12-19 · PR to staging · the Pabili form no longer resets the customer's own payment pick when their record loads late or a reload fails; it re-suggests only when the budget crosses the limit · app + shared rule, no migration · not tried on a phone
 - Settle amount · `fix/settle-receipt-lookup` · 2026-12-19 · merged to staging (#72) · a failed receipt lookup no longer shows fees alone as the amount to collect; the settle step shows Retry and Complete stays off · app only, no migration · not tried on a phone
 - CI by hand only (ADR-047) · `chore/actions-manual-only` · 2026-12-19 · merged to staging (#71) · Actions minutes for the month ran out; `ci.yml` and `nightly-e2e.yml` only run when started by hand; run `pnpm verify` before a PR (+ `pnpm test:db:hosted` for SQL)

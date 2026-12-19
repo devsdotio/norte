@@ -2,10 +2,12 @@
 
 import {
   CANCEL_CASE_NOTE_MAX_CHARS,
-  CancelCaseOutcome,
+  CancelCaseKind,
+  anyCancelCaseOutcomeLabel,
   cancelCaseNeedsAmount,
-  cancelCaseOutcomeLabel,
+  cancelCaseOutcomesFor,
   phpToCentavos,
+  type AnyCancelCaseOutcome,
 } from "@norte/shared";
 import { CheckCircle2 } from "lucide-react";
 import { useId, useState, useTransition } from "react";
@@ -25,22 +27,26 @@ const fieldClass =
   "focus:ring-4 focus:ring-info/15";
 
 /**
- * Close one "to settle" case: what happened to the goods the rider paid for,
+ * Close one "to settle" case: what happened to the goods the rider paid for
+ * (or, for a Padeliver parcel case, where the parcel ended up),
  * the amount if Norte paid the rider back, whether it was the customer's fault
  * (required; F1.2 no-show count), and an optional note.
  */
 export function CancelCaseResolveControl({
   caseId,
+  kind = CancelCaseKind.Goods,
   suggestedCentavos,
 }: {
   caseId: string;
+  /** Which outcomes to offer (the server refuses the other kind's). */
+  kind?: CancelCaseKind;
   /** Receipt total, or the amount taken off the rider's declared cash. */
   suggestedCentavos: number;
 }) {
   const id = useId();
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
-  const [outcome, setOutcome] = useState<CancelCaseOutcome | "">("");
+  const [outcome, setOutcome] = useState<AnyCancelCaseOutcome | "">("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   // F1.2, required: "yes" counts as a no-show on the customer's track record.
@@ -93,14 +99,14 @@ export function CancelCaseResolveControl({
   return (
     <div className="flex w-64 flex-col items-stretch gap-1.5 text-left">
       <label htmlFor={`${id}-outcome`} className="text-xs font-semibold text-ink">
-        What happened to the goods?
+        {kind === CancelCaseKind.Parcel ? "Where did the parcel end up?" : "What happened to the goods?"}
       </label>
       <select
         id={`${id}-outcome`}
         autoFocus
         value={outcome}
         onChange={(e) => {
-          const next = e.target.value as CancelCaseOutcome | "";
+          const next = e.target.value as AnyCancelCaseOutcome | "";
           setOutcome(next);
           if (next !== "" && cancelCaseNeedsAmount(next) && amount === "") {
             setAmount((suggestedCentavos / 100).toFixed(2));
@@ -109,9 +115,9 @@ export function CancelCaseResolveControl({
         className={fieldClass}
       >
         <option value="">Choose…</option>
-        {Object.values(CancelCaseOutcome).map((value) => (
+        {cancelCaseOutcomesFor(kind).map((value) => (
           <option key={value} value={value}>
-            {cancelCaseOutcomeLabel[value]}
+            {anyCancelCaseOutcomeLabel(value)}
           </option>
         ))}
       </select>
@@ -169,7 +175,9 @@ export function CancelCaseResolveControl({
         className={`${fieldClass} h-auto resize-y py-2`}
       />
       <p className="text-[11px] leading-snug text-ink-muted">
-        Only the rider and admins see this case. The rider updates their declared cash themselves.
+        {kind === CancelCaseKind.Parcel
+          ? "Only the rider and admins see this case. No money is recorded on a parcel case."
+          : "Only the rider and admins see this case. The rider updates their declared cash themselves."}
       </p>
       <div className="flex justify-end gap-1.5">
         <Button size="sm" variant="quiet" disabled={pending} onClick={close}>
