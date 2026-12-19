@@ -17,7 +17,8 @@
     "test:e2e:seed": "node scripts/e2e/seed-devices.mjs",
     "check:tests": "node scripts/check-tests.mjs",
     "setup:ai": "node scripts/ai-setup.mjs",
-    "test:db:hosted": "node scripts/test-db-hosted.mjs"
+    "test:db:hosted": "node scripts/test-db-hosted.mjs",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test:scripts && node scripts/check-tests.mjs origin/staging && pnpm test && node scripts/gen-fare-cases.mjs --check && pnpm test:functions"
   },
   "devDependencies": {
     "prettier": "^3.4.2",
