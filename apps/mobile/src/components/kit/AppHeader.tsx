@@ -3,8 +3,8 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSplashCatch } from "../splash/useSplashCatch";
-import { useHeaderCollapse } from "./AppScreen";
-import { Icon } from "./Icon";
+import { useHeaderCollapse, useHeaderPin } from "./AppScreen";
+import { Icon, type IconName } from "./Icon";
 import { LogoMark } from "./logo";
 import { TOUCH, color, depth, sheen, font, radius, space, type } from "./theme";
 
@@ -14,6 +14,11 @@ type AppHeaderProps = {
   eyebrow?: string;
   /** Icon before the eyebrow, e.g. "location" for a delivery place. */
   eyebrowIcon?: React.ComponentProps<typeof Icon>["name"];
+  /**
+   * With `titleInBrandRow`: colour of the chip's round icon. "info" (blue, default) for a place, "success" for a
+   * live state (a rider online), "muted" for an idle one (offline).
+   */
+  eyebrowIconTone?: "info" | "success" | "muted";
   /** Makes the eyebrow + title tappable (shows a chevron), e.g. to change the place. */
   onTitlePress?: () => void;
   /** Spoken label for the tappable title. */
@@ -51,6 +56,13 @@ type AppHeaderProps = {
   compact?: boolean;
 };
 
+/** The logo-row chip's round icon, per `eyebrowIconTone`. */
+const CHIP_ICON = {
+  info: { bg: color.infoSoft, fg: color.blue },
+  success: { bg: color.successSoft, fg: color.success },
+  muted: { bg: color.muted, fg: color.textMuted },
+} as const;
+
 /** Brand mark width in the header; about the eyebrow line's height plus a little. */
 const BRAND_MARK_WIDTH = 30;
 
@@ -59,6 +71,7 @@ export function AppHeader({
   title,
   eyebrow,
   eyebrowIcon,
+  eyebrowIconTone = "info",
   onTitlePress,
   titleActionLabel,
   right,
@@ -77,6 +90,14 @@ export function AppHeader({
   // Home is not all blue, so the splash's blue fades while its emblem lands here.
   const splash = useSplashCatch("differs", brand);
   const collapse = useHeaderCollapse();
+  const reportPin = useHeaderPin();
+  // A pinned header (AppScreen `pinHeader`): Back and the title row stay where they are while the block scrolls up
+  // under them, and the lower part fades as it slides away. Home's map header (title in the brand row) keeps its own.
+  const keepTop = collapse != null && !titleInBrandRow && !background;
+  const stay = keepTop ? [styles.onTop, { transform: [{ translateY: collapse }] }] : null;
+  const fade = keepTop
+    ? { opacity: collapse.interpolate({ inputRange: [0, 48], outputRange: [1, 0], extrapolate: "clamp" as const }) }
+    : null;
 
   return (
     <View
@@ -96,6 +117,7 @@ export function AppHeader({
         </Animated.View>
       ) : null}
       {onBack && !compact ? (
+        <Animated.View style={stay}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Back"
@@ -106,6 +128,7 @@ export function AppHeader({
           <Icon name="arrow-back" size={18} color={color.white} />
           <Text style={styles.backText}>Back</Text>
         </Pressable>
+        </Animated.View>
       ) : null}
 
       {brand ? (
@@ -121,36 +144,29 @@ export function AppHeader({
             norte
           </Text>
           {titleInBrandRow ? (
-            <Pressable
+            <HeaderChip
+              icon={eyebrowIcon}
+              tone={eyebrowIconTone}
+              eyebrow={eyebrow}
+              title={title}
               onPress={onTitlePress}
-              disabled={!onTitlePress}
-              accessibilityRole={onTitlePress ? "button" : "header"}
-              accessibilityLabel={titleActionLabel ?? `${eyebrow ?? ""} ${title}`}
-              hitSlop={6}
-              style={({ pressed }) => [styles.place, pressed && styles.pressed]}
-            >
-              <View style={styles.placeText}>
-                {eyebrow ? (
-                  <View style={styles.placeEyebrowRow}>
-                    {eyebrowIcon ? <Icon name={eyebrowIcon} size={11} color={color.coral} /> : null}
-                    <Text style={styles.placeEyebrow} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                      {eyebrow}
-                    </Text>
-                  </View>
-                ) : null}
-                <Text style={styles.placeTitle} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                  {title}
-                </Text>
-              </View>
-              {onTitlePress ? <Icon name="chevron-down" size={16} color={color.graphite} /> : null}
-            </Pressable>
+              accessibilityLabel={titleActionLabel}
+              heading
+            />
           ) : null}
           {brandAside ? <View style={!titleInBrandRow && styles.asideAlone}>{brandAside}</View> : null}
         </Animated.View>
       ) : null}
 
       {titleInBrandRow && brand ? null : (
-      <View style={styles.titleRow}>
+      <Animated.View
+        style={[styles.titleRow, stay]}
+        onLayout={
+          reportPin
+            ? (e) => reportPin(e.nativeEvent.layout.y + e.nativeEvent.layout.height - insets.top + space.md)
+            : undefined
+        }
+      >
         {onBack && compact ? (
           <Pressable
             accessibilityRole="button"
@@ -191,14 +207,14 @@ export function AppHeader({
           </View>
         </Pressable>
         {right}
-      </View>
+      </Animated.View>
       )}
 
       {children ? (
         // Over a background (the Home map) empty space lets touches through to it.
-        <View style={styles.children} pointerEvents={background ? "box-none" : "auto"}>
+        <Animated.View style={[styles.children, fade]} pointerEvents={background ? "box-none" : "auto"}>
           {children}
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -216,6 +232,54 @@ type HeaderStripProps = {
  */
 export function HeaderStrip({ tone = "graphite", children }: HeaderStripProps) {
   return <View style={[styles.strip, tone === "blue" && styles.blockBlue]}>{children}</View>;
+}
+
+type HeaderChipProps = {
+  /** Round icon at the start: what the chip is about at a glance. */
+  icon?: IconName;
+  tone?: "info" | "success" | "muted";
+  eyebrow?: string;
+  title: string;
+  /** Makes it a button with a chevron (e.g. change the place). */
+  onPress?: () => void;
+  accessibilityLabel?: string;
+  /** The screen's title lives in this chip (Home's logo row): announce it as a header. */
+  heading?: boolean;
+};
+
+/**
+ * White chip on a header: a round icon, a small eyebrow and a bold line ("Tier 2 rider / You're online", "Your place /
+ * Brgy. Cogon"). Sits in the logo row on Home and in a header's `right` slot elsewhere, so the top-right corner
+ * carries the screen's status instead of staying empty.
+ */
+export function HeaderChip({ icon, tone = "info", eyebrow, title, onPress, accessibilityLabel, heading }: HeaderChipProps) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : heading ? "header" : "text"}
+      accessibilityLabel={accessibilityLabel ?? `${eyebrow ?? ""} ${title}`}
+      hitSlop={6}
+      style={({ pressed }) => [styles.place, pressed && styles.pressed]}
+    >
+      {icon ? (
+        <View style={[styles.placeIcon, { backgroundColor: CHIP_ICON[tone].bg }]}>
+          <Icon name={icon} size={16} color={CHIP_ICON[tone].fg} />
+        </View>
+      ) : null}
+      <View style={styles.placeText}>
+        {eyebrow ? (
+          <Text style={styles.placeEyebrow} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            {eyebrow}
+          </Text>
+        ) : null}
+        <Text style={styles.placeTitle} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+          {title}
+        </Text>
+      </View>
+      {onPress ? <Icon name="chevron-down" size={16} color={color.graphite} /> : null}
+    </Pressable>
+  );
 }
 
 type HeaderBadgeProps = {
@@ -280,14 +344,27 @@ const styles = StyleSheet.create({
     marginLeft: "auto",
     flexDirection: "row",
     alignItems: "center",
-    gap: space.xs,
-    maxWidth: 200,
-    minHeight: 44,
-    paddingLeft: space.md,
-    paddingRight: space.sm + 2,
+    gap: space.sm,
+    maxWidth: 220,
+    minHeight: 48,
+    paddingVertical: space.xs + 2,
+    paddingLeft: space.xs + 2,
+    paddingRight: space.lg,
     borderRadius: radius.pill,
     backgroundColor: color.white,
-    boxShadow: depth.card,
+    boxShadow: depth.float,
+    backgroundImage: sheen.light,
+  },
+  placeIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  onTop: {
+    // Back and the title stay over the lower part of the header, which slides up under them.
+    zIndex: 2,
   },
   brandRowOnTop: {
     // Over the content below it when the header has collapsed into a strip.
@@ -299,21 +376,14 @@ const styles = StyleSheet.create({
   placeText: {
     flexShrink: 1,
   },
-  placeEyebrowRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-  },
   placeEyebrow: {
-    fontFamily: font.semibold,
-    fontSize: 10,
-    lineHeight: 12,
-    letterSpacing: 0.3,
+    ...type.micro,
+    letterSpacing: 0.2,
     color: color.textMuted,
   },
   placeTitle: {
+    ...type.label,
     fontFamily: font.extrabold,
-    fontSize: 14,
     lineHeight: 18,
     color: color.graphite,
   },

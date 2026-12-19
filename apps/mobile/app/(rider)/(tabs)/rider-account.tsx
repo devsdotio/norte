@@ -17,6 +17,7 @@ import {
   space,
   type,
 } from "@/components/kit";
+import { RiderStatusChip } from "@/features/rider/RiderStatusChip";
 import { formatLocationTime, kycLabelFor } from "@/features/rider/catalog";
 import { creditSummaryDetail, needsCreditToGoOnline } from "@/features/rider/credit-catalog";
 import { useRiderWork } from "@/features/rider/rider-work";
@@ -28,7 +29,7 @@ import { useAuth } from "@/lib/auth-context";
 import { availableFloatPhp } from "@/lib/rider-presence";
 
 const switchColors = {
-  trackColor: { false: color.border, true: color.coral },
+  trackColor: { false: color.border, true: color.blue },
   thumbColor: color.white,
   ios_backgroundColor: color.border,
   // react-native-web reads the "on" knob colour from this web-only prop.
@@ -90,17 +91,20 @@ export default function RiderAccountScreen() {
 
   return (
     <AppScreen
+      pinHeader
       refreshing={work.refreshing}
       onRefresh={() => void work.refresh()}
       header={
         <AppHeader
+          tone="blue"
+          right={work.online == null ? undefined : <RiderStatusChip online={work.online} />}
           eyebrow={tier != null ? `Tier ${tier} rider` : "Rider"}
           title={person?.displayName.trim() || "Account"}
         >
           {approved ? (
             <View style={{ flexDirection: "row", gap: space.sm }}>
-              <StatTile label="Cash you can front" value={toFront != null ? peso(toFront) : "—"} />
-              <StatTile label="Commission credit" value={credit ? pesoFromCentavos(credit.availableCentavos) : "—"} />
+              <StatTile tone="blue" icon="cash-outline" label="Cash you can front" value={toFront != null ? peso(toFront) : "—"} />
+              <StatTile tone="blue" icon="card-outline" label="Commission credit" value={credit ? pesoFromCentavos(credit.availableCentavos) : "—"} />
             </View>
           ) : null}
         </AppHeader>
@@ -216,7 +220,7 @@ export default function RiderAccountScreen() {
               right={
                 <KitButton
                   variant="quiet"
-                  label="Refresh"
+                  label="Send now"
                   onPress={() => void work.sendLocation().then(setLocationNote)}
                   loading={work.busy === "loc"}
                 />

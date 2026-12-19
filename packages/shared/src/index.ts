@@ -20,6 +20,7 @@ export * from "./domain/earnings";
 export * from "./domain/errand-transitions";
 export * from "./domain/errand-chat";
 export * from "./domain/ratings";
+export * from "./domain/rider-decline";
 export * from "./domain/rider-release";
 export * from "./domain/job-timeouts";
 export * from "./domain/support-contact";

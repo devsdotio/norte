@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
     padding: space.xl,
   },
   backdrop: {
-    backgroundColor: "rgba(18, 20, 31, 0.5)",
+    backgroundColor: color.scrim,
   },
   panel: {
     width: "100%",

@@ -3,7 +3,7 @@ import type React from "react";
 import { createContext, useContext, useEffect, useState } from "react";
 import { Animated } from "react-native";
 
-import { EASE_OUT, SPRING, useReducedMotion } from "@/components/kit/motion";
+import { EASE_OUT, LOOP_NATIVE_DRIVER, SPRING, useReducedMotion } from "@/components/kit/motion";
 
 /**
  * Chat motion (F5.5): a message that arrives while the chat is open pops in from its side; history that was
@@ -156,12 +156,12 @@ export function useSendingPulse(active: boolean) {
         Animated.timing(value, {
           toValue: 0.45,
           duration: 600,
-          useNativeDriver: true,
+          useNativeDriver: LOOP_NATIVE_DRIVER,
         }),
         Animated.timing(value, {
           toValue: 1,
           duration: 600,
-          useNativeDriver: true,
+          useNativeDriver: LOOP_NATIVE_DRIVER,
         }),
       ]),
     );

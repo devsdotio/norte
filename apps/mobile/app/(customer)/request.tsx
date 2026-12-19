@@ -85,6 +85,7 @@ import {
 import { fetchErrandRatingState, fetchRiderRatingSummaries, rateErrand, type ErrandRatingState } from "@/lib/ratings";
 import { fetchMySukis, fetchSukiStates, setSuki, type Suki, type SukiState } from "@/lib/suki";
 import { QUICK_ITEMS, addQuickItem, budgetPresetsPhp, guessCategory, hasQuickItem } from "@/lib/request-shortcuts";
+import { goBack } from "@/lib/go-back";
 
 /** Wait this long after a pin moves before asking for a new fee. */
 const QUOTE_DEBOUNCE_MS = 400;
@@ -931,7 +932,7 @@ export default function PabiliRequestScreen() {
   return (
     <>
       <CustomerHomeView
-        onBack={() => router.back()}
+        onBack={() => goBack("/(customer)/(tabs)")}
         padeliver={padeliver}
         sellerProof={{
           screenshotAdded: sellerShot != null,

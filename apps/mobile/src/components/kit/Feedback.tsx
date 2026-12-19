@@ -8,23 +8,37 @@ import { color, depth, sheen, font, radius, space, type } from "./theme";
 
 /* ---------- StatusPill ---------- */
 
-type PillTone = "coral" | "blue" | "graphite" | "muted" | "danger";
+type PillTone = "coral" | "blue" | "graphite" | "muted" | "danger" | "success" | "info" | "warning";
 
-/** Small tag ("Promocode Confirmed"). */
+/**
+ * Small tag ("Promocode Confirmed") or a highlighted key fact on a card (a price, a budget). Soft tones (`success`,
+ * `info`, `warning`, `muted`, `danger`) are a tint with AA ink (`uiTone`); `size="lg"` is for the card's one price.
+ */
 export function StatusPill({
   label,
   tone = "coral",
   icon,
+  size = "md",
+  accessibilityLabel,
 }: {
   label: string;
   tone?: PillTone;
   icon?: IconName;
+  size?: "md" | "lg";
+  accessibilityLabel?: string;
 }) {
   const t = PILL[tone];
+  const lg = size === "lg";
   return (
-    <View style={[styles.pill, { backgroundColor: t.bg }]}>
-      {icon ? <Icon name={icon} size={14} color={t.fg} /> : null}
-      <Text style={[styles.pillText, { color: t.fg }]}>{label}</Text>
+    <View
+      style={[styles.pill, lg && styles.pillLg, { backgroundColor: t.bg }]}
+      accessible={!!accessibilityLabel}
+      accessibilityLabel={accessibilityLabel}
+    >
+      {icon ? <Icon name={icon} size={lg ? 18 : 14} color={t.fg} /> : null}
+      <Text style={[styles.pillText, lg && styles.pillTextLg, { color: t.fg }]} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -35,6 +49,9 @@ const PILL: Record<PillTone, { bg: string; fg: string }> = {
   graphite: { bg: color.graphite, fg: color.white },
   muted: { bg: color.muted, fg: color.textMuted },
   danger: { bg: color.dangerSoft, fg: color.danger },
+  success: { bg: color.successSoft, fg: color.success },
+  info: { bg: color.infoSoft, fg: color.infoInk },
+  warning: { bg: color.warningSoft, fg: color.warning },
 };
 
 /* ---------- StepProgress ---------- */
@@ -332,7 +349,7 @@ export function EmptyState({
     <View style={styles.empty}>
       <View style={styles.emptyIcon}>
         {loading ? (
-          <ActivityIndicator color={color.coral} />
+          <ActivityIndicator color={color.blue} />
         ) : (
           <Icon name={icon} size={24} color={color.coral} />
         )}
@@ -346,21 +363,53 @@ export function EmptyState({
 
 /* ---------- StatTile ---------- */
 
-/** Figure on the graphite header ("Available float  ₱1,200"). */
+/**
+ * Figure in a header block ("Available float  ₱1,200"). On a blue header (`tone="blue"`) it is a raised white tile
+ * with graphite text; `accent` is then Electric Blue (coral on white is below AA for a figure).
+ */
 export function StatTile({
   label,
   value,
   accent,
+  tone = "graphite",
+  icon,
 }: {
   label: string;
   value: string;
   accent?: boolean;
+  tone?: "graphite" | "blue";
+  /** Small badge beside the label; coral when `accent` (something needs the rider). */
+  icon?: IconName;
 }) {
+  const blue = tone === "blue";
   return (
-    <View style={styles.stat}>
-      <Text style={styles.statLabel}>{label}</Text>
+    <View style={[styles.stat, blue && styles.statOnBlue]} accessible accessibilityLabel={`${label}: ${value}`}>
+      <View style={styles.statHead}>
+        <Text style={[styles.statLabel, blue && styles.statLabelOnBlue, styles.statLabelFlex]} numberOfLines={2}>
+          {label}
+        </Text>
+        {icon ? (
+          <View
+            style={[
+              styles.statBadge,
+              blue ? styles.statBadgeOnBlue : styles.statBadgeOnDark,
+              accent && styles.statBadgeAccent,
+            ]}
+          >
+            <Icon
+              name={icon}
+              size={16}
+              color={accent ? color.graphite : blue ? color.blue : color.white}
+            />
+          </View>
+        ) : null}
+      </View>
       <Text
-        style={[styles.statValue, accent && { color: color.coral }]}
+        style={[
+          styles.statValue,
+          blue && styles.statValueOnBlue,
+          accent && { color: blue ? color.blue : color.coral },
+        ]}
         numberOfLines={1}
         adjustsFontSizeToFit
       >
@@ -417,9 +466,18 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: radius.sm - 4,
   },
+  pillLg: {
+    paddingHorizontal: space.md + 2,
+    paddingVertical: space.xs + 2,
+    borderRadius: radius.sm,
+  },
   pillText: {
     ...type.caption,
     fontFamily: font.bold,
+  },
+  pillTextLg: {
+    ...type.section,
+    fontFamily: font.extrabold,
   },
   stepTrack: {
     flexDirection: "row",
@@ -547,10 +605,47 @@ const styles = StyleSheet.create({
     boxShadow: depth.tile,
     backgroundImage: sheen.dark,
   },
+  statOnBlue: {
+    backgroundColor: color.card,
+    boxShadow: depth.chip,
+    backgroundImage: sheen.light,
+  },
   statLabel: {
     ...type.caption,
-    fontSize: 12,
     color: color.onGraphiteMuted,
+  },
+  statHead: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space.sm,
+  },
+  statLabelFlex: {
+    flex: 1,
+    minWidth: 0,
+  },
+  statBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statBadgeOnBlue: {
+    backgroundColor: color.infoSoft,
+  },
+  statBadgeOnDark: {
+    backgroundColor: color.graphite,
+  },
+  statBadgeAccent: {
+    backgroundColor: color.coral,
+    boxShadow: depth.buttonAccent,
+    backgroundImage: sheen.coral,
+  },
+  statLabelOnBlue: {
+    color: color.textMuted,
+  },
+  statValueOnBlue: {
+    color: color.text,
   },
   statValue: {
     ...type.title,

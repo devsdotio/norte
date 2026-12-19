@@ -5,7 +5,7 @@ import {
   AppHeader,
   AppScreen,
   Card,
-  Chip,
+  Segmented,
   EmptyState,
   KitButton,
   Notice,
@@ -28,6 +28,7 @@ import type { BudgetForm } from "./BudgetRequestForm";
 import { secondsLeft } from "./catalog";
 import { openPicks } from "./home-state";
 import { IncomingJobCard } from "./IncomingJobCard";
+import { RiderStatusChip } from "./RiderStatusChip";
 import { PastJobsList, type PastJobs } from "./PastJobsList";
 import { PinReportDialog } from "./PinReportDialog";
 import { ReleaseJobDialog } from "./ReleaseJobDialog";
@@ -39,6 +40,8 @@ export type RiderJobsViewProps = {
   onTab: (tab: JobsTab) => void;
   jobs: ErrandRow[] | null;
   activeJobs: ErrandRow[];
+  /** Online status for the header chip; null while it loads (no chip). */
+  online?: boolean | null;
   refreshing: boolean;
   /** Couldn't load the jobs. Errors on one job show on its card (`errorFor`). */
   error: string | null;
@@ -89,14 +92,22 @@ export function RiderJobsView(p: RiderJobsViewProps) {
 
   return (
     <AppScreen
+      pinHeader
       refreshing={p.refreshing}
       onRefresh={p.onReload}
       scrollToTopOn={p.done}
       header={
-        <AppHeader eyebrow="Norte Rider" title="Jobs" onBack={p.onBack}>
+        <AppHeader
+          tone="blue"
+          compact
+          eyebrow="Norte Rider"
+          title="Jobs"
+          onBack={p.onBack}
+          right={p.online == null ? undefined : <RiderStatusChip online={p.online} />}
+        >
           <View style={styles.row}>
-            <StatTile label="Waiting for you" value={String(waiting)} accent={waiting > 0} />
-            <StatTile label="In progress" value={String(p.activeJobs.length)} />
+            <StatTile tone="blue" icon="notifications-outline" label="Waiting for you" value={String(waiting)} accent={waiting > 0} />
+            <StatTile tone="blue" icon="bicycle" label="In progress" value={String(p.activeJobs.length)} />
           </View>
         </AppHeader>
       }
@@ -108,10 +119,16 @@ export function RiderJobsView(p: RiderJobsViewProps) {
       ) : null}
       {p.error ? <Notice key="error">{p.error}</Notice> : null}
 
-      <View key="tabs" style={styles.row} accessibilityRole="radiogroup">
-        <Chip label="Current" selected={p.tab === "current"} onPress={() => p.onTab("current")} />
-        <Chip label="Past" selected={p.tab === "past"} onPress={() => p.onTab("past")} />
-      </View>
+      <Segmented
+        key="tabs"
+        accessibilityLabel="Jobs"
+        value={p.tab}
+        onChange={p.onTab}
+        segments={[
+          { key: "current", label: "Current", count: (p.jobs?.length ?? 0) + p.activeJobs.length },
+          { key: "past", label: "Past" },
+        ]}
+      />
 
       <View key="list">
         {p.tab === "past" ? <PastJobsList earnings={p.earnings} past={p.past} /> : <CurrentJobs {...p} />}
@@ -161,30 +178,6 @@ function CurrentJobs(p: RiderJobsViewProps) {
 
   return (
     <View style={styles.sections}>
-      {p.jobs.length > 0 ? (
-        <Section
-          title="New"
-          hint={`A customer picked you. Confirm within ${confirmMinutes} minutes or it goes back to them.`}
-        >
-          <View style={styles.cards}>
-            {picks.map((job) => (
-              <IncomingJobCard
-                key={job.id}
-                job={job}
-                main={job.id === firstPick}
-                customer={p.customerFor?.(job) ?? null}
-                remaining={secondsLeft(job.confirmExpiresAt, p.nowMs)}
-                acting={p.actingId === job.id}
-                locked={p.actingId != null}
-                error={p.errorFor(job)}
-                onAccept={() => p.onAccept(job)}
-                onDecline={() => p.onDecline(job)}
-              />
-            ))}
-          </View>
-        </Section>
-      ) : null}
-
       {p.activeJobs.length > 0 ? (
         <Section title="In progress">
           <View style={styles.cards}>
@@ -192,7 +185,8 @@ function CurrentJobs(p: RiderJobsViewProps) {
               <ActiveJobCard
                 key={job.id}
                 job={job}
-                main={!firstPick && i === 0}
+                // One job at a time: the job in progress is the thing to do, before any new request.
+                main={i === 0}
                 locked={p.actingId != null}
                 advancing={p.actingId === job.id}
                 error={p.errorFor(job)}
@@ -210,6 +204,36 @@ function CurrentJobs(p: RiderJobsViewProps) {
           </View>
         </Section>
       ) : null}
+
+      {p.jobs.length > 0 ? (
+        <Section
+          title="New"
+          hint={
+            p.activeJobs.length > 0
+              ? "One job at a time: finish the job you have, then accept a new one."
+              : `A customer picked you. Confirm within ${confirmMinutes} minutes or it goes back to them.`
+          }
+        >
+          <View style={styles.cards}>
+            {picks.map((job) => (
+              <IncomingJobCard
+                key={job.id}
+                job={job}
+                main={job.id === firstPick}
+                customer={p.customerFor?.(job) ?? null}
+                remaining={secondsLeft(job.confirmExpiresAt, p.nowMs)}
+                acting={p.actingId === job.id}
+                locked={p.actingId != null}
+                busy={p.activeJobs.length > 0}
+                error={p.errorFor(job)}
+                onAccept={() => p.onAccept(job)}
+                onDecline={() => p.onDecline(job)}
+              />
+            ))}
+          </View>
+        </Section>
+      ) : null}
+
     </View>
   );
 }

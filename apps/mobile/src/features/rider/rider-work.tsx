@@ -38,6 +38,7 @@ import { fetchOwnRiderProfile, setRiderServiceToggles, type RiderProfileRow } fr
 import { useLiveErrands } from "@/lib/use-live-errands";
 import { useRiderLocationSync } from "@/lib/use-rider-location-sync";
 
+import { DeclineJobDialog } from "./DeclineJobDialog";
 import { takeNewPicks } from "./new-picks";
 import { onlineBlock, onlineBlockCopy, type OnlineBlock } from "./online-block";
 import { alertNewPick } from "./pick-alert";
@@ -119,6 +120,9 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
+  // The request being declined (its reason dialog is open) and why the last try failed.
+  const [declining, setDeclining] = useState<ErrandRow | null>(null);
+  const [declineError, setDeclineError] = useState<string | null>(null);
   const [jobErrors, setJobErrors] = useState<Record<string, string>>({});
   const [locationProblem, setLocationProblem] = useState<string | null>(null);
   const [block, setBlock] = useState<OnlineBlock | null>(null);
@@ -142,7 +146,7 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
       setRiderError(null);
     } catch (err: unknown) {
       // What was read before stays on screen: a signal drop must not empty a working rider's app.
-      setRiderError(err instanceof Error ? err.message : "We couldn't load your rider details.");
+      setRiderError(err instanceof Error ? err.message : "We couldn't load your rider details. Pull down to try again.");
     }
     // Credit and earnings on their own: if one can't load, the rest still works.
     void fetchCreditSummary().then(setCredit, () => setCredit(null));
@@ -163,7 +167,7 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
       // A newer read is on its way or already shown.
       if (read !== jobsRead.current) return;
       if (picks.error || jobs.error || !picks.errands || !jobs.errands) {
-        if (!quiet) setJobsError(picks.error ?? jobs.error ?? "We couldn't load your jobs.");
+        if (!quiet) setJobsError(picks.error ?? jobs.error ?? "We couldn't load your jobs. Pull down to try again.");
         return;
       }
       setJobsError(null);
@@ -331,23 +335,24 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
     return true;
   }
 
+  // Declining hands the request back to the customer and can't be undone: the dialog asks why first (F2.3).
   async function decline(job: ErrandRow) {
-    // Declining hands the request back to the customer and can't be undone.
-    const sure = await confirmAction({
-      title: "Decline this request?",
-      message: "It goes back to the customer to pick another rider. You can't undo this.",
-      confirmLabel: "Decline",
-      destructive: true,
-    });
-    if (!sure) return;
+    setDeclineError(null);
+    setDeclining(job);
+  }
+
+  async function submitDecline(job: ErrandRow, reason: string) {
     setActingId(job.id);
     setJobError(job.id, null);
-    const result = await declineErrand(job.id);
+    setDeclineError(null);
+    const result = await declineErrand(job.id, reason);
     setActingId(null);
     if (result.error) {
-      setJobError(job.id, result.error);
+      haptics.error();
+      setDeclineError(result.error);
       return;
     }
+    setDeclining(null);
     setIncoming((prev) => (prev ?? []).filter((row) => row.id !== job.id));
   }
 
@@ -440,6 +445,13 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
   return (
     <RiderWorkContext.Provider value={work}>
       {children}
+      <DeclineJobDialog
+        job={declining}
+        busy={declining != null && actingId === declining.id}
+        error={declineError}
+        onSubmit={(reason) => declining && void submitDecline(declining, reason)}
+        onClose={() => setDeclining(null)}
+      />
       <Dialog
         visible={copy !== null}
         icon={copy?.icon}

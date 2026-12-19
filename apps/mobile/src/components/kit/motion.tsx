@@ -5,6 +5,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Platform,
   type GestureResponderEvent,
   type LayoutChangeEvent,
   type StyleProp,
@@ -29,6 +30,12 @@ export const EASE_IN = Easing.bezier(ix1, iy1, ix2, iy2);
 export const EASE_IN_OUT = Easing.bezier(mx1, my1, mx2, my2);
 
 export const DURATION = uiMotion.duration;
+/**
+ * `useNativeDriver` for an `Animated.loop`. On web the native driver plays a
+ * loop's first pass and then freezes on its last frame (react-native-web), so
+ * loops run on the JS driver there and on the native driver on phones.
+ */
+export const LOOP_NATIVE_DRIVER = Platform.OS !== "web";
 export const SPRING = uiMotion.spring;
 
 /*
@@ -197,8 +204,8 @@ export function usePulse(active: boolean, period: number = uiMotion.pulse) {
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(value, { toValue: 1, duration: period / 2, easing: EASE_IN_OUT, useNativeDriver: true }),
-        Animated.timing(value, { toValue: 0, duration: period / 2, easing: EASE_IN_OUT, useNativeDriver: true }),
+        Animated.timing(value, { toValue: 1, duration: period / 2, easing: EASE_IN_OUT, useNativeDriver: LOOP_NATIVE_DRIVER }),
+        Animated.timing(value, { toValue: 0, duration: period / 2, easing: EASE_IN_OUT, useNativeDriver: LOOP_NATIVE_DRIVER }),
       ]),
     );
     loop.start();

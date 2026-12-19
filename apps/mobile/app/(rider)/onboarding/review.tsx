@@ -469,7 +469,7 @@ export default function RiderReviewScreen() {
         onDismiss={() => setJustSubmitted(false)}
         actions={
           <>
-            <KitButton label="Got it" onPress={() => setJustSubmitted(false)} />
+            <KitButton label="See my status" onPress={() => setJustSubmitted(false)} />
           </>
         }
       />

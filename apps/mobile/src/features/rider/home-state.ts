@@ -16,7 +16,8 @@ export type HomeState<T> =
   | { kind: "offline" };
 
 /**
- * The one thing rider Home shows (F5.7): a new pick (it has a countdown), else the job in hand, else waiting or
+ * The one thing rider Home shows (F5.7): the job in hand (one job at a time: the server allows one open errand per
+ * rider, and a pick can't be accepted until it's done), else a new pick (it has a countdown), else waiting or
  * offline. `incoming` and `online` are null until first read.
  */
 export function homeState<T extends Pick>(input: {
@@ -25,10 +26,10 @@ export function homeState<T extends Pick>(input: {
   online: boolean | null;
   nowMs: number;
 }): HomeState<T> {
-  const pick = openPicks(input.incoming, input.nowMs)[0];
-  if (pick) return { kind: "pick", job: pick };
   const job = input.active[0];
   if (job) return { kind: "job", job };
+  const pick = openPicks(input.incoming, input.nowMs)[0];
+  if (pick) return { kind: "pick", job: pick };
   if (input.incoming == null || input.online == null) return { kind: "loading" };
   return { kind: input.online ? "waiting" : "offline" };
 }

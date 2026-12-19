@@ -118,7 +118,6 @@ const styles = StyleSheet.create({
   },
   unit: {
     ...type.caption,
-    fontSize: 12,
     color: color.textMuted,
   },
   price: {

@@ -236,7 +236,7 @@ export default function RiderJobsScreen() {
       const freshCap = fresh.errand?.goodsCapCentavos ?? null;
       if (freshCap == null) {
         setReceiptBusyId(null);
-        setJobError(job.id, result.error ?? "We couldn't save the receipt. Please try again.");
+        setJobError(job.id, result.error ?? "We couldn't save the receipt. Check your connection, then submit it again.");
         return;
       }
       if (!(await askOverCap(freshCap))) {
@@ -327,7 +327,7 @@ export default function RiderJobsScreen() {
     setBudgetBusyId(null);
     if (result.error || !result.request) {
       haptics.error();
-      setJobError(job.id, result.error ?? "We couldn't send that. Please try again.");
+      setJobError(job.id, result.error ?? "We couldn't send the new total. Check your connection, then ask again.");
       return;
     }
     haptics.success();
@@ -357,7 +357,7 @@ export default function RiderJobsScreen() {
   async function onOpenSellerScreenshot(job: ErrandRow, storagePath: string) {
     const result = await proofSignedUrl(storagePath);
     if (result.error || !result.url) {
-      setJobError(job.id, result.error ?? "We couldn't open the screenshot. Please try again.");
+      setJobError(job.id, result.error ?? "We couldn't open the screenshot. Check your connection, then tap it again.");
       return;
     }
     await Linking.openURL(result.url);
@@ -436,6 +436,7 @@ export default function RiderJobsScreen() {
 
   return (
     <RiderJobsView
+      online={work.online}
       tab={tab}
       onTab={setTab}
       jobs={incoming}

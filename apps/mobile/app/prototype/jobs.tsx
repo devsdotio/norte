@@ -7,20 +7,26 @@ import {
   type PinKind,
   isOverGoodsCap,
 } from "@norte/shared";
-import { router } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
+import { DeclineJobDialog } from "@/features/rider/DeclineJobDialog";
 import { RiderJobsView, type JobsTab } from "@/features/rider/RiderJobsView";
 import { overCapConfirmMessage } from "@/features/rider/over-cap";
 import { confirmAction } from "@/lib/confirm";
 import type { ErrandRow } from "@/lib/errands";
+import { startJobs } from "@/prototype/accepted";
 import { sampleErrandCustomer, sampleIncomingJobs } from "@/prototype/mocks";
+import { goBack } from "@/lib/go-back";
 
 /** Rider jobs with sample data: live countdowns and every job stage, all local. */
 export default function JobsPrototype() {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [jobs, setJobs] = useState<ErrandRow[]>(() => sampleIncomingJobs(Date.now()));
-  const [activeJobs, setActiveJobs] = useState<ErrandRow[]>([]);
+  // Opened from Home after accepting a pick: that job starts in progress (`?accepted=<id>`).
+  const { accepted } = useLocalSearchParams<{ accepted?: string }>();
+  const [start] = useState(() => startJobs(sampleIncomingJobs(Date.now()), accepted));
+  const [jobs, setJobs] = useState<ErrandRow[]>(start.incoming);
+  const [activeJobs, setActiveJobs] = useState<ErrandRow[]>(start.active);
   const [actingId, setActingId] = useState<string | null>(null);
   const [receiptAmount, setReceiptAmount] = useState("");
   const [photo, setPhoto] = useState(false);
@@ -35,16 +41,19 @@ export default function JobsPrototype() {
   const [dropoffPhoto, setDropoffPhoto] = useState(false);
   const [reported, setReported] = useState<PinKind[]>([]);
   const [pinJob, setPinJob] = useState<ErrandRow | null>(null);
+  // Declining asks why first (F2.3), as in the live app.
+  const [declining, setDeclining] = useState<ErrandRow | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (ms: number, fn: () => void) => {
     timers.current.push(setTimeout(fn, ms));
   };
 
   useEffect(() => {
+    const pending = timers.current;
     const tick = setInterval(() => setNowMs(Date.now()), 1000);
     return () => {
       clearInterval(tick);
-      timers.current.forEach(clearTimeout);
+      pending.forEach(clearTimeout);
     };
   }, []);
 
@@ -64,7 +73,22 @@ export default function JobsPrototype() {
   }
 
   return (
+    <>
+    <DeclineJobDialog
+      job={declining}
+      busy={declining != null && actingId === declining.id}
+      onSubmit={() => {
+        const job = declining;
+        if (!job) return;
+        act(job, () => {
+          setJobs((prev) => prev.filter((j) => j.id !== job.id));
+          setDeclining(null);
+        });
+      }}
+      onClose={() => setDeclining(null)}
+    />
     <RiderJobsView
+      online
       jobs={jobs}
       activeJobs={activeJobs}
       tab={tab}
@@ -77,7 +101,7 @@ export default function JobsPrototype() {
       past={{ jobs: [], error: null, loading: false, more: false, onMore: () => undefined, onRetry: () => undefined }}
       nowMs={nowMs}
       actingId={actingId}
-      onBack={() => router.back()}
+      onBack={() => goBack("/prototype/rider")}
       onReload={() => setJobs(sampleIncomingJobs(Date.now()))}
       onAccept={(job) =>
         act(job, () => {
@@ -85,7 +109,7 @@ export default function JobsPrototype() {
           setActiveJobs((prev) => [...prev, { ...job, status: ErrandStatus.Confirmed, confirmExpiresAt: null }]);
         })
       }
-      onDecline={(job) => act(job, () => setJobs((prev) => prev.filter((j) => j.id !== job.id)))}
+      onDecline={(job) => setDeclining(job)}
       onAdvance={(job) =>
         act(job, () => {
           const next = nextRiderStatus(job.status, job.kind);
@@ -172,5 +196,6 @@ export default function JobsPrototype() {
         onClose: () => setPinJob(null),
       }}
     />
+    </>
   );
 }

@@ -102,7 +102,7 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
               action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={() => void chat.load()} />}
             />
           ) : (
-            <ActivityIndicator color={color.coral} accessibilityLabel="Loading messages" />
+            <EmptyState icon="chatbubbles-outline" loading title="Loading messages…" />
           )}
         </View>
       ) : items.length === 0 ? (
@@ -135,7 +135,7 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
           keyboardDismissMode="interactive"
           onEndReachedThreshold={0.3}
           onEndReached={() => void chat.loadOlder()}
-          ListFooterComponent={chat.loadingOlder ? <ActivityIndicator color={color.coral} /> : undefined}
+          ListFooterComponent={chat.loadingOlder ? <ActivityIndicator color={color.blue} /> : undefined}
         />
       )}
 
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     marginVertical: space.md,
   },
   day: {
-    ...type.micro,
+    ...type.caption,
     fontFamily: font.semibold,
     color: color.textMuted,
     paddingHorizontal: space.md,

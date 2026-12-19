@@ -9,6 +9,10 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-19 · `apps/mobile/.maestro/subflows/rider-accept.yaml` · accept step · with a job in progress Accept is now off with "Finish your current job…" (one job at a time); the step taps Accept only when that line is not shown. Assertions unchanged
+
+- 2026-12-19 · `apps/mobile/src/features/rider/home-state.test.ts` · "puts a new pick first, even during a job" · one job at a time: rider Home now shows the job in hand before a new pick (the server allows one open errand per rider, and Accept is off while a job is in progress); replaced by "shows the job in hand first, even with a new pick (one job at a time)", plus "shows a new pick when there is no job in hand"
+
 - 2026-12-16 · `supabase/tests/permission_actors.test.sql` · "match_riders_nearby works for c_own" · `match_riders_nearby` is internal since 20251219090000: any signed-in user could call it from any point and read riders' exact distances. Replaced by "match_riders_nearby refuses c_own"; the app's new `customer_match_riders` is checked by actor in `audit_fixes.test.sql`
 - 2026-12-16 · `supabase/tests/errand_lifecycle.test.sql` · "settlement uses the receipt total and 12% of the fee only" · title unchanged; tips are no longer recorded (20251219090000), so the ₱10 tip the test sends is ignored: expected `tip_centavos` 1000 → 0 and `change_centavos` 3500 → 4500
 - 2026-12-16 · `supabase/tests/{cancel_goods_cases,customer_over_cap_receipts,customer_starter_cap,customer_sukis,customer_track_record,errand_lifecycle,errand_ratings,fare_guards_service_fee,goods_budget,permission_actors,proof_of_delivery,rider_credit,rider_release}.test.sql` · fixtures only · `rider_submit_receipt` now requires the rider's own photo in Storage (20251219090000), so each receipt path comes from `pg_temp.receipt_photo`, which inserts the object first. Titles, inputs and expected results unchanged

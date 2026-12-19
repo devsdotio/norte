@@ -157,7 +157,6 @@ const styles = StyleSheet.create({
   },
   meta: {
     ...type.caption,
-    fontSize: 12,
     color: color.textMuted,
   },
   cta: {
@@ -170,8 +169,8 @@ const styles = StyleSheet.create({
     backgroundColor: color.coral,
   },
   ctaText: {
+    ...type.label,
     fontFamily: font.bold,
-    fontSize: 14,
     color: color.graphite,
   },
   stateRow: {

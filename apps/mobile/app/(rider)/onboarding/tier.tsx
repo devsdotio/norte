@@ -96,7 +96,7 @@ export default function RiderTierScreen() {
       bottomBar={
         <BottomBar>
           <KitButton
-            label="Continue"
+            label="Continue to profile"
             icon="arrow-forward"
             onPress={onContinue}
             disabled={selected == null}

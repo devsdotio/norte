@@ -5,6 +5,8 @@
  * Kept free of React Native imports so it can be unit-tested.
  */
 
+import { brandColors, lightColors, onBrandColor } from "@norte/shared";
+
 export type MapPinKind = "dropoff" | "pickup" | "rider";
 /** `label`: a short count drawn in a round badge instead of a pin (riders on the Home map). */
 export type MapPin = { id: string; kind: MapPinKind; lng: number; lat: number; label?: string };
@@ -26,6 +28,8 @@ export const OPENFREEMAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 /** Messages the page sends to the app. */
 export type MapMessage =
   | { type: "ready" }
+  /** The map has finished drawing its tiles after the pins were set (the host stops showing "Loading map…"). */
+  | { type: "drawn" }
   | { type: "center"; lng: number; lat: number; zoom: number }
   | { type: "error"; message: string };
 
@@ -54,6 +58,7 @@ export function parseMapMessage(raw: unknown): MapMessage | null {
   }
   if (m.source !== MAP_MESSAGE_SOURCE) return null;
   if (m.type === "ready") return { type: "ready" };
+  if (m.type === "drawn") return { type: "drawn" };
   if (m.type === "center" && inWorld(m.lng, m.lat) && finite(m.zoom)) {
     return { type: "center", lng: m.lng as number, lat: m.lat as number, zoom: m.zoom };
   }
@@ -156,20 +161,20 @@ export function buildMapHtml(opts: MapPageOptions): string {
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="${MAPLIBRE.css}" integrity="${MAPLIBRE.cssIntegrity}" crossorigin="anonymous">
 <style>
-  html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: #eef0f4; }
+  html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; background: ${lightColors.muted}; }
   .maplibregl-ctrl-attrib { font: 10px/1.4 sans-serif; }
   .norte-rider { width: 40px; height: 48px; cursor: pointer; }
   .norte-rider .disc { position: absolute; left: 2px; top: 0; width: 36px; height: 36px; box-sizing: border-box;
-    border-radius: 18px; border: 2.5px solid #fff; display: flex; align-items: center; justify-content: center;
+    border-radius: 18px; border: 2.5px solid ${brandColors.white}; display: flex; align-items: center; justify-content: center;
     box-shadow: 0 3px 8px rgba(0,0,0,.35); }
   .norte-rider .disc svg { width: 22px; height: 22px; }
   .norte-rider .tip { position: absolute; left: 14px; top: 31px; width: 12px; height: 12px; transform: rotate(45deg);
-    border-right: 2.5px solid #fff; border-bottom: 2.5px solid #fff; box-sizing: border-box; border-radius: 0 0 3px 0; }
+    border-right: 2.5px solid ${brandColors.white}; border-bottom: 2.5px solid ${brandColors.white}; box-sizing: border-box; border-radius: 0 0 3px 0; }
   .norte-rider .count { position: absolute; right: -4px; top: -5px; min-width: 18px; height: 18px; padding: 0 4px;
-    box-sizing: border-box; border-radius: 9px; background: #F26B4F; color: #fff; border: 2px solid #fff;
+    box-sizing: border-box; border-radius: 9px; background: ${brandColors.sunsetCoral}; color: ${onBrandColor.sunsetCoral}; border: 2px solid ${brandColors.white};
     font: 800 10px/14px system-ui, sans-serif; text-align: center; }
   .norte-rider .disc::after { content: ""; position: absolute; inset: -3px; border-radius: 999px;
-    border: 2px solid var(--ring, #1f2a44); opacity: 0; animation: norte-pulse 2.4s ease-out infinite; pointer-events: none; }
+    border: 2px solid var(--ring, ${brandColors.graphiteNavy}); opacity: 0; animation: norte-pulse 2.4s ease-out infinite; pointer-events: none; }
   @keyframes norte-pulse { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(2.1); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .norte-rider .disc::after { animation: none; } }
 </style>
@@ -210,6 +215,23 @@ export function buildMapHtml(opts: MapPageOptions): string {
     return;
   }
   if (cfg.interactive && map.touchZoomRotate) map.touchZoomRotate.disableRotation();
+  // Redraw at the right size when the frame is resized or the screen's pixel ratio changes (browser zoom, a phone
+  // emulator toggled), so the map never stays drawn into one corner of its box.
+  window.addEventListener("resize", function () { map.resize(); });
+  (function watchPixelRatio() {
+    if (!window.matchMedia) return;
+    var mq = window.matchMedia("(resolution: " + window.devicePixelRatio + "dppx)");
+    var onChange = function () {
+      if (map.setPixelRatio) map.setPixelRatio(window.devicePixelRatio);
+      map.resize();
+      if (mq.removeEventListener) mq.removeEventListener("change", onChange);
+      else if (mq.removeListener) mq.removeListener(onChange);
+      watchPixelRatio();
+    };
+    // Older Safari has only addListener.
+    if (mq.addEventListener) mq.addEventListener("change", onChange);
+    else if (mq.addListener) mq.addListener(onChange);
+  })();
   map.on("load", function () { ready = true; send({ type: "ready" }); emitCenter(); });
   // A load that never finishes (style or tiles stuck on a bad connection) counts as a failure, so the app reloads.
   setTimeout(function () { if (!ready) send({ type: "error", message: "map-timeout" }); }, 12000);
@@ -243,7 +265,7 @@ export function buildMapHtml(opts: MapPageOptions): string {
   var markers = [];
   function ok(n) { return typeof n === "number" && isFinite(n); }
   // Motorbike rider (static markup, no data in it).
-  var RIDER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" ' +
+  var RIDER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="${brandColors.white}" stroke-width="2" stroke-linecap="round" ' +
     'stroke-linejoin="round"><circle cx="5" cy="16.5" r="3"/><circle cx="19" cy="16.5" r="3"/>' +
     '<path d="M5 16.5h4.5l3.5-5h3.5"/><path d="M14.5 6.5h2l2.5 10"/><path d="M8 11.5h4.5"/></svg>';
   // A rider marker pointing at the spot, with how many riders are around it (approximate area, no ids).
@@ -281,6 +303,9 @@ export function buildMapHtml(opts: MapPageOptions): string {
       markers.push(marker.setLngLat([p.lng, p.lat]).addTo(map));
       bounds.extend([p.lng, p.lat]);
     });
+    // Tell the host once everything in view has drawn; the repaint makes sure "idle" fires even if nothing moved.
+    map.once("idle", function () { send({ type: "drawn" }); });
+    map.triggerRepaint();
     if (!fit || markers.length === 0) return;
     if (markers.length === 1) map.jumpTo({ center: bounds.getCenter(), zoom: Math.max(map.getZoom(), 15) });
     else map.fitBounds(bounds, { padding: padding || 48, maxZoom: 16, duration: 0 });

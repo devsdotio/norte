@@ -153,15 +153,42 @@ export function ActiveJobCard({
   return (
     <Card style={{ gap: space.lg }}>
       <View style={{ gap: space.sm }}>
-        <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
+        {/* Status, and what the rider earns in a price pill: the same top row as the incoming card. */}
+        <View style={styles.top}>
+          <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
+          <StatusPill
+            size="lg"
+            tone="success"
+            label={`+${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+            accessibilityLabel={`You earn ${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+          />
+        </View>
         <Text style={styles.title} numberOfLines={3}>
           {job.description ?? (isPabili ? "Pabili request" : "Padeliver request")}
         </Text>
         <CustomerLine customer={customer} />
-        <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
-        {job.goodsCapCentavos != null ? (
-          <JobInfo icon="alert-circle-outline">{newCustomerSpendLine(job.goodsCapCentavos)}</JobInfo>
+        {/* Money to keep in mind on this job, as pills: what to collect at the door and the new-customer cap. */}
+        {job.status !== ErrandStatus.InTransit || job.goodsCapCentavos != null ? (
+          <View style={styles.facts}>
+            {job.status !== ErrandStatus.InTransit ? (
+              <StatusPill
+                tone="info"
+                icon="cash-outline"
+                label={`Collect ~${peso(estDoorGoods + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+                accessibilityLabel={`Est. collect at door ${peso(estDoorGoods + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+              />
+            ) : null}
+            {job.goodsCapCentavos != null ? (
+              <StatusPill
+                tone="warning"
+                icon="alert-circle-outline"
+                label={`New customer · max ${peso(job.goodsCapCentavos)}`}
+                accessibilityLabel={newCustomerSpendLine(job.goodsCapCentavos)}
+              />
+            ) : null}
+          </View>
         ) : null}
+        <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
         {!isPabili && job.pickupHint ? <JobInfo icon="cube-outline">{job.pickupHint}</JobInfo> : null}
         {sellerProof ? (
           <JobInfo icon="receipt-outline">
@@ -171,44 +198,11 @@ export function ActiveJobCard({
         {sellerProof?.onOpenScreenshot ? (
           <KitButton variant="quiet" icon="image-outline" label="View payment screenshot" onPress={sellerProof.onOpenScreenshot} />
         ) : null}
-        {job.status !== ErrandStatus.InTransit ? (
-          <JobInfo icon="cash-outline">
-            {`Est. collect at door ${peso(estDoorGoods + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
-          </JobInfo>
-        ) : null}
       </View>
 
       {isChatOpen(job.status) ? <MessageButton errandId={job.id} /> : null}
 
       <JobMap job={job} navigate />
-
-      {canReportWrongPin(job.status) && pinsLeft.length > 0 ? (
-        <KitButton
-          variant="quiet"
-          icon="flag-outline"
-          label="Pin was wrong?"
-          onPress={pinReport.onOpen}
-          disabled={locked}
-        />
-      ) : pinReport.reported.length > 0 ? (
-        <JobInfo icon="flag-outline">Pin reported. Norte will follow up; your fee stays the same.</JobInfo>
-      ) : null}
-
-      {release && riderReleasable(job.status) ? (
-        <KitButton
-          variant="quiet"
-          icon="return-up-back-outline"
-          label="Can't do this job?"
-          onPress={release.onOpen}
-          disabled={locked}
-        />
-      ) : job.status === ErrandStatus.Purchasing || job.status === ErrandStatus.InTransit ? (
-        // Goods may be in hand or bought with the rider's cash: ops sorts it out (an admin cancel opens a case to settle).
-        <View>
-          <JobInfo icon="help-circle-outline">Problem with this job? Contact Norte.</JobInfo>
-          <ContactNorte compact />
-        </View>
-      ) : null}
 
       <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />
 
@@ -285,6 +279,35 @@ export function ActiveJobCard({
           />
         </>
       ) : null}
+
+      {/* The exits come after the stage's main action, so the one button the rider needs every time stays first. */}
+      {canReportWrongPin(job.status) && pinsLeft.length > 0 ? (
+        <KitButton
+          variant="quiet"
+          icon="flag-outline"
+          label="Pin was wrong?"
+          onPress={pinReport.onOpen}
+          disabled={locked}
+        />
+      ) : pinReport.reported.length > 0 ? (
+        <JobInfo icon="flag-outline">Pin reported. Norte will follow up; your fee stays the same.</JobInfo>
+      ) : null}
+
+      {release && riderReleasable(job.status) ? (
+        <KitButton
+          variant="quiet"
+          icon="return-up-back-outline"
+          label="Can't do this job?"
+          onPress={release.onOpen}
+          disabled={locked}
+        />
+      ) : job.status === ErrandStatus.Purchasing || job.status === ErrandStatus.InTransit ? (
+        // Goods may be in hand or bought with the rider's cash: ops sorts it out (an admin cancel opens a case to settle).
+        <View>
+          <JobInfo icon="help-circle-outline">Problem with this job? Contact Norte.</JobInfo>
+          <ContactNorte compact />
+        </View>
+      ) : null}
     </Card>
   );
 }
@@ -311,7 +334,8 @@ function CashAtDoor({
         {job.serviceFeeCentavos > 0 ? <SummaryRow label="Service fee" value={peso(job.serviceFeeCentavos)} /> : null}
         <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
       </View>
-      <View>
+      {/* A gap between the field and "Exact", so a thumb doesn't hit both. */}
+      <View style={styles.fields}>
         <TextField
           label="Cash collected"
           prefix="₱"
@@ -334,10 +358,19 @@ function CashAtDoor({
 }
 
 const styles = StyleSheet.create({
+  top: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.sm,
+  },
+  facts: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space.sm,
+  },
   title: {
-    ...type.title,
-    fontSize: 19,
-    lineHeight: 24,
+    ...type.section,
     color: color.text,
   },
   stage: {
@@ -354,5 +387,8 @@ const styles = StyleSheet.create({
     ...type.caption,
     color: color.textMuted,
     marginTop: -space.sm,
+  },
+  fields: {
+    gap: space.sm,
   },
 });

@@ -47,6 +47,8 @@ export const color = {
   warningSoft: uiColor.warningSoft,
   success: uiColor.success,
   successSoft: uiColor.successSoft,
+  /** Dim layer behind a dialog or sheet (Graphite Navy at 50%). */
+  scrim: "rgba(18, 20, 31, 0.5)",
 } as const;
 
 export const space = uiSpace;
@@ -95,6 +97,13 @@ export const type = {
   caption: ramp("caption"),
   micro: ramp("micro"),
 } as const;
+
+/** A theme colour (hex) at `alpha`, for scrims and gradients over maps: `withAlpha(color.blue, 0.8)`. */
+export function withAlpha(hex: string, alpha: number): string {
+  const h = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 /** Minimum touch target (iOS HIG 44pt). */
 export const TOUCH = uiTouchTarget;

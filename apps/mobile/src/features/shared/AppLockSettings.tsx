@@ -18,7 +18,7 @@ import { useSide } from "@/lib/side-context";
 import { isRiderRow } from "@/lib/side-state";
 
 const switchColors = {
-  trackColor: { false: color.border, true: color.coral },
+  trackColor: { false: color.border, true: color.blue },
   thumbColor: color.white,
   ios_backgroundColor: color.border,
 };

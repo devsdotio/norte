@@ -4,7 +4,7 @@ import { Icon, type IconName } from "./Icon";
 import { usePressDepth } from "./motion";
 import { color, depth, sheen, font, radius, space, type } from "./theme";
 
-type Variant = "primary" | "accent" | "blue" | "outline" | "quiet";
+type Variant = "primary" | "accent" | "blue" | "danger" | "outline" | "quiet";
 
 type KitButtonProps = {
   label: string;
@@ -12,7 +12,8 @@ type KitButtonProps = {
   /**
    * primary = bevelled graphite (the inspo's "Order"), accent = coral with
    * graphite text and a warm glow, blue = Electric Blue with white text (choosing
-   * one of several options, e.g. a rider), outline = white with border, quiet = text only.
+   * one of several options, e.g. a rider), danger = red with white text (a removal
+   * the user has already chosen to make), outline = white with border, quiet = text only.
    */
   variant?: Variant;
   icon?: IconName;
@@ -28,6 +29,7 @@ const FG: Record<Variant, string> = {
   primary: color.white,
   accent: color.graphite,
   blue: color.white,
+  danger: color.white,
   outline: color.text,
   quiet: color.text,
 };
@@ -98,6 +100,11 @@ const styles = StyleSheet.create({
     backgroundColor: color.blue,
     boxShadow: depth.buttonBlue,
     backgroundImage: sheen.blue,
+  },
+  danger: {
+    backgroundColor: color.danger,
+    boxShadow: depth.buttonDanger,
+    backgroundImage: sheen.danger,
   },
   outline: {
     backgroundColor: color.card,

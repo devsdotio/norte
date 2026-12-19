@@ -142,7 +142,7 @@ export function ChatComposer({
           testID="chat-input"
           accessibilityLabel="Message"
           placeholder="Write a message"
-          placeholderTextColor={color.textSubtle}
+          placeholderTextColor={color.textMuted}
           selectionColor={color.coral}
           multiline
           value={text}

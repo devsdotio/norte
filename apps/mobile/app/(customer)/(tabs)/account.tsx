@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { StyleSheet, Text } from "react-native";
 
-import { AppHeader, AppScreen, Card, ListRow, Section, color, font } from "@/components/kit";
+import { AppHeader, AppScreen, Card, ListRow, Section, color, type } from "@/components/kit";
 import { OnHoldNotice } from "@/features/customer/OnHold";
 import { AccountCard } from "@/features/shared/AccountCard";
 import { HelpSection } from "@/features/shared/ContactNorte";
@@ -80,8 +80,7 @@ export default function AccountScreen() {
 
 const styles = StyleSheet.create({
   edit: {
-    fontFamily: font.semibold,
-    fontSize: 15,
+    ...type.label,
     color: color.blue,
   },
 });
