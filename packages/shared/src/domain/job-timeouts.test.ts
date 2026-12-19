@@ -9,6 +9,8 @@ import { isErrandStuck, STUCK_JOB_STATUSES } from "./job-timeouts";
 
 // Line endings normalised: git may check the migration out with CRLF.
 const SQL = readFileSync(join(__dirname, "../../../../supabase/migrations/20251221090000_job_timeouts.sql"), "utf8").replace(/\r\n/g, "\n");
+// expire_stale_jobs as it is today (only the give-back statuses changed).
+const CURRENT_SQL = readFileSync(join(__dirname, "../../../../supabase/migrations/20251223090000_padeliver_no_giveback_after_pickup.sql"), "utf8").replace(/\r\n/g, "\n");
 
 const NOW = new Date("2026-12-16T12:00:00Z");
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -16,8 +18,8 @@ const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toIS
 describe("timeouts in the sweep", () => {
   it("gives back a job accepted and not started after acceptedJobTimeoutMinutes", () => {
     expect(PHASE1_BOGO.acceptedJobTimeoutMinutes).toBe(30);
-    expect(SQL).toContain(
-      `where status in ('confirmed', 'picking_up')\n      and status_changed_at <= now() - interval '${PHASE1_BOGO.acceptedJobTimeoutMinutes} minutes'`,
+    expect(CURRENT_SQL).toContain(
+      `where status = 'confirmed'\n      and status_changed_at <= now() - interval '${PHASE1_BOGO.acceptedJobTimeoutMinutes} minutes'`,
     );
   });
 
@@ -38,8 +40,7 @@ describe("timeouts in the sweep", () => {
   });
 
   it("never gives back or cancels a job with goods or a parcel in hand", () => {
-    for (const s of STUCK_JOB_STATUSES) expect(SQL).not.toContain(`where status in ('confirmed', 'picking_up', '${s}'`);
-    expect(SQL).not.toMatch(/where status in \([^)]*'purchasing'[^)]*\)\n\s+and status_changed_at <=/);
+    for (const s of STUCK_JOB_STATUSES) expect(CURRENT_SQL).not.toMatch(new RegExp(`where status (=|in \\([^)]*)'${s}'`));
   });
 });
 
@@ -49,6 +50,11 @@ describe("isErrandStuck", () => {
     expect(isErrandStuck(ErrandStatus.Purchasing, ago(120), NOW)).toBe(true);
     expect(isErrandStuck(ErrandStatus.InTransit, ago(300), NOW)).toBe(true);
     expect(isErrandStuck(ErrandStatus.Disputed, ago(121), NOW)).toBe(true);
+  });
+
+  it("flags a Padeliver pickup that stopped moving: the parcel may be in hand", () => {
+    expect(isErrandStuck(ErrandStatus.PickingUp, ago(120), NOW)).toBe(true);
+    expect(isErrandStuck(ErrandStatus.PickingUp, ago(119), NOW)).toBe(false);
   });
 
   it("does not flag them sooner", () => {

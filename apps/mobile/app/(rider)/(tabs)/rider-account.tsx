@@ -46,7 +46,6 @@ export default function RiderAccountScreen() {
   const [cashError, setCashError] = useState<string | null>(null);
   const [serviceError, setServiceError] = useState<string | null>(null);
   const [locationNote, setLocationNote] = useState<string | null>(null);
-  const [leaveError, setLeaveError] = useState<string | null>(null);
 
   const tier = profile?.vehicleTier ?? null;
   const cap = tier != null ? tierCapForVehicle(tier) : null;
@@ -81,12 +80,10 @@ export default function RiderAccountScreen() {
     setServiceError((await work.toggleService(kind, next)).error ?? null);
   }
 
+  // Sign-out takes an online rider offline first, but never waits on it (`signOutSteps`): without signal the
+  // phone still signs out. A rider who sends no location is offered no jobs after 10 minutes and is switched
+  // offline after 30 (`expire_stale_jobs`).
   async function onSignOut() {
-    const result = await work.goOfflineToLeave();
-    if (result.error) {
-      setLeaveError(result.error);
-      return;
-    }
     await signOut();
   }
 
@@ -94,7 +91,6 @@ export default function RiderAccountScreen() {
     <AppScreen
       refreshing={work.refreshing}
       onRefresh={() => void work.refresh()}
-      scrollToTopOn={leaveError}
       header={
         <AppHeader
           eyebrow={tier != null ? `Tier ${tier} rider` : "Rider"}
@@ -109,8 +105,6 @@ export default function RiderAccountScreen() {
         </AppHeader>
       }
     >
-      {leaveError ? <Notice key="leave">{leaveError}</Notice> : null}
-
       {profile && !approved ? (
         <Notice key="kyc">{`${kycLabelFor(profile.kycStatus)}. You can still finish the job you have.`}</Notice>
       ) : null}

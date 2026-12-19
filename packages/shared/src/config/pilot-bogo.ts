@@ -47,13 +47,13 @@ export const PHASE1_BOGO = {
   riderZoneBufferMeters: 1000,
   /** The server skips a rider position sent sooner than this after the last one (`rider_update_location`). */
   riderLocationMinWriteSeconds: 5,
-  /** Accepted (or heading to a Padeliver pickup) and not started this long: the server gives the job back (`expire_stale_jobs`). */
+  /** Accepted and not started (confirmed) this long: the server gives the job back (`expire_stale_jobs`). */
   acceptedJobTimeoutMinutes: 30,
   /** A request nobody picked this long is cancelled (`expire_stale_jobs`). */
   unpickedErrandTimeoutMinutes: 120,
   /** Online with no location and no job this long: the server takes the rider offline (`expire_stale_jobs`). */
   riderStaleOfflineMinutes: 30,
-  /** Shopping or delivering with no status change this long: flagged as stuck for ops (admin Errands page). */
+  /** Shopping, heading to a Padeliver pickup or delivering with no status change this long: flagged as stuck for ops (admin Errands page). */
   stuckJobAfterMinutes: 120,
   /** KYC images kept after a rider is deactivated (docs/COMPLIANCE.md). */
   kycRetentionMonthsAfterDeactivation: 12,
