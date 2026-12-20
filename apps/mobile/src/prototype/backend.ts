@@ -92,6 +92,8 @@ type Store = {
   dropoffProofs: Map<string, { storagePath: string; createdAt: string }>;
   /** Wrong-pin reports as `${errandId}:${pin}`. */
   pinReports: Set<string>;
+  /** "I'm here" and the handoff code per errand (ADR-050/051). */
+  door: Map<string, { arrivedAt: string | null; wrongTries: number; locked: boolean; checked: boolean; flagged: string[] }>;
   /** Seller-paid proof per Padeliver errand. */
   sellerProofs: Map<string, { storagePath: string | null; note: string | null }>;
   incomingSeeded: boolean;
@@ -120,6 +122,7 @@ const store: Store = {
   receipts: new Map(),
   dropoffProofs: new Map(),
   pinReports: new Set(),
+  door: new Map(),
   sellerProofs: new Map(),
   incomingSeeded: false,
   settlements: [],
@@ -868,6 +871,11 @@ export async function settleErrand(input: {
   const errand = store.errands.get(input.errandId);
   if (!errand) return { error: "That job no longer exists." };
   if (!store.dropoffProofs.has(errand.id)) return { error: "Take the drop-off photo before you collect payment." };
+  if (needsCode(errand.id) && !doorOf(errand.id).checked) return { error: "Enter the customer's handoff code first." };
+  return settleInPrototype(errand, input.cashCollectedCentavos);
+}
+
+function settleInPrototype(errand: ErrandRow, cashCollectedCentavos: number): { errand?: ErrandRow; error?: string } {
   const due = doorSettlementDueCentavos({
     goodsCentavos: doorGoodsCentavos({
       kind: errand.kind,
@@ -877,7 +885,7 @@ export async function settleErrand(input: {
     deliveryFeeCentavos: errand.deliveryFeeCentavos,
     serviceFeeCentavos: errand.serviceFeeCentavos,
   });
-  if (input.cashCollectedCentavos < due) return { error: `Collect at least ${peso(due)} before completing.` };
+  if (cashCollectedCentavos < due) return { error: `Collect at least ${peso(due)} before completing.` };
   store.settlements.unshift({
     errandId: errand.id,
     kind: errand.kind,
@@ -922,6 +930,107 @@ export async function fetchDropoffProof(
 ): Promise<{ proof?: { storagePath: string; createdAt: string } | null; error?: string }> {
   await protoDelay(200);
   return { proof: store.dropoffProofs.get(errandId) ?? null };
+}
+
+/* At the door (ADR-050/051) */
+
+/** The prototype's code for every errand, so both sides can be tried on one phone. */
+export const PROTO_HANDOFF_CODE = "4821";
+/** The prototype's ops amount: receipts from ₱250 need the code, so both kinds of drop-off can be tried. */
+export const PROTO_HANDOFF_MIN_GOODS_CENTAVOS = 25000;
+
+function needsCode(errandId: string): boolean {
+  const errand = store.errands.get(errandId);
+  const goods = store.receipts.get(errandId)?.goodsTotalCentavos ?? 0;
+  return (
+    errand?.kind === RequestKind.Pabili &&
+    errand.settlementMode === SettlementMode.RiderFrontsCod &&
+    goods >= PROTO_HANDOFF_MIN_GOODS_CENTAVOS
+  );
+}
+
+function doorOf(errandId: string) {
+  let door = store.door.get(errandId);
+  if (!door) {
+    door = { arrivedAt: null, wrongTries: 0, locked: false, checked: false, flagged: [] };
+    store.door.set(errandId, door);
+  }
+  return door;
+}
+
+export async function arriveAtDropoff(errandId: string): Promise<{ arrivedAt: string } | { error: string }> {
+  await protoDelay(600);
+  const errand = store.errands.get(errandId);
+  if (!errand || errand.status !== ErrandStatus.InTransit) return { error: "This errand has already moved on. Pull down to see the latest." };
+  const door = doorOf(errandId);
+  door.arrivedAt ??= nowIso();
+  return { arrivedAt: door.arrivedAt };
+}
+
+export async function fetchArrival(errandId: string): Promise<string | null> {
+  await protoDelay(100);
+  return store.door.get(errandId)?.arrivedAt ?? null;
+}
+
+export async function handoffCodeNeeded(errandId: string): Promise<boolean> {
+  await protoDelay(100);
+  return needsCode(errandId);
+}
+
+export async function checkHandoffCode(
+  errandId: string,
+  code: string,
+): Promise<{ ok: boolean; triesLeft: number; locked: boolean } | { error: string }> {
+  await protoDelay(500);
+  const door = doorOf(errandId);
+  if (!door.arrivedAt) return { error: "Tap \"I'm here\" at the drop-off first." };
+  if (door.checked) return { ok: true, triesLeft: 5 - door.wrongTries, locked: false };
+  if (door.locked) return { ok: false, triesLeft: 0, locked: true };
+  if (code === PROTO_HANDOFF_CODE) {
+    door.checked = true;
+    return { ok: true, triesLeft: 5 - door.wrongTries, locked: false };
+  }
+  door.wrongTries += 1;
+  door.locked = door.wrongTries >= 5;
+  return { ok: false, triesLeft: 5 - door.wrongTries, locked: door.locked };
+}
+
+function fallbackRefusal(errandId: string): string | null {
+  const door = doorOf(errandId);
+  if (!door.arrivedAt) return "Tap \"I'm here\" at the drop-off first.";
+  // The prototype skips the 5-minute wait, so the fallback can be tried at once.
+  return null;
+}
+
+export async function settleWithoutCode(input: {
+  errandId: string;
+  cashCollectedCentavos: number;
+  receivedBy: string;
+}): Promise<{ errand?: ErrandRow; error?: string }> {
+  await protoDelay(700);
+  const errand = store.errands.get(input.errandId);
+  if (!errand) return { error: "That job no longer exists." };
+  const refusal = fallbackRefusal(errand.id);
+  if (refusal) return { error: refusal };
+  if (!store.dropoffProofs.has(errand.id)) return { error: "Take the drop-off photo before you collect payment." };
+  const result = settleInPrototype(errand, input.cashCollectedCentavos);
+  if (result.errand) doorOf(errand.id).flagged.push("left_with_someone");
+  return result;
+}
+
+export async function flagHandoffProblem(input: { errandId: string; kind: string }): Promise<{ error?: string }> {
+  await protoDelay(600);
+  const refusal = fallbackRefusal(input.errandId);
+  if (refusal) return { error: refusal };
+  if (!store.dropoffProofs.has(input.errandId)) return { error: "Take a photo of the items at the drop-off first." };
+  const door = doorOf(input.errandId);
+  if (!door.flagged.includes(input.kind)) door.flagged.push(input.kind);
+  return {};
+}
+
+export async function fetchHandoffCode(errandId: string): Promise<string | null> {
+  await protoDelay(100);
+  return store.errands.has(errandId) ? PROTO_HANDOFF_CODE : null;
 }
 
 export async function proofSignedUrl(): Promise<{ url?: string; error?: string }> {

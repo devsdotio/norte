@@ -2,6 +2,7 @@ import { AdminHeader } from "@/components/admin/header";
 import { BudgetRequestsTable } from "@/components/errands/budget-requests-table";
 import { CancelCasesTable } from "@/components/errands/cancel-cases-table";
 import { ErrandsTable } from "@/components/errands/errands-table";
+import { HandoffReviewsTable } from "@/components/errands/handoff-reviews-table";
 import { MessageReportsTable } from "@/components/errands/message-reports-table";
 import { PinReportsTable } from "@/components/errands/pin-reports-table";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -10,17 +11,28 @@ import { fetchPendingBudgetRequests } from "@/lib/admin/budget-requests";
 import { ACTIVE_ERRAND_STATUSES } from "@/lib/admin/dashboard";
 import { fetchOpenMessageReports } from "@/lib/admin/errand-chat";
 import { fetchOpenCancelCases, fetchReceipts, fetchRecentErrands } from "@/lib/admin/errands";
+import { fetchOpenHandoffReviews } from "@/lib/admin/handoff-reviews";
 import { fetchDropoffPhotoUrls, fetchOpenPinReports } from "@/lib/admin/pin-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 export default async function ErrandsPage() {
-  const [errands, cases, pins, reports, budgets] = await Promise.allSettled([
+  const [errands, cases, pins, reports, budgets, handoffs] = await Promise.allSettled([
     fetchRecentErrands(),
     fetchOpenCancelCases(),
     fetchOpenPinReports(),
     fetchOpenMessageReports(),
     fetchPendingBudgetRequests(),
+    fetchOpenHandoffReviews(),
   ]);
+  const openHandoffs = handoffs.status === "fulfilled" ? handoffs.value : [];
+  const handoffsError =
+    handoffs.status === "rejected"
+      ? friendlyAdminError(handoffs.reason, "We couldn't load the handoff reviews. Refresh the page to try again.")
+      : null;
+  // The rider's photo at the door, for each handoff under review (the "not here" ones are not delivered yet).
+  const handoffPhotos = Object.fromEntries(
+    await fetchDropoffPhotoUrls([...new Set(openHandoffs.map((h) => h.errandId))]).catch(() => new Map<string, string>()),
+  );
   const pendingBudgets = budgets.status === "fulfilled" ? budgets.value : [];
   const budgetsError =
     budgets.status === "rejected"
@@ -82,6 +94,12 @@ export default async function ErrandsPage() {
             tone: openPins.length > 0 ? "accent" : "default",
           },
           {
+            label: "Handoffs",
+            value: handoffsError ? "—" : String(openHandoffs.length),
+            note: "without the code",
+            tone: openHandoffs.length > 0 ? "accent" : "default",
+          },
+          {
             label: "Reported messages",
             value: reportsError ? "—" : String(openReports.length),
             note: "chats to review",
@@ -125,6 +143,23 @@ export default async function ErrandsPage() {
             then record what happened.
           </p>
           <CancelCasesTable rows={openCases} receipts={receipts} />
+        </Card>
+      ) : null}
+
+      {handoffsError ? (
+        <Notice tone="danger" title="Couldn't load handoff reviews" className="mb-4">
+          {handoffsError}
+        </Notice>
+      ) : openHandoffs.length > 0 ? (
+        <Card className="mb-4">
+          <CardTitle className="mb-1">Handoff review ({openHandoffs.length})</CardTitle>
+          <p className="mb-2 text-xs text-ink-muted">
+            The rider couldn&apos;t get the customer&apos;s handoff code at the door. &ldquo;Left with someone
+            else&rdquo; is already delivered: check with the customer. &ldquo;Not here&rdquo; and &ldquo;Refused&rdquo;
+            are still open: call both, then cancel the errand below (it opens a case to settle) or ask the rider to try
+            again, and close the review.
+          </p>
+          <HandoffReviewsTable rows={openHandoffs} photoUrls={handoffPhotos} />
         </Card>
       ) : null}
 

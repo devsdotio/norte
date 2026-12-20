@@ -18,6 +18,7 @@ import { openPicks } from "@/features/rider/home-state";
 import { overCapConfirmMessage } from "@/features/rider/over-cap";
 import { RiderJobsView, type JobsTab } from "@/features/rider/RiderJobsView";
 import { settleAmount, type ReceiptTotal } from "@/features/rider/settle-amount";
+import { useDoor } from "@/features/rider/use-door";
 import { useRiderWork } from "@/features/rider/rider-work";
 import { usePastJobs } from "@/features/rider/use-past-jobs";
 import { pesoFromCentavos } from "@/features/shared/money";
@@ -378,6 +379,34 @@ export default function RiderJobsScreen() {
     });
   }
 
+  /** The cash typed on the card, when it is a valid amount. */
+  function cashCentavosOf(job: ErrandRow): number | null {
+    const php = Number.parseFloat(formOf(job).cash.replace(/,/g, ""));
+    return Number.isFinite(php) && php >= 0 ? phpToCentavos(php) : null;
+  }
+
+  /** After a delivery: refresh the jobs and say what the rider earned. */
+  async function afterDelivered(job: ErrandRow) {
+    await work.jobsChanged();
+    const earned = riderEarnedCentavos({
+      deliveryFeeCentavos: job.deliveryFeeCentavos,
+      serviceFeeCentavos: job.serviceFeeCentavos,
+      tipCentavos: 0,
+      commissionCentavos: commissionOnDeliveryCentavos(job.deliveryFeeCentavos),
+    });
+    setDone({ text: `Delivered. You earned ${pesoFromCentavos(earned)}.` });
+  }
+
+  const door = useDoor({
+    activeJobs: active,
+    cashCentavosFor: cashCentavosOf,
+    cashLabelFor: (job) => {
+      const cash = cashCentavosOf(job);
+      return cash == null ? null : pesoFromCentavos(cash);
+    },
+    onSettled: afterDelivered,
+  });
+
   async function onSettle(job: ErrandRow) {
     const { cash } = formOf(job);
     const cashPhp = Number.parseFloat(cash.replace(/,/g, ""));
@@ -412,15 +441,8 @@ export default function RiderJobsScreen() {
       return;
     }
     haptics.success();
-    await work.jobsChanged();
+    await afterDelivered(job);
     setSettleBusyId(null);
-    const earned = riderEarnedCentavos({
-      deliveryFeeCentavos: job.deliveryFeeCentavos,
-      serviceFeeCentavos: job.serviceFeeCentavos,
-      tipCentavos: 0,
-      commissionCentavos: commissionOnDeliveryCentavos(job.deliveryFeeCentavos),
-    });
-    setDone({ text: `Delivered. You earned ${pesoFromCentavos(earned)}.` });
   }
 
   async function onAdvance(job: ErrandRow) {
@@ -492,6 +514,8 @@ export default function RiderJobsScreen() {
         onTake: () => void onTakeDropoff(job),
         busy: dropoffBusyId === job.id,
       })}
+      doorFor={door.doorFor}
+      fallbackDialog={door.fallbackDialog}
       pinReportFor={(job) => ({ reported: reportedPins(job), onOpen: () => setPinJob(job) })}
       releaseFor={(job) => ({ onOpen: () => setReleaseJob(job) })}
       budgetFor={(job) =>

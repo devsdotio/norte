@@ -86,6 +86,7 @@ import { fetchErrandRatingState, fetchRiderRatingSummaries, rateErrand, type Err
 import { fetchMySukis, fetchSukiStates, setSuki, type Suki, type SukiState } from "@/lib/suki";
 import { QUICK_ITEMS, addQuickItem, budgetPresetsPhp, guessCategory, hasQuickItem } from "@/lib/request-shortcuts";
 import { goBack } from "@/lib/go-back";
+import { fetchArrival, fetchHandoffCode, fetchHandoffCodeNeeded } from "@/lib/handoff";
 
 /** Wait this long after a pin moves before asking for a new fee. */
 const QUOTE_DEBOUNCE_MS = 400;
@@ -163,6 +164,13 @@ export default function PabiliRequestScreen() {
   const [riderError, setRiderError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
+  // ADR-050/051: the customer's handoff code (read once per errand) and the rider's "I'm here".
+  const [handoff, setHandoff] = useState<{ errandId: string; code: string | null; arrivedAt: string | null } | null>(null);
+  // Read by reloadErrand (a stable callback), so the code is fetched once per errand, not on every live update.
+  const handoffRef = useRef(handoff);
+  useEffect(() => {
+    handoffRef.current = handoff;
+  }, [handoff]);
   // F6.5 — the rider's pending request for a bigger budget.
   const [budgetRequest, setBudgetRequest] = useState<BudgetRequest | null>(null);
   const [budgetBusy, setBudgetBusy] = useState(false);
@@ -532,6 +540,17 @@ export default function PabiliRequestScreen() {
       if (!receiptResult.error) {
         setReceipt(receiptResult.receipt ?? null);
       }
+    }
+
+    // ADR-050/051: on the way to the door, the rider's "I'm here", and the code if it is a high-value order.
+    if (result.errand.status !== ErrandStatus.InTransit) {
+      setHandoff(null);
+    } else {
+      const id = result.errand.id;
+      const arrivedAt = await fetchArrival(id);
+      const known = handoffRef.current?.errandId === id ? handoffRef.current.code : null;
+      const code = known ?? ((await fetchHandoffCodeNeeded(id)) ? await fetchHandoffCode(id) : null);
+      setHandoff({ errandId: id, code, arrivedAt });
     }
 
     // ADR-031: the rider's drop-off photo, once delivered.
@@ -1010,6 +1029,7 @@ export default function PabiliRequestScreen() {
         onCancelErrand={() => void onCancelErrand()}
         onOpenReceipt={() => void onOpenReceipt()}
         onOpenDropoffPhoto={dropoffProof ? () => void onOpenDropoffPhoto() : undefined}
+        handoff={handoff && created && handoff.errandId === created.id ? handoff : null}
         onSelectRider={(id) => void onSelectRider(id)}
         onReloadRiders={() => created && void loadRiders(created)}
         opening={

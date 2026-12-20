@@ -26,6 +26,11 @@ describe("friendlyError", () => {
     expect(friendlyError("Choose a barangay from the list")).toMatch(/pick your barangay/i);
   });
 
+  it("explains the handoff code refusals (ADR-050)", () => {
+    expect(friendlyError("handoff_code_required")).toBe("Enter the customer's handoff code first.");
+    expect(friendlyError("fallback_not_yet:181")).toBe("Wait a few more minutes at the drop-off, then try again.");
+  });
+
   it("explains a receipt above the budget (F6.5)", () => {
     expect(friendlyError("over_budget_needs_approval")).toBe(
       "This is more than the customer's budget. Ask them to approve the new total first.",
