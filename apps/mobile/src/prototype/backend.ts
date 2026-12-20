@@ -504,14 +504,36 @@ function protoStarterCapError(settlementMode: SettlementMode, goodsCentavos: num
   if (settlementMode === SettlementMode.CustomerPrefundRider) return "This payment option isn't available yet.";
   if (settlementMode !== SettlementMode.RiderFrontsCod) return null;
   const limit = newCustomerGoodsLimit(protoDeliveredCount(), PROTO_TRUST_SETTINGS);
-  if (limit === null || goodsCentavos <= limit) return null;
+  if (limit === null) return null;
   const { untilDelivered } = PROTO_TRUST_SETTINGS;
-  return (
-    `New customers can order up to ${pesoFromCentavos(limit)} of items with cash on delivery ` +
-    `until ${untilDelivered} ${untilDelivered === 1 ? "errand is" : "errands are"} delivered. ` +
-    "Choose 'I'll pay the store myself' to order more."
+  const until = `until ${untilDelivered} ${untilDelivered === 1 ? "errand is" : "errands are"} delivered`;
+  if (goodsCentavos > limit) {
+    return (
+      `New customers can order up to ${pesoFromCentavos(limit)} of items with cash on delivery ${until}. ` +
+      "Choose 'I'll pay the store myself' to order more."
+    );
+  }
+  // 20251228090000: one open COD Pabili while new.
+  const openCod = [...store.errands.values()].map(tick).some(
+    (e) =>
+      e.kind === RequestKind.Pabili &&
+      e.settlementMode === SettlementMode.RiderFrontsCod &&
+      PROTO_OPEN_STATUSES.includes(e.status),
   );
+  return openCod
+    ? `New customers can have one cash on delivery order at a time ${until}. ` +
+        "Wait for your current order, or choose 'I'll pay the store myself'."
+    : null;
 }
+
+const PROTO_OPEN_STATUSES: readonly string[] = [
+  ErrandStatus.AwaitingRider,
+  ErrandStatus.AwaitingConfirm,
+  ErrandStatus.Confirmed,
+  ErrandStatus.Purchasing,
+  ErrandStatus.PickingUp,
+  ErrandStatus.InTransit,
+];
 
 /* Delivery quotes (F3.3): same pricing rule as the server, default fare. */
 // Sample service fee bands so the prototype shows the fee (the pilot default is none).

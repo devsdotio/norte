@@ -49,9 +49,16 @@ whole-repo audit (correct, safe, holds under load, tested, lean) without changin
 - Rules only point to docs and don't repeat `AGENTS.md`, so they can't drift from `docs/`.
 
 ## Not done / loose ends
-- Finding 1 fixed (uncommitted): `shouldPushFix` takes an optional `onlineSinceMs`; a vague first fix is sent
+- Finding 1 fixed, commit `88af0ba` (handoff docs `62078d9`; branch not pushed): `shouldPushFix` takes an optional `onlineSinceMs`; a vague first fix is sent
   once it is `staleAfterMs` (3 min) old; `use-rider-location-sync.ts` passes the time the rider went online.
   New test in `location-fix.test.ts`; shared 658 + mobile 390 tests pass, both typechecks clean, check-tests OK.
+- Finding 2 (new customers stacking COD orders), uncommitted: migration `20251228090000_customer_one_open_cod_pabili.sql`
+  redefines `customer_order_gate` (now volatile): while new, a second open `rider_fronts_cod` Pabili is refused, after
+  the amount check, under a per-customer `pg_advisory_xact_lock`. Developer chose "one open at a time" over a total
+  cap; ADR-033 amended, `PHASE1_LOCKED.md` row updated. pgTAP added to `customer_starter_cap.test.sql` (§5, §6b);
+  prototype mirror in `apps/mobile/src/prototype/backend.ts`. Head/count updated in `AGENTS.md`, `DATABASE.md`,
+  `PHASE1_STATUS.md` (59 files). Mobile typecheck clean. **SQL not run yet:** no Docker; the hosted runner needs the
+  developer's `--yes` (production consent). `rls-reviewer` running.
 - The other audit findings are not fixed; nothing claimed. Each needs its own branch (several are migrations).
 - Not read: most KYC SQL, fare function bodies, policy `USING` clauses, admin RPC bodies, most UI components.
 - `AGENTS.md` head migration is stale: says `20251226090000` (57), newest is `20251227090000_rider_decline_reason.sql`.
@@ -61,6 +68,8 @@ whole-repo audit (correct, safe, holds under load, tested, lean) without changin
 - Markdown/config only: `pnpm typecheck` / `pnpm test` not run. Audit was read-only.
 
 ## For Rendyll
+- Please confirm the ADR-033 amendment (one open COD Pabili while new) — it touches your `customer_order_gate`.
+  Apply `20251228090000` only after `pnpm test:db:hosted` passes with it.
 - `.claude/rules/*.md` now auto-load in Claude Code for matching paths. If a rule disagrees with a doc, the doc wins.
 - Findings 2, 3, 7, 8, 9, 10 are in SQL you wrote; 3 was knowingly left on 2026-12-16. Say which you'll take
   before either of us starts, so we don't both write a migration.

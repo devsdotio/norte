@@ -187,9 +187,12 @@ select lives_ok($$select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fro
   'cap_lifted_after_two_delivered: a ₱1,000 COD Pabili is allowed');
 select is((pg_temp.errand('cap lifted')).goods_cap_centavos, null::bigint,
   'cap_lifted_after_two_delivered: no cap recorded');
+select lives_ok($$select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'cap lifted 2')$$,
+  'one_open_cod_while_new: an established customer can have two COD Pabili open');
 select throws_ok($$select pg_temp.create_errand('bogo-city', 'pabili', 'customer_prefund_rider', 100000, 'Plaza', 'prefund established')$$,
   'This payment option isn''t available yet.', 'prefund_refused_for_established_customer: 2 delivered is not enough');
 select public.customer_cancel_errand(pg_temp.eid('cap lifted'));
+select public.customer_cancel_errand(pg_temp.eid('cap lifted 2'));
 reset role;
 select public.admin_set_customer_trust_settings('00000000-0000-4000-8000-0000000012a1', 30000, 3, 2);
 set local role authenticated;
@@ -216,6 +219,28 @@ select throws_ok($$select public.create_errand_v2((select id from q_prefund), 'c
   'This payment option isn''t available yet.', 'prefund_refused_v2: create_errand_v2 refuses customer_prefund_rider');
 select is((select used_at from public.delivery_quotes where id = (select id from q_prefund)), null::timestamptz,
   'prefund_refused_v2: the quote stays unused');
+
+-- 6b. One open COD Pabili while new (20251228090000) — c3 still has 'v2 exact' open --------------
+create temp table q_second as select * from public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 10000);
+select throws_ok($$select public.create_errand_v2((select id from q_second), 'rider_fronts_cod', 10000, 'Plaza', 'v2 second cod')$$,
+  'New customers can have one cash on delivery order at a time until 2 errands are delivered. Wait for your current order, or choose ''I''ll pay the store myself''.',
+  'one_open_cod_while_new: a second COD Pabili is refused while the first is open');
+select is((select used_at from public.delivery_quotes where id = (select id from q_second)), null::timestamptz,
+  'one_open_cod_while_new: the refused order leaves its quote unused');
+select throws_like($$select pg_temp.create_errand('bogo-city', 'pabili', 'rider_fronts_cod', 10000, 'Plaza', 'legacy second cod')$$,
+  '%one cash on delivery order at a time%', 'one_open_cod_while_new: create_errand refuses it too');
+create temp table q_seller as select * from public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 10000);
+select lives_ok($$select public.create_errand_v2((select id from q_seller), 'customer_paid_seller', 10000, 'Plaza', 'v2 seller while open')$$,
+  'one_open_cod_while_new: a pay-the-store Pabili is not limited');
+select lives_ok($$select pg_temp.create_errand('bogo-city', 'padeliver', 'customer_paid_seller', 0, 'Plaza', 'v2 padeliver while open')$$,
+  'one_open_cod_while_new: a Padeliver is not limited');
+select public.customer_cancel_errand(pg_temp.eid('v2 exact'));
+create temp table q_after as select * from public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 10000);
+select lives_ok($$select public.create_errand_v2((select id from q_after), 'rider_fronts_cod', 10000, 'Plaza', 'v2 cod after cancel')$$,
+  'one_open_cod_while_new: allowed again once the open one is cancelled');
+select public.customer_cancel_errand(pg_temp.eid('v2 seller while open'));
+select public.customer_cancel_errand(pg_temp.eid('v2 padeliver while open'));
+select public.customer_cancel_errand(pg_temp.eid('v2 cod after cancel'));
 
 -- 7. Suspension ---------------------------------------------------------------------------------
 select pg_temp.confirm('00000000-0000-4000-8000-0000000012c2', 'suspended mid-errand', 10000);
