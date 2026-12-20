@@ -24,6 +24,7 @@ import {
 } from "@/components/kit";
 import { MessageButton } from "@/features/chat/MessageButton";
 import { ContactNorte } from "@/features/shared/ContactNorte";
+import { ErrandItemPhotos } from "@/features/shared/ItemPhotos";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow } from "@/lib/errands";
 
@@ -124,6 +125,7 @@ export function ErrandTracker({
         <Text style={styles.item} numberOfLines={2}>
           {errand.description ?? (isPadeliver ? "Padeliver" : "Pabili")}
         </Text>
+        {isPadeliver ? null : <ErrandItemPhotos errandId={errand.id} title="Your photos" />}
         <View style={styles.divider} />
         {isPadeliver ? null : paysStore ? (
           <SummaryRow label="Items" value="You pay the store" />

@@ -1,4 +1,4 @@
-import type { LatLng } from "@norte/shared";
+import { hasItemsToBuy, type LatLng } from "@norte/shared";
 
 /**
  * The Pabili order stepper (spec 2026-12-19-pabili-flow-v3, §1): one question per step, a review at the end.
@@ -26,6 +26,10 @@ export type OrderDraft = {
   dropoffLandmark: string;
   storeMode: "any" | "pin";
   storePin: LatLng | null;
+  /** Item photos uploaded so far (F2.1): a photo can stand in for the typed list. */
+  photoCount?: number;
+  /** A photo still uploading, or one that failed: Find a rider waits until it is done or removed. */
+  photosPending?: "uploading" | "failed" | null;
 };
 
 /** The budget in pesos, or null when it isn't a positive amount. */
@@ -38,7 +42,9 @@ export function parseBudgetPhp(budget: string): number | null {
 function ownIssue(step: Exclude<OrderStep, 3>, d: OrderDraft): string | null {
   switch (step) {
     case 0:
-      if (d.description.trim().length < 3) return "Tell us what to buy, at least 3 characters, e.g. \"2 kg rice\".";
+      if (!hasItemsToBuy(d.description, d.photoCount ?? 0)) {
+        return "Tell us what to buy, at least 3 characters, e.g. \"2 kg rice\".";
+      }
       if (parseBudgetPhp(d.budget) == null) {
         return "Add an estimated budget in pesos so we can match a rider who can front it.";
       }
@@ -68,7 +74,13 @@ export function firstIncompleteStep(d: OrderDraft): OrderStep {
 export function orderStepIssue(step: OrderStep, d: OrderDraft): { message: string; step: OrderStep } | null {
   if (step === REVIEW_STEP) {
     const open = firstIncompleteStep(d);
-    if (open === REVIEW_STEP) return null;
+    if (open === REVIEW_STEP) {
+      if (d.photosPending === "uploading") return { message: "Your photo is still uploading. One moment, then try again.", step: REVIEW_STEP };
+      if (d.photosPending === "failed") {
+        return { message: "A photo didn't upload. Tap it to try again, or remove it.", step: 0 };
+      }
+      return null;
+    }
     return { message: ownIssue(open, d) ?? "", step: open };
   }
   const message = ownIssue(step, d);
