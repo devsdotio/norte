@@ -1,14 +1,14 @@
 import { StatusBar } from "expo-status-bar";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, StyleSheet, Text, View } from "react-native";
+import { Animated, FlatList, KeyboardAvoidingView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader, EmptyState, FadeIn, KitButton, Notice, color, font, radius, space, type } from "@/components/kit";
 
 import { MessageBubble, OutgoingBubble } from "./ChatBubble";
 import { ChatComposer } from "./ChatComposer";
-import { Appear, BubbleEnter, EnterRegistry, EnterRegistryProvider } from "./chat-motion";
+import { Appear, BubbleEnter, EnterRegistry, EnterRegistryProvider, LoadingDots, usePulse } from "./chat-motion";
 import { useChats } from "./chat-context";
 import { chatItems, lastSeen, type ChatItem } from "./chat-state";
 import { ReportDialog } from "./ReportDialog";
@@ -92,18 +92,16 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
         onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
       />
 
-      {messages === null ? (
+      {messages === null && !chat.error ? (
+        <LoadingBubbles />
+      ) : messages === null ? (
         <View style={styles.middle}>
-          {chat.error ? (
-            <EmptyState
-              icon="cloud-offline-outline"
-              title="Couldn't load this chat"
-              body={chat.error}
-              action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={() => void chat.load()} />}
-            />
-          ) : (
-            <EmptyState icon="chatbubbles-outline" loading title="Loading messages…" />
-          )}
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="Couldn't load this chat"
+            body={chat.error ?? undefined}
+            action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={() => void chat.load()} />}
+          />
         </View>
       ) : items.length === 0 ? (
         <View style={styles.middle}>
@@ -135,7 +133,7 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
           keyboardDismissMode="interactive"
           onEndReachedThreshold={0.3}
           onEndReached={() => void chat.loadOlder()}
-          ListFooterComponent={chat.loadingOlder ? <ActivityIndicator color={color.blue} /> : undefined}
+          ListFooterComponent={chat.loadingOlder ? <LoadingDots label="Loading older messages" /> : undefined}
         />
       )}
 
@@ -170,7 +168,103 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
   );
 }
 
+/**
+ * Where the messages will be, in their exact shapes: bubbles from the bottom (the list is inverted), padded and
+ * cornered like MessageBubble, a text line per row of body text and the time line under each, breathing.
+ */
+const BONES: { mine: boolean; lines: number[] }[] = [
+  { mine: false, lines: [0.9, 0.55] },
+  { mine: true, lines: [0.5] },
+  { mine: false, lines: [0.7] },
+  { mine: true, lines: [0.85, 0.4] },
+];
+
+function LoadingBubbles() {
+  const pulse = usePulse(true);
+  return (
+    <Animated.View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="Loading messages"
+      style={[styles.list, styles.listContent, styles.bones, { opacity: pulse }]}
+    >
+      {BONES.map((b, i) => (
+        <View key={i} style={[styles.boneWrap, b.mine ? styles.boneRight : styles.boneLeft]}>
+          <View style={[styles.boneBubble, b.mine ? styles.boneMine : styles.boneTheirs]}>
+            {b.lines.map((w, j) => (
+              <View key={j} style={styles.boneTextLine}>
+                <View style={[styles.boneBar, b.mine && styles.boneBarOnMine, { width: Math.round(w * 200) }]} />
+              </View>
+            ))}
+          </View>
+          <View style={styles.boneMeta}>
+            <View style={[styles.boneBar, styles.boneTime]} />
+          </View>
+        </View>
+      ))}
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
+  // Mirrors ChatBubble's wrap / bubble / meta styles so nothing moves when the messages arrive.
+  bones: {
+    justifyContent: "flex-end",
+  },
+  boneWrap: {
+    maxWidth: "82%",
+    marginVertical: space.xs,
+  },
+  boneLeft: {
+    alignSelf: "flex-start",
+    alignItems: "flex-start",
+  },
+  boneRight: {
+    alignSelf: "flex-end",
+    alignItems: "flex-end",
+  },
+  boneBubble: {
+    paddingHorizontal: space.md + 2,
+    paddingVertical: space.sm + 2,
+    borderRadius: radius.lg - 4,
+  },
+  boneTheirs: {
+    backgroundColor: color.card,
+    borderBottomLeftRadius: 0,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.border,
+  },
+  boneMine: {
+    backgroundColor: color.border,
+    borderBottomRightRadius: 0,
+  },
+  // One line of body text (22 high), the bar the height of its letters.
+  boneTextLine: {
+    height: 22,
+    justifyContent: "center",
+  },
+  boneBar: {
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: color.border,
+  },
+  boneBarOnMine: {
+    backgroundColor: color.card,
+    opacity: 0.7,
+  },
+  // The time line under the bubble (micro, 14 high).
+  boneMeta: {
+    height: 14,
+    marginTop: 3,
+    paddingHorizontal: 2,
+    justifyContent: "center",
+  },
+  boneTime: {
+    width: 32,
+    height: 8,
+    borderRadius: 4,
+  },
+
   root: {
     flex: 1,
     backgroundColor: color.background,

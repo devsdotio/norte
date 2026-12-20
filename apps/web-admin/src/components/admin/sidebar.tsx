@@ -28,7 +28,7 @@ function isActive(pathname: string, href: string) {
 /*
  * White floating rail — the desk-sized twin of the mobile floating tab bar:
  * wordmark, navigation (Electric Blue for where you are), today's pilot
- * numbers on a graphite tile, then who's signed in.
+ * numbers on a blue tile, then who's signed in.
  */
 export function Sidebar({ displayName = "Admin", kycBadge, topupBadge }: SidebarProps) {
   const pathname = usePathname();
@@ -88,30 +88,30 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge }: Sidebar
         })}
       </nav>
 
-      <div className="mt-4 rounded-2xl bg-graphite bg-sheen-dark p-4 text-white shadow-dark-card">
+      <div className="mt-4 rounded-2xl bg-info bg-sheen-blue p-4 text-white shadow-header-blue">
         <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-white">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-graphite-raised text-accent shadow-tile">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-accent-soft">
             <Package aria-hidden className="h-3.5 w-3.5" />
           </span>
           Today&apos;s pilot
         </div>
         <dl className="space-y-1.5 text-[11px]">
           <div className="flex justify-between gap-2">
-            <dt className="text-graphite-muted">Zone</dt>
-            <dd className="truncate font-semibold text-graphite-fg">{PHASE1_BOGO.zoneSlug}</dd>
+            <dt className="text-white/75">Zone</dt>
+            <dd className="truncate font-semibold text-white">{PHASE1_BOGO.zoneSlug}</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-graphite-muted">Delivery base</dt>
-            <dd className="font-semibold tabular-nums text-graphite-fg">₱{PHASE1_BOGO.deliveryFeeBasePhp}</dd>
+            <dt className="text-white/75">Delivery base</dt>
+            <dd className="font-semibold tabular-nums text-white">₱{PHASE1_BOGO.deliveryFeeBasePhp}</dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className="text-graphite-muted">Commission</dt>
-            <dd className="font-semibold tabular-nums text-graphite-fg">
+            <dt className="text-white/75">Commission</dt>
+            <dd className="font-semibold tabular-nums text-white">
               {PHASE1_BOGO.commissionRateOnDelivery * 100}% on fee
             </dd>
           </div>
         </dl>
-        <p className="mt-3 text-[10px] text-graphite-muted">{adminPilotTagline}</p>
+        <p className="mt-3 text-[10px] text-white/75">{adminPilotTagline}</p>
         {/* Not wired yet: say so instead of a button that silently does nothing. */}
         <Button
           variant="accent"

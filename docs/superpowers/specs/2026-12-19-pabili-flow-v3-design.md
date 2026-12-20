@@ -382,6 +382,8 @@ Follow `docs/DATABASE.md`, ADR-016 (writes only through `SECURITY DEFINER` RPCs)
 
 **Item photos (F2.1)**
 - Bucket `errand-item-photos` (private). Path `{customer_id}/{errand_id}/{n}.jpg`.
+  *Amended when built (PR 4, 2026-12-20): the path is `{customer_id}/{uuid}.jpg`, because uploads start on step 1,
+  before the errand exists. At most 10 uploads can wait to be attached per person.*
 - `errand_item_photos (errand_id, position 1..3, path, created_at)`, written only by
   `customer_attach_item_photos(p_errand_id, p_paths text[])`: the errand's customer, status
   `awaiting_rider` or `awaiting_confirm`, at most 3. Readable by the customer and by a rider who is

@@ -40,6 +40,7 @@ import { newCustomerSpendLine } from "./over-cap";
 import { ReceiptSheet } from "./ReceiptSheet";
 
 import { ContactNorte } from "@/features/shared/ContactNorte";
+import { ErrandItemPhotos } from "@/features/shared/ItemPhotos";
 import { pesoFromCentavos as peso } from "@/features/shared/money";
 
 /** Done shopping (spec 2026-12-19 §4.3): camera, then the total on a keypad sheet, then a swipe. */
@@ -194,6 +195,8 @@ export function ActiveJobCard({
         <Text style={styles.title} numberOfLines={3}>
           {job.description ?? (isPabili ? "Pabili request" : "Padeliver request")}
         </Text>
+        {/* F2.1 — the customer's photos, kept at hand while shopping. */}
+        {isPabili ? <ErrandItemPhotos errandId={job.id} /> : null}
         <CustomerLine customer={customer} />
         {/* Money to keep in mind on this job, as pills: what to collect at the door and the new-customer cap. */}
         {job.status !== ErrandStatus.InTransit || job.goodsCapCentavos != null ? (

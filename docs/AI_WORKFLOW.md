@@ -12,6 +12,7 @@ burning context. Coordination rules: [`team/README.md`](./team/README.md).
 | `.claude/settings.json` | Shared permissions (auto-allow typecheck/test/git read; ask before db reset/push; **deny reading `.env`**) + SessionStart hook | yes |
 | `.claude/hooks/session-context.mjs` | Prints WORKBOARD + last 3 session logs + branch into every new session | yes |
 | `.claude/skills/*` | Slash commands: `/session-start`, `/feature-start F3.1`, `/new-migration`, `/doc-sync`, `/handoff` | yes |
+| `.claude/rules/*.md` | Path-scoped rules per topic (database, api-design, security, payments, testing, scalability, ui, docs): each loads only when Claude opens a file its `paths:` globs match, and points at the canonical doc | yes |
 | `.claude/agents/*` | Subagents: `rls-reviewer` (migrations/RLS), `doc-drift-auditor` (docs vs code) | yes |
 | `.mcp.json` | Project MCP servers: Supabase (read-only, project-scoped), Context7 (library docs), Obsidian vault (read-only over `docs/`) | yes |
 | `.claude/mcp/obsidian-vault.mjs` | Cross-platform launcher for the Obsidian MCP (MCPVault, pinned version) | yes |

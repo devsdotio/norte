@@ -18,7 +18,7 @@ export {
   StepProgress,
   SummaryRow,
 } from "./Feedback";
-export { CenterAction, FloatingTabBar, type TabItem } from "./FloatingTabBar";
+export { FloatingTabBar, type TabItem } from "./FloatingTabBar";
 export { Icon, type IconName } from "./Icon";
 export { KitButton } from "./KitButton";
 export { ListRow } from "./ListRow";

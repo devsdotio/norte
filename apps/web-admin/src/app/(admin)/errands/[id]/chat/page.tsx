@@ -59,7 +59,7 @@ function Message({ message }: { message: ThreadMessage }) {
       <div
         className={cn(
           "rounded-2xl px-4 py-2.5 text-sm",
-          rider ? "bg-graphite text-white" : "bg-surface-muted text-ink",
+          rider ? "bg-info text-white" : "bg-surface-muted text-ink",
           message.reportStatus === "open" && "ring-2 ring-danger",
         )}
       >

@@ -5,6 +5,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
+-- These tests place several orders per customer: treat every customer as past the new-customer rules
+-- (20251231090000 allows a new customer one open COD Pabili; customer_starter_cap covers that).
+update public.payment_settings set new_customer_until_delivered = 0 where id;
 
 -- Ops cancels for the rider (20251222090000: riders can't cancel a job). A dedicated admin, party to no errand.
 insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)

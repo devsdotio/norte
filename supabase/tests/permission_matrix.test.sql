@@ -157,6 +157,8 @@ insert into expected_fn (name, class) values
   ('rider_arrive_dropoff', 'client'),
   ('rider_check_handoff_code', 'client'),
   ('rider_settle_without_code', 'client'),
+  ('customer_attach_item_photos', 'client'),
+  ('item_photo_uploads_pending', 'client'),
   ('rider_flag_handoff_problem', 'client'),
   ('handoff_code_needed', 'client'),
   ('errand_needs_handoff_code', 'internal'),
