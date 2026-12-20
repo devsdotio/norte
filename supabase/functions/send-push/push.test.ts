@@ -72,8 +72,13 @@ describe("messages", () => {
   it("matches the push_outbox.kind check in the migration", () => {
     // The newest migration that sets the check (F2.8 added "job_offer" in 20251230090000).
     const dir = new URL("../../migrations/", import.meta.url);
-    const latest = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().pop() ?? "";
-    const sql = readFileSync(new URL(latest, dir), "utf8");
+    const sql =
+      readdirSync(dir)
+        .filter((f) => f.endsWith(".sql"))
+        .sort()
+        .reverse()
+        .map((f) => readFileSync(new URL(f, dir), "utf8"))
+        .find((text) => text.includes("push_outbox_kind_check check")) ?? "";
     const check = /push_outbox_kind_check check \(kind in \(([\s\S]*?)\)\)/.exec(sql)?.[1] ?? "";
     const kinds = [...check.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
     assert.deepEqual(kinds, [...PUSH_KINDS].sort());

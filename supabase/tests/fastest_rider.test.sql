@@ -4,6 +4,8 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
+-- Customers here place several orders: treat them as past the new-customer rules (20251231090000).
+update public.payment_settings set new_customer_until_delivered = 0 where id;
 
 -- a1 admin · c1, c2 customers · d1..d6 riders (d6 is ~7.8 km away, outside round 1)
 create function pg_temp.u(p text) returns uuid language sql immutable as $$
@@ -58,6 +60,24 @@ grant execute on function pg_temp.expire_open(text) to public;
 create function pg_temp.pushes(p_kind text) returns text[] language sql security definer as
   $$select coalesce(array_agg(distinct recipient_id::text), '{}') from public.push_outbox where kind = p_kind$$;
 grant execute on function pg_temp.pushes(text) to public;
+-- An item photo on an errand (table row + storage object), and what the caller can read of the customer and photos.
+create function pg_temp.add_photo(p_desc text) returns void language plpgsql security definer as $f$
+declare v_customer uuid := (select customer_id from public.errands where id = pg_temp.eid(p_desc));
+begin
+  insert into storage.objects (bucket_id, name, owner_id, metadata)
+  values ('errand-item-photos', v_customer::text || '/' || p_desc || '.jpg', v_customer::text, '{"mimetype":"image/jpeg"}');
+  insert into public.errand_item_photos (errand_id, position, path)
+  values (pg_temp.eid(p_desc), 1, v_customer::text || '/' || p_desc || '.jpg');
+end $f$;
+grant execute on function pg_temp.add_photo(text) to public;
+-- "customer line:photo rows:photo objects" the current caller can read for the errand.
+create function pg_temp.sees(p_desc text) returns text language sql as $f$
+  select (select count(*) from public.rider_errand_customer(pg_temp.eid(p_desc)))::text || ':'
+    || (select count(*) from public.errand_item_photos where errand_id = pg_temp.eid(p_desc))::text || ':'
+    || (select count(*) from storage.objects where bucket_id = 'errand-item-photos'
+          and name in (select path from public.errand_item_photos where errand_id = pg_temp.eid(p_desc)))::text
+$f$;
+grant execute on function pg_temp.sees(text) to public;
 create function pg_temp.pushes_n(p_kind text) returns bigint language sql security definer as
   $$select count(*) from public.push_outbox where kind = p_kind$$;
 grant execute on function pg_temp.pushes_n(text) to public;
@@ -168,6 +188,24 @@ select pg_temp.as_('d6');
 select is((select count(*) from public.rider_open_offers()), 0::bigint,
   'the rider not offered the job has nothing to accept');
 
+-- Spec §5: an offered rider checks the customer (name, track record) and the item photos before accepting.
+select pg_temp.add_photo('fast 1');
+select pg_temp.as_('d1');
+select is(pg_temp.sees('fast 1'), '1:1:1', 'an offered rider reads the customer line and the item photos');
+select pg_temp.as_('d6');
+select is(pg_temp.sees('fast 1'), '0:0:0', 'a rider without an offer reads neither');
+-- A rider sent back to KYC during the offer window stops reading at once.
+reset role;
+update public.rider_profiles set kyc_status = 'pending' where profile_id = pg_temp.u('d1');
+set local role authenticated;
+select pg_temp.as_('d1');
+select is(pg_temp.sees('fast 1'), '0:0:0', 'an offered rider who is no longer approved reads neither');
+reset role;
+update public.rider_profiles set kyc_status = 'approved' where profile_id = pg_temp.u('d1');
+-- Leaving approval also takes a rider offline (trust lock); put d1 back online for the rest of the file.
+update public.rider_presence set online = true, last_location_at = now() where rider_id = pg_temp.u('d1');
+set local role authenticated;
+
 -- 4. Decline and the one widening to 8 km --------------------------------------------------------------
 select pg_temp.as_('d1');
 select lives_ok($$select public.rider_decline_offer(pg_temp.offer_for('fast 1', 'd1'))$$,
@@ -175,6 +213,7 @@ select lives_ok($$select public.rider_decline_offer(pg_temp.offer_for('fast 1', 
 select is((select count(*) from public.rider_open_offers()), 0::bigint, 'a declined offer leaves the list');
 select throws_like($$select public.rider_decline_offer(pg_temp.offer_for('fast 1', 'd1'))$$,
   '%no longer open%', 'the same offer cannot be declined twice');
+select is(pg_temp.sees('fast 1'), '0:0:0', 'after declining, the rider no longer reads the customer or the photos');
 select pg_temp.as_('c1');
 select is(pg_temp.state('fast 1'), 'offers_open:1:4', 'the other offers still run');
 
@@ -211,11 +250,25 @@ select is(pg_temp.pushes('rider_accepted'), array[pg_temp.u('c1')::text],
   'the customer is pushed that a rider accepted');
 select pg_temp.as_('c1');
 select is(pg_temp.state('fast 1'), 'assigned:2:0', 'the customer state says the errand is assigned');
+select pg_temp.as_('d6');
+select is(pg_temp.sees('fast 1'), '1:1:1', 'the rider who accepted reads the customer and the photos');
+select pg_temp.as_('d2');
+select is(pg_temp.sees('fast 1'), '0:0:0', 'a rider whose offer expired reads neither');
 
 -- 6. Second accept fails; expired offers are refused ----------------------------------------------------
 select pg_temp.as_('c2');
 select pg_temp.new_errand('c2', 'fast 2');
 select is(pg_temp.req('fast 2'), '5:1:true', 'another errand gets its own five offers');
+-- Like the pick path: no job on a stale location.
+reset role;
+update public.rider_presence set last_location_at = now() - interval '1 hour' where rider_id = pg_temp.u('d3');
+set local role authenticated;
+select pg_temp.as_('d3');
+select throws_like($$select public.rider_accept_offer(pg_temp.offer_for('fast 2', 'd3'))$$,
+  '%location is out of date%', 'an offer cannot be accepted on a stale location');
+reset role;
+update public.rider_presence set last_location_at = now() where rider_id = pg_temp.u('d3');
+set local role authenticated;
 select pg_temp.as_('d1');
 select is((select status from public.rider_accept_offer(pg_temp.offer_for('fast 2', 'd1'))), 'confirmed',
   'the first rider to accept wins');
@@ -235,12 +288,35 @@ select throws_like($$select public.rider_accept_offer(pg_temp.offer_for('fast 3'
 
 -- 7. Round 2 with nobody new left falls back to the pick list -------------------------------------------
 select pg_temp.as_('c1');
-select is(pg_temp.state('fast 3'), 'fallback:1:0',
-  'when no rider takes round 2 the customer falls back to the list');
+select is(pg_temp.state('fast 3'), 'fallback:2:0',
+  'round 2 is tried (nobody new is left) and the customer falls back to the list');
 select is((select status from public.errands where id = pg_temp.eid('fast 3')), 'awaiting_rider',
   'the errand waits for a rider from the list');
 select is((select count(*) from public.job_offers where job_kind = 'errand' and job_id = pg_temp.eid('fast 3') and status = 'open'), 0::bigint,
   'all offers are closed');
+-- Round 2 is tried once: a rider who comes online later is not offered the errand behind the customer's back.
+reset role;
+insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
+values (pg_temp.u('d7'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990003010', now());
+insert into public.rider_profiles (profile_id, vehicle_tier, kyc_status) values (pg_temp.u('d7'), 2, 'approved');
+insert into public.rider_credit_ledger (rider_id, entry, amount_centavos, actor_id, reason)
+values (pg_temp.u('d7'), 'adjustment', 100000, pg_temp.u('d7'), 'test fixture credit');
+update public.rider_presence set
+  online = true,
+  zone_id = (select id from public.service_zones where slug = 'bogo-city'),
+  declared_cash_centavos = 150000,
+  last_location = extensions.ST_SetSRID(extensions.ST_MakePoint(124.0, 11.0505), 4326)::extensions.geography,
+  last_location_at = now()
+where rider_id = pg_temp.u('d7');
+set local role authenticated;
+select pg_temp.sweep();
+select pg_temp.as_('c1');
+select is(pg_temp.state('fast 3'), 'fallback:2:0', 'after the fallback, later sweeps and polls make no new offers');
+select is((select count(*) from pg_temp.offers('fast 3') where rider_id = pg_temp.u('d7')), 0::bigint,
+  'the rider who came online later is not offered the errand');
+reset role;
+update public.rider_presence set online = false where rider_id = pg_temp.u('d7');
+set local role authenticated;
 
 -- 8. Only on the store → drop-off fare basis -----------------------------------------------------------
 select pg_temp.as_('c2');

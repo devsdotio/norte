@@ -191,8 +191,8 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
       lastJobs.current = key;
 
       for (const row of rows) {
-        // An offer is not picked for this rider yet, so there is no customer line to read.
-        if (row.offerId || customersAsked.current.has(row.id)) continue;
+        // Offers too (F2.8): while the offer is open the rider reads who is asking, to check them before accepting.
+        if (customersAsked.current.has(row.id)) continue;
         customersAsked.current.add(row.id);
         void fetchErrandCustomer(row.id).then((customer) => {
           // Nothing back (offline, or not readable yet): ask again on the next load.

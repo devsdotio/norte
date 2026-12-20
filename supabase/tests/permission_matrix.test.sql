@@ -159,6 +159,7 @@ insert into expected_fn (name, class) values
   ('rider_settle_without_code', 'client'),
   ('customer_attach_item_photos', 'client'),
   ('item_photo_uploads_pending', 'client'),
+  ('can_read_errand_item_photos', 'client'),  -- F2.8: item photo read rule incl. offered riders (20251230090000)
   ('rider_flag_handoff_problem', 'client'),
   ('handoff_code_needed', 'client'),
   ('errand_needs_handoff_code', 'internal'),

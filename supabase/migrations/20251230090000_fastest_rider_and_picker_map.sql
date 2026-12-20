@@ -13,6 +13,8 @@
 --                              rider_accept_errand, confirms the errand, closes the other offers.
 --   rider_decline_offer        the rider passes on an offer.
 --   expire_job_offers          internal, every minute by pg_cron ('expire-job-offers'): the sweep when no app polls.
+--   rider_errand_customer, item photo policies   an offered rider (open, unexpired offer) also reads the
+--                              customer line and the item photos, to check the customer before accepting (§12).
 --   customer_match_riders      also returns the rider's snapped position (~250 m grid, like nearby_riders_preview)
 --                              for the picker map: proximity, never the exact spot.
 --
@@ -54,6 +56,20 @@ revoke all on table public.job_offers from public, anon, authenticated;
 grant select on table public.job_offers to authenticated;
 revoke insert, update, delete, truncate on table public.job_offers from service_role;
 grant select on table public.job_offers to service_role;
+
+-- Each round tried, whether or not it found a rider: round 2 is tried once and never again (a round that found
+-- nobody leaves no job_offers row, so the offers alone cannot say it was tried).
+create table public.job_offer_rounds (
+  job_kind text not null check (job_kind in ('errand')),
+  job_id uuid not null,
+  round smallint not null check (round in (1, 2)),
+  tried_at timestamptz not null default now(),
+  primary key (job_kind, job_id, round)
+);
+comment on table public.job_offer_rounds is
+  'F2.8 (ADR-027): the Fastest rider rounds tried per job. Written only by fastest_make_offers; no client access.';
+alter table public.job_offer_rounds enable row level security;
+revoke all on table public.job_offer_rounds from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
 -- 2. Push kind 'job_offer' (must match packages/shared/src/domain/push.ts)
@@ -195,6 +211,13 @@ begin
   if v_origin is null then
     return 0;
   end if;
+  -- Each round runs once per errand.
+  insert into public.job_offer_rounds (job_kind, job_id, round)
+  values ('errand', p_errand_id, p_round)
+  on conflict do nothing;
+  if not found then
+    return 0;
+  end if;
   select z.slug into v_zone_slug from public.service_zones as z where z.id = v_errand.zone_id;
   v_radius := case when p_round = 1 then 5000 else 8000 end;
 
@@ -255,7 +278,8 @@ declare
   v_errand public.errands;
   v_round smallint;
 begin
-  select * into v_errand from public.errands as e where e.id = p_errand_id for update;
+  -- skip locked: an accept or another sweep holds the errand and will settle it; waiting could deadlock the sweep.
+  select * into v_errand from public.errands as e where e.id = p_errand_id for update skip locked;
   if not found then
     return;
   end if;
@@ -279,9 +303,9 @@ begin
     return;
   end if;
 
-  select max(o.round) into v_round
-  from public.job_offers as o
-  where o.job_kind = 'errand' and o.job_id = p_errand_id;
+  select max(t.round) into v_round
+  from public.job_offer_rounds as t
+  where t.job_kind = 'errand' and t.job_id = p_errand_id;
 
   -- Round 1 done with no taker: widen once. After round 2 the pick list is the fallback.
   if v_round is null or v_round >= 2 then
@@ -322,23 +346,21 @@ begin
     raise exception 'This errand''s fee depends on the rider. Pick from the list.' using errcode = '22023';
   end if;
   if exists (
-    select 1 from public.job_offers as o
-    where o.job_kind = 'errand' and o.job_id = p_errand_id
+    select 1 from public.job_offer_rounds as t
+    where t.job_kind = 'errand' and t.job_id = p_errand_id
   ) then
     raise exception 'Fastest rider was already tried for this errand. Pick from the list.' using errcode = '22023';
   end if;
 
-  perform public.fastest_make_offers(p_errand_id, 1::smallint);
   -- Nobody within 5 km: widen to 8 km at once (the one widening, ADR-027).
-  if not exists (
-    select 1 from public.job_offers as o
-    where o.job_kind = 'errand' and o.job_id = p_errand_id and o.round = 1
-  ) then
+  if public.fastest_make_offers(p_errand_id, 1::smallint) = 0 then
     perform public.fastest_make_offers(p_errand_id, 2::smallint);
   end if;
 
   return query
-  select count(*)::integer, max(o.round), max(o.expires_at)
+  select count(*)::integer,
+         (select max(t.round) from public.job_offer_rounds as t where t.job_kind = 'errand' and t.job_id = p_errand_id),
+         max(o.expires_at)
   from public.job_offers as o
   where o.job_kind = 'errand' and o.job_id = p_errand_id and o.status = 'open';
 end;
@@ -373,11 +395,13 @@ begin
 
   select * into v_errand from public.errands as e where e.id = p_errand_id;
   select count(*) filter (where o.status = 'open')::integer,
-         max(o.round),
          max(o.expires_at) filter (where o.status = 'open')
-  into v_open, v_round, v_expires
+  into v_open, v_expires
   from public.job_offers as o
   where o.job_kind = 'errand' and o.job_id = p_errand_id;
+  select max(t.round) into v_round
+  from public.job_offer_rounds as t
+  where t.job_kind = 'errand' and t.job_id = p_errand_id;
 
   v_state := case
     when v_errand.status <> 'awaiting_rider' then 'assigned'
@@ -475,6 +499,7 @@ declare
   v_kyc text;
   v_pabili boolean;
   v_padeliver boolean;
+  v_location_at timestamptz;
 begin
   if v_rider_id is null then
     raise exception 'not authenticated' using errcode = '42501';
@@ -504,8 +529,8 @@ begin
   end if;
 
   select pr.zone_id, pr.online, pr.declared_cash_centavos, pr.reserved_float_centavos,
-         rp.vehicle_tier, rp.kyc_status, rp.pabili_enabled, rp.padeliver_enabled
-  into v_zone, v_online, v_declared, v_reserved, v_tier, v_kyc, v_pabili, v_padeliver
+         rp.vehicle_tier, rp.kyc_status, rp.pabili_enabled, rp.padeliver_enabled, pr.last_location_at
+  into v_zone, v_online, v_declared, v_reserved, v_tier, v_kyc, v_pabili, v_padeliver, v_location_at
   from public.rider_presence as pr
   join public.rider_profiles as rp on rp.profile_id = pr.rider_id
   where pr.rider_id = v_rider_id
@@ -518,6 +543,10 @@ begin
   end if;
   if not v_online then
     raise exception 'rider not online';
+  end if;
+  -- Same as the pick path (20251217090000): no job on a stale location.
+  if not public.rider_location_is_fresh(v_location_at) then
+    raise exception 'rider location is out of date';
   end if;
   if v_zone is distinct from v_row.zone_id then
     raise exception 'rider is outside this errand zone';
@@ -646,22 +675,23 @@ begin
     where o.status = 'open'
       and (e.status <> 'awaiting_rider' or o.expires_at <= now())
     union
-    -- Round 1 over with nobody accepting and no widening yet.
+    -- Round 1 over with nobody accepting and no widening tried yet.
     select e.id
     from public.errands as e
     where e.status = 'awaiting_rider'
       and exists (
-        select 1 from public.job_offers as o
-        where o.job_kind = 'errand' and o.job_id = e.id and o.round = 1
+        select 1 from public.job_offer_rounds as t
+        where t.job_kind = 'errand' and t.job_id = e.id and t.round = 1
       )
       and not exists (
-        select 1 from public.job_offers as o
-        where o.job_kind = 'errand' and o.job_id = e.id and o.round = 2
+        select 1 from public.job_offer_rounds as t
+        where t.job_kind = 'errand' and t.job_id = e.id and t.round = 2
       )
       and not exists (
         select 1 from public.job_offers as o
         where o.job_kind = 'errand' and o.job_id = e.id and o.status = 'open'
       )
+    order by 1
   loop
     perform public.fastest_advance_offers(v_id);
     v_done := v_done + 1;
@@ -756,3 +786,123 @@ grant execute on function public.customer_fastest_offer_state(uuid) to authentic
 grant execute on function public.rider_open_offers() to authenticated, service_role;
 grant execute on function public.rider_accept_offer(uuid) to authenticated, service_role;
 grant execute on function public.rider_decline_offer(uuid) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- 12. An offered rider sees who is asking, and their photos, before accepting
+-- ---------------------------------------------------------------------------
+-- Spec 2026-12-19 §5: the customer line (rider_errand_customer, the TODO(F2.8) in 20251206120000) and the item
+-- photos (20251229090000) are readable by the rider picked for, offered or assigned to the errand. "Offered" means an
+-- open, unexpired job_offers row for this rider on an errand still awaiting a rider; it ends when the offer closes.
+
+create or replace function public.rider_errand_customer(p_errand_id uuid)
+returns table (display_name text, delivered_count int, at_fault_cancel_count int)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_rider_id uuid := auth.uid();
+  v_customer_id uuid;
+begin
+  if v_rider_id is null then
+    return;
+  end if;
+
+  select e.customer_id into v_customer_id
+  from public.errands as e
+  where e.id = p_errand_id
+    and (
+      e.rider_id = v_rider_id
+      or (
+        e.status = 'awaiting_rider'
+        and exists (
+          select 1 from public.job_offers as o
+          where o.job_kind = 'errand'
+            and o.job_id = e.id
+            and o.rider_id = v_rider_id
+            and o.status = 'open'
+            and o.expires_at > now()
+        )
+        -- A rider suspended or sent back to KYC during the offer window stops reading at once.
+        and exists (
+          select 1 from public.rider_profiles as rp
+          where rp.profile_id = v_rider_id and rp.kyc_status = 'approved'
+        )
+      )
+    );
+
+  if v_customer_id is null then
+    return;
+  end if;
+
+  return query
+  select p.display_name, t.delivered_count, t.at_fault_cancel_count
+  from public.profiles as p
+  cross join public.customer_track_record(v_customer_id) as t
+  where p.id = v_customer_id;
+end;
+$$;
+revoke all on function public.rider_errand_customer(uuid) from public, anon;
+grant execute on function public.rider_errand_customer(uuid) to authenticated;
+
+-- Item photos: the same rule. An offered rider cannot read the errand row itself (errands RLS), so the policies ask
+-- one SECURITY DEFINER helper instead of joining errands.
+create or replace function public.can_read_errand_item_photos(p_errand_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.errands as e
+    where e.id = p_errand_id
+      and (
+        e.customer_id = auth.uid()
+        or e.rider_id = auth.uid()
+        or (
+          e.status = 'awaiting_rider'
+          and exists (
+            select 1 from public.job_offers as o
+            where o.job_kind = 'errand'
+              and o.job_id = e.id
+              and o.rider_id = auth.uid()
+              and o.status = 'open'
+              and o.expires_at > now()
+          )
+          and exists (
+            select 1 from public.rider_profiles as rp
+            where rp.profile_id = auth.uid() and rp.kyc_status = 'approved'
+          )
+        )
+      )
+  );
+$$;
+revoke all on function public.can_read_errand_item_photos(uuid) from public, anon;
+grant execute on function public.can_read_errand_item_photos(uuid) to authenticated;
+
+drop policy if exists errand_item_photos_select_participant on public.errand_item_photos;
+create policy errand_item_photos_select_participant
+  on public.errand_item_photos
+  for select
+  to authenticated
+  using (public.can_read_errand_item_photos(errand_id));
+
+-- The photo object: its owner, or anyone who may read the photo row it is attached to.
+drop policy if exists errand_item_photos_storage_select on storage.objects;
+create policy errand_item_photos_storage_select
+  on storage.objects
+  for select
+  to authenticated
+  using (
+    bucket_id = 'errand-item-photos'
+    and (
+      owner_id = (select auth.uid())::text
+      or exists (
+        select 1 from public.errand_item_photos as p
+        where p.path = storage.objects.name
+          and public.can_read_errand_item_photos(p.errand_id)
+      )
+    )
+  );
