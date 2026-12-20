@@ -1,6 +1,6 @@
 // Run: pnpm test:functions (node --test; Node 22.18+ strips the TypeScript).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { PUSH_KINDS } from "../../../packages/shared/src/domain/push.ts";
@@ -70,8 +70,10 @@ describe("messages", () => {
   });
 
   it("matches the push_outbox.kind check in the migration", () => {
-    // The newest migration that sets the check (ADR-051 added "rider_arrived").
-    const sql = readFileSync(new URL("../../migrations/20251228090000_handoff_code_and_arrival.sql", import.meta.url), "utf8");
+    // The newest migration that sets the check (F2.8 added "job_offer" in 20251230090000).
+    const dir = new URL("../../migrations/", import.meta.url);
+    const latest = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().pop() ?? "";
+    const sql = readFileSync(new URL(latest, dir), "utf8");
     const check = /push_outbox_kind_check check \(kind in \(([\s\S]*?)\)\)/.exec(sql)?.[1] ?? "";
     const kinds = [...check.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
     assert.deepEqual(kinds, [...PUSH_KINDS].sort());

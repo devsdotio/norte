@@ -38,6 +38,8 @@ export type ErrandRow = {
   goodsCapCentavos: number | null;
   /** The rider picked for it (F9.5 suki); null before one is picked. Optional so older mocks still type-check. */
   riderId?: string | null;
+  /** F2.8 — set on a Fastest rider offer (not an errand yet picked for this rider); the offer id to accept/decline. */
+  offerId?: string;
 };
 
 export type ErrandDbRow = {
@@ -101,6 +103,9 @@ export type NearbyRider = {
   /** F7.3 — average from customers, only once the rider has enough ratings (ADR-040). */
   ratingAverage?: number;
   ratingCount?: number;
+  /** F2.2 — the rider's position snapped to a ~250 m grid, for the picker map (never the exact spot). */
+  snapLng?: number;
+  snapLat?: number;
 };
 
 type NearbyRiderDbRow = {
@@ -108,6 +113,16 @@ type NearbyRiderDbRow = {
   vehicle_tier: number;
   distance_meters: number;
   available_float_centavos: number;
+  snap_lng?: number | null;
+  snap_lat?: number | null;
+};
+
+/** F2.8 — Fastest rider offers: state the customer screen polls while offers run. */
+export type FastestOfferState = {
+  status: "offers_open" | "fallback" | "assigned" | "none";
+  round: number | null;
+  offerCount: number;
+  expiresAt: string | null;
 };
 
 /**
@@ -129,7 +144,45 @@ export async function matchRidersForErrand(errand: ErrandRow): Promise<{ riders?
       vehicleTier: row.vehicle_tier,
       distanceMeters: row.distance_meters,
       availableFloatCentavos: row.available_float_centavos,
+      ...(row.snap_lng != null && row.snap_lat != null ? { snapLng: row.snap_lng, snapLat: row.snap_lat } : {}),
     })),
+  };
+}
+
+/**
+ * F2.8 — ask for the Fastest rider: the server offers the errand to the closest 5 eligible riders within 5 km
+ * for 45 s (widen once to 8 km, then fall back to the pick list). Same fee for every rider (ADR-027).
+ */
+export async function requestFastestRider(
+  errandId: string,
+): Promise<{ offerCount?: number; round?: number | null; expiresAt?: string | null; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.requestFastestRider(errandId);
+  const { data, error } = await supabase.rpc("customer_request_fastest_rider", { p_errand_id: errandId });
+  if (error) return { error: friendlyError(error.message) };
+  const row = ((data ?? []) as { offer_count: number; round: number | null; expires_at: string | null }[])[0];
+  return {
+    offerCount: row?.offer_count ?? 0,
+    round: row?.round ?? null,
+    expiresAt: row?.expires_at ?? null,
+  };
+}
+
+/** F2.8 — the state of the offers for this errand (advances the expiry / one widening on the server). */
+export async function fetchFastestOfferState(
+  errandId: string,
+): Promise<{ data?: FastestOfferState; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.fetchFastestOfferState(errandId);
+  const { data, error } = await supabase.rpc("customer_fastest_offer_state", { p_errand_id: errandId });
+  if (error) return { error: friendlyError(error.message) };
+  const row = ((data ?? []) as { status: string; round: number | null; offer_count: number; expires_at: string | null }[])[0];
+  if (!row) return { data: { status: "none", round: null, offerCount: 0, expiresAt: null } };
+  return {
+    data: {
+      status: row.status as FastestOfferState["status"],
+      round: row.round,
+      offerCount: row.offer_count,
+      expiresAt: row.expires_at,
+    },
   };
 }
 
@@ -314,6 +367,69 @@ export async function acceptErrand(
     return { error: "We couldn't accept this errand. Please try again." };
   }
   return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/** F2.8 — the rider's open Fastest rider offers, shaped like incoming jobs (status awaiting_confirm, 45 s window). */
+export async function fetchOpenOffers(): Promise<{ errands?: ErrandRow[]; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.fetchOpenOffers();
+  const { data, error } = await supabase.rpc("rider_open_offers");
+  if (error) return { error: friendlyError(error.message) };
+  type OfferDbRow = {
+    offer_id: string;
+    expires_at: string;
+    errand_id: string;
+    kind: string;
+    description: string | null;
+    dropoff_landmark: string;
+    pickup_hint: string | null;
+    settlement_mode: string;
+    estimated_goods_centavos: number;
+    delivery_fee_centavos: number;
+    service_fee_centavos?: number | null;
+    goods_cap_centavos?: number | string | null;
+    fare_basis?: string | null;
+    distance_meters?: number | null;
+    pickup_location?: unknown;
+    dropoff_location?: unknown;
+  };
+  return {
+    errands: ((data ?? []) as OfferDbRow[]).map((row) => ({
+      id: row.errand_id,
+      kind: row.kind as RequestKind,
+      status: "awaiting_confirm" as ErrandStatus,
+      settlementMode: row.settlement_mode as SettlementMode,
+      estimatedGoodsCentavos: row.estimated_goods_centavos,
+      deliveryFeeCentavos: row.delivery_fee_centavos,
+      serviceFeeCentavos: Number(row.service_fee_centavos ?? 0),
+      description: row.description,
+      dropoffLandmark: row.dropoff_landmark,
+      pickupHint: row.pickup_hint ?? null,
+      confirmExpiresAt: row.expires_at,
+      fareBasis: (row.fare_basis as DistanceBasis | null | undefined) ?? null,
+      distanceMeters: row.distance_meters ?? null,
+      pickupPoint: parseEwkbPoint(row.pickup_location),
+      dropoffPoint: parseEwkbPoint(row.dropoff_location),
+      goodsCapCentavos: row.goods_cap_centavos == null ? null : Number(row.goods_cap_centavos),
+      offerId: row.offer_id,
+    })),
+  };
+}
+
+/** F2.8 — first to accept wins: the server confirms the errand, reserves float and holds credit. */
+export async function acceptOffer(offerId: string): Promise<{ errand?: ErrandRow; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.acceptOffer(offerId);
+  const { data, error } = await supabase.rpc("rider_accept_offer", { p_offer_id: offerId });
+  if (error) return { error: friendlyError(error.message) };
+  if (!data) return { error: "That offer is no longer available." };
+  return { errand: mapErrand(data as ErrandDbRow) };
+}
+
+/** F2.8 — the rider passes on an offer. */
+export async function declineOffer(offerId: string): Promise<{ error?: string }> {
+  if (PROTOTYPE_MODE) return proto.declineOffer(offerId);
+  const { error } = await supabase.rpc("rider_decline_offer", { p_offer_id: offerId });
+  if (error) return { error: friendlyError(error.message) };
+  return {};
 }
 
 /** Errands this rider is already carrying (confirmed → in_transit). */

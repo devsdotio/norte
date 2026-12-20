@@ -61,7 +61,13 @@ export function IncomingJobCard({
           // Calm until the last minute: Accept stays the only coral thing on the card.
           tone={expired || urgent ? "danger" : "muted"}
           label={
-            remaining == null ? "Waiting" : expired ? "Window expired" : `Confirm in ${formatCountdown(remaining)}`
+            remaining == null
+              ? "Waiting"
+              : expired
+                ? job.offerId
+                  ? "Offer expired"
+                  : "Window expired"
+                : `${job.offerId ? "Offer" : "Confirm"} in ${formatCountdown(remaining)}`
           }
         />
         {/* What the rider earns: the card's one price, in a pill so it's found at a glance. */}

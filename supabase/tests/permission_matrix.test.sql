@@ -49,6 +49,11 @@ insert into expected_fn (name, class) values
   ('customer_cancel_errand', 'client'),
   ('customer_complete_profile', 'client'),
   ('customer_match_riders', 'client'),          -- F2.2: the rider list for the caller's own errand (20251219090000)
+  ('customer_request_fastest_rider', 'client'), -- F2.8: offer the errand to the closest riders (20251230090000)
+  ('customer_fastest_offer_state', 'client'),   -- F2.8: offers open / widened / fallback (20251230090000)
+  ('rider_open_offers', 'client'),              -- F2.8: the rider's open offers (20251230090000)
+  ('rider_accept_offer', 'client'),             -- F2.8: first accept wins (20251230090000)
+  ('rider_decline_offer', 'client'),            -- F2.8: pass on an offer (20251230090000)
   ('customer_expire_rider_confirm', 'client'), -- customer RPC by design (20251127170000); no app caller today
   ('customer_select_rider', 'client'),
   ('customer_select_rider_v2', 'client'),
@@ -140,6 +145,9 @@ insert into expected_fn (name, class) values
   ('push_enqueue', 'internal'),
   ('push_on_errand_change', 'internal'),
   ('expire_stale_jobs', 'internal'),          -- F2.3: timeouts sweep, pg_cron (20251221090000)
+  ('expire_job_offers', 'internal'),          -- F2.8: offers sweep, pg_cron (20251230090000)
+  ('fastest_make_offers', 'internal'),        -- F2.8: create offers for a round (20251230090000)
+  ('fastest_advance_offers', 'internal'),     -- F2.8: expire offers, widen once (20251230090000)
   ('errands_touch_status_changed_at', 'internal'), -- trigger (20251221090000)
   -- ADR-050/051 at the door (20251228090000)
   ('errands_make_handoff_code', 'internal'),   -- trigger: a code for each new errand

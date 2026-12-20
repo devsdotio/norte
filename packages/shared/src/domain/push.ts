@@ -15,6 +15,8 @@ import type { AppSide } from "./app-side.ts";
 export const RIDER_PUSH_KINDS = [
   /** A customer picked this rider; confirm within the window. */
   "job_picked",
+  /** F2.8 Fastest rider: a nearby customer's job is offered to this rider; first to accept wins. */
+  "job_offer",
   /** The customer or ops cancelled the rider's job. */
   "job_cancelled",
   "topup_approved",
@@ -86,6 +88,7 @@ export function pushRoute(data: PushData | null | undefined, side: AppSide): str
 
   switch (kind) {
     case "job_picked":
+    case "job_offer":
     case "job_cancelled":
     case "budget_answer":
       return "/(rider)/(tabs)/jobs";
@@ -134,5 +137,5 @@ export function showPushInForeground(
   const kind = data?.kind;
   if (!isPushKind(kind)) return false;
   if (kind === "message") return openChatErrandId === null || data?.errandId !== openChatErrandId;
-  return !(kind === "job_picked" && side === "rider");
+  return !((kind === "job_picked" || kind === "job_offer") && side === "rider");
 }

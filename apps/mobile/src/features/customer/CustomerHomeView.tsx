@@ -37,6 +37,7 @@ import {
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { PabiliPaymentChoice } from "@/lib/customer-trust";
 import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+import type { MapPin } from "@/features/map/map-html";
 import type { ErrandRatingState } from "@/lib/ratings";
 import type { SukiState } from "@/lib/suki";
 
@@ -45,7 +46,7 @@ import { DeliverySection, type DeliverySectionProps } from "./DeliverySection";
 import { BudgetRequestCard, type BudgetRequestCardProps } from "./BudgetRequestCard";
 import { ErrandTracker } from "./ErrandTracker";
 import { RateRiderCard } from "./RateRiderCard";
-import { RiderPicker } from "./RiderPicker";
+import { RiderPicker, type FastestRiderProps } from "./RiderPicker";
 import { SukiCard } from "./SukiCard";
 import { DropoffStep, ItemsStep, ReviewStep, StoreStep, type DropoffStepProps } from "./order/OrderSteps";
 import { ORDER_STEPS, ORDER_STEP_TITLES, REVIEW_STEP, type OrderStep } from "./order/order-steps";
@@ -122,6 +123,8 @@ export type CustomerHomeViewProps = {
   handoff?: { code: string | null; arrivedAt: string | null } | null;
   onSelectRider: (riderId: string) => void;
   onReloadRiders: () => void;
+  /** F2.8 — Fastest rider offers for this awaiting errand. */
+  fastest?: FastestRiderProps | null;
   /**
    * An errand opened by id (from Activity, a push, a reload) that hasn't loaded yet. The screen
    * shows a loading state instead of the empty order form, so the form doesn't flash first.
@@ -377,6 +380,15 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             selectingId={p.selectingId}
             onSelect={p.onSelectRider}
             onRefresh={p.onReloadRiders}
+            fastest={p.fastest ?? null}
+            mapPins={[
+              ...(p.errand.pickupPoint
+                ? [{ id: "pickup", kind: "pickup" as const, lng: p.errand.pickupPoint.lng, lat: p.errand.pickupPoint.lat }]
+                : []),
+              ...(p.errand.dropoffPoint
+                ? [{ id: "dropoff", kind: "dropoff" as const, lng: p.errand.dropoffPoint.lng, lat: p.errand.dropoffPoint.lat }]
+                : []),
+            ] satisfies MapPin[]}
           />
         </Section>
       ) : null}

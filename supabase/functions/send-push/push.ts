@@ -44,6 +44,8 @@ type MessageText = { title: string; body: string | ((data: Record<string, unknow
 export const MESSAGES: Record<string, MessageText> = {
   // Rider
   job_picked: { title: "New job for you", body: "A customer picked you. Open Norte to accept before it times out." },
+  // F2.8 Fastest rider: first to accept wins.
+  job_offer: { title: "New job nearby", body: "A customer needs an errand. Open Norte to accept before it goes to another rider." },
   job_cancelled: { title: "Job cancelled", body: "Your job was cancelled. No need to go." },
   topup_approved: {
     title: "Top-up approved",
@@ -79,7 +81,7 @@ export const MESSAGES: Record<string, MessageText> = {
   },
 };
 
-const JOB_KINDS = new Set(["job_picked", "job_cancelled"]);
+const JOB_KINDS = new Set(["job_picked", "job_offer", "job_cancelled"]);
 
 export function formatPeso(centavos: number): string {
   const pesos = centavos / 100;
