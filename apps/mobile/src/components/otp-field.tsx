@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { useReducedMotion } from "./kit/motion";
-import { font } from "./kit/theme";
+import { color, font } from "./kit/theme";
 
 type OtpFieldProps = {
   value: string;
@@ -12,13 +12,28 @@ type OtpFieldProps = {
   autoFocus?: boolean;
   /** The last code was wrong: cells turn red and the row shakes once. */
   error?: boolean;
+  /** "dark" on the sign-in sheets; "light" inside a light card (the rider's handoff code). */
+  tone?: "dark" | "light";
+  /** What a screen reader calls it. */
+  label?: string;
+  /** Offer the code from an SMS (sign-in only: a handoff code never comes by SMS). */
+  smsAutofill?: boolean;
 };
 
 /**
  * One-time code input shown as separate digit cells. A single hidden
  * TextInput holds the value, so paste and SMS autofill still work.
  */
-export function OtpField({ value, onChangeText, length = 6, autoFocus, error }: OtpFieldProps) {
+export function OtpField({
+  value,
+  onChangeText,
+  length = 6,
+  autoFocus,
+  error,
+  tone = "dark",
+  label = "Verification code",
+  smsAutofill = true,
+}: OtpFieldProps) {
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
   const activeIndex = Math.min(value.length, length - 1);
@@ -36,7 +51,7 @@ export function OtpField({ value, onChangeText, length = 6, autoFocus, error }: 
   return (
     <Pressable
       onPress={() => inputRef.current?.focus()}
-      accessibilityLabel={`Verification code, ${length} digits`}
+      accessibilityLabel={`${label}, ${length} digits`}
       style={styles.root}
     >
       <Animated.View
@@ -50,6 +65,7 @@ export function OtpField({ value, onChangeText, length = 6, autoFocus, error }: 
             active={focused && i === activeIndex}
             error={!!error}
             reduce={reduce}
+            light={tone === "light"}
           />
         ))}
       </Animated.View>
@@ -60,13 +76,13 @@ export function OtpField({ value, onChangeText, length = 6, autoFocus, error }: 
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         keyboardType="number-pad"
-        autoComplete="sms-otp"
-        textContentType="oneTimeCode"
+        autoComplete={smsAutofill ? "sms-otp" : "off"}
+        textContentType={smsAutofill ? "oneTimeCode" : "none"}
         maxLength={length}
         autoFocus={autoFocus}
         caretHidden
         style={styles.hiddenInput}
-        accessibilityLabel="Verification code"
+        accessibilityLabel={label}
       />
     </Pressable>
   );
@@ -78,11 +94,13 @@ function Cell({
   active,
   error,
   reduce,
+  light,
 }: {
   char: string;
   active: boolean;
   error: boolean;
   reduce: boolean;
+  light: boolean;
 }) {
   const pop = useRef(new Animated.Value(char ? 1 : 0)).current;
   useEffect(() => {
@@ -98,7 +116,8 @@ function Cell({
     <View
       style={[
         styles.cell,
-        char ? styles.cellFilled : null,
+        light ? styles.cellLight : null,
+        char ? (light ? styles.cellFilledLight : styles.cellFilled) : null,
         active ? styles.cellActive : null,
         error ? styles.cellError : null,
       ]}
@@ -107,6 +126,7 @@ function Cell({
         maxFontSizeMultiplier={1.3}
         style={[
           styles.cellText,
+          light ? styles.cellTextLight : null,
           {
             opacity: pop,
             transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
@@ -145,6 +165,14 @@ const styles = StyleSheet.create({
   cellFilled: {
     borderColor: graphiteColors.textMuted,
   },
+  cellLight: {
+    borderColor: color.border,
+    backgroundColor: color.muted,
+    boxShadow: "inset 0 1px 3px rgba(0, 0, 0, 0.08)",
+  },
+  cellFilledLight: {
+    borderColor: color.text,
+  },
   cellActive: {
     borderColor: brandColors.sunsetCoral,
     boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.35), 0 0 0 3px rgba(255, 122, 89, 0.18)",
@@ -156,6 +184,9 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontFamily: font.bold,
     color: brandColors.white,
+  },
+  cellTextLight: {
+    color: color.text,
   },
   caret: {
     position: "absolute",

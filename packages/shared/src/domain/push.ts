@@ -2,7 +2,8 @@
  * Push notifications (F5.6 part 2, ADR-032): which events notify whom, and where a tap opens the app.
  *
  * The server decides when a push is queued (database triggers → `push_outbox`, migrations
- * `20251211090000_push_notifications.sql`, `20251212090000_errand_chat.sql`, `20251218090000_goods_budget_requests.sql`) and the `send-push` Edge Function writes the text. The kinds
+ * `20251211090000_push_notifications.sql`, `20251212090000_errand_chat.sql`, `20251218090000_goods_budget_requests.sql`,
+ * `20251228090000_handoff_code_and_arrival.sql`) and the `send-push` Edge Function writes the text. The kinds
  * here must match the `push_outbox.kind` check constraint and the function's message table (both are
  * checked against this list by tests).
  *
@@ -14,6 +15,8 @@ import type { AppSide } from "./app-side.ts";
 export const RIDER_PUSH_KINDS = [
   /** A customer picked this rider; confirm within the window. */
   "job_picked",
+  /** F2.8 Fastest rider: a nearby customer's job is offered to this rider; first to accept wins. */
+  "job_offer",
   /** The customer or ops cancelled the rider's job. */
   "job_cancelled",
   "topup_approved",
@@ -40,6 +43,8 @@ export const CUSTOMER_PUSH_KINDS = [
   "errand_cancelled",
   /** F6.5: the rider asks to spend more than the budget. Never carries the amounts. */
   "budget_request",
+  /** ADR-051: the rider tapped "I'm here" at the drop-off. Never carries the handoff code. */
+  "rider_arrived",
 ] as const;
 
 /** Sent to either side; the push itself says which (`data.side`). */
@@ -83,6 +88,7 @@ export function pushRoute(data: PushData | null | undefined, side: AppSide): str
 
   switch (kind) {
     case "job_picked":
+    case "job_offer":
     case "job_cancelled":
     case "budget_answer":
       return "/(rider)/(tabs)/jobs";
@@ -131,5 +137,5 @@ export function showPushInForeground(
   const kind = data?.kind;
   if (!isPushKind(kind)) return false;
   if (kind === "message") return openChatErrandId === null || data?.errandId !== openChatErrandId;
-  return !(kind === "job_picked" && side === "rider");
+  return !((kind === "job_picked" || kind === "job_offer") && side === "rider");
 }

@@ -2,11 +2,12 @@ import { PHASE1_BOGO, formatDistance } from "@norte/shared";
 import { useMemo } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 
-import { KitButton, color, radius, space, type } from "@/components/kit";
+import { Icon, KitButton, color, radius, space, type } from "@/components/kit";
 import type { ErrandRow } from "@/lib/errands";
 import type { MapPin } from "@/features/map/map-html";
 import { directionsUrl } from "@/features/map/navigation";
 import { NorteMap } from "@/features/map/NorteMap";
+import { PIN_COLORS } from "@/features/map/pin-colors";
 
 type JobMapProps = {
   job: ErrandRow;
@@ -38,10 +39,28 @@ export function JobMap({ job, navigate = false, height = 150 }: JobMapProps) {
         style={[styles.map, { height }]}
         accessibilityLabel={pickup ? "Map of the store and drop-off" : "Map of the drop-off"}
       />
-      <Text style={styles.legend}>
-        {pickup ? "Blue: store · Coral: drop-off" : "Coral: drop-off · any nearby store"}
-        {job.distanceMeters != null ? ` · ${formatDistance(job.distanceMeters)} store to drop-off` : ""}
-      </Text>
+      {/* Each pin named in words next to a pin of its colour, so colour is never the only cue. */}
+      <View style={styles.legend}>
+        {pickup ? (
+          <View style={styles.key}>
+            <Icon name="location" size={16} color={PIN_COLORS.pickup} />
+            <Text style={styles.keyText}>Store</Text>
+          </View>
+        ) : null}
+        <View style={styles.key}>
+          <Icon name="location" size={16} color={PIN_COLORS.dropoff} />
+          <Text style={styles.keyText}>Drop-off</Text>
+        </View>
+        {!pickup ? (
+          <View style={styles.key}>
+            <Icon name="storefront-outline" size={16} color={color.textMuted} />
+            <Text style={styles.keyText}>Any nearby store</Text>
+          </View>
+        ) : null}
+        {job.distanceMeters != null ? (
+          <Text style={styles.keyText}>{`${formatDistance(job.distanceMeters)} store to drop-off`}</Text>
+        ) : null}
+      </View>
       {navigate ? (
         <View style={styles.buttons}>
           {pickup ? (
@@ -70,6 +89,8 @@ export function JobMap({ job, navigate = false, height = 150 }: JobMapProps) {
 
 const styles = StyleSheet.create({
   map: { borderRadius: radius.md },
-  legend: { ...type.caption, color: color.textMuted },
+  legend: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.md, rowGap: space.xs },
+  key: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  keyText: { ...type.caption, color: color.textMuted },
   buttons: { flexDirection: "row", gap: space.sm },
 });

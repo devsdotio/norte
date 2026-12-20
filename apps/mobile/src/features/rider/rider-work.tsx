@@ -13,10 +13,13 @@ import { Dialog, KitButton } from "@/components/kit";
 import { confirmAction, showNotice } from "@/lib/confirm";
 import {
   acceptErrand,
+  acceptOffer,
   declineErrand,
+  declineOffer,
   fetchActiveErrands,
   fetchErrandCustomer,
   fetchIncomingErrands,
+  fetchOpenOffers,
   type ErrandCustomer,
   type ErrandRow,
 } from "@/lib/errands";
@@ -38,6 +41,7 @@ import { fetchOwnRiderProfile, setRiderServiceToggles, type RiderProfileRow } fr
 import { useLiveErrands } from "@/lib/use-live-errands";
 import { useRiderLocationSync } from "@/lib/use-rider-location-sync";
 
+import { DeclineJobDialog } from "./DeclineJobDialog";
 import { takeNewPicks } from "./new-picks";
 import { onlineBlock, onlineBlockCopy, type OnlineBlock } from "./online-block";
 import { alertNewPick } from "./pick-alert";
@@ -119,6 +123,9 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
+  // The request being declined (its reason dialog is open) and why the last try failed.
+  const [declining, setDeclining] = useState<ErrandRow | null>(null);
+  const [declineError, setDeclineError] = useState<string | null>(null);
   const [jobErrors, setJobErrors] = useState<Record<string, string>>({});
   const [locationProblem, setLocationProblem] = useState<string | null>(null);
   const [block, setBlock] = useState<OnlineBlock | null>(null);
@@ -142,7 +149,7 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
       setRiderError(null);
     } catch (err: unknown) {
       // What was read before stays on screen: a signal drop must not empty a working rider's app.
-      setRiderError(err instanceof Error ? err.message : "We couldn't load your rider details.");
+      setRiderError(err instanceof Error ? err.message : "We couldn't load your rider details. Pull down to try again.");
     }
     // Credit and earnings on their own: if one can't load, the rest still works.
     void fetchCreditSummary().then(setCredit, () => setCredit(null));
@@ -159,24 +166,32 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
   const loadJobs = useCallback(
     async (quiet: boolean) => {
       const read = ++jobsRead.current;
-      const [picks, jobs] = await Promise.all([fetchIncomingErrands(userId), fetchActiveErrands(userId)]);
+      const [picks, jobs, offers] = await Promise.all([
+        fetchIncomingErrands(userId),
+        fetchActiveErrands(userId),
+        fetchOpenOffers(),
+      ]);
       // A newer read is on its way or already shown.
       if (read !== jobsRead.current) return;
       if (picks.error || jobs.error || !picks.errands || !jobs.errands) {
-        if (!quiet) setJobsError(picks.error ?? jobs.error ?? "We couldn't load your jobs.");
+        if (!quiet) setJobsError(picks.error ?? jobs.error ?? "We couldn't load your jobs. Pull down to try again.");
         return;
       }
+      // F2.8: Fastest rider offers come first (45 s window), then customer picks.
+      const openOffers = offers.error ? [] : (offers.errands ?? []);
+      const incomingRows = [...openOffers, ...picks.errands];
       setJobsError(null);
-      setIncoming(picks.errands);
+      setIncoming(incomingRows);
       setActive(jobs.errands);
 
-      const rows = [...picks.errands, ...jobs.errands];
+      const rows = [...incomingRows, ...jobs.errands];
       const key = jobsKey(rows);
       // A job taken, finished or cancelled also moves float, credit and earnings.
       if (lastJobs.current !== null && lastJobs.current !== key) void loadRider();
       lastJobs.current = key;
 
       for (const row of rows) {
+        // Offers too (F2.8): while the offer is open the rider reads who is asking, to check them before accepting.
         if (customersAsked.current.has(row.id)) continue;
         customersAsked.current.add(row.id);
         void fetchErrandCustomer(row.id).then((customer) => {
@@ -189,7 +204,7 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
       // Picks already there when the app opened are on screen; only later ones buzz.
       const opening = seenPicks.current === null;
       seenPicks.current ??= new Set();
-      const fresh = takeNewPicks(seenPicks.current, picks.errands);
+      const fresh = takeNewPicks(seenPicks.current, incomingRows);
       if (!opening && fresh.length > 0) {
         alertNewPick();
         // Home and Jobs already show it; from anywhere else, open Jobs so it's confirmed in time.
@@ -212,7 +227,8 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
   // F5.6: picks and status changes show up without refreshing. A pick the customer cancels removes this rider from the
   // errand, which Realtime can't tell them (RLS), so poll while a pick is waiting for confirm.
   useLiveErrands({ riderId: userId }, () => void loadJobs(true), {
-    pollMs: incoming && incoming.length > 0 ? INCOMING_POLL_MS : undefined,
+    // F2.8: while online, check for Fastest rider offers even when no pick is waiting.
+    pollMs: incoming && incoming.length > 0 ? INCOMING_POLL_MS : presence?.online ? 30_000 : undefined,
   });
 
   // Back in the foreground: presence, credit and "today" may have moved on (useLiveErrands re-reads the jobs).
@@ -318,7 +334,7 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
   async function accept(job: ErrandRow) {
     setActingId(job.id);
     setJobError(job.id, null);
-    const result = await acceptErrand(job.id);
+    const result = job.offerId ? await acceptOffer(job.offerId) : await acceptErrand(job.id);
     if (result.error) {
       setActingId(null);
       haptics.error();
@@ -331,23 +347,43 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
     return true;
   }
 
+  // Declining hands the request back to the customer and can't be undone: the dialog asks why first (F2.3).
   async function decline(job: ErrandRow) {
-    // Declining hands the request back to the customer and can't be undone.
-    const sure = await confirmAction({
-      title: "Decline this request?",
-      message: "It goes back to the customer to pick another rider. You can't undo this.",
-      confirmLabel: "Decline",
-      destructive: true,
-    });
-    if (!sure) return;
-    setActingId(job.id);
-    setJobError(job.id, null);
-    const result = await declineErrand(job.id);
-    setActingId(null);
-    if (result.error) {
-      setJobError(job.id, result.error);
+    if (job.offerId) {
+      const sure = await confirmAction({
+        title: "Decline this offer?",
+        message: "Another rider can take it while the offer is open.",
+        confirmLabel: "Decline",
+      });
+      if (!sure) return;
+      setActingId(job.id);
+      setJobError(job.id, null);
+      const result = await declineOffer(job.offerId);
+      setActingId(null);
+      if (result.error) {
+        haptics.error();
+        setJobError(job.id, result.error);
+        return;
+      }
+      setIncoming((prev) => (prev ?? []).filter((row) => row.id !== job.id));
       return;
     }
+    setDeclineError(null);
+    setDeclining(job);
+  }
+
+  async function submitDecline(job: ErrandRow, reason: string) {
+    setActingId(job.id);
+    setJobError(job.id, null);
+    setDeclineError(null);
+    const result = await declineErrand(job.id, reason);
+    setActingId(null);
+    if (result.error) {
+      haptics.error();
+      setDeclineError(result.error);
+      return;
+    }
+    setDeclining(null);
     setIncoming((prev) => (prev ?? []).filter((row) => row.id !== job.id));
   }
 
@@ -440,6 +476,13 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
   return (
     <RiderWorkContext.Provider value={work}>
       {children}
+      <DeclineJobDialog
+        job={declining}
+        busy={declining != null && actingId === declining.id}
+        error={declineError}
+        onSubmit={(reason) => declining && void submitDecline(declining, reason)}
+        onClose={() => setDeclining(null)}
+      />
       <Dialog
         visible={copy !== null}
         icon={copy?.icon}

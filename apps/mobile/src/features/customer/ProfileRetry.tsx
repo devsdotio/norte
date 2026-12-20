@@ -1,14 +1,12 @@
-import { brandColors, graphiteColors } from "@norte/shared";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { font, Icon } from "@/components/kit";
-import { Button } from "@/components/ui";
+import { EmptyState, KitButton, color, space } from "@/components/kit";
 
 /**
- * Shown when the customer's profile couldn't be read (F1.2): the app can't
- * tell whether the Name step is needed, so it asks to retry instead of
- * guessing.
+ * Shown when the customer's or rider's profile couldn't be read (F1.2): the app
+ * can't tell whether the Name step is needed, so it asks to retry instead of
+ * guessing. Built from the light kit, like the other error states.
  */
 export function ProfileRetry({
   message,
@@ -21,19 +19,17 @@ export function ProfileRetry({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.page, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
-      <View style={styles.body}>
-        <Icon name="cloud-offline-outline" size={40} color={brandColors.sunsetCoral} />
-        <Text accessibilityRole="header" style={styles.title}>
-          We couldn&apos;t load your account
-        </Text>
-        <Text accessibilityLiveRegion="polite" style={styles.note}>
-          {message ?? "Check your internet and try again."}
-        </Text>
+    <View style={[styles.page, { paddingTop: insets.top + space.xxl, paddingBottom: insets.bottom + space.xxl }]}>
+      <View style={styles.body} accessibilityLiveRegion="polite">
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="We couldn't load your account"
+          body={message ?? "Check your internet and try again."}
+        />
       </View>
       <View style={styles.actions}>
-        <Button label="Try again" icon="refresh" onPress={onRetry} />
-        <Button label="Sign out" variant="ghost" onPress={onSignOut} />
+        <KitButton variant="accent" label="Try again" icon="refresh" onPress={onRetry} />
+        <KitButton variant="quiet" label="Sign out" onPress={onSignOut} />
       </View>
     </View>
   );
@@ -42,31 +38,15 @@ export function ProfileRetry({
 const styles = StyleSheet.create({
   page: {
     flex: 1,
-    paddingHorizontal: 24,
-    backgroundColor: brandColors.graphiteNavy,
+    paddingHorizontal: space.xxl,
+    backgroundColor: color.background,
     justifyContent: "space-between",
-  },
-  actions: {
-    gap: 12,
   },
   body: {
     flex: 1,
-    alignItems: "center",
     justifyContent: "center",
-    gap: 12,
   },
-  title: {
-    fontFamily: font.bold,
-    fontSize: 22,
-    lineHeight: 28,
-    textAlign: "center",
-    color: brandColors.white,
-  },
-  note: {
-    fontFamily: font.regular,
-    fontSize: 15,
-    lineHeight: 21,
-    textAlign: "center",
-    color: graphiteColors.textMuted,
+  actions: {
+    gap: space.md,
   },
 });

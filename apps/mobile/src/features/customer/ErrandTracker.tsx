@@ -4,6 +4,7 @@ import {
   SettlementMode,
   centavosToPhp,
   customerCancelPath,
+  customerDoorView,
   doorGoodsCentavos,
   doorSettlementDueCentavos,
   isChatOpen,
@@ -23,10 +24,12 @@ import {
 } from "@/components/kit";
 import { MessageButton } from "@/features/chat/MessageButton";
 import { ContactNorte } from "@/features/shared/ContactNorte";
+import { ErrandItemPhotos } from "@/features/shared/ItemPhotos";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow } from "@/lib/errands";
 
 import { peso, statusLabel, trackStepFor, trackStepsFor } from "./catalog";
+import { HandoffCodeCard } from "./HandoffCodeCard";
 
 type ErrandTrackerProps = {
   errand: ErrandRow;
@@ -38,6 +41,8 @@ type ErrandTrackerProps = {
   onOpenDropoffPhoto?: () => void;
   /** Shown right under the status card, e.g. the rating card once delivered (F7.3). */
   afterStatus?: React.ReactNode;
+  /** ADR-050/051: the customer's handoff code and when the rider said "I'm here". */
+  handoff?: { code: string | null; arrivedAt: string | null } | null;
 };
 
 /**
@@ -52,6 +57,7 @@ export function ErrandTracker({
   onOpenReceipt,
   onOpenDropoffPhoto,
   afterStatus,
+  handoff,
 }: ErrandTrackerProps) {
   const goods = receipt ? receipt.goodsTotalCentavos : errand.estimatedGoodsCentavos;
   // Goods are due to the rider only when they fronted them (rider_settle_errand).
@@ -68,13 +74,31 @@ export function ErrandTracker({
   const cancelled = errand.status === ErrandStatus.Cancelled;
   // F7.4 — past the point the customer can cancel, a problem goes to Norte.
   const contactNorte = !canCancel && !cancelled && errand.status !== ErrandStatus.Delivered;
+  const doorView = handoff ? customerDoorView(errand.status, handoff.arrivedAt, handoff.code != null) : "none";
+  const doorGoods = doorGoodsCentavos({ kind: errand.kind, settlementMode: errand.settlementMode, goodsCentavos: goods });
+  const payParts = [
+    doorGoods > 0 ? `${peso(centavosToPhp(doorGoods))} items` : null,
+    `${peso(centavosToPhp(errand.deliveryFeeCentavos))} delivery`,
+    errand.serviceFeeCentavos > 0 ? `${peso(centavosToPhp(errand.serviceFeeCentavos))} service` : null,
+  ].filter((part): part is string => part != null);
+  const codeCard =
+    doorView !== "none" && handoff ? (
+      <HandoffCodeCard
+        view={doorView}
+        code={handoff.code}
+        payLabel={peso(centavosToPhp(dueAtDoor))}
+        payDetail={payParts.length > 1 ? payParts.join(" + ") : null}
+      />
+    ) : null;
 
   return (
     <View style={{ gap: space.md }}>
+      {/* At the door, the code and the amount come first: it is the one thing the customer needs now. */}
+      {doorView === "at_door" ? codeCard : null}
       <Card tone="blue" style={styles.tracker}>
         <Text style={styles.kicker}>Errand status</Text>
         <Text accessibilityLiveRegion="polite" style={styles.status}>
-          {statusLabel(errand.status)}
+          {doorView === "at_door" ? "At your door" : statusLabel(errand.status)}
         </Text>
         <View style={styles.meta}>
           <Icon name="location-outline" size={14} color={color.white} />
@@ -95,11 +119,13 @@ export function ErrandTracker({
       </Card>
 
       {afterStatus}
+      {doorView === "code_row" ? codeCard : null}
 
       <Card>
         <Text style={styles.item} numberOfLines={2}>
           {errand.description ?? (isPadeliver ? "Padeliver" : "Pabili")}
         </Text>
+        {isPadeliver ? null : <ErrandItemPhotos errandId={errand.id} title="Your photos" />}
         <View style={styles.divider} />
         {isPadeliver ? null : paysStore ? (
           <SummaryRow label="Items" value="You pay the store" />

@@ -15,8 +15,13 @@ describe("homeState (F5.7)", () => {
     expect(homeState({ ...base, online: null }).kind).toBe("loading");
   });
 
-  it("puts a new pick first, even during a job", () => {
+  it("shows the job in hand first, even with a new pick (one job at a time)", () => {
     const state = homeState({ ...base, incoming: [pick("p", 60)], active: [pick("a", null)], online: true });
+    expect(state).toMatchObject({ kind: "job", job: { id: "a" } });
+  });
+
+  it("shows a new pick when there is no job in hand", () => {
+    const state = homeState({ ...base, incoming: [pick("p", 60)], online: true });
     expect(state).toMatchObject({ kind: "pick", job: { id: "p" } });
   });
 

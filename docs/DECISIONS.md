@@ -208,7 +208,7 @@ The delivery fee is charged per delivery and depends on distance. **Ops sets the
 
 ## ADR-027 — Two ways to get a rider: "Pick my rider" or "Fastest rider"
 
-**Status:** Accepted (2026-12-04) — not built. Extends ADR-008 (the pick list stays).
+**Status:** Accepted (2026-12-04) — built 2026-12-20 (`20251230090000`, F2.8; PR #90, on hosted 2026-12-20). Extends ADR-008 (the pick list stays).
 
 Norte's selling point is that the customer chooses: a rider they know and trust (their *suki*), with their rating and fee, **or** speed. Big apps only broadcast; Norte offers both on the same errand.
 
@@ -284,7 +284,7 @@ The customer places the pins, so the server must not trust them blindly.
 The loss to guard against is a fake **Pabili with `rider_fronts_cod`**: the rider spends their own cash and nobody is at the door (that cash counts as spent, `PAYMENTS.md`). We limit what a new customer can put at risk instead of verifying customers.
 
 - **Light sign-up, no customer KYC:** Phone → code → name (2–60 chars) + privacy consent → saved place. Written only by `customer_complete_profile`; the version must match `CUSTOMER_PRIVACY_VERSION`. A rider account keeps its locked name and is asked for consent only. The notice text in the app is a draft (launch blocker, `COMPLIANCE.md`).
-- **Starter cap:** until a customer has **2** delivered errands, a `rider_fronts_cod` Pabili over **₱300** of items is refused by `create_errand` / `create_errand_v2` (`customer_order_gate`). The numbers live in `payment_settings` (ops-editable); `PHASE1_BOGO` holds the defaults. The cap is **per errand**, not a total across open errands (open question). Over the cap the customer can choose **"I'll pay the store myself"** (`customer_paid_seller`; F2.4 partial; service fee still charged). A seller proof can't be attached to a Pabili yet (the RPC is Padeliver-only). `customer_prefund_rider` is refused by the server for every customer (`customer_order_gate`) until F6.2 adds prefund verification: nothing checks a prefund and door settlement collects no goods on that mode.
+- **Starter cap:** until a customer has **2** delivered errands, a `rider_fronts_cod` Pabili over **₱300** of items is refused by `create_errand` / `create_errand_v2` (`customer_order_gate`). The numbers live in `payment_settings` (ops-editable); `PHASE1_BOGO` holds the defaults. The cap is **per errand**, not a total across open errands. **Amended 2026-12-20 (Torresypther, `20251231090000`):** while still new, a customer has **one open** `rider_fronts_cod` Pabili at a time, so a new account can't place several at the cap at once; pay-the-store and Padeliver are not limited (chosen over a total cap; Rendyll to confirm). Over the cap the customer can choose **"I'll pay the store myself"** (`customer_paid_seller`; F2.4 partial; service fee still charged). A seller proof can't be attached to a Pabili yet (the RPC is Padeliver-only). `customer_prefund_rider` is refused by the server for every customer (`customer_order_gate`) until F6.2 adds prefund verification: nothing checks a prefund and door settlement collects no goods on that mode.
 - **Over-cap receipts:** the errand stores the cap in force (`goods_cap_centavos`). A rider submitting a receipt over it must confirm (`p_confirm_over_cap`); the confirmation is stamped (`receipt_over_cap_confirmed_at`) and shown to ops. The receipt is not refused.
 - **Riders see the record:** `rider_errand_customer` returns name, delivered count and no-shows, only to the rider on that errand. Wrong-pin reports are not shown to riders.
 - **Suspend, by a person:** `admin_set_customer_status` (reason ≥ 10 chars, logged in `customer_status_events`). A suspended customer can't create errands; an errand already confirmed still settles. No automatic suspension.
@@ -507,3 +507,21 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - It reuses `errand_cancel_cases` with a `kind` column (`goods` | `parcel`), so it shows on the same admin "To settle" list and closes through the same `admin_resolve_cancel_case`, which refuses the other kind's outcomes. One table check ties `cancelled_from`, `outcome` and the amount columns to the kind.
 - **Why:** with ADR-048 an ops cancel is the only way out of a Padeliver pickup, and nothing recorded that the parcel may still be with the rider.
 - **Rejected:** recording money on a parcel case (a delivery fee owed, a fee for the trip made): no money changed hands, and who would pay what is a separate decision; a separate `errand_parcel_cases` table (a second list and resolve RPC for the same ops job).
+
+## ADR-050 — A handoff code only on high-value orders
+
+**Status:** Accepted (2026-12-20, developer), migration `20251228090000` (on hosted 2026-12-20; ops amount blank until the app build ships). Spec: `docs/superpowers/specs/2026-12-19-pabili-flow-v3-design.md`, amended 2026-12-20.
+
+- Every errand gets a random 4-digit code at creation (`errand_handoff_codes`, readable by its customer only, never by the rider or in a push). It is **asked for only on a rider-fronted Pabili whose receipt goods reach `payment_settings.handoff_code_min_goods_centavos`**, an amount ops sets in Settings. Blank (the default) = never.
+- On such an order the rider types the code at the door; the server checks it (`rider_check_handoff_code`) and `rider_settle_errand` refuses without a checked code. 5 wrong tries lock it. After 5 minutes at the drop-off (or a locked code) the rider can use "Can't get the code?": left with someone (completes, ops reviews), customer not here or customer refused (ops reviews). Reviews show in web-admin Errands → Handoff review. A locked code still waits the 5 minutes, and on such an order a "Pin was wrong" report does not lift the 200 m arrival check, so neither is a shortcut past the code (rls-reviewer, 2026-12-20).
+- Every other drop-off is "I'm here" (ADR-051), the drop-off photo and a swipe, as before.
+- **Why:** the user wanted the drop-off as simple as Angkas or Maxim ("photo + GPS"), with the code kept where a dispute costs the most: the rider's own cash on a large receipt. Asking on every errand slowed every handoff for little risk.
+- **Rejected:** a code on every errand (2026-12-19 decision, replaced); an on/off switch for all orders; checking the code on the rider's phone (a 4-digit hash is cracked at once).
+
+## ADR-051 — "I'm here" within 200 m of the drop-off
+
+**Status:** Accepted (2026-12-19, developer), migration `20251228090000` (on hosted 2026-12-20).
+
+- On the way to the door the rider taps "I'm here" (`rider_arrive_dropoff`). The server records the time and point and refuses beyond **200 m** of the drop-off pin (`PHASE1_BOGO.dropoffArrivalMeters`), unless the errand has no pin or the rider reported the drop-off pin wrong. It pushes `rider_arrived` to the customer, whose tracker shows "Your rider is here" with what to pay (and the code on a high-value order).
+- The receipt also records where the rider bought the items (`errands.purchase_point`, from the phone at that moment), for disputes only; it never changes the fee (ADR-037).
+- No new errand status: arrival is a column on `errands`, so the status rules and their tests are unchanged.

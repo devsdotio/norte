@@ -3,8 +3,10 @@ import { router, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
 import { homeState } from "@/features/rider/home-state";
+import { DeclineJobDialog } from "@/features/rider/DeclineJobDialog";
 import { RiderHomeView } from "@/features/rider/RiderHomeView";
 import type { ErrandRow } from "@/lib/errands";
+import { acceptedJob } from "@/prototype/accepted";
 import { sampleErrandCustomer, sampleIncomingJobs } from "@/prototype/mocks";
 
 /** Rider home with sample data: offline, then waiting, then a new request. Nothing is sent anywhere. */
@@ -12,6 +14,10 @@ export default function RiderPrototype() {
   const [online, setOnline] = useState(false);
   const [goingOnline, setGoingOnline] = useState(false);
   const [incoming, setIncoming] = useState<ErrandRow[]>([]);
+  // Accepting on Home works here, like the live app: the pick becomes the job in hand, then "Open job" takes it to Jobs.
+  const [active, setActive] = useState<ErrandRow[]>([]);
+  const [actingId, setActingId] = useState<string | null>(null);
+  const [declining, setDeclining] = useState<ErrandRow | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [refreshing, setRefreshing] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -19,27 +25,47 @@ export default function RiderPrototype() {
     timers.current.push(setTimeout(fn, ms));
   };
   useEffect(() => {
+    const pending = timers.current;
     const tick = setInterval(() => setNowMs(Date.now()), 1000);
     return () => {
       clearInterval(tick);
-      timers.current.forEach(clearTimeout);
+      pending.forEach(clearTimeout);
     };
   }, []);
 
-  const openJobs = () => router.push("/prototype/jobs" as Href);
+  const openJobs = () =>
+    router.push((active[0] ? `/prototype/jobs?accepted=${active[0].id}` : "/prototype/jobs") as Href);
 
   return (
+    <>
+    <DeclineJobDialog
+      job={declining}
+      busy={false}
+      onSubmit={() => {
+        const job = declining;
+        setDeclining(null);
+        if (job) setIncoming((prev) => prev.filter((j) => j.id !== job.id));
+      }}
+      onClose={() => setDeclining(null)}
+    />
     <RiderHomeView
       tier={VehicleTier.MotoFleet}
       online={online}
-      state={homeState({ incoming, active: [], online, nowMs })}
+      state={homeState({ incoming, active, online, nowMs })}
       morePicks={Math.max(0, incoming.length - 1)}
       nowMs={nowMs}
       customerFor={(job) => sampleErrandCustomer(job.goodsCapCentavos)}
-      actingId={null}
+      actingId={actingId}
       jobError={() => null}
-      onAccept={openJobs}
-      onDecline={(job) => setIncoming((prev) => prev.filter((j) => j.id !== job.id))}
+      onAccept={(job) => {
+        setActingId(job.id);
+        later(700, () => {
+          setIncoming((prev) => prev.filter((j) => j.id !== job.id));
+          setActive([acceptedJob(job)]);
+          setActingId(null);
+        });
+      }}
+      onDecline={(job) => setDeclining(job)}
       onOpenJobs={openJobs}
       stop={null}
       credit={{ availableCentavos: 30_000, heldCentavos: 0, minOnlineCentavos: 20_000, pendingTopupCentavos: 0 }}
@@ -53,6 +79,10 @@ export default function RiderPrototype() {
         });
         later(4000, () => setIncoming(sampleIncomingJobs(Date.now())));
       }}
+      onGoOffline={() => {
+        setIncoming([]);
+        setOnline(false);
+      }}
       earnings={{ today: { earnedCentavos: 24_500, jobs: 4 }, week: { earnedCentavos: 131_000, jobs: 21 } }}
       onOpenPast={openJobs}
       error={null}
@@ -65,5 +95,6 @@ export default function RiderPrototype() {
         later(700, () => setRefreshing(false));
       }}
     />
+    </>
   );
 }

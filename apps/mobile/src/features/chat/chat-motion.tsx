@@ -1,9 +1,10 @@
 import { uiMotion } from "@norte/shared";
 import type React from "react";
 import { createContext, useContext, useEffect, useState } from "react";
-import { Animated } from "react-native";
+import { Animated, View } from "react-native";
 
-import { EASE_OUT, SPRING, useReducedMotion } from "@/components/kit/motion";
+import { color } from "@/components/kit";
+import { EASE_OUT, LOOP_NATIVE_DRIVER, SPRING, useReducedMotion } from "@/components/kit/motion";
 
 /**
  * Chat motion (F5.5): a message that arrives while the chat is open pops in from its side; history that was
@@ -142,8 +143,8 @@ export function Appear({
   );
 }
 
-/** "Sending…" breathes while the message is on its way. */
-export function useSendingPulse(active: boolean) {
+/** Breathes while `active`: "Sending…", and the loading placeholders (no spinners in chat). Still with reduced motion. */
+export function usePulse(active: boolean) {
   const reduce = useReducedMotion();
   const [value] = useState(() => new Animated.Value(1));
   useEffect(() => {
@@ -156,12 +157,12 @@ export function useSendingPulse(active: boolean) {
         Animated.timing(value, {
           toValue: 0.45,
           duration: 600,
-          useNativeDriver: true,
+          useNativeDriver: LOOP_NATIVE_DRIVER,
         }),
         Animated.timing(value, {
           toValue: 1,
           duration: 600,
-          useNativeDriver: true,
+          useNativeDriver: LOOP_NATIVE_DRIVER,
         }),
       ]),
     );
@@ -169,4 +170,48 @@ export function useSendingPulse(active: boolean) {
     return () => loop.stop();
   }, [active, reduce, value]);
   return value;
+}
+
+/** Three dots rising in turn: older messages on their way. */
+export function LoadingDots({ label }: { label: string }) {
+  const reduce = useReducedMotion();
+  const [dots] = useState(() => [0, 1, 2].map(() => new Animated.Value(0)));
+  useEffect(() => {
+    if (reduce) return;
+    const loop = Animated.loop(
+      Animated.stagger(
+        140,
+        dots.map((d) =>
+          Animated.sequence([
+            Animated.timing(d, { toValue: 1, duration: 280, useNativeDriver: LOOP_NATIVE_DRIVER }),
+            Animated.timing(d, { toValue: 0, duration: 280, useNativeDriver: LOOP_NATIVE_DRIVER }),
+          ]),
+        ),
+      ),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reduce, dots]);
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      style={{ flexDirection: "row", justifyContent: "center", gap: 6, paddingVertical: 12 }}
+    >
+      {dots.map((d, i) => (
+        <Animated.View
+          key={i}
+          style={{
+            width: 7,
+            height: 7,
+            borderRadius: 4,
+            backgroundColor: color.textSubtle,
+            opacity: d.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }),
+            transform: [{ translateY: d.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) }],
+          }}
+        />
+      ))}
+    </View>
+  );
 }

@@ -342,6 +342,11 @@ Follow `docs/DATABASE.md`, ADR-016 (writes only through `SECURITY DEFINER` RPCs)
 `new-migration` skill. Proposed shapes, final names to the builder:
 
 **Handoff code (ADR-050)**
+> **Amended 2026-12-20 (developer):** keep the drop-off simple, like Angkas or Maxim: "I'm here" + photo + swipe.
+> The code is asked for **only on a rider-fronted Pabili whose receipt reaches an ops amount**
+> (`payment_settings.handoff_code_min_goods_centavos`, blank = never), not on every errand, and there is no
+> on/off switch. Where this section says "the switch", read "the amount". See ADR-050.
+
 - `errand_handoff_codes (errand_id pk, code char(4), wrong_tries smallint, locked_at, created_at)`.
   RLS: **select only for the errand's customer**. No rider, no client writes. Filled by a trigger on
   errand insert from a secure random source (never `random()`).
@@ -377,6 +382,8 @@ Follow `docs/DATABASE.md`, ADR-016 (writes only through `SECURITY DEFINER` RPCs)
 
 **Item photos (F2.1)**
 - Bucket `errand-item-photos` (private). Path `{customer_id}/{errand_id}/{n}.jpg`.
+  *Amended when built (PR 4, 2026-12-20): the path is `{customer_id}/{uuid}.jpg`, because uploads start on step 1,
+  before the errand exists. At most 10 uploads can wait to be attached per person.*
 - `errand_item_photos (errand_id, position 1..3, path, created_at)`, written only by
   `customer_attach_item_photos(p_errand_id, p_paths text[])`: the errand's customer, status
   `awaiting_rider` or `awaiting_confirm`, at most 3. Readable by the customer and by a rider who is

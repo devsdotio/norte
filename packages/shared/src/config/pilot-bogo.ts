@@ -22,6 +22,14 @@ export const PHASE1_BOGO = {
   shortTripMeters: 150,
   /** Customers with this many wrong-pin reports from riders are flagged for ops review (ADR-031). */
   wrongPinFlagReports: 2,
+  /** "I'm here" works only this close to the drop-off pin (ADR-051). Mirrored in `rider_arrive_dropoff`. */
+  dropoffArrivalMeters: 200,
+  /** "Can't get the code?" opens this long after "I'm here" (spec 2026-12-19 §4.6). Mirrored in `handoff_fallback_check`. */
+  handoffFallbackWaitMinutes: 5,
+  /** Wrong handoff codes before the code locks (ADR-050). Mirrored in `rider_check_handoff_code`. */
+  handoffCodeMaxTries: 5,
+  /** Photos of what to buy per Pabili (F2.1). Mirrored in `customer_attach_item_photos` and `errand_item_photos`. */
+  itemPhotosMax: 3,
   /** New customers: max goods value (PHP) per errand until they have enough delivered errands (F1.2). */
   newCustomerGoodsCapPhp: 300,
   /** Delivered errands after which the new-customer goods cap lifts (F1.2). */
@@ -37,6 +45,11 @@ export const PHASE1_BOGO = {
   creditTopupMaxPhp: 5000,
   /** Rider must confirm within this window after customer selects */
   riderConfirmTimeoutSeconds: 300,
+  /** F2.8 Fastest rider (ADR-027): offers to the closest 5 eligible riders within 5 km, 45 s; widen once to 8 km. Mirrored in `fastest_make_offers`. */
+  fastestRiderOffers: 5,
+  fastestRiderRadiusMeters: 5000,
+  fastestRiderWidenRadiusMeters: 8000,
+  fastestRiderOfferSeconds: 45,
   /** Rider decline → customer re-picks (no auto-dispatch) */
   autoReassignOnDecline: false,
   /** Foreground GPS refresh while rider is online (seconds). See docs/SCALABILITY.md */

@@ -35,6 +35,8 @@ appId: com.norte
 - runFlow:
     when:
       visible: "Accept"
+      # One job at a time: with a job in progress Accept is off (and says why), so there is nothing to accept.
+      notVisible: "Finish your current job.*"
     commands:
       - tapOn: "Accept"
       - extendedWaitUntil:

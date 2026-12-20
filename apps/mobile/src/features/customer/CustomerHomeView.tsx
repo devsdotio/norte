@@ -32,10 +32,12 @@ import {
   font,
   radius,
   space,
+  type,
 } from "@/components/kit";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { PabiliPaymentChoice } from "@/lib/customer-trust";
 import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+import type { MapPin } from "@/features/map/map-html";
 import type { ErrandRatingState } from "@/lib/ratings";
 import type { SukiState } from "@/lib/suki";
 
@@ -44,9 +46,16 @@ import { DeliverySection, type DeliverySectionProps } from "./DeliverySection";
 import { BudgetRequestCard, type BudgetRequestCardProps } from "./BudgetRequestCard";
 import { ErrandTracker } from "./ErrandTracker";
 import { RateRiderCard } from "./RateRiderCard";
-import { RiderPicker } from "./RiderPicker";
+import { RiderPicker, type FastestRiderProps } from "./RiderPicker";
 import { SukiCard } from "./SukiCard";
-import { DropoffStep, ItemsStep, ReviewStep, StoreStep, type DropoffStepProps } from "./order/OrderSteps";
+import {
+  DropoffStep,
+  ItemsStep,
+  ReviewStep,
+  StoreStep,
+  type DropoffStepProps,
+  type ItemPhotosProps,
+} from "./order/OrderSteps";
 import { ORDER_STEPS, ORDER_STEP_TITLES, REVIEW_STEP, type OrderStep } from "./order/order-steps";
 
 const ACTIVE_STATUSES: ErrandStatus[] = [
@@ -117,8 +126,12 @@ export type CustomerHomeViewProps = {
   onCancelErrand: () => void;
   onOpenReceipt: () => void;
   onOpenDropoffPhoto?: () => void;
+  /** ADR-050/051: the handoff code and when the rider said "I'm here". */
+  handoff?: { code: string | null; arrivedAt: string | null } | null;
   onSelectRider: (riderId: string) => void;
   onReloadRiders: () => void;
+  /** F2.8 — Fastest rider offers for this awaiting errand. */
+  fastest?: FastestRiderProps | null;
   /**
    * An errand opened by id (from Activity, a push, a reload) that hasn't loaded yet. The screen
    * shows a loading state instead of the empty order form, so the form doesn't flash first.
@@ -152,6 +165,8 @@ export type CustomerHomeViewProps = {
     onEdit: (step: OrderStep) => void;
     recent: RecentOrder[];
     onRecent: (order: RecentOrder) => void;
+    /** F2.1 — photos of what to buy. */
+    photos: ItemPhotosProps;
     dropoff: Omit<DropoffStepProps, "dropoffPin" | "landmark" | "onLandmark">;
     categoryLabel: string;
   } | null;
@@ -336,6 +351,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             onCancel={p.onCancelErrand}
             onOpenReceipt={p.onOpenReceipt}
             onOpenDropoffPhoto={p.onOpenDropoffPhoto}
+            handoff={p.handoff}
             afterStatus={
               p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state) ? (
                 <View key={p.errand.id} style={{ gap: space.md }}>
@@ -373,6 +389,15 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             selectingId={p.selectingId}
             onSelect={p.onSelectRider}
             onRefresh={p.onReloadRiders}
+            fastest={p.fastest ?? null}
+            mapPins={[
+              ...(p.errand.pickupPoint
+                ? [{ id: "pickup", kind: "pickup" as const, lng: p.errand.pickupPoint.lng, lat: p.errand.pickupPoint.lat }]
+                : []),
+              ...(p.errand.dropoffPoint
+                ? [{ id: "dropoff", kind: "dropoff" as const, lng: p.errand.dropoffPoint.lng, lat: p.errand.dropoffPoint.lat }]
+                : []),
+            ] satisfies MapPin[]}
           />
         </Section>
       ) : null}
@@ -393,6 +418,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       {stepper && step === 0 ? (
         <ItemsStep
           key="step-items"
+          photos={stepper.photos}
           recent={stepper.recent}
           onRecent={stepper.onRecent}
           category={form.category}
@@ -425,6 +451,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         <ReviewStep
           key="step-review"
           description={form.description}
+          photos={stepper.photos.list}
           categoryLabel={stepper.categoryLabel}
           budget={form.budget}
           landmark={form.dropoff}
@@ -594,6 +621,8 @@ function QuickItem({ label, added, onPress }: { label: string; added: boolean; o
       accessibilityLabel={added ? `${label}, added` : `Add ${label}`}
       accessibilityState={{ selected: added }}
       onPress={onPress}
+      // 34 pt chip, 44 pt tall target (TOUCH); vertical only, so chips 4 pt apart don't share taps.
+      hitSlop={{ top: 5, bottom: 5 }}
       style={({ pressed }) => [quick.chip, added && quick.chipAdded, pressed && quick.pressed]}
     >
       <Icon name={added ? "checkmark" : "add"} size={14} color={added ? color.blue : color.white} />
@@ -624,8 +653,8 @@ const quick = StyleSheet.create({
     opacity: 0.8,
   },
   text: {
+    ...type.caption,
     fontFamily: font.bold,
-    fontSize: 13,
     color: color.white,
   },
   textAdded: {

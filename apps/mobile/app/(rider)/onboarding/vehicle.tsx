@@ -360,7 +360,7 @@ export default function RiderVehicleScreen() {
               photoDone
                 ? requiredFields.length > 0
                   ? "Save and continue"
-                  : "Continue"
+                  : "Continue to review"
                 : "Take the unit photo first"
             }
             icon={photoDone ? "arrow-forward" : undefined}
@@ -400,11 +400,11 @@ export default function RiderVehicleScreen() {
             onPress={() => void onCapture()}
             right={
               capturing ? (
-                <ActivityIndicator color={color.coral} />
+                <ActivityIndicator color={color.blue} />
               ) : photoDone ? (
                 <StatusPill tone="muted" label="Retake" />
               ) : (
-                <StatusPill tone="coral" icon="camera" label="Capture" />
+                <StatusPill tone="blue" icon="camera" label="Take photo" />
               )
             }
           />

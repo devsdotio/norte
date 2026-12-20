@@ -16,7 +16,7 @@ export function Skeleton({
   style,
 }: {
   className?: string;
-  /** On a graphite surface. */
+  /** On the blue header. */
   dark?: boolean;
   style?: React.CSSProperties;
 }) {
@@ -24,7 +24,7 @@ export function Skeleton({
     <span
       aria-hidden
       style={style}
-      className={cn("relative block overflow-hidden rounded-lg", dark ? "bg-graphite-raised" : "bg-surface-muted", className)}
+      className={cn("relative block overflow-hidden rounded-lg", dark ? "bg-white/15" : "bg-surface-muted", className)}
     >
       <span
         className={cn(
@@ -36,10 +36,10 @@ export function Skeleton({
   );
 }
 
-/** Mirrors AdminHeader (graphite block + stat tiles) so nothing jumps when the page arrives. */
+/** Mirrors AdminHeader (blue block + stat tiles) so nothing jumps when the page arrives. */
 export function HeaderSkeleton({ section, title, stats = 0 }: { section: string; title: string; stats?: number }) {
   return (
-    <header className="relative mb-6 overflow-hidden rounded-b-4xl bg-graphite bg-sheen-dark px-5 pb-6 pt-5 text-white shadow-header lg:px-7">
+    <header className="relative mb-6 overflow-hidden rounded-b-4xl bg-info bg-sheen-blue px-5 pb-6 pt-5 text-white shadow-header-blue lg:px-7">
       <HeaderGlow />
       <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <p className="text-caption text-graphite-fg">{section}</p>
@@ -52,7 +52,7 @@ export function HeaderSkeleton({ section, title, stats = 0 }: { section: string;
       {stats > 0 ? (
         <div className={cn("relative mt-5 grid gap-2.5 sm:grid-cols-2", stats >= 4 ? "xl:grid-cols-4" : stats === 3 ? "lg:grid-cols-3" : "")}>
           {Array.from({ length: stats }, (_, i) => (
-            <div key={i} className="rounded-2xl bg-graphite-raised px-4 py-3.5 shadow-tile">
+            <div key={i} className="rounded-2xl bg-white/15 px-4 py-3.5">
               <Skeleton dark className="h-3 w-20 bg-white/10" />
               <Skeleton dark className="mt-2.5 h-6 w-24 bg-white/10" />
             </div>

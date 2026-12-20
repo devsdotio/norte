@@ -42,7 +42,16 @@ type AppScreenProps = {
    * shrinks (the logo row, a background map) read `useHeaderCollapse()`. Turns off the parallax.
    */
   headerPinnedHeight?: number;
+  /**
+   * Pinned header: the header stays at the top. On scroll its lower part (stat tiles, notices) slides away under it
+   * and a compact bar (Back, eyebrow, title) stays pinned; the content scrolls beneath and ends clear of the tab bar's
+   * raised centre button. The pinned height comes from <AppHeader>, which measures its title row.
+   */
+  pinHeader?: boolean;
 };
+
+/** Extra room under the content when the header is pinned: the tab bar's centre button rises above the bar. */
+const TAB_BAR_CLEARANCE = 48;
 
 /**
  * How far a collapsing header has shrunk (0 → fully open). Parts that should stay fixed at the top while it shrinks
@@ -51,6 +60,12 @@ type AppScreenProps = {
 const HeaderCollapseContext = createContext<Animated.AnimatedInterpolation<number> | null>(null);
 export function useHeaderCollapse() {
   return useContext(HeaderCollapseContext);
+}
+
+/** Set by AppScreen with `pinHeader`: AppHeader reports how tall its compact bar is (points below the status bar). */
+const HeaderPinContext = createContext<((height: number) => void) | null>(null);
+export function useHeaderPin() {
+  return useContext(HeaderPinContext);
 }
 
 /**
@@ -79,6 +94,7 @@ export function AppScreen({
   onRefresh,
   scrollToTopOn,
   headerPinnedHeight,
+  pinHeader = false,
 }: AppScreenProps) {
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
@@ -136,9 +152,13 @@ export function AppScreen({
 
   // Collapsing header: it scrolls up until only `headerPinnedHeight` (+ status bar) is left, then pins there.
   const [headerHeight, setHeaderHeight] = useState<number | null>(null);
-  const collapsing = headerPinnedHeight != null && !stickyHeader;
+  const [measuredPin, setMeasuredPin] = useState<number | null>(null);
+  const pinnedHeight = headerPinnedHeight ?? (pinHeader ? measuredPin : null);
+  const collapsing = (headerPinnedHeight != null || pinHeader) && !stickyHeader;
   const collapseRange =
-    collapsing && headerHeight != null ? Math.max(0, headerHeight - (headerPinnedHeight + insets.top)) : null;
+    collapsing && headerHeight != null && pinnedHeight != null
+      ? Math.max(0, headerHeight - (pinnedHeight + insets.top))
+      : null;
   const collapse = useMemo(
     () =>
       collapseRange == null
@@ -209,13 +229,15 @@ export function AppScreen({
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
           useNativeDriver: true,
         })}
-        contentContainerStyle={{ paddingBottom: (bottomBar ? 112 : space.xxxl) + insets.bottom }}
+        contentContainerStyle={{
+          paddingBottom: (bottomBar ? 112 : space.xxxl + (collapsing ? TAB_BAR_CLEARANCE : 0)) + insets.bottom,
+        }}
         refreshControl={
           onRefresh ? (
             <RefreshControl
               refreshing={!!refreshing}
               onRefresh={onRefresh}
-              tintColor={color.coral}
+              tintColor={color.blue}
             />
           ) : undefined
         }
@@ -227,7 +249,9 @@ export function AppScreen({
             onLayout={collapsing ? (e) => setHeaderHeight(e.nativeEvent.layout.height) : undefined}
           >
             <ScrollLockContext.Provider value={setScrollLocked}>
-              <HeaderCollapseContext.Provider value={collapse}>{header}</HeaderCollapseContext.Provider>
+              <HeaderPinContext.Provider value={pinHeader ? setMeasuredPin : null}>
+                <HeaderCollapseContext.Provider value={collapse}>{header}</HeaderCollapseContext.Provider>
+              </HeaderPinContext.Provider>
             </ScrollLockContext.Provider>
           </Animated.View>
         ) : null}

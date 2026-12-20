@@ -44,6 +44,8 @@ type MessageText = { title: string; body: string | ((data: Record<string, unknow
 export const MESSAGES: Record<string, MessageText> = {
   // Rider
   job_picked: { title: "New job for you", body: "A customer picked you. Open Norte to accept before it times out." },
+  // F2.8 Fastest rider: first to accept wins.
+  job_offer: { title: "New job nearby", body: "A customer needs an errand. Open Norte to accept before it goes to another rider." },
   job_cancelled: { title: "Job cancelled", body: "Your job was cancelled. No need to go." },
   topup_approved: {
     title: "Top-up approved",
@@ -70,6 +72,8 @@ export const MESSAGES: Record<string, MessageText> = {
   delivered: { title: "Delivered", body: "Your errand is done. Thanks for using Norte." },
   errand_cancelled: { title: "Errand cancelled", body: "Your errand was cancelled. Open Norte for details." },
   budget_request: { title: "Your rider needs a bigger budget", body: "Open Norte to approve it or keep your budget." },
+  // ADR-051. Never the handoff code: it shows on a locked screen.
+  rider_arrived: { title: "Your rider is here", body: "Your rider is at your drop-off. Open Norte to see what to pay." },
   // Either side (F5.5). The message itself is never in the push: it shows on a locked screen.
   message: {
     title: "New message",
@@ -77,7 +81,7 @@ export const MESSAGES: Record<string, MessageText> = {
   },
 };
 
-const JOB_KINDS = new Set(["job_picked", "job_cancelled"]);
+const JOB_KINDS = new Set(["job_picked", "job_offer", "job_cancelled"]);
 
 export function formatPeso(centavos: number): string {
   const pesos = centavos / 100;

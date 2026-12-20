@@ -1,4 +1,5 @@
-import { centavosToPhp, formatRatingAverage } from "@norte/shared";
+import { PHASE1_BOGO, centavosToPhp, formatRatingAverage } from "@norte/shared";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -6,6 +7,8 @@ import {
   EmptyState,
   Icon,
   KitButton,
+  Notice,
+  Segmented,
   color,
   font,
   radius,
@@ -14,9 +17,23 @@ import {
   depth,
   sheen,
 } from "@/components/kit";
+import { NorteMap } from "@/features/map/NorteMap";
+import type { MapPin } from "@/features/map/map-html";
 import type { NearbyRider } from "@/lib/errands";
 
 import { TIER, peso } from "./catalog";
+
+/** F2.8 — what the Fastest rider button shows (the screen owns the polling). */
+export type FastestRiderProps = {
+  /** Only when every offered rider has the same fee (store → drop-off basis, ADR-027). */
+  enabled: boolean;
+  status: "idle" | "offers_open" | "fallback";
+  /** Seconds until the open offers close (null before they start / on fallback). */
+  secondsLeft: number | null;
+  round: number | null;
+  busy: boolean;
+  onRequest: () => void;
+};
 
 type RiderPickerProps = {
   /** Pabili: how much each rider can front. Padeliver needs no cash (F3.1). */
@@ -26,14 +43,53 @@ type RiderPickerProps = {
   selectingId: string | null;
   onSelect: (riderId: string) => void;
   onRefresh: () => void;
+  /** F2.8 — Fastest rider. Null in the Padeliver form or when not used. */
+  fastest?: FastestRiderProps | null;
+  /** The errand's pins for the picker map (store and drop-off). */
+  mapPins?: MapPin[];
 };
+
+const NO_PINS: MapPin[] = [];
 
 function distance(m: number) {
   return m < 1000 ? `${Math.round(m)} m away` : `${(m / 1000).toFixed(1)} km away`;
 }
 
-/** Nearby eligible riders as cards; one "Select" per rider. */
-export function RiderPicker({ riders, matching, selectingId, onSelect, onRefresh, showFloat = true }: RiderPickerProps) {
+function clock(seconds: number) {
+  const m = Math.floor(seconds / 60);
+  const s = Math.max(0, seconds % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/** Nearby eligible riders as cards; one "Select" per rider. Map/list toggle and Fastest rider (F2.8). */
+export function RiderPicker({
+  riders,
+  matching,
+  selectingId,
+  onSelect,
+  onRefresh,
+  showFloat = true,
+  fastest = null,
+  mapPins = NO_PINS,
+}: RiderPickerProps) {
+  const [view, setView] = useState<"list" | "map">("list");
+  const [selectedRiderId, setSelectedRiderId] = useState<string | null>(null);
+  const riderPins = useMemo<MapPin[]>(
+    () =>
+      (riders ?? []).flatMap((r) =>
+        r.snapLng != null && r.snapLat != null
+          ? [{ id: `rider:${r.riderId}`, kind: "rider" as const, lng: r.snapLng, lat: r.snapLat }]
+          : [],
+      ),
+    [riders],
+  );
+  // Stable while the list is unchanged, so picking a rider does not refit the map.
+  const pins = useMemo<MapPin[]>(() => [...mapPins, ...riderPins], [mapPins, riderPins]);
+  function onPinPress(pinId: string) {
+    if (!pinId.startsWith("rider:")) return;
+    setSelectedRiderId(pinId.slice("rider:".length));
+  }
+
   if (matching) {
     return (
       <Card>
@@ -69,62 +125,131 @@ export function RiderPicker({ riders, matching, selectingId, onSelect, onRefresh
     );
   }
 
+  const canMap = riderPins.length > 0;
+  const center = mapPins[0] ?? riderPins[0] ?? { lng: PHASE1_BOGO.mapCenter.lng, lat: PHASE1_BOGO.mapCenter.lat };
+
+  const cards = riders.map((rider) => {
+    const tier = TIER[rider.vehicleTier] ?? { label: `Tier ${rider.vehicleTier}`, icon: "bicycle" as const };
+    const selected = selectedRiderId === rider.riderId;
+    return (
+      <Card key={rider.riderId} style={[styles.row, selected && styles.rowSelected]}>
+        <View style={styles.avatar}>
+          <Icon name={tier.icon} size={24} color={color.graphite} />
+        </View>
+        <View style={styles.info}>
+          <View style={styles.nameRow}>
+            {rider.sukiName ? (
+              // F9.5 — the customer's suki: their name, a heart. Still listed by distance like everyone.
+              <Icon name="heart" size={14} color={color.coral} />
+            ) : null}
+            <Text
+              style={styles.name}
+              numberOfLines={1}
+              accessibilityLabel={rider.sukiName ? `${rider.sukiName}, your suki` : undefined}
+            >
+              {rider.sukiName ?? tier.label}
+            </Text>
+            {rider.ratingAverage != null && rider.ratingCount != null ? (
+              <View
+                style={styles.rating}
+                accessible
+                accessibilityLabel={`Rated ${formatRatingAverage(rider.ratingAverage)} out of 5 from ${rider.ratingCount} ratings`}
+              >
+                <Icon name="star" size={12} color={color.coral} />
+                <Text style={styles.ratingText}>
+                  {formatRatingAverage(rider.ratingAverage)}
+                  <Text style={styles.ratingCount}> ({rider.ratingCount})</Text>
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={styles.detail}>
+            {rider.sukiName ? `${tier.label} · ` : ""}
+            {showFloat
+              ? `${distance(rider.distanceMeters)} · can front ${peso(centavosToPhp(rider.availableFloatCentavos))}`
+              : distance(rider.distanceMeters)}
+          </Text>
+          {rider.feeCentavos != null ? (
+            <Text style={styles.fee}>Delivery {peso(centavosToPhp(rider.feeCentavos))}</Text>
+          ) : null}
+        </View>
+        <KitButton
+          variant="blue"
+          label="Select"
+          onPress={() => onSelect(rider.riderId)}
+          loading={selectingId === rider.riderId}
+          disabled={selectingId != null}
+        />
+      </Card>
+    );
+  });
+
   return (
     <View style={{ gap: space.md }}>
-      {riders.map((rider) => {
-        const tier = TIER[rider.vehicleTier] ?? { label: `Tier ${rider.vehicleTier}`, icon: "bicycle" as const };
-        return (
-          <Card key={rider.riderId} style={styles.row}>
-            <View style={styles.avatar}>
-              <Icon name={tier.icon} size={24} color={color.graphite} />
-            </View>
-            <View style={styles.info}>
-              <View style={styles.nameRow}>
-                {rider.sukiName ? (
-                  // F9.5 — the customer's suki: their name, a heart. Still listed by distance like everyone.
-                  <Icon name="heart" size={14} color={color.coral} />
-                ) : null}
-                <Text
-                  style={styles.name}
-                  numberOfLines={1}
-                  accessibilityLabel={rider.sukiName ? `${rider.sukiName}, your suki` : undefined}
-                >
-                  {rider.sukiName ?? tier.label}
-                </Text>
-                {rider.ratingAverage != null && rider.ratingCount != null ? (
-                  <View
-                    style={styles.rating}
-                    accessible
-                    accessibilityLabel={`Rated ${formatRatingAverage(rider.ratingAverage)} out of 5 from ${rider.ratingCount} ratings`}
-                  >
-                    <Icon name="star" size={12} color={color.coral} />
-                    <Text style={styles.ratingText}>
-                      {formatRatingAverage(rider.ratingAverage)}
-                      <Text style={styles.ratingCount}> ({rider.ratingCount})</Text>
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-              <Text style={styles.detail}>
-                {rider.sukiName ? `${tier.label} · ` : ""}
-                {showFloat
-                  ? `${distance(rider.distanceMeters)} · can front ${peso(centavosToPhp(rider.availableFloatCentavos))}`
-                  : distance(rider.distanceMeters)}
-              </Text>
-              {rider.feeCentavos != null ? (
-                <Text style={styles.fee}>Delivery {peso(centavosToPhp(rider.feeCentavos))}</Text>
-              ) : null}
-            </View>
-            <KitButton
-              variant="blue"
-              label="Select"
-              onPress={() => onSelect(rider.riderId)}
-              loading={selectingId === rider.riderId}
-              disabled={selectingId != null}
-            />
-          </Card>
-        );
-      })}
+      {fastest?.enabled && fastest.status === "idle" ? (
+        <View style={{ gap: space.sm }}>
+          <KitButton
+            variant="blue"
+            icon="flash"
+            label="Send to the nearest riders"
+            onPress={fastest.onRequest}
+            loading={fastest.busy}
+          />
+          <Text style={styles.fastestHint}>
+            {`Offers go to the closest ${PHASE1_BOGO.fastestRiderOffers} riders within ${
+              PHASE1_BOGO.fastestRiderRadiusMeters / 1000
+            } km for ${PHASE1_BOGO.fastestRiderOfferSeconds} seconds. First to accept gets it.`}
+          </Text>
+        </View>
+      ) : null}
+      {fastest?.enabled && fastest.status === "offers_open" ? (
+        <Notice tone="info">
+          {`Offering this errand to the nearest riders${fastest.round === 2 ? " (wider area)" : ""}. ${
+            fastest.secondsLeft != null ? `${clock(fastest.secondsLeft)} left. ` : ""
+          }You can still pick a rider below.`}
+        </Notice>
+      ) : null}
+      {fastest?.enabled && fastest.status === "fallback" ? (
+        <Notice tone="info">No rider took it in time. Pick a rider from the list below.</Notice>
+      ) : null}
+
+      {canMap ? (
+        <Segmented
+          accessibilityLabel="How to choose a rider"
+          value={view}
+          onChange={setView}
+          segments={[
+            { key: "list", label: "List" },
+            { key: "map", label: "Map" },
+          ]}
+        />
+      ) : null}
+
+      {canMap && view === "map" ? (
+        <Card flush style={styles.mapCard}>
+          <NorteMap
+            initialCenter={center}
+            initialZoom={14}
+            interactive={false}
+            cooperative
+            pins={pins}
+            fitPins
+            onPinPress={onPinPress}
+            style={styles.map}
+            accessibilityLabel="Map of nearby riders"
+          />
+          <Text style={styles.mapHint}>
+            Riders are shown by area, not their exact spot. Tap a rider marker to highlight their card.
+          </Text>
+        </Card>
+      ) : null}
+
+      {view === "list" || !canMap ? (
+        cards
+      ) : (
+        <View style={{ gap: space.md }}>{cards}</View>
+      )}
+
       <KitButton variant="quiet" icon="refresh" label="Refresh list" onPress={onRefresh} />
     </View>
   );
@@ -135,6 +260,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+  },
+  rowSelected: {
+    borderColor: color.blue,
   },
   avatar: {
     width: 52,
@@ -184,5 +314,21 @@ const styles = StyleSheet.create({
     ...type.caption,
     color: color.textMuted,
     marginTop: 2,
+  },
+  fastestHint: {
+    ...type.caption,
+    color: color.textMuted,
+  },
+  mapCard: {
+    overflow: "hidden",
+  },
+  map: {
+    height: 220,
+  },
+  mapHint: {
+    ...type.caption,
+    color: color.textMuted,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
   },
 });

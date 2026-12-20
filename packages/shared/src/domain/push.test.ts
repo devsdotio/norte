@@ -149,8 +149,24 @@ describe("budget pushes (F6.5)", () => {
     expect(pushRoute({ kind: "budget_request", errandId: ERRAND }, "customer")).toBe(`/request?errand=${ERRAND}`);
   });
 
+  it("opens the errand's tracker when the rider arrives (ADR-051)", () => {
+    expect(pushAudience("rider_arrived")).toBe("customer");
+    expect(pushRoute({ kind: "rider_arrived", errandId: ERRAND }, "customer")).toBe(`/request?errand=${ERRAND}`);
+    expect(pushRoute({ kind: "rider_arrived", errandId: ERRAND }, "rider")).toBeNull();
+  });
+
   it("the answer goes to the rider and opens Jobs", () => {
     expect(pushAudience("budget_answer")).toBe("rider");
     expect(pushRoute({ kind: "budget_answer", errandId: ERRAND }, "rider")).toBe("/(rider)/(tabs)/jobs");
+  });
+});
+
+describe("Fastest rider offers (F2.8, ADR-027)", () => {
+  it("a job offer goes to the rider, opens Jobs and keeps the in-app alert instead of a banner", () => {
+    expect(pushAudience("job_offer")).toBe("rider");
+    expect(pushRoute({ kind: "job_offer", errandId: ERRAND }, "rider")).toBe("/(rider)/(tabs)/jobs");
+    expect(pushRoute({ kind: "job_offer", errandId: ERRAND }, "customer")).toBeNull();
+    expect(showPushInForeground({ kind: "job_offer" }, "rider")).toBe(false);
+    expect(showPushInForeground({ kind: "job_offer" }, "customer")).toBe(true);
   });
 });

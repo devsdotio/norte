@@ -240,12 +240,12 @@ export default function RiderDocumentsScreen() {
                   onPress={() => void onPick(kind)}
                   right={
                     loading ? (
-                      <ActivityIndicator color={color.coral} />
+                      <ActivityIndicator color={color.blue} />
                     ) : done ? (
                       <StatusPill tone="muted" label="Retake" />
                     ) : (
                       <StatusPill
-                        tone="coral"
+                        tone="blue"
                         icon="camera"
                         label={
                           kind === KycDocumentKind.Selfie ? "Selfie" : "Capture"

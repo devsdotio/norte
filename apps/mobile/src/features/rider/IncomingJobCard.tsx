@@ -10,6 +10,7 @@ import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
 import { newCustomerSpendLine } from "./over-cap";
 
+import { ErrandItemPhotos } from "@/features/shared/ItemPhotos";
 import { pesoFromCentavos as peso } from "@/features/shared/money";
 
 type IncomingJobCardProps = {
@@ -21,6 +22,11 @@ type IncomingJobCardProps = {
   locked: boolean;
   /** This screen's main action: Accept is coral. */
   main?: boolean;
+  /**
+   * The rider already has a job in progress. One job at a time (the server allows one open errand per rider), so
+   * Accept is off with the reason; Decline still works.
+   */
+  busy?: boolean;
   /** Why accepting or declining failed, shown above the buttons. */
   error?: string | null;
   onAccept: () => void;
@@ -35,6 +41,7 @@ export function IncomingJobCard({
   acting,
   locked,
   main,
+  busy = false,
   error,
   onAccept,
   onDecline,
@@ -52,40 +59,71 @@ export function IncomingJobCard({
       <View style={styles.top}>
         <StatusPill
           icon={expired ? "close-circle" : urgent ? "alarm-outline" : "timer-outline"}
-          tone={expired || urgent ? "danger" : "coral"}
+          // Calm until the last minute: Accept stays the only coral thing on the card.
+          tone={expired || urgent ? "danger" : "muted"}
           label={
-            remaining == null ? "Waiting" : expired ? "Window expired" : `Confirm in ${formatCountdown(remaining)}`
+            remaining == null
+              ? "Waiting"
+              : expired
+                ? job.offerId
+                  ? "Offer expired"
+                  : "Window expired"
+                : `${job.offerId ? "Offer" : "Confirm"} in ${formatCountdown(remaining)}`
           }
         />
-        <Text style={styles.fee}>+{peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}</Text>
+        {/* What the rider earns: the card's one price, in a pill so it's found at a glance. */}
+        <StatusPill
+          size="lg"
+          tone="success"
+          label={`+${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+          accessibilityLabel={`You earn ${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+        />
       </View>
 
       <Text style={styles.title} numberOfLines={3}>
         {job.description ?? (isPadeliver ? "Padeliver request" : "Pabili request")}
       </Text>
+      {/* F2.1 — what the customer photographed (the item or their list), before the rider decides. */}
+      {isPadeliver ? null : <ErrandItemPhotos errandId={job.id} />}
 
       <View style={{ gap: space.sm }}>
         <CustomerLine customer={customer} />
-        {isPadeliver ? (
-          <JobInfo icon="cube-outline">Pick up and deliver. No cash to front.</JobInfo>
-        ) : fronts ? (
-          <JobInfo icon="wallet-outline">{`Budget ${peso(job.estimatedGoodsCentavos)}. You front this.`}</JobInfo>
-        ) : (
-          <JobInfo icon="wallet-outline">
-            {`Budget ${peso(job.estimatedGoodsCentavos)}. The customer pays the store.`}
-          </JobInfo>
-        )}
-        {job.goodsCapCentavos != null ? (
-          <JobInfo icon="alert-circle-outline">{newCustomerSpendLine(job.goodsCapCentavos)}</JobInfo>
-        ) : null}
+        {/* Money facts as pills: the budget, who pays the store, and the new-customer cap, read in one line. */}
+        <View style={styles.facts}>
+          {isPadeliver ? (
+            <StatusPill tone="success" icon="cube-outline" label="No cash to front" />
+          ) : (
+            <>
+              <StatusPill
+                tone="info"
+                icon="wallet-outline"
+                label={`Budget ${peso(job.estimatedGoodsCentavos)}`}
+              />
+              {fronts ? (
+                <StatusPill tone="warning" icon="cash-outline" label="You front this" />
+              ) : (
+                <StatusPill tone="muted" icon="storefront-outline" label="Customer pays store" />
+              )}
+            </>
+          )}
+          {job.goodsCapCentavos != null ? (
+            <StatusPill
+              tone="warning"
+              icon="alert-circle-outline"
+              label={`New customer · max ${peso(job.goodsCapCentavos)}`}
+              accessibilityLabel={newCustomerSpendLine(job.goodsCapCentavos)}
+            />
+          ) : null}
+        </View>
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
         {job.pickupHint ? (
           <JobInfo icon={isPadeliver ? "cube-outline" : "storefront-outline"}>{job.pickupHint}</JobInfo>
         ) : null}
       </View>
 
-      <JobMap job={job} height={120} />
+      <JobMap job={job} height={150} />
 
+      {busy ? <Notice tone="info">Finish your current job before you accept another. You can decline this one.</Notice> : null}
       {error ? <Notice>{error}</Notice> : null}
 
       {/* Accept is the main action: twice as wide, on the thumb side. Decline
@@ -97,11 +135,11 @@ export function IncomingJobCard({
         <View style={{ flex: 2 }}>
           <KitButton
             label="Accept"
-            variant={main ? "accent" : "primary"}
+            variant={main && !busy ? "accent" : "primary"}
             icon="checkmark"
             onPress={onAccept}
             loading={acting}
-            disabled={expired || locked}
+            disabled={expired || locked || busy}
           />
         </View>
       </View>
@@ -115,14 +153,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  fee: {
-    ...type.title,
-    color: color.text,
+  facts: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space.sm,
   },
   title: {
-    ...type.title,
-    fontSize: 19,
-    lineHeight: 24,
+    ...type.section,
     color: color.text,
   },
   actions: {

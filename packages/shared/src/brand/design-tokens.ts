@@ -219,7 +219,8 @@ export function cssEasing(
 /* ------------------------------------------------------- depth (soft 3D) */
 
 /*
- * Soft 3D is carried by the edges, not by shadows. Every raised surface gets
+ * Soft 3D is carried by the edges, not by shadows. Outer shadows stay faint
+ * and diffuse (softened 2026-12-19); depth reads from the bevel. Every raised surface gets
  * a faint rim, a lit top lip and a shaded bottom lip (the bevel), a soft
  * inner shade along the lower curve, and a near-invisible ambient seat —
  * plus a top-to-bottom `uiSheen` on its fill.
@@ -258,21 +259,21 @@ const DANGER_EDGE = [
   `inset 0 -2px 0 rgba(${RED_DEEP}, 0.3)`,
   `inset 0 -12px 18px -12px rgba(${RED_DEEP}, 0.3)`,
 ].join(", ");
-const AMBIENT = `0 1px 1px rgba(${INK}, 0.025), 0 6px 16px -12px rgba(${INK}, 0.06)`;
+const AMBIENT = `0 1px 1px rgba(${INK}, 0.02), 0 6px 16px -12px rgba(${INK}, 0.045)`;
 
 export const uiDepth = {
   /** Resting card on the light page. */
   card: `${LIGHT_EDGE}, ${AMBIENT}`,
   /** Selected / hovered / lifted card. */
-  lifted: `${LIGHT_EDGE}, 0 1px 2px rgba(${INK}, 0.03), 0 10px 22px -14px rgba(${INK}, 0.1)`,
+  lifted: `${LIGHT_EDGE}, 0 1px 2px rgba(${INK}, 0.025), 0 10px 22px -14px rgba(${INK}, 0.075)`,
   /** Floating bar, sidebar, popover. */
-  float: `${LIGHT_EDGE}, 0 1px 2px rgba(${INK}, 0.04), 0 10px 24px -16px rgba(${INK}, 0.1)`,
+  float: `${LIGHT_EDGE}, 0 1px 2px rgba(${INK}, 0.03), 0 10px 24px -16px rgba(${INK}, 0.075)`,
   /** Graphite header block: lit lower lip and a domed lower edge. */
   header: [
     `inset 0 -1.5px 0 rgba(255, 255, 255, 0.14)`,
     `inset 0 -3px 0 rgba(0, 0, 0, 0.35)`,
     `inset 0 -30px 36px -28px rgba(255, 255, 255, 0.16)`,
-    `0 8px 18px -14px rgba(${INK}, 0.22)`,
+    `0 8px 18px -14px rgba(${INK}, 0.14)`,
   ].join(", "),
   /**
    * Electric Blue header block (rider registration). Same dome as `header`,
@@ -283,43 +284,48 @@ export const uiDepth = {
     `inset 0 -1.5px 0 rgba(255, 255, 255, 0.22)`,
     `inset 0 -6px 10px -6px rgba(${BLUE_DEEP}, 0.45)`,
     `inset 0 -30px 36px -28px rgba(255, 255, 255, 0.18)`,
-    `0 12px 24px -16px rgba(${BLUE}, 0.38)`,
-    `0 2px 6px -4px rgba(${INK}, 0.12)`,
+    `0 12px 24px -16px rgba(${BLUE}, 0.24)`,
+    `0 2px 6px -4px rgba(${INK}, 0.08)`,
   ].join(", "),
   /** Dark card. */
-  darkCard: `${DARK_EDGE}, 0 6px 14px -12px rgba(${INK}, 0.12)`,
+  darkCard: `${DARK_EDGE}, 0 6px 14px -12px rgba(${INK}, 0.09)`,
   /** Graphite button. */
-  buttonPrimary: `${DARK_EDGE}, 0 4px 10px -8px rgba(${INK}, 0.2)`,
+  buttonPrimary: `${DARK_EDGE}, 0 4px 10px -8px rgba(${INK}, 0.14)`,
   /** Coral button. */
-  buttonAccent: `${CORAL_EDGE}, 0 4px 12px -10px rgba(${CORAL}, 0.35)`,
+  buttonAccent: `${CORAL_EDGE}, 0 4px 12px -10px rgba(${CORAL}, 0.24)`,
   /** Outline / secondary button. */
   buttonOutline: `${LIGHT_EDGE}, 0 1px 1px rgba(${INK}, 0.03)`,
   /** Electric Blue fill: selected chips, active nav, checked boxes. */
-  buttonBlue: `${BLUE_EDGE}, 0 4px 12px -10px rgba(${BLUE}, 0.4)`,
+  buttonBlue: `${BLUE_EDGE}, 0 4px 12px -10px rgba(${BLUE}, 0.26)`,
   /** Destructive fill. */
-  buttonDanger: `${DANGER_EDGE}, 0 4px 10px -8px rgba(${RED_DEEP}, 0.3)`,
+  buttonDanger: `${DANGER_EDGE}, 0 4px 10px -8px rgba(${RED_DEEP}, 0.2)`,
   /** Pressed: the bevel flips — sunk into the page. */
   pressed: `inset 0 2px 4px rgba(${INK}, 0.12), inset 0 0 0 1px rgba(${INK}, 0.05)`,
   /** Selected option card: lifted, with a blue rim. */
-  selected: `${LIGHT_EDGE}, 0 0 0 1px rgba(${BLUE}, 0.12), 0 10px 22px -14px rgba(${BLUE}, 0.22)`,
+  selected: `${LIGHT_EDGE}, 0 0 0 1px rgba(${BLUE}, 0.12), 0 10px 22px -14px rgba(${BLUE}, 0.16)`,
   /** Coral badges / live dots. */
-  coralGlow: `${CORAL_EDGE}, 0 4px 10px -8px rgba(${CORAL}, 0.3)`,
+  coralGlow: `${CORAL_EDGE}, 0 4px 10px -8px rgba(${CORAL}, 0.2)`,
   /** Docked bottom tab bar. */
   tabBar: [
     `inset 0 1.5px 0 rgba(255, 255, 255, 1)`,
     `inset 0 0 0 1px rgba(${INK}, 0.045)`,
     `inset 0 10px 14px -12px rgba(${INK}, 0.06)`,
     `0 -1px 0 rgba(${INK}, 0.03)`,
-    `0 -8px 20px -16px rgba(${INK}, 0.08)`,
+    `0 -8px 20px -16px rgba(${INK}, 0.06)`,
   ].join(", "),
   /** Raised tile inside a graphite block. */
-  tile: `${DARK_EDGE}, 0 4px 8px -6px rgba(0, 0, 0, 0.3)`,
+  tile: `${DARK_EDGE}, 0 4px 8px -6px rgba(0, 0, 0, 0.22)`,
   /** Small raised tile on light (icon wells, avatars, chips). */
-  chip: `inset 0 0 0 1px rgba(${INK}, 0.04), inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -2px 5px rgba(${INK}, 0.07), 0 2px 5px -3px rgba(${INK}, 0.12)`,
+  chip: `inset 0 0 0 1px rgba(${INK}, 0.04), inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -2px 5px rgba(${INK}, 0.07), 0 2px 5px -3px rgba(${INK}, 0.08)`,
   /** Recessed field on light: shaded top inner edge, lit bottom lip. */
   well: `inset 0 1.5px 3px rgba(${INK}, 0.08), inset 0 0 0 1px rgba(${INK}, 0.03), inset 0 -1px 0 rgba(255, 255, 255, 0.95)`,
   /** Recessed field on graphite. */
   wellDark: `inset 0 2px 5px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.05)`,
+  /**
+   * A paper object resting on a coloured hero (sign-in illustrations): a
+   * shaded lower lip and one soft, diffuse seat shadow.
+   */
+  object: `inset 0 -3px 0 rgba(${INK}, 0.05), 0 12px 22px -14px rgba(${INK}, 0.28)`,
   /** Keyboard focus ring (web) — outside the bevel, Electric Blue. */
   focus: `0 0 0 2px rgba(255, 255, 255, 1), 0 0 0 4px rgba(${BLUE}, 0.55)`,
   none: "none",
@@ -334,6 +340,9 @@ export const uiSheen = {
   blue: "linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 60%)",
   lavender: "linear-gradient(180deg, #F7F6FF 0%, #EFEEFD 100%)",
   coral:
+    "linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 60%)",
+  /** Destructive fill (danger buttons): the same top light as coral. */
+  danger:
     "linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 60%)",
 } as const;
 

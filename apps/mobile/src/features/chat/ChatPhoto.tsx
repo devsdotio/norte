@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, TOUCH, color, radius, space, type } from "@/components/kit";
 import { useAppLockStatus } from "@/lib/app-lock-context";
 import { chatPhotoUrl } from "@/lib/errand-chat";
+
+import { usePulse } from "./chat-motion";
 
 const SIZE = 200;
 
@@ -15,6 +17,7 @@ export function ChatPhoto({ path, uri }: { path?: string; uri?: string }) {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(false);
+  const pulse = usePulse(!failed && !url);
   // Native modals sit above the app lock (F1.12): hide the photo while it shows.
   const locked = useAppLockStatus() === "locked";
 
@@ -43,6 +46,7 @@ export function ChatPhoto({ path, uri }: { path?: string; uri?: string }) {
         }}
         style={[styles.photo, styles.placeholder]}
       >
+        {failed ? null : <Animated.View style={[StyleSheet.absoluteFill, styles.shimmer, { opacity: pulse }]} />}
         <Icon name={failed ? "refresh" : "image-outline"} size={24} color={color.textMuted} />
         {failed ? <Text style={styles.placeholderText}>Tap to load the photo</Text> : null}
       </Pressable>
@@ -82,6 +86,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: space.sm,
+  },
+  shimmer: {
+    backgroundColor: color.border,
   },
   placeholderText: {
     ...type.caption,

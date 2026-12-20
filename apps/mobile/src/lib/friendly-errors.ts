@@ -62,6 +62,9 @@ const KNOWN: readonly [RegExp, string][] = [
   [/declared cash exceeds tier cap|reserved float exceeds/i,
     "That's more cash than your rider tier allows. Enter a smaller amount."],
   [/receipt required before settlement/i, "Add a photo of the receipt before you collect payment."],
+  // ADR-050 (20251228090000)
+  [/handoff_code_required/i, "Enter the customer's handoff code first."],
+  [/fallback_not_yet/i, "Wait a few more minutes at the drop-off, then try again."],
   [/unsupported receipt image type/i, "That photo type isn't supported. Please use a JPG or PNG."],
   [/cash collected is below/i, "The cash collected is less than the amount due. Check the amount."],
   [/cash collected required|goods total required/i, "Enter the amount first."],

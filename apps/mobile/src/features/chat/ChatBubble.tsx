@@ -1,10 +1,10 @@
 import type { AppSide } from "@norte/shared";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Icon, color, depth, font, radius, space, type } from "@/components/kit";
+import { Icon, TOUCH, color, depth, font, radius, space, type } from "@/components/kit";
 import type { ChatMessage } from "@/lib/errand-chat";
 
-import { Appear, useSendingPulse } from "./chat-motion";
+import { Appear, usePulse } from "./chat-motion";
 import { timeLabel, type Outgoing } from "./chat-state";
 import { ChatPhoto } from "./ChatPhoto";
 
@@ -39,17 +39,19 @@ export function MessageBubble({
           style={styles.words}
         >
           {message.body ? <Text style={[styles.text, mine && styles.onDark]}>{message.body}</Text> : null}
-          <Text style={[styles.time, mine && styles.onDark]}>{timeLabel(message.createdAt)}</Text>
         </Pressable>
       </View>
-      {seen ? (
-        <Appear>
-          <View style={styles.seen}>
-            <Icon name="checkmark-done" size={13} color={color.infoInk} />
-            <Text style={styles.note}>Seen</Text>
-          </View>
-        </Appear>
-      ) : null}
+      <View style={styles.meta}>
+        <Text style={styles.time}>{timeLabel(message.createdAt)}</Text>
+        {seen ? (
+          <Appear>
+            <View style={styles.seen}>
+              <Icon name="checkmark-done" size={13} color={color.infoInk} />
+              <Text style={styles.time}>Seen</Text>
+            </View>
+          </Appear>
+        ) : null}
+      </View>
       {selected && !mine ? (
         <Appear>
           <Pressable
@@ -82,7 +84,7 @@ export function OutgoingBubble({
   onDiscard: () => void;
 }) {
   const failed = outgoing.error !== null;
-  const pulse = useSendingPulse(!failed);
+  const pulse = usePulse(!failed);
   return (
     <View style={[styles.wrap, styles.right]}>
       <View
@@ -94,11 +96,11 @@ export function OutgoingBubble({
             {outgoing.text}
           </Text>
         ) : null}
-        <Animated.View style={[styles.statusRow, { opacity: pulse }]}>
-          <Icon name={failed ? "alert-circle-outline" : "time-outline"} size={12} color={color.white} />
-          <Text style={[styles.time, styles.onDark]}>{failed ? "Not sent" : "Sending…"}</Text>
-        </Animated.View>
       </View>
+      <Animated.View style={[styles.meta, { opacity: pulse }]}>
+        <Icon name={failed ? "alert-circle-outline" : "time-outline"} size={12} color={failed ? color.danger : color.textMuted} />
+        <Text style={[styles.time, failed && { color: color.danger }]}>{failed ? "Not sent" : "Sending…"}</Text>
+      </Animated.View>
       {failed ? (
         <Appear>
           <Text accessibilityRole="alert" style={styles.error}>
@@ -145,35 +147,36 @@ const styles = StyleSheet.create({
   },
   theirs: {
     backgroundColor: color.card,
-    borderBottomLeftRadius: 6,
+    borderBottomLeftRadius: 0,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.border,
     boxShadow: depth.chip,
   },
   mineCustomer: {
     backgroundColor: color.blue,
-    borderBottomRightRadius: 6,
+    borderBottomRightRadius: 0,
     boxShadow: depth.chip,
   },
   mineRider: {
     backgroundColor: color.graphite,
-    borderBottomRightRadius: 6,
+    borderBottomRightRadius: 0,
     boxShadow: depth.chip,
   },
   sending: {
     opacity: 0.75,
   },
-  statusRow: {
+  // Time and Seen under the bubble, not in it.
+  meta: {
     flexDirection: "row",
     alignItems: "center",
-    alignSelf: "flex-end",
-    gap: 3,
+    gap: space.sm,
+    marginTop: 3,
+    paddingHorizontal: 2,
   },
   seen: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
-    marginTop: 2,
   },
   reportPill: {
     marginTop: space.xs,
@@ -190,11 +193,7 @@ const styles = StyleSheet.create({
   },
   time: {
     ...type.micro,
-    color: color.textMuted,
-    alignSelf: "flex-end",
-  },
-  note: {
-    ...type.micro,
+    fontFamily: font.regular,
     color: color.textMuted,
   },
   error: {
@@ -211,7 +210,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.xs,
-    minHeight: 44,
+    minHeight: TOUCH,
     paddingHorizontal: space.sm,
   },
   actionText: {

@@ -1,5 +1,5 @@
 import { brandColors, graphiteColors } from "@norte/shared";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -14,13 +14,13 @@ import { useRiderEntryRetry } from "@/lib/rider-entry";
 import { useSide } from "@/lib/side-context";
 import { useAdvance } from "@/lib/use-advance";
 import { font, Icon } from "@/components/kit";
+import { goBack } from "@/lib/go-back";
 
 const CODE_LENGTH = 6;
 
 const RESEND_SECONDS = 30;
 
 export default function VerifyScreen() {
-  const router = useRouter();
   const { phone } = useLocalSearchParams<{ phone: string }>();
   const { sendPhoneOtp, verifyPhoneOtp, refreshProfile } = useAuth();
   const { side, startSignIn } = useSide();
@@ -169,7 +169,7 @@ export default function VerifyScreen() {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.back()}
+          onPress={() => goBack("/(auth)/phone")}
           hitSlop={8}
           style={styles.link}
         >

@@ -1,13 +1,13 @@
 import type React from "react";
-import { RequestKind, brandColors, type LatLng, type NearbyRiderSummary } from "@norte/shared";
+import { RequestKind, type LatLng, type NearbyRiderSummary } from "@norte/shared";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon, color, depth, font, radius, space, type } from "@/components/kit";
+import { Icon, color, depth, font, radius, sheen, space, type, withAlpha } from "@/components/kit";
 import { useScrollLock } from "@/components/kit/AppScreen";
-import { useReducedMotion } from "@/components/kit/motion";
+import { LOOP_NATIVE_DRIVER, useReducedMotion } from "@/components/kit/motion";
 import { NorteMap, type NorteMapHandle } from "@/features/map/NorteMap";
 import type { MapPin } from "@/features/map/map-html";
 import type { CustomerAddress } from "@/lib/customer-address";
@@ -24,11 +24,7 @@ import { readGrantedPosition } from "@/lib/rider-location";
  */
 
 /** Electric Blue at `alpha`, for the scrims. */
-function blue(alpha: number): string {
-  const hex = brandColors.electricBlue.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
+const blue = (alpha: number) => withAlpha(color.blue, alpha);
 
 /** Clear band below the title block, where the map shows and can be moved. */
 const WINDOW_HEIGHT = 300;
@@ -153,7 +149,7 @@ export function HomeMapLive({ summary, error }: { summary: NearbyRiderSummary | 
       return;
     }
     const loop = Animated.loop(
-      Animated.timing(pulse, { toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: LOOP_NATIVE_DRIVER }),
     );
     loop.start();
     return () => loop.stop();
@@ -330,7 +326,7 @@ export function HomeMapReady({
               <Text style={styles.bookText} maxFontSizeMultiplier={1.2}>
                 Book
               </Text>
-              <Icon name="arrow-forward" size={16} color={color.white} />
+              <Icon name="arrow-forward" size={16} color={color.graphite} />
             </>
           )}
         </Pressable>
@@ -416,9 +412,9 @@ const styles = StyleSheet.create({
     backgroundColor: color.textSubtle,
   },
   liveCount: {
+    ...type.caption,
     fontFamily: font.extrabold,
-    fontSize: 13,
-    lineHeight: 16,
+    lineHeight: 16, // the live pill's fixed height
     color: color.graphite,
   },
   liveSub: {
@@ -473,16 +469,15 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: color.coral,
+    backgroundColor: color.blue,
   },
   readyText: {
     flex: 1,
     gap: 2,
   },
   readyTitle: {
+    ...type.body,
     fontFamily: font.extrabold,
-    fontSize: 16,
-    lineHeight: 20,
     letterSpacing: -0.3,
     color: color.graphite,
   },
@@ -498,16 +493,21 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: space.lg,
     borderRadius: radius.pill,
-    backgroundColor: color.graphite,
+    // Coral like the app's other main actions, graphite text (white on coral is below AA).
+    backgroundColor: color.coral,
+    boxShadow: depth.buttonAccent,
+    backgroundImage: sheen.coral,
   },
   bookClose: {
     width: 44,
     paddingHorizontal: 0,
     backgroundColor: color.lavender,
+    boxShadow: "none",
+    backgroundImage: "none",
   },
   bookText: {
     ...type.label,
-    color: color.white,
+    color: color.graphite,
   },
   services: {
     flexDirection: "row",
@@ -537,9 +537,9 @@ const styles = StyleSheet.create({
     backgroundColor: color.white,
   },
   serviceLabel: {
+    ...type.caption,
     fontFamily: font.extrabold,
-    fontSize: 13,
-    lineHeight: 16,
+    lineHeight: 16, // fixed service tile height
     color: color.graphite,
   },
   serviceLabelSoon: {

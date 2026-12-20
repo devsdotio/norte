@@ -77,12 +77,16 @@ for (const file of tests) {
     continue;
   }
   const m = /"summary":\s*"((?:\\.|[^"\\])*)"/.exec(out);
-  if (!m) {
+  // Newer supabase CLI prints the row as a table cell: `"summary"` and the JSON object in two columns.
+  const table = m
+    ? null
+    : /\{\s*"total"\s*:\s*\d+\s*,\s*"failed"\s*:\s*\d+\s*,\s*"failures"\s*:\s*\[(?:[^\]]*)\]\s*\}/.exec(out);
+  if (!m && !table) {
     failedFiles++;
     console.log(`ERROR ${file}: no summary\n${quiet(out).slice(0, 800)}`);
     continue;
   }
-  const s = JSON.parse(JSON.parse(`"${m[1]}"`));
+  const s = m ? JSON.parse(JSON.parse(`"${m[1]}"`)) : JSON.parse(table[0]);
   if (s.failed > 0 || s.total === 0) failedFiles++;
   console.log(`${s.failed === 0 && s.total > 0 ? "ok  " : "FAIL"} ${file}: ${s.total - s.failed}/${s.total}`);
   for (const f of s.failures) console.log(`     ${f}`);

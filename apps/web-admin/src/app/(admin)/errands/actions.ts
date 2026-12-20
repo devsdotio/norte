@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { answerBudgetRequest } from "@/lib/admin/budget-requests";
 import { reviewMessageReport } from "@/lib/admin/errand-chat";
 import { cancelErrandAsAdmin, resolveCancelCase } from "@/lib/admin/errands";
+import { resolveHandoffReview } from "@/lib/admin/handoff-reviews";
 import { reviewPinReport } from "@/lib/admin/pin-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
@@ -46,6 +47,11 @@ export async function resolveCancelCaseAction(
 /** Close a "Pin was wrong" report (ADR-031). */
 export async function reviewPinReportAction(reportId: string, note: string): Promise<ErrandActionResult> {
   return run(() => reviewPinReport(reportId, note));
+}
+
+/** Close a handoff review (spec 2026-12-19 §4.6). */
+export async function resolveHandoffReviewAction(reviewId: string, note: string): Promise<ErrandActionResult> {
+  return run(() => resolveHandoffReview(reviewId, note));
 }
 
 /** Close a reported chat message (F5.5). */
