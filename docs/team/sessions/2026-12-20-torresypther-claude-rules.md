@@ -74,11 +74,11 @@ whole-repo audit (correct, safe, holds under load, tested, lean) without changin
   Messages list: Current / Past tabs (`Segmented`, like Jobs) instead of stacked sections; rows two lines
   (name + time; errand · last message), smaller avatar.
   Checked in the web prototype (Playwright screenshot, rider Home: coral pin OK); chat not rendered. 390 tests pass.
-- Messages caching + loading (uncommitted): `src/lib/chat-threads-cache.ts` (+ test) keeps the last Messages list per
+- Messages caching + loading, committed `125b367` (not pushed): `src/lib/chat-threads-cache.ts` (+ test) keeps the last Messages list per
   account and side in `createEncryptedStorage()` (phones only; web keeps none), shown at once on a cold start, then
   refreshed. Loading spinner replaced by pulsing skeleton rows (static with reduced motion). Customer Home "Book"
   button coral with graphite text instead of graphite. 393 mobile tests pass; not seen on a phone.
-- No spinners in chat (uncommitted): `usePulse` (was `useSendingPulse`) drives skeleton rows on Messages, skeleton
+- No spinners in chat, committed `125b367`: `usePulse` (was `useSendingPulse`) drives skeleton rows on Messages, skeleton
   bubbles when a thread opens, a pulsing photo placeholder; `LoadingDots` for older pages. Same screens on both sides.
   Customer Home flash icon circle blue. Admin: header (+ skeleton), sidebar pilot card, login brand panel and the
   rider's chat bubble are Electric Blue (`bg-info bg-sheen-blue shadow-header-blue`) instead of graphite; primary
