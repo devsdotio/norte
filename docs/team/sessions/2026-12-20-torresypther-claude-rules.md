@@ -2,7 +2,7 @@
 date: 2026-12-20
 dev: Torresypther
 agent: claude-code
-branch: xyp/fullstack-performance-audit
+branch: xyp/audit-fixes-rider-chat-ui
 features: []
 ---
 
@@ -63,7 +63,7 @@ whole-repo audit (correct, safe, holds under load, tested, lean) without changin
   goods_budget, job_timeouts, rider_cancel, rider_decline_reason, rider_freshness + 1); fix = seed 2 delivered errands
   per `errand_lifecycle.test.sql:61-66`, log in `TEST_CHANGES.md`. Also count `disputed` as open
   (`status not in ('delivered','cancelled','draft')`). Waiting on the developer's go-ahead. Do not `db push`.
-- Rider UI (uncommitted): removed the tab-bar Online button (`OnlineButton.tsx` and the kit's unused `CenterAction`
+- Rider UI + chat polish, committed `cfbdf91` (not pushed): removed the tab-bar Online button (`OnlineButton.tsx` and the kit's unused `CenterAction`
   deleted); going offline = tap the status chip in Home's header (confirms; with a job, rider-work's own confirm).
   Cash on hand moved into `features/rider/CashOnHandCard.tsx`, shown on Home (under the job/request) and Account.
   Rider map pin (own GPS spot on rider Home, rider badges on customer Home) graphite → coral (`map/pin-colors.ts`).
