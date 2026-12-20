@@ -24,6 +24,7 @@ export function useRiderLocationSync(enabled: boolean, onError?: (message: strin
     let sending = false;
     let pending: GpsFix | null = null;
     let lastSent: SentFix | null = null;
+    const onlineSinceMs = Date.now();
     let stopWatch: () => void = () => {};
 
     async function consider(fix: GpsFix) {
@@ -31,7 +32,12 @@ export function useRiderLocationSync(enabled: boolean, onError?: (message: strin
       if (sending || cancelled) return;
       const candidate = pending;
       // Judge the fix as of now, so the rate limit and heartbeat count from the real time.
-      const decision = shouldPushFix({ ...candidate, atMs: Math.max(candidate.atMs, Date.now()) }, lastSent);
+      const decision = shouldPushFix(
+        { ...candidate, atMs: Math.max(candidate.atMs, Date.now()) },
+        lastSent,
+        LOCATION_PUSH_RULES,
+        onlineSinceMs,
+      );
       if (!decision.push) return;
       sending = true;
       const result = await pushRiderLocation(candidate.lng, candidate.lat);

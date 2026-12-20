@@ -19,6 +19,18 @@ describe("shouldPushFix", () => {
     expect(shouldPushFix(fix(here, T0, null), null)).toEqual({ push: true, reason: "first" });
   });
 
+  it("sends a vague first fix once the rider has been online too long without a better one", () => {
+    const later = T0 + LOCATION_PUSH_RULES.staleAfterMs;
+    expect(shouldPushFix(fix(here, later - 1, 150), null, LOCATION_PUSH_RULES, T0)).toEqual({
+      push: false,
+      reason: "vague",
+    });
+    expect(shouldPushFix(fix(here, later, 150), null, LOCATION_PUSH_RULES, T0)).toEqual({
+      push: true,
+      reason: "stale",
+    });
+  });
+
   it("never sends faster than the rate limit", () => {
     const last = { ...here, atMs: T0 };
     expect(shouldPushFix(fix(north, T0 + 5_000), last)).toEqual({ push: false, reason: "rate" });
