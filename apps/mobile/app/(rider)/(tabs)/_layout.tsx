@@ -5,13 +5,12 @@ import { View } from "react-native";
 import { FloatingTabBar, color, type TabItem } from "@/components/kit";
 import { useChats } from "@/features/chat/chat-context";
 import { openPicks } from "@/features/rider/home-state";
-import { OnlineButton } from "@/features/rider/OnlineButton";
 import { RiderWorkProvider, useRiderWork } from "@/features/rider/rider-work";
 import { useAuth } from "@/lib/auth-context";
 import { useNow } from "@/lib/use-now";
 
 /**
- * Order here is the order in the bar; the Online button sits in the middle. Messages and Account carry the side in
+ * Order here is the order in the bar; going online and offline lives on Home. Messages and Account carry the side in
  * their name because the customer tabs already own "/messages" and "/account".
  */
 const TABS: Record<string, TabItem> = {
@@ -37,7 +36,6 @@ function RiderTabBar(props: BottomTabBarProps) {
     <FloatingTabBar
       {...props}
       items={finishing ? FINISHING_TABS : TABS}
-      centerAction={finishing ? undefined : <OnlineButton />}
       counts={{
         jobs: { value: waiting, label: `${waiting} waiting for you` },
         "rider-messages": { value: unread, label: `${unread} new` },

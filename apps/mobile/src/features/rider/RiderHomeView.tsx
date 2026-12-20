@@ -1,4 +1,5 @@
 import { PHASE1_BOGO, nextRiderStatus, type EarningsSummary } from "@norte/shared";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -49,6 +50,8 @@ export type RiderHomeViewProps = {
   onFix: (reason: OnlineBlock) => void;
   goingOnline: boolean;
   onGoOnline: () => void;
+  /** Tapping the status chip while online. */
+  onGoOffline: () => void;
   earnings: EarningsSummary | null;
   onOpenPast: () => void;
   error: string | null;
@@ -58,6 +61,8 @@ export type RiderHomeViewProps = {
   onOpenAccount: () => void;
   refreshing: boolean;
   onRefresh: () => void;
+  /** The cash-on-hand card (it owns its data). */
+  cash?: ReactNode;
 };
 
 /** Height of the logo row that stays pinned at the top while the page scrolls (below the status bar). */
@@ -88,6 +93,8 @@ export function RiderHomeView(p: RiderHomeViewProps) {
           eyebrowIcon={p.online ? "radio" : "power"}
           eyebrowIconTone={p.online ? "success" : "muted"}
           title={p.online == null ? "Getting your status…" : p.online ? "You're online" : "You're offline"}
+          onTitlePress={p.online && !p.goingOnline ? p.onGoOffline : undefined}
+          titleActionLabel="You're online. Go offline"
         >
           <RiderMapWindow
             pill={
@@ -117,6 +124,8 @@ export function RiderHomeView(p: RiderHomeViewProps) {
       ) : null}
 
       {now ? <View key="now">{now}</View> : null}
+
+      {p.cash ? <View key="cash">{p.cash}</View> : null}
 
       <Section key="week" title="This week" action={{ label: "Past jobs", onPress: p.onOpenPast }}>
         <Card style={styles.today}>

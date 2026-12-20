@@ -12,8 +12,7 @@ import {
   Icon,
   KitButton,
   Notice,
-  Section,
-  TOUCH,
+  Segmented,
   color,
   font,
   space,
@@ -26,11 +25,12 @@ import { useChats } from "./chat-context";
 import { openChat } from "./chat-nav";
 import { dayLabel, timeLabel } from "./chat-state";
 
-/** The Messages tab on either side: chats people can still write in, then finished ones. */
+/** The Messages tab on either side: chats people can still write in (Current), and finished errands' chats (Past). */
 export function ChatList() {
   const { side, threads, error, reload } = useChats();
   const [refreshing, setRefreshing] = useState(false);
   const rider = side === "rider";
+  const [tab, setTab] = useState<"current" | "past">("current");
 
   useFocusEffect(
     useCallback(() => {
@@ -91,15 +91,36 @@ export function ChatList() {
         </Card>
       ) : null}
 
-      {open.length > 0 ? (
-        <Section key="open" title="Current">
-          <Threads threads={open} />
-        </Section>
+      {threads && threads.length > 0 ? (
+        <Segmented
+          key="tabs"
+          accessibilityLabel="Messages"
+          value={tab}
+          onChange={setTab}
+          segments={[
+            { key: "current", label: "Current", count: open.length },
+            { key: "past", label: "Past" },
+          ]}
+        />
       ) : null}
-      {past.length > 0 ? (
-        <Section key="past" title="Past">
-          <Threads threads={past} />
-        </Section>
+      {threads && threads.length > 0 ? (
+        <View key="list">
+          {(tab === "current" ? open : past).length > 0 ? (
+            <Threads threads={tab === "current" ? open : past} />
+          ) : (
+            <Card>
+              <EmptyState
+                icon={tab === "current" ? "chatbubbles-outline" : "archive-outline"}
+                title={tab === "current" ? "No open chats" : "No past chats"}
+                body={
+                  tab === "current"
+                    ? "Chats from finished errands are under Past."
+                    : "When an errand ends, its chat moves here. You can read it, but not reply."
+                }
+              />
+            </Card>
+          )}
+        </View>
       ) : null}
     </AppScreen>
   );
@@ -147,12 +168,10 @@ function ThreadRow({ thread, divider }: { thread: ChatThread; divider: boolean }
           </Text>
           {thread.lastAt ? <Text style={styles.when}>{when(thread.lastAt)}</Text> : null}
         </View>
-        <Text style={styles.errand} numberOfLines={1}>
-          {errand}
-        </Text>
         <View style={styles.line}>
-          <Text style={[styles.preview, unread && styles.previewUnread]} numberOfLines={1}>
-            {preview}
+          <Text style={styles.preview} numberOfLines={1}>
+            <Text style={styles.errand}>{`${errand} · `}</Text>
+            <Text style={unread && styles.previewUnread}>{preview}</Text>
           </Text>
           {unread ? <UnreadBadge count={thread.unread} /> : null}
         </View>
@@ -184,7 +203,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    paddingVertical: space.md,
+    paddingVertical: space.sm + 2,
   },
   divider: {
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -194,9 +213,9 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   avatar: {
-    width: TOUCH,
-    height: TOUCH,
-    borderRadius: TOUCH / 2,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.lavenderSoft,
@@ -222,8 +241,7 @@ const styles = StyleSheet.create({
     color: color.textMuted,
   },
   errand: {
-    ...type.caption,
-    color: color.textMuted,
+    fontFamily: font.semibold,
   },
   preview: {
     ...type.caption,

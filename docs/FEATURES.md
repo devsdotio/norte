@@ -71,7 +71,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |
 | F5.5 | In-app chat per errand (text + photos, report), out-of-stock settled in chat, cancel by agreement (ADR-038) | Customer / Rider | 1 | [~] |
 | F5.6 | Push notifications (offers, status, top-ups, KYC) + live errand status, Activity history, customer cancel (ADR-032) | Customer / Rider | 1 | [~] |
-| F5.7 | Rider side with tabs: Home (one thing to do now), Jobs (current / past), Messages, Account, and an Online button in the bar | Rider | 1 | [~] |
+| F5.7 | Rider side with tabs: Home (one thing to do now), Jobs (current / past), Messages, Account; going online (GO) and offline (status chip) on Home | Rider | 1 | [~] |
 
 ## 1.6 Payments, float & ledger
 
