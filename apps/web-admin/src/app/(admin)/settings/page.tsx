@@ -1,6 +1,7 @@
 import { AdminHeader } from "@/components/admin/header";
 import { CustomerTrustForm } from "@/components/settings/customer-trust-form";
 import { PaymentSettingsForm } from "@/components/settings/payment-settings-form";
+import { HandoffCodeMinForm } from "@/components/settings/handoff-code-min-form";
 import { SupportContactForm } from "@/components/settings/support-contact-form";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
@@ -11,6 +12,7 @@ import {
   type AdminCustomerTrustSettings,
   type PaymentSettings,
 } from "@/lib/admin/credit";
+import { fetchHandoffCodeMin } from "@/lib/admin/handoff-reviews";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 export default async function SettingsPage() {
@@ -22,11 +24,13 @@ export default async function SettingsPage() {
   let supportError: string | null = null;
 
   // Separate reads: one card failing doesn't hide the other.
-  const [payment, customer, contact] = await Promise.allSettled([
+  const [payment, customer, contact, handoffCode] = await Promise.allSettled([
     fetchPaymentSettings(),
     fetchCustomerTrustSettings(),
     fetchSupportContact(),
+    fetchHandoffCodeMin(),
   ]);
+  const codeMin = handoffCode.status === "fulfilled" ? handoffCode.value : null;
   if (payment.status === "fulfilled") {
     settings = payment.value;
   } else {
@@ -87,6 +91,19 @@ export default async function SettingsPage() {
           </Notice>
         ) : (
           <SupportContactForm initial={support} />
+        )}
+      </Card>
+      <Card className="mt-4">
+        <CardTitle className="mb-1">Handoff code</CardTitle>
+        <p className="mb-4 text-xs text-ink-muted">
+          For high-value orders: the customer gets a 4-digit code and the rider types it at the door to complete.
+        </p>
+        {codeMin == null ? (
+          <Notice tone="danger" title="Couldn't load the handoff code setting">
+            Refresh the page to try again. If it keeps failing, the database may not have the handoff migration yet.
+          </Notice>
+        ) : (
+          <HandoffCodeMinForm initialCentavos={codeMin.centavos} />
         )}
       </Card>
     </>

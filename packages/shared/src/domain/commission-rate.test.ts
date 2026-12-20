@@ -58,7 +58,9 @@ describe("commission rate", () => {
     const old = readFileSync(join(MIGRATIONS, "20251129140000_door_settlement_f2_6.sql"), "utf8");
     expect(old).toContain(`* ${RATE}`);
     expect(LIVE.get("rider_settle_errand")?.file).not.toBe("20251129140000_door_settlement_f2_6.sql");
-    expect(LIVE.get("rider_settle_errand")?.body).toContain("public.commission_for_delivery_fee(");
+    // Since 20251228090000 the door settlement lives in settle_errand_at_door, which rider_settle_errand calls.
+    expect(LIVE.get("rider_settle_errand")?.body).toContain("public.settle_errand_at_door(");
+    expect(LIVE.get("settle_errand_at_door")?.body).toContain("public.commission_for_delivery_fee(");
   });
 
   it("is the e2e scripts' only copy", () => {

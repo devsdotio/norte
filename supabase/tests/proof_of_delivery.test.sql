@@ -4,6 +4,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
+-- These tests place several orders per customer: treat every customer as past the new-customer rules
+-- (20251231090000 allows a new customer one open COD Pabili; customer_starter_cap covers that).
+update public.payment_settings set new_customer_until_delivered = 0 where id;
 
 -- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
 create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$

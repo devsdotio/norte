@@ -5,6 +5,10 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
+-- These tests place several orders per customer: treat every customer as past the new-customer rules
+-- (20251231090000 allows a new customer one open COD Pabili; customer_starter_cap covers that).
+create temp table new_customer_rule as select new_customer_until_delivered as v from public.payment_settings where id;
+update public.payment_settings set new_customer_until_delivered = 0 where id;
 
 -- Stands in for the rider's Storage upload of the receipt photo (rider_submit_receipt checks it, 20251219090000).
 create function pg_temp.receipt_photo(p_errand uuid) returns text language plpgsql security definer as $rp$
@@ -259,6 +263,10 @@ select throws_like($$select public.rider_request_budget(pg_temp.eid('gb paid'), 
 select is(pg_temp.receipt('gb paid', 50000, true), 'in_transit', 'and any receipt total goes through there');
 
 -- 8. A new customer's cap is checked first ---------------------------------------------------------------------
+-- Back to the real new-customer rules (turned off at the top); c2 has no other open COD Pabili here.
+reset role;
+update public.payment_settings set new_customer_until_delivered = (select v from new_customer_rule) where id;
+set local role authenticated;
 select pg_temp.shopping('c2', 'd5', 'pabili', 'rider_fronts_cod', 25000, 'gb new');
 reset role;
 select ok((select goods_cap_centavos is not null and goods_cap_centavos < 31000 from public.errands

@@ -141,6 +141,21 @@ insert into expected_fn (name, class) values
   ('push_on_errand_change', 'internal'),
   ('expire_stale_jobs', 'internal'),          -- F2.3: timeouts sweep, pg_cron (20251221090000)
   ('errands_touch_status_changed_at', 'internal'), -- trigger (20251221090000)
+  -- ADR-050/051 at the door (20251228090000)
+  ('errands_make_handoff_code', 'internal'),   -- trigger: a code for each new errand
+  ('new_handoff_code', 'internal'),
+  ('settle_errand_at_door', 'internal'),       -- body of rider_settle_errand and rider_settle_without_code
+  ('handoff_fallback_check', 'internal'),
+  ('rider_arrive_dropoff', 'client'),
+  ('rider_check_handoff_code', 'client'),
+  ('rider_settle_without_code', 'client'),
+  ('customer_attach_item_photos', 'client'),
+  ('item_photo_uploads_pending', 'client'),
+  ('rider_flag_handoff_problem', 'client'),
+  ('handoff_code_needed', 'client'),
+  ('errand_needs_handoff_code', 'internal'),
+  ('admin_resolve_handoff_review', 'service'),
+  ('admin_set_handoff_code_min', 'service'),
   ('push_on_kyc_change', 'internal'),
   ('push_on_topup_review', 'internal'),
   ('push_outbox_after_insert', 'internal'),

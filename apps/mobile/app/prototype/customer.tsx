@@ -7,6 +7,7 @@ import { PinPickerModal } from "@/features/map/PinPickerModal";
 import type { DeliveryQuote } from "@/lib/delivery-quote";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+import { PROTO_HANDOFF_CODE, PROTO_HANDOFF_MIN_GOODS_CENTAVOS } from "@/prototype/backend";
 import {
   CUSTOMER_FLOW,
   SAMPLE_RECEIPT,
@@ -24,6 +25,8 @@ export default function CustomerPrototype() {
   const [errand, setErrand] = useState<ErrandRow | null>(null);
   const [riders, setRiders] = useState<NearbyRider[] | null>(null);
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
+  // ADR-050/051: the prototype's code, and the rider "arriving" partway through the trip to the door.
+  const [arrivedAt, setArrivedAt] = useState<string | null>(null);
   const [matching, setMatching] = useState(false);
   const [selectingId, setSelectingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -103,10 +106,17 @@ export default function CustomerPrototype() {
       setSelectingId(null);
       setRiders(null);
       // Walk the errand through the customer-facing statuses.
+      setArrivedAt(null);
+      // The trip to the door is longer, so the door card can be seen before it is delivered.
+      let at = 0;
       CUSTOMER_FLOW.forEach((status, i) => {
-        later(i * 2600, () => {
+        if (i > 0) at += CUSTOMER_FLOW[i - 1] === ErrandStatus.InTransit ? 9000 : 2600;
+        later(at, () => {
           setErrand((current) => (current ? { ...current, status } : current));
-          if (status === ErrandStatus.InTransit) setReceipt(SAMPLE_RECEIPT);
+          if (status === ErrandStatus.InTransit) {
+            setReceipt(SAMPLE_RECEIPT);
+            later(3000, () => setArrivedAt(new Date().toISOString()));
+          }
         });
       });
     });
@@ -146,6 +156,14 @@ export default function CustomerPrototype() {
       }}
       errand={errand}
       receipt={receipt}
+      handoff={
+        errand
+          ? {
+              code: (receipt?.goodsTotalCentavos ?? 0) >= PROTO_HANDOFF_MIN_GOODS_CENTAVOS ? PROTO_HANDOFF_CODE : null,
+              arrivedAt,
+            }
+          : null
+      }
       riders={riders}
       matching={matching}
       selectingId={selectingId}

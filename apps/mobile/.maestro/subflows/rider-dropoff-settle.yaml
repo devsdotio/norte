@@ -1,4 +1,6 @@
-# Rider app, job in transit: drop-off photo, exact cash, complete (ADR-031: photo before settling).
+# Rider app, job in transit: "I'm here" (ADR-051, within 200 m: the device's location must be at the drop-off pin),
+# drop-off photo, exact cash, swipe to complete (ADR-031: photo before settling). The order is below ops' handoff code
+# amount (blank on test projects), so no code is asked (ADR-050).
 # Resumable: the photo is saved on the server as soon as it is taken ("Photo saved. Retake it"
 # after a reload), so a retry only takes it again if it is missing; settling is skipped when the
 # job is no longer in transit.
@@ -10,6 +12,17 @@ appId: com.norte
     direction: UP
     timeout: 10000
     optional: true
+- scrollUntilVisible:
+    element: "I'm here|Take drop-off photo|Photo saved. Retake it"
+    centerElement: true
+    direction: DOWN
+    timeout: 60000
+    optional: true
+- runFlow:
+    when:
+      visible: "I'm here"
+    commands:
+      - tapOn: "I'm here"
 - scrollUntilVisible:
     element: "Take drop-off photo|Photo saved. Retake it"
     centerElement: true
@@ -27,25 +40,27 @@ appId: com.norte
           direction: DOWN
           timeout: 60000
 - scrollUntilVisible:
-    element: "Confirm cash & complete"
+    element: "Exact ₱.*"
     centerElement: true
     direction: DOWN
     timeout: 30000
     optional: true
 - runFlow:
     when:
-      visible: "Confirm cash & complete"
+      visible: "Exact ₱.*"
     commands:
-      # "Exact ₱…" sits above the button and fills in the amount due.
-      - scrollUntilVisible:
-          element: "Exact ₱.*"
-          direction: UP
+      # "Exact ₱…" sits above the swipe and fills in the amount due.
       - tapOn: "Exact ₱.*"
       - scrollUntilVisible:
-          element: "Confirm cash & complete"
+          element:
+            id: "settle-confirm"
           centerElement: true
           direction: DOWN
-      - tapOn: "Confirm cash & complete"
+      # Centred on screen: drag its knob from the left edge to the right.
+      - swipe:
+          start: "12%, 50%"
+          end: "96%, 50%"
+          duration: 600
 # Settled: rider_settle_errand moves the job to delivered, so its in-transit stage is gone.
 # "Current" sits at the top of Jobs ("Jobs" also names the tab, which is always on screen).
 - scrollUntilVisible:
@@ -56,4 +71,5 @@ appId: com.norte
 - extendedWaitUntil:
     notVisible: "Cash at the door"
     timeout: 30000
-- assertNotVisible: "Confirm cash & complete"
+- assertNotVisible:
+    id: "settle-confirm"

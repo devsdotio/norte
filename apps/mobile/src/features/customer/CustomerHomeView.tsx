@@ -47,7 +47,14 @@ import { ErrandTracker } from "./ErrandTracker";
 import { RateRiderCard } from "./RateRiderCard";
 import { RiderPicker } from "./RiderPicker";
 import { SukiCard } from "./SukiCard";
-import { DropoffStep, ItemsStep, ReviewStep, StoreStep, type DropoffStepProps } from "./order/OrderSteps";
+import {
+  DropoffStep,
+  ItemsStep,
+  ReviewStep,
+  StoreStep,
+  type DropoffStepProps,
+  type ItemPhotosProps,
+} from "./order/OrderSteps";
 import { ORDER_STEPS, ORDER_STEP_TITLES, REVIEW_STEP, type OrderStep } from "./order/order-steps";
 
 const ACTIVE_STATUSES: ErrandStatus[] = [
@@ -118,6 +125,8 @@ export type CustomerHomeViewProps = {
   onCancelErrand: () => void;
   onOpenReceipt: () => void;
   onOpenDropoffPhoto?: () => void;
+  /** ADR-050/051: the handoff code and when the rider said "I'm here". */
+  handoff?: { code: string | null; arrivedAt: string | null } | null;
   onSelectRider: (riderId: string) => void;
   onReloadRiders: () => void;
   /**
@@ -153,6 +162,8 @@ export type CustomerHomeViewProps = {
     onEdit: (step: OrderStep) => void;
     recent: RecentOrder[];
     onRecent: (order: RecentOrder) => void;
+    /** F2.1 — photos of what to buy. */
+    photos: ItemPhotosProps;
     dropoff: Omit<DropoffStepProps, "dropoffPin" | "landmark" | "onLandmark">;
     categoryLabel: string;
   } | null;
@@ -337,6 +348,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             onCancel={p.onCancelErrand}
             onOpenReceipt={p.onOpenReceipt}
             onOpenDropoffPhoto={p.onOpenDropoffPhoto}
+            handoff={p.handoff}
             afterStatus={
               p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state) ? (
                 <View key={p.errand.id} style={{ gap: space.md }}>
@@ -394,6 +406,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       {stepper && step === 0 ? (
         <ItemsStep
           key="step-items"
+          photos={stepper.photos}
           recent={stepper.recent}
           onRecent={stepper.onRecent}
           category={form.category}
@@ -426,6 +439,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         <ReviewStep
           key="step-review"
           description={form.description}
+          photos={stepper.photos.list}
           categoryLabel={stepper.categoryLabel}
           budget={form.budget}
           landmark={form.dropoff}

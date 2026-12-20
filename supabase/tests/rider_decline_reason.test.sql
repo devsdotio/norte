@@ -6,6 +6,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
+-- These tests place several orders per customer: treat every customer as past the new-customer rules
+-- (20251231090000 allows a new customer one open COD Pabili; customer_starter_cap covers that).
+update public.payment_settings set new_customer_until_delivered = 0 where id;
 
 -- create_errand is service_role only (ADR-031); this wrapper runs it as service_role for the acting customer.
 create function pg_temp.create_errand(p_desc text) returns public.errands

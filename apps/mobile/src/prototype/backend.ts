@@ -92,6 +92,11 @@ type Store = {
   dropoffProofs: Map<string, { storagePath: string; createdAt: string }>;
   /** Wrong-pin reports as `${errandId}:${pin}`. */
   pinReports: Set<string>;
+  /** "I'm here" and the handoff code per errand (ADR-050/051). */
+  door: Map<string, { arrivedAt: string | null; wrongTries: number; locked: boolean; checked: boolean; flagged: string[] }>;
+  /** F2.1: uploaded item photos (path → shown as a placeholder picture), and the ones attached to each errand. */
+  itemUploads: Set<string>;
+  itemPhotos: Map<string, string[]>;
   /** Seller-paid proof per Padeliver errand. */
   sellerProofs: Map<string, { storagePath: string | null; note: string | null }>;
   incomingSeeded: boolean;
@@ -120,6 +125,10 @@ const store: Store = {
   receipts: new Map(),
   dropoffProofs: new Map(),
   pinReports: new Set(),
+  door: new Map(),
+  itemUploads: new Set(),
+  // F2.1 — the sample job shown first in the rider gallery (lechon manok) came with two photos from the customer.
+  itemPhotos: new Map([["demo-job-2", ["proto/list.jpg", "proto/shelf.jpg"]]]),
   sellerProofs: new Map(),
   incomingSeeded: false,
   settlements: [],
@@ -513,7 +522,7 @@ function protoStarterCapError(settlementMode: SettlementMode, goodsCentavos: num
       "Choose 'I'll pay the store myself' to order more."
     );
   }
-  // 20251228090000: one open COD Pabili while new.
+  // 20251231090000: one open COD Pabili while new.
   const openCod = [...store.errands.values()].map(tick).some(
     (e) =>
       e.kind === RequestKind.Pabili &&
@@ -890,6 +899,11 @@ export async function settleErrand(input: {
   const errand = store.errands.get(input.errandId);
   if (!errand) return { error: "That job no longer exists." };
   if (!store.dropoffProofs.has(errand.id)) return { error: "Take the drop-off photo before you collect payment." };
+  if (needsCode(errand.id) && !doorOf(errand.id).checked) return { error: "Enter the customer's handoff code first." };
+  return settleInPrototype(errand, input.cashCollectedCentavos);
+}
+
+function settleInPrototype(errand: ErrandRow, cashCollectedCentavos: number): { errand?: ErrandRow; error?: string } {
   const due = doorSettlementDueCentavos({
     goodsCentavos: doorGoodsCentavos({
       kind: errand.kind,
@@ -899,7 +913,7 @@ export async function settleErrand(input: {
     deliveryFeeCentavos: errand.deliveryFeeCentavos,
     serviceFeeCentavos: errand.serviceFeeCentavos,
   });
-  if (input.cashCollectedCentavos < due) return { error: `Collect at least ${peso(due)} before completing.` };
+  if (cashCollectedCentavos < due) return { error: `Collect at least ${peso(due)} before completing.` };
   store.settlements.unshift({
     errandId: errand.id,
     kind: errand.kind,
@@ -944,6 +958,107 @@ export async function fetchDropoffProof(
 ): Promise<{ proof?: { storagePath: string; createdAt: string } | null; error?: string }> {
   await protoDelay(200);
   return { proof: store.dropoffProofs.get(errandId) ?? null };
+}
+
+/* At the door (ADR-050/051) */
+
+/** The prototype's code for every errand, so both sides can be tried on one phone. */
+export const PROTO_HANDOFF_CODE = "4821";
+/** The prototype's ops amount: receipts from ₱250 need the code, so both kinds of drop-off can be tried. */
+export const PROTO_HANDOFF_MIN_GOODS_CENTAVOS = 25000;
+
+function needsCode(errandId: string): boolean {
+  const errand = store.errands.get(errandId);
+  const goods = store.receipts.get(errandId)?.goodsTotalCentavos ?? 0;
+  return (
+    errand?.kind === RequestKind.Pabili &&
+    errand.settlementMode === SettlementMode.RiderFrontsCod &&
+    goods >= PROTO_HANDOFF_MIN_GOODS_CENTAVOS
+  );
+}
+
+function doorOf(errandId: string) {
+  let door = store.door.get(errandId);
+  if (!door) {
+    door = { arrivedAt: null, wrongTries: 0, locked: false, checked: false, flagged: [] };
+    store.door.set(errandId, door);
+  }
+  return door;
+}
+
+export async function arriveAtDropoff(errandId: string): Promise<{ arrivedAt: string } | { error: string }> {
+  await protoDelay(600);
+  const errand = store.errands.get(errandId);
+  if (!errand || errand.status !== ErrandStatus.InTransit) return { error: "This errand has already moved on. Pull down to see the latest." };
+  const door = doorOf(errandId);
+  door.arrivedAt ??= nowIso();
+  return { arrivedAt: door.arrivedAt };
+}
+
+export async function fetchArrival(errandId: string): Promise<string | null> {
+  await protoDelay(100);
+  return store.door.get(errandId)?.arrivedAt ?? null;
+}
+
+export async function handoffCodeNeeded(errandId: string): Promise<boolean> {
+  await protoDelay(100);
+  return needsCode(errandId);
+}
+
+export async function checkHandoffCode(
+  errandId: string,
+  code: string,
+): Promise<{ ok: boolean; triesLeft: number; locked: boolean } | { error: string }> {
+  await protoDelay(500);
+  const door = doorOf(errandId);
+  if (!door.arrivedAt) return { error: "Tap \"I'm here\" at the drop-off first." };
+  if (door.checked) return { ok: true, triesLeft: 5 - door.wrongTries, locked: false };
+  if (door.locked) return { ok: false, triesLeft: 0, locked: true };
+  if (code === PROTO_HANDOFF_CODE) {
+    door.checked = true;
+    return { ok: true, triesLeft: 5 - door.wrongTries, locked: false };
+  }
+  door.wrongTries += 1;
+  door.locked = door.wrongTries >= 5;
+  return { ok: false, triesLeft: 5 - door.wrongTries, locked: door.locked };
+}
+
+function fallbackRefusal(errandId: string): string | null {
+  const door = doorOf(errandId);
+  if (!door.arrivedAt) return "Tap \"I'm here\" at the drop-off first.";
+  // The prototype skips the 5-minute wait, so the fallback can be tried at once.
+  return null;
+}
+
+export async function settleWithoutCode(input: {
+  errandId: string;
+  cashCollectedCentavos: number;
+  receivedBy: string;
+}): Promise<{ errand?: ErrandRow; error?: string }> {
+  await protoDelay(700);
+  const errand = store.errands.get(input.errandId);
+  if (!errand) return { error: "That job no longer exists." };
+  const refusal = fallbackRefusal(errand.id);
+  if (refusal) return { error: refusal };
+  if (!store.dropoffProofs.has(errand.id)) return { error: "Take the drop-off photo before you collect payment." };
+  const result = settleInPrototype(errand, input.cashCollectedCentavos);
+  if (result.errand) doorOf(errand.id).flagged.push("left_with_someone");
+  return result;
+}
+
+export async function flagHandoffProblem(input: { errandId: string; kind: string }): Promise<{ error?: string }> {
+  await protoDelay(600);
+  const refusal = fallbackRefusal(input.errandId);
+  if (refusal) return { error: refusal };
+  if (!store.dropoffProofs.has(input.errandId)) return { error: "Take a photo of the items at the drop-off first." };
+  const door = doorOf(input.errandId);
+  if (!door.flagged.includes(input.kind)) door.flagged.push(input.kind);
+  return {};
+}
+
+export async function fetchHandoffCode(errandId: string): Promise<string | null> {
+  await protoDelay(100);
+  return store.errands.has(errandId) ? PROTO_HANDOFF_CODE : null;
 }
 
 export async function proofSignedUrl(): Promise<{ url?: string; error?: string }> {
@@ -1257,4 +1372,41 @@ export async function setSuki(riderId: string, on: boolean): Promise<{ isSuki?: 
   if (store.sukis.size >= 10) return { error: "suki list is full" };
   store.sukis.set(riderId, { createdAt: new Date().toISOString() });
   return { isSuki: true };
+}
+
+/* ------------------------------------------------------------------ */
+/* Item photos (F2.1)                                                  */
+/* ------------------------------------------------------------------ */
+
+export async function uploadItemPhoto(path: string): Promise<{ path?: string; error?: string }> {
+  await protoDelay(600);
+  store.itemUploads.add(path);
+  return { path };
+}
+
+export async function deleteItemPhoto(path: string): Promise<void> {
+  await protoDelay(100);
+  if (![...store.itemPhotos.values()].some((paths) => paths.includes(path))) store.itemUploads.delete(path);
+}
+
+export async function attachItemPhotos(errandId: string, paths: string[]): Promise<{ error?: string }> {
+  await protoDelay(300);
+  if (paths.length < 1 || paths.length > PHASE1_BOGO.itemPhotosMax) return { error: "Add 1 to 3 photos." };
+  if (paths.some((p) => !store.itemUploads.has(p))) return { error: "A photo didn't upload. Please add it again." };
+  store.itemPhotos.set(errandId, [...paths]);
+  return {};
+}
+
+export async function fetchItemPhotos(errandId: string): Promise<{ paths?: string[]; error?: string }> {
+  await protoDelay(150);
+  return { paths: store.itemPhotos.get(errandId) ?? [] };
+}
+
+/** The prototype stores no files: each photo shows as a numbered placeholder picture. */
+export function itemPhotoPlaceholder(label: string): string {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#E8ECF6"/>` +
+    `<text x="120" y="128" font-family="sans-serif" font-size="22" text-anchor="middle" fill="#4A5578">${label}</text></svg>`;
+  // Base64: React Native Web encodes a percent-encoded data address a second time, which breaks it.
+  return `data:image/svg+xml;base64,${btoa(svg)}`;
 }

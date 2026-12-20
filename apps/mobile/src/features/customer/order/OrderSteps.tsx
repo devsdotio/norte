@@ -5,17 +5,19 @@ import {
   centavosToPhp,
   doorGoodsCentavos,
   doorSettlementDueCentavos,
+  orderDescription,
   phpToCentavos,
   recentOrderLabel,
   type LatLng,
   type RecentOrder,
 } from "@norte/shared";
 import { useMemo } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import {
   Card,
   Chip,
+  Icon,
   KitButton,
   ListRow,
   OptionCard,
@@ -29,6 +31,7 @@ import {
 } from "@/components/kit";
 import type { MapPin } from "@/features/map/map-html";
 import { NorteMap } from "@/features/map/NorteMap";
+import { ItemPhotoThumb } from "@/features/shared/ItemPhotos";
 import type { PabiliPaymentChoice } from "@/lib/customer-trust";
 import type { PabiliCategory } from "@/lib/errands";
 
@@ -40,7 +43,20 @@ import { parseBudgetPhp, type OrderStep } from "./order-steps";
 
 // ── Step 1: what to buy ──────────────────────────────────────────────────────
 
+/** A photo of what to buy on this order (F2.1), uploading in the background from the moment it is added. */
+export type DraftItemPhoto = { id: string; uri: string; status: "uploading" | "done" | "failed" };
+
+export type ItemPhotosProps = {
+  list: DraftItemPhoto[];
+  onAdd: (source: "camera" | "library") => void;
+  onRemove: (id: string) => void;
+  onRetry: (id: string) => void;
+  /** PHASE1_BOGO.itemPhotosMax */
+  max: number;
+};
+
 export type ItemsStepProps = {
+  photos: ItemPhotosProps;
   recent: RecentOrder[];
   onRecent: (order: RecentOrder) => void;
   category: PabiliCategory;
@@ -76,6 +92,14 @@ export function ItemsStep(p: ItemsStepProps) {
           </ScrollView>
         </Section>
       ) : null}
+
+      <Section
+        key="photos"
+        title="Add a photo"
+        hint={`Optional. The item, a shelf, or your handwritten list. Up to ${p.photos.max}.`}
+      >
+        <ItemPhotoPicker {...p.photos} />
+      </Section>
 
       <Section key="budget" title="Budget for the items">
         <Card>
@@ -121,6 +145,63 @@ export function ItemsStep(p: ItemsStepProps) {
         </ScrollView>
       </Section>
     </>
+  );
+}
+
+/** Thumbnails of the photos added so far, then one tap for the camera and one for the gallery. */
+function ItemPhotoPicker(p: ItemPhotosProps) {
+  const full = p.list.length >= p.max;
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={styles.bleed}
+      contentContainerStyle={styles.photoRow}
+    >
+      {p.list.map((photo, i) => (
+        <ItemPhotoThumb
+          key={photo.id}
+          source={{ uri: photo.uri }}
+          label={`Photo ${i + 1}`}
+          uploading={photo.status === "uploading"}
+          failed={photo.status === "failed"}
+          onRemove={() => p.onRemove(photo.id)}
+          onRetry={() => p.onRetry(photo.id)}
+        />
+      ))}
+      {full ? null : (
+        <>
+          <PhotoTile icon="camera-outline" label="Camera" testID="item-photo-camera" onPress={() => p.onAdd("camera")} />
+          <PhotoTile icon="images-outline" label="Gallery" testID="item-photo-gallery" onPress={() => p.onAdd("library")} />
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+function PhotoTile({
+  icon,
+  label,
+  testID,
+  onPress,
+}: {
+  icon: "camera-outline" | "images-outline";
+  label: string;
+  testID: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label === "Camera" ? "Take a photo of what to buy" : "Choose a photo from your gallery"}
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => [styles.photoTile, pressed && { opacity: 0.6 }]}
+    >
+      <Icon name={icon} size={22} color={color.blue} />
+      <Text style={styles.photoTileText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -291,6 +372,8 @@ export function StoreStep(p: StoreStepProps) {
 
 export type ReviewStepProps = {
   description: string;
+  /** Uploaded photos of what to buy (local copies, shown as thumbnails). */
+  photos: DraftItemPhoto[];
   categoryLabel: string;
   budget: string;
   landmark: string;
@@ -312,8 +395,14 @@ export function ReviewStep(p: ReviewStepProps) {
         <Card flush>
           <ListRow
             icon="bag-handle-outline"
-            label={p.description.trim()}
-            detail={`${budgetPhp != null ? `Budget ${peso(budgetPhp)}` : "No budget yet"} · ${p.categoryLabel}`}
+            label={orderDescription(p.description, p.photos.length)}
+            detail={[
+              budgetPhp != null ? `Budget ${peso(budgetPhp)}` : "No budget yet",
+              p.categoryLabel,
+              p.photos.length > 0 ? (p.photos.length === 1 ? "1 photo" : `${p.photos.length} photos`) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             right={editWord}
             onPress={() => p.onEdit(0)}
             accessibilityHint="Change the items or budget"
@@ -345,6 +434,22 @@ export function ReviewStep(p: ReviewStepProps) {
           />
         </Card>
       </Section>
+
+      {p.photos.length > 0 ? (
+        <Section key="photos" title="Your photos" hint="Your rider sees these before accepting.">
+          <View style={styles.photoRowStatic}>
+            {p.photos.map((photo, i) => (
+              <ItemPhotoThumb
+                key={photo.id}
+                source={{ uri: photo.uri }}
+                label={`Photo ${i + 1}`}
+                uploading={photo.status === "uploading"}
+                failed={photo.status === "failed"}
+              />
+            ))}
+          </View>
+        </Section>
+      ) : null}
 
       <Section key="total" title="What you pay">
         <Card>
@@ -434,4 +539,19 @@ const styles = StyleSheet.create({
   muted: { ...type.caption, color: color.textMuted, flexShrink: 1 },
   error: { ...type.caption, color: color.danger },
   editWord: { ...type.label, color: color.blue },
+  // Room above and right for each thumbnail's remove button.
+  photoRow: { gap: space.sm, paddingRight: space.xl, paddingTop: 8, paddingBottom: space.xs },
+  photoRowStatic: { flexDirection: "row", gap: space.sm },
+  photoTile: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: color.blue,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+  },
+  photoTileText: { ...type.caption, color: color.blue },
 });

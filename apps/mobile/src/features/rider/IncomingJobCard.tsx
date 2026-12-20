@@ -10,6 +10,7 @@ import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
 import { newCustomerSpendLine } from "./over-cap";
 
+import { ErrandItemPhotos } from "@/features/shared/ItemPhotos";
 import { pesoFromCentavos as peso } from "@/features/shared/money";
 
 type IncomingJobCardProps = {
@@ -76,6 +77,8 @@ export function IncomingJobCard({
       <Text style={styles.title} numberOfLines={3}>
         {job.description ?? (isPadeliver ? "Padeliver request" : "Pabili request")}
       </Text>
+      {/* F2.1 — what the customer photographed (the item or their list), before the rider decides. */}
+      {isPadeliver ? null : <ErrandItemPhotos errandId={job.id} />}
 
       <View style={{ gap: space.sm }}>
         <CustomerLine customer={customer} />

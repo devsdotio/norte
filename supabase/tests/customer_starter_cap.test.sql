@@ -220,7 +220,7 @@ select throws_ok($$select public.create_errand_v2((select id from q_prefund), 'c
 select is((select used_at from public.delivery_quotes where id = (select id from q_prefund)), null::timestamptz,
   'prefund_refused_v2: the quote stays unused');
 
--- 6b. One open COD Pabili while new (20251228090000) — c3 still has 'v2 exact' open --------------
+-- 6b. One open COD Pabili while new (20251231090000) — c3 still has 'v2 exact' open --------------
 create temp table q_second as select * from public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 10000);
 select throws_ok($$select public.create_errand_v2((select id from q_second), 'rider_fronts_cod', 10000, 'Plaza', 'v2 second cod')$$,
   'New customers can have one cash on delivery order at a time until 2 errands are delivered. Wait for your current order, or choose ''I''ll pay the store myself''.',

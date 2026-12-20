@@ -1,6 +1,8 @@
 import {
   ErrandStatus,
   canReportWrongPin,
+  formatFallbackCountdown,
+  secondsUntilHandoffFallback,
   centavosToPhp,
   doorGoodsCentavos,
   isChatOpen,
@@ -9,6 +11,7 @@ import {
   riderReleasable,
   type PinKind,
 } from "@norte/shared";
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -18,11 +21,13 @@ import {
   StatusPill,
   StepProgress,
   SummaryRow,
+  SwipeButton,
   TextField,
   color,
   space,
   type,
 } from "@/components/kit";
+import { OtpField } from "@/components/otp-field";
 import { MessageButton } from "@/features/chat/MessageButton";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 
@@ -35,6 +40,7 @@ import { newCustomerSpendLine } from "./over-cap";
 import { ReceiptSheet } from "./ReceiptSheet";
 
 import { ContactNorte } from "@/features/shared/ContactNorte";
+import { ErrandItemPhotos } from "@/features/shared/ItemPhotos";
 import { pesoFromCentavos as peso } from "@/features/shared/money";
 
 /** Done shopping (spec 2026-12-19 §4.3): camera, then the total on a keypad sheet, then a swipe. */
@@ -85,6 +91,27 @@ export type DropoffForm = {
   busy: boolean;
 };
 
+/** At the door (ADR-050/051): "I'm here", then the customer's handoff code when ops requires it. */
+export type DoorForm = {
+  /** When the rider tapped "I'm here"; null before. */
+  arrivedAt: string | null;
+  arriving: boolean;
+  onArrive: () => void;
+  /** "You're 450 m from the drop-off pin…", shown under "I'm here". */
+  arriveError: string | null;
+  /** A high-value order (receipt at or above the ops amount): the job completes only with the customer's code or
+   * through "Can't get the code?". Other orders show no code step. */
+  codeRequired: boolean;
+  code: string;
+  onCode: (code: string) => void;
+  codeState: "idle" | "checking" | "ok" | "wrong" | "locked";
+  /** "Wrong code, 4 tries left." and the like. */
+  codeMessage: string | null;
+  onOpenFallback: () => void;
+  /** The rider reported "not here" or "refused": Norte follows up. */
+  reported: boolean;
+};
+
 /** "Can't do this job?" (F5.2): opens ReleaseJobDialog. */
 export type ReleaseForm = {
   onOpen: () => void;
@@ -110,6 +137,7 @@ type ActiveJobCardProps = {
   budget?: BudgetForm;
   settle: SettleForm;
   dropoff: DropoffForm;
+  door: DoorForm;
   pinReport: PinReportForm;
   /** F5.2 — give the job back while nothing is in hand. */
   release?: ReleaseForm;
@@ -129,6 +157,7 @@ export function ActiveJobCard({
   receipt,
   settle,
   dropoff,
+  door,
   pinReport,
   release,
   budget,
@@ -166,6 +195,8 @@ export function ActiveJobCard({
         <Text style={styles.title} numberOfLines={3}>
           {job.description ?? (isPabili ? "Pabili request" : "Padeliver request")}
         </Text>
+        {/* F2.1 — the customer's photos, kept at hand while shopping. */}
+        {isPabili ? <ErrandItemPhotos errandId={job.id} /> : null}
         <CustomerLine customer={customer} />
         {/* Money to keep in mind on this job, as pills: what to collect at the door and the new-customer cap. */}
         {job.status !== ErrandStatus.InTransit || job.goodsCapCentavos != null ? (
@@ -226,11 +257,57 @@ export function ActiveJobCard({
           />
           <ReceiptSheet job={job} receipt={receipt} budget={budget} error={error ?? null} locked={locked} />
         </View>
+      ) : job.status === ErrandStatus.InTransit && door.arrivedAt == null ? (
+        // ADR-051: "I'm here" within 200 m of the pin tells the customer to get their code ready.
+        <View style={styles.stage}>
+          <Text style={styles.stageTitle}>Delivering</Text>
+          <Text style={styles.stageHint}>
+            At the customer&apos;s door? Tap I&apos;m here so they know you&apos;ve arrived.
+          </Text>
+          {door.arriveError ? <Notice tone="info">{door.arriveError}</Notice> : null}
+          {problem}
+          <KitButton
+            variant={mainVariant}
+            label="I'm here"
+            icon="location"
+            onPress={door.onArrive}
+            loading={door.arriving}
+            disabled={door.arriving || locked}
+          />
+        </View>
       ) : job.status === ErrandStatus.InTransit ? (
         <View style={styles.stage}>
+          {/* High-value orders only (ADR-050, decided 2026-12-20): every other drop-off is photo + swipe. */}
+          {!door.codeRequired ? null : door.codeState === "ok" ? (
+            <>
+              <Text style={styles.stageTitle}>Handoff code</Text>
+              <JobInfo icon="checkmark-circle">Code checked. Hand over the items and collect.</JobInfo>
+            </>
+          ) : (
+            <>
+              <Text style={styles.stageTitle}>Handoff code</Text>
+              <Text style={styles.stageHint}>Ask the customer for the 4-digit code in their Norte app.</Text>
+              <OtpField
+                tone="light"
+                label="Handoff code"
+                smsAutofill={false}
+                length={4}
+                value={door.code}
+                onChangeText={door.onCode}
+                error={door.codeState === "wrong" || door.codeState === "locked"}
+              />
+              {door.codeState === "checking" ? <Text style={styles.stageHint}>Checking…</Text> : null}
+              {door.codeMessage ? <Notice>{door.codeMessage}</Notice> : null}
+            </>
+          )}
+          {door.reported ? (
+            <Notice tone="info">
+              Reported to Norte. Keep the items safe; Norte will contact you about what to do.
+            </Notice>
+          ) : null}
           <Text style={styles.stageTitle}>Drop-off photo</Text>
           <Text style={styles.stageHint}>
-            Photograph the items at the customer&apos;s door. It&apos;s needed before you collect.
+            Photograph the items at the door, without faces. It&apos;s needed before you collect.
           </Text>
           <KitButton
             variant={dropoff.photoTaken ? "outline" : mainVariant}
@@ -250,21 +327,48 @@ export function ActiveJobCard({
                   : "Loading the receipt total…"}
               </Notice>
               {settle.unknown === "error" && settle.onRetry ? (
-                <KitButton variant="outline" icon="refresh" label="Retry" onPress={settle.onRetry} disabled={settle.busy || locked} />
+                <KitButton
+                  variant="outline"
+                  icon="refresh"
+                  label="Retry"
+                  onPress={settle.onRetry}
+                  disabled={settle.busy || locked}
+                />
               ) : null}
             </View>
           ) : (
-            <CashAtDoor job={job} isPabili={isPabili} settle={{ ...settle, dueCentavos: settle.dueCentavos }} locked={locked} />
+            <CashAtDoor
+              job={job}
+              isPabili={isPabili}
+              settle={{ ...settle, dueCentavos: settle.dueCentavos }}
+              locked={locked}
+            />
           )}
           {problem}
-          <KitButton
-            variant={dropoff.photoTaken ? mainVariant : "primary"}
-            label="Confirm cash & complete"
-            icon="checkmark-done"
-            onPress={settle.onSubmit}
+          <SwipeButton
+            label={
+              !door.codeRequired || door.codeState === "ok"
+                ? "Cash collected · Complete"
+                : "Enter the code to complete"
+            }
+            onConfirm={settle.onSubmit}
             loading={settle.busy}
-            disabled={settle.busy || locked || !dropoff.photoTaken || settle.dueCentavos == null}
+            loadingLabel="Completing…"
+            disabled={
+              locked ||
+              !dropoff.photoTaken ||
+              settle.dueCentavos == null ||
+              !(!door.codeRequired || door.codeState === "ok")
+            }
+            testID="settle-confirm"
           />
+          {door.codeRequired && door.codeState !== "ok" ? (
+            <FallbackLink
+              arrivedAt={door.arrivedAt}
+              onOpen={door.onOpenFallback}
+              disabled={locked}
+            />
+          ) : null}
         </View>
       ) : next ? (
         <>
@@ -309,6 +413,35 @@ export function ActiveJobCard({
         </View>
       ) : null}
     </Card>
+  );
+}
+
+/** "Can't get the code?": counts down to the 5-minute mark after "I'm here" (open at once when the code locked). */
+function FallbackLink({
+  arrivedAt,
+  onOpen,
+  disabled,
+}: {
+  arrivedAt: string | null;
+  onOpen: () => void;
+  disabled: boolean;
+}) {
+  const [now, setNow] = useState(() => new Date());
+  const left = secondsUntilHandoffFallback(arrivedAt, now);
+  useEffect(() => {
+    if (left == null || left <= 0) return;
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, [left]);
+  if (left == null) return null;
+  return (
+    <KitButton
+      variant="quiet"
+      icon="help-buoy-outline"
+      label={left > 0 ? `Can't get the code? (${formatFallbackCountdown(left)})` : "Can't get the code?"}
+      onPress={onOpen}
+      disabled={disabled || left > 0}
+    />
   );
 }
 

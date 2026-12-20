@@ -6,15 +6,18 @@ import {
   phpToCentavos,
   type PinKind,
   isOverGoodsCap,
+  wrongHandoffCodeMessage,
 } from "@norte/shared";
 import { useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 
+import type { DoorForm } from "@/features/rider/ActiveJobCard";
 import { DeclineJobDialog } from "@/features/rider/DeclineJobDialog";
 import { RiderJobsView, type JobsTab } from "@/features/rider/RiderJobsView";
 import { overCapConfirmMessage } from "@/features/rider/over-cap";
 import { confirmAction } from "@/lib/confirm";
 import type { ErrandRow } from "@/lib/errands";
+import { PROTO_HANDOFF_CODE, PROTO_HANDOFF_MIN_GOODS_CENTAVOS } from "@/prototype/backend";
 import { startJobs } from "@/prototype/accepted";
 import { sampleErrandCustomer, sampleIncomingJobs } from "@/prototype/mocks";
 import { goBack } from "@/lib/go-back";
@@ -41,6 +44,14 @@ export default function JobsPrototype() {
   const [dropoffPhoto, setDropoffPhoto] = useState(false);
   const [reported, setReported] = useState<PinKind[]>([]);
   const [pinJob, setPinJob] = useState<ErrandRow | null>(null);
+  // At the door (ADR-050/051): the code is always `PROTO_HANDOFF_CODE` here, and "Can't get the code?" opens at once.
+  const [arrivedAt, setArrivedAt] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [codeState, setCodeState] = useState<DoorForm["codeState"]>("idle");
+  const [codeMessage, setCodeMessage] = useState<string | null>(null);
+  const [wrongTries, setWrongTries] = useState(0);
+  const [doorReported, setDoorReported] = useState(false);
+  const [fallbackJob, setFallbackJob] = useState<ErrandRow | null>(null);
   // Declining asks why first (F2.3), as in the live app.
   const [declining, setDeclining] = useState<ErrandRow | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -60,8 +71,34 @@ export default function JobsPrototype() {
   // Goods are collected at the door only on a rider-fronted Pabili.
   const doorGoods = (job: ErrandRow) =>
     doorGoodsCentavos({ kind: job.kind, settlementMode: job.settlementMode, goodsCentavos: receiptGoods });
+  // High-value orders only (from ₱250 here): a smaller receipt is "I'm here", photo, swipe.
+  const needsCode = (job: ErrandRow) => doorGoods(job) >= PROTO_HANDOFF_MIN_GOODS_CENTAVOS;
   const due = (job: ErrandRow) =>
     doorSettlementDueCentavos({ goodsCentavos: doorGoods(job), deliveryFeeCentavos: job.deliveryFeeCentavos, serviceFeeCentavos: job.serviceFeeCentavos });
+
+  function resetDoor() {
+    setArrivedAt(null);
+    setCode("");
+    setCodeState("idle");
+    setCodeMessage(null);
+    setWrongTries(0);
+    setDoorReported(false);
+  }
+
+  function onCode(text: string) {
+    setCode(text);
+    if (text.length < 4) return;
+    if (text === PROTO_HANDOFF_CODE) {
+      setCodeState("ok");
+      setCodeMessage(null);
+      return;
+    }
+    const tries = wrongTries + 1;
+    setWrongTries(tries);
+    setCode("");
+    setCodeState(tries >= 5 ? "locked" : "wrong");
+    setCodeMessage(wrongHandoffCodeMessage(5 - tries, tries >= 5));
+  }
 
   function act(job: ErrandRow, fn: () => void) {
     setActingId(job.id);
@@ -165,6 +202,7 @@ export default function JobsPrototype() {
         onSubmit: () => {
           const n = Number.parseFloat(cash.replace(/,/g, ""));
           if (!dropoffPhoto) return setProblem({ id: job.id, text: "Take the drop-off photo before you collect payment." });
+          if (needsCode(job) && codeState !== "ok") return setProblem({ id: job.id, text: "Enter the customer's handoff code first." });
           if (!Number.isFinite(n) || phpToCentavos(n) < due(job)) {
             return setProblem({ id: job.id, text: "Collect the full amount before completing." });
           }
@@ -178,11 +216,50 @@ export default function JobsPrototype() {
             setPhoto(false);
             setDropoffPhoto(false);
             setReported([]);
+            resetDoor();
             setDone({ text: "Delivered." });
           });
         },
       })}
       dropoffFor={() => ({ photoTaken: dropoffPhoto, onTake: () => setDropoffPhoto(true), busy: false })}
+      doorFor={(job) => ({
+        arrivedAt,
+        arriving: actingId === job.id && arrivedAt == null,
+        // The prototype's rider is always within 200 m. The fallback opens at once (arrived "5 minutes ago").
+        onArrive: () => act(job, () => setArrivedAt(new Date(Date.now() - 5 * 60_000).toISOString())),
+        arriveError: null,
+        codeRequired: needsCode(job),
+        code,
+        onCode,
+        codeState,
+        codeMessage,
+        onOpenFallback: () => setFallbackJob(job),
+        reported: doorReported,
+      })}
+      fallbackDialog={{
+        job: fallbackJob,
+        cashLabel: cash.trim() ? `₱${cash.trim()}` : null,
+        busy: false,
+        error: null,
+        onMessage: () => setFallbackJob(null),
+        onClose: () => setFallbackJob(null),
+        onSubmit: (choice) => {
+          const job = fallbackJob;
+          setFallbackJob(null);
+          if (!job) return;
+          if (choice.kind !== "left_with_someone") {
+            setDoorReported(true);
+            return;
+          }
+          setActiveJobs((prev) => prev.filter((j) => j.id !== job.id));
+          setCash("");
+          setReceiptAmount("");
+          setPhoto(false);
+          setDropoffPhoto(false);
+          resetDoor();
+          setDone({ text: `Delivered. Left with ${choice.receivedBy.trim()}; Norte will review it.` });
+        },
+      }}
       pinReportFor={(job) => ({ reported, onOpen: () => setPinJob(job) })}
       customerFor={(job) => sampleErrandCustomer(job.goodsCapCentavos)}
       pinDialog={{

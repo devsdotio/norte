@@ -1,7 +1,11 @@
 import {
   ErrandStatus,
+  PHASE1_BOGO,
   RequestKind,
+  canAddItemPhoto,
   centavosToPhp,
+  itemPhotoPath,
+  orderDescription,
   formatPlace,
   isErrandOpen,
   nextPaymentChoice,
@@ -12,13 +16,14 @@ import {
   type LatLng,
   type RecentOrder,
 } from "@norte/shared";
+import * as Crypto from "expo-crypto";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking } from "react-native";
 
 import { CATEGORIES } from "@/features/customer/catalog";
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
-import type { DropoffSource } from "@/features/customer/order/OrderSteps";
+import type { DraftItemPhoto, DropoffSource } from "@/features/customer/order/OrderSteps";
 import {
   REVIEW_STEP,
   firstIncompleteStep,
@@ -70,7 +75,8 @@ import {
   proofSignedUrl,
   type DropoffProof,
 } from "@/lib/job-proofs";
-import { pickSellerScreenshot } from "@/lib/customer-gallery";
+import { pickItemPhoto, pickSellerScreenshot } from "@/lib/customer-gallery";
+import { attachItemPhotos, deleteItemPhoto, uploadItemPhoto } from "@/lib/item-photos";
 import {
   cancelErrand,
   createPabiliErrand,
@@ -86,6 +92,7 @@ import { fetchErrandRatingState, fetchRiderRatingSummaries, rateErrand, type Err
 import { fetchMySukis, fetchSukiStates, setSuki, type Suki, type SukiState } from "@/lib/suki";
 import { QUICK_ITEMS, addQuickItem, budgetPresetsPhp, guessCategory, hasQuickItem } from "@/lib/request-shortcuts";
 import { goBack } from "@/lib/go-back";
+import { fetchArrival, fetchHandoffCode, fetchHandoffCodeNeeded } from "@/lib/handoff";
 
 /** Wait this long after a pin moves before asking for a new fee. */
 const QUOTE_DEBOUNCE_MS = 400;
@@ -121,6 +128,8 @@ export default function PabiliRequestScreen() {
     if (guess) setCategory(guess);
   }, [description]);
   const [budget, setBudget] = useState(() => (fromList ? String(list.approxTotalPhp) : ""));
+  // F2.1 — photos of what to buy, uploaded in the background from step 1 and attached once the errand exists.
+  const [photos, setPhotos] = useState<DraftItemPhoto[]>([]);
   const { place } = useCustomerPlace();
   const savedDropoff = place ? formatPlace(place) : "";
   const [dropoff, setDropoff] = useState(savedDropoff);
@@ -163,6 +172,13 @@ export default function PabiliRequestScreen() {
   const [riderError, setRiderError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
+  // ADR-050/051: the customer's handoff code (read once per errand) and the rider's "I'm here".
+  const [handoff, setHandoff] = useState<{ errandId: string; code: string | null; arrivedAt: string | null } | null>(null);
+  // Read by reloadErrand (a stable callback), so the code is fetched once per errand, not on every live update.
+  const handoffRef = useRef(handoff);
+  useEffect(() => {
+    handoffRef.current = handoff;
+  }, [handoff]);
   // F6.5 — the rider's pending request for a bigger budget.
   const [budgetRequest, setBudgetRequest] = useState<BudgetRequest | null>(null);
   const [budgetBusy, setBudgetBusy] = useState(false);
@@ -266,7 +282,61 @@ export default function PabiliRequestScreen() {
   }
 
   // ── Order stepper ──────────────────────────────────────────────────────────
-  const draft: OrderDraft = { description, budget, dropoffPin, dropoffLandmark: dropoff, storeMode, storePin };
+  const draft: OrderDraft = {
+    description,
+    budget,
+    dropoffPin,
+    dropoffLandmark: dropoff,
+    storeMode,
+    storePin,
+    photoCount: photos.length,
+    photosPending: photos.some((ph) => ph.status === "uploading")
+      ? "uploading"
+      : photos.some((ph) => ph.status === "failed")
+        ? "failed"
+        : null,
+  };
+
+  // ── Item photos (F2.1) ─────────────────────────────────────────────────────
+  function setPhotoStatus(id: string, status: DraftItemPhoto["status"]) {
+    setPhotos((list) => list.map((ph) => (ph.id === id ? { ...ph, status } : ph)));
+  }
+
+  async function uploadPhoto(id: string, uri: string) {
+    if (!customerId) return;
+    setPhotoStatus(id, "uploading");
+    const result = await uploadItemPhoto(itemPhotoPath(customerId, id), { uri, mimeType: "image/jpeg" });
+    setPhotoStatus(id, result.error ? "failed" : "done");
+  }
+
+  async function onAddPhoto(source: "camera" | "library") {
+    if (!canAddItemPhoto(photos.length)) return;
+    const picked = await pickItemPhoto(source);
+    if ("cancelled" in picked) return;
+    if ("error" in picked) {
+      haptics.error();
+      setError(picked.error);
+      return;
+    }
+    haptics.tap();
+    setError(null);
+    const id = Crypto.randomUUID();
+    setPhotos((list) => (canAddItemPhoto(list.length) ? [...list, { id, uri: picked.uri, status: "uploading" }] : list));
+    void uploadPhoto(id, picked.uri);
+  }
+
+  function onRemovePhoto(id: string) {
+    haptics.tap();
+    const photo = photos.find((ph) => ph.id === id);
+    setPhotos((list) => list.filter((ph) => ph.id !== id));
+    // Tidy up the upload; nothing unattached ever reaches a rider anyway.
+    if (photo?.status === "done" && customerId) void deleteItemPhoto(itemPhotoPath(customerId, id));
+  }
+
+  function onRetryPhoto(id: string) {
+    const photo = photos.find((ph) => ph.id === id);
+    if (photo) void uploadPhoto(id, photo.uri);
+  }
 
   function onContinue() {
     const issue = orderStepIssue(step, draft);
@@ -532,6 +602,17 @@ export default function PabiliRequestScreen() {
       if (!receiptResult.error) {
         setReceipt(receiptResult.receipt ?? null);
       }
+    }
+
+    // ADR-050/051: on the way to the door, the rider's "I'm here", and the code if it is a high-value order.
+    if (result.errand.status !== ErrandStatus.InTransit) {
+      setHandoff(null);
+    } else {
+      const id = result.errand.id;
+      const arrivedAt = await fetchArrival(id);
+      const known = handoffRef.current?.errandId === id ? handoffRef.current.code : null;
+      const code = known ?? ((await fetchHandoffCodeNeeded(id)) ? await fetchHandoffCode(id) : null);
+      setHandoff({ errandId: id, code, arrivedAt });
     }
 
     // ADR-031: the rider's drop-off photo, once delivered.
@@ -806,7 +887,8 @@ export default function PabiliRequestScreen() {
 
   async function onCreate() {
     if (padeliver) return onCreatePadeliver();
-    const text = description.trim();
+    // A photo-only order gets a short description ("Items in the photo"), so the server's rules stay as they are.
+    const text = orderDescription(description, photos.length);
     const landmark = dropoff.trim();
     const budgetPhp = Number.parseFloat(budget.replace(/,/g, ""));
 
@@ -876,7 +958,17 @@ export default function PabiliRequestScreen() {
       void requestQuote();
       return;
     }
-    // Remembered on this phone for "Order again" chips; never blocks the order.
+    // F2.1 — the photos go with the order. One retry; a miss never undoes the order, it only tells the customer.
+    const photoPaths = customerId ? photos.map((ph) => itemPhotoPath(customerId, ph.id)) : [];
+    let photoMiss: string | null = null;
+    if (photoPaths.length > 0) {
+      let attached = await attachItemPhotos(result.errand.id, photoPaths);
+      if (attached.error) attached = await attachItemPhotos(result.errand.id, photoPaths);
+      if (attached.error) {
+        photoMiss = "Your order is placed, but the photos didn't attach. Describe the items to your rider in chat.";
+      }
+    }
+    // Remembered on this phone for "Order again" chips (text only, never the photos); never blocks the order.
     if (customerId) {
       void saveRecentOrder(customerId, {
         description: text,
@@ -893,6 +985,8 @@ export default function PabiliRequestScreen() {
     router.setParams({ errand: placed.id, suki: undefined });
     list.clear();
     // The next order starts again at step 1, from the saved place.
+    setPhotos([]);
+    if (photoMiss) setError(photoMiss);
     setStep(0);
     setReturnToReview(false);
     if (place?.location) {
@@ -1010,6 +1104,7 @@ export default function PabiliRequestScreen() {
         onCancelErrand={() => void onCancelErrand()}
         onOpenReceipt={() => void onOpenReceipt()}
         onOpenDropoffPhoto={dropoffProof ? () => void onOpenDropoffPhoto() : undefined}
+        handoff={handoff && created && handoff.errandId === created.id ? handoff : null}
         onSelectRider={(id) => void onSelectRider(id)}
         onReloadRiders={() => created && void loadRiders(created)}
         opening={
@@ -1041,6 +1136,13 @@ export default function PabiliRequestScreen() {
                 onEdit: onEditStep,
                 recent,
                 onRecent: onRecentOrder,
+                photos: {
+                  list: photos,
+                  onAdd: (source) => void onAddPhoto(source),
+                  onRemove: onRemovePhoto,
+                  onRetry: onRetryPhoto,
+                  max: PHASE1_BOGO.itemPhotosMax,
+                },
                 categoryLabel: CATEGORIES.find((c) => c.value === category)?.label ?? "Other",
                 dropoff: {
                   savedLabel: place?.location ? savedDropoff : null,

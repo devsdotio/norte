@@ -2,7 +2,8 @@
  * Push notifications (F5.6 part 2, ADR-032): which events notify whom, and where a tap opens the app.
  *
  * The server decides when a push is queued (database triggers → `push_outbox`, migrations
- * `20251211090000_push_notifications.sql`, `20251212090000_errand_chat.sql`, `20251218090000_goods_budget_requests.sql`) and the `send-push` Edge Function writes the text. The kinds
+ * `20251211090000_push_notifications.sql`, `20251212090000_errand_chat.sql`, `20251218090000_goods_budget_requests.sql`,
+ * `20251228090000_handoff_code_and_arrival.sql`) and the `send-push` Edge Function writes the text. The kinds
  * here must match the `push_outbox.kind` check constraint and the function's message table (both are
  * checked against this list by tests).
  *
@@ -40,6 +41,8 @@ export const CUSTOMER_PUSH_KINDS = [
   "errand_cancelled",
   /** F6.5: the rider asks to spend more than the budget. Never carries the amounts. */
   "budget_request",
+  /** ADR-051: the rider tapped "I'm here" at the drop-off. Never carries the handoff code. */
+  "rider_arrived",
 ] as const;
 
 /** Sent to either side; the push itself says which (`data.side`). */
