@@ -58,6 +58,9 @@ grant execute on function pg_temp.expire_open(text) to public;
 create function pg_temp.pushes(p_kind text) returns text[] language sql security definer as
   $$select coalesce(array_agg(distinct recipient_id::text), '{}') from public.push_outbox where kind = p_kind$$;
 grant execute on function pg_temp.pushes(text) to public;
+create function pg_temp.pushes_n(p_kind text) returns bigint language sql security definer as
+  $$select count(*) from public.push_outbox where kind = p_kind$$;
+grant execute on function pg_temp.pushes_n(text) to public;
 create function pg_temp.clear_pushes() returns void language sql security definer as
   $$delete from public.push_outbox$$;
 grant execute on function pg_temp.clear_pushes() to public;
@@ -144,7 +147,7 @@ select is((select count(*) from pg_temp.offers('fast 1') where rider_id = pg_tem
   'the rider ~7.8 km away is not offered in round 1');
 select ok((select bool_and(expires_at between now() + interval '40 seconds' and now() + interval '50 seconds')
            from pg_temp.offers('fast 1')), 'each offer lasts 45 seconds');
-select is((select count(*) from public.push_outbox where kind = 'job_offer'), 5::bigint,
+select is(pg_temp.pushes_n('job_offer'), 5::bigint,
   'each offered rider gets a job_offer push');
 select throws_like($$select public.customer_request_fastest_rider(pg_temp.eid('fast 1'))$$,
   '%already tried%', 'Fastest rider can only be tried once per errand');
@@ -185,7 +188,7 @@ select is((select count(*) from pg_temp.offers('fast 1') where round = 1 and sta
   'the four unanswered round 1 offers are expired');
 select is((select rider_id from pg_temp.offers('fast 1') where round = 2), pg_temp.u('d6'),
   'round 2 reaches the rider outside 5 km but inside 8 km');
-select is((select count(*) from public.push_outbox where kind = 'job_offer' and recipient_id = pg_temp.u('d6')), 1::bigint,
+select is(pg_temp.pushes('job_offer'), array[pg_temp.u('d6')::text],
   'the widened offer pushes to that rider');
 
 -- 5. First accept wins ---------------------------------------------------------------------------------
@@ -204,8 +207,8 @@ select is((select status from public.job_offers where id = pg_temp.offer_for('fa
   'the accepted offer is marked accepted');
 select is((select count(*) from public.job_offers where job_kind = 'errand' and job_id = pg_temp.eid('fast 1') and status = 'open'), 0::bigint,
   'no offer to this errand stays open');
-select is((select array_agg(distinct recipient_id::text) from public.push_outbox where kind = 'rider_accepted'),
-  array[pg_temp.u('c1')::text], 'the customer is pushed that a rider accepted');
+select is(pg_temp.pushes('rider_accepted'), array[pg_temp.u('c1')::text],
+  'the customer is pushed that a rider accepted');
 select pg_temp.as_('c1');
 select is(pg_temp.state('fast 1'), 'assigned:2:0', 'the customer state says the errand is assigned');
 
@@ -219,8 +222,8 @@ select is((select status from public.rider_accept_offer(pg_temp.offer_for('fast 
 select pg_temp.as_('d2');
 select throws_like($$select public.rider_accept_offer(pg_temp.offer_for('fast 2', 'd2'))$$,
   '%already taken%', 'a second rider cannot accept the same errand');
-select is((select status from public.job_offers where id = pg_temp.offer_for('fast 2', 'd2')), 'open',
-  'the failed accept leaves the other offer untouched');
+select is((select status from public.job_offers where id = pg_temp.offer_for('fast 2', 'd2')), 'lost',
+  'the other offers are closed as lost when the first rider accepts');
 
 select pg_temp.as_('c1');
 select pg_temp.new_errand('c1', 'fast 3');

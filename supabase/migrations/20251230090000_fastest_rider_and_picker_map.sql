@@ -439,7 +439,7 @@ begin
     coalesce(e.service_fee_centavos, 0)::bigint,
     e.goods_cap_centavos,
     e.fare_basis,
-    e.distance_meters,
+    e.distance_meters::double precision,
     e.pickup_location,
     e.dropoff_location
   from public.job_offers as o

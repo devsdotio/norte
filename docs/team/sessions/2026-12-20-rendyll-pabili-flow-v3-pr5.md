@@ -42,9 +42,20 @@ same screen. Doc drift in WORKBOARD, PHASE1_STATUS and FEATURES fixed first (com
   under the map in Map view.
 - Lock order for offers: errand row first, then the offer and the rider's presence.
 
+## Hosted SQL run (same day)
+- Ran `pnpm test:db:hosted --yes --with-migration supabase/migrations/20251230090000_fastest_rider_and_picker_map.sql`
+  (the script wants the migration path after `--with-migration`). All 40 SQL test files pass, including
+  `fastest_rider.test.sql` (47/47) and `permission_matrix.test.sql` (11/11).
+- Fixes from that run:
+  - `rider_open_offers()` returned `e.distance_meters` (integer) into a double precision column; now casts.
+  - `fastest_rider.test.sql` ran some `push_outbox` checks as `authenticated` (no table privilege); moved them
+    to a security-definer helper, and the second-accept check now expects the losing offer to be `lost`.
+  - `scripts/test-db-hosted.mjs` could not read the current Supabase CLI output (table cell, not the old
+    `"summary": "..."` pair); the summary parser now accepts both. Existing tests failed the same way before.
+
 ## Not done / loose ends
-- Migration `20251230090000` is **not on hosted**: run `pnpm test:db:hosted --with-migration` first, then
-  `npx supabase db push --linked`. Redeploy `send-push` (new kind `job_offer`).
+- Migration `20251230090000` is **not on hosted**: run `npx supabase db push --linked` after review, then
+  redeploy `send-push` (new kind `job_offer`).
 - SQL test not run here (no local stack / no hosted access from this session).
 - Nothing tried on a phone. Maestro flows not updated for the Fastest rider button.
 - `pnpm verify` (full) not run; typecheck, lint, shared/mobile tests and functions tests pass.
