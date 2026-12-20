@@ -101,3 +101,26 @@ describe("stepAfter / stepBefore", () => {
     expect(stepBefore(0)).toBeNull();
   });
 });
+
+describe("item photos on the order (F2.1)", () => {
+  it("takes a photo instead of a typed list", () => {
+    const photoOnly: OrderDraft = { ...complete, description: "", photoCount: 1 };
+    expect(orderStepIssue(0, photoOnly)).toBeNull();
+    expect(orderStepIssue(0, { ...photoOnly, photoCount: 0 })?.step).toBe(0);
+  });
+
+  it("waits on the review for a photo still uploading", () => {
+    const issue = orderStepIssue(REVIEW_STEP, { ...complete, photoCount: 1, photosPending: "uploading" });
+    expect(issue).toEqual({ message: expect.stringMatching(/still uploading/), step: REVIEW_STEP });
+  });
+
+  it("sends the customer back to step 1 for a photo that failed", () => {
+    const issue = orderStepIssue(REVIEW_STEP, { ...complete, photoCount: 1, photosPending: "failed" });
+    expect(issue?.step).toBe(0);
+    expect(issue?.message).toMatch(/didn't upload/);
+  });
+
+  it("never holds Continue on step 1 while a photo uploads", () => {
+    expect(orderStepIssue(0, { ...complete, photosPending: "uploading" })).toBeNull();
+  });
+});

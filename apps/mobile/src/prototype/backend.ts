@@ -94,6 +94,9 @@ type Store = {
   pinReports: Set<string>;
   /** "I'm here" and the handoff code per errand (ADR-050/051). */
   door: Map<string, { arrivedAt: string | null; wrongTries: number; locked: boolean; checked: boolean; flagged: string[] }>;
+  /** F2.1: uploaded item photos (path → shown as a placeholder picture), and the ones attached to each errand. */
+  itemUploads: Set<string>;
+  itemPhotos: Map<string, string[]>;
   /** Seller-paid proof per Padeliver errand. */
   sellerProofs: Map<string, { storagePath: string | null; note: string | null }>;
   incomingSeeded: boolean;
@@ -123,6 +126,9 @@ const store: Store = {
   dropoffProofs: new Map(),
   pinReports: new Set(),
   door: new Map(),
+  itemUploads: new Set(),
+  // F2.1 — the sample job shown first in the rider gallery (lechon manok) came with two photos from the customer.
+  itemPhotos: new Map([["demo-job-2", ["proto/list.jpg", "proto/shelf.jpg"]]]),
   sellerProofs: new Map(),
   incomingSeeded: false,
   settlements: [],
@@ -1344,4 +1350,41 @@ export async function setSuki(riderId: string, on: boolean): Promise<{ isSuki?: 
   if (store.sukis.size >= 10) return { error: "suki list is full" };
   store.sukis.set(riderId, { createdAt: new Date().toISOString() });
   return { isSuki: true };
+}
+
+/* ------------------------------------------------------------------ */
+/* Item photos (F2.1)                                                  */
+/* ------------------------------------------------------------------ */
+
+export async function uploadItemPhoto(path: string): Promise<{ path?: string; error?: string }> {
+  await protoDelay(600);
+  store.itemUploads.add(path);
+  return { path };
+}
+
+export async function deleteItemPhoto(path: string): Promise<void> {
+  await protoDelay(100);
+  if (![...store.itemPhotos.values()].some((paths) => paths.includes(path))) store.itemUploads.delete(path);
+}
+
+export async function attachItemPhotos(errandId: string, paths: string[]): Promise<{ error?: string }> {
+  await protoDelay(300);
+  if (paths.length < 1 || paths.length > PHASE1_BOGO.itemPhotosMax) return { error: "Add 1 to 3 photos." };
+  if (paths.some((p) => !store.itemUploads.has(p))) return { error: "A photo didn't upload. Please add it again." };
+  store.itemPhotos.set(errandId, [...paths]);
+  return {};
+}
+
+export async function fetchItemPhotos(errandId: string): Promise<{ paths?: string[]; error?: string }> {
+  await protoDelay(150);
+  return { paths: store.itemPhotos.get(errandId) ?? [] };
+}
+
+/** The prototype stores no files: each photo shows as a numbered placeholder picture. */
+export function itemPhotoPlaceholder(label: string): string {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#E8ECF6"/>` +
+    `<text x="120" y="128" font-family="sans-serif" font-size="22" text-anchor="middle" fill="#4A5578">${label}</text></svg>`;
+  // Base64: React Native Web encodes a percent-encoded data address a second time, which breaks it.
+  return `data:image/svg+xml;base64,${btoa(svg)}`;
 }

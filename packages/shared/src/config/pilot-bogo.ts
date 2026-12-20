@@ -28,6 +28,8 @@ export const PHASE1_BOGO = {
   handoffFallbackWaitMinutes: 5,
   /** Wrong handoff codes before the code locks (ADR-050). Mirrored in `rider_check_handoff_code`. */
   handoffCodeMaxTries: 5,
+  /** Photos of what to buy per Pabili (F2.1). Mirrored in `customer_attach_item_photos` and `errand_item_photos`. */
+  itemPhotosMax: 3,
   /** New customers: max goods value (PHP) per errand until they have enough delivered errands (F1.2). */
   newCustomerGoodsCapPhp: 300,
   /** Delivered errands after which the new-customer goods cap lifts (F1.2). */
