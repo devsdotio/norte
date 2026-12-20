@@ -56,18 +56,24 @@ function validFix(f: GpsFix): boolean {
   );
 }
 
-/** Whether to send `fix`, given the last fix that was sent (null: none yet since going online). */
+/**
+ * Whether to send `fix`, given the last fix that was sent (null: none yet since going online at `onlineSinceMs`).
+ */
 export function shouldPushFix(
   fix: GpsFix,
   last: SentFix | null,
   rules: LocationPushRules = LOCATION_PUSH_RULES,
+  onlineSinceMs?: number,
 ): PushDecision {
   if (!validFix(fix)) return { push: false, reason: "invalid" };
   const vague = fix.accuracyMeters != null && fix.accuracyMeters > rules.maxAccuracyMeters;
 
   if (!last) {
-    // Going online: the first fix is sent unless it's vague; a vague one waits a little for a better one.
-    return vague ? { push: false, reason: "vague" } : { push: true, reason: "first" };
+    // Going online: the first fix is sent unless it's vague. A vague one waits for a better one, but not past
+    // `staleAfterMs` — a phone that stays vague (indoors) would otherwise never send and the rider would drop offline.
+    if (!vague) return { push: true, reason: "first" };
+    const stale = onlineSinceMs != null && fix.atMs - onlineSinceMs >= rules.staleAfterMs;
+    return stale ? { push: true, reason: "stale" } : { push: false, reason: "vague" };
   }
 
   const elapsed = fix.atMs - last.atMs;

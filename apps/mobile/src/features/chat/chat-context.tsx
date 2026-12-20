@@ -1,8 +1,10 @@
 import type { AppSide } from "@norte/shared";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 
 import { useAuth } from "@/lib/auth-context";
+import { readCachedThreads, writeCachedThreads } from "@/lib/chat-threads-cache";
+import { createEncryptedStorage } from "@/lib/encrypted-storage";
 import { fetchChatThreads, type ChatThread } from "@/lib/errand-chat";
 import { onPushArrived } from "@/lib/open-chat";
 import { useLiveMessages } from "@/lib/use-live-messages";
@@ -29,6 +31,9 @@ export function useChats(): Chats {
   return chats;
 }
 
+/** The list kept on the phone between launches. Encrypted only: web has no SecureStore, so web keeps none. */
+const cache = Platform.OS === "web" ? null : createEncryptedStorage();
+
 /** What was read, and for whom: another account never sees it. */
 type Read = { userId: string; threads: ChatThread[] | null; error: string | null };
 
@@ -49,6 +54,7 @@ export function ChatProvider({ side, children }: { side: AppSide; children: Reac
     // A newer read is on its way or already shown.
     if (read !== reads.current) return;
     const { threads } = result;
+    if (threads && cache) void writeCachedThreads(cache, userId, side, threads);
     setLast((prev) =>
       threads
         ? { userId, threads, error: null }
@@ -59,6 +65,19 @@ export function ChatProvider({ side, children }: { side: AppSide; children: Reac
             error: result.error ?? "We couldn't load your messages.",
           },
     );
+  }, [side, userId]);
+
+  // Cold start: the last list kept on the phone shows at once, unless the server answered first.
+  useEffect(() => {
+    if (!cache || !userId) return;
+    let live = true;
+    void readCachedThreads(cache, userId, side).then((cached) => {
+      if (!live || !cached) return;
+      setLast((prev) => (prev?.userId === userId ? prev : { userId, threads: cached, error: null }));
+    });
+    return () => {
+      live = false;
+    };
   }, [side, userId]);
 
   useEffect(() => {

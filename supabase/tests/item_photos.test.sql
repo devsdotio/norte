@@ -5,6 +5,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select no_plan();
+-- These tests place several orders per customer: treat every customer as past the new-customer rules
+-- (20251231090000 allows a new customer one open COD Pabili; customer_starter_cap covers that).
+update public.payment_settings set new_customer_until_delivered = 0 where id;
 
 -- c1 customer · c2 other customer · d1 picked rider · d2 other rider
 create function pg_temp.u(p text) returns uuid language sql immutable as $$

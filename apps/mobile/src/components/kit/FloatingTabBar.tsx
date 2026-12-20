@@ -1,6 +1,6 @@
 import type { BottomTabBarProps } from "expo-router/tabs";
-import { Fragment, useEffect, useRef, type ReactNode } from "react";
-import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Fragment, useEffect, useRef } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
 import { SPRING, useReducedMotion, usePressDepth } from "./motion";
@@ -18,8 +18,6 @@ type FloatingTabBarProps = BottomTabBarProps & {
   items: Record<string, TabItem>;
   /** Route name drawn as the raised coral button in the middle. */
   center?: string;
-  /** A control in the middle instead of a route (the rider's Online button): usually <CenterAction>. */
-  centerAction?: ReactNode;
   /** A count on a tab, per route name; 0 shows nothing. */
   counts?: Record<string, { value: number; label: string }>;
 };
@@ -29,7 +27,7 @@ const CENTER_SIZE = 60;
 /**
  * White bottom bar with rounded top corners and a raised coral action in
  * the middle. Inactive tabs show only an outline icon; the active tab shows
- * its filled icon in blue with its label beneath. The middle is a route (`center`) or a control (`centerAction`).
+ * its filled icon in blue with its label beneath. The middle can be a route (`center`).
  * Use as `<Tabs tabBar={(props) => <FloatingTabBar {...props} items={…} center="…" />}>`.
  */
 export function FloatingTabBar({
@@ -39,11 +37,9 @@ export function FloatingTabBar({
   insets,
   items,
   center,
-  centerAction,
   counts,
 }: FloatingTabBarProps) {
   const routes = state.routes.filter((r) => items[r.name]);
-  const middle = Math.floor(routes.length / 2);
 
   function press(routeKey: string, focused: boolean) {
     const event = emitter.emit({ type: "tabPress", target: routeKey, canPreventDefault: true });
@@ -55,14 +51,13 @@ export function FloatingTabBar({
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.md) }]}
       accessibilityRole="tablist"
     >
-      {routes.map((route, i) => {
+      {routes.map((route) => {
         const item = items[route.name];
         if (!item) return null;
         const focused = state.routes[state.index]?.key === route.key;
         const onPress = () => press(route.key, focused);
         return (
           <Fragment key={route.key}>
-            {centerAction && i === middle ? centerAction : null}
             {route.name === center ? (
               <CenterTab item={item} focused={focused} onPress={onPress} />
             ) : (
@@ -204,46 +199,6 @@ function CenterTab({ item, focused, onPress }: TabProps) {
   );
 }
 
-type CenterActionProps = {
-  icon: IconName;
-  label: string;
-  /** Spoken name, when the label is a state ("Offline"). */
-  accessibilityLabel?: string;
-  on: boolean;
-  busy?: boolean;
-  onPress: () => void;
-};
-
-/**
- * A raised on/off control in the middle of the bar, with its state always written under it. Graphite when off, green
- * when on: coral stays with the screen's own main action.
- */
-export function CenterAction({ icon, label, accessibilityLabel, on, busy, onPress }: CenterActionProps) {
-  const press = usePressDepth({ maxTilt: 0, sink: 0.9 });
-  return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ checked: on, disabled: !!busy, busy: !!busy }}
-      disabled={busy}
-      onPress={onPress}
-      onPressIn={press.onPressIn}
-      onPressOut={press.onPressOut}
-      onLayout={press.onLayout}
-      style={[styles.centerSlot, styles.actionSlot]}
-    >
-      <Animated.View style={[styles.centerRing, press.style]}>
-        <View style={[styles.centerButton, on ? styles.actionOn : styles.actionOff]}>
-          {busy ? <ActivityIndicator color={color.white} /> : <Icon name={icon} size={26} color={color.white} />}
-        </View>
-      </Animated.View>
-      <Text style={[styles.actionLabel, on && styles.actionLabelOn]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   // Docked to the bottom edge, top corners rounded; soft 3D from its edge
   // (lit top lip, faint rim) and a top-lit sheen, with almost no shadow.
@@ -298,29 +253,6 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     fontFamily: font.bold,
     color: color.white,
-  },
-  // Wider than a tab, so "Going online…" fits.
-  actionSlot: {
-    flex: 1.4,
-  },
-  actionOff: {
-    backgroundColor: color.graphite,
-    boxShadow: depth.buttonPrimary,
-    backgroundImage: sheen.dark,
-  },
-  actionOn: {
-    backgroundColor: color.success,
-    boxShadow: depth.buttonPrimary,
-    backgroundImage: "none",
-  },
-  actionLabel: {
-    ...type.micro,
-    lineHeight: LABEL_LINE,
-    fontFamily: font.bold,
-    color: color.text,
-  },
-  actionLabelOn: {
-    color: color.success,
   },
   centerSlot: {
     flex: 1,

@@ -79,6 +79,10 @@ export default function RiderPrototype() {
         });
         later(4000, () => setIncoming(sampleIncomingJobs(Date.now())));
       }}
+      onGoOffline={() => {
+        setIncoming([]);
+        setOnline(false);
+      }}
       earnings={{ today: { earnedCentavos: 24_500, jobs: 4 }, week: { earnedCentavos: 131_000, jobs: 21 } }}
       onOpenPast={openJobs}
       error={null}

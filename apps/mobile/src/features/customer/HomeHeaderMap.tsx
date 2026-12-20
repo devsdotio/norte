@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon, color, depth, font, radius, space, type, withAlpha } from "@/components/kit";
+import { Icon, color, depth, font, radius, sheen, space, type, withAlpha } from "@/components/kit";
 import { useScrollLock } from "@/components/kit/AppScreen";
 import { LOOP_NATIVE_DRIVER, useReducedMotion } from "@/components/kit/motion";
 import { NorteMap, type NorteMapHandle } from "@/features/map/NorteMap";
@@ -326,7 +326,7 @@ export function HomeMapReady({
               <Text style={styles.bookText} maxFontSizeMultiplier={1.2}>
                 Book
               </Text>
-              <Icon name="arrow-forward" size={16} color={color.white} />
+              <Icon name="arrow-forward" size={16} color={color.graphite} />
             </>
           )}
         </Pressable>
@@ -469,7 +469,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: color.coral,
+    backgroundColor: color.blue,
   },
   readyText: {
     flex: 1,
@@ -493,16 +493,21 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: space.lg,
     borderRadius: radius.pill,
-    backgroundColor: color.graphite,
+    // Coral like the app's other main actions, graphite text (white on coral is below AA).
+    backgroundColor: color.coral,
+    boxShadow: depth.buttonAccent,
+    backgroundImage: sheen.coral,
   },
   bookClose: {
     width: 44,
     paddingHorizontal: 0,
     backgroundColor: color.lavender,
+    boxShadow: "none",
+    backgroundImage: "none",
   },
   bookText: {
     ...type.label,
-    color: color.white,
+    color: color.graphite,
   },
   services: {
     flexDirection: "row",

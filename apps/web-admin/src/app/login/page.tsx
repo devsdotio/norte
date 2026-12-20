@@ -51,11 +51,11 @@ const FEATURES = [
 
 function BrandPanel() {
   return (
-    <aside className="relative hidden w-[46%] max-w-2xl flex-col justify-between overflow-hidden bg-brand-graphite p-12 text-white lg:flex">
+    <aside className="relative hidden w-[46%] max-w-2xl flex-col justify-between overflow-hidden bg-brand-blue p-12 text-white lg:flex">
       {/* Depth: blue glow, coral ember, faint grid */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -left-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-brand-blue/45 blur-[120px]"
+        className="pointer-events-none absolute -left-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-white/20 blur-[120px]"
       />
       <div
         aria-hidden
