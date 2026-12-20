@@ -208,7 +208,7 @@ The delivery fee is charged per delivery and depends on distance. **Ops sets the
 
 ## ADR-027 — Two ways to get a rider: "Pick my rider" or "Fastest rider"
 
-**Status:** Accepted (2026-12-04) — built 2026-12-20 (`20251230090000`, F2.8; `feat/F2.8-fastest-rider`, not on hosted yet). Extends ADR-008 (the pick list stays).
+**Status:** Accepted (2026-12-04) — built 2026-12-20 (`20251230090000`, F2.8; PR #90, on hosted 2026-12-20). Extends ADR-008 (the pick list stays).
 
 Norte's selling point is that the customer chooses: a rider they know and trust (their *suki*), with their rating and fee, **or** speed. Big apps only broadcast; Norte offers both on the same errand.
 
