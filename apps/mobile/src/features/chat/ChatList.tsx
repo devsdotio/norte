@@ -23,6 +23,7 @@ import type { ChatThread } from "@/lib/errand-chat";
 
 import { useChats } from "./chat-context";
 import { openChat } from "./chat-nav";
+import { usePulse } from "./chat-motion";
 import { dayLabel, timeLabel } from "./chat-state";
 
 /** The Messages tab on either side: chats people can still write in (Current), and finished errands' chats (Past). */
@@ -64,20 +65,16 @@ export function ChatList() {
     >
       {error && threads ? <Notice key="error">{error}</Notice> : null}
 
-      {threads === null ? (
-        <Card key="loading">
-          {error ? (
-            <EmptyState
-              icon="cloud-offline-outline"
-              title="Couldn't load your messages"
-              body={error}
-              action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={() => void refresh()} />}
-            />
-          ) : (
-            <EmptyState icon="chatbubbles-outline" loading title="Loading messages…" />
-          )}
+      {threads === null && error ? (
+        <Card key="failed">
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="Couldn't load your messages"
+            body={error}
+            action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={() => void refresh()} />}
+          />
         </Card>
-      ) : threads.length === 0 ? (
+      ) : threads?.length === 0 ? (
         <Card key="empty">
           <EmptyState
             icon="chatbubbles-outline"
@@ -91,17 +88,22 @@ export function ChatList() {
         </Card>
       ) : null}
 
-      {threads && threads.length > 0 ? (
+      {(threads === null && !error) || (threads && threads.length > 0) ? (
         <Segmented
           key="tabs"
           accessibilityLabel="Messages"
           value={tab}
           onChange={setTab}
           segments={[
-            { key: "current", label: "Current", count: open.length },
+            { key: "current", label: "Current", count: threads ? open.length : undefined },
             { key: "past", label: "Past" },
           ]}
         />
+      ) : null}
+      {threads === null && !error ? (
+        <Card key="loading">
+          <LoadingRows />
+        </Card>
       ) : null}
       {threads && threads.length > 0 ? (
         <View key="list">
@@ -135,6 +137,33 @@ function Threads({ threads }: { threads: ChatThread[] }) {
         </FadeIn>
       ))}
     </Card>
+  );
+}
+
+/** Rows in ThreadRow's exact shape (40 avatar; label line with the time; caption line), breathing. */
+function LoadingRows() {
+  const pulse = usePulse(true);
+  return (
+    <Animated.View accessible accessibilityRole="progressbar" accessibilityLabel="Loading messages" style={{ opacity: pulse }}>
+      {[0.62, 0.48, 0.7].map((w, i) => (
+        <View key={i} style={[styles.row, i < 2 && styles.divider]}>
+          <View style={[styles.avatar, styles.bone]} />
+          <View style={styles.texts}>
+            <View style={styles.line}>
+              <View style={styles.boneLabel}>
+                <View style={[styles.boneBar, { width: `${w * 60}%` }]} />
+              </View>
+              <View style={styles.boneCaption}>
+                <View style={[styles.boneBar, { width: 36 }]} />
+              </View>
+            </View>
+            <View style={styles.boneCaption}>
+              <View style={[styles.boneBar, { width: `${w * 100}%` }]} />
+            </View>
+          </View>
+        </View>
+      ))}
+    </Animated.View>
   );
 }
 
@@ -251,6 +280,24 @@ const styles = StyleSheet.create({
   previewUnread: {
     fontFamily: font.bold,
     color: color.text,
+  },
+  bone: {
+    backgroundColor: color.border,
+  },
+  // A line of label (20) or caption (18) text; the bar is the height of its letters.
+  boneLabel: {
+    height: 20,
+    flex: 1,
+    justifyContent: "center",
+  },
+  boneCaption: {
+    height: 18,
+    justifyContent: "center",
+  },
+  boneBar: {
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: color.border,
   },
   badge: {
     minWidth: 20,

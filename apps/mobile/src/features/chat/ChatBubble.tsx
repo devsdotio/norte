@@ -4,7 +4,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon, TOUCH, color, depth, font, radius, space, type } from "@/components/kit";
 import type { ChatMessage } from "@/lib/errand-chat";
 
-import { Appear, useSendingPulse } from "./chat-motion";
+import { Appear, usePulse } from "./chat-motion";
 import { timeLabel, type Outgoing } from "./chat-state";
 import { ChatPhoto } from "./ChatPhoto";
 
@@ -84,7 +84,7 @@ export function OutgoingBubble({
   onDiscard: () => void;
 }) {
   const failed = outgoing.error !== null;
-  const pulse = useSendingPulse(!failed);
+  const pulse = usePulse(!failed);
   return (
     <View style={[styles.wrap, styles.right]}>
       <View

@@ -31,26 +31,26 @@ type AdminHeaderProps = {
  */
 export function AdminHeader({ section, title, actions, stats }: AdminHeaderProps) {
   return (
-    <header className="relative mb-6 animate-fade-in overflow-hidden rounded-b-4xl bg-graphite bg-sheen-dark px-5 pb-6 pt-5 text-white shadow-header lg:px-7">
+    <header className="relative mb-6 animate-fade-in overflow-hidden rounded-b-4xl bg-info bg-sheen-blue px-5 pb-6 pt-5 text-white shadow-header-blue lg:px-7">
       <HeaderGlow />
       <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <p className="flex items-center gap-2 text-caption text-graphite-fg">
+        <p className="flex items-center gap-2 text-caption text-white/85">
           <span>{section}</span>
-          <span aria-hidden className="h-1 w-1 rounded-full bg-graphite-muted" />
+          <span aria-hidden className="h-1 w-1 rounded-full bg-white/60" />
           <span className="inline-flex items-center gap-1">
             <MapPin aria-hidden className="h-3.5 w-3.5 text-accent" />
             Bogo City
           </span>
         </p>
         <div className="flex items-center gap-2">
-          <label className="flex h-10 min-w-0 flex-1 cursor-not-allowed items-center gap-2 rounded-2xl bg-graphite-raised px-3 shadow-well-dark lg:w-64 lg:flex-none">
-            <Search aria-hidden className="h-4 w-4 shrink-0 text-graphite-muted" />
+          <label className="flex h-10 min-w-0 flex-1 cursor-not-allowed items-center gap-2 rounded-2xl bg-white/15 px-3 lg:w-64 lg:flex-none">
+            <Search aria-hidden className="h-4 w-4 shrink-0 text-white/70" />
             <span className="sr-only">Search (coming soon)</span>
             <input
               type="search"
               disabled
               placeholder="Search — coming soon"
-              className="w-full min-w-0 cursor-not-allowed bg-transparent text-sm text-white outline-none placeholder:text-graphite-muted"
+              className="w-full min-w-0 cursor-not-allowed bg-transparent text-sm text-white outline-none placeholder:text-white/70"
             />
           </label>
           <button
@@ -58,7 +58,7 @@ export function AdminHeader({ section, title, actions, stats }: AdminHeaderProps
             disabled
             title="Notifications — coming soon"
             aria-label="Notifications (coming soon)"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-graphite-raised text-graphite-muted shadow-tile"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white/70"
           >
             <Bell aria-hidden className="h-[18px] w-[18px]" />
           </button>
@@ -90,30 +90,31 @@ function StatTile({ stat, index }: { stat: HeaderStat; index: number }) {
   return (
     <div
       className={cn(
-        "flex min-w-0 animate-rise-in flex-col rounded-2xl bg-graphite-raised bg-sheen-dark px-4 py-3.5 shadow-tile",
+        "flex min-w-0 animate-rise-in flex-col rounded-2xl bg-white/15 px-4 py-3.5",
         `stagger-${Math.min(index + 1, 6)}`,
       )}
     >
-      <dt className="text-caption text-graphite-muted">{stat.label}</dt>
+      <dt className="text-caption text-white/80">{stat.label}</dt>
       <dd
         className={cn(
           "mt-1 truncate text-title tabular-nums",
-          stat.tone === "accent" ? "text-accent" : "text-white",
+          // Coral text on blue is too faint; the soft coral reads.
+          stat.tone === "accent" ? "text-accent-soft" : "text-white",
         )}
       >
         {stat.value}
       </dd>
-      {stat.note ? <dd className="mt-0.5 truncate text-caption text-graphite-fg/80">{stat.note}</dd> : null}
+      {stat.note ? <dd className="mt-0.5 truncate text-caption text-white/80">{stat.note}</dd> : null}
     </div>
   );
 }
 
-/** Faint coral/blue light in the block's corner, like the sign-in hero. Decorative. */
+/** Faint white light in the block's corner, like the sign-in hero. Decorative. */
 export function HeaderGlow() {
   return (
     <span
       aria-hidden
-      className="pointer-events-none absolute -right-24 -top-32 h-72 w-72 rounded-full bg-info/25 blur-3xl"
+      className="pointer-events-none absolute -right-24 -top-32 h-72 w-72 rounded-full bg-white/15 blur-3xl"
     />
   );
 }
