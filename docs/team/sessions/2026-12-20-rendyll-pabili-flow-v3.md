@@ -83,8 +83,9 @@ spec, then build it in small PRs. This session covered the spec and PRs 1–3 of
   - the customer door card shows the code and what to pay.
 
 ## For Dev B
-- **Migration order on hosted:** push your `20251227090000_rider_decline_reason.sql` before
-  `20251228090000_handoff_code_and_arrival.sql`. Neither is on hosted yet.
+- **Both migrations are on hosted (2026-12-20):** your `20251227090000_rider_decline_reason.sql`, then
+  `20251228090000_handoff_code_and_arrival.sql`, pushed in that order. All 39 SQL test files then passed on
+  hosted (rolled back).
 - `rider_submit_receipt` now takes 7 arguments (`…, p_lng, p_lat` with defaults). The old 5-argument
   version is dropped, so 5-argument calls still resolve. The app retries without the location on
   `PGRST202`.
