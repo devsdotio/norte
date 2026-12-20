@@ -31,6 +31,8 @@ export type MapMessage =
   /** The map has finished drawing its tiles after the pins were set (the host stops showing "Loading map…"). */
   | { type: "drawn" }
   | { type: "center"; lng: number; lat: number; zoom: number }
+  /** A marker was tapped; `id` is the pin id the host set. */
+  | { type: "pin"; id: string }
   | { type: "error"; message: string };
 
 /** Commands the app sends to the page. */
@@ -61,6 +63,9 @@ export function parseMapMessage(raw: unknown): MapMessage | null {
   if (m.type === "drawn") return { type: "drawn" };
   if (m.type === "center" && inWorld(m.lng, m.lat) && finite(m.zoom)) {
     return { type: "center", lng: m.lng as number, lat: m.lat as number, zoom: m.zoom };
+  }
+  if (m.type === "pin" && typeof m.id === "string" && m.id.length > 0 && m.id.length <= 64) {
+    return { type: "pin", id: m.id };
   }
   if (m.type === "error") {
     return { type: "error", message: typeof m.message === "string" ? m.message.slice(0, 200) : "map error" };
@@ -259,8 +264,27 @@ export function buildMapHtml(opts: MapPageOptions): string {
     map.easeTo({ center: [lng, lat], zoom: Math.min(map.getZoom() + 1.5, 17), duration: 450 });
     return true;
   }
-  map.on("click", function (e) { zoomToRider(e.originalEvent && e.originalEvent.target); });
-  document.addEventListener("click", function (e) { zoomToRider(e.target); }, true);
+  // Tap any marker to tell the host which pin it was. Works on read-only maps too: the map's own click
+  // (interactive map) and a plain DOM click (read-only map, where the map does not cancel touchstart).
+  var lastPin = 0;
+  function tapPin(target) {
+    if (Date.now() - lastPin < 400) return false;
+    var el = target && target.closest ? target.closest(".maplibregl-marker") : null;
+    var id = el && el.dataset ? el.dataset.pinId : null;
+    if (typeof id !== "string" || !id) return false;
+    lastPin = Date.now();
+    send({ type: "pin", id: id });
+    return true;
+  }
+  map.on("click", function (e) {
+    var t = e.originalEvent && e.originalEvent.target;
+    zoomToRider(t);
+    tapPin(t);
+  });
+  document.addEventListener("click", function (e) {
+    zoomToRider(e.target);
+    tapPin(e.target);
+  }, true);
 
   var markers = [];
   function ok(n) { return typeof n === "number" && isFinite(n); }
@@ -300,7 +324,10 @@ export function buildMapHtml(opts: MapPageOptions): string {
       var marker = typeof p.label === "string"
         ? new maplibregl.Marker({ element: badge(p), anchor: "bottom" })
         : new maplibregl.Marker({ color: cfg.colors[p.kind] });
-      markers.push(marker.setLngLat([p.lng, p.lat]).addTo(map));
+      marker.setLngLat([p.lng, p.lat]).addTo(map);
+      var mel = marker.getElement();
+      if (mel) mel.dataset.pinId = String(p.id).slice(0, 64);
+      markers.push(marker);
       bounds.extend([p.lng, p.lat]);
     });
     // Tell the host once everything in view has drawn; the repaint makes sure "idle" fires even if nothing moved.

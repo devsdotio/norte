@@ -38,8 +38,8 @@ same screen. Doc drift in WORKBOARD, PHASE1_STATUS and FEATURES fixed first (com
 ## Decisions / notes
 - Fastest rider is offered only when `fare_basis` is not `rider_store_dropoff` (ADR-027).
 - No re-request: after the fallback the customer picks from the list (as the spec says).
-- Map rider markers do not highlight a card on tap (map-html has no marker tap message yet); the list stays
-  under the map in Map view.
+- Map markers send a `pin` message on tap (`map-html.ts`, `onPinPress` on `NorteMap`). In the picker, tapping a
+  rider marker highlights that rider's card with a blue border; the list stays under the map in Map view.
 - Lock order for offers: errand row first, then the offer and the rider's presence.
 
 ## Hosted SQL run (same day)

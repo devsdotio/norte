@@ -1,5 +1,5 @@
 import { PHASE1_BOGO, centavosToPhp, formatRatingAverage } from "@norte/shared";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import {
@@ -49,6 +49,8 @@ type RiderPickerProps = {
   mapPins?: MapPin[];
 };
 
+const NO_PINS: MapPin[] = [];
+
 function distance(m: number) {
   return m < 1000 ? `${Math.round(m)} m away` : `${(m / 1000).toFixed(1)} km away`;
 }
@@ -68,9 +70,25 @@ export function RiderPicker({
   onRefresh,
   showFloat = true,
   fastest = null,
-  mapPins = [],
+  mapPins = NO_PINS,
 }: RiderPickerProps) {
   const [view, setView] = useState<"list" | "map">("list");
+  const [selectedRiderId, setSelectedRiderId] = useState<string | null>(null);
+  const riderPins = useMemo<MapPin[]>(
+    () =>
+      (riders ?? []).flatMap((r) =>
+        r.snapLng != null && r.snapLat != null
+          ? [{ id: `rider:${r.riderId}`, kind: "rider" as const, lng: r.snapLng, lat: r.snapLat }]
+          : [],
+      ),
+    [riders],
+  );
+  // Stable while the list is unchanged, so picking a rider does not refit the map.
+  const pins = useMemo<MapPin[]>(() => [...mapPins, ...riderPins], [mapPins, riderPins]);
+  function onPinPress(pinId: string) {
+    if (!pinId.startsWith("rider:")) return;
+    setSelectedRiderId(pinId.slice("rider:".length));
+  }
 
   if (matching) {
     return (
@@ -107,18 +125,14 @@ export function RiderPicker({
     );
   }
 
-  const riderPins: MapPin[] = riders.flatMap((r) =>
-    r.snapLng != null && r.snapLat != null
-      ? [{ id: `rider:${r.riderId}`, kind: "rider" as const, lng: r.snapLng, lat: r.snapLat }]
-      : [],
-  );
   const canMap = riderPins.length > 0;
   const center = mapPins[0] ?? riderPins[0] ?? { lng: PHASE1_BOGO.mapCenter.lng, lat: PHASE1_BOGO.mapCenter.lat };
 
   const cards = riders.map((rider) => {
     const tier = TIER[rider.vehicleTier] ?? { label: `Tier ${rider.vehicleTier}`, icon: "bicycle" as const };
+    const selected = selectedRiderId === rider.riderId;
     return (
-      <Card key={rider.riderId} style={styles.row}>
+      <Card key={rider.riderId} style={[styles.row, selected && styles.rowSelected]}>
         <View style={styles.avatar}>
           <Icon name={tier.icon} size={24} color={color.graphite} />
         </View>
@@ -218,12 +232,15 @@ export function RiderPicker({
             initialZoom={14}
             interactive={false}
             cooperative
-            pins={[...mapPins, ...riderPins]}
+            pins={pins}
             fitPins
+            onPinPress={onPinPress}
             style={styles.map}
             accessibilityLabel="Map of nearby riders"
           />
-          <Text style={styles.mapHint}>Riders are shown by area, not their exact spot.</Text>
+          <Text style={styles.mapHint}>
+            Riders are shown by area, not their exact spot. Tap a rider marker to highlight their card.
+          </Text>
         </Card>
       ) : null}
 
@@ -243,6 +260,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+  },
+  rowSelected: {
+    borderColor: color.blue,
   },
   avatar: {
     width: 52,
