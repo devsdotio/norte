@@ -118,6 +118,8 @@ export type CustomerHomeViewProps = {
   onCancelErrand: () => void;
   onOpenReceipt: () => void;
   onOpenDropoffPhoto?: () => void;
+  /** ADR-050/051: the handoff code and when the rider said "I'm here". */
+  handoff?: { code: string | null; arrivedAt: string | null } | null;
   onSelectRider: (riderId: string) => void;
   onReloadRiders: () => void;
   /**
@@ -337,6 +339,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             onCancel={p.onCancelErrand}
             onOpenReceipt={p.onOpenReceipt}
             onOpenDropoffPhoto={p.onOpenDropoffPhoto}
+            handoff={p.handoff}
             afterStatus={
               p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state) ? (
                 <View key={p.errand.id} style={{ gap: space.md }}>

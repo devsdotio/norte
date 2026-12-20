@@ -108,8 +108,8 @@ end $$;
 grant execute on function pg_temp.settle(text) to public;
 
 -- 0. Signature -------------------------------------------------------------------------------
-select ok(has_function_privilege('authenticated', 'public.rider_submit_receipt(uuid, text, text, bigint, boolean)', 'execute')
-          and not has_function_privilege('anon', 'public.rider_submit_receipt(uuid, text, text, bigint, boolean)', 'execute'),
+select ok(has_function_privilege('authenticated', 'public.rider_submit_receipt(uuid, text, text, bigint, boolean, double precision, double precision)', 'execute')
+          and not has_function_privilege('anon', 'public.rider_submit_receipt(uuid, text, text, bigint, boolean, double precision, double precision)', 'execute'),
   'riders can submit receipts; anonymous callers cannot');
 select is((select count(*)::int from pg_proc where proname = 'rider_submit_receipt' and pronamespace = 'public'::regnamespace), 1,
   'the four-argument rider_submit_receipt is gone');

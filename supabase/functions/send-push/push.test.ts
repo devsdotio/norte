@@ -70,8 +70,8 @@ describe("messages", () => {
   });
 
   it("matches the push_outbox.kind check in the migration", () => {
-    // The newest migration that sets the check (F6.5 added "budget_request" and "budget_answer").
-    const sql = readFileSync(new URL("../../migrations/20251218090000_goods_budget_requests.sql", import.meta.url), "utf8");
+    // The newest migration that sets the check (ADR-051 added "rider_arrived").
+    const sql = readFileSync(new URL("../../migrations/20251228090000_handoff_code_and_arrival.sql", import.meta.url), "utf8");
     const check = /push_outbox_kind_check check \(kind in \(([\s\S]*?)\)\)/.exec(sql)?.[1] ?? "";
     const kinds = [...check.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
     assert.deepEqual(kinds, [...PUSH_KINDS].sort());

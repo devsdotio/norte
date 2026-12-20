@@ -3,12 +3,12 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-20 · by Torresypther with Claude Code (merged staging into `xyp-frontend`; before that Rendyll: F7.4 support contact, Padeliver parcel cases)
+**Last updated:** 2026-12-20 · by Rendyll with Claude Code (Pabili flow v3: stepper and fast receipt merged, door handoff PR #87; before that Torresypther merged staging into `xyp-frontend`)
 
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
-- Pabili flow v3 (F2.1 / F2.5 / F2.6 / F3.4) · `docs/pabili-flow-v3-spec` · 2026-12-19 · spec drafted, not approved · `docs/superpowers/specs/2026-12-19-pabili-flow-v3-design.md`: 4-step order stepper + recent orders + Order again, item photos, rider fast receipt (camera → total → swipe), "I'm here" within 200 m + 4-digit handoff code checked on the server + 5-min fallback for ops review · no new errand status, code check behind an ops switch so installed builds keep working · decisions 2026-12-19: rider-picks-store keeps the fixed no-store fee, no customer trip fee, code on every errand, abono repayment deferred · **PR 1 touches `request.tsx`: coordinate with Dev B**
+- Pabili flow v3 (F2.1 / F2.5 / F3.4) · spec `docs/superpowers/specs/2026-12-19-pabili-flow-v3-design.md` (#82) · PR 1 stepper (#83) and PR 2 fast receipt (#84) merged to staging, promoted to main (#85) · **PR 3 door handoff (#87) open against staging**, `feat/F3.4-handoff-code`: "I'm here" within 200 m + photo + swipe for every drop-off; 4-digit code only on a rider-fronted Pabili whose receipt reaches the ops amount (Settings, blank = never; decided 2026-12-20, ADR-050/051) · migrations `20251227090000` (Dev B's decline reasons) and `20251228090000` **on hosted 2026-12-20** (all 39 SQL files pass there, rolled back) · ops: leave Settings → Handoff code blank until the app build ships · none tried on a phone; Maestro flows updated, not run · next: PR 4 item photos, PR 5 F2.8 fastest rider · log `sessions/2026-12-20-rendyll-pabili-flow-v3.md`
 - F7.4 support contact (pilot-safety PR 4) · `feat/F7.4-support-contact` · 2026-12-19 · merged to staging (#80) · ops sets a support phone / Facebook link in admin Settings; Call Norte / Message on Facebook buttons wherever the app says to contact Norte, before sign-in too · migration `20251226090000` on hosted 2026-12-19 · **ops must enter the real phone / Facebook link in admin Settings** · no button until ops enters a value · not tried on a phone
 - F3.4 / F7.4 Padeliver parcel cases (ADR-049) · `fix/padeliver-cancel-case` · 2026-12-19 · merged to staging (#78) · an ops cancel of a Padeliver in `picking_up`/`in_transit` opens a parcel "to settle" case (custody only, no amounts; reuses `errand_cancel_cases` with `kind`); admin To settle list shows it and offers parcel outcomes · migration `20251225090000` on hosted 2026-12-19
 - Photo leftovers · `fix/photo-leftovers` · 2026-12-19 · merged to staging (#76) · riders' retaken/refused receipt photos and replaced drop-off photos are removed once the real one is recorded; a retried chat send uploads its photo once · migration `20251224090000` on hosted 2026-12-19, app change ships with the next build · not tried on a phone
@@ -103,6 +103,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-20 · Rendyll · Pabili order stepper + recent orders + Order again (#83) and rider fast receipt: camera → total → swipe (#84); staging promoted to main (#85); Dev B's PR 86 merged to staging
 - 2026-12-13 · Torresypther · `xyp-frontend` fast-forwarded to `main` (PR 53); deps installed, typecheck + 896 tests pass
 - 2026-12-12 · Rendyll · One app "Norte" with a welcome choice, rider tabs + earnings and in-errand chat (PRs 48–51). Dev B: the hold on `entry-route.ts`, `rider-entry.tsx`, `launch-ready.ts`, `auth-context.tsx` and the `(auth)` screens is over
 - 2026-12-10 · Rendyll · Merged Dev B's winged-F logo + launch splash into staging (PR 39); `xyp-frontend` has nothing left that staging lacks
@@ -111,15 +112,3 @@
 
 - 2026-12-06 · Torresypther · Tab bar: active tab labelled in blue, others icon-only (`ede529b`, not pushed)
 - 2026-12-06 · Torresypther · Merged staging (customer trust, PR 32–33) into `xyp-frontend`; Request-screen conflict resolved
-
-- 2026-12-05 · Rendyll · Customer trust (F1.2 / F1.11 / F2.4 partial, PR 32): name + privacy consent, ₱300 starter cap, rider track record, admin Customers page; migrations on hosted
-- 2026-12-05 · Rendyll · Realtime fix: rider errands channel crash (PR 31)
-- 2026-12-05 · Rendyll · Admin UI refresh, dashboard charts (PR 30)
-- 2026-12-03 · Torresypther · Rider registration: ID number formatted per ID type, sample placeholders, pending-review dialog after submit, step-strip / a11y fixes
-- 2026-12-03 · Torresypther · Hosted: applied `20251202120000_customer_addresses`, `20251203090000`, `20251203100000`; `kyc-upload` v2 (accepts `vehicle_photo`)
-- 2026-12-03 · Torresypther · F1.7 unit photo for every tier, make/model/color dropped (`90f22c7`)
-- 2026-12-03 · Torresypther · Rider registration: inputs kept on Back, pinned step strip, save-time validation (`20251203090000`), friendly RPC errors (`dc8f5e2`)
-- 2026-12-01 · Rendyll · F1.8 trust lock: one account per person, KYC gates, RPC-only rider writes, SQL tests (173), e2e script, test guard in CI
-- 2026-12-01 · Rendyll · Verified the blueprint-alignment tree: typecheck/tests pass, fixed `app.config.ts`, removed remaining old-palette colors, heading weights
-- 2026-12-01 · Claude · Blueprint ↔ repo alignment (ADR-019/020/021), blueprint brand applied, AI workflow (`setup/claude-code/`, `docs/team/`, Obsidian index)
-- 2026-12-01 · Rendyll · KYC v2 (per-document review, in-app camera, unit details, duplicate flags) + `kyc-upload` re-encode (ADR-017/018)

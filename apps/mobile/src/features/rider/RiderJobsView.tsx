@@ -17,6 +17,7 @@ import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 
 import {
   ActiveJobCard,
+  type DoorForm,
   type DropoffForm,
   type PinReportForm,
   type ReceiptForm,
@@ -31,6 +32,7 @@ import { IncomingJobCard } from "./IncomingJobCard";
 import { RiderStatusChip } from "./RiderStatusChip";
 import { PastJobsList, type PastJobs } from "./PastJobsList";
 import { PinReportDialog } from "./PinReportDialog";
+import { HandoffFallbackDialog, type HandoffFallbackDialogProps } from "./HandoffFallbackDialog";
 import { ReleaseJobDialog } from "./ReleaseJobDialog";
 
 export type JobsTab = "current" | "past";
@@ -56,6 +58,10 @@ export type RiderJobsViewProps = {
   receiptFor: (job: ErrandRow) => ReceiptForm;
   settleFor: (job: ErrandRow) => SettleForm;
   dropoffFor: (job: ErrandRow) => DropoffForm;
+  /** ADR-050/051 — "I'm here" and the handoff code. */
+  doorFor: (job: ErrandRow) => DoorForm;
+  /** "Can't get the code?" (spec 2026-12-19 §4.6). */
+  fallbackDialog?: HandoffFallbackDialogProps;
   pinReportFor: (job: ErrandRow) => PinReportForm;
   /** F6.5 — the budget box on a Pabili being bought with the rider's cash. */
   budgetFor?: (job: ErrandRow) => BudgetForm | undefined;
@@ -136,6 +142,7 @@ export function RiderJobsView(p: RiderJobsViewProps) {
 
       <PinReportDialog key="pin-dialog" {...p.pinDialog} />
       {p.releaseDialog ? <ReleaseJobDialog key="release-dialog" {...p.releaseDialog} /> : null}
+      {p.fallbackDialog ? <HandoffFallbackDialog key="fallback-dialog" {...p.fallbackDialog} /> : null}
     </AppScreen>
   );
 }
@@ -194,6 +201,7 @@ function CurrentJobs(p: RiderJobsViewProps) {
                 receipt={p.receiptFor(job)}
                 settle={p.settleFor(job)}
                 dropoff={p.dropoffFor(job)}
+                door={p.doorFor(job)}
                 pinReport={p.pinReportFor(job)}
                 release={p.releaseFor?.(job)}
                 budget={p.budgetFor?.(job)}

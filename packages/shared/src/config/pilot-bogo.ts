@@ -22,6 +22,12 @@ export const PHASE1_BOGO = {
   shortTripMeters: 150,
   /** Customers with this many wrong-pin reports from riders are flagged for ops review (ADR-031). */
   wrongPinFlagReports: 2,
+  /** "I'm here" works only this close to the drop-off pin (ADR-051). Mirrored in `rider_arrive_dropoff`. */
+  dropoffArrivalMeters: 200,
+  /** "Can't get the code?" opens this long after "I'm here" (spec 2026-12-19 §4.6). Mirrored in `handoff_fallback_check`. */
+  handoffFallbackWaitMinutes: 5,
+  /** Wrong handoff codes before the code locks (ADR-050). Mirrored in `rider_check_handoff_code`. */
+  handoffCodeMaxTries: 5,
   /** New customers: max goods value (PHP) per errand until they have enough delivered errands (F1.2). */
   newCustomerGoodsCapPhp: 300,
   /** Delivered errands after which the new-customer goods cap lifts (F1.2). */

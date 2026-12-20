@@ -99,6 +99,8 @@ export async function submitErrandReceipt(input: {
   goodsTotalCentavos: number;
   /** F1.2 — the rider confirmed a total over the new customer's goods cap. */
   confirmOverCap?: boolean;
+  /** Where the items were bought (spec 2026-12-19 §4.3), when the phone already has a fix. Never blocks the receipt. */
+  purchasePoint?: { lat: number; lng: number } | null;
 }): Promise<{ errand?: { id: string; status: ErrandStatus }; error?: string; kind?: RiderErrorKind }> {
   if (PROTOTYPE_MODE) return proto.submitErrandReceipt(input);
   const mimeType = resolveKycMime(input.fileUri, input.mimeType);
@@ -124,13 +126,22 @@ export async function submitErrandReceipt(input: {
   }
   const path = uploaded.path;
 
-  const { data, error } = await supabase.rpc("rider_submit_receipt", {
+  const args = {
     p_errand_id: input.errandId,
     p_storage_path: path,
     p_mime_type: mimeType,
     p_goods_total_centavos: input.goodsTotalCentavos,
     p_confirm_over_cap: input.confirmOverCap ?? false,
-  });
+  };
+  const point = input.purchasePoint;
+  let { data, error } = await supabase.rpc(
+    "rider_submit_receipt",
+    point ? { ...args, p_lng: point.lng, p_lat: point.lat } : args,
+  );
+  // A project without 20251228090000 has no location arguments: send the receipt without them.
+  if (error && point && error.code === "PGRST202") {
+    ({ data, error } = await supabase.rpc("rider_submit_receipt", args));
+  }
 
   if (error) {
     // Read the raw token first: friendlyError hides unknown tokens in production.

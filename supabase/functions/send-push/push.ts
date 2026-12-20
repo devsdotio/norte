@@ -70,6 +70,8 @@ export const MESSAGES: Record<string, MessageText> = {
   delivered: { title: "Delivered", body: "Your errand is done. Thanks for using Norte." },
   errand_cancelled: { title: "Errand cancelled", body: "Your errand was cancelled. Open Norte for details." },
   budget_request: { title: "Your rider needs a bigger budget", body: "Open Norte to approve it or keep your budget." },
+  // ADR-051. Never the handoff code: it shows on a locked screen.
+  rider_arrived: { title: "Your rider is here", body: "Your rider is at your drop-off. Open Norte to see what to pay." },
   // Either side (F5.5). The message itself is never in the push: it shows on a locked screen.
   message: {
     title: "New message",
