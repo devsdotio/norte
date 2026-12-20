@@ -50,7 +50,7 @@ import type { CustomerAddress } from "@/lib/customer-address";
 import type { CreditLedgerRow, CreditSummary, TopupRequestRow, TopupSettings } from "@/lib/rider-credit";
 import type { DeliveryQuote, RiderFeeQuote } from "@/lib/delivery-quote";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
-import type { ErrandCustomer, ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
+import type { ErrandCustomer, ErrandRow, FastestOfferState, NearbyRider, PabiliCategory } from "@/lib/errands";
 import type { PastJob } from "@/lib/rider-earnings";
 import type { RiderErrorKind } from "@/lib/rider-errors";
 import type { RiderKycDocumentRow } from "@/lib/kyc-upload";
@@ -721,6 +721,64 @@ export async function matchNearbyRiders(input: {
       ? SAMPLE_RIDERS.filter((r) => r.availableFloatCentavos >= input.estimatedGoodsCentavos)
       : SAMPLE_RIDERS,
   };
+}
+
+// F2.8 — Fastest rider offers (simulated: a nearby rider accepts after a few seconds).
+const protoFastest = new Map<string, { round: number; expiresAt: string; startedAt: number; status: "offers_open" | "assigned" | "fallback" }>();
+
+export async function requestFastestRider(
+  errandId: string,
+): Promise<{ offerCount?: number; round?: number | null; expiresAt?: string | null; error?: string }> {
+  await protoDelay(500);
+  const errand = store.errands.get(errandId);
+  if (!errand) return { error: "That request no longer exists." };
+  if (protoFastest.has(errandId)) return { error: "Fastest rider was already tried for this errand. Pick from the list." };
+  const riders = (await matchNearbyRiders(errand)).riders ?? [];
+  const expiresAt = new Date(Date.now() + PHASE1_BOGO.fastestRiderOfferSeconds * 1000).toISOString();
+  if (riders.length === 0) {
+    protoFastest.set(errandId, { round: 2, expiresAt, startedAt: Date.now(), status: "fallback" });
+    return { offerCount: 0, round: 2, expiresAt: null };
+  }
+  protoFastest.set(errandId, { round: 1, expiresAt, startedAt: Date.now(), status: "offers_open" });
+  return { offerCount: Math.min(riders.length, PHASE1_BOGO.fastestRiderOffers), round: 1, expiresAt };
+}
+
+export async function fetchFastestOfferState(errandId: string): Promise<{ data?: FastestOfferState; error?: string }> {
+  await protoDelay(120);
+  const fastest = protoFastest.get(errandId);
+  const errand = store.errands.get(errandId);
+  if (!fastest || !errand) return { data: { status: "none", round: null, offerCount: 0, expiresAt: null } };
+  if (fastest.status === "offers_open" && Date.now() - fastest.startedAt > 6000) {
+    const riders = (await matchNearbyRiders(errand)).riders ?? [];
+    const first = riders[0];
+    if (first) {
+      await selectRider(errandId, first.riderId);
+      fastest.status = "assigned";
+    } else fastest.status = "fallback";
+  }
+  if (fastest.status === "assigned" || fastest.status === "fallback" || errand.status !== ErrandStatus.AwaitingRider) {
+    return {
+      data: {
+        status: fastest.status === "fallback" ? "fallback" : "assigned",
+        round: fastest.round,
+        offerCount: 0,
+        expiresAt: null,
+      },
+    };
+  }
+  return { data: { status: "offers_open", round: fastest.round, offerCount: 1, expiresAt: fastest.expiresAt } };
+}
+
+export async function fetchOpenOffers(): Promise<{ errands?: ErrandRow[]; error?: string }> {
+  return { errands: [] };
+}
+
+export async function acceptOffer(_offerId: string): Promise<{ errand?: ErrandRow; error?: string }> {
+  return { error: "That offer is no longer available." };
+}
+
+export async function declineOffer(_offerId: string): Promise<{ error?: string }> {
+  return {};
 }
 
 export async function selectRider(errandId: string, riderId?: string): Promise<{ errand?: ErrandRow; error?: string }> {

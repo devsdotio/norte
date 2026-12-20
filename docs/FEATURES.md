@@ -38,7 +38,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F2.5 | Receipt capture & purchased status | Rider | 1 | [x] |
 | F2.6 | Door settlement (goods actual + delivery fee; COD) | Customer / Rider | 1 | [x] |
 | F2.7 | Store list + search: "anywhere" default, recent stores, ops-checked `stores`, Google search on tap, customer-added stores reviewed by ops (ADR-037; merchant seed) | Customer / Admin | 1 | [ ] |
-| F2.8 | "Fastest rider": offer to the closest eligible riders, first to accept wins (ADR-027) | Customer / Rider | 1 | [ ] |
+| F2.8 | "Fastest rider": offer to the closest eligible riders, first to accept wins (ADR-027) — built, migration `20251230090000` not on hosted yet | Customer / Rider | 1 | [~] |
 | F2.9 | Pabili service fee by item-budget band, set per zone, 100% to rider (ADR-029) | Customer / Admin | 1 | [x] |
 
 ## 1.3 Norte Padeliver (pickup only)
@@ -89,7 +89,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 |----|---------|------|-------|--------|
 | F7.1 | Live trip share URL | Customer | 1 | [ ] |
 | F7.2 | Emergency SOS | Customer / Rider | 1 | [ ] |
-| F7.3 | Ratings (blind, both ways, "Top rider" badge, rider fault on cancel cases — ADR-040) & incident reports — part 1 (customer rates rider, server both ways) built, migration on hosted | Customer / Rider | 1 | [ ] |
+| F7.3 | Ratings (blind, both ways, "Top rider" badge, rider fault on cancel cases — ADR-040) & incident reports — part 1 (customer rates rider, server both ways) built, migration on hosted | Customer / Rider | 1 | [~] |
 | F7.4 | Web admin (KYC, riders, zones, settings; disputes not built) | Admin | 1 | [~] |
 | F7.5 | Fare configuration per zone: flat / per-km / bands, distance basis, versioned (ADR-026; hosted Bogo ₱5 + ₱2/km, seed flat ₱55) | Admin | 1 | [~] |
 | F7.6 | Rider top-up approval (GCash reference number) + credit adjustments with reason (ADR-028) | Admin | 1 | [x] |
@@ -115,4 +115,4 @@ The blueprint's Food & Mart marketplace. Not in the Bogo pilot; the F2.7 store l
 | F9.2 | Rider rewards: milestone commission-free jobs, weekly goal credit; promo credit for discounts (cash-out later) | Rider | 1 | [ ] |
 | F9.3 | Referrals: customer codes, rider codes/QR, limits | Customer / Rider | 1 | [ ] |
 | F9.4 | Reward rules, monthly budget, counted-errand checks, reports (web-admin) | Admin | 1 | [ ] |
-| F9.5 | Suki riders: save a rider after 3 errands, book them directly (ADR-045) — built, migrations on hosted | Customer / Rider | 1 | [ ] |
+| F9.5 | Suki riders: save a rider after 3 errands, book them directly (ADR-045) — built, migrations on hosted | Customer / Rider | 1 | [~] |

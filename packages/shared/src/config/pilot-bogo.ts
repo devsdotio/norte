@@ -45,6 +45,11 @@ export const PHASE1_BOGO = {
   creditTopupMaxPhp: 5000,
   /** Rider must confirm within this window after customer selects */
   riderConfirmTimeoutSeconds: 300,
+  /** F2.8 Fastest rider (ADR-027): offers to the closest 5 eligible riders within 5 km, 45 s; widen once to 8 km. Mirrored in `fastest_make_offers`. */
+  fastestRiderOffers: 5,
+  fastestRiderRadiusMeters: 5000,
+  fastestRiderWidenRadiusMeters: 8000,
+  fastestRiderOfferSeconds: 45,
   /** Rider decline → customer re-picks (no auto-dispatch) */
   autoReassignOnDecline: false,
   /** Foreground GPS refresh while rider is online (seconds). See docs/SCALABILITY.md */

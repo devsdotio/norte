@@ -63,6 +63,20 @@ describe("parseMapMessage", () => {
     expect(html).toContain('map.once("idle"');
     expect(html).toContain('send({ type: "drawn" })');
   });
+
+  it("accepts a marker tap with a valid pin id and drops the rest", () => {
+    expect(parseMapMessage(msg({ type: "pin", id: "rider:abc" }))).toEqual({ type: "pin", id: "rider:abc" });
+    expect(parseMapMessage(msg({ type: "pin", id: "" }))).toBeNull();
+    expect(parseMapMessage(msg({ type: "pin", id: 3 }))).toBeNull();
+    expect(parseMapMessage(msg({ type: "pin", id: "x".repeat(65) }))).toBeNull();
+    expect(parseMapMessage(msg({ type: "pin" }))).toBeNull();
+  });
+
+  it("tags markers with their pin id and sends a tap message", () => {
+    const html = buildMapHtml(opts);
+    expect(html).toContain("mel.dataset.pinId");
+    expect(html).toContain('send({ type: "pin", id: id })');
+  });
 });
 
 describe("map commands", () => {

@@ -43,9 +43,9 @@ export function sampleErrandCustomer(goodsCapCentavos: number | null): ErrandCus
 }
 
 export const SAMPLE_RIDERS: NearbyRider[] = [
-  { riderId: "demo-rider-1", vehicleTier: 2, distanceMeters: 420, availableFloatCentavos: 150_000, ratingAverage: 4.86, ratingCount: 23 },
-  { riderId: "demo-rider-2", vehicleTier: 1, distanceMeters: 780, availableFloatCentavos: 50_000, ratingAverage: 4.5, ratingCount: 6 },
-  { riderId: "demo-rider-3", vehicleTier: 4, distanceMeters: 1_650, availableFloatCentavos: 500_000 },
+  { riderId: "demo-rider-1", vehicleTier: 2, distanceMeters: 420, availableFloatCentavos: 150_000, ratingAverage: 4.86, ratingCount: 23, snapLng: 124.00675, snapLat: 11.0525 },
+  { riderId: "demo-rider-2", vehicleTier: 1, distanceMeters: 780, availableFloatCentavos: 50_000, ratingAverage: 4.5, ratingCount: 6, snapLng: 124.00225, snapLat: 11.04775 },
+  { riderId: "demo-rider-3", vehicleTier: 4, distanceMeters: 1_650, availableFloatCentavos: 500_000, snapLng: 124.009, snapLat: 11.04775 },
 ];
 
 export const SAMPLE_RECEIPT: ErrandReceiptRow = {

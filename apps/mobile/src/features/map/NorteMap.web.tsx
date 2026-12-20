@@ -36,6 +36,8 @@ export function NorteMap(props: NorteMapProps) {
   const autoRetries = useRef(0);
   const onCenter = useRef(props.onCenterChange);
   onCenter.current = props.onCenterChange;
+  const onPin = useRef(props.onPinPress);
+  onPin.current = props.onPinPress;
 
   const html = useMemo(
     () => buildMapHtml({ center: initialCenter, zoom: initialZoom ?? 15, interactive, cooperative, padding: props.viewPadding, colors: PIN_COLORS }),
@@ -69,6 +71,7 @@ export function NorteMap(props: NorteMapProps) {
         } else setFailed(true);
       }
       else if (m.type === "center") onCenter.current?.({ lng: m.lng, lat: m.lat });
+      else if (m.type === "pin") onPin.current?.(m.id);
     }
     host.addEventListener("message", onMessage);
     return () => host.removeEventListener("message", onMessage);

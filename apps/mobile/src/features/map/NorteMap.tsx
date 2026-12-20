@@ -68,6 +68,8 @@ export type NorteMapProps = {
   viewPadding?: MapPadding;
   /** Map centre after each move (the picker's pin is the centre). */
   onCenterChange?: (center: MapPoint) => void;
+  /** A marker was tapped; the argument is the pin id set in `pins`. */
+  onPinPress?: (pinId: string) => void;
   style?: StyleProp<ViewStyle>;
   ref?: Ref<NorteMapHandle>;
   accessibilityLabel?: string;
@@ -91,6 +93,8 @@ export function NorteMap(props: NorteMapProps) {
   const autoRetries = useRef(0);
   const onCenter = useRef(props.onCenterChange);
   onCenter.current = props.onCenterChange;
+  const onPin = useRef(props.onPinPress);
+  onPin.current = props.onPinPress;
 
   // Built once per mount: a new html string would reload the page.
   const html = useMemo(
@@ -150,6 +154,8 @@ export function NorteMap(props: NorteMapProps) {
       } else setFailed(true);
     } else if (m.type === "center") {
       onCenter.current?.({ lng: m.lng, lat: m.lat });
+    } else if (m.type === "pin") {
+      onPin.current?.(m.id);
     }
   }
 

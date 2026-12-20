@@ -77,12 +77,15 @@ import {
 } from "@/lib/job-proofs";
 import { pickItemPhoto, pickSellerScreenshot } from "@/lib/customer-gallery";
 import { attachItemPhotos, deleteItemPhoto, uploadItemPhoto } from "@/lib/item-photos";
+import { useNow } from "@/lib/use-now";
 import {
   cancelErrand,
   createPabiliErrand,
   createPadeliverErrand,
   fetchErrand,
+  fetchFastestOfferState,
   matchRidersForErrand,
+  requestFastestRider,
   selectRider,
   type ErrandRow,
   type NearbyRider,
@@ -196,6 +199,13 @@ export default function PabiliRequestScreen() {
   const [sukiMiss, setSukiMiss] = useState<string | null>(null);
   // F5.2 — the rider gave the job back: the list reloads and says why.
   const [handedBack, setHandedBack] = useState<string | null>(null);
+  // F2.8 — Fastest rider offers for this errand: idle, running (with the close time) or fallen back to the list.
+  const [fastest, setFastest] = useState<{
+    status: "idle" | "offers_open" | "fallback";
+    expiresAt: string | null;
+    round: number | null;
+  }>({ status: "idle", expiresAt: null, round: null });
+  const [fastestBusy, setFastestBusy] = useState(false);
   const pinnedName = pinned ? pinned.shortName : null;
   useEffect(() => {
     if (!params.suki || params.errand) return;
@@ -476,6 +486,9 @@ export default function PabiliRequestScreen() {
     return () => clearTimeout(timer);
   }, [dropoffPin, storeReady, requestQuote]);
 
+  const createdRef = useRef(created);
+  createdRef.current = created;
+
   const loadRiders = useCallback(async (errand: ErrandRow) => {
     setMatching(true);
     setRiderError(null);
@@ -506,6 +519,17 @@ export default function PabiliRequestScreen() {
       });
     }
     setRiders(list);
+    // F2.8: pick up an offer run that is already going (a reload, or opening the errand again).
+    void fetchFastestOfferState(errand.id).then((state) => {
+      if (state.error || !state.data || createdRef.current?.id !== errand.id) return;
+      if (state.data.status === "offers_open") {
+        setFastest({ status: "offers_open", expiresAt: state.data.expiresAt, round: state.data.round });
+      } else if (state.data.status === "fallback") {
+        setFastest({ status: "fallback", expiresAt: null, round: state.data.round });
+      } else if (state.data.status === "none") {
+        setFastest({ status: "idle", expiresAt: null, round: null });
+      }
+    });
     // F7.3 averages (only riders with 5+ ratings come back) and F9.5 suki names; the list shows without
     // waiting for them, and its order (nearest first) never changes.
     const [summaries, mine] = await Promise.all([
@@ -529,8 +553,6 @@ export default function PabiliRequestScreen() {
   }, []);
 
   // Reload riders when the errand or its status changes, not on every live reload.
-  const createdRef = useRef(created);
-  createdRef.current = created;
   const lastStatusRef = useRef<{ id: string; status: ErrandStatus } | null>(null);
   useEffect(() => {
     const errand = createdRef.current;
@@ -564,6 +586,7 @@ export default function PabiliRequestScreen() {
       setRiders(null);
       setSukiMiss(null);
       setHandedBack(null);
+      setFastest({ status: "idle", expiresAt: null, round: null });
     }
   }
 
@@ -625,6 +648,53 @@ export default function PabiliRequestScreen() {
     return null;
   }, []);
 
+  // F2.8 — while offers run, poll the server state: it widens once at 45 s, then falls back to the list.
+  const fastestOfferErrandId =
+    created && created.status === ErrandStatus.AwaitingRider && fastest.status === "offers_open" ? created.id : null;
+  useEffect(() => {
+    if (!fastestOfferErrandId) return;
+    let live = true;
+    const poll = async () => {
+      const state = await fetchFastestOfferState(fastestOfferErrandId);
+      if (!live || state.error || !state.data) return;
+      if (state.data.status === "offers_open") {
+        setFastest({ status: "offers_open", expiresAt: state.data.expiresAt, round: state.data.round });
+      } else if (state.data.status === "fallback") {
+        setFastest({ status: "fallback", expiresAt: null, round: state.data.round });
+      } else if (state.data.status === "assigned") {
+        setFastest({ status: "idle", expiresAt: null, round: null });
+        void reloadErrand(fastestOfferErrandId, true);
+      }
+    };
+    const timer = setInterval(() => void poll(), 3000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [fastestOfferErrandId, reloadErrand]);
+
+  const fastestNow = useNow(fastestOfferErrandId != null);
+  const fastestSecondsLeft =
+    fastest.expiresAt != null ? Math.max(0, Math.ceil((Date.parse(fastest.expiresAt) - fastestNow) / 1000)) : null;
+
+  async function onRequestFastest() {
+    if (!created) return;
+    setFastestBusy(true);
+    setRiderError(null);
+    const result = await requestFastestRider(created.id);
+    setFastestBusy(false);
+    if (result.error) {
+      haptics.error();
+      setRiderError(result.error);
+      return;
+    }
+    if ((result.offerCount ?? 0) > 0) {
+      setFastest({ status: "offers_open", expiresAt: result.expiresAt ?? null, round: result.round ?? 1 });
+    } else {
+      setFastest({ status: "fallback", expiresAt: null, round: result.round ?? null });
+    }
+  }
+
   // A delivered errand counts towards lifting the new-customer limit.
   const createdDelivered = created?.status === ErrandStatus.Delivered;
   useEffect(() => {
@@ -677,6 +747,7 @@ export default function PabiliRequestScreen() {
     setDropoffProof(null);
     setRatingState(null);
     setSukiState(null);
+    setFastest({ status: "idle", expiresAt: null, round: null });
     prefillFrom(from);
   }
 
@@ -861,6 +932,7 @@ export default function PabiliRequestScreen() {
       void requestQuote();
       return;
     }
+    setFastest({ status: "idle", expiresAt: null, round: null });
 
     // The order is placed; the proof follows. A failed upload doesn't undo the order.
     if (sellerShot || sellerNote.trim()) {
@@ -979,6 +1051,7 @@ export default function PabiliRequestScreen() {
     }
     const placed = await sendToPinned(result.errand);
     setBusy(false);
+    setFastest({ status: "idle", expiresAt: null, round: null });
     setCreated(placed);
     setPinned(null);
     // Keep the errand on screen if the app reloads; Activity links here the same way.
@@ -1107,6 +1180,18 @@ export default function PabiliRequestScreen() {
         handoff={handoff && created && handoff.errandId === created.id ? handoff : null}
         onSelectRider={(id) => void onSelectRider(id)}
         onReloadRiders={() => created && void loadRiders(created)}
+        fastest={
+          created && created.status === ErrandStatus.AwaitingRider
+            ? {
+                enabled: created.fareBasis !== "rider_store_dropoff",
+                status: fastest.status,
+                secondsLeft: fastestSecondsLeft,
+                round: fastest.round,
+                busy: fastestBusy,
+                onRequest: () => void onRequestFastest(),
+              }
+            : null
+        }
         opening={
           opening && params.errand
             ? {
