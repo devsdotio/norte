@@ -268,5 +268,93 @@ select pg_temp.as_('c2');
 select is(public.rider_errand_discount((select id from e3)), 0::bigint, 'someone else sees 0');
 reset role;
 
+-- ===========================================================================
+-- Expiry and ops (20260101120000)
+-- ===========================================================================
+-- An issued voucher past expiry, and a reserved one past expiry.
+insert into public.customer_vouchers (id, customer_id, kind, face_centavos, budget_month, issued_at, expires_at)
+values ('00000000-0000-4000-8000-000000009601', pg_temp.u('c2'), 'welcome', 2000, public.reward_month(),
+  now() - interval '31 days', now() - interval '1 minute');
+update public.reward_budget_months set committed_centavos = committed_centavos + 2000 where month = public.reward_month();
+insert into public.errands (id, zone_id, customer_id, kind, status, settlement_mode, description, dropoff_landmark)
+select '00000000-0000-4000-8000-000000009602', z.id, pg_temp.u('c2'), 'pabili', 'awaiting_rider', 'rider_fronts_cod',
+  'expiry test', 'Plaza'
+from public.service_zones as z where z.slug = 'bogo-city';
+insert into public.customer_vouchers (id, customer_id, kind, face_centavos, budget_month, issued_at, expires_at, status,
+  errand_id, reserved_at)
+values ('00000000-0000-4000-8000-000000009603', pg_temp.u('c2'), 'welcome', 2000, public.reward_month(),
+  now() - interval '31 days', now() - interval '1 minute', 'reserved', '00000000-0000-4000-8000-000000009602', now());
+create temp table b5 as select * from public.reward_budget_months where month = public.reward_month();
+select ok(public.expire_customer_vouchers() >= 1, 'expiry: the sweep expires something');
+select is((select status from public.customer_vouchers where id = '00000000-0000-4000-8000-000000009601'), 'expired',
+  'expiry: issued past expiry → expired');
+select is((select status from public.customer_vouchers where id = '00000000-0000-4000-8000-000000009603'), 'reserved',
+  'expiry: a reserved voucher is honoured, not expired');
+select ok((select committed_centavos from public.reward_budget_months where month = public.reward_month())
+          <= (select committed_centavos from b5) - 2000, 'expiry: its face value is released from the budget');
+
+-- Ops functions refuse non-admins.
+select throws_ok($$select public.admin_void_voucher(pg_temp.u('c1'), '00000000-0000-4000-8000-000000009101', 'not an admin')$$,
+  '42501', null, 'void: non-admin refused');
+select throws_ok($$select public.admin_set_reward_budget(pg_temp.u('c1'), current_date, 100)$$, '42501', null,
+  'budget: non-admin refused');
+select throws_ok($$select * from public.admin_search_vouchers(pg_temp.u('c1'), null, null, 10)$$, '42501', null,
+  'search: non-admin refused');
+
+-- Void: reason required, only unused vouchers, budget released.
+select throws_like($$select public.admin_void_voucher(pg_temp.u('a1'), '00000000-0000-4000-8000-000000009101', 'no')$$,
+  'Give a reason%', 'void: needs a reason');
+select throws_like($$select public.admin_void_voucher(pg_temp.u('a1'), '00000000-0000-4000-8000-000000009603', 'duplicate account')$$,
+  'Only an unused voucher%', 'void: a reserved voucher cannot be voided');
+create temp table b6 as select * from public.reward_budget_months where month = public.reward_month();
+select is((select status from public.admin_void_voucher(pg_temp.u('a1'), '00000000-0000-4000-8000-000000009101',
+  'duplicate account')), 'void', 'void: an issued voucher is voided');
+select is((select (select committed_centavos from b6) - committed_centavos from public.reward_budget_months
+           where month = public.reward_month()), 2000::bigint, 'void: its face value is released');
+select is((select voided_by from public.customer_vouchers where id = '00000000-0000-4000-8000-000000009101'), pg_temp.u('a1'),
+  'void: records who did it');
+
+-- Budget can't go below what's promised.
+select throws_like($$select public.admin_set_reward_budget(pg_temp.u('a1'), current_date, 0)$$,
+  'The budget cannot be below%', 'budget: not below committed + spent');
+
+-- Search.
+select ok((select count(*) from public.admin_search_vouchers(pg_temp.u('a1'), 'BOGOTEST', null, 50)) = 1,
+  'search: by promo code');
+select ok((select count(*) from public.admin_search_vouchers(pg_temp.u('a1'), '639990091004', null, 50)) >= 1,
+  'search: by phone');
+select ok((select bool_and(status = 'void') from public.admin_search_vouchers(pg_temp.u('a1'), null, 'void', 50)),
+  'search: by status');
+
+-- Campaigns and percent codes.
+select throws_like($$select public.admin_upsert_campaign(pg_temp.u('a1'), null, 'Pasko', now(), now() + interval '10 days', 60::smallint)$$,
+  'A holiday campaign can give at most 50%', 'campaign: above 50% refused');
+create temp table camp as
+  select * from public.admin_upsert_campaign(pg_temp.u('a1'), null, 'Pasko', now() - interval '1 hour', now() + interval '10 days', 50::smallint);
+select throws_like($$select public.admin_upsert_campaign(pg_temp.u('a1'), null, 'Overlap', now(), now() + interval '2 days', 20::smallint)$$,
+  'Another campaign%', 'campaign: no overlapping dates');
+select throws_like($$select public.admin_create_promo_code(pg_temp.u('a1'), 6000, 10, false, now(), now() + interval '5 days', 7::smallint, null, 30::smallint)$$,
+  'A percent-off code needs a holiday campaign.', 'percent code: needs a campaign');
+create temp table pcode as select * from public.admin_create_promo_code(pg_temp.u('a1'), 6000, 10, false, now(),
+  now() + interval '5 days', 7::smallint, (select id from camp), 50::smallint);
+grant select on pcode to public;
+select ok((select code ~ '^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$' from pcode), 'code: 8 characters, no look-alikes');
+set local role authenticated;
+select pg_temp.as_('c4');
+select is((select percent_off from public.customer_apply_promo_code((select code from pcode))), 50::smallint,
+  'percent code: a customer gets a 50% voucher during the campaign');
+reset role;
+update public.reward_campaigns set starts_at = now() - interval '20 days', ends_at = now() - interval '1 second'
+where id = (select id from camp);
+set local role authenticated;
+select pg_temp.as_('c2');
+select is((select error from public.customer_apply_promo_code((select code from pcode))), 'This promo has ended',
+  'percent code: refused after the campaign ends');
+reset role;
+select is((select disabled_at is not null from public.admin_disable_promo_code(pg_temp.u('a1'), (select id from pcode))), true,
+  'disable: a code can be turned off');
+select ok(jsonb_typeof(public.admin_reward_report(pg_temp.u('a1'), current_date) -> 'shared_dropoffs') = 'array',
+  'report: returns the abuse signals');
+
 select * from finish();
 rollback;

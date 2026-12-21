@@ -200,7 +200,17 @@ insert into expected_fn (name, class) values
   ('errand_voucher_discount', 'internal'),
   ('errands_voucher_lifecycle', 'internal'),
   ('errands_voucher_reserve', 'internal'),
-  ('rider_errand_discount', 'client');
+  ('rider_errand_discount', 'client'),
+  -- F9.1 vouchers (20260101120000)
+  ('admin_create_promo_code', 'service'),
+  ('admin_disable_promo_code', 'service'),
+  ('admin_reward_report', 'service'),
+  ('admin_search_vouchers', 'service'),
+  ('admin_set_reward_budget', 'service'),
+  ('admin_set_reward_rules', 'service'),
+  ('admin_upsert_campaign', 'service'),
+  ('admin_void_voucher', 'service'),
+  ('expire_customer_vouchers', 'internal');
 
 -- One report row per function overload (by oid) in public, extension-owned functions excluded.
 -- ok = listed and its grants match the class rule. Both fn_grants_match and the probe use it.
