@@ -177,7 +177,8 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
   const { form } = p;
   const budgetPhp = Number.parseFloat(form.budget.replace(/,/g, ""));
   const quote = p.delivery.quote;
-  const feePhp = quote ? centavosToPhp(quote.feeCentavos) : null;
+  // F9.1: what the customer pays for delivery, after the voucher the server picked.
+  const feePhp = quote ? centavosToPhp(quote.feeCentavos - quote.discountCentavos) : null;
   const hasBudget = Number.isFinite(budgetPhp) && budgetPhp > 0;
   // What is paid at the door, by the server's rule: the budget only when the rider
   // fronts it, plus the quoted fees. Nothing is guessed before the server prices it.
@@ -197,7 +198,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
                     settlementMode: p.payment?.choice ?? SettlementMode.RiderFrontsCod,
                     goodsCentavos: phpToCentavos(budgetPhp),
                   }),
-                  deliveryFeeCentavos: quote.feeCentavos,
+                  deliveryFeeCentavos: quote.feeCentavos - quote.discountCentavos,
                   serviceFeeCentavos: quote.serviceFeeCentavos,
                 }),
               ),

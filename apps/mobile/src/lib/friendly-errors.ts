@@ -52,6 +52,9 @@ const KNOWN: readonly [RegExp, string][] = [
   [/suki list is full/i, "You already have 10 suki riders. Remove one to add another."],
   [/cannot save yourself as suki/i, "You can't save yourself as suki."],
 
+  // Vouchers (F9.1): the voucher on the quote was used or ran out before the order went in
+  [/your promo changed/i, "Your promo changed, please check the fee again."],
+
   // Chat
   [/message not found/i, "That message is no longer there."],
 
