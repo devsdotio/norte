@@ -3,6 +3,8 @@
  * the server is the authority, the apps use this only to show numbers the server already chose.
  */
 
+import { PHASE1_BOGO } from "../config/pilot-bogo";
+
 export type VoucherKind = "welcome" | "come_back" | "every_tenth" | "promo_code";
 export type VoucherStatus = "issued" | "reserved" | "spent" | "released" | "expired" | "void";
 
@@ -16,12 +18,16 @@ export interface UsableVoucher {
   expiresAt: string;
 }
 
-/** Off the delivery fee only; never more than the fee, the face, or the holiday percent. */
+/**
+ * Off the delivery fee only; never more than the face, or a share of the fee: the holiday percent (≤ 50%), else
+ * PHASE1_BOGO.rewards.nonHolidayMaxPercentOff (40%, developer 2026-12-21).
+ */
 export function discountCentavos(feeCentavos: number, faceCentavos: number, percentOff?: number): number {
   if (percentOff !== undefined && (!Number.isInteger(percentOff) || percentOff < 1 || percentOff > 50)) {
     throw new RangeError("percentOff must be 1..50");
   }
-  const byPercent = percentOff === undefined ? Infinity : Math.floor((feeCentavos * percentOff) / 100);
+  const share = percentOff ?? PHASE1_BOGO.rewards.nonHolidayMaxPercentOff;
+  const byPercent = Math.floor((feeCentavos * share) / 100);
   return Math.max(0, Math.min(feeCentavos, faceCentavos, byPercent));
 }
 

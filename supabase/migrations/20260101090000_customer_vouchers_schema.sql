@@ -231,14 +231,16 @@ begin
 end;
 $$;
 
--- Same formula as discountCentavos() in packages/shared/src/domain/vouchers.ts.
+-- Same formula as discountCentavos() in packages/shared/src/domain/vouchers.ts. A holiday voucher takes its percent
+-- (≤ 50%); every other voucher at most 40% of the fee (PHASE1_BOGO.rewards.nonHolidayMaxPercentOff, developer 2026-12-21).
 create or replace function public.voucher_discount(p_fee bigint, p_face bigint, p_percent smallint)
 returns bigint
 language sql
 immutable
 set search_path = ''
 as $$
-  select greatest(0, least(p_fee, p_face, case when p_percent is null then p_fee else (p_fee * p_percent) / 100 end));
+  select greatest(0, least(p_fee, p_face,
+    case when p_percent is null then (p_fee * 40) / 100 else (p_fee * p_percent) / 100 end));
 $$;
 
 -- Current Asia/Manila month (budget key).

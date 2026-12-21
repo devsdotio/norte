@@ -87,6 +87,8 @@ export const PHASE1_BOGO = {
     pairDailyLimit: 2,
     /** Holiday campaign percent-off ceiling (ADR-039, 2026-12-21). Mirrored in SQL checks. */
     maxPercentOff: 50,
+    /** Every other voucher (welcome, come back, every 10th, fixed codes) takes at most this share of the fee. Mirrored in `voucher_discount`. */
+    nonHolidayMaxPercentOff: 40,
     /** Wrong promo codes per customer per hour before `customer_apply_promo_code` refuses. */
     promoTriesPerHour: 5,
   },

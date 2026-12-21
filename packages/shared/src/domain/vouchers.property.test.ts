@@ -11,7 +11,8 @@ describe("voucher discount (properties)", () => {
     fc.assert(
       fc.property(centavos, centavos, percent, (fee, face, pct) => {
         const d = discountCentavos(fee, face, pct);
-        return Number.isInteger(d) && d >= 0 && d <= fee && d <= face;
+        const ceiling = Math.floor((fee * (pct ?? 40)) / 100);
+        return Number.isInteger(d) && d >= 0 && d <= fee && d <= face && d <= ceiling;
       }),
       RUNS,
     );

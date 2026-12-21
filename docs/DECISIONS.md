@@ -387,7 +387,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Budget:** issuing commits face value to the month under a lock; expiry releases it. When the budget is used up, no new rewards are issued and promo codes stop; already-issued rewards still work.
 - **Counted errands:** a drop-off photo, Pabili goods ≥ ₱50, at most 2 a day per customer–rider pair, and neither side suspended. Set once at settle (`reward_counted`). Only counted errands earn rewards; a discount already promised is honoured.
 - All numbers are ops-set and versioned; the client never sends a discount (ADR-016).
-- **Confirmed 2026-12-21 (developer):** Norte pays the full discount on every voucher, holiday ones included; riders never share the cost. Ops may run **holiday campaigns** whose promo codes give a percent off the delivery fee, **at most 50%**, with a peso cap. Plan: `docs/superpowers/plans/2026-12-21-customer-vouchers.md`.
+- **Confirmed 2026-12-21 (developer):** Norte pays the full discount on every voucher, holiday ones included; riders never share the cost. Ops may run **holiday campaigns** whose promo codes give a percent off the delivery fee, **at most 50%**, with a peso cap. **Every other voucher takes at most 40% of the delivery fee** (welcome, come back, fixed-amount codes, and every 10th, which becomes "40% off, up to ₱60" instead of free delivery). Plan: `docs/superpowers/plans/2026-12-21-customer-vouchers.md`.
 
 ## ADR-040 — Ratings and rider fault on cancel cases
 

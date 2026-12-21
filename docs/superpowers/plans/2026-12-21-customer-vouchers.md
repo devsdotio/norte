@@ -31,7 +31,7 @@ Why: Norte competes with Grab and Move It for the same Bogo riders, and making d
 - Discount comes off the **delivery fee only**, never goods or service fee; the fee after discount is `>= 0`.
 - **One voucher per errand.** The server picks the best usable one; a typed code wins only if it is worth more.
 - **Commission stays 12% of the full locked fee.** The rider gets `promo` credit equal to the discount. (ADR-028, ADR-039)
-- Pilot defaults (ops-set, versioned in `reward_rules`): welcome ₱20 × 2 errands, 30 days; come back ₱10, 7 days; every 10th counted errand free delivery up to ₱60, 30 days; counted errand = drop-off photo, Pabili goods ≥ ₱50, ≤ 2 counted a day per customer–rider pair, neither side suspended.
+- Pilot defaults (ops-set, versioned in `reward_rules`): welcome ₱20 × 2 errands, 30 days; come back ₱10, 7 days; every 10th counted errand 40% off up to ₱60, 30 days; every non-holiday voucher at most 40% of the fee (developer, 2026-12-21); counted errand = drop-off photo, Pabili goods ≥ ₱50, ≤ 2 counted a day per customer–rider pair, neither side suspended.
 - Budget: Asia/Manila calendar month. Over budget → no new vouchers, promo codes answer "This promo has ended"; vouchers already issued still work.
 - User-facing errors (exact copy): `Your promo changed, please check the fee again` · `This promo has ended` · `That code doesn't work` · `You already used this code` · `Too many tries. Try again in an hour.` · `This promo is for new customers`.
 - Every new table: RLS on, no client `insert/update/delete` policy. Every new function: in `supabase/tests/permission_matrix.test.sql`; internal helpers and trigger functions have `EXECUTE` revoked from `anon, authenticated`.

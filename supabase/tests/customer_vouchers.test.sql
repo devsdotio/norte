@@ -68,7 +68,7 @@ select throws_ok($$insert into public.reward_campaigns (name, starts_at, ends_at
   'a campaign cannot go above 50% off');
 
 select is(public.voucher_discount(5500, 2000, null), 2000::bigint, 'voucher_discount: flat');
-select is(public.voucher_discount(1500, 2000, null), 1500::bigint, 'voucher_discount: never above the fee');
+select is(public.voucher_discount(1500, 2000, null), 600::bigint, 'voucher_discount: a non-holiday voucher is capped at 40% of the fee');
 select is(public.voucher_discount(5501, 6000, 50::smallint), 2750::bigint, 'voucher_discount: percent rounds down');
 select is(length(public.voucher_phone_hash(pg_temp.u('c1'))), 64, 'phone hash is sha-256 hex');
 select isnt(public.voucher_phone_hash(pg_temp.u('c1')), public.voucher_phone_hash(pg_temp.u('c2')),

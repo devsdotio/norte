@@ -8,7 +8,7 @@ describe("voucher copy", () => {
     expect(voucherTitle({ kind: "welcome", faceCentavos: 2000, percentOff: null })).toBe("Welcome promo · ₱20 off");
     expect(voucherTitle({ kind: "come_back", faceCentavos: 1000, percentOff: null })).toBe("Come-back promo · ₱10 off");
     expect(voucherTitle({ kind: "every_tenth", faceCentavos: 6000, percentOff: null })).toBe(
-      "10th order · free delivery up to ₱60",
+      "10th order · 40% off, up to ₱60",
     );
     expect(voucherTitle({ kind: "promo_code", faceCentavos: 6000, percentOff: 50 })).toBe(
       "Holiday promo · 50% off, up to ₱60",

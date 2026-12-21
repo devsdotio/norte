@@ -102,3 +102,7 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 - 2026-12-21 · `packages/shared/src/domain/credit.test.ts` · "entry and status values match the database" · F9.1 (`20260101090000`) widens `rider_credit_ledger.entry` with `promo` (Norte pays the rider a customer voucher, ADR-039); the expected list adds it. Same check
 - 2026-12-21 · `supabase/tests/permission_matrix.test.sql` · expected functions list · rows for the 24 F9.1 voucher functions (`20260101090000`–`20260101120000`). No assertion changed
 - 2026-12-21 · `apps/mobile/src/features/rider/settle-amount.test.ts` · added two voucher tests (discount off the fee, never more than the fee); existing tests unchanged
+- 2026-12-21 · `packages/shared/src/domain/vouchers.test.ts` · "never exceeds the fee" → "caps a non-holiday voucher at 40% of the fee"; "compares the discount on this fee" second case now on a ₱60 fee; "pilot reward defaults" adds `nonHolidayMaxPercentOff` · developer capped non-holiday vouchers below 50% (40%) on 2026-12-21. New test pins the SQL to the same 40%
+- 2026-12-21 · `packages/shared/src/domain/vouchers.property.test.ts` · "stays between 0 and the fee…" also asserts the 40% / holiday-percent ceiling · same change
+- 2026-12-21 · `supabase/tests/customer_vouchers.test.sql` · "voucher_discount: never above the fee" → "…a non-holiday voucher is capped at 40% of the fee" (1500 → 600) · same change
+- 2026-12-21 · `apps/mobile/src/lib/vouchers.test.ts` · "names each kind": every 10th now "40% off, up to ₱60" · same change

@@ -69,7 +69,7 @@ The developer said to proceed (Rendyll not asked yet). Built inline from the pla
 ### Not done
 - Race tests in `scripts/e2e/races.mjs` and the Playwright smoke (need the local Docker stack)
 - Reward-rules form in admin (RPC exists); customer referrals; phone check
-- Open question to the developer: cap fixed-amount (non-holiday) vouchers below the whole fee?
+- Decided (developer): non-holiday vouchers capped at 40% of the delivery fee (every 10th becomes "40% off, up to ₱60"); holiday codes up to 50%
 - Deferred minors from the review: budget clamps hide drift; cron/settle deadlock at month change (retryable); 5 tries/hour hardcoded in SQL
 
 ## For Rendyll

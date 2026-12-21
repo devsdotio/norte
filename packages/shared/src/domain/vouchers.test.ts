@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PHASE1_BOGO } from "../config/pilot-bogo";
 import { creditEntryLabel, isCreditEntry } from "./credit";
@@ -21,8 +22,9 @@ const v = (id: string, faceCentavos: number, expiresAt = "2026-12-31T00:00:00Z",
 });
 
 describe("discountCentavos", () => {
-  it("never exceeds the fee", () => {
-    expect(discountCentavos(1500, 2000)).toBe(1500);
+  it("caps a non-holiday voucher at 40% of the fee (developer, 2026-12-21)", () => {
+    expect(discountCentavos(1500, 2000)).toBe(600);
+    expect(discountCentavos(5501, 6000)).toBe(2200);
   });
   it("is the face value when the fee is larger", () => {
     expect(discountCentavos(5500, 2000)).toBe(2000);
@@ -54,7 +56,8 @@ describe("pickBestVoucher", () => {
   it("compares the discount on this fee, not face value", () => {
     // 50% of ₱30 = ₱15 beats a flat ₱10, but loses to a flat ₱20
     expect(pickBestVoucher([v("flat10", 1000), v("half", 6000, undefined, 50)], 3000, NOW)?.id).toBe("half");
-    expect(pickBestVoucher([v("flat20", 2000), v("half", 6000, undefined, 50)], 3000, NOW)?.id).toBe("flat20");
+    // On ₱60: a flat ₱20 (under the 40% cap) beats 50% capped at ₱15
+    expect(pickBestVoucher([v("flat20", 2000), v("half", 1500, undefined, 50)], 6000, NOW)?.id).toBe("flat20");
   });
   it("breaks ties by the earlier expiry", () => {
     const late = v("late", 2000, "2027-01-30T00:00:00Z");
@@ -125,8 +128,19 @@ describe("pilot reward defaults (ADR-039)", () => {
       minGoodsCentavos: 5000,
       pairDailyLimit: 2,
       maxPercentOff: 50,
+      nonHolidayMaxPercentOff: 40,
       promoTriesPerHour: 5,
     });
+  });
+});
+
+describe("non-holiday cap matches the SQL (ADR-039, 2026-12-21)", () => {
+  it("voucher_discount uses the same 40%", () => {
+    const sql = readFileSync(
+      new URL("../../../../supabase/migrations/20260101090000_customer_vouchers_schema.sql", import.meta.url),
+      "utf8",
+    );
+    expect(sql).toContain(`(p_fee * ${PHASE1_BOGO.rewards.nonHolidayMaxPercentOff}) / 100`);
   });
 });
 

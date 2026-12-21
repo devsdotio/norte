@@ -13,7 +13,7 @@ export function voucherTitle(v: { kind: VoucherKind; faceCentavos: number; perce
     case "come_back":
       return `Come-back promo · ${off(v.faceCentavos)} off`;
     case "every_tenth":
-      return `10th order · free delivery up to ${off(v.faceCentavos)}`;
+      return `10th order · 40% off, up to ${off(v.faceCentavos)}`;
     default:
       return `Promo code · ${off(v.faceCentavos)} off`;
   }
