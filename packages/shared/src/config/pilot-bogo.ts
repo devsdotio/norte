@@ -74,6 +74,22 @@ export const PHASE1_BOGO = {
   riderMinAgeYears: 18,
   /** App lock (F1.12, ADR-042): ask again after this long in the background; sign out after this many wrong PINs. */
   appLock: { relockAfterMinutes: 5, maxPinAttempts: 5, pinLength: 4 },
+  /** Customer vouchers (F9.1, ADR-039): defaults for `reward_rules`; ops can change them. Centavos. */
+  rewards: {
+    welcomeFaceCentavos: 2000,
+    welcomeCount: 2,
+    welcomeDays: 30,
+    comeBackFaceCentavos: 1000,
+    comeBackDays: 7,
+    everyTenthCapCentavos: 6000,
+    everyTenthDays: 30,
+    minGoodsCentavos: 5000,
+    pairDailyLimit: 2,
+    /** Holiday campaign percent-off ceiling (ADR-039, 2026-12-21). Mirrored in SQL checks. */
+    maxPercentOff: 50,
+    /** Wrong promo codes per customer per hour before `customer_apply_promo_code` refuses. */
+    promoTriesPerHour: 5,
+  },
 } as const;
 
 export function tierCapForVehicle(tier: VehicleTier): number {

@@ -28,6 +28,7 @@ export * from "./domain/goods-budget";
 export * from "./domain/suki";
 export * from "./domain/recent-orders";
 export * from "./domain/handoff";
+export * from "./domain/vouchers";
 export * from "./domain/item-photos";
 export * from "./domain/match";
 export * from "./domain/app-lock";
