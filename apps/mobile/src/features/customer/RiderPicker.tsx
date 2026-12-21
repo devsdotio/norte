@@ -36,8 +36,6 @@ export type FastestRiderProps = {
 };
 
 type RiderPickerProps = {
-  /** Pabili: how much each rider can front. Padeliver needs no cash (F3.1). */
-  showFloat?: boolean;
   riders: NearbyRider[] | null;
   matching: boolean;
   selectingId: string | null;
@@ -68,7 +66,6 @@ export function RiderPicker({
   selectingId,
   onSelect,
   onRefresh,
-  showFloat = true,
   fastest = null,
   mapPins = NO_PINS,
 }: RiderPickerProps) {
@@ -165,9 +162,8 @@ export function RiderPicker({
           </View>
           <Text style={styles.detail}>
             {rider.sukiName ? `${tier.label} · ` : ""}
-            {showFloat
-              ? `${distance(rider.distanceMeters)} · can front ${peso(centavosToPhp(rider.availableFloatCentavos))}`
-              : distance(rider.distanceMeters)}
+            {/* No rider cash here (audit 2026-12-21): every listed rider can already front the budget. */}
+            {distance(rider.distanceMeters)}
           </Text>
           {rider.feeCentavos != null ? (
             <Text style={styles.fee}>Delivery {peso(centavosToPhp(rider.feeCentavos))}</Text>
