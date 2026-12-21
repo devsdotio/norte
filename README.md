@@ -127,8 +127,14 @@ Each test file runs in one transaction that is never committed — nothing is wr
 ([`docs/TESTING.md`](./docs/TESTING.md#database-tests-without-docker)).
 
 Then confirm the `kyc-documents` and `errand-receipts` buckets, the pg_cron jobs
-(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`) and promote the first admin — see
+(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`, `expire-customer-vouchers`) and promote the first admin — see
 [`supabase/README.md`](./supabase/README.md).
+
+Vouchers (F9.1) need one Vault secret before the welcome claim works — a long random string, never committed:
+
+```sql
+select vault.create_secret('<long random string>', 'voucher_phone_pepper');
+```
 
 Optional local stack (Docker): `npx supabase start` then `npx supabase db reset` (migrations + `seed.sql`).
 

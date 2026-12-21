@@ -67,6 +67,20 @@
 | Rider location (F6.1) | GPS **only while online**; ~60s foreground refresh + manual refresh; not shared when offline |
 | UI language | **English**; strings externalized for future Cebuano/Bisaya |
 
+## Customer vouchers (F9.1, ADR-039) — defaults, ops-set in `reward_rules` / admin Promos
+
+| Item | Value |
+|------|--------|
+| Welcome | ₱20 off the delivery fee × 2 orders, 30 days; once per phone number |
+| Come back | ₱10 off, 7 days, after each counted delivery |
+| Every 10th counted errand | Free delivery up to ₱60, 30 days |
+| Promo codes | Server-made 8 characters; one use per customer; 5 wrong tries an hour |
+| Holiday campaigns | Percent off the delivery fee, **at most 50%**, with a peso cap |
+| Counted errand | Drop-off photo; Pabili goods ≥ ₱50; ≤ 2 a day per customer–rider pair; nobody suspended; not your own errand |
+| Who pays | **Norte, in full** (rider gets `promo` credit = discount; commission stays 12% of the full fee) |
+| Budget | Monthly (Asia/Manila), set by ops; over budget → no new vouchers, issued ones still work |
+| Source | `PHASE1_BOGO.rewards` (`packages/shared/src/config/pilot-bogo.ts`) |
+
 ## Prefund rollout
 
 `customer_prefund_rider` is refused by the server for every customer until prefund verification exists (F6.2, ADR-033). The rows below are the plan, not what works today; over the new-customer cap the app offers "I'll pay the store myself" (`customer_paid_seller`) instead.

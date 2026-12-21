@@ -126,13 +126,15 @@ Riders collect cash at the door, so Norte takes its commission from **prepaid cr
 - Credit is not withdrawable in Phase 1; refunds of unused credit are an ops decision.
 - **Planned (ADR-039):** new ledger entries `promo` (Norte pays the rider a customer's discount), `bonus` (weekly goal, rider referral) and `commission_waived` (milestone free jobs: the hold is ₱0 and the waived amount is recorded). Promo and bonus credit is counted apart from top-ups so it can be **cashed out later** once payouts exist; until then it is available credit like any other (it counts toward the ₱200 online minimum).
 
-## Rewards and discounts (planned, ADR-039)
+## Rewards and discounts (ADR-039; customer vouchers F9.1 built, not on hosted)
 
 - **One customer reward per errand**, chosen by the server; it comes off the **delivery fee only** (never below ₱0, never the goods or service fee).
 - **Lifecycle:** previewed on the quote → **reserved** by `create_errand_v2` (refused with "check the fee again" if it's gone) → **spent** on delivery → **released** on cancel.
 - **Door total with a discount:** goods (mode 1 only) + (delivery fee − discount) + service fee. The rider collects less cash and Norte adds the discount to their credit (`promo`) at delivery. **Commission stays 12% of the full locked fee.** Before accepting, the rider sees "You earn ₱55: ₱35 cash + ₱20 credit".
 - **Budget:** ops sets a monthly reward budget. Issuing a reward commits its face value to the month; expiry releases it. Over budget: no new rewards and promo codes stop; already-issued rewards still work.
-- **Counted errands** (drop-off photo, goods ≥ ₱50 for Pabili, ≤ 2 a day per customer–rider pair, nobody suspended) are the only ones that earn rewards or advance milestones; a discount already reserved is honoured either way.
+- **Who pays (confirmed 2026-12-21):** Norte pays every discount in full, holiday vouchers included; riders never share it. Holiday campaign codes can give a percent off the delivery fee, at most 50%, with a peso cap.
+- **As built (F9.1):** `settle_errand_at_door` subtracts `errand_voucher_discount()` from the amount due and records it in `errand_settlements.discount_centavos`; the `errands_voucher_lifecycle` trigger writes the rider's `promo` ledger row (once per errand) and moves the face value from the month's `committed` to `spent`.
+- **Counted errands** (drop-off photo, goods ≥ ₱50 for Pabili, ≤ 2 a day per customer–rider pair, nobody suspended, not your own errand) are the only ones that earn rewards or advance milestones; a discount already reserved is honoured either way.
 
 ## Platform revenue
 

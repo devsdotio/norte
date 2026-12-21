@@ -111,7 +111,7 @@ The blueprint's Food & Mart marketplace. Not in the Bogo pilot; the F2.7 store l
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F9.1 | Customer rewards: welcome, come back, every 10th free, promo codes; one per errand, fee only | Customer | 1 | [ ] |
+| F9.1 | Customer rewards: welcome, come back, every 10th free, promo codes; one per errand, fee only | Customer | 1 | [~] |
 | F9.2 | Rider rewards: milestone commission-free jobs, weekly goal credit; promo credit for discounts (cash-out later) | Rider | 1 | [ ] |
 | F9.3 | Referrals: customer codes, rider codes/QR, limits | Customer / Rider | 1 | [ ] |
 | F9.4 | Reward rules, monthly budget, counted-errand checks, reports (web-admin) | Admin | 1 | [ ] |
