@@ -189,7 +189,12 @@ insert into expected_fn (name, class) values
   ('reward_month', 'internal'),
   ('voucher_discount', 'internal'),
   ('voucher_phone_hash', 'internal'),
-  ('zone_reward_rules', 'internal');
+  ('zone_reward_rules', 'internal'),
+  -- F9.1 vouchers (20260101100000)
+  ('customer_apply_promo_code', 'client'),
+  ('customer_claim_welcome', 'client'),
+  ('voucher_issue', 'internal'),
+  ('voucher_on_counted_delivery', 'internal');
 
 -- One report row per function overload (by oid) in public, extension-owned functions excluded.
 -- ok = listed and its grants match the class rule. Both fn_grants_match and the probe use it.
