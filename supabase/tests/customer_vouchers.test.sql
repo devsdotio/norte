@@ -165,5 +165,108 @@ select public.voucher_on_counted_delivery('00000000-0000-4000-8000-000000009410'
 select is((select face_centavos from public.customer_vouchers where kind = 'every_tenth' and customer_id = pg_temp.u('c1')),
   6000::bigint, 'every 10th: free delivery up to ₱60 on the 10th counted errand');
 
+-- ===========================================================================
+-- Lifecycle (20260101110000): quote preview, reserve, release, spend, rider promo credit, counted
+-- ===========================================================================
+update public.payment_settings set new_customer_until_delivered = 0 where id;
+select public.admin_set_zone_fare(pg_temp.u('a1'), (select id from public.service_zones where slug = 'bogo-city'),
+  '{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500}', 'voucher test');
+-- c4: a clean customer · d1: a rider
+insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
+values (pg_temp.u('c4'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990091004', now()),
+       (pg_temp.u('d1'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990091005', now());
+insert into public.rider_profiles (profile_id, vehicle_tier, kyc_status) values (pg_temp.u('d1'), 2, 'approved');
+select public.voucher_issue(pg_temp.u('c4'), 'welcome', 1000, null, 30, null, null);
+select public.voucher_issue(pg_temp.u('c4'), 'welcome', 2000, null, 30, null, null);
+
+set local role authenticated;
+select pg_temp.as_('c4');
+create temp table q1 as select * from public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 10000);
+create temp table q2 as select * from public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 10000);
+select is((select discount_centavos from q1), 2000::bigint, 'quote: previews the best voucher (₱20 over ₱10)');
+select is((select v.face_centavos from public.customer_vouchers as v join q1 on q1.voucher_id = v.id), 2000::bigint,
+  'quote: names that voucher');
+create temp table e1 as select * from public.create_errand_v2((select id from q1), 'rider_fronts_cod', 10000, 'Plaza', 'voucher e1');
+select is((select status from public.customer_vouchers where errand_id = (select id from e1)), 'reserved',
+  'create: the quoted voucher is reserved on the errand');
+select throws_like($$select public.create_errand_v2((select id from q2), 'rider_fronts_cod', 10000, 'Plaza', 'voucher e2')$$,
+  'Your promo changed, please check the fee again', 'create: a second order cannot use the same voucher');
+reset role;
+
+-- Cancel → back to the customer.
+update public.errands set status = 'cancelled' where id = (select id from e1);
+select is((select status from public.customer_vouchers where id = (select voucher_id from q1)), 'issued',
+  'cancel: the voucher is released');
+select is((select errand_id from public.customer_vouchers where id = (select voucher_id from q1)), null::uuid,
+  'cancel: no longer tied to the errand');
+
+-- A new order, delivered through settle_errand_at_door.
+set local role authenticated;
+select pg_temp.as_('c4');
+create temp table q3 as select * from public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 10000);
+create temp table e3 as select * from public.create_errand_v2((select id from q3), 'rider_fronts_cod', 10000, 'Plaza', 'voucher e3');
+reset role;
+update public.errands set rider_id = pg_temp.u('d1'), status = 'in_transit' where id = (select id from e3);
+insert into public.job_proofs (job_kind, job_id, kind, rider_id, storage_path, mime_type)
+values ('errand', (select id from e3), 'dropoff', pg_temp.u('d1'), (select id from e3) || '/d.jpg', 'image/jpeg');
+insert into public.errand_receipts (errand_id, rider_id, storage_path, mime_type, goods_total_centavos)
+values ((select id from e3), pg_temp.u('d1'), (select id from e3) || '/r.jpg', 'image/jpeg', 10000);
+insert into public.rider_credit_ledger (rider_id, entry, amount_centavos, job_kind, job_id)
+values (pg_temp.u('d1'), 'hold', -public.commission_for_delivery_fee(5500), 'errand', (select id from e3));
+create temp table budget_before as select * from public.reward_budget_months where month = public.reward_month();
+
+select throws_like($$select public.settle_errand_at_door((select id from e3), pg_temp.u('d1'),
+  10000 + 5500 - 2000 + (select service_fee_centavos from e3) - 1, true)$$, 'cash collected is below the amount due',
+  'settle: one centavo under the discounted total is refused');
+select lives_ok($$select public.settle_errand_at_door((select id from e3), pg_temp.u('d1'),
+  10000 + 5500 - 2000 + (select service_fee_centavos from e3), true)$$, 'settle: the discounted total is enough');
+select is((select discount_centavos from public.errand_settlements where errand_id = (select id from e3)), 2000::bigint,
+  'settle: the settlement records the discount');
+select is((select status || ':' || applied_centavos from public.customer_vouchers where errand_id = (select id from e3)),
+  'spent:2000', 'spend: voucher spent with the applied amount');
+select is((select sum(amount_centavos) from public.rider_credit_ledger
+           where entry = 'promo' and job_id = (select id from e3) and rider_id = pg_temp.u('d1')), 2000::numeric,
+  'spend: Norte credits the rider the full discount');
+select is((select -amount_centavos from public.rider_credit_ledger where entry = 'commission' and job_id = (select id from e3)),
+  public.commission_for_delivery_fee(5500), 'commission: still on the full ₱55 fee');
+select is((select spent_centavos - (select spent_centavos from budget_before) from public.reward_budget_months
+           where month = public.reward_month()), 2000::bigint, 'budget: the applied amount moves to spent');
+-- The same delivery also issued a ₱10 come back voucher, which commits its own face value.
+select is((select (select committed_centavos from budget_before) - committed_centavos + 1000 from public.reward_budget_months
+           where month = public.reward_month()), 2000::bigint, 'budget: the face value leaves committed');
+select is((select reward_counted from public.errands where id = (select id from e3)), true,
+  'counted: photo, goods ≥ ₱50, a different rider');
+select is((select count(*)::int from public.customer_vouchers where kind = 'come_back' and source_errand_id = (select id from e3)),
+  1, 'counted: earns a come back voucher');
+
+-- Nothing undoes a spent voucher, and no second promo row is possible.
+update public.errands set status = 'cancelled' where id = (select id from e3);
+select is((select status from public.customer_vouchers where errand_id = (select id from e3)), 'spent',
+  'a delivered errand moved to cancelled keeps its voucher spent');
+select throws_ok($$insert into public.rider_credit_ledger (rider_id, entry, amount_centavos, job_kind, job_id)
+  values (pg_temp.u('d1'), 'promo', 2000, 'errand', (select id from e3))$$, '23505', null, 'promo credit is once per errand');
+
+-- A person who is their own rider: not counted, no promo credit.
+insert into public.errands (id, zone_id, customer_id, rider_id, kind, status, settlement_mode, description, dropoff_landmark)
+select '00000000-0000-4000-8000-000000009501', z.id, pg_temp.u('d1'), pg_temp.u('d1'), 'pabili', 'in_transit',
+  'rider_fronts_cod', 'self errand', 'Plaza'
+from public.service_zones as z where z.slug = 'bogo-city';
+insert into public.customer_vouchers (customer_id, kind, face_centavos, budget_month, expires_at, status, errand_id, reserved_at)
+values (pg_temp.u('d1'), 'welcome', 2000, public.reward_month(), now() + interval '30 days', 'reserved',
+  '00000000-0000-4000-8000-000000009501', now());
+update public.errands set status = 'delivered' where id = '00000000-0000-4000-8000-000000009501';
+select is((select reward_counted from public.errands where id = '00000000-0000-4000-8000-000000009501'), false,
+  'self-delivery: not counted');
+select is((select count(*)::int from public.rider_credit_ledger
+           where entry = 'promo' and job_id = '00000000-0000-4000-8000-000000009501'), 0, 'self-delivery: no promo credit');
+
+-- The rider of the errand reads the discount; anyone else gets 0.
+set local role authenticated;
+select pg_temp.as_('d1');
+select is(public.rider_errand_discount((select id from e3)), 2000::bigint, 'rider sees the discount on their errand');
+select pg_temp.as_('c2');
+select is(public.rider_errand_discount((select id from e3)), 0::bigint, 'someone else sees 0');
+reset role;
+
 select * from finish();
 rollback;
