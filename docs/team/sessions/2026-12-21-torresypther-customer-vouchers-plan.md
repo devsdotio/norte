@@ -74,5 +74,5 @@ The developer said to proceed (Rendyll not asked yet). Built inline from the pla
 
 ## For Rendyll
 - F9.1 was built on `xyp/customer-vouchers` before your reply: please say if that's a problem
-- The 4 migrations are **not on hosted**. Before `db push`: create Vault secret `voucher_phone_pepper` (README), then check pg_cron `expire-customer-vouchers` exists
+- The 4 migrations are **on hosted** (pushed 2026-12-21 after the developer set Vault `voucher_phone_pepper`; pg_cron `expire-customer-vouchers` every 15 min, `reward_rules` seeded). The app and admin code is still only on the branch: an old app build ignores the new quote fields, so nothing breaks before merge
 - `settle_errand_at_door` is redefined (discount off the amount due); `errand_settlements` and `delivery_quotes` gain columns

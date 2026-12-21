@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-21 · by Torresypther with Claude Code (F9.1 customer vouchers built on `xyp/customer-vouchers`, not on hosted); before that 2026-12-20 · Rendyll (PRs #88, #89, #90 merged to staging; migrations `20251229090000`–`20251231090000` pushed to hosted and `send-push` redeployed; before that Torresypther: path-scoped `.claude/rules`, read-only repo audit)
+**Last updated:** 2026-12-21 · by Torresypther with Claude Code (F9.1 customer vouchers built on `xyp/customer-vouchers`; its 4 migrations pushed to hosted); before that 2026-12-20 · Rendyll (PRs #88, #89, #90 merged to staging; migrations `20251229090000`–`20251231090000` pushed to hosted and `send-push` redeployed; before that Torresypther: path-scoped `.claude/rules`, read-only repo audit)
 
 ## Dev A — Rendyll · in progress
 
@@ -47,7 +47,7 @@
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
 <!-- Only Dev B edits this block. -->
-- F9.1 customer vouchers · `xyp/customer-vouchers` · **built + tested, pushed, not on hosted** (claimed 2026-12-21 on the developer's say-so; Rendyll not yet asked) · migrations `20260101090000`–`20260101120000` (SQL 90/90 on hosted, rolled back), app Vouchers + promo field + rider split, admin Promos · before push to hosted: Vault secret `voucher_phone_pepper` · missing: races/Playwright (Docker), rules form, phone check · non-holiday vouchers ≤ 40% of fee, holiday ≤ 50% · log `sessions/2026-12-21-torresypther-customer-vouchers-plan.md`
+- F9.1 customer vouchers · `xyp/customer-vouchers` · **built + tested, pushed; migrations on hosted 2026-12-21** (Vault secret set, cron running) (claimed 2026-12-21 on the developer's say-so; Rendyll not yet asked) · migrations `20260101090000`–`20260101120000` (SQL 90/90 on hosted, rolled back), app Vouchers + promo field + rider split, admin Promos · missing: races/Playwright (Docker), rules form, phone check · non-holiday vouchers ≤ 40% of fee, holiday ≤ 50% · log `sessions/2026-12-21-torresypther-customer-vouchers-plan.md`
 - F1.8 UI · `xyp-frontend` · done locally · web-admin Riders: suspend (reason) / reinstate + remark history; mobile review screen: rider's own history; shared `kyc-events` labels + tests
 - ~~F3.3 fare zones · `xyp-frontend`~~ · dropped 2026-12-04 when staging was merged: staging's per-zone fare config + quotes (ADR-025/026) kept instead; our ₱55 / 3 km + ₱7/km can be set as a per-km zone fare in the Zones editor
 - F1.7 unit photo · `xyp-frontend` · committed (`90f22c7`), not pushed · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · **on hosted** 2026-12-03 (see below) · SQL tests not run (no Docker)

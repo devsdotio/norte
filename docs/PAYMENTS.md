@@ -126,7 +126,7 @@ Riders collect cash at the door, so Norte takes its commission from **prepaid cr
 - Credit is not withdrawable in Phase 1; refunds of unused credit are an ops decision.
 - **Planned (ADR-039):** new ledger entries `promo` (Norte pays the rider a customer's discount), `bonus` (weekly goal, rider referral) and `commission_waived` (milestone free jobs: the hold is ₱0 and the waived amount is recorded). Promo and bonus credit is counted apart from top-ups so it can be **cashed out later** once payouts exist; until then it is available credit like any other (it counts toward the ₱200 online minimum).
 
-## Rewards and discounts (ADR-039; customer vouchers F9.1 built, not on hosted)
+## Rewards and discounts (ADR-039; customer vouchers F9.1 built, on hosted 2026-12-21)
 
 - **One customer reward per errand**, chosen by the server; it comes off the **delivery fee only** (never below ₱0, never the goods or service fee).
 - **Lifecycle:** previewed on the quote → **reserved** by `create_errand_v2` (refused with "check the fee again" if it's gone) → **spent** on delivery → **released** on cancel.
