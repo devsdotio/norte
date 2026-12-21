@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 
-import { createPromoCode, disablePromoCode, saveCampaign, setRewardBudget, voidVoucher } from "@/lib/admin/promos";
+import { createPromoCode, disablePromoCode, saveCampaign, setRewardBudget, setRewardRules, voidVoucher } from "@/lib/admin/promos";
+import { parseRulesForm, type RulesForm } from "@/lib/admin/promo-rows";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 /** Returned, not thrown: production server actions hide thrown messages. */
@@ -38,4 +39,12 @@ export async function voidVoucherAction(id: string, reason: string): Promise<Pro
 
 export async function saveCampaignAction(input: Parameters<typeof saveCampaign>[0]): Promise<PromoActionResult> {
   return run(() => saveCampaign(input));
+}
+
+/** Validated again here: the form's check runs in the browser, which an admin's request can skip. */
+export async function setRulesAction(zoneId: string, form: RulesForm): Promise<PromoActionResult> {
+  const parsed = parseRulesForm(form);
+  if (!parsed.rules) return { error: parsed.error };
+  const rules = parsed.rules;
+  return run(() => setRewardRules(zoneId, rules));
 }

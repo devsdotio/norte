@@ -132,7 +132,7 @@ export function FeeLine(p: DeliverySectionProps) {
           {p.quote.fareBasis === "rider_store_dropoff" ? `from ${fee}` : fee}
         </Text>
       </View>
-      {p.quote.discountCentavos > 0 && p.quote.voucherKind ? (
+      {p.quote.discountCentavos > 0 ? (
         <View style={styles.feeRow}>
           <Text style={styles.feeLabel}>{discountLabel(p.quote.voucherKind)}</Text>
           <Text style={styles.feeLabel}>−{peso(centavosToPhp(p.quote.discountCentavos))}</Text>

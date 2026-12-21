@@ -1,11 +1,10 @@
-import { centavosToPhp } from "@norte/shared";
-
 import { AdminHeader } from "@/components/admin/header";
 import {
   BudgetForm,
   CampaignForm,
   DisableCodeButton,
   PromoCodeForm,
+  RewardRulesForm,
   VoidVoucherControl,
 } from "@/components/promos/promo-forms";
 import { Badge } from "@/components/ui/badge";
@@ -17,12 +16,15 @@ import {
   fetchCampaigns,
   fetchPromoCodes,
   fetchRewardReport,
+  fetchRewardRules,
   searchVouchers,
   type AdminVoucherRow,
   type CampaignRow,
   type PromoCodeRow,
   type RewardReport,
+  type RewardRules,
 } from "@/lib/admin/promos";
+import { formatPeso } from "@/lib/admin/promo-rows";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 const STATUSES = ["issued", "reserved", "spent", "expired", "void"] as const;
@@ -43,7 +45,7 @@ const KIND_LABEL: Record<string, string> = {
 const fieldClass =
   "h-10 rounded-xl border border-transparent bg-surface-muted px-3 text-sm font-normal text-ink shadow-well outline-none " +
   "transition duration-fast focus:border-info focus:bg-surface-card focus:shadow-none focus:ring-4 focus:ring-info/15";
-const peso = (centavos: number) => `₱${centavosToPhp(centavos).toLocaleString("en-PH")}`;
+const peso = formatPeso;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" });
 
 /** First day of this month in Asia/Manila, as the budget key. */
@@ -62,21 +64,22 @@ export default async function PromosPage({
   const status = typeof params.status === "string" && (STATUSES as readonly string[]).includes(params.status) ? params.status : null;
   const month = manilaMonth();
 
-  let report: RewardReport | null = null;
-  let codes: PromoCodeRow[] = [];
-  let campaigns: CampaignRow[] = [];
-  let vouchers: AdminVoucherRow[] = [];
-  let loadError: string | null = null;
-  try {
-    [report, codes, campaigns, vouchers] = await Promise.all([
-      fetchRewardReport(month),
-      fetchPromoCodes(),
-      fetchCampaigns(),
-      searchVouchers(q, status),
-    ]);
-  } catch (e) {
-    loadError = friendlyAdminError(e, "We couldn't load promos. Refresh the page to try again.");
-  }
+  // Each part loads on its own: one failed read shows its notice, the rest of the page still works.
+  const [reportR, codesR, campaignsR, vouchersR, rulesR] = await Promise.allSettled([
+    fetchRewardReport(month),
+    fetchPromoCodes(),
+    fetchCampaigns(),
+    searchVouchers(q, status),
+    fetchRewardRules(),
+  ]);
+  const failed = (r: PromiseSettledResult<unknown>, what: string) =>
+    r.status === "rejected" ? friendlyAdminError(r.reason, `We couldn't load ${what}. Refresh the page to try again.`) : null;
+  const report: RewardReport | null = reportR.status === "fulfilled" ? reportR.value : null;
+  const codes: PromoCodeRow[] = codesR.status === "fulfilled" ? codesR.value : [];
+  const campaigns: CampaignRow[] = campaignsR.status === "fulfilled" ? campaignsR.value : [];
+  const vouchers: AdminVoucherRow[] = vouchersR.status === "fulfilled" ? vouchersR.value : [];
+  const rules: RewardRules | null = rulesR.status === "fulfilled" ? rulesR.value : null;
+  const loadError = failed(reportR, "the budget");
 
   const budget = report?.budget ?? { limit_centavos: 0, committed_centavos: 0, spent_centavos: 0 };
   const left = budget.limit_centavos - budget.committed_centavos - budget.spent_centavos;
@@ -97,24 +100,40 @@ export default async function PromosPage({
               ]
         }
       />
-      {loadError ? (
-        <Notice tone="danger" title="Couldn't load promos">
-          {loadError}
-        </Notice>
-      ) : (
-        <div className="grid gap-6">
+      <div className="grid gap-6">
           <Card>
             <CardTitle className="mb-1">Reward budget</CardTitle>
             <p className="mb-3 text-xs text-ink-muted">
               Norte pays every voucher in full: the rider gets the discount as credit. When the budget is used up, no
-              new vouchers are given and promo codes stop; vouchers already given still work.
+              new vouchers are given and promo codes stop; vouchers already given still work. A voucher counts against
+              the month it was given in, even when it is used the next month.
             </p>
-            <BudgetForm month={month} initialCentavos={budget.limit_centavos} />
+            {loadError ? (
+              <Notice tone="danger" title="Couldn't load the budget">{loadError}</Notice>
+            ) : (
+              <BudgetForm month={month} initialCentavos={budget.limit_centavos} />
+            )}
+          </Card>
+
+          <Card>
+            <CardTitle className="mb-1">Voucher rules</CardTitle>
+            <p className="mb-3 text-xs text-ink-muted">
+              Amounts and limits for the vouchers Norte gives on its own. Outside a holiday campaign a voucher takes at
+              most 40% of the delivery fee. Changes apply to vouchers given from now on.
+            </p>
+            {rules ? (
+              <RewardRulesForm zoneId={rules.zoneId} initial={rules.form} />
+            ) : (
+              <Notice tone="danger" title="Couldn't load the rules">
+                {failed(rulesR, "the rules") ?? "The Bogo zone isn't set up yet."}
+              </Notice>
+            )}
           </Card>
 
           <Card>
             <CardTitle className="mb-1">Holiday campaigns</CardTitle>
             <p className="mb-3 text-xs text-ink-muted">Only codes in a campaign may give a percent off, at most 50%.</p>
+            {failed(campaignsR, "campaigns") ? <Notice tone="danger" title="Couldn't load campaigns">{failed(campaignsR, "campaigns")}</Notice> : null}
             <CampaignForm />
             {campaigns.length > 0 ? (
               <TableFrame minWidth={520} label="Holiday campaigns">
@@ -137,6 +156,7 @@ export default async function PromosPage({
           <Card>
             <CardTitle className="mb-1">Promo codes</CardTitle>
             <p className="mb-3 text-xs text-ink-muted">One use per customer. Codes are made by Norte and can&apos;t be guessed in order.</p>
+            {failed(codesR, "promo codes") ? <Notice tone="danger" title="Couldn't load promo codes">{failed(codesR, "promo codes")}</Notice> : null}
             <PromoCodeForm campaigns={campaigns} />
             {codes.length > 0 ? (
               <TableFrame minWidth={760} label="Promo codes">
@@ -152,7 +172,7 @@ export default async function PromosPage({
                       <td>{day(c.endsAt)}</td>
                       <td>{c.newCustomersOnly ? "New customers" : "Anyone"}</td>
                       <td className="text-right">
-                        {c.disabledAt ? <Badge tone="neutral">Off</Badge> : <DisableCodeButton id={c.id} />}
+                        {c.disabledAt ? <Badge tone="neutral">Off</Badge> : <DisableCodeButton id={c.id} code={c.code} />}
                       </td>
                     </tr>
                   ))}
@@ -177,7 +197,9 @@ export default async function PromosPage({
               </label>
               <button type="submit" className={buttonClass("primary", "md")}>Search</button>
             </form>
-            {vouchers.length === 0 ? (
+            {failed(vouchersR, "vouchers") ? (
+              <Notice tone="danger" title="Couldn't load vouchers">{failed(vouchersR, "vouchers")}</Notice>
+            ) : vouchers.length === 0 ? (
               <p className="mt-4 text-sm text-ink-muted">No vouchers match.</p>
             ) : (
               <TableFrame minWidth={900} label="Vouchers">
@@ -212,6 +234,21 @@ export default async function PromosPage({
             <ul className="grid gap-1 text-sm text-ink">
               <li>Customer–rider pairs at the daily limit this month: {report?.pairs_at_limit.length ?? 0}</li>
               <li>
+                Days a rider hit the daily counted limit this month: {report?.riders_at_cap?.length ?? 0}
+                {report?.riders_at_cap?.length
+                  ? ` — ${report.riders_at_cap
+                      .slice(0, 5)
+                      .map((r) => `rider ${r.rider_id.slice(0, 8)} on ${day(r.day)} (${r.customers} customers)`)
+                      .join(", ")}`
+                  : ""}
+              </li>
+              <li>
+                Vouchers held on an open order for over a day: {report?.stale_reservations?.length ?? 0}
+                {report?.stale_reservations?.length
+                  ? ` — errands ${report.stale_reservations.slice(0, 5).map((r) => r.errand_id.slice(0, 8)).join(", ")}`
+                  : ""}
+              </li>
+              <li>
                 Drop-off spots where 3+ customers used welcome or new-customer vouchers (30 days):{" "}
                 {report?.shared_dropoffs.length ?? 0}
                 {report && report.shared_dropoffs.length > 0
@@ -224,8 +261,7 @@ export default async function PromosPage({
               </li>
             </ul>
           </Card>
-        </div>
-      )}
+      </div>
     </>
   );
 }

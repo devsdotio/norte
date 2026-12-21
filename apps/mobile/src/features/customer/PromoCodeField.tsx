@@ -44,7 +44,7 @@ export function PromoCodeField({ onApplied }: { onApplied?: () => void }) {
         error={error}
         hint={done ? "Added. The best voucher comes off your delivery fee." : undefined}
         returnKeyType="done"
-        onSubmitEditing={() => code.trim() && !busy && void apply()}
+        onSubmitEditing={() => code.trim().length >= 4 && !busy && void apply()}
       />
       <KitButton
         variant="outline"

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { friendlyError } from "./friendly-errors";
-import { discountLabel, voucherStatusLabel, voucherTitle } from "./voucher-labels";
+import { discountLabel, errandVoucherDiscount, voucherStatusLabel, voucherTitle } from "./voucher-labels";
 
 describe("voucher copy", () => {
   it("names each kind", () => {
-    expect(voucherTitle({ kind: "welcome", faceCentavos: 2000, percentOff: null })).toBe("Welcome promo · ₱20 off");
-    expect(voucherTitle({ kind: "come_back", faceCentavos: 1000, percentOff: null })).toBe("Come-back promo · ₱10 off");
+    expect(voucherTitle({ kind: "welcome", faceCentavos: 2000, percentOff: null })).toBe("Welcome promo · up to ₱20 off");
+    expect(voucherTitle({ kind: "come_back", faceCentavos: 1000, percentOff: null })).toBe("Come-back promo · up to ₱10 off");
     expect(voucherTitle({ kind: "every_tenth", faceCentavos: 6000, percentOff: null })).toBe(
       "10th order · 40% off, up to ₱60",
     );
@@ -27,5 +27,27 @@ describe("voucher copy", () => {
     expect(friendlyError("Your promo changed, please check the fee again", "x")).toBe(
       "Your promo changed, please check the fee again.",
     );
+  });
+  it("falls back to a plain label for a kind the app doesn't know", () => {
+    expect(discountLabel(null)).toBe("Voucher");
+    expect(discountLabel("new_kind" as never)).toBe("Voucher");
+  });
+  it("shows a voucher past its end as expired before the server sweeps it", () => {
+    const now = new Date("2026-12-21T10:00:00Z");
+    expect(voucherStatusLabel("issued", "2026-12-21T09:59:00Z", now)).toBe("Expired");
+    expect(voucherStatusLabel("released", "2026-12-21T09:59:00Z", now)).toBe("Expired");
+    expect(voucherStatusLabel("issued", "2026-12-22T00:00:00Z", now)).toBe("Ready to use");
+    expect(voucherStatusLabel("spent", "2026-12-21T09:59:00Z", now)).toBe("Used");
+  });
+  it("works out the discount on an errand the way the server does", () => {
+    const fee = 6000;
+    expect(errandVoucherDiscount([], fee)).toBeNull();
+    expect(errandVoucherDiscount([{ kind: "welcome", status: "reserved", faceCentavos: 2000, percentOff: null, appliedCentavos: null }], fee)).toEqual({ kind: "welcome", discountCentavos: 2000 });
+    // Non-holiday: at most 40% of the fee.
+    expect(errandVoucherDiscount([{ kind: "welcome", status: "reserved", faceCentavos: 2000, percentOff: null, appliedCentavos: null }], 3000)).toEqual({ kind: "welcome", discountCentavos: 1200 });
+    // Spent: what the server applied.
+    expect(errandVoucherDiscount([{ kind: "promo_code", status: "spent", faceCentavos: 6000, percentOff: 50, appliedCentavos: 2500 }], fee)).toEqual({ kind: "promo_code", discountCentavos: 2500 });
+    // A released voucher is no longer on the errand.
+    expect(errandVoucherDiscount([{ kind: "welcome", status: "released", faceCentavos: 2000, percentOff: null, appliedCentavos: null }], fee)).toBeNull();
   });
 });

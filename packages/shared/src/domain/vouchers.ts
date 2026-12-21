@@ -59,15 +59,18 @@ export function isCountedErrand(
     pairCountedToday: number;
     anySuspended: boolean;
     sameProfile: boolean;
+    /** Counted deliveries this rider already made today (Asia/Manila). */
+    riderCountedToday?: number;
   },
-  rules: { minGoodsCentavos: number; pairDailyLimit: number },
+  rules: { minGoodsCentavos: number; pairDailyLimit: number; riderDailyLimit?: number },
 ): boolean {
   return (
     e.hasDropoffPhoto &&
     (e.kind === "padeliver" || e.goodsCentavos >= rules.minGoodsCentavos) &&
     e.pairCountedToday < rules.pairDailyLimit &&
     !e.anySuspended &&
-    !e.sameProfile
+    !e.sameProfile &&
+    (rules.riderDailyLimit == null || (e.riderCountedToday ?? 0) < rules.riderDailyLimit)
   );
 }
 

@@ -32,6 +32,7 @@ import {
   stepBefore,
   type OrderDraft,
   type OrderStep,
+  placeNeedsReview,
 } from "@/features/customer/order/order-steps";
 import { loadRecentOrders, saveRecentOrder } from "@/lib/recent-orders";
 import { readRiderGps } from "@/lib/rider-location";
@@ -96,9 +97,11 @@ import { fetchMySukis, fetchSukiStates, setSuki, type Suki, type SukiState } fro
 import { QUICK_ITEMS, addQuickItem, budgetPresetsPhp, guessCategory, hasQuickItem } from "@/lib/request-shortcuts";
 import { goBack } from "@/lib/go-back";
 import { fetchArrival, fetchHandoffCode, fetchHandoffCodeNeeded } from "@/lib/handoff";
+import { errandVoucherDiscount, fetchErrandVoucher, type ErrandVoucherRow } from "@/lib/vouchers";
 
 /** Wait this long after a pin moves before asking for a new fee. */
 const QUOTE_DEBOUNCE_MS = 400;
+const FEE_CHANGED = "The delivery fee changed. Check the new total, then tap Place again.";
 
 export default function PabiliRequestScreen() {
   const list = usePabiliList();
@@ -175,6 +178,7 @@ export default function PabiliRequestScreen() {
   const [riderError, setRiderError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [receipt, setReceipt] = useState<ErrandReceiptRow | null>(null);
+  const [errandVoucher, setErrandVoucher] = useState<ErrandVoucherRow | null>(null);
   // ADR-050/051: the customer's handoff code (read once per errand) and the rider's "I'm here".
   const [handoff, setHandoff] = useState<{ errandId: string; code: string | null; arrivedAt: string | null } | null>(null);
   // Read by reloadErrand (a stable callback), so the code is fetched once per errand, not on every live update.
@@ -627,6 +631,10 @@ export default function PabiliRequestScreen() {
       }
     }
 
+    // F9.1: the voucher on this errand, so the amount at the door matches what the rider collects. A failed read keeps the last one.
+    const voucher = await fetchErrandVoucher(result.errand.id);
+    if (voucher !== undefined) setErrandVoucher(voucher);
+
     // ADR-050/051: on the way to the door, the rider's "I'm here", and the code if it is a high-value order.
     if (result.errand.status !== ErrandStatus.InTransit) {
       setHandoff(null);
@@ -744,6 +752,7 @@ export default function PabiliRequestScreen() {
     setCreated(null);
     setRiders(null);
     setReceipt(null);
+    setErrandVoucher(null);
     setDropoffProof(null);
     setRatingState(null);
     setSukiState(null);
@@ -912,10 +921,16 @@ export default function PabiliRequestScreen() {
 
     setBusy(true);
     setError(null);
-    const usable = quote && quoteIsFresh(quote.expiresAt) ? quote : await requestQuote();
+    const shown = quote && quoteIsFresh(quote.expiresAt) ? quote : null;
+    const usable = shown ?? (await requestQuote());
     if (!usable) {
       setBusy(false);
       setError("The delivery fee isn't ready yet. Check the Delivery section and try again.");
+      return;
+    }
+    if (usable !== shown && placeNeedsReview(quote, usable)) {
+      setBusy(false);
+      setError(FEE_CHANGED);
       return;
     }
     const result = await createPadeliverErrand({
@@ -947,6 +962,7 @@ export default function PabiliRequestScreen() {
     router.setParams({ errand: placed.id, suki: undefined });
     setPinned(null);
     setReceipt(null);
+    setErrandVoucher(null);
     setDropoffProof(null);
     setDescription("");
     setDropoff(savedDropoff);
@@ -1003,13 +1019,17 @@ export default function PabiliRequestScreen() {
     setError(null);
     // A quote lasts 10 minutes and works once: get a fresh one if needed.
     // It must also be priced for this budget (the service fee depends on it).
-    const usable =
-      quote && quoteIsFresh(quote.expiresAt) && quote.goodsCentavos === phpToCentavos(budgetPhp)
-        ? quote
-        : await requestQuote();
+    const shown =
+      quote && quoteIsFresh(quote.expiresAt) && quote.goodsCentavos === phpToCentavos(budgetPhp) ? quote : null;
+    const usable = shown ?? (await requestQuote());
     if (!usable) {
       setBusy(false);
       setError("The delivery fee isn't ready yet. Check the Delivery section and try again.");
+      return;
+    }
+    if (usable !== shown && placeNeedsReview(quote, usable)) {
+      setBusy(false);
+      setError(FEE_CHANGED);
       return;
     }
     const result = await createPabiliErrand({
@@ -1067,6 +1087,7 @@ export default function PabiliRequestScreen() {
       setDropoffSource("saved");
     }
     setReceipt(null);
+    setErrandVoucher(null);
     setDropoffProof(null);
     setDescription("");
     setBudget("");
@@ -1152,6 +1173,10 @@ export default function PabiliRequestScreen() {
         }}
         errand={created}
         receipt={receipt}
+        errandVoucher={created ? errandVoucherDiscount(errandVoucher ? [errandVoucher] : [], created.deliveryFeeCentavos) : null}
+        riderDiscount={(feeCentavos: number) =>
+          errandVoucherDiscount(errandVoucher ? [errandVoucher] : [], feeCentavos)?.discountCentavos ?? 0
+        }
         riders={riders}
         matching={matching}
         selectingId={selectingId}

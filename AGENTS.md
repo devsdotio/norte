@@ -71,7 +71,7 @@ Both devs run the same local tools, so use them before opening or grepping files
 | `apps/mobile` | Expo RN — one app "Norte", customer and rider sides (ADR-043) |
 | `apps/web-admin` | Next.js admin (port 3001, service role server-only) |
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
-| `supabase/migrations` | Migrations — head `20260101120000_customer_vouchers_admin.sql` (66 files; all on hosted — F9.1 vouchers pushed 2026-12-21) |
+| `supabase/migrations` | Migrations — head `20260102090000_customer_vouchers_hardening.sql` (67 files; all on hosted except that F9.1 hardening file — the 4 voucher migrations before it pushed 2026-12-21) |
 | `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images; `send-sms` is Auth's Send SMS Hook → Semaphore (ADR-041); `send-push` sends queued pushes through Expo (ADR-032) |
 | `.claude/` | Claude Code skills, subagents, hooks, permissions, `mcp/` launchers |
 | `graphify-out/` | Local knowledge graph (git-ignored; `node scripts/ai-setup.mjs` builds it) |

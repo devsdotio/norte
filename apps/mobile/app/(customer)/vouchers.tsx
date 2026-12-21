@@ -17,7 +17,7 @@ import {
 import { PromoCodeField } from "@/features/customer/PromoCodeField";
 import { pesoFromCentavos } from "@/features/shared/money";
 import { goBack } from "@/lib/go-back";
-import { fetchMyVouchers, voucherStatusLabel, voucherTitle, type MyVoucher } from "@/lib/vouchers";
+import { claimWelcome, fetchMyVouchers, voucherStatusLabel, voucherTitle, type MyVoucher } from "@/lib/vouchers";
 
 /**
  * F9.1 — the customer's vouchers (ADR-039). Norte picks the best one for each order and takes it off the delivery
@@ -42,17 +42,21 @@ export default function VouchersScreen() {
 
   useEffect(() => {
     let live = true;
-    void fetchMyVouchers().then((result) => {
-      if (!live) return;
-      if (result.error) setLoadError(result.error);
-      else setVouchers(result.vouchers ?? []);
-    });
+    // A welcome missed at sign-up (offline, or the budget was full then) is claimed here; the server gives it once.
+    void claimWelcome()
+      .then(() => fetchMyVouchers())
+      .then((result) => {
+        if (!live) return;
+        if (result.error) setLoadError(result.error);
+        else setVouchers(result.vouchers ?? []);
+      });
     return () => {
       live = false;
     };
   }, []);
 
-  const ready = (vouchers ?? []).filter((v) => v.status === "issued" || v.status === "reserved").length;
+  const now = new Date();
+  const ready = (vouchers ?? []).filter((v) => isUsable(v, now)).length;
 
   return (
     <AppScreen
@@ -106,13 +110,19 @@ export default function VouchersScreen() {
   );
 }
 
+/** Usable now: the 15-minute expiry sweep may not have caught one past its end yet. */
+function isUsable(v: MyVoucher, now: Date): boolean {
+  if (v.status === "reserved") return true;
+  return (v.status === "issued" || v.status === "released") && new Date(v.expiresAt) > now;
+}
+
 function VoucherRow({ voucher: v }: { voucher: MyVoucher }) {
-  const usable = v.status === "issued" || v.status === "reserved" || v.status === "released";
+  const usable = isUsable(v, new Date());
   const detail =
     v.status === "spent" && v.appliedCentavos != null
       ? `Saved ${pesoFromCentavos(v.appliedCentavos)}`
       : usable
-        ? `Use by ${new Date(v.expiresAt).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}`
+        ? `Use by ${new Date(v.expiresAt).toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" })}`
         : null;
   return (
     <Card>
@@ -122,8 +132,8 @@ function VoucherRow({ voucher: v }: { voucher: MyVoucher }) {
           {detail ? <Text style={styles.detail}>{detail}</Text> : null}
         </View>
         <StatusPill
-          label={voucherStatusLabel(v.status)}
-          tone={v.status === "issued" || v.status === "released" ? "success" : v.status === "reserved" ? "info" : "muted"}
+          label={voucherStatusLabel(v.status, v.expiresAt)}
+          tone={v.status === "reserved" ? "info" : usable ? "success" : "muted"}
         />
       </View>
     </Card>

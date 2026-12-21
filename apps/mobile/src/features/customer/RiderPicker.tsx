@@ -47,6 +47,8 @@ type RiderPickerProps = {
   fastest?: FastestRiderProps | null;
   /** The errand's pins for the picker map (store and drop-off). */
   mapPins?: MapPin[];
+  /** F9.1: what the customer's voucher takes off a rider's fee (0 without one). */
+  discountFor?: (feeCentavos: number) => number;
 };
 
 const NO_PINS: MapPin[] = [];
@@ -71,6 +73,7 @@ export function RiderPicker({
   showFloat = true,
   fastest = null,
   mapPins = NO_PINS,
+  discountFor,
 }: RiderPickerProps) {
   const [view, setView] = useState<"list" | "map">("list");
   const [selectedRiderId, setSelectedRiderId] = useState<string | null>(null);
@@ -170,7 +173,10 @@ export function RiderPicker({
               : distance(rider.distanceMeters)}
           </Text>
           {rider.feeCentavos != null ? (
-            <Text style={styles.fee}>Delivery {peso(centavosToPhp(rider.feeCentavos))}</Text>
+            <Text style={styles.fee}>
+              Delivery {peso(centavosToPhp(rider.feeCentavos - (discountFor?.(rider.feeCentavos) ?? 0)))}
+              {discountFor?.(rider.feeCentavos) ? " with your voucher" : ""}
+            </Text>
           ) : null}
         </View>
         <KitButton

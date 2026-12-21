@@ -522,7 +522,7 @@ function ReviewTotals({
         label="Delivery"
         value={riderBasis ? `from ${peso(centavosToPhp(quote.feeCentavos))}` : peso(centavosToPhp(quote.feeCentavos))}
       />
-      {quote.discountCentavos > 0 && quote.voucherKind ? (
+      {quote.discountCentavos > 0 ? (
         <SummaryRow label={discountLabel(quote.voucherKind)} value={`−${peso(centavosToPhp(quote.discountCentavos))}`} />
       ) : null}
       {quote.serviceFeeCentavos > 0 ? (

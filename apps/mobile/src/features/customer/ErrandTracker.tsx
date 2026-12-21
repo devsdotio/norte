@@ -8,6 +8,7 @@ import {
   doorGoodsCentavos,
   doorSettlementDueCentavos,
   isChatOpen,
+  type VoucherKind,
 } from "@norte/shared";
 import type React from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -27,6 +28,7 @@ import { ContactNorte } from "@/features/shared/ContactNorte";
 import { ErrandItemPhotos } from "@/features/shared/ItemPhotos";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow } from "@/lib/errands";
+import { discountLabel } from "@/lib/voucher-labels";
 
 import { peso, statusLabel, trackStepFor, trackStepsFor } from "./catalog";
 import { HandoffCodeCard } from "./HandoffCodeCard";
@@ -43,6 +45,8 @@ type ErrandTrackerProps = {
   afterStatus?: React.ReactNode;
   /** ADR-050/051: the customer's handoff code and when the rider said "I'm here". */
   handoff?: { code: string | null; arrivedAt: string | null } | null;
+  /** F9.1: the customer's voucher on this errand; Norte pays it, so it comes off the delivery fee at the door. */
+  voucher?: { kind: VoucherKind; discountCentavos: number } | null;
 };
 
 /**
@@ -58,12 +62,15 @@ export function ErrandTracker({
   onOpenDropoffPhoto,
   afterStatus,
   handoff,
+  voucher,
 }: ErrandTrackerProps) {
+  const discount = Math.min(voucher?.discountCentavos ?? 0, errand.deliveryFeeCentavos);
+  const deliveryDue = errand.deliveryFeeCentavos - discount;
   const goods = receipt ? receipt.goodsTotalCentavos : errand.estimatedGoodsCentavos;
   // Goods are due to the rider only when they fronted them (rider_settle_errand).
   const dueAtDoor = doorSettlementDueCentavos({
     goodsCentavos: doorGoodsCentavos({ kind: errand.kind, settlementMode: errand.settlementMode, goodsCentavos: goods }),
-    deliveryFeeCentavos: errand.deliveryFeeCentavos,
+    deliveryFeeCentavos: deliveryDue,
     serviceFeeCentavos: errand.serviceFeeCentavos,
   });
   const canCancel = customerCancelPath(errand.status) != null;
@@ -78,7 +85,7 @@ export function ErrandTracker({
   const doorGoods = doorGoodsCentavos({ kind: errand.kind, settlementMode: errand.settlementMode, goodsCentavos: goods });
   const payParts = [
     doorGoods > 0 ? `${peso(centavosToPhp(doorGoods))} items` : null,
-    `${peso(centavosToPhp(errand.deliveryFeeCentavos))} delivery`,
+    `${peso(centavosToPhp(deliveryDue))} delivery`,
     errand.serviceFeeCentavos > 0 ? `${peso(centavosToPhp(errand.serviceFeeCentavos))} service` : null,
   ].filter((part): part is string => part != null);
   const codeCard =
@@ -136,6 +143,9 @@ export function ErrandTracker({
           />
         )}
         <SummaryRow label="Delivery" value={peso(centavosToPhp(errand.deliveryFeeCentavos))} />
+        {discount > 0 ? (
+          <SummaryRow label={discountLabel(voucher?.kind ?? null)} value={`−${peso(centavosToPhp(discount))}`} />
+        ) : null}
         {errand.serviceFeeCentavos > 0 ? (
           <SummaryRow label="Service fee" value={peso(centavosToPhp(errand.serviceFeeCentavos))} />
         ) : null}

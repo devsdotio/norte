@@ -1,7 +1,9 @@
+import { PHASE1_BOGO } from "@norte/shared";
+
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 
-import { mapVoucherRow, type AdminVoucherDbRow, type AdminVoucherRow } from "./promo-rows";
+import { mapVoucherRow, type AdminVoucherDbRow, type AdminVoucherRow, type RulesForm } from "./promo-rows";
 
 /*
  * Promos (F9.1, ADR-039): budget, holiday campaigns, promo codes, voucher search and void. Every write goes through
@@ -32,7 +34,14 @@ export type RewardReport = {
   top_customers: { customer_id: string; display_name: string; vouchers: number }[];
   pairs_at_limit: { customer_id: string; rider_id: string; day: string; counted: number }[];
   shared_dropoffs: { errand_id: string; customers: number }[];
+  /** 20260102090000: vouchers count against the month they were given in. */
+  budget_basis?: string;
+  stale_reservations?: { voucher_id: string; errand_id: string; status: string; reserved_at: string; face_centavos: number }[];
+  riders_at_cap?: { rider_id: string; day: string; counted: number; customers: number }[];
 };
+
+/** The zone's live reward rules (newest row wins), as the form's text fields. */
+export type RewardRules = { zoneId: string; form: RulesForm };
 
 function check<T>(result: { data: T; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);
@@ -44,6 +53,50 @@ export async function fetchRewardReport(month: string): Promise<RewardReport> {
   return check(
     await createServiceClient().rpc("admin_reward_report", { p_admin_id: admin.userId, p_month: month }),
   ) as RewardReport;
+}
+
+export async function fetchRewardRules(): Promise<RewardRules | null> {
+  await assertAdmin();
+  const client = createServiceClient();
+  const zone = check(
+    await client.from("service_zones").select("id").eq("slug", PHASE1_BOGO.zoneSlug).maybeSingle(),
+  ) as { id: string } | null;
+  if (!zone) return null;
+  const r = check(
+    await client
+      .from("reward_rules")
+      .select("*")
+      .eq("zone_id", zone.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ) as Record<string, number> | null;
+  const d = PHASE1_BOGO.rewards;
+  const php = (c: number) => String(c / 100);
+  return {
+    zoneId: zone.id,
+    form: {
+      welcomeFacePhp: php(r?.welcome_face_centavos ?? d.welcomeFaceCentavos),
+      welcomeCount: String(r?.welcome_count ?? d.welcomeCount),
+      welcomeDays: String(r?.welcome_days ?? d.welcomeDays),
+      comeBackFacePhp: php(r?.come_back_face_centavos ?? d.comeBackFaceCentavos),
+      comeBackDays: String(r?.come_back_days ?? d.comeBackDays),
+      everyTenthCapPhp: php(r?.every_tenth_cap_centavos ?? d.everyTenthCapCentavos),
+      everyTenthDays: String(r?.every_tenth_days ?? d.everyTenthDays),
+      minGoodsPhp: php(r?.min_goods_centavos ?? d.minGoodsCentavos),
+      pairDailyLimit: String(r?.pair_daily_limit ?? d.pairDailyLimit),
+      promoTriesPerHour: String(r?.promo_tries_per_hour ?? d.promoTriesPerHour),
+      riderDailyCountedLimit: String(r?.rider_daily_counted_limit ?? d.riderDailyCountedLimit),
+    },
+  };
+}
+
+/** Saves a new rules row; the server keeps the old ones as history. */
+export async function setRewardRules(zoneId: string, rules: Record<string, number>): Promise<void> {
+  const admin = await assertAdmin();
+  check(
+    await createServiceClient().rpc("admin_set_reward_rules", { p_admin_id: admin.userId, p_zone_id: zoneId, p_rules: rules }),
+  );
 }
 
 export async function fetchPromoCodes(): Promise<PromoCodeRow[]> {

@@ -74,7 +74,7 @@ export default function RiderJobsScreen() {
   // A job missing here is still loading; "error" means the lookup failed (the settle step offers Retry).
   const [receiptTotals, setReceiptTotals] = useState<Record<string, Exclude<ReceiptTotal, undefined>>>({});
   // F9.1: a customer's voucher on the job, per errand id (absent = none).
-  const [discounts, setDiscounts] = useState<Record<string, number>>({});
+  const [discounts, setDiscounts] = useState<Record<string, number | "error">>({});
   const [detailsAttempt, setDetailsAttempt] = useState(0);
   // ADR-031: drop-off photo per job, and pins already reported (`${id}:${pin}`).
   const [dropoffTaken, setDropoffTaken] = useState<Record<string, boolean>>({});
@@ -125,7 +125,7 @@ export default function RiderJobsScreen() {
     const loadDetails = async () => {
       const totals: Record<string, Exclude<ReceiptTotal, undefined>> = {};
       const photos: Record<string, boolean> = {};
-      const jobDiscounts: Record<string, number> = {};
+      const jobDiscounts: Record<string, number | "error"> = {};
       const sellers: Record<string, SellerProof> = {};
       const budgetStates: Record<string, BudgetState> = {};
       const inTransit = active.filter((row) => row.status === ErrandStatus.InTransit);
@@ -143,8 +143,7 @@ export default function RiderJobsScreen() {
           photos[row.id] = result.proof != null;
         }),
         ...inTransit.map(async (row) => {
-          const off = await fetchRiderErrandDiscount(row.id);
-          if (off > 0) jobDiscounts[row.id] = off;
+          jobDiscounts[row.id] = await fetchRiderErrandDiscount(row.id);
         }),
         ...active
           .filter((row) => hasBudget(row))
@@ -385,7 +384,7 @@ export default function RiderJobsScreen() {
       deliveryFeeCentavos: job.deliveryFeeCentavos,
       serviceFeeCentavos: job.serviceFeeCentavos,
       receiptTotal: receiptTotals[job.id],
-      discountCentavos: discounts[job.id],
+      discountCentavos: job.status === ErrandStatus.InTransit ? (discounts[job.id] ?? "loading") : 0,
     });
   }
 
@@ -511,7 +510,7 @@ export default function RiderJobsScreen() {
         return {
           dueCentavos: amount.known ? amount.dueCentavos : null,
           receiptGoodsCentavos: amount.known ? amount.goodsCentavos : 0,
-          voucherCentavos: discounts[job.id] ?? 0,
+          voucherCentavos: typeof discounts[job.id] === "number" ? (discounts[job.id] as number) : 0,
           unknown: amount.known ? undefined : amount.reason,
           onRetry: () => setDetailsAttempt((n) => n + 1),
           cash: formOf(job).cash,

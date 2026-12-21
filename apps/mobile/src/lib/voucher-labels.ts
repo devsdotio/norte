@@ -1,4 +1,4 @@
-import type { VoucherKind, VoucherStatus } from "@norte/shared";
+import { discountCentavos, type VoucherKind, type VoucherStatus } from "@norte/shared";
 
 import { pesoFromCentavos } from "../features/shared/money";
 
@@ -9,22 +9,54 @@ export function voucherTitle(v: { kind: VoucherKind; faceCentavos: number; perce
   if (v.percentOff) return `Holiday promo · ${v.percentOff}% off, up to ${off(v.faceCentavos)}`;
   switch (v.kind) {
     case "welcome":
-      return `Welcome promo · ${off(v.faceCentavos)} off`;
+      return `Welcome promo · up to ${off(v.faceCentavos)} off`;
     case "come_back":
-      return `Come-back promo · ${off(v.faceCentavos)} off`;
+      return `Come-back promo · up to ${off(v.faceCentavos)} off`;
     case "every_tenth":
       return `10th order · 40% off, up to ${off(v.faceCentavos)}`;
     default:
-      return `Promo code · ${off(v.faceCentavos)} off`;
+      return `Promo code · up to ${off(v.faceCentavos)} off`;
   }
 }
 
 /** The fee line's label: "Welcome promo −₱20". */
-export function discountLabel(kind: VoucherKind): string {
-  return { welcome: "Welcome promo", come_back: "Come-back promo", every_tenth: "10th order", promo_code: "Promo code" }[kind];
+const KIND_LABEL: Record<VoucherKind, string> = {
+  welcome: "Welcome promo",
+  come_back: "Come-back promo",
+  every_tenth: "10th order",
+  promo_code: "Promo code",
+};
+
+/** The fee line's label: "Welcome promo −₱20". "Voucher" when the kind didn't load or is new to this build. */
+export function discountLabel(kind: VoucherKind | null): string {
+  return (kind && KIND_LABEL[kind]) || "Voucher";
 }
 
-export function voucherStatusLabel(status: VoucherStatus): string {
+export type ErrandVoucherRow = {
+  kind: VoucherKind;
+  status: VoucherStatus;
+  faceCentavos: number;
+  percentOff: number | null;
+  appliedCentavos: number | null;
+};
+
+/** The voucher on an errand and what it takes off the fee: as the server applied it, or would (`voucher_discount`). */
+export function errandVoucherDiscount(
+  rows: ErrandVoucherRow[],
+  feeCentavos: number,
+): { kind: VoucherKind; discountCentavos: number } | null {
+  const v = rows.find((r) => r.status === "reserved" || r.status === "spent");
+  if (!v) return null;
+  const amount =
+    v.status === "spent" && v.appliedCentavos != null
+      ? v.appliedCentavos
+      : discountCentavos(feeCentavos, v.faceCentavos, v.percentOff ?? undefined);
+  return { kind: v.kind, discountCentavos: amount };
+}
+
+/** `expiresAt`: a usable voucher past its end reads "Expired" before the 15-minute sweep catches it. */
+export function voucherStatusLabel(status: VoucherStatus, expiresAt?: string, now: Date = new Date()): string {
+  if ((status === "issued" || status === "released") && expiresAt && new Date(expiresAt) <= now) return "Expired";
   return {
     issued: "Ready to use",
     reserved: "On your current order",

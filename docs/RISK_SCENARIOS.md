@@ -35,8 +35,8 @@ feature adds a new way to fail, and update the status when a test lands.**
 | M11 | Receipt photo from another day or store | Inflated goods total | Camera-only receipt; ops sees photo; mismatch flow F6.5 | — | ⬜ |
 | M12 | Same GCash reference used for two top-ups | Credit for nothing | Reference claimable once; admin approves | SQL `rider_credit` | ✅ |
 | M13 | Top-up approved twice by a double click | Double credit | One ledger row | race `top-up approved twice` | ✅ |
-| M14 | Reward used on two errands (planned, ADR-039) | Budget leak | Reserve on create, spend on delivery, release on cancel | SQL + race (planned) | ⬜ |
-| M15 | Two errands claim the last of the reward budget | Overspend | Budget committed under a lock | race (planned) | ⬜ |
+| M14 | Reward used on two errands (ADR-039) | Budget leak | Reserve on create (guarded update), spend on delivery, release on cancel | SQL `customer_vouchers`; race test planned (needs Docker) | ✅ |
+| M15 | Two errands claim the last of the reward budget | Overspend | Budget month locked `for update` on issue; every budget writer locks months before vouchers | SQL `customer_vouchers`; race test planned (needs Docker) | 🔶 |
 | M16 | Discount leaves the rider short at the door | Rider earns less | Promo credit equals the discount; commission on the full fee; one `promo` row per errand (unique index) | SQL `customer_vouchers` | ✅ |
 | M17 | One voucher used on two orders (double tap, two phones, replayed quote) | Norte pays twice | Reserve is a guarded `update … where status = 'issued'` + unique index per errand; refused with "Your promo changed" | SQL `customer_vouchers` (sequential; race test needs Docker) | 🔶 |
 | M18 | Promo code guessed or over-redeemed | Budget drained | Server-made 8-char codes, 5 wrong tries an hour, code row locked, one use per customer, `max_uses` | SQL `customer_vouchers` | ✅ |

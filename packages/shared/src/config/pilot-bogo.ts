@@ -85,6 +85,8 @@ export const PHASE1_BOGO = {
     everyTenthDays: 30,
     minGoodsCentavos: 5000,
     pairDailyLimit: 2,
+    /** Counted deliveries per rider per day (default of `reward_rules.rider_daily_counted_limit`, ops can change it). */
+    riderDailyCountedLimit: 6,
     /** Holiday campaign percent-off ceiling (ADR-039, 2026-12-21). Mirrored in SQL checks. */
     maxPercentOff: 50,
     /** Every other voucher (welcome, come back, every 10th, fixed codes) takes at most this share of the fee. Mirrored in `voucher_discount`. */

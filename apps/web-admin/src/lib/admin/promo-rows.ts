@@ -71,3 +71,55 @@ export function mapVoucherRow(r: AdminVoucherDbRow): AdminVoucherRow {
     canVoid: r.status === "issued",
   };
 }
+
+/** ₱ with centavos: budgets and vouchers are exact amounts. */
+export function formatPeso(centavos: number): string {
+  return `₱${(centavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** YYYY-MM-DD in Asia/Manila (date inputs' `min`). */
+export function manilaDate(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+export type RulesForm = {
+  welcomeFacePhp: string;
+  welcomeCount: string;
+  welcomeDays: string;
+  comeBackFacePhp: string;
+  comeBackDays: string;
+  everyTenthCapPhp: string;
+  everyTenthDays: string;
+  minGoodsPhp: string;
+  pairDailyLimit: string;
+  promoTriesPerHour: string;
+  riderDailyCountedLimit: string;
+};
+
+/** Field → RPC key, label, peso or whole number, and range: the reward_rules checks (smallest Pabili capped at ₱100,000 here). */
+const RULE_FIELDS: [keyof RulesForm, string, string, "peso" | "int", number, number][] = [
+  ["welcomeFacePhp", "welcome_face_centavos", "Welcome amount", "peso", 0, 1000],
+  ["welcomeCount", "welcome_count", "Welcome vouchers", "int", 0, 10],
+  ["welcomeDays", "welcome_days", "Welcome lasts (days)", "int", 1, 365],
+  ["comeBackFacePhp", "come_back_face_centavos", "Come-back amount", "peso", 0, 1000],
+  ["comeBackDays", "come_back_days", "Come-back lasts (days)", "int", 1, 365],
+  ["everyTenthCapPhp", "every_tenth_cap_centavos", "Every 10th: most off", "peso", 0, 1000],
+  ["everyTenthDays", "every_tenth_days", "Every 10th lasts (days)", "int", 1, 365],
+  ["minGoodsPhp", "min_goods_centavos", "Smallest Pabili that counts", "peso", 0, 100000],
+  ["pairDailyLimit", "pair_daily_limit", "Counted per customer–rider pair a day", "int", 1, 50],
+  ["promoTriesPerHour", "promo_tries_per_hour", "Wrong codes per hour", "int", 1, 50],
+  ["riderDailyCountedLimit", "rider_daily_counted_limit", "Counted per rider a day", "int", 1, 100],
+];
+
+export function parseRulesForm(form: RulesForm): { rules?: Record<string, number>; error?: string } {
+  const rules: Record<string, number> = {};
+  for (const [field, key, label, kind, min, max] of RULE_FIELDS) {
+    const text = form[field].trim().replace(/,/g, "");
+    const n = kind === "int" ? (/^\d+$/.test(text) ? Number(text) : NaN) : /^\d+(\.\d{1,2})?$/.test(text) ? Number(text) : NaN;
+    if (!Number.isFinite(n) || n < min || n > max) {
+      return { error: `${label}: enter ${kind === "peso" ? `₱${min}–₱${max}` : `${min}–${max}`}.` };
+    }
+    rules[key] = kind === "peso" ? Math.round(n * 100) : n;
+  }
+  return { rules };
+}

@@ -94,6 +94,11 @@ describe("isCountedErrand", () => {
   it("counts Padeliver by fee only", () => {
     expect(isCountedErrand({ ...ok, kind: "padeliver", goodsCentavos: 0 }, rules)).toBe(true);
   });
+  it("stops at the rider's daily limit (come-back farming through one rider)", () => {
+    const capped = { ...rules, riderDailyLimit: PHASE1_BOGO.rewards.riderDailyCountedLimit };
+    expect(isCountedErrand({ ...ok, riderCountedToday: 5 }, capped)).toBe(true);
+    expect(isCountedErrand({ ...ok, riderCountedToday: 6 }, capped)).toBe(false);
+  });
   it("stops at the pair's daily limit", () => {
     expect(isCountedErrand({ ...ok, pairCountedToday: 2 }, rules)).toBe(false);
   });
@@ -127,6 +132,7 @@ describe("pilot reward defaults (ADR-039)", () => {
       everyTenthDays: 30,
       minGoodsCentavos: 5000,
       pairDailyLimit: 2,
+      riderDailyCountedLimit: 6,
       maxPercentOff: 50,
       nonHolidayMaxPercentOff: 40,
       promoTriesPerHour: 5,

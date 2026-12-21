@@ -8,6 +8,7 @@ import {
   doorSettlementDueCentavos,
   phpToCentavos,
   type RecentOrder,
+  type VoucherKind,
 } from "@norte/shared";
 import { useEffect, useState } from "react";
 import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -43,6 +44,7 @@ import type { SukiState } from "@/lib/suki";
 
 import { CATEGORIES, peso } from "./catalog";
 import { DeliverySection, type DeliverySectionProps } from "./DeliverySection";
+import { PromoCodeField } from "./PromoCodeField";
 import { BudgetRequestCard, type BudgetRequestCardProps } from "./BudgetRequestCard";
 import { ErrandTracker } from "./ErrandTracker";
 import { RateRiderCard } from "./RateRiderCard";
@@ -128,6 +130,10 @@ export type CustomerHomeViewProps = {
   onOpenDropoffPhoto?: () => void;
   /** ADR-050/051: the handoff code and when the rider said "I'm here". */
   handoff?: { code: string | null; arrivedAt: string | null } | null;
+  /** F9.1: the voucher on the open errand. */
+  errandVoucher?: { kind: VoucherKind; discountCentavos: number } | null;
+  /** F9.1: the voucher's cut of a given rider fee, for the rider picker. */
+  riderDiscount?: (feeCentavos: number) => number;
   onSelectRider: (riderId: string) => void;
   onReloadRiders: () => void;
   /** F2.8 — Fastest rider offers for this awaiting errand. */
@@ -353,6 +359,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             onOpenReceipt={p.onOpenReceipt}
             onOpenDropoffPhoto={p.onOpenDropoffPhoto}
             handoff={p.handoff}
+            voucher={p.errandVoucher}
             afterStatus={
               p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state) ? (
                 <View key={p.errand.id} style={{ gap: space.md }}>
@@ -391,6 +398,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             onSelect={p.onSelectRider}
             onRefresh={p.onReloadRiders}
             fastest={p.fastest ?? null}
+            discountFor={p.riderDiscount}
             mapPins={[
               ...(p.errand.pickupPoint
                 ? [{ id: "pickup", kind: "pickup" as const, lng: p.errand.pickupPoint.lng, lat: p.errand.pickupPoint.lat }]
@@ -489,6 +497,14 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       {longForm ? (
         <Section key="delivery" title="Delivery" hint="The fee is worked out from your pins and fixed when you order.">
           <DeliverySection {...p.delivery} />
+        </Section>
+      ) : null}
+
+      {longForm ? (
+        <Section key="promo" title="Have a promo code?">
+          <Card>
+            <PromoCodeField onApplied={p.delivery.onRetryQuote} />
+          </Card>
         </Section>
       ) : null}
 

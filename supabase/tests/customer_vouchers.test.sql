@@ -326,7 +326,8 @@ select ok((select count(*) from public.admin_search_vouchers(pg_temp.u('a1'), '6
 select ok((select bool_and(status = 'void') from public.admin_search_vouchers(pg_temp.u('a1'), null, 'void', 50)),
   'search: by status');
 
--- Campaigns and percent codes.
+-- Campaigns and percent codes. Campaigns already on the DB (e.g. ops' real Pasko) move out of the way; rolled back.
+update public.reward_campaigns set starts_at = '2000-01-01', ends_at = '2000-01-02';
 select throws_like($$select public.admin_upsert_campaign(pg_temp.u('a1'), null, 'Pasko', now(), now() + interval '10 days', 60::smallint)$$,
   'A holiday campaign can give at most 50%', 'campaign: above 50% refused');
 create temp table camp as
@@ -370,6 +371,104 @@ reset role;
 -- Two deliveries for one customer at once must not both see "10th": the counted check is serialised per customer.
 select ok(pg_get_functiondef('public.errands_voucher_lifecycle'::regproc) like '%pg_advisory_xact_lock%reward_count:%',
   'counted check takes a per-customer lock (every-10th and pair-limit race)');
+
+-- ===========================================================================
+-- Hardening (20260102090000, final audit 2026-12-21)
+-- ===========================================================================
+update public.reward_budget_months set limit_centavos = committed_centavos + spent_centavos + 1000000
+where month = public.reward_month();
+
+-- Customers can't read ops' void notes.
+set local role authenticated;
+select pg_temp.as_('c1');
+select throws_ok($$select void_reason from public.customer_vouchers$$, '42501', null, 'void_reason is hidden from customers');
+select lives_ok($$select id, kind, status, face_centavos, percent_off, applied_centavos, expires_at, errand_id
+  from public.customer_vouchers$$, 'the app''s columns are still readable');
+reset role;
+
+-- New-customer codes: once per account, even after a phone change (c2 used NEWBOGO2 above).
+insert into public.promo_codes (code, face_centavos, max_uses, ends_at, voucher_days, created_by, new_customers_only)
+values ('NEWBOGO3', 1500, 100, now() + interval '7 days', 14, pg_temp.u('a1'), true);
+update auth.users set phone = '639990091088' where id = pg_temp.u('c2');
+set local role authenticated;
+select pg_temp.as_('c2');
+select is((select error from public.customer_apply_promo_code('NEWBOGO3')), 'This promo is for new customers',
+  'new-customer code: one per account even with a new phone');
+reset role;
+
+-- Holiday voucher ends with its campaign.
+create temp table camp2 as select * from public.admin_upsert_campaign(pg_temp.u('a1'), null, 'Bagong Taon',
+  now() + interval '30 days', now() + interval '32 days', 50::smallint);
+update public.reward_campaigns set starts_at = now() - interval '1 hour', ends_at = now() + interval '3 days'
+where id = (select id from camp2);
+create temp table pcode2 as select * from public.admin_create_promo_code(pg_temp.u('a1'), 6000, 10, false, now(),
+  now() + interval '2 days', 30::smallint, (select id from camp2), 50::smallint);
+grant select on pcode2 to public;
+set local role authenticated;
+select pg_temp.as_('c1');
+select is((select error from public.customer_apply_promo_code((select code from pcode2))), null, 'holiday code applied');
+reset role;
+select ok((select max(v.expires_at) from public.customer_vouchers as v
+           where v.source_promo_code_id = (select id from pcode2)) <= (select ends_at from public.reward_campaigns
+           where id = (select id from camp2)), 'holiday voucher expires with its campaign, not 30 days later');
+
+-- Codes must end in the future.
+select throws_like($$select public.admin_create_promo_code(pg_temp.u('a1'), 1000, 10, false, now() - interval '2 days',
+  now() - interval '1 day', 7::smallint)$$, 'The code must end in the future.', 'code: an end date in the past is refused');
+
+-- Budget changes record who made them.
+select public.admin_set_reward_budget(pg_temp.u('a1'), current_date,
+  (select committed_centavos + spent_centavos + 500000 from public.reward_budget_months where month = public.reward_month()));
+select is((select updated_by from public.reward_budget_months where month = public.reward_month()), pg_temp.u('a1'),
+  'budget: records the admin who set it');
+
+-- Welcome is all-or-nothing: room for one ₱20 voucher but the welcome is two.
+insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
+values (pg_temp.u('c5'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990091006', now());
+update public.profiles set display_name = 'Late Customer' where id = pg_temp.u('c5');
+update public.reward_budget_months set limit_centavos = committed_centavos + spent_centavos + 3000
+where month = public.reward_month();
+set local role authenticated;
+select pg_temp.as_('c5');
+select is(public.customer_claim_welcome(), 0, 'welcome: not enough budget for both → none, not one');
+reset role;
+select is((select count(*)::int from public.customer_vouchers where customer_id = pg_temp.u('c5')), 0,
+  'welcome: no half welcome issued');
+select is((select count(*)::int from public.voucher_identity_claims where customer_id = pg_temp.u('c5')), 0,
+  'welcome: claim kept free for later');
+
+-- Promo tries per hour come from the rules.
+update public.reward_budget_months set limit_centavos = committed_centavos + spent_centavos + 1000000
+where month = public.reward_month();
+select public.admin_set_reward_rules(pg_temp.u('a1'), (select id from public.service_zones where slug = 'bogo-city'),
+  '{"promo_tries_per_hour": 2, "rider_daily_counted_limit": 1}');
+set local role authenticated;
+select pg_temp.as_('c5');
+select is((select error from public.customer_apply_promo_code('WRONG' || n)), 'That code doesn''t work', 'c5 wrong ' || n)
+from generate_series(1, 2) as n;
+select is((select error from public.customer_apply_promo_code('BOGOTEST')), 'Too many tries. Try again in an hour.',
+  'tries: the ops-set limit (2) applies');
+reset role;
+
+-- Per-rider daily cap (rider_daily_counted_limit = 1): d1 already has a counted delivery today (e3).
+insert into public.errands (id, zone_id, customer_id, rider_id, kind, status, settlement_mode, description,
+  dropoff_landmark, estimated_goods_centavos)
+select '00000000-0000-4000-8000-000000009701', z.id, pg_temp.u('c5'), pg_temp.u('d1'), 'pabili', 'in_transit',
+  'rider_fronts_cod', 'cap test', 'Plaza', 10000
+from public.service_zones as z where z.slug = 'bogo-city';
+insert into public.job_proofs (job_kind, job_id, kind, rider_id, storage_path, mime_type)
+values ('errand', '00000000-0000-4000-8000-000000009701', 'dropoff', pg_temp.u('d1'),
+  '00000000-0000-4000-8000-000000009701/d.jpg', 'image/jpeg');
+update public.errands set status = 'delivered' where id = '00000000-0000-4000-8000-000000009701';
+select is((select reward_counted from public.errands where id = '00000000-0000-4000-8000-000000009701'), false,
+  'rider cap: a second customer the same day does not count once the rider is at the cap');
+
+-- Expiry locks months in order; the report has the new signals.
+select ok(pg_get_functiondef('public.expire_customer_vouchers'::regproc) like '%order by b.month%for update%',
+  'expiry locks budget months in order');
+select ok(jsonb_typeof(public.admin_reward_report(pg_temp.u('a1'), current_date) -> 'stale_reservations') = 'array'
+  and jsonb_typeof(public.admin_reward_report(pg_temp.u('a1'), current_date) -> 'riders_at_cap') = 'array',
+  'report: stuck reservations and riders at the cap');
 
 select * from finish();
 rollback;

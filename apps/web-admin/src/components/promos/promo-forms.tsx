@@ -2,19 +2,20 @@
 
 import { centavosToPhp, PHASE1_BOGO, phpToCentavos } from "@norte/shared";
 import { Ban, Plus, Save } from "lucide-react";
-import { useId, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 
 import {
   createPromoCodeAction,
   disablePromoCodeAction,
   saveCampaignAction,
   setBudgetAction,
+  setRulesAction,
   voidVoucherAction,
 } from "@/app/(admin)/promos/actions";
 import { Button } from "@/components/ui/button";
 import { ReasonField } from "@/components/ui/reason-field";
 import type { CampaignRow } from "@/lib/admin/promos";
-import { VOID_REASON_MIN_CHARS } from "@/lib/admin/promo-rows";
+import { manilaDate, parseRulesForm, VOID_REASON_MIN_CHARS, type RulesForm as RulesFormValues } from "@/lib/admin/promo-rows";
 
 const inputClass =
   "h-10 w-full rounded-xl border border-transparent bg-surface-muted px-3 text-sm text-ink shadow-well outline-none " +
@@ -27,13 +28,21 @@ function useAction() {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // `pending` lags a frame behind the click; the ref stops an Enter-key double submit (two codes, two voids).
+  const busy = useRef(false);
   function run(action: () => Promise<{ error?: string; code?: string }>, ok: (code?: string) => string) {
+    if (busy.current) return;
+    busy.current = true;
     setError(null);
     setDone(null);
     startTransition(async () => {
-      const result = await action();
-      if (result.error) setError(result.error);
-      else setDone(ok(result.code));
+      try {
+        const result = await action();
+        if (result.error) setError(result.error);
+        else setDone(ok(result.code));
+      } finally {
+        busy.current = false;
+      }
     });
   }
   return { pending, error, done, run };
@@ -119,7 +128,7 @@ export function PromoCodeForm({ campaigns }: { campaigns: CampaignRow[] }) {
       : null;
   const valid =
     facePhp != null && facePhp >= 1 && uses != null && uses >= 1 && voucherDays != null && voucherDays >= 1 &&
-    voucherDays <= 90 && ends !== "" && percentProblem == null && (percent.trim() === "" || pct != null);
+    voucherDays <= 90 && ends !== "" && ends >= manilaDate() && percentProblem == null && (percent.trim() === "" || pct != null);
 
   return (
     <form
@@ -161,7 +170,8 @@ export function PromoCodeForm({ campaigns }: { campaigns: CampaignRow[] }) {
           <label htmlFor={`${id}-e`} className={labelClass}>
             Code works until
           </label>
-          <input id={`${id}-e`} type="date" value={ends} onChange={(e) => setEnds(e.target.value)} className={inputClass} />
+          <input id={`${id}-e`} type="date" min={manilaDate()} value={ends} onChange={(e) => setEnds(e.target.value)}
+            className={inputClass} />
         </div>
         <div>
           <label htmlFor={`${id}-d`} className={labelClass}>
@@ -188,7 +198,8 @@ export function PromoCodeForm({ campaigns }: { campaigns: CampaignRow[] }) {
             Percent off (holiday only)
           </label>
           <input id={`${id}-p`} inputMode="numeric" value={percent} placeholder="Blank: a fixed amount"
-            onChange={(e) => setPercent(e.target.value)} aria-invalid={percentProblem != null} className={inputClass}
+            onChange={(e) => setPercent(e.target.value)} aria-invalid={percentProblem != null}
+            aria-describedby={percentProblem ? `${id}-pp` : undefined} className={inputClass}
             autoComplete="off" />
         </div>
       </div>
@@ -197,7 +208,7 @@ export function PromoCodeForm({ campaigns }: { campaigns: CampaignRow[] }) {
         New customers only (no delivered order yet; once per phone)
       </label>
       <div className="flex flex-wrap items-center justify-end gap-3">
-        {percentProblem ? <p className="text-xs text-ink-muted">{percentProblem}</p> : null}
+        {percentProblem ? <p id={`${id}-pp`} className="text-xs text-ink-muted">{percentProblem}</p> : null}
         <Feedback error={error} done={done} />
         <Button type="submit" disabled={!valid} loading={pending}>
           <Plus aria-hidden />
@@ -208,14 +219,31 @@ export function PromoCodeForm({ campaigns }: { campaigns: CampaignRow[] }) {
   );
 }
 
-export function DisableCodeButton({ id }: { id: string }) {
+/** Turning a code off can't be undone, so it asks once. Vouchers already given from it still work. */
+export function DisableCodeButton({ id, code }: { id: string; code: string }) {
+  const [confirming, setConfirming] = useState(false);
   const { pending, error, run } = useAction();
-  return (
-    <div className="flex flex-col items-end gap-1">
-      <Button size="sm" variant="dangerOutline" loading={pending} onClick={() => run(() => disablePromoCodeAction(id), () => "")}>
+  if (!confirming) {
+    return (
+      <Button size="sm" variant="dangerOutline" onClick={() => setConfirming(true)}>
         <Ban aria-hidden />
         Turn off
       </Button>
+    );
+  }
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      <p className="max-w-56 text-right text-xs text-ink-muted">
+        Turn off {code} for good? Vouchers already given still work.
+      </p>
+      <div className="flex gap-2">
+        <Button size="sm" variant="quiet" onClick={() => setConfirming(false)} disabled={pending}>
+          Keep
+        </Button>
+        <Button size="sm" variant="danger" loading={pending} onClick={() => run(() => disablePromoCodeAction(id), () => "")}>
+          Turn off
+        </Button>
+      </div>
       <Feedback error={error} done={null} />
     </div>
   );
@@ -290,26 +318,80 @@ export function CampaignForm() {
         </div>
         <div>
           <label htmlFor={`${id}-s`} className={labelClass}>Starts</label>
-          <input id={`${id}-s`} type="date" value={starts} onChange={(e) => setStarts(e.target.value)} className={inputClass} />
+          <input id={`${id}-s`} type="date" min={manilaDate()} value={starts} onChange={(e) => setStarts(e.target.value)} className={inputClass} />
         </div>
         <div>
           <label htmlFor={`${id}-e`} className={labelClass}>Ends</label>
-          <input id={`${id}-e`} type="date" value={ends} onChange={(e) => setEnds(e.target.value)} className={inputClass} />
+          <input id={`${id}-e`} type="date" min={starts || manilaDate()} value={ends} onChange={(e) => setEnds(e.target.value)}
+            className={inputClass} />
         </div>
         <div>
           <label htmlFor={`${id}-p`} className={labelClass}>Most % off</label>
           <input id={`${id}-p`} inputMode="numeric" value={pct} onChange={(e) => setPct(e.target.value)}
-            aria-invalid={max == null || max > MAX_PERCENT} className={inputClass} autoComplete="off" />
+            aria-invalid={max == null || max > MAX_PERCENT}
+            aria-describedby={max != null && max > MAX_PERCENT ? `${id}-pm` : undefined} className={inputClass} autoComplete="off" />
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3">
         {max != null && max > MAX_PERCENT ? (
-          <p className="text-xs text-ink-muted">A holiday campaign can give at most {MAX_PERCENT}% off.</p>
+          <p id={`${id}-pm`} className="text-xs text-ink-muted">A holiday campaign can give at most {MAX_PERCENT}% off.</p>
         ) : null}
         <Feedback error={error} done={done} />
         <Button type="submit" disabled={!valid} loading={pending}>
           <Save aria-hidden />
           Save campaign
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+const RULE_INPUTS: [keyof RulesFormValues, string][] = [
+  ["welcomeFacePhp", "Welcome amount (₱)"],
+  ["welcomeCount", "Welcome vouchers"],
+  ["welcomeDays", "Welcome lasts (days)"],
+  ["comeBackFacePhp", "Come-back amount (₱)"],
+  ["comeBackDays", "Come-back lasts (days)"],
+  ["everyTenthCapPhp", "Every 10th: most off (₱)"],
+  ["everyTenthDays", "Every 10th lasts (days)"],
+  ["minGoodsPhp", "Smallest Pabili that counts (₱)"],
+  ["pairDailyLimit", "Counted per customer–rider pair a day"],
+  ["riderDailyCountedLimit", "Counted per rider a day"],
+  ["promoTriesPerHour", "Wrong codes per hour"],
+];
+
+/** The zone's voucher rules. A save adds a new rules row; vouchers already given keep their amounts. */
+export function RewardRulesForm({ zoneId, initial }: { zoneId: string; initial: RulesFormValues }) {
+  const id = useId();
+  const [values, setValues] = useState(initial);
+  const { pending, error, done, run } = useAction();
+  const parsed = parseRulesForm(values);
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (parsed.rules) run(() => setRulesAction(zoneId, values), () => "Rules saved. New vouchers use them.");
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-3">
+        {RULE_INPUTS.map(([key, label]) => (
+          <div key={key}>
+            <label htmlFor={`${id}-${key}`} className={labelClass}>
+              {label}
+            </label>
+            <input id={`${id}-${key}`} inputMode={label.includes("₱") ? "decimal" : "numeric"} value={values[key]}
+              onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))} className={inputClass}
+              autoComplete="off" />
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {parsed.error ? <p role="status" className="text-xs text-ink-muted">{parsed.error}</p> : null}
+        <Feedback error={error} done={done} />
+        <Button type="submit" disabled={parsed.rules == null} loading={pending}>
+          <Save aria-hidden />
+          Save rules
         </Button>
       </div>
     </form>

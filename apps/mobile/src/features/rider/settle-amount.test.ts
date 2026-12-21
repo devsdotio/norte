@@ -46,4 +46,11 @@ describe("settleAmount", () => {
       dueCentavos: 0,
     });
   });
+
+  it("never shows the full fee when the voucher lookup failed or is still loading", () => {
+    const parcel = { kind: RequestKind.Padeliver, settlementMode: SettlementMode.RiderFrontsCod, deliveryFeeCentavos: 6_000, serviceFeeCentavos: 0 };
+    expect(settleAmount({ ...parcel, receiptTotal: undefined, discountCentavos: "error" })).toEqual({ known: false, reason: "error" });
+    expect(settleAmount({ ...parcel, receiptTotal: undefined, discountCentavos: "loading" })).toEqual({ known: false, reason: "loading" });
+    expect(settleAmount({ ...cod, receiptTotal: 50_000, discountCentavos: "error" })).toEqual({ known: false, reason: "error" });
+  });
 });

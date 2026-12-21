@@ -74,10 +74,10 @@
 | Welcome | ₱20 off the delivery fee × 2 orders, 30 days; once per phone number |
 | Come back | ₱10 off, 7 days, after each counted delivery |
 | Every 10th counted errand | 40% off the delivery fee, up to ₱60, 30 days |
-| Promo codes | Server-made 8 characters; one use per customer; 5 wrong tries an hour |
-| Holiday campaigns | Percent off the delivery fee, **at most 50%**, with a peso cap |
+| Promo codes | Server-made 8 characters; one use per customer (and once per phone and account for new-customer codes); 5 wrong tries an hour (ops-set) |
+| Holiday campaigns | Percent off the delivery fee, **at most 50%**, with a peso cap; the voucher ends when the campaign ends |
 | Every other voucher | **At most 40% of the delivery fee** (welcome, come back, every 10th, fixed-amount codes) — `nonHolidayMaxPercentOff` |
-| Counted errand | Drop-off photo; Pabili goods ≥ ₱50; ≤ 2 a day per customer–rider pair; nobody suspended; not your own errand |
+| Counted errand | Drop-off photo; Pabili goods ≥ ₱50; ≤ 2 a day per customer–rider pair; ≤ 6 a day per rider (ops-set); nobody suspended; not your own errand |
 | Who pays | **Norte, in full** (rider gets `promo` credit = discount; commission stays 12% of the full fee) |
 | Budget | Monthly (Asia/Manila), set by ops; over budget → no new vouchers, issued ones still work |
 | Source | `PHASE1_BOGO.rewards` (`packages/shared/src/config/pilot-bogo.ts`) |

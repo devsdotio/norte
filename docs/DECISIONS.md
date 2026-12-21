@@ -365,7 +365,7 @@ The developer wants the map Angkas and Move It use, and Google store search need
 
 ## ADR-039 — Rewards, referrals and a monthly reward budget
 
-**Status:** Accepted (2026-12-07) — not built. Amends ADR-028 (ledger entries). Pulls promos from F8.5 into Phase 1 (merchant paid placement stays Phase 2). Spec: `docs/superpowers/specs/2026-12-07-rewards-ratings-design.md`.
+**Status:** Accepted (2026-12-07) — customer vouchers built (F9.1, 2026-12-21); rider rewards and referrals not built. Amends ADR-028 (ledger entries). Pulls promos from F8.5 into Phase 1 (merchant paid placement stays Phase 2). Spec: `docs/superpowers/specs/2026-12-07-rewards-ratings-design.md`.
 
 Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are small and run on a **monthly budget set by ops**.
 
@@ -383,7 +383,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
   - ~~suki priority in the picker (3+ counted errands, or signed up with the rider's code)~~ — replaced by ADR-045 (2026-12-14): the customer saves a suki after 3 errands; the list stays nearest first;
   - "Top rider" badge (ADR-040).
 - **The rider is made whole** for a customer discount with `promo` credit (new ledger entries `promo`, `bonus`, `commission_waived`). Commission is still 12% of the full fee. Promo and bonus credit is tracked apart from top-ups so it can be **cashed out later** when payouts exist. It counts as available credit now. Riders see "₱35 cash + ₱20 credit" before accepting.
-- **Lifecycle:** the quote previews a reward; `create_errand_v2` reserves it (refused with "check the fee again" if it's gone); delivery spends it; cancel releases it.
+- **Lifecycle:** the quote previews a reward; the `errands_voucher_reserve` trigger reserves it when the errand is created (refused with "Your promo changed, please check the fee again" if it's gone); delivery spends it; cancel releases it.
 - **Budget:** issuing commits face value to the month under a lock; expiry releases it. When the budget is used up, no new rewards are issued and promo codes stop; already-issued rewards still work.
 - **Counted errands:** a drop-off photo, Pabili goods ≥ ₱50, at most 2 a day per customer–rider pair, and neither side suspended. Set once at settle (`reward_counted`). Only counted errands earn rewards; a discount already promised is honoured.
 - All numbers are ops-set and versioned; the client never sends a discount (ADR-016).
