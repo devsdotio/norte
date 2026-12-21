@@ -126,6 +126,11 @@ begin
     values (trim(p_name), p_starts, p_ends, p_max_percent_off, p_admin_id)
     returning * into v_row;
   else
+    if exists (select 1 from public.promo_codes as pc
+               where pc.campaign_id = p_id and pc.disabled_at is null and pc.percent_off > p_max_percent_off) then
+      raise exception using errcode = '22023',
+        message = 'Codes in this campaign give more than ' || p_max_percent_off || '% off. Turn them off first.';
+    end if;
     update public.reward_campaigns
     set name = trim(p_name), starts_at = p_starts, ends_at = p_ends, max_percent_off = p_max_percent_off
     where id = p_id

@@ -74,6 +74,10 @@ begin
   end if;
 
   v_rules := public.zone_reward_rules((select z.id from public.service_zones as z where z.slug = 'bogo-city'));
+  -- Once per account as well as per phone: a changed number is not a new welcome (RLS review 2026-12-21).
+  if exists (select 1 from public.voucher_identity_claims as ic where ic.kind = 'welcome' and ic.customer_id = v_uid) then
+    return 0;
+  end if;
   v_hash := public.voucher_phone_hash(v_uid);
   if v_hash is null or v_rules.id is null or v_rules.welcome_count = 0 or v_rules.welcome_face_centavos = 0 then
     return 0;
@@ -145,7 +149,8 @@ begin
      or v_promo.uses_count >= v_promo.max_uses
      or (v_promo.campaign_id is not null and not exists (
        select 1 from public.reward_campaigns as rc
-       where rc.id = v_promo.campaign_id and now() >= rc.starts_at and now() < rc.ends_at)) then
+       where rc.id = v_promo.campaign_id and now() >= rc.starts_at and now() < rc.ends_at
+         and coalesce(v_promo.percent_off, 0) <= rc.max_percent_off)) then
     insert into public.promo_code_attempts (customer_id, ok) values (v_uid, false);
     return query select null::uuid, null::bigint, null::smallint, null::timestamptz, 'This promo has ended'::text;
     return;

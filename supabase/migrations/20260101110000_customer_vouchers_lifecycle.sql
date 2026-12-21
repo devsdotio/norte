@@ -159,6 +159,9 @@ begin
 
     -- Counted errand (ADR-039 §6): set once; only counted errands earn vouchers.
     if new.reward_counted is null then
+      -- Two deliveries for one customer settling at once would each miss the other's count (every 10th issued twice,
+      -- pair limit passed): serialise the count per customer until commit (RLS review 2026-12-21).
+      perform pg_advisory_xact_lock(hashtextextended('reward_count:' || new.customer_id::text, 0));
       v_rules := public.zone_reward_rules(new.zone_id);
       select coalesce((select r.goods_total_centavos from public.errand_receipts as r where r.errand_id = new.id),
                       new.estimated_goods_centavos)

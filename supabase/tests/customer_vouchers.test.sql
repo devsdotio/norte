@@ -344,6 +344,10 @@ select pg_temp.as_('c4');
 select is((select percent_off from public.customer_apply_promo_code((select code from pcode))), 50::smallint,
   'percent code: a customer gets a 50% voucher during the campaign');
 reset role;
+-- RLS review fix: lowering a campaign's ceiling below a live code's percent is refused.
+select throws_like($$select public.admin_upsert_campaign(pg_temp.u('a1'), (select id from camp), 'Pasko',
+  now() - interval '1 hour', now() + interval '10 days', 20::smallint)$$,
+  'Codes in this campaign give more than 20%', 'campaign: cannot drop below a live code''s percent');
 update public.reward_campaigns set starts_at = now() - interval '20 days', ends_at = now() - interval '1 second'
 where id = (select id from camp);
 set local role authenticated;
@@ -355,6 +359,17 @@ select is((select disabled_at is not null from public.admin_disable_promo_code(p
   'disable: a code can be turned off');
 select ok(jsonb_typeof(public.admin_reward_report(pg_temp.u('a1'), current_date) -> 'shared_dropoffs') = 'array',
   'report: returns the abuse signals');
+
+-- RLS review fixes ----------------------------------------------------------
+-- One account, a new phone number: still one welcome per account.
+update auth.users set phone = '639990091077' where id = pg_temp.u('c1');
+set local role authenticated;
+select pg_temp.as_('c1');
+select is(public.customer_claim_welcome(), 0, 'welcome: an account that claimed once gets nothing after a phone change');
+reset role;
+-- Two deliveries for one customer at once must not both see "10th": the counted check is serialised per customer.
+select ok(pg_get_functiondef('public.errands_voucher_lifecycle'::regproc) like '%pg_advisory_xact_lock%reward_count:%',
+  'counted check takes a per-customer lock (every-10th and pair-limit race)');
 
 select * from finish();
 rollback;
