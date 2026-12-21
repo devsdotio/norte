@@ -29,4 +29,21 @@ describe("settleAmount", () => {
     const parcel = { kind: RequestKind.Padeliver, settlementMode: SettlementMode.RiderFrontsCod, deliveryFeeCentavos: 6_000, serviceFeeCentavos: 0 };
     expect(settleAmount({ ...parcel, receiptTotal: undefined })).toEqual({ known: true, goodsCentavos: 0, dueCentavos: 6_000 });
   });
+
+  it("takes a customer's voucher off the delivery fee (F9.1: Norte credits it to the rider)", () => {
+    expect(settleAmount({ ...cod, receiptTotal: 50_000, discountCentavos: 2_000 })).toEqual({
+      known: true,
+      goodsCentavos: 50_000,
+      dueCentavos: 55_000,
+    });
+  });
+
+  it("never takes more than the delivery fee off", () => {
+    const parcel = { kind: RequestKind.Padeliver, settlementMode: SettlementMode.RiderFrontsCod, deliveryFeeCentavos: 1_500, serviceFeeCentavos: 0 };
+    expect(settleAmount({ ...parcel, receiptTotal: undefined, discountCentavos: 2_000 })).toEqual({
+      known: true,
+      goodsCentavos: 0,
+      dueCentavos: 0,
+    });
+  });
 });

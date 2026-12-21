@@ -18,6 +18,8 @@ export const CreditEntry = {
   Release: "release",
   Commission: "commission",
   Adjustment: "adjustment",
+  /** F9.1 (ADR-039): Norte pays the rider a customer voucher (+), once per job, at delivery. */
+  Promo: "promo",
 } as const;
 export type CreditEntry = (typeof CreditEntry)[keyof typeof CreditEntry];
 
@@ -27,6 +29,7 @@ export const creditEntryLabel: Record<CreditEntry, string> = {
   [CreditEntry.Release]: "Hold released",
   [CreditEntry.Commission]: "Norte commission",
   [CreditEntry.Adjustment]: "Adjustment by Norte",
+  [CreditEntry.Promo]: "Customer voucher, paid by Norte",
 };
 
 export const TopupStatus = {

@@ -72,3 +72,10 @@ export async function applyPromoCode(code: string): Promise<{ error?: string }> 
   const row = (Array.isArray(data) ? data[0] : data) as { error: string | null } | undefined;
   return row?.error ? { error: row.error } : {};
 }
+
+/** Rider side: the customer's voucher on this job (0 if none). Norte adds it to the rider's credit at delivery. */
+export async function fetchRiderErrandDiscount(errandId: string): Promise<number> {
+  if (PROTOTYPE_MODE) return 0;
+  const { data, error } = await supabase.rpc("rider_errand_discount", { p_errand_id: errandId });
+  return error ? 0 : Number(data ?? 0);
+}

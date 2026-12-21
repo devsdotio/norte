@@ -68,6 +68,8 @@ export type SettleForm = {
   dueCentavos: number | null;
   /** Receipt goods collected at the door (0 when the customer paid the store). */
   receiptGoodsCentavos: number;
+  /** F9.1: the customer's voucher. The rider collects that much less; Norte adds it to their credit. */
+  voucherCentavos?: number;
   /** Why `dueCentavos` is null. */
   unknown?: "loading" | "error";
   /** Read the receipt again after a failed lookup. */
@@ -457,6 +459,7 @@ function CashAtDoor({
   settle: SettleForm & { dueCentavos: number };
   locked: boolean;
 }) {
+  const voucher = Math.min(settle.voucherCentavos ?? 0, job.deliveryFeeCentavos);
   return (
     <>
       <View>
@@ -464,8 +467,15 @@ function CashAtDoor({
           <SummaryRow label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} />
         ) : null}
         <SummaryRow label="Delivery" value={peso(job.deliveryFeeCentavos)} />
+        {voucher > 0 ? <SummaryRow label="Customer voucher" value={`−${peso(voucher)}`} /> : null}
         {job.serviceFeeCentavos > 0 ? <SummaryRow label="Service fee" value={peso(job.serviceFeeCentavos)} /> : null}
         <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
+        {voucher > 0 ? (
+          <Text style={styles.voucherNote}>
+            You still earn {peso(job.deliveryFeeCentavos)}: {peso(job.deliveryFeeCentavos - voucher)} cash +{" "}
+            {peso(voucher)} Norte credit.
+          </Text>
+        ) : null}
       </View>
       {/* A gap between the field and "Exact", so a thumb doesn't hit both. */}
       <View style={styles.fields}>
@@ -491,6 +501,7 @@ function CashAtDoor({
 }
 
 const styles = StyleSheet.create({
+  voucherNote: { ...type.caption, color: color.textMuted, marginTop: space.xs },
   top: {
     flexDirection: "row",
     alignItems: "center",

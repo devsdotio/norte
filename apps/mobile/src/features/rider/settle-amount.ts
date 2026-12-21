@@ -19,6 +19,8 @@ export function settleAmount(job: {
   deliveryFeeCentavos: number;
   serviceFeeCentavos: number;
   receiptTotal: ReceiptTotal;
+  /** F9.1: the customer's voucher, from `rider_errand_discount`. Norte adds it to the rider's credit. */
+  discountCentavos?: number;
 }): SettleAmount {
   const needsReceipt = doorGoodsCentavos({ kind: job.kind, settlementMode: job.settlementMode, goodsCentavos: 1 }) > 0;
   if (needsReceipt && typeof job.receiptTotal !== "number") {
@@ -34,7 +36,7 @@ export function settleAmount(job: {
     goodsCentavos,
     dueCentavos: doorSettlementDueCentavos({
       goodsCentavos,
-      deliveryFeeCentavos: job.deliveryFeeCentavos,
+      deliveryFeeCentavos: job.deliveryFeeCentavos - Math.min(job.discountCentavos ?? 0, job.deliveryFeeCentavos),
       serviceFeeCentavos: job.serviceFeeCentavos,
     }),
   };

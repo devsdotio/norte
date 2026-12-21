@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PHASE1_BOGO } from "../config/pilot-bogo";
+import { creditEntryLabel, isCreditEntry } from "./credit";
 import {
   discountCentavos,
   isCountedErrand,
@@ -126,5 +127,12 @@ describe("pilot reward defaults (ADR-039)", () => {
       maxPercentOff: 50,
       promoTriesPerHour: 5,
     });
+  });
+});
+
+describe("rider promo credit entry (ADR-039)", () => {
+  it("is a known ledger entry with a label the rider understands", () => {
+    expect(isCreditEntry("promo")).toBe(true);
+    expect(creditEntryLabel.promo).toBe("Customer voucher, paid by Norte");
   });
 });
