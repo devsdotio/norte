@@ -47,7 +47,7 @@
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
 <!-- Only Dev B edits this block. -->
-- F9.1 customer vouchers · plan only, not claimed · plan `docs/superpowers/plans/2026-12-21-customer-vouchers.md` (anti-abuse threat model, 9 tasks, migrations `20260101090000`–`20260101120000` planned) · **F9.1 is in Rendyll's claim: ask before building** · next: confirm pilot numbers, pick execution mode, branch `xyp/customer-vouchers` · log `sessions/2026-12-21-torresypther-customer-vouchers-plan.md`
+- F9.1 customer vouchers · `xyp/customer-vouchers` · plan committed `ae73ccd`, not pushed · not claimed · ADR-039 confirmed: Norte pays the full discount, holiday codes ≤ 50% · plan `docs/superpowers/plans/2026-12-21-customer-vouchers.md` (anti-abuse threat model, 9 tasks, migrations `20260101090000`–`20260101120000` planned) · **F9.1 is in Rendyll's claim: ask before building** · next: confirm pilot numbers, pick execution mode · log `sessions/2026-12-21-torresypther-customer-vouchers-plan.md`
 - F1.8 UI · `xyp-frontend` · done locally · web-admin Riders: suspend (reason) / reinstate + remark history; mobile review screen: rider's own history; shared `kyc-events` labels + tests
 - ~~F3.3 fare zones · `xyp-frontend`~~ · dropped 2026-12-04 when staging was merged: staging's per-zone fare config + quotes (ADR-025/026) kept instead; our ₱55 / 3 km + ₱7/km can be set as a per-km zone fare in the Zones editor
 - F1.7 unit photo · `xyp-frontend` · committed (`90f22c7`), not pushed · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · **on hosted** 2026-12-03 (see below) · SQL tests not run (no Docker)
