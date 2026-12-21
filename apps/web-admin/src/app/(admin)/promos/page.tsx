@@ -9,6 +9,7 @@ import {
   VoidVoucherControl,
 } from "@/components/promos/promo-forms";
 import { Badge } from "@/components/ui/badge";
+import { buttonClass } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
@@ -25,6 +26,23 @@ import {
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 const STATUSES = ["issued", "reserved", "spent", "expired", "void"] as const;
+const STATUS_LABEL: Record<string, string> = {
+  issued: "Not used yet",
+  reserved: "On an order",
+  spent: "Used",
+  released: "Not used yet",
+  expired: "Expired",
+  void: "Voided",
+};
+const KIND_LABEL: Record<string, string> = {
+  welcome: "Welcome",
+  come_back: "Come back",
+  every_tenth: "Every 10th",
+  promo_code: "Promo code",
+};
+const fieldClass =
+  "h-10 rounded-xl border border-transparent bg-surface-muted px-3 text-sm font-normal text-ink shadow-well outline-none " +
+  "transition duration-fast focus:border-info focus:bg-surface-card focus:shadow-none focus:ring-4 focus:ring-info/15";
 const peso = (centavos: number) => `₱${centavosToPhp(centavos).toLocaleString("en-PH")}`;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" });
 
@@ -148,18 +166,16 @@ export default async function PromosPage({
             <form className="mt-2 flex flex-wrap items-end gap-3" method="get">
               <label className="grid gap-1 text-xs font-semibold text-ink">
                 Phone, name, code or errand id
-                <input name="q" defaultValue={q ?? ""} autoComplete="off"
-                  className="h-10 w-72 rounded-xl bg-surface-muted px-3 text-sm font-normal shadow-well outline-none focus:ring-4 focus:ring-info/15" />
+                <input name="q" defaultValue={q ?? ""} autoComplete="off" className={`${fieldClass} w-72`} />
               </label>
               <label className="grid gap-1 text-xs font-semibold text-ink">
                 Status
-                <select name="status" defaultValue={status ?? ""}
-                  className="h-10 rounded-xl bg-surface-muted px-3 text-sm font-normal shadow-well outline-none focus:ring-4 focus:ring-info/15">
+                <select name="status" defaultValue={status ?? ""} className={fieldClass}>
                   <option value="">Any</option>
-                  {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                 </select>
               </label>
-              <button type="submit" className="h-10 rounded-xl bg-ink px-4 text-sm font-semibold text-surface-card">Search</button>
+              <button type="submit" className={buttonClass("primary", "md")}>Search</button>
             </form>
             {vouchers.length === 0 ? (
               <p className="mt-4 text-sm text-ink-muted">No vouchers match.</p>
@@ -173,10 +189,10 @@ export default async function PromosPage({
                     <tr key={v.id}>
                       <td>{v.customerName}<div className="text-xs text-ink-muted">{v.customerPhone ?? "—"}</div></td>
                       <td>
-                        {v.kind.replace("_", " ")} · {v.percentOff ? `${v.percentOff}% up to ${peso(v.faceCentavos)}` : peso(v.faceCentavos)}
+                        {KIND_LABEL[v.kind] ?? v.kind} · {v.percentOff ? `${v.percentOff}% up to ${peso(v.faceCentavos)}` : peso(v.faceCentavos)}
                         {v.promoCode ? <div className="font-mono text-xs text-ink-muted">{v.promoCode}</div> : null}
                       </td>
-                      <td><Badge tone={v.status === "issued" ? "success" : v.status === "reserved" ? "info" : "neutral"}>{v.status}</Badge></td>
+                      <td><Badge tone={v.status === "issued" ? "success" : v.status === "reserved" ? "info" : "neutral"}>{STATUS_LABEL[v.status] ?? v.status}</Badge></td>
                       <td>{v.history}{v.appliedCentavos != null ? ` (${peso(v.appliedCentavos)})` : ""}</td>
                       <td>{day(v.issuedAt)}</td>
                       <td>{day(v.expiresAt)}</td>
