@@ -52,9 +52,9 @@ Fix every finding from the 4-agent final audit (backend, RLS, frontend, docs) an
 - No campaign editing in admin yet: ops create a new campaign. Ending one early is not possible from the admin.
 
 ## Not done / loose ends
-- **`20260102090000` is not on hosted.** Hosted drift check passed (December committed ₱0 = open face ₱0). Push after review: `npx supabase db push --linked`.
+- `20260102090000` pushed to hosted 2026-12-22 after the drift check (December committed ₱0 = open face ₱0); new `reward_rules` columns confirmed.
 - Races and Playwright still need Docker. Nothing has been tried on a phone.
-- The developer asked for a **new-user spin raffle (50% voucher)**. It conflicts with ADR-039 (non-holiday ≤ 40%), so it was not built; the questions are open with the developer.
+- Spin raffle / 50% new-user voucher: dropped by the developer (2026-12-22). Instead the ₱20 × 2 welcome plays a gift-box reveal: `src/features/customer/WelcomeGift.tsx` (`WelcomeGiftHost` on the customer tabs; `claimWelcome` + `takeWelcomeGift` in `lib/vouchers.ts`; copy from `welcomeGift` in `voucher-labels.ts`, tested). Reduced motion shows it open. Not seen on a phone.
 
 ## Verification
 - SQL on hosted, rolled back, with the migration: all 42 files green; `customer_vouchers` 106/106, `permission_matrix` 11/11 (rerun after the review fixes).

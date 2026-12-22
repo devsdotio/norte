@@ -17,7 +17,7 @@ import {
 import { PromoCodeField } from "@/features/customer/PromoCodeField";
 import { pesoFromCentavos } from "@/features/shared/money";
 import { goBack } from "@/lib/go-back";
-import { claimWelcome, fetchMyVouchers, voucherStatusLabel, voucherTitle, type MyVoucher } from "@/lib/vouchers";
+import { claimWelcome, fetchMyVouchers, takeWelcomeGift, voucherStatusLabel, voucherTitle, type MyVoucher } from "@/lib/vouchers";
 
 /**
  * F9.1 — the customer's vouchers (ADR-039). Norte picks the best one for each order and takes it off the delivery
@@ -43,8 +43,9 @@ export default function VouchersScreen() {
   useEffect(() => {
     let live = true;
     // A welcome missed at sign-up (offline, or the budget was full then) is claimed here; the server gives it once.
+    // Seen here as a list, so no gift box for it later.
     void claimWelcome()
-      .then(() => fetchMyVouchers())
+      .then(() => (takeWelcomeGift(), fetchMyVouchers()))
       .then((result) => {
         if (!live) return;
         if (result.error) setLoadError(result.error);

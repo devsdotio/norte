@@ -67,3 +67,21 @@ export function voucherStatusLabel(status: VoucherStatus, expiresAt?: string, no
   }[status];
 }
 
+
+/** What the welcome gift shows: the unused welcome vouchers as the server issued them (ops may change the amount). */
+export function welcomeGift(
+  vouchers: { kind: VoucherKind; status: VoucherStatus; faceCentavos: number; expiresAt: string }[],
+): { count: number; faceCentavos: number; headline: string; detail: string } | null {
+  const welcome = vouchers.filter((v) => v.kind === "welcome" && v.status === "issued");
+  const first = welcome[0];
+  if (!first) return null;
+  const count = welcome.length;
+  const face = off(first.faceCentavos);
+  const until = new Date(first.expiresAt).toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" });
+  return {
+    count,
+    faceCentavos: first.faceCentavos,
+    headline: count > 1 ? `${face} off × ${count}` : `${face} off`,
+    detail: `Up to ${face} off the delivery fee on your next ${count > 1 ? `${count} orders` : "order"}. Use by ${until}.`,
+  };
+}

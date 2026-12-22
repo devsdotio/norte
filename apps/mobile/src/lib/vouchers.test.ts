@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { friendlyError } from "./friendly-errors";
-import { discountLabel, errandVoucherDiscount, voucherStatusLabel, voucherTitle } from "./voucher-labels";
+import { discountLabel, errandVoucherDiscount, voucherStatusLabel, voucherTitle, welcomeGift } from "./voucher-labels";
 
 describe("voucher copy", () => {
   it("names each kind", () => {
@@ -49,5 +49,28 @@ describe("voucher copy", () => {
     expect(errandVoucherDiscount([{ kind: "promo_code", status: "spent", faceCentavos: 6000, percentOff: 50, appliedCentavos: 2500 }], fee)).toEqual({ kind: "promo_code", discountCentavos: 2500 });
     // A released voucher is no longer on the errand.
     expect(errandVoucherDiscount([{ kind: "welcome", status: "released", faceCentavos: 2000, percentOff: null, appliedCentavos: null }], fee)).toBeNull();
+  });
+});
+
+describe("welcome gift", () => {
+  const v = (id: string, kind: "welcome" | "come_back", status: "issued" | "spent" = "issued") => ({
+    id, kind, status, faceCentavos: 2000, percentOff: null, appliedCentavos: null,
+    expiresAt: "2027-01-20T00:00:00Z", errandId: null,
+  });
+  it("sums up the unused welcome vouchers", () => {
+    expect(welcomeGift([v("a", "welcome"), v("b", "welcome"), v("c", "come_back")])).toEqual({
+      count: 2,
+      faceCentavos: 2000,
+      headline: "₱20 off × 2",
+      detail: "Up to ₱20 off the delivery fee on your next 2 orders. Use by Jan 20.",
+    });
+  });
+  it("says one order when only one is left", () => {
+    expect(welcomeGift([v("a", "welcome"), v("b", "welcome", "spent")])?.detail).toBe(
+      "Up to ₱20 off the delivery fee on your next order. Use by Jan 20.",
+    );
+  });
+  it("is nothing without an unused welcome voucher", () => {
+    expect(welcomeGift([v("c", "come_back")])).toBeNull();
   });
 });

@@ -13,6 +13,7 @@ export {
   errandVoucherDiscount,
   voucherStatusLabel,
   voucherTitle,
+  welcomeGift,
   type ErrandVoucherRow,
 } from "./voucher-labels";
 
@@ -90,11 +91,25 @@ export async function fetchErrandVoucher(errandId: string): Promise<ErrandVouche
     : null;
 }
 
-/** After the Name step. Once per phone on the server; a repeat call gives 0. Never blocks sign-up. */
+let giftPending = false;
+
+/** After the Name step and on app open. Once per phone on the server; a repeat call gives 0. Never blocks sign-up. */
 export async function claimWelcome(): Promise<number> {
-  if (PROTOTYPE_MODE) return proto.claimWelcome();
+  const n = PROTOTYPE_MODE ? await proto.claimWelcome() : await claimWelcomeOnServer();
+  if (n > 0) giftPending = true;
+  return n;
+}
+
+async function claimWelcomeOnServer(): Promise<number> {
   const { data, error } = await supabase.rpc("customer_claim_welcome");
   return error ? 0 : Number(data ?? 0);
+}
+
+/** True once after a claim gave vouchers: the gift box plays for it, then never again this session. */
+export function takeWelcomeGift(): boolean {
+  const pending = giftPending;
+  giftPending = false;
+  return pending;
 }
 
 /** Server refusals ("You already used this code") come back as `error`, shown as written. */
