@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-23 · by Rendyll with Claude Code (F7.5 fare change confirmation #102 + polish #104, F6.3 Xendit #98/#100 merged to `staging`, not on hosted; `staging` 44 commits ahead of `main`; audit + Xendit + fare migrations wait for the vouchers, then `db push`)
+**Last updated:** 2026-12-23 · by Rendyll with Claude Code (released `staging` → `main` in #106: audit fixes, F6.3 Xendit #98/#100, F7.5 fare #102/#104; `main` and `staging` have the same files. **Not on hosted:** audit + Xendit + fare migrations wait for the vouchers, then `db push` — don't deploy the admin from `main` before it)
 
 ## Dev A — Rendyll · in progress
 
@@ -106,6 +106,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-23 · Rendyll · Release `staging` → `main` (#106): audit fixes, Xendit top-ups, fare change confirmation and handoff docs; branches level (same files). Hosted unchanged until `db push`
 - 2026-12-23 · Rendyll · F7.5 fare admin polish (#104): step focus, one peso format, reason length as the database counts it, stale message points to Start again
 - 2026-12-23 · Rendyll · F7.5 fare change confirmation (#102): `admin_set_zone_fare` needs reason + expected version + typed zone name (old signature dropped); admin edit → review → confirm; "Delivery from" labels read the zone fare
 - 2026-12-23 · Rendyll · F6.3 admin follow-ups (#100): Top-ups badge counts Xendit reviews and reconciliation findings; Xendit list filters by status and Manila day
