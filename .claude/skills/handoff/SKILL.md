@@ -8,8 +8,8 @@ description: End a Norte work session — write a session log in docs/team/sessi
 Goal: a teammate's AI, starting cold tomorrow, can continue from your notes alone.
 
 1. **Gather facts, don't recall them.** Run `git status`, `git diff --stat`, `git log --oneline` for
-   commits on this branch since it left `main` (`git log --oneline main..HEAD`). List new migrations
-   (`git diff --name-only main -- supabase/migrations`).
+   commits on this branch since it left `staging` (`git log --oneline origin/staging..HEAD`). List new migrations
+   (`git diff --name-only origin/staging -- supabase/migrations`).
 2. **Verify.** Run `pnpm typecheck` and `pnpm test` unless the session only touched markdown.
    Record the real result (test count, failures). Never write "tests pass" without running them.
 3. **Write the session log** at `docs/team/sessions/<YYYY-MM-DD>-<dev>-<short-topic>.md` using

@@ -26,6 +26,8 @@ may *mention* a decision, but the ADR is where it lives.
 4. **Hand off before you stop.** Run `/handoff` in Claude Code (or follow `sessions/_TEMPLATE.md`
    by hand). Commit it with your work or as its own `docs(team): handoff` commit.
 5. **Pull before you start.** `git pull` → `/session-start`. The hook shows you the board.
+6. **Every PR targets `staging`.** Feature, fix and docs branches start from `origin/staging` and open their PR with
+   `--base staging`. `main` takes PRs from `staging` only, when a set of changes is ready to release (ADR-052).
 
 ## Daily flow
 
