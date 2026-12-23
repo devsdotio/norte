@@ -3,7 +3,7 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-23 · by Rendyll with Claude Code (F7.5 fare change confirmation #102, F6.3 Xendit #98/#100 merged to `staging`, not on hosted; `staging` 40 commits ahead of `main`; audit + Xendit + fare migrations wait for the vouchers, then `db push`)
+**Last updated:** 2026-12-23 · by Rendyll with Claude Code (F7.5 fare change confirmation #102 + polish #104, F6.3 Xendit #98/#100 merged to `staging`, not on hosted; `staging` 44 commits ahead of `main`; audit + Xendit + fare migrations wait for the vouchers, then `db push`)
 
 ## Dev A — Rendyll · in progress
 
@@ -44,7 +44,7 @@
   3. **Rewards and ratings** (F9.1–F9.4, F7.3; ADR-039/040) · claimed
 - Staging check · `docs/staging-check-2026-12-10` · started 2026-12-10 · no new features: refresh stale status docs, open `staging` → `main` (starts nightly e2e), redeploy web-admin from staging, click through `PILOT_CHECKLIST.md` in admin + app
 - F1.1 · `feat/F1.1-semaphore-sms-hook` · started 2026-12-10 · P2 real SMS OTP: Supabase Send SMS Hook → Semaphore Edge Function, built and tested without credits; goes live once Semaphore credits + sender name are in place
-- F7.5 fare change confirmation · #102 merged to `staging` 2026-12-23 · admin fare change needs a reason, review and typed zone name; "Delivery from" follows the zone fare · **migration `20260105090000` not on hosted** · hosted SQL passed (rolled back) · next: same deploy order (`db push` → admin deploy → app), then re-check PILOT_CHECKLIST O1 in the browser · log `sessions/2026-12-23-rendyll-fare-change-confirmation.md`
+- F7.5 fare change confirmation · #102 + polish #104 merged to `staging` 2026-12-23 · admin fare change needs a reason, review and typed zone name; "Delivery from" follows the zone fare · **migration `20260105090000` not on hosted** · hosted SQL passed (rolled back) · next: same deploy order (`db push` → admin deploy → app), then re-check PILOT_CHECKLIST O1 in the browser · log `sessions/2026-12-23-rendyll-fare-change-confirmation.md`
 
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
@@ -106,6 +106,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-23 · Rendyll · F7.5 fare admin polish (#104): step focus, one peso format, reason length as the database counts it, stale message points to Start again
 - 2026-12-23 · Rendyll · F7.5 fare change confirmation (#102): `admin_set_zone_fare` needs reason + expected version + typed zone name (old signature dropped); admin edit → review → confirm; "Delivery from" labels read the zone fare
 - 2026-12-23 · Rendyll · F6.3 admin follow-ups (#100): Top-ups badge counts Xendit reviews and reconciliation findings; Xendit list filters by status and Manila day
 - 2026-12-23 · Rendyll · F6.3 Xendit GCash top-ups (#98, ADR-053): riders pay with GCash, credited once after the server checks with Xendit; webhook inbox, 10-min sweep, daily reconciliation with fees; manual approval now needs the verified amount · not on hosted
