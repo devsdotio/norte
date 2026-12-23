@@ -16,6 +16,7 @@
  * No dependencies, like send-push: tested with `pnpm test:functions`.
  */
 
+import { tokensMatch } from "../_shared/token.ts";
 import { checkKey, getPaymentRequest, XenditError, type XenditEnv } from "../_shared/xendit.ts";
 
 export const FETCH_TIMEOUT_MS = 10_000;
@@ -39,22 +40,8 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 }
 
-/**
- * Equal strings → true. Both sides are hashed to 32 bytes first, so the comparison always reads 32 bytes,
- * whatever the lengths, and never returns early.
- */
-export async function tokensMatch(offered: string, expected: string): Promise<boolean> {
-  const encoder = new TextEncoder();
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest("SHA-256", encoder.encode(offered)),
-    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
-  ]);
-  const x = new Uint8Array(a);
-  const y = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
-  return diff === 0;
-}
+/** Constant-time comparison, shared with xendit-reconcile (re-exported for this function's tests). */
+export { tokensMatch };
 
 export type Notification = { event: string; paymentRequestId: string; dedupeKey: string };
 

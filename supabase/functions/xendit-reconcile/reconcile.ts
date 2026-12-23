@@ -10,9 +10,10 @@
  *
  * Daily, for the Manila day D (default: yesterday), D 00:00+08:00 to D+1 00:00+08:00:
  *   - a Xendit success whose top-up isn't approved → settled first (credits a cancelled/expired row that was paid);
- *     still not credited → `xendit_paid_not_credited` (no top-up id when Norte doesn't know the payment);
- *   - an approved top-up paid that day that Xendit has no success for (and still doesn't when asked) →
- *     `credited_not_paid`;
+ *     still not credited → `xendit_paid_not_credited` (no top-up id when Norte doesn't know the payment; a top-up in
+ *     `review` gets only its `open_review` item; a `rejected` one is flagged, ops adjusts by hand);
+ *   - an approved top-up paid that day that Xendit has no success for (and still doesn't when asked), unless the
+ *     payment already has a `reversed` item → `credited_not_paid`;
  *   - Xendit's amount ≠ the top-up's → `amount_mismatch`;
  *   - a reversed / voided / refunded transaction → `reversed`;
  *   - every top-up in `review`, any date → `open_review`;
@@ -25,6 +26,7 @@
  * No dependencies, like send-push: tested with `pnpm test:functions`.
  */
 
+import { tokensMatch } from "../_shared/token.ts";
 import {
   checkKey,
   getPaymentRequest,
@@ -77,20 +79,6 @@ const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000; // Asia/Manila has no daylight savi
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-}
-
-/** Constant-time equality (same as xendit-webhook): both sides hashed to 32 bytes, compared in full. */
-async function tokensMatch(offered: string, expected: string): Promise<boolean> {
-  const encoder = new TextEncoder();
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest("SHA-256", encoder.encode(offered)),
-    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
-  ]);
-  const x = new Uint8Array(a);
-  const y = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
-  return diff === 0;
 }
 
 /** Yesterday's date in Manila, as YYYY-MM-DD, whatever the host's time zone. */
@@ -343,6 +331,9 @@ async function daily(run: Run, start: string, end: string): Promise<void> {
 }
 
 async function compare(run: Run, byPayment: Map<string, XenditTransaction[]>, topups: Map<string, Topup>) {
+  /** Payments with a `reversed` item: not also flagged `credited_not_paid`. */
+  const reversedIds = new Set<string>();
+
   // Every payment Xendit listed.
   await forEachLimit([...byPayment.entries()], CONCURRENCY, async ([id, txs]) => {
     run.checked.add(id);
@@ -351,16 +342,21 @@ async function compare(run: Run, byPayment: Map<string, XenditTransaction[]>, to
     const reversed = txs.find((t) => REVERSED.has(t.status.toUpperCase()));
 
     if (reversed) {
+      reversedIds.add(id);
       await run.item("reversed", id, topup?.id ?? null, reversed.amountCentavos, topup?.amount_centavos ?? null);
     }
     if (!success) return;
+    // A payment in review is handled there (its `open_review` item is written below), not flagged twice.
+    if (topup?.status === "review") return;
 
     if (topup?.status !== "approved") {
       const outcome = await fetchAndSettle(run, id);
+      if (outcome === "review") return; // settle sent it to review just now: `open_review` below
       let credited = outcome === "credited";
       if (outcome === "unchanged" && topup) {
-        // Approved since it was read (the webhook got there first)?
+        // Approved (or sent to review) since it was read?
         const now = await topupsByPaymentRequest(run, [id]);
+        if (now?.[0]?.status === "review") return;
         if (now?.[0]?.status === "approved") {
           topup = now[0];
           credited = true;
@@ -390,6 +386,7 @@ async function compare(run: Run, byPayment: Map<string, XenditTransaction[]>, to
     (t) =>
       t.status === "approved" &&
       t.xendit_payment_request_id &&
+      !reversedIds.has(t.xendit_payment_request_id) &&
       !(byPayment.get(t.xendit_payment_request_id) ?? []).some((x) => SUCCESS.has(x.status.toUpperCase())),
   );
   await forEachLimit(missing, CONCURRENCY, async (t) => {

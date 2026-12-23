@@ -453,6 +453,51 @@ describe("handleReconcile: daily", () => {
     ]);
   });
 
+  it("a paid payment in review gets only its open_review item, not xendit_paid_not_credited", async () => {
+    const s = fakeServer({
+      rows: [row("t-rv", "pr-rv", "review", 30000, IN_DAY)],
+      transactions: [tx("pr-rv", "SUCCESS", 300, IN_DAY)],
+      xenditPr: (id) => ({ status: 200, body: pr(id, "SUCCEEDED", 300) }),
+      settle: () => ({ status: 200, body: "unchanged" }),
+    });
+    const res = await handleReconcile(post({ kind: "daily", day: DAY }), deps(s.fetchFn));
+    assert.deepEqual(await res.json(), { runId: "run-1", checked: 1, mismatches: 1, errors: 0 });
+    assert.deepEqual(s.items().map((i) => [i.p_kind, i.p_topup_id]), [["open_review", "t-rv"]]);
+  });
+
+  it("a payment settle sends to review just now gets only open_review too", async () => {
+    const rows = [row("t-new", "pr-new", "cancelled", 30000)];
+    const s = fakeServer({
+      rows,
+      transactions: [tx("pr-new", "SUCCESS", 250, IN_DAY)],
+      xenditPr: (id) => ({ status: 200, body: pr(id, "SUCCEEDED", 250) }),
+      settle: () => {
+        rows[0].status = "review";
+        rows[0].paid_amount_centavos = 25000;
+        rows[0].paid_at = IN_DAY;
+        return { status: 200, body: "review" };
+      },
+    });
+    const res = await handleReconcile(post({ kind: "daily", day: DAY }), deps(s.fetchFn));
+    assert.equal((await res.json()).errors, 0);
+    assert.deepEqual(s.items().map((i) => [i.p_kind, i.p_topup_id, i.p_xendit_amount_centavos]), [
+      ["open_review", "t-new", 25000],
+    ]);
+  });
+
+  it("a reversed payment on an approved top-up gets reversed only, not credited_not_paid", async () => {
+    const s = fakeServer({
+      rows: [row("t-rv2", "pr-rv2", "approved", 10000, IN_DAY)],
+      transactions: [tx("pr-rv2", "REVERSED", 100, IN_DAY)],
+      xenditPr: (id) => ({ status: 200, body: pr(id, "FAILED", 100) }),
+    });
+    const res = await handleReconcile(post({ kind: "daily", day: DAY }), deps(s.fetchFn));
+    assert.deepEqual(await res.json(), { runId: "run-1", checked: 1, mismatches: 1, errors: 0 });
+    assert.deepEqual(s.items().map((i) => [i.p_kind, i.p_topup_id]), [["reversed", "t-rv2"]]);
+    // No Xendit lookup for a credited_not_paid check either.
+    assert.equal(s.calls.filter((c) => c.url.startsWith(`${XENDIT_API_URL}/v3/payment_requests/`)).length, 0);
+  });
+
   it("doesn't flag a credit whose payment Xendit listed just before the day began", async () => {
     const s = fakeServer({
       rows: [row("t-edge", "pr-edge", "approved", 30000, IN_DAY)],
