@@ -287,6 +287,69 @@ describe("handleWebhook", () => {
     });
   });
 
+  it("does not settle when Xendit answers for another payment request id", async () => {
+    const s = fakeServer({ xendit: { status: 200, body: { ...SUCCEEDED, payment_request_id: "pr-other" } } });
+    const res = await handleWebhook(post(), deps(s.fetchFn));
+    assert.equal(res.status, 500);
+    assert.equal(s.call("xendit_settle_topup").length, 0);
+    assert.deepEqual(s.call("xendit_finish_webhook")[0].body, {
+      p_dedupe_key: `payment.capture:${PR_ID}:${CAPTURE.data.payment_id}`,
+      p_outcome: "error",
+      p_error: "id mismatch",
+    });
+  });
+
+  it("answers 200 with outcome unknown when Xendit answers 404 for the id (stored, nothing credited)", async () => {
+    const s = fakeServer({ xendit: { status: 404, body: { error_code: "DATA_NOT_FOUND" } } });
+    const res = await handleWebhook(post(), deps(s.fetchFn));
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true, outcome: "unknown" });
+    assert.equal(s.call("xendit_record_webhook").length, 1);
+    assert.equal(s.call("xendit_settle_topup").length, 0);
+    assert.deepEqual(s.call("xendit_finish_webhook")[0].body, {
+      p_dedupe_key: `payment.capture:${PR_ID}:${CAPTURE.data.payment_id}`,
+      p_outcome: "unknown",
+      p_error: null,
+    });
+  });
+
+  it("logs no untrusted event name on the 400 path", async () => {
+    const s = fakeServer();
+    const logs: string[] = [];
+    const event = "payment.capture<script>" + "x".repeat(200);
+    const res = await handleWebhook(post({ event, data: {} }), deps(s.fetchFn, {}, logs));
+    assert.equal(res.status, 400);
+    assert.ok(logs.every((l) => !l.includes("<script>")));
+    assert.ok(logs.some((l) => l.includes("no payment request id")));
+  });
+
+  it("reads data.id for a payment_request.expiry event end to end", async () => {
+    const s = fakeServer({
+      xendit: { status: 200, body: { ...SUCCEEDED, status: "EXPIRED" } },
+      settle: { status: 200, body: "expired" },
+    });
+    const res = await handleWebhook(
+      post({ event: "payment_request.expiry", data: { id: PR_ID, status: "EXPIRED" } }),
+      deps(s.fetchFn),
+    );
+    assert.equal(res.status, 200);
+    assert.equal(s.call("xendit_record_webhook")[0].body.p_dedupe_key, `payment_request.expiry:${PR_ID}:EXPIRED`);
+    assert.equal(s.xenditCalls()[0].url, `${XENDIT_API_URL}/v3/payment_requests/${PR_ID}`);
+    assert.equal(s.call("xendit_settle_topup")[0].body.p_payment_request_id, PR_ID);
+    assert.equal(s.call("xendit_finish_webhook")[0].body.p_outcome, "expired");
+  });
+
+  it("answers 500 and records the error when settle answers 200 without a string", async () => {
+    const s = fakeServer({ settle: { status: 200, body: { outcome: "credited" } } });
+    const res = await handleWebhook(post(), deps(s.fetchFn));
+    assert.equal(res.status, 500);
+    assert.deepEqual(s.call("xendit_finish_webhook")[0].body, {
+      p_dedupe_key: `payment.capture:${PR_ID}:${CAPTURE.data.payment_id}`,
+      p_outcome: "error",
+      p_error: "settle 200",
+    });
+  });
+
   it("handles payment.failure and payment_request.expiry", async () => {
     for (const [event, status, outcome] of [
       ["payment.failure", "FAILED", "failed"],

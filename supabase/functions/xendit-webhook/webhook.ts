@@ -151,8 +151,7 @@ export async function handleWebhook(request: Request, deps: WebhookDeps): Promis
   }
   const note = readNotification(payload);
   if (!note) {
-    const event = payload && typeof payload === "object" ? text((payload as Record<string, unknown>).event) : null;
-    deps.log(`${TAG} ${event ?? "no event"}: no payment request id`);
+    deps.log(`${TAG} no payment request id`);
     return json({ error: "No payment request id." }, 400);
   }
   const tag = `${TAG} ${note.event} ${note.paymentRequestId}`;
@@ -184,10 +183,22 @@ export async function handleWebhook(request: Request, deps: WebhookDeps): Promis
     payment = await getPaymentRequest(deps, note.paymentRequestId);
   } catch (e) {
     const status = e instanceof XenditError ? e.status : 0;
+    // Xendit doesn't know the id (another integration, or a forged id): store it, credit nothing.
+    if (status === 404) {
+      await finish(deps, note, "unknown", null);
+      deps.log(`${tag} unknown at Xendit`);
+      return json({ ok: true, outcome: "unknown" });
+    }
     const reason = `xendit ${status}`;
     deps.log(`${tag} fetch failed: ${reason}`);
     await finish(deps, note, "error", reason);
     return json({ error: "Xendit is not answering." }, 503);
+  }
+
+  if (payment.id !== note.paymentRequestId) {
+    deps.log(`${tag} id mismatch`);
+    await finish(deps, note, "error", "id mismatch");
+    return json({ error: "Xendit answered for another payment request." }, 500);
   }
 
   const settled = await rpc(deps, "xendit_settle_topup", {
