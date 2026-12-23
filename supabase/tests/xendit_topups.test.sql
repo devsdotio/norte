@@ -336,6 +336,16 @@ select public.xendit_mark_start_failed((select id from xt where k = 'F'), 'Xendi
 select is((select status from public.rider_credit_topups where id = (select id from xt where k = 'F')), 'failed',
   'a start Xendit refused ends failed');
 
+-- A double tap: the first tap's payment request isn't attached yet; the second gets the same row back.
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+insert into xt select 'H', id from public.rider_start_xendit_topup(12000);
+select is((select id from public.rider_start_xendit_topup(12000)), (select id from xt where k = 'H'),
+  'a second tap while the first payment is still being created returns the same row');
+reset role;
+select is((select status from public.rider_credit_topups where id = (select id from xt where k = 'H')), 'pending',
+  'and does not cancel it');
+
 -- The rider cancels.
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
@@ -349,6 +359,39 @@ select throws_ok(
   format($$select public.rider_cancel_xendit_topup(%L)$$, (select id from xt where k = 'F')),
   'P0001', 'top-up not found', 'a rider cannot cancel another rider''s top-up');
 reset role;
+
+-- Xendit cancelled it; a currency mismatch; currency case.
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+insert into xt select 'I', id from public.rider_start_xendit_topup(13000);
+reset role;
+select pg_temp.act_as_service();
+select public.xendit_attach_payment_request((select id from xt where k = 'I'), 'pr-3425', 'https://checkout.test/3425', null);
+select is(public.xendit_settle_topup('pr-3425', 'CANCELED', null, null, null), 'cancelled',
+  'Xendit CANCELED on an unpaid row: cancelled');
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+insert into xt select 'J', id from public.rider_start_xendit_topup(14000);
+reset role;
+select pg_temp.act_as_service();
+select public.xendit_attach_payment_request((select id from xt where k = 'J'), 'pr-3426', 'https://checkout.test/3426', null);
+select is(
+  public.xendit_settle_topup('pr-3426', 'SUCCEEDED', 14000, 'USD', 'norte-topup-' || (select id from xt where k = 'J')),
+  'review', 'paid in another currency goes to review');
+select is(
+  (select row(flag, paid_currency)::text from public.rider_credit_topups where id = (select id from xt where k = 'J')),
+  '("mismatch: currency",USD)', 'flagged as the currency');
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+insert into xt select 'K', id from public.rider_start_xendit_topup(16000);
+reset role;
+select pg_temp.act_as_service();
+select public.xendit_attach_payment_request((select id from xt where k = 'K'), 'pr-3427', 'https://checkout.test/3427', null);
+select is(
+  public.xendit_settle_topup('pr-3427', 'SUCCEEDED', 16000, 'php', 'norte-topup-' || (select id from xt where k = 'K')),
+  'credited', 'the currency is compared without case');
+select is((select paid_currency from public.rider_credit_topups where id = (select id from xt where k = 'K')), 'PHP',
+  'and stored uppercase');
 
 -- Webhook inbox.
 select pg_temp.act_as_service();
@@ -391,10 +434,38 @@ select is(
    where topup_id = (select id from xt where k = 'C') and entry = 'topup' and amount_centavos = 29999
      and actor_id = '00000000-0000-4000-8000-000000003403'),
   1, 'with one ledger row of the amount actually paid');
+select throws_ok(
+  format($$select public.admin_resolve_topup_review('00000000-0000-4000-8000-000000003403', %L, true, 'Paid with another reference')$$,
+    (select id from xt where k = 'D')),
+  '22023', 'This payment can''t be credited as it is. Close it with a note and adjust the rider''s credit by hand.', 'a payment with another reference_id cannot be credited from review');
+select throws_ok(
+  format($$select public.admin_resolve_topup_review('00000000-0000-4000-8000-000000003403', %L, true, 'Paid 140 in another currency')$$,
+    (select id from xt where k = 'J')),
+  '22023', 'This payment can''t be credited as it is. Close it with a note and adjust the rider''s credit by hand.', 'nor one paid in another currency');
+select is((select count(*)::int from public.rider_credit_ledger where topup_id = (select id from xt where k = 'J')), 0,
+  'a refused credit adds nothing');
+select is(
+  (select status from public.admin_resolve_topup_review('00000000-0000-4000-8000-000000003403',
+     (select id from xt where k = 'J'), false, 'Refunded the USD payment in Xendit')),
+  'rejected', 'the currency mismatch is closed with a note');
 select is(
   (select status from public.admin_resolve_topup_review('00000000-0000-4000-8000-000000003403',
      (select id from xt where k = 'D'), false, 'Refunded in the Xendit dashboard')),
   'rejected', 'or closes it without credit');
+select is(
+  (select count(*)::int from public.push_outbox
+   where recipient_id = '00000000-0000-4000-8000-000000003402' and kind = 'topup_rejected'
+     and data ->> 'topupId' = (select id from xt where k = 'D')::text),
+  1, 'closing a review without credit tells the rider once');
+-- An admin cannot resolve their own payment (a review row written straight in for the admin's profile).
+insert into public.rider_credit_topups
+  (rider_id, amount_centavos, method, xendit_reference_id, status, flag, paid_at, paid_amount_centavos, paid_currency)
+values ('00000000-0000-4000-8000-000000003403', 30000, 'xendit', 'norte-test-3430', 'review', 'mismatch: amount',
+  now(), 29000, 'PHP');
+select throws_ok(
+  format($$select public.admin_resolve_topup_review('00000000-0000-4000-8000-000000003403', %L, true, 'Crediting my own payment')$$,
+    (select id from public.rider_credit_topups where xendit_reference_id = 'norte-test-3430')),
+  '42501', 'You cannot review your own top-up.', 'an admin cannot resolve their own top-up');
 select is((select count(*)::int from public.rider_credit_ledger where topup_id = (select id from xt where k = 'D')), 0,
   'closing adds no credit');
 select throws_ok(

@@ -71,6 +71,13 @@ begin
        and (v_open.expires_at is null or v_open.expires_at > now() + interval '2 minutes') then
       return v_open;
     end if;
+    -- A double tap: the first tap's payment request is still being created (no checkout yet). Return it as it is
+    -- rather than cancelling it under the first tap.
+    if v_open.amount_centavos = p_amount_centavos
+       and v_open.checkout_url is null
+       and v_open.created_at > now() - interval '30 seconds' then
+      return v_open;
+    end if;
 
     update public.rider_credit_topups
     set status = 'cancelled'
@@ -174,8 +181,9 @@ $$;
 revoke all on function public.xendit_attach_payment_request(uuid, text, text, timestamptz) from public, anon, authenticated;
 grant execute on function public.xendit_attach_payment_request(uuid, text, text, timestamptz) to service_role;
 
--- Xendit refused or didn't answer when starting: the unpaid row ends 'failed'. The reason goes in flag (shown to ops
--- only). Not pending any more: nothing changes.
+-- Xendit refused or didn't answer when starting: the unpaid row ends 'failed', with a short generic reason in flag.
+-- The rider can read their own row (flag and fee_centavos included), so p_error must hold no secrets, tokens or
+-- payloads; xendit-topup passes a short generic reason. Not pending any more: nothing changes.
 create or replace function public.xendit_mark_start_failed(p_topup_id uuid, p_error text)
 returns void
 language plpgsql
@@ -291,7 +299,7 @@ begin
   if v_status = 'SUCCEEDED' then
     v_flag := nullif(array_to_string(array_remove(array[
       case when p_reference_id is distinct from v_row.xendit_reference_id then 'reference_id' end,
-      case when p_currency is distinct from 'PHP' then 'currency' end,
+      case when upper(btrim(coalesce(p_currency, ''))) <> 'PHP' then 'currency' end,
       case when p_amount_centavos is distinct from v_row.amount_centavos then 'amount' end
     ], null), ', '), '');
 
@@ -303,7 +311,7 @@ begin
       set status = 'approved',
           paid_at = now(),
           paid_amount_centavos = p_amount_centavos,
-          paid_currency = p_currency,
+          paid_currency = 'PHP',
           flag = null
       where id = v_row.id;
 
@@ -318,7 +326,7 @@ begin
     set status = 'review',
         paid_at = now(),
         paid_amount_centavos = case when p_amount_centavos > 0 then p_amount_centavos end,
-        paid_currency = left(p_currency, 10),
+        paid_currency = left(upper(btrim(p_currency)), 10),
         flag = left('mismatch: ' || v_flag, 200)
     where id = v_row.id;
     return 'review';
@@ -380,6 +388,12 @@ begin
   end if;
   if p_credit and v_row.paid_amount_centavos is null then
     raise exception 'There is no paid amount to add. Close it without credit instead.' using errcode = '22023';
+  end if;
+  -- Only an amount difference can be credited here: a payment in another currency, or one whose reference_id isn't
+  -- this top-up's, is closed with a note and corrected with admin_adjust_rider_credit.
+  if p_credit and (v_row.paid_currency is distinct from 'PHP' or coalesce(v_row.flag, '') like '%reference_id%') then
+    raise exception 'This payment can''t be credited as it is. Close it with a note and adjust the rider''s credit by hand.'
+      using errcode = '22023';
   end if;
 
   perform public.rider_credit_lock(v_row.rider_id);
