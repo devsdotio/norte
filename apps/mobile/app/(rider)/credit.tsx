@@ -30,7 +30,6 @@ import { pesoFromCentavos } from "@/features/shared/money";
 import { useAuth } from "@/lib/auth-context";
 import { haptics } from "@/lib/haptics";
 import {
-  XENDIT_TOPUP_POLL_MAX_MS,
   XENDIT_TOPUP_POLL_MS,
   cancelXenditTopup,
   fetchCreditHistory,
@@ -41,6 +40,7 @@ import {
   openXenditCheckout,
   requestTopup,
   startXenditTopup,
+  topupPollStep,
   type CreditLedgerRow,
   type CreditSummaryWithMethods,
   type TopupRequestRow,
@@ -165,20 +165,30 @@ export default function RiderCreditScreen() {
       if (!watching) return;
       let live = true;
       let inFlight = false;
+      // The window restarts whenever the rider comes back to the app (e.g. after a long time in GCash), and is
+      // only checked after a fetch, so the app always looks once before giving up.
+      let windowStart = watching.startedAt;
       const poll = async () => {
         if (!live || inFlight || AppState.currentState !== "active") return;
-        if (Date.now() - watching.startedAt > XENDIT_TOPUP_POLL_MAX_MS) {
-          setWatching(null);
+        inFlight = true;
+        let row: TopupRequestRow | null = null;
+        try {
+          row = (await fetchTopup(watching.id)).row ?? null;
+        } catch {
+          row = null;
+        } finally {
+          inFlight = false;
+        }
+        if (!live) return;
+        const step = topupPollStep(row?.status ?? null, Date.now() - windowStart);
+        if (step === "keep_polling") return;
+        setWatching(null);
+        setNow(Date.now());
+        if (step === "give_up" || !row) {
           setPayNote("Still waiting for GCash to confirm. Pull down to refresh in a little while.");
+          void load();
           return;
         }
-        inFlight = true;
-        const result = await fetchTopup(watching.id).finally(() => {
-          inFlight = false;
-        });
-        if (!live || !result.row || result.row.status === "pending") return;
-        const row = result.row;
-        setWatching(null);
         if (row.status === "approved") {
           haptics.success();
           setPayNote(`${pesoFromCentavos(row.amountCentavos)} added to your credit.`);
@@ -190,7 +200,9 @@ export default function RiderCreditScreen() {
       void poll();
       const timer = setInterval(() => void poll(), XENDIT_TOPUP_POLL_MS);
       const sub = AppState.addEventListener("change", (next) => {
-        if (next === "active") void poll();
+        if (next !== "active") return;
+        windowStart = Date.now();
+        void poll();
       });
       return () => {
         live = false;
@@ -257,6 +269,7 @@ export default function RiderCreditScreen() {
   }
 
   async function onCancelPayment(row: TopupRequestRow) {
+    if (rowBusy) return;
     setRowBusy(row.id);
     setPayError(null);
     const result = await cancelXenditTopup(row.id);
@@ -488,7 +501,7 @@ export default function RiderCreditScreen() {
                           variant="blue"
                           label="Continue to GCash"
                           onPress={() => void onContinue(t)}
-                          disabled={rowBusy === t.id}
+                          disabled={rowBusy != null}
                         />
                       ) : null}
                       <KitButton

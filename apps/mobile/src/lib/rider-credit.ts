@@ -24,8 +24,20 @@ import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 /** After opening a GCash checkout, how often the credit screen checks the top-up (F6.3). */
 export const XENDIT_TOPUP_POLL_MS = 3_000;
-/** …and for how long at most, from the moment the checkout opened. Pull to refresh after that. */
+/** …and for how long at most, from when the checkout opened or the rider last came back to the app. */
 export const XENDIT_TOPUP_POLL_MAX_MS = 2 * 60_000;
+
+export type TopupPollStep = "keep_polling" | "done" | "give_up";
+
+/**
+ * After one check of a watched Pay with GCash top-up: `done` once it has left `pending`; `give_up` when it is still
+ * pending (or couldn't be read) and the window has run out; otherwise `keep_polling`. The screen calls this only
+ * after a fetch, so it always looks once before giving up, and restarts the window when the app comes back.
+ */
+export function topupPollStep(status: TopupStatus | null, elapsedMs: number): TopupPollStep {
+  if (status != null && status !== "pending") return "done";
+  return elapsedMs > XENDIT_TOPUP_POLL_MAX_MS ? "give_up" : "keep_polling";
+}
 
 export type CreditSummary = {
   availableCentavos: number;
