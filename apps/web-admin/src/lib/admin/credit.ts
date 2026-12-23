@@ -9,6 +9,7 @@ import {
 } from "@norte/shared";
 
 import { assertAdmin } from "@/lib/admin/session";
+import type { XenditFilter } from "@/lib/admin/xendit-filter";
 import { createServiceClient } from "@/lib/supabase/server";
 
 /*
@@ -175,19 +176,28 @@ export async function fetchReviewedTopups(limit = 30): Promise<TopupRow[]> {
   return ((data ?? []) as TopupDbRow[]).map(toTopupRow);
 }
 
-/** For the sidebar badge; 0 when the count can't be read. */
+/**
+ * For the sidebar badge: everything on the Top-ups page waiting for ops — manual top-ups to approve,
+ * Xendit payments in review and open reconciliation findings. Each part counts 0 when it can't be read,
+ * so the manual count still shows before the Xendit migrations are on the database.
+ */
 export async function countPendingTopups(): Promise<number> {
   await assertAdmin();
-  const { count, error } = await createServiceClient()
-    .from("rider_credit_topups")
-    .select("id", { count: "exact", head: true })
-    .eq("method", "gcash_manual")
-    .eq("status", "pending");
-
-  if (error) {
-    return 0;
-  }
-  return count ?? 0;
+  const client = createServiceClient();
+  const counts = await Promise.all([
+    client
+      .from("rider_credit_topups")
+      .select("id", { count: "exact", head: true })
+      .eq("method", "gcash_manual")
+      .eq("status", "pending"),
+    client
+      .from("rider_credit_topups")
+      .select("id", { count: "exact", head: true })
+      .eq("method", "xendit")
+      .eq("status", "review"),
+    client.from("xendit_reconciliation_items").select("id", { count: "exact", head: true }).is("resolved_at", null),
+  ]);
+  return counts.reduce((sum, { count, error }) => sum + (error ? 0 : (count ?? 0)), 0);
 }
 
 /** Credit per rider (available = ledger sum; held = open job holds). */
@@ -406,15 +416,17 @@ function toXenditTopupRow(row: XenditTopupDbRow): XenditTopupRow {
   };
 }
 
-/** The latest Xendit payments, newest first. */
-export async function fetchXenditTopups(limit = 100): Promise<XenditTopupRow[]> {
+/** Xendit payments, newest first: the latest `limit`, narrowed by status and Manila day when given. */
+export async function fetchXenditTopups(filter?: XenditFilter, limit = 100): Promise<XenditTopupRow[]> {
   await assertAdmin();
-  const { data, error } = await createServiceClient()
-    .from("rider_credit_topups")
-    .select(XENDIT_TOPUP_SELECT)
-    .eq("method", "xendit")
-    .order("created_at", { ascending: false })
-    .limit(limit);
+  let query = createServiceClient().from("rider_credit_topups").select(XENDIT_TOPUP_SELECT).eq("method", "xendit");
+  if (filter?.status) {
+    query = query.eq("status", filter.status);
+  }
+  if (filter?.startIso && filter.endIso) {
+    query = query.gte("created_at", filter.startIso).lt("created_at", filter.endIso);
+  }
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(limit);
 
   if (error) {
     throw new Error(error.message);
