@@ -5,7 +5,8 @@
  *   POST {kind: "sweep"} | {kind: "daily", day?: "YYYY-MM-DD"}
  *   Authorization: Bearer <RECONCILE_SECRET>  → 200 {runId, checked, mismatches, errors}
  *
- * Sweep: every unpaid Xendit top-up older than 5 minutes (`xendit_pending_for_sweep`) is fetched from Xendit and
+ * Sweep: every unpaid Xendit top-up older than 5 minutes, and every cancelled/expired/failed one from the last day
+ * (`xendit_pending_for_sweep`, newest first), is fetched from Xendit and
  * settled with the fetched values, as the webhook would. It catches lost notifications.
  *
  * Daily, for the Manila day D (default: yesterday), D 00:00+08:00 to D+1 00:00+08:00:
@@ -14,7 +15,7 @@
  *     `review` gets only its `open_review` item; a `rejected` one is flagged, ops adjusts by hand);
  *   - an approved top-up paid that day that Xendit has no success for (and still doesn't when asked), unless the
  *     payment already has a `reversed` item → `credited_not_paid`;
- *   - Xendit's amount ≠ the top-up's → `amount_mismatch`;
+ *   - Xendit's amount ≠ what Norte credited (`paid_amount_centavos` when set, else `amount_centavos`) → `amount_mismatch`;
  *   - a reversed / voided / refunded transaction → `reversed`;
  *   - every top-up in `review`, any date → `open_review`;
  *   - Xendit's fee for each matched success → `xendit_record_fee` (Norte's cost, never deducted).
@@ -74,6 +75,11 @@ type Topup = {
   paid_at: string | null;
   created_at: string;
 };
+
+/** What Norte credited for an approved top-up (see the amount_mismatch check). */
+function creditedCentavos(t: Topup): number {
+  return t.paid_amount_centavos != null ? Number(t.paid_amount_centavos) : Number(t.amount_centavos);
+}
 
 const TAG = "[xendit-reconcile]";
 const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000; // Asia/Manila has no daylight saving.
@@ -388,10 +394,13 @@ async function compare(run: Run, byPayment: Map<string, XenditTransaction[]>, to
     }
     if (!topup) return;
 
-    // Credited rows only. `amount_centavos` is what Norte credited (settle credits exactly that amount), so it is
-    // the figure Xendit's must equal; `paid_amount_centavos` is Xendit's own figure copied in at settle time.
-    if (success.amountCentavos !== topup.amount_centavos) {
-      await run.item("amount_mismatch", id, topup.id, success.amountCentavos, topup.amount_centavos);
+    // Credited rows only, against what Norte credited. Settle credits `amount_centavos` only when Xendit's amount
+    // equals it (and then copies it into `paid_amount_centavos`); ops resolving a review credits
+    // `paid_amount_centavos`, which may differ from what was asked. So the credited figure is
+    // `paid_amount_centavos` when set, else `amount_centavos`.
+    const credited = creditedCentavos(topup);
+    if (success.amountCentavos !== credited) {
+      await run.item("amount_mismatch", id, topup.id, success.amountCentavos, credited);
     }
   });
 

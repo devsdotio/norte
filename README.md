@@ -123,6 +123,10 @@ Built but off until the functions, secrets and settings exist (`payment_settings
 stays false; riders use the manual GCash path). Start in Xendit's test mode; switch to live only with a
 live key. In order:
 
+0. **Deploy order:** `db push` of the three migrations below **first**, then the web-admin deploy, then any app
+   build or OTA update. The admin reads the new columns and RPCs with no fallback, so an admin deployed before the
+   push breaks the Top-ups page and the manual review path. The app falls back to the old columns (every top-up
+   reads as manual, Pay with GCash stays hidden), but ship it after the push anyway.
 1. **Migrations:** `20260104090000`, `20260104100000`, `20260104110000` (`db push` after `test:db:hosted`).
 2. **Functions:** `npx supabase functions deploy xendit-topup`, then
    `npx supabase functions deploy xendit-webhook --no-verify-jwt` and
@@ -143,6 +147,15 @@ live key. In order:
 6. **Switch on:** `payment_settings.xendit_topups_enabled = true` (admin payment settings, which call
    `admin_set_payment_settings`). Edge Functions →
    xendit-reconcile → Logs shows each run; runs and findings are in `xendit_reconciliation_runs` / `_items`.
+7. **Re-running a daily check by hand** (a missed or failed 03:00 run, or after fixing a finding). `day` is a
+   finished Manila day; leave it out for yesterday. Items are idempotent, so a re-run doesn't duplicate findings:
+   ```bash
+   curl -X POST "https://<ref>.supabase.co/functions/v1/xendit-reconcile" \
+     -H "Authorization: Bearer $RECONCILE_SECRET" -H "Content-Type: application/json" \
+     -d '{"kind":"daily","day":"YYYY-MM-DD"}'
+   ```
+   It answers `{runId, checked, mismatches, errors}`. Xendit's fees are recorded by this daily check, so the
+   dashboard's fee figure for today stays ₱0 until the next day's run.
 
 Before pushing a new migration, test it on hosted without applying it:
 

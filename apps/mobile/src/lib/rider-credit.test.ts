@@ -21,7 +21,8 @@ vi.mock("@/prototype/backend", () => proto);
 const linking = vi.hoisted(() => ({ openURL: vi.fn() }));
 vi.mock("expo-linking", () => linking);
 
-const { cancelXenditTopup, fetchTopup, openXenditCheckout, startXenditTopup } = await import("./rider-credit");
+const { cancelXenditTopup, fetchCreditSummary, fetchOwnTopups, fetchTopup, openXenditCheckout, startXenditTopup } =
+  await import("./rider-credit");
 
 /** What supabase-js gives for a non-2xx Edge Function answer: the Response is on `context`. */
 function httpError(status: number, body: unknown) {
@@ -151,6 +152,47 @@ describe("fetchTopup (F6.3)", () => {
     expect(chain.eq).toHaveBeenCalledWith("id", "t-1");
   });
 
+  it("falls back to the pre-F6.3 columns when the new ones are missing (app shipped before db push)", async () => {
+    const legacy = {
+      id: "t-2",
+      amount_centavos: 30_000,
+      gcash_reference: "1234567890123",
+      status: "pending",
+      review_note: null,
+      created_at: "2026-12-23T09:00:00Z",
+    };
+    const results = [
+      { data: null, error: { code: "42703", message: "column rider_credit_topups.method does not exist" } },
+      { data: legacy, error: null },
+    ];
+    const chain = {
+      select: vi.fn(() => chain),
+      eq: vi.fn(() => chain),
+      maybeSingle: vi.fn(async () => results.shift()),
+    };
+    db.from.mockReturnValue(chain);
+    expect(await fetchTopup("t-2")).toEqual({
+      row: {
+        id: "t-2",
+        amountCentavos: 30_000,
+        method: "gcash_manual",
+        gcashReference: "1234567890123",
+        status: "pending",
+        reviewNote: null,
+        checkoutUrl: null,
+        expiresAt: null,
+        createdAt: "2026-12-23T09:00:00Z",
+      },
+    });
+    expect(chain.select).toHaveBeenNthCalledWith(2, "id, amount_centavos, gcash_reference, status, review_note, created_at");
+  });
+
+  it("does not retry on other errors", async () => {
+    const chain = selectReturning({ data: null, error: { code: "42501", message: "permission denied" } });
+    expect((await fetchTopup("t-1")).error).toBeTruthy();
+    expect(chain.select).toHaveBeenCalledTimes(1);
+  });
+
   it("says so when the row isn't there", async () => {
     selectReturning({ data: null, error: null });
     expect((await fetchTopup("t-x")).error).toMatch(/couldn't find that top-up/i);
@@ -161,6 +203,89 @@ describe("fetchTopup (F6.3)", () => {
     proto.fetchTopup.mockResolvedValue({ row: { id: "topup-1", status: "approved" } });
     expect((await fetchTopup("topup-1")).row?.status).toBe("approved");
     expect(db.from).not.toHaveBeenCalled();
+  });
+});
+
+describe("fetchOwnTopups before the F6.3 migrations (deploy order)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mode.proto = false;
+  });
+
+  it("retries with the old columns and reads every row as a manual top-up", async () => {
+    const results = [
+      { data: null, error: { message: "column rider_credit_topups.method does not exist" } },
+      {
+        data: [
+          {
+            id: "t-3",
+            amount_centavos: "20000",
+            gcash_reference: "9876543210123",
+            status: "approved",
+            review_note: "ok",
+            created_at: "2026-12-22T09:00:00Z",
+          },
+        ],
+        error: null,
+      },
+    ];
+    const chain = {
+      select: vi.fn(() => chain),
+      order: vi.fn(() => chain),
+      limit: vi.fn(async () => results.shift()),
+    };
+    db.from.mockReturnValue(chain);
+    const rows = await fetchOwnTopups();
+    expect(rows).toEqual([
+      {
+        id: "t-3",
+        amountCentavos: 20_000,
+        method: "gcash_manual",
+        gcashReference: "9876543210123",
+        status: "approved",
+        reviewNote: "ok",
+        checkoutUrl: null,
+        expiresAt: null,
+        createdAt: "2026-12-22T09:00:00Z",
+      },
+    ]);
+    expect(chain.select).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("fetchCreditSummary switches (deploy order)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mode.proto = false;
+  });
+
+  it("keeps the manual form open and Pay with GCash shut when the old summary has no switches", async () => {
+    db.rpc.mockResolvedValue({
+      data: [{ available_centavos: 100, held_centavos: 0, min_online_centavos: 50, pending_topup_centavos: 0 }],
+      error: null,
+    });
+    const summary = await fetchCreditSummary();
+    expect(summary.manualEnabled).toBe(true);
+    expect(summary.xenditEnabled).toBe(false);
+  });
+
+  it("follows the switches when the summary has them", async () => {
+    db.rpc.mockResolvedValue({
+      data: [
+        {
+          available_centavos: 100,
+          held_centavos: 0,
+          min_online_centavos: 50,
+          pending_topup_centavos: 0,
+          manual_enabled: false,
+          xendit_enabled: true,
+        },
+      ],
+      error: null,
+    });
+    const summary = await fetchCreditSummary();
+    expect(summary.manualEnabled).toBe(false);
+    expect(summary.xenditEnabled).toBe(true);
   });
 });
 

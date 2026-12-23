@@ -335,6 +335,17 @@ select pg_temp.act_as_service();
 select public.xendit_mark_start_failed((select id from xt where k = 'F'), 'Xendit answered 503');
 select is((select status from public.rider_credit_topups where id = (select id from xt where k = 'F')), 'failed',
   'a start Xendit refused ends failed');
+-- A late start-failure report for a payment whose checkout is already attached leaves it to the webhook / sweep.
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+insert into xt select 'G', id from public.rider_start_xendit_topup(17000);
+reset role;
+select pg_temp.act_as_service();
+select public.xendit_attach_payment_request((select id from xt where k = 'G'), 'pr-3428', 'https://checkout.test/3428', null);
+select public.xendit_mark_start_failed((select id from xt where k = 'G'), 'timed out after Xendit answered');
+select is(
+  (select row(status, flag is null)::text from public.rider_credit_topups where id = (select id from xt where k = 'G')),
+  '(pending,t)', 'a pending payment with a payment request attached is not marked failed');
 
 -- A double tap: the first tap's payment request isn't attached yet; the second gets the same row back.
 set local role authenticated;
@@ -416,7 +427,13 @@ select is(
    where provider = 'xendit' and dedupe_key = 'evt-3401'),
   '(credited,t)', 'the outcome is recorded');
 
--- Ops resolves a review.
+-- Ops resolves a review. Reconciliation already listed D as open_review (and an amount finding, which stays open).
+insert into xt select 'run0', public.xendit_open_reconciliation_run('daily', now() - interval '2 days', now() - interval '1 day');
+select public.xendit_add_reconciliation_item((select id from xt where k = 'run0'), 'open_review', 'pr-3423',
+  (select id from xt where k = 'D'), 30000, 30000);
+select public.xendit_add_reconciliation_item((select id from xt where k = 'run0'), 'amount_mismatch', 'pr-3423',
+  (select id from xt where k = 'D'), 30000, 30000);
+select public.xendit_close_reconciliation_run((select id from xt where k = 'run0'), 1, 2, null);
 select throws_ok(
   format($$select public.admin_resolve_topup_review('00000000-0000-4000-8000-000000003403', %L, true, 'short')$$,
     (select id from xt where k = 'C')),
@@ -452,6 +469,15 @@ select is(
   (select status from public.admin_resolve_topup_review('00000000-0000-4000-8000-000000003403',
      (select id from xt where k = 'D'), false, 'Refunded in the Xendit dashboard')),
   'rejected', 'or closes it without credit');
+select is(
+  (select row(resolved_at is not null, resolved_by, note)::text from public.xendit_reconciliation_items
+   where topup_id = (select id from xt where k = 'D') and kind = 'open_review'),
+  '(t,00000000-0000-4000-8000-000000003403,"Refunded in the Xendit dashboard")',
+  'resolving the review also resolves its open_review finding, with the same admin and note');
+select ok(
+  (select resolved_at is null from public.xendit_reconciliation_items
+   where topup_id = (select id from xt where k = 'D') and kind = 'amount_mismatch'),
+  'other findings for that top-up stay open');
 select is(
   (select count(*)::int from public.push_outbox
    where recipient_id = '00000000-0000-4000-8000-000000003402' and kind = 'topup_rejected'
@@ -510,6 +536,27 @@ select ok(not exists (select 1 from public.xendit_pending_for_sweep(interval '0'
   'but not a paid one');
 select ok(not exists (select 1 from public.xendit_pending_for_sweep(interval '1 hour') where payment_request_id = 'pr-3410'),
   'nor one younger than the age asked for');
+-- Cancelled / expired / failed payments from the last day too (the rider may have paid anyway), newest first.
+update public.rider_credit_topups set created_at = now() - interval '3 hours' where xendit_reference_id = 'norte-test-3410';
+update public.rider_credit_topups set created_at = now() - interval '1 hour' where xendit_payment_request_id = 'pr-3425';
+select ok(exists (select 1 from public.xendit_pending_for_sweep(interval '0') where payment_request_id = 'pr-3425'),
+  'the sweep lists a payment cancelled within the last day');
+select is(
+  (select array_agg(t.created_at order by s.n) from public.xendit_pending_for_sweep(interval '0') with ordinality as s(topup_id, payment_request_id, n)
+   join public.rider_credit_topups as t on t.id = s.topup_id),
+  (select array_agg(t.created_at order by t.created_at desc) from public.xendit_pending_for_sweep(interval '0') as s
+   join public.rider_credit_topups as t on t.id = s.topup_id),
+  'newest first');
+select ok(
+  (select array_position(array_agg(payment_request_id), 'pr-3425') < array_position(array_agg(payment_request_id), 'pr-3410')
+   from public.xendit_pending_for_sweep(interval '0')),
+  'so the cancelled payment of an hour ago comes before the unpaid one of three hours ago');
+update public.rider_credit_topups set created_at = now() - interval '2 days' where xendit_payment_request_id = 'pr-3425';
+select ok(not exists (select 1 from public.xendit_pending_for_sweep(interval '0') where payment_request_id = 'pr-3425'),
+  'but not one cancelled more than a day ago');
+update public.rider_credit_topups set created_at = now() - interval '2 days' where xendit_reference_id = 'norte-test-3410';
+select ok(exists (select 1 from public.xendit_pending_for_sweep(interval '0') where payment_request_id = 'pr-3410'),
+  'an unpaid payment is listed whatever its age');
 
 -- Apps cannot call the service-side functions.
 set local role authenticated;

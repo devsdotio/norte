@@ -80,7 +80,8 @@ function TopupsTile({ data, error }: { data: TopupsDashboard | null; error: stri
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <p className="text-sm text-ink">
             Top-ups today: <span className="font-semibold tabular-nums">{peso(data.today.xenditCentavos)}</span> Xendit
-            (fees <span className="tabular-nums">{peso(data.today.xenditFeesCentavos)}</span>),{" "}
+            (fees <span className="tabular-nums">{peso(data.today.xenditFeesCentavos)}</span>, recorded next day by the
+            daily check),{" "}
             <span className="font-semibold tabular-nums">{peso(data.today.manualCentavos)}</span> manual
             <span className="block text-xs text-ink-muted">
               {data.today.xenditCount} Xendit · {data.today.manualCount} manual

@@ -194,7 +194,9 @@ begin
   update public.rider_credit_topups
   set status = 'failed',
       flag = left('start failed: ' || coalesce(nullif(btrim(p_error), ''), 'unknown error'), 200)
-  where id = p_topup_id and method = 'xendit' and status = 'pending';
+  -- A payment request already attached means Xendit has a live checkout: the webhook or the sweep settles it, so a
+  -- late start-failure report must not close it.
+  where id = p_topup_id and method = 'xendit' and status = 'pending' and xendit_payment_request_id is null;
 end;
 $$;
 
@@ -412,6 +414,13 @@ begin
     values (v_row.rider_id, 'topup', v_row.paid_amount_centavos, v_row.id, p_admin_id);
   end if;
 
+  -- Reconciliation's open_review findings for this top-up are handled by this decision.
+  update public.xendit_reconciliation_items
+  set resolved_by = p_admin_id,
+      resolved_at = now(),
+      note = v_note
+  where topup_id = p_topup_id and kind = 'open_review' and resolved_at is null;
+
   return v_row;
 end;
 $$;
@@ -542,8 +551,10 @@ $$;
 revoke all on function public.xendit_close_reconciliation_run(uuid, integer, integer, text) from public, anon, authenticated;
 grant execute on function public.xendit_close_reconciliation_run(uuid, integer, integer, text) to service_role;
 
--- Unpaid Xendit payments with a payment request, created at least p_older_than ago, oldest first. Bounded so one
--- sweep stays short; the next sweep takes the rest.
+-- Xendit payments with a payment request for the sweep to ask Xendit about: unpaid (pending) ones created at least
+-- p_older_than ago, plus cancelled/expired/failed ones from the last day (the rider may have paid anyway; settle
+-- credits those if Xendit says paid and ignores the rest). Newest first so old rows can't crowd out new ones;
+-- bounded so one sweep stays short.
 create or replace function public.xendit_pending_for_sweep(p_older_than interval)
 returns table (topup_id uuid, payment_request_id text)
 language sql
@@ -553,10 +564,13 @@ set search_path = ''
 as $$
   select t.id, t.xendit_payment_request_id
   from public.rider_credit_topups as t
-  where t.method = 'xendit' and t.status = 'pending'
+  where t.method = 'xendit'
     and t.xendit_payment_request_id is not null
-    and t.created_at <= now() - coalesce(p_older_than, interval '0')
-  order by t.created_at
+    and (
+      (t.status = 'pending' and t.created_at <= now() - coalesce(p_older_than, interval '0'))
+      or (t.status in ('cancelled', 'expired', 'failed') and t.created_at >= now() - interval '1 day')
+    )
+  order by t.created_at desc
   limit 500;
 $$;
 

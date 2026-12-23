@@ -86,16 +86,28 @@ export type CreditLedgerRow = {
 
 const TOPUP_SELECT =
   "id, amount_centavos, method, gcash_reference, status, review_note, checkout_url, expires_at, created_at";
+/**
+ * The columns before F6.3. An app build that reaches a database without the F6.3 migrations (deploy order:
+ * `db push` first) retries with these, and every row reads as a manual GCash reference top-up.
+ */
+const LEGACY_TOPUP_SELECT = "id, amount_centavos, gcash_reference, status, review_note, created_at";
 
+/** PostgREST's answer when a selected column doesn't exist (Postgres 42703). */
+function isMissingColumn(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return error.code === "42703" || /column .* does not exist/i.test(error.message ?? "");
+}
+
+/** `method`, `checkout_url` and `expires_at` are missing when read with LEGACY_TOPUP_SELECT. */
 type TopupDbRow = {
   id: string;
   amount_centavos: number | string;
-  method: string;
+  method?: string | null;
   gcash_reference: string | null;
   status: string;
   review_note: string | null;
-  checkout_url: string | null;
-  expires_at: string | null;
+  checkout_url?: string | null;
+  expires_at?: string | null;
   created_at: string;
 };
 
@@ -103,7 +115,7 @@ function toTopupRow(row: TopupDbRow): TopupRequestRow {
   return {
     id: row.id,
     amountCentavos: Number(row.amount_centavos),
-    method: isTopupMethod(row.method) ? row.method : "gcash_manual",
+    method: row.method != null && isTopupMethod(row.method) ? row.method : "gcash_manual",
     gcashReference: row.gcash_reference ?? null,
     status: isTopupStatus(row.status) ? row.status : "pending",
     reviewNote: row.review_note ?? null,
@@ -123,17 +135,18 @@ export async function fetchCreditSummary(): Promise<CreditSummaryWithMethods> {
         held_centavos: number;
         min_online_centavos: number;
         pending_topup_centavos: number;
-        xendit_enabled: boolean | null;
-        manual_enabled: boolean | null;
+        xendit_enabled?: boolean | null;
+        manual_enabled?: boolean | null;
       }
     | undefined;
+  // Before the F6.3 migrations the summary has neither switch: keep the manual form open, Pay with GCash shut.
   return {
     availableCentavos: Number(row?.available_centavos ?? 0),
     heldCentavos: Number(row?.held_centavos ?? 0),
     minOnlineCentavos: Number(row?.min_online_centavos ?? 0),
     pendingTopupCentavos: Number(row?.pending_topup_centavos ?? 0),
     xenditEnabled: row?.xendit_enabled === true,
-    manualEnabled: row?.manual_enabled === true,
+    manualEnabled: row?.manual_enabled !== false,
   };
 }
 
@@ -155,26 +168,24 @@ export async function fetchTopupSettings(): Promise<TopupSettings> {
 
 export async function fetchOwnTopups(limit = 20): Promise<TopupRequestRow[]> {
   if (PROTOTYPE_MODE) return proto.fetchOwnTopups();
-  const { data, error } = await supabase
-    .from("rider_credit_topups")
-    .select(TOPUP_SELECT)
-    .order("created_at", { ascending: false })
-    .limit(limit);
+  const query = (columns: string) =>
+    supabase.from("rider_credit_topups").select(columns).order("created_at", { ascending: false }).limit(limit);
+  let { data, error } = await query(TOPUP_SELECT);
+  if (isMissingColumn(error)) ({ data, error } = await query(LEGACY_TOPUP_SELECT));
   if (error) throw new Error(friendlyError(error.message, "We couldn't load your top-ups."));
-  return ((data ?? []) as TopupDbRow[]).map(toTopupRow);
+  return ((data ?? []) as unknown as TopupDbRow[]).map(toTopupRow);
 }
 
 /** One of the rider's top-ups, for watching a Pay with GCash payment settle (F6.3). */
 export async function fetchTopup(topupId: string): Promise<{ row?: TopupRequestRow; error?: string }> {
   if (PROTOTYPE_MODE) return proto.fetchTopup(topupId);
-  const { data, error } = await supabase
-    .from("rider_credit_topups")
-    .select(TOPUP_SELECT)
-    .eq("id", topupId)
-    .maybeSingle();
+  const query = (columns: string) =>
+    supabase.from("rider_credit_topups").select(columns).eq("id", topupId).maybeSingle();
+  let { data, error } = await query(TOPUP_SELECT);
+  if (isMissingColumn(error)) ({ data, error } = await query(LEGACY_TOPUP_SELECT));
   if (error) return { error: friendlyError(error.message, "We couldn't check your top-up.") };
   if (!data) return { error: friendlyError("top-up not found") };
-  return { row: toTopupRow(data as TopupDbRow) };
+  return { row: toTopupRow(data as unknown as TopupDbRow) };
 }
 
 export async function fetchCreditHistory(limit = 50): Promise<CreditLedgerRow[]> {

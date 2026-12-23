@@ -452,6 +452,29 @@ describe("handleReconcile: daily", () => {
     assert.equal(close[0].body.p_error, null);
   });
 
+  it("compares a top-up ops credited from review with what was paid, not what was asked", async () => {
+    // Asked ₱500, paid ₱450; ops credited the ₱450 from review. Xendit's ₱450 matches: no item.
+    const credited = { ...row("t-rv", "pr-rv", "approved", 50000, IN_DAY), paid_amount_centavos: 45000 };
+    // Asked ₱300, ops credited ₱250 from review, but Xendit's list says ₱200: a real mismatch against the ₱250.
+    const off = { ...row("t-off", "pr-off", "approved", 30000, IN_DAY), paid_amount_centavos: 25000 };
+    const s = fakeServer({
+      rows: [credited, off],
+      transactions: [tx("pr-rv", "SUCCESS", 450, IN_DAY), tx("pr-off", "SUCCESS", 200, IN_DAY)],
+    });
+    const res = await handleReconcile(post({ kind: "daily", day: DAY }), deps(s.fetchFn));
+    assert.equal(res.status, 200);
+    assert.deepEqual(s.items(), [
+      {
+        p_run_id: "run-1",
+        p_kind: "amount_mismatch",
+        p_payment_request_id: "pr-off",
+        p_topup_id: "t-off",
+        p_xendit_amount_centavos: 20000,
+        p_norte_amount_centavos: 25000,
+      },
+    ]);
+  });
+
   it("credits a cancelled row Xendit says was paid, and writes no item", async () => {
     const s = fakeServer({
       rows: [row("t-c", "pr-c", "cancelled", 30000)],
