@@ -46,3 +46,8 @@ The Bogo fare isn't final, so it stays configurable in admin — but changing it
 - `lib/friendly-error.ts`: the stale message points to **Start again from the latest fare**; `friendly-error-fares.test.ts` edited to match, logged in `docs/team/TEST_CHANGES.md`.
 - `scripts/e2e/races.mjs`: the fare race restores the starting fare in `finally`. `apps/mobile/src/lib/zone-fare.test.ts`: checks the `service_zones` / Bogo slug / `enabled` filters.
 - Checks: admin typecheck, 95 tests, lint (2 existing warnings), build; mobile typecheck; `check-tests` 2971 in place. After merge on `staging`: `pnpm typecheck` clean, `pnpm test` shared 700, mobile 460, web-admin 95. Race only `node --check`; not tried in a browser.
+
+## Later the same day: release to main (#106)
+- `staging` → `main` release PR #106 merged (ADR-052): audit fixes, F6.3 Xendit (#98, #100), F7.5 (#102, #104) and handoff docs (#97–#105). `main` and `staging` have identical files; `main` is 2 merge commits ahead (no file changes).
+- Hosted is unchanged: the seven migrations (`20260103*`, `20260104*`, `20260105090000`) still wait for `xyp/customer-vouchers` → staging, then `db push` (Rendyll's OK). **Don't deploy the admin from `main` before the push** — the Top-ups page and fare saving need the new functions.
+- Docs only since #104, so no new test run.
