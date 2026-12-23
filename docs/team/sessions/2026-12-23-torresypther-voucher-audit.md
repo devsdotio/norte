@@ -59,8 +59,11 @@ Audit customer vouchers, run every test available, then fix all the findings.
 - 8 conflicts (docs, README, `credit.test.ts`): both sides kept. `customer_vouchers.test.sql` setup now calls the 6-argument `admin_set_zone_fare` (F7.5).
 - Merged tree: typecheck, lint, Vitest (shared 726, mobile 480, web-admin 103), scripts 6, Edge Functions 136, both builds pass; 2613 existing tests in place.
 - SQL in memory, 75 migrations, all 46 files: same gaps as above, and `xendit_topups` also stops part-way (needs pg_net). `customer_vouchers` 118/118, `rider_credit` 64/64. Not run on hosted.
+- After that run, `fare_change_confirmation` 37/37 in memory once the harness had the missing pgTAP functions.
+- Merge commit `258bfc2` pushed to `xyp/customer-vouchers`; `staging` fully merged in.
 
 ## Not done / loose ends
+- **PR to `staging` not opened yet:** the `gh` login `xypherio` can't see `devsdotio/norte` (git push works). Open it at https://github.com/devsdotio/norte/compare/staging...xyp/customer-vouchers, or run `gh auth login` with an account that has access.
 - Hosted: only those two SQL files were run with the new migration, not the full suite.
 - HTTP e2e flows, races and admin Playwright need Docker; Maestro needs a device. None of them covers vouchers yet.
 
