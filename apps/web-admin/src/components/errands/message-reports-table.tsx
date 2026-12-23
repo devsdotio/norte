@@ -26,7 +26,7 @@ export function MessageReportsTable({ rows }: { rows: MessageReportRow[] }) {
         {rows.map((row) => (
           <tr key={row.id}>
             <td className="text-ink-muted">
-              {new Date(row.createdAt).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}
+              {new Date(row.createdAt).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })}
             </td>
             <td>
               <span className="font-semibold">{row.reason}</span>

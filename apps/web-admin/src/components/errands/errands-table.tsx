@@ -128,6 +128,7 @@ export function ErrandsTable({
             <tr key={row.id}>
               <td className="text-ink-muted">
                 {new Date(row.createdAt).toLocaleString("en-PH", {
+                  timeZone: "Asia/Manila",
                   dateStyle: "medium",
                   timeStyle: "short",
                 })}

@@ -3,6 +3,7 @@ import { CustomersTable } from "@/components/customers/customers-table";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import {
+  CUSTOMERS_SHOWN,
   fetchCustomerStatusEvents,
   fetchCustomers,
   type CustomerRow,
@@ -19,12 +20,13 @@ export default async function CustomersPage({
   const highlightId = typeof highlight === "string" ? highlight : null;
 
   let rows: CustomerRow[] = [];
+  let more = false;
   let loadError: string | null = null;
   let events: Map<string, CustomerStatusEvent[]> | undefined;
   let eventsError: string | null = null;
 
   try {
-    rows = await fetchCustomers();
+    ({ rows, more } = await fetchCustomers());
   } catch (e) {
     loadError = friendlyAdminError(e, "We couldn't load the customers. Refresh the page to try again.");
   }
@@ -51,7 +53,11 @@ export default async function CustomersPage({
           loadError
             ? undefined
             : [
-                { label: "Customers", value: String(rows.length), note: "signed up or ordered" },
+                {
+                  label: "Customers",
+                  value: more ? `${CUSTOMERS_SHOWN}+` : String(rows.length),
+                  note: more ? `newest ${CUSTOMERS_SHOWN} shown` : "signed up or ordered",
+                },
                 {
                   label: "Suspended",
                   value: String(suspended),

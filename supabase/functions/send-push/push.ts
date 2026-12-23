@@ -16,6 +16,10 @@ export const EXPO_BATCH = 100;
 /** Pushes claimed per round, and rounds per run (a run then ends; the next call or cron goes on). */
 export const CLAIM_LIMIT = 100;
 export const MAX_ROUNDS = 5;
+/** Every outside call gives up after this long, so one slow answer can't hold the run (audit 2026-12-21). */
+export const FETCH_TIMEOUT_MS = 10_000;
+/** push_finish is tried this many times: a push whose finish is lost is claimed and sent again later. */
+export const FINISH_TRIES = 3;
 
 export type PushEnv = {
   /** Shared with push_settings.auth_secret; pg_net sends it as a Bearer token. */
@@ -123,11 +127,17 @@ function json(body: unknown, status = 200): Response {
 
 async function rpc(deps: PushDeps, name: string, body: unknown): Promise<Response> {
   const key = deps.env.serviceRoleKey ?? "";
-  return deps.fetch(`${deps.env.supabaseUrl}/rest/v1/rpc/${name}`, {
-    method: "POST",
-    headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  try {
+    return await deps.fetch(`${deps.env.supabaseUrl}/rest/v1/rpc/${name}`, {
+      method: "POST",
+      headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+  } catch (e) {
+    deps.log(`[send-push] ${name} unreachable: ${e instanceof Error ? e.name : "error"}`);
+    return new Response(null, { status: 599 });
+  }
 }
 
 type ExpoTicket = { status?: string; details?: { error?: string } };
@@ -182,6 +192,7 @@ async function sendBatch(rows: Claimed[], deps: PushDeps, logMode: boolean): Pro
         method: "POST",
         headers,
         body: JSON.stringify(chunk.map((m) => m.payload)),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
       if (!res.ok) {
         error = `expo_http_${res.status}`;
@@ -242,18 +253,24 @@ export async function handleSendPush(request: Request, deps: PushDeps): Promise<
     if (!rows.length) break;
 
     const outcome = await sendBatch(rows, deps, logMode);
-    const finishRes = await rpc(deps, "push_finish", {
-      p_sent: outcome.sent,
-      p_failed: outcome.failed,
-      p_error: outcome.error,
-      p_dead_tokens: outcome.deadTokens,
-    });
-    if (!finishRes.ok) deps.log(`[send-push] push_finish failed: ${finishRes.status}`);
+    let finished = false;
+    for (let attempt = 0; attempt < FINISH_TRIES && !finished; attempt++) {
+      const finishRes = await rpc(deps, "push_finish", {
+        p_sent: outcome.sent,
+        p_failed: outcome.failed,
+        p_error: outcome.error,
+        p_dead_tokens: outcome.deadTokens,
+      });
+      finished = finishRes.ok;
+      if (!finished) deps.log(`[send-push] push_finish failed: ${finishRes.status}`);
+    }
 
     total.claimed += rows.length;
     total.sent += outcome.sent.length;
     total.failed += outcome.failed.length;
     total.deadTokens += outcome.deadTokens.length;
+    // Unrecorded sends would be claimed and sent again: stop claiming more until the database answers.
+    if (!finished) return json({ error: "finish failed", ...total }, 502);
     if (rows.length < CLAIM_LIMIT) break;
   }
   return json(total);
