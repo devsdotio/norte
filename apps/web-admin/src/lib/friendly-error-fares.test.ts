@@ -16,7 +16,7 @@ describe("friendlyAdminError — confirmed fare changes (F7.5, 20260105090000)",
     ["Type the zone's name exactly to confirm.", /Type the zone's name exactly as shown/],
     [
       "The fare changed since you opened it. Reload and review again.",
-      /changed since you opened it\. Refresh the page/,
+      /changed since you opened it\. Start again from the latest fare/,
     ],
     ["This is the same as the current fare.", /same as the current fare\. Change at least one/],
     ["Zone not found.", /That zone no longer exists/],

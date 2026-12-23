@@ -9,6 +9,11 @@ export const FARE_REVIEW_KM: readonly number[] = [1, 2, 3, 5, 8, 10, 15, 20];
 export const FARE_REASON_MIN = 10;
 export const FARE_REASON_MAX = 500;
 
+/** Reason length as Postgres `char_length` counts it (code points, after trimming), so the counter and the database agree. */
+export function fareReasonLength(note: string): number {
+  return [...note.trim()].length;
+}
+
 /** null = not served at that distance. */
 export type FareReviewRow = { km: number; oldCentavos: number | null; newCentavos: number | null; diffCentavos: number | null };
 export type FareRuleChange = { label: string; oldText: string; newText: string; changed: boolean };

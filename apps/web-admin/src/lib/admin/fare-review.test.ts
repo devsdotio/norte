@@ -1,11 +1,18 @@
 import { DistanceBasis, PricingModel, defaultFareConfig, type FareConfig } from "@norte/shared";
 import { describe, expect, it } from "vitest";
 
-import { fareChangeReview } from "./fare-review";
+import { fareChangeReview, fareReasonLength } from "./fare-review";
 
 const flat = (pesos: number, over: Partial<FareConfig> = {}): FareConfig => ({ ...defaultFareConfig(pesos), ...over });
 const perKm = (perKmCentavos: number): FareConfig =>
   flat(5, { pricingModel: PricingModel.PerKm, perKmCentavos });
+
+describe("fareReasonLength", () => {
+  it("counts characters the way the database does: trimmed, an emoji is one", () => {
+    expect(fareReasonLength("  pilot review  ")).toBe(12);
+    expect(fareReasonLength("🛵".repeat(10))).toBe(10);
+  });
+});
 
 describe("fareChangeReview", () => {
   it("prices the preview distances and the difference at each", () => {

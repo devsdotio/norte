@@ -7,7 +7,7 @@ import {
   type FareConfig,
 } from "@norte/shared";
 
-import { FARE_REASON_MAX, FARE_REASON_MIN } from "@/lib/admin/fare-review";
+import { FARE_REASON_MAX, FARE_REASON_MIN, fareReasonLength } from "@/lib/admin/fare-review";
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -137,10 +137,10 @@ export async function setZoneFare(
   const admin = await assertAdmin();
 
   const reason = note.trim();
-  if (reason.length < FARE_REASON_MIN) {
+  if (fareReasonLength(reason) < FARE_REASON_MIN) {
     throw new Error("Write why you're changing the fare (at least 10 characters).");
   }
-  if (reason.length > FARE_REASON_MAX) {
+  if (fareReasonLength(reason) > FARE_REASON_MAX) {
     throw new Error("Keep the reason under 500 characters.");
   }
 

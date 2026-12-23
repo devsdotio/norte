@@ -1,9 +1,12 @@
+import { PHASE1_BOGO } from "@norte/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const maybeSingle = vi.fn();
-const query = { select: () => query, eq: () => query, maybeSingle };
+const eq = vi.fn();
+const from = vi.fn();
+const query = { select: () => query, eq: (...args: unknown[]) => (eq(...args), query), maybeSingle };
 
-vi.mock("./supabase", () => ({ supabase: { from: () => query } }));
+vi.mock("./supabase", () => ({ supabase: { from: (table: string) => (from(table), query) } }));
 vi.mock("@/prototype/backend", () => ({}));
 vi.mock("@/prototype/mode", () => ({ PROTOTYPE_MODE: false }));
 
@@ -23,6 +26,16 @@ describe("deliveryFromLabel (F7.5)", () => {
 describe("fetchDeliveryFromCentavos (F7.5)", () => {
   beforeEach(() => {
     maybeSingle.mockReset();
+    eq.mockReset();
+    from.mockReset();
+  });
+
+  it("reads only the enabled Bogo zone", async () => {
+    maybeSingle.mockResolvedValue({ data: { delivery_fee_base_centavos: 500 }, error: null });
+    await fetchDeliveryFromCentavos();
+    expect(from).toHaveBeenCalledWith("service_zones");
+    expect(eq).toHaveBeenCalledWith("slug", PHASE1_BOGO.zoneSlug);
+    expect(eq).toHaveBeenCalledWith("enabled", true);
   });
 
   it("reads the zone's fare", async () => {

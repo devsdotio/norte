@@ -64,10 +64,13 @@ export function FareReviewStep({
   const confirmId = useId();
   // Same rule as `admin_set_zone_fare`: trimmed, case-sensitive.
   const matches = confirmText.trim() === zoneName;
+  const mismatch = confirmText.trim() !== "" && !matches;
 
   return (
     <div className="space-y-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Step 2 of 3 · Review the change</p>
+      <h3 data-step-heading tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-ink-muted outline-none">
+        Step 2 of 3 · Review the change
+      </h3>
 
       {warnings.length > 0 ? (
         <Notice tone="danger" title="Check before you save">
@@ -82,9 +85,9 @@ export function FareReviewStep({
       <TableFrame minWidth={520} label="Fare rules, now and after the change" className="mt-0">
         <thead className={tableHead}>
           <tr>
-            <th>Rule</th>
-            <th>Now</th>
-            <th>After saving</th>
+            <th scope="col">Rule</th>
+            <th scope="col">Now</th>
+            <th scope="col">After saving</th>
           </tr>
         </thead>
         <tbody className={tableBody}>
@@ -104,10 +107,10 @@ export function FareReviewStep({
       <TableFrame minWidth={520} label="Delivery fee by distance, now and after the change" className="mt-0">
         <thead className={tableHead}>
           <tr>
-            <th>Distance</th>
-            <th>Now</th>
-            <th>After saving</th>
-            <th>Difference</th>
+            <th scope="col">Distance</th>
+            <th scope="col">Now</th>
+            <th scope="col">After saving</th>
+            <th scope="col">Difference</th>
           </tr>
         </thead>
         <tbody className={tableBody}>
@@ -137,7 +140,7 @@ export function FareReviewStep({
       </div>
 
       <div className="space-y-2 border-t border-line pt-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Step 3 of 3 · Confirm</p>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Step 3 of 3 · Confirm</h3>
         <label htmlFor={confirmId} className="block text-xs font-semibold text-ink">
           Type <span className="rounded bg-surface-muted px-1 font-mono">{zoneName}</span> to confirm
         </label>
@@ -149,12 +152,15 @@ export function FareReviewStep({
           spellCheck={false}
           disabled={saving}
           aria-describedby={`${confirmId}-hint`}
+          aria-invalid={mismatch ? true : undefined}
           className={
             "h-10 w-full rounded-xl border border-transparent bg-surface-muted px-3 text-sm text-ink shadow-well outline-none " +
-            "transition duration-fast focus:border-info focus:bg-surface-card focus:shadow-none focus:ring-4 focus:ring-info/15"
+            "transition duration-fast focus:border-info focus:bg-surface-card focus:shadow-none focus:ring-4 focus:ring-info/15 " +
+            "aria-[invalid=true]:border-danger"
           }
         />
         <p id={`${confirmId}-hint`} className="text-[11px] text-ink-muted">
+          {mismatch ? <span className="font-semibold text-danger">That doesn&apos;t match {zoneName} yet. </span> : null}
           The name exactly as shown, with the same capital letters. New quotes use the fare as soon as you save;
           errands already priced keep their fee.
         </p>

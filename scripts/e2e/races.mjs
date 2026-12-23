@@ -261,9 +261,14 @@ async function fareChangedTwice() {
     p_admin_id: ad.id, p_zone_id: zoneId, p_config: config, p_note: note, p_expected_version_id: versionId, p_confirm_zone_name: zoneName,
   });
   const before = versions();
-  const rs = await Promise.all([100, 200].map((add) => save({ ...original, no_store_fee_centavos: original.no_store_fee_centavos + add }, `E2E race: fare change +${add}`, expected)));
-  const after = versions();
-  const restore = await save(original, "E2E race: restore the fare", current());
+  let rs, after, restore;
+  try {
+    rs = await Promise.all([100, 200].map((add) => save({ ...original, no_store_fee_centavos: original.no_store_fee_centavos + add }, `E2E race: fare change +${add}`, expected)));
+    after = versions();
+  } finally {
+    // Always put the starting fare back, even if a call threw: a retry must not start from a test fare.
+    restore = await save(original, "E2E race: restore the fare", current());
+  }
   return [
     ["exactly one fare change wins", one(rs), show(rs)],
     ["the loser was told the fare changed", rs.some((r) => !won(r) && r.j?.message === "The fare changed since you opened it. Reload and review again."), show(rs)],
