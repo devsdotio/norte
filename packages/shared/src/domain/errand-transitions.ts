@@ -8,7 +8,7 @@ const TERMINAL: ReadonlySet<ErrandStatus> = new Set([
 
 /**
  * Client-side guard; server enforces via `rider_advance_errand`. With `settlementMode`, a rider-fronts-COD Pabili
- * can't go from shopping to on the way by itself: `rider_submit_receipt` moves it (20260101090000).
+ * can't go from shopping to on the way by itself: `rider_submit_receipt` moves it (20260103090000).
  */
 export function canRiderAdvance(
   from: ErrandStatus,

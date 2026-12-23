@@ -28,7 +28,7 @@ describe("canRiderAdvance", () => {
     ).toBe(false);
   });
 
-  it("keeps a rider-fronts-COD Pabili in shopping until the receipt (20260101090000)", () => {
+  it("keeps a rider-fronts-COD Pabili in shopping until the receipt (20260103090000)", () => {
     const step = [ErrandStatus.Purchasing, ErrandStatus.InTransit, RequestKind.Pabili] as const;
     expect(canRiderAdvance(...step, SettlementMode.RiderFrontsCod)).toBe(false);
     expect(canRiderAdvance(...step, SettlementMode.CustomerPaidSeller)).toBe(true);

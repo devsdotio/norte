@@ -35,7 +35,7 @@ alter table public.errand_cancel_cases
     check (cash_restored_centavos is null or cash_restored_centavos >= 0);
 
 comment on column public.errand_cancel_cases.declared_cash_reduced_centavos is
-  'What the cancel took off the rider''s declared cash (goods case). Null on cases opened before 20260101100000.';
+  'What the cancel took off the rider''s declared cash (goods case). Null on cases opened before 20260103100000.';
 comment on column public.errand_cancel_cases.declared_cash_after_cancel_centavos is
   'The rider''s declared cash right after the cancel; resolving only gives cash back while it is unchanged.';
 comment on column public.errand_cancel_cases.cash_restored_centavos is
