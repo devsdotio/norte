@@ -27,7 +27,7 @@ The Bogo fare isn't final, so it stays configurable in admin — but changing it
 
 ## Not done / loose ends
 - Not on hosted; not tried in a browser; the new race hasn't run (needs local Docker).
-- Deferred minors: keyboard focus lost between steps; two peso formats (preview vs review); emoji count differently in the reason length; `th scope`; no hint for a mismatched zone name; no Playwright test; no red warning for Pabili no-store fee jumps; mobile `zone-fare.test.ts` doesn't assert the zone filters; race restore not in `finally`; stale friendly text still says "Refresh the page".
+- Deferred minors still open after #104: no Playwright test of the fare flow (needs the migration on hosted); no red warning for Pabili no-store fee jumps (the row is still highlighted).
 
 ## Verification
 - `pnpm verify` passed before merge; after merge on `staging`: `pnpm typecheck` clean, `pnpm test` shared 700, mobile 459, web-admin 94.
@@ -38,3 +38,11 @@ The Bogo fare isn't final, so it stays configurable in admin — but changing it
 - `admin_set_zone_fare` has a **new 6-argument signature**; the 4-argument one is gone. Any new caller needs a reason, the expected version id and the zone name.
 - Order: your voucher branch into `staging` → `db push` (audit, Xendit, this migration; Rendyll's OK) → **admin deploy** → app build. Between the push and the admin deploy the old admin can't save fares.
 - Tests that set a fare must change it to something different from the current fare, or catch only "This is the same as the current fare."
+
+## Later the same day: admin polish (#104)
+- Branch `fix/F7.5-fare-admin-polish`, merged to `staging`. Admin and tests only, no SQL.
+- `components/zones/fare-editor.tsx`, `fare-review-step.tsx`: focus moves to each step's heading (now `h3`) or the Saved notice on step change, not on page load; the edit preview uses `components/credit/money` `peso` like the review; zone-name mismatch hint + `aria-invalid`; `th scope="col"`.
+- `lib/admin/fare-review.ts` `fareReasonLength`: code points after trimming, as Postgres `char_length` counts; used by the counter and `setZoneFare`. New test.
+- `lib/friendly-error.ts`: the stale message points to **Start again from the latest fare**; `friendly-error-fares.test.ts` edited to match, logged in `docs/team/TEST_CHANGES.md`.
+- `scripts/e2e/races.mjs`: the fare race restores the starting fare in `finally`. `apps/mobile/src/lib/zone-fare.test.ts`: checks the `service_zones` / Bogo slug / `enabled` filters.
+- Checks: admin typecheck, 95 tests, lint (2 existing warnings), build; mobile typecheck; `check-tests` 2971 in place. After merge on `staging`: `pnpm typecheck` clean, `pnpm test` shared 700, mobile 460, web-admin 95. Race only `node --check`; not tried in a browser.
