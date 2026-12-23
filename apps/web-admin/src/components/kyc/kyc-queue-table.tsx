@@ -582,7 +582,7 @@ function ageFrom(date: string): number | null {
 }
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
+  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
 }
 
 function timeAgo(iso: string) {

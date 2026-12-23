@@ -391,7 +391,6 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           hint={ridersFront ? "Online nearby, verified, and able to front your budget." : "Online nearby and verified."}
         >
           <RiderPicker
-            showFloat={ridersFront}
             riders={p.riders}
             matching={p.matching}
             selectingId={p.selectingId}

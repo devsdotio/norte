@@ -11,7 +11,7 @@ argument-hint: <feature ID, e.g. F3.1>
 3. Check `docs/BLUEPRINT_ALIGNMENT.md`. If the feature depends on an **OPEN** row, stop and ask
    the developer to decide it first.
 4. Check the phase. Phase 2 features (Sakay/Barkada, F2.7, F3.5) need `docs/COMPLIANCE.md` gates — confirm with the developer before starting.
-5. Branch: `git switch -c feat/<ID>-<short-kebab-name>` from an up-to-date `main` (ask before
+5. Branch: `git switch -c feat/<ID>-<short-kebab-name>` from an up-to-date `origin/staging` (`git fetch origin` first; its PR will target `staging`, ADR-052) (ask before
    switching if there is uncommitted work).
 6. Claim it: add a line to this developer's block on the WORKBOARD (`<ID> · <branch> · started · <note>`).
 7. Load context — only what this feature touches (see "Read when…" in `AGENTS.md`). Find existing

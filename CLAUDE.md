@@ -9,7 +9,8 @@ session logs into your context. Use them — don't re-derive project state from 
 
 1. **Start:** run `/session-start`. Confirm which feature ID you're on and that the other dev
    hasn't claimed it on `docs/team/WORKBOARD.md`.
-2. **Work:** one feature ID per branch (`feat/F3.1-padeliver-pin`). Load only the docs that feature
+2. **Work:** one feature ID per branch (`feat/F3.1-padeliver-pin`), cut from `origin/staging`; its PR targets
+   `staging`, never `main` (ADR-052). Load only the docs that feature
    needs — see "Read when…" in `AGENTS.md`. Don't bulk-read `docs/`.
 3. **End:** run `/handoff` before stopping, before `/clear`, or when context gets long. It writes a
    session log and updates the WORKBOARD so the other dev's AI knows what changed.

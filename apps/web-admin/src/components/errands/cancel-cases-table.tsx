@@ -40,7 +40,7 @@ export function CancelCasesTable({
         {rows.map((row) => (
           <tr key={row.id}>
             <td className="text-ink-muted">
-              {new Date(row.createdAt).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}
+              {new Date(row.createdAt).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })}
             </td>
             <td className="text-ink-muted">
               {errandStatusLabel[row.cancelledFrom as keyof typeof errandStatusLabel] ?? row.cancelledFrom}

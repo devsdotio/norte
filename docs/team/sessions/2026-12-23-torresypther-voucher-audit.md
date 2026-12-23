@@ -49,9 +49,16 @@ Audit customer vouchers, run every test available, then fix all the findings.
 - `rls-reviewer`: no authorization or money bugs.
 - Browser prototype: gift buttons readable. The rider split and the admin budget form were not seen on screen (the prototype has no rider vouchers; admin needs a backend).
 
+## Merge of `main` (PRs #93, #94)
+- Conflicts only in AGENTS.md, DATABASE.md, PHASE1_STATUS.md and WORKBOARD.md; both sides kept. One migration version clash git didn't flag: see "For Rendyll".
+- Merged tree: typecheck, lint (mobile 245, at its limit), Vitest, scripts 6, Edge Functions 35, both builds pass; 2567 existing tests in place.
+- SQL in memory (PGlite, 71 migrations), every test file: green, including `customer_vouchers` 118/118, `audit_fixes_2026_12_21` 26/26 and part 2 12/12, except what the in-memory setup can't cover: `push_notifications` stops part-way (needs pg_net), one check each in `job_timeouts` and `errand_lifecycle` (need pg_cron), one in `fares` (newer Postgres gives another error code) and two in `permission_matrix` (they flag the harness's own table).
+- The merged tree was not run on hosted.
+
 ## Not done / loose ends
 - Hosted: only those two SQL files were run with the new migration, not the full suite.
 - HTTP e2e flows, races and admin Playwright need Docker; Maestro needs a device. None of them covers vouchers yet.
 
 ## For Rendyll
-- Hosted is at head `20260103090000`; nothing to apply. No signature changed.
+- **Your `20260103090000_audit_rider_safety_fixes.sql` is now `20260103093000_audit_rider_safety_fixes.sql`** (renamed when `main` was merged into `xyp/customer-vouchers`; contents unchanged). F9.1's audit fixes were pushed to hosted as `20260103090000` the same day, and `db push` goes by version only, so it would have skipped yours. Your session log, your WORKBOARD lines and one test title in `errand-transitions.test.ts` still say `20260103090000`.
+- Hosted is at `20260103090000` (F9.1). Your three, `20260103093000`, `20260103100000`, `20260103110000`, are still not on hosted: push them from a branch that has this rename, not from `main` as it is now. No F9.1 function is redefined by them, and no F9.1 signature changed.

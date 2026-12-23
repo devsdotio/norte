@@ -40,7 +40,7 @@ function peso(centavos: number): string {
 }
 
 function when(iso: string): string {
-  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
+  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
 }
 
 /** Collapsible remark history (rider_kyc_events), newest first. */
@@ -171,6 +171,7 @@ export function RidersTable({
               <td className="text-xs text-ink-muted">
                 {row.lastLocationAt
                   ? new Date(row.lastLocationAt).toLocaleString("en-PH", {
+                      timeZone: "Asia/Manila",
                       dateStyle: "medium",
                       timeStyle: "short",
                     })
