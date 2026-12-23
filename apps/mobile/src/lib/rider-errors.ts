@@ -23,6 +23,10 @@ const KNOWN: readonly [RegExp, string][] = [
     "Some photos are missing or need retaking. Open the Documents step."],
   [/kyc cannot be submitted/i,
     "Your application can't be submitted right now. Pull down to refresh, then try again."],
+  // F6.3 Xendit top-ups (20260104100000). "Pay with GCash is off…" and the amount limits pass through as written.
+  [/top-up not found/i, "We couldn't find that top-up. Pull down to refresh."],
+  [/rider_credit_topups_one_open_xendit/i,
+    "You already have a GCash payment open. Pull down to refresh, then try again."],
   [/violates check constraint|value too long|invalid input syntax|out of range/i,
     "Some details aren't in the right format. Check the fields and try again."],
 ];

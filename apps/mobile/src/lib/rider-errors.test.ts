@@ -41,6 +41,30 @@ describe("friendlyRiderKycError", () => {
   });
 });
 
+describe("friendlyRiderKycError — Xendit top-ups (F6.3)", () => {
+  it("passes the Pay with GCash switch message through", () => {
+    const off = "Pay with GCash is off. Ask Norte or use a GCash reference.";
+    expect(friendlyRiderKycError(off)).toBe(off);
+  });
+
+  it("passes the start amount limits through", () => {
+    expect(friendlyRiderKycError("Top up at least ₱100.")).toBe("Top up at least ₱100.");
+    expect(friendlyRiderKycError("Top up at most ₱5,000 at a time.")).toBe("Top up at most ₱5,000 at a time.");
+  });
+
+  it("maps a cancel for a top-up that isn't the rider's", () => {
+    expect(friendlyRiderKycError("top-up not found")).toMatch(/couldn't find that top-up/i);
+  });
+
+  it("maps a second open payment caught by the unique index", () => {
+    expect(
+      friendlyRiderKycError(
+        'duplicate key value violates unique constraint "rider_credit_topups_one_open_xendit"',
+      ),
+    ).toMatch(/payment open/i);
+  });
+});
+
 describe("riderErrorKind", () => {
   it("recognises the over-the-new-customer-limit refusal from rider_submit_receipt", () => {
     expect(riderErrorKind("over_new_customer_cap")).toBe("over_limit");

@@ -180,5 +180,283 @@ select is(
      true, null, 20000)),
   'approved', 'ops can still clear manual top-ups already waiting');
 
+-- 5. Xendit RPCs (20260104100000) -------------------------------------------------------------------
+-- Ids of the top-ups made below, by label.
+create temp table xt (k text primary key, id uuid not null);
+grant all on xt to public;
+-- Service-side calls run with no rider in the JWT (push_enqueue skips the caller's own pushes).
+create function pg_temp.act_as_service() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+end $$;
+grant execute on function pg_temp.act_as_service() to public;
+
+-- Start: Xendit off, then on.
+select public.admin_set_payment_settings('00000000-0000-4000-8000-000000003403', 'Norte Express', '09171234567',
+  20000, 10000, 500000, false, null, null);
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+select throws_ok($$select public.rider_start_xendit_topup(30000)$$,
+  'P0001', 'Pay with GCash is off. Ask Norte or use a GCash reference.', 'no Xendit top-ups while ops has them off');
+reset role;
+select public.admin_set_payment_settings('00000000-0000-4000-8000-000000003403', 'Norte Express', '09171234567',
+  20000, 10000, 500000, true, null, 30);
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+select throws_ok($$select public.rider_start_xendit_topup(9999)$$,
+  'P0001', 'Top up at least ₱100.', 'a Xendit top-up keeps the minimum');
+select throws_ok($$select public.rider_start_xendit_topup(500001)$$,
+  'P0001', 'Top up at most ₱5,000 at a time.', 'and the maximum');
+insert into xt select 'A', id from public.rider_start_xendit_topup(30000);
+select is(
+  (select row(t.method, t.status, t.xendit_reference_id = 'norte-topup-' || t.id,
+              t.expires_at between now() + interval '29 minutes' and now() + interval '31 minutes')::text
+   from public.rider_credit_topups as t where t.id = (select id from xt where k = 'A')),
+  '(xendit,pending,t,t)', 'start makes a pending Xendit row with norte-topup-<id> and the expiry');
+reset role;
+
+-- xendit-topup records Xendit's payment request once.
+select pg_temp.act_as_service();
+select lives_ok(
+  format($$select public.xendit_attach_payment_request(%L, 'pr-3420', 'https://checkout.test/3420', now() + interval '30 minutes')$$,
+    (select id from xt where k = 'A')),
+  'the payment request is attached');
+select throws_ok(
+  format($$select public.xendit_attach_payment_request(%L, 'pr-3420b', 'https://checkout.test/3420b', null)$$,
+    (select id from xt where k = 'A')),
+  'P0001', 'already attached', 'a second attach is refused');
+
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+select is((select id from public.rider_start_xendit_topup(30000)), (select id from xt where k = 'A'),
+  'Pay again with the same amount reopens the same checkout');
+insert into xt select 'B', id from public.rider_start_xendit_topup(50000);
+select isnt((select id from xt where k = 'B'), (select id from xt where k = 'A'),
+  'another amount makes a new payment');
+reset role;
+select is((select status from public.rider_credit_topups where id = (select id from xt where k = 'A')), 'cancelled',
+  'and ends the old one cancelled');
+select is(
+  (select count(*)::int from public.rider_credit_topups
+   where rider_id = '00000000-0000-4000-8000-000000003402' and method = 'xendit' and status = 'pending'),
+  1, 'there is never a second unpaid row');
+
+-- Settle: paid and matching.
+select pg_temp.act_as_service();
+select public.xendit_attach_payment_request((select id from xt where k = 'B'), 'pr-3421', 'https://checkout.test/3421', null);
+select is(
+  public.xendit_settle_topup('pr-3421', 'SUCCEEDED', 50000, 'PHP', 'norte-topup-' || (select id from xt where k = 'B')),
+  'credited', 'a matching paid payment is credited');
+select is(
+  (select count(*)::int from public.rider_credit_ledger
+   where topup_id = (select id from xt where k = 'B') and entry = 'topup' and amount_centavos = 50000),
+  1, 'one topup ledger row for the requested amount');
+select is(
+  (select row(status, paid_at is not null, paid_amount_centavos, paid_currency, reviewed_by is null)::text
+   from public.rider_credit_topups where id = (select id from xt where k = 'B')),
+  '(approved,t,50000,PHP,t)', 'the row is approved with the paid facts and no reviewer');
+select is(
+  (select count(*)::int from public.push_outbox
+   where recipient_id = '00000000-0000-4000-8000-000000003402' and kind = 'topup_approved'
+     and data ->> 'topupId' = (select id from xt where k = 'B')::text and (data ->> 'amountCentavos')::bigint = 50000),
+  1, 'the rider gets one topup_approved push');
+select is(
+  public.xendit_settle_topup('pr-3421', 'SUCCEEDED', 50000, 'PHP', 'norte-topup-' || (select id from xt where k = 'B')),
+  'unchanged', 'settling again changes nothing');
+select is((select count(*)::int from public.rider_credit_ledger where topup_id = (select id from xt where k = 'B')), 1,
+  'still one ledger row');
+
+-- Review Focus 1: paid after Norte cancelled it.
+select is(
+  public.xendit_settle_topup('pr-3420', 'SUCCEEDED', 30000, 'PHP', 'norte-topup-' || (select id from xt where k = 'A')),
+  'credited', 'a payment Xendit reports paid after Norte cancelled it is still credited');
+select is(
+  (select row(t.status, (select count(*) from public.rider_credit_ledger as l where l.topup_id = t.id))::text
+   from public.rider_credit_topups as t where t.id = (select id from xt where k = 'A')),
+  '(approved,1)', 'approved with one ledger row');
+select is(
+  (select count(*)::int from public.push_outbox
+   where kind = 'topup_approved' and data ->> 'topupId' = (select id from xt where k = 'A')::text),
+  1, 'and the rider is told');
+
+-- Review Focus 3: a mismatch goes to review, no credit, the rider is not blocked.
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+insert into xt select 'C', id from public.rider_start_xendit_topup(30000);
+reset role;
+select pg_temp.act_as_service();
+select public.xendit_attach_payment_request((select id from xt where k = 'C'), 'pr-3422', 'https://checkout.test/3422', null);
+select is(
+  public.xendit_settle_topup('pr-3422', 'SUCCEEDED', 29999, 'PHP', 'norte-topup-' || (select id from xt where k = 'C')),
+  'review', 'paid 1 centavo short goes to review');
+select is(
+  (select row(status, flag, paid_amount_centavos)::text from public.rider_credit_topups
+   where id = (select id from xt where k = 'C')),
+  '(review,"mismatch: amount",29999)', 'the flag names the amount and the paid amount is kept');
+select is((select count(*)::int from public.rider_credit_ledger where topup_id = (select id from xt where k = 'C')), 0,
+  'no credit for a mismatch');
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+insert into xt select 'D', id from public.rider_start_xendit_topup(30000);
+select ok((select id from xt where k = 'D') <> (select id from xt where k = 'C'),
+  'the rider can start a new top-up while one is in review');
+reset role;
+select pg_temp.act_as_service();
+select public.xendit_attach_payment_request((select id from xt where k = 'D'), 'pr-3423', 'https://checkout.test/3423', null);
+select is(public.xendit_settle_topup('pr-3423', 'SUCCEEDED', 30000, 'PHP', 'norte-topup-somebody-else'),
+  'review', 'a wrong reference_id goes to review');
+select is((select flag from public.rider_credit_topups where id = (select id from xt where k = 'D')),
+  'mismatch: reference_id', 'flagged as the reference');
+select is(public.xendit_settle_topup('pr-3499-unknown', 'SUCCEEDED', 30000, 'PHP', 'norte-topup-x'),
+  'unknown', 'an id Norte does not know changes nothing');
+select is(public.xendit_settle_topup('pr-3422', 'SUCCEEDED', 30000, 'PHP', 'norte-topup-' || (select id from xt where k = 'C')),
+  'unchanged', 'a row in review is not settled again');
+
+-- Failed / expired at Xendit, and paid after it expired.
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+insert into xt select 'E', id from public.rider_start_xendit_topup(20000);
+reset role;
+select pg_temp.act_as_service();
+select public.xendit_attach_payment_request((select id from xt where k = 'E'), 'pr-3424', 'https://checkout.test/3424', null);
+select is(public.xendit_settle_topup('pr-3424', 'EXPIRED', null, null, null), 'expired', 'Xendit expired it: expired');
+select is(public.xendit_settle_topup('pr-3424', 'FAILED', null, null, null), 'unchanged',
+  'a failure after it expired changes nothing');
+select is(
+  public.xendit_settle_topup('pr-3424', 'SUCCEEDED', 20000, 'PHP', 'norte-topup-' || (select id from xt where k = 'E')),
+  'credited', 'paid after Norte marked it expired: credited');
+
+-- The start failed at Xendit.
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+insert into xt select 'F', id from public.rider_start_xendit_topup(15000);
+reset role;
+select pg_temp.act_as_service();
+select public.xendit_mark_start_failed((select id from xt where k = 'F'), 'Xendit answered 503');
+select is((select status from public.rider_credit_topups where id = (select id from xt where k = 'F')), 'failed',
+  'a start Xendit refused ends failed');
+
+-- The rider cancels.
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+insert into xt select 'G', id from public.rider_start_xendit_topup(15000);
+select is((select status from public.rider_cancel_xendit_topup((select id from xt where k = 'G'))), 'cancelled',
+  'the rider cancels an unpaid payment');
+select is((select status from public.rider_cancel_xendit_topup((select id from xt where k = 'B'))), 'approved',
+  'cancelling a paid one returns it unchanged');
+select pg_temp.act_as('00000000-0000-4000-8000-000000003401');
+select throws_ok(
+  format($$select public.rider_cancel_xendit_topup(%L)$$, (select id from xt where k = 'F')),
+  'P0001', 'top-up not found', 'a rider cannot cancel another rider''s top-up');
+reset role;
+
+-- Webhook inbox.
+select pg_temp.act_as_service();
+select is(public.xendit_record_webhook('evt-3401', 'payment.capture', '{"id":"evt-3401"}'::jsonb), true,
+  'a new notification is recorded');
+select is(public.xendit_record_webhook('evt-3401', 'payment.capture', '{"id":"evt-3401"}'::jsonb), false,
+  'the same notification again is a duplicate');
+select public.xendit_finish_webhook('evt-3401', 'credited', null);
+select is(
+  (select row(outcome, processed_at is not null)::text from public.payment_webhook_events
+   where provider = 'xendit' and dedupe_key = 'evt-3401'),
+  '(credited,t)', 'the outcome is recorded');
+
+-- Ops resolves a review.
+select throws_ok(
+  format($$select public.admin_resolve_topup_review('00000000-0000-4000-8000-000000003403', %L, true, 'short')$$,
+    (select id from xt where k = 'C')),
+  '22023', 'Write a note of at least 10 characters.', 'resolving needs a note of 10 characters');
+select throws_ok(
+  format($$select public.admin_resolve_topup_review('00000000-0000-4000-8000-000000003401', %L, true, 'Paid 29999 in GCash history')$$,
+    (select id from xt where k = 'C')),
+  '42501', 'admin required', 'a non-admin cannot resolve');
+select is(
+  (select status from public.admin_resolve_topup_review('00000000-0000-4000-8000-000000003403',
+     (select id from xt where k = 'C'), true, 'GCash history shows 299.99 received')),
+  'approved', 'ops credits a payment in review');
+select is(
+  (select count(*)::int from public.rider_credit_ledger
+   where topup_id = (select id from xt where k = 'C') and entry = 'topup' and amount_centavos = 29999
+     and actor_id = '00000000-0000-4000-8000-000000003403'),
+  1, 'with one ledger row of the amount actually paid');
+select is(
+  (select status from public.admin_resolve_topup_review('00000000-0000-4000-8000-000000003403',
+     (select id from xt where k = 'D'), false, 'Refunded in the Xendit dashboard')),
+  'rejected', 'or closes it without credit');
+select is((select count(*)::int from public.rider_credit_ledger where topup_id = (select id from xt where k = 'D')), 0,
+  'closing adds no credit');
+select throws_ok(
+  format($$select public.admin_resolve_topup_review('00000000-0000-4000-8000-000000003403', %L, true, 'Trying a second time')$$,
+    (select id from xt where k = 'D')),
+  'P0001', 'This top-up isn''t waiting for review. Refresh the page to see the latest.', 'a closed review stays closed');
+
+-- Reconciliation.
+select public.xendit_record_fee('pr-3421', 1150);
+select is((select fee_centavos from public.rider_credit_topups where id = (select id from xt where k = 'B')), 1150::bigint,
+  'the fee is recorded');
+select is((select count(*)::int from public.rider_credit_ledger where topup_id = (select id from xt where k = 'B')), 1,
+  'and never deducted from the rider''s credit');
+insert into xt select 'run', public.xendit_open_reconciliation_run('daily', now() - interval '1 day', now());
+select public.xendit_add_reconciliation_item((select id from xt where k = 'run'), 'amount_mismatch', 'pr-3422',
+  (select id from xt where k = 'C'), 29999, 30000);
+select public.xendit_add_reconciliation_item((select id from xt where k = 'run'), 'amount_mismatch', 'pr-3422',
+  (select id from xt where k = 'C'), 29999, 30000);
+select is((select count(*)::int from public.xendit_reconciliation_items where payment_request_id = 'pr-3422'), 1,
+  'an open finding is not repeated');
+select public.xendit_close_reconciliation_run((select id from xt where k = 'run'), 4, 1, null);
+select is(
+  (select row(checked, mismatches, finished_at is not null)::text from public.xendit_reconciliation_runs
+   where id = (select id from xt where k = 'run')),
+  '(4,1,t)', 'the run is closed with its counts');
+select throws_ok(
+  format($$select public.admin_resolve_reconciliation_item('00000000-0000-4000-8000-000000003403', %L, 'ok')$$,
+    (select id from public.xendit_reconciliation_items where payment_request_id = 'pr-3422')),
+  '22023', 'Write a note of at least 10 characters.', 'resolving a finding needs a note');
+select lives_ok(
+  format($$select public.admin_resolve_reconciliation_item('00000000-0000-4000-8000-000000003403', %L, 'Credited 299.99 after checking')$$,
+    (select id from public.xendit_reconciliation_items where payment_request_id = 'pr-3422')),
+  'ops resolves a finding');
+
+-- The sweep list: unpaid payments with a payment request.
+select public.xendit_attach_payment_request(
+  (select id from public.rider_credit_topups where xendit_reference_id = 'norte-test-3410'),
+  'pr-3410', 'https://checkout.test/3410', null);
+select ok(exists (select 1 from public.xendit_pending_for_sweep(interval '0') where payment_request_id = 'pr-3410'),
+  'the sweep lists an unpaid payment');
+select ok(not exists (select 1 from public.xendit_pending_for_sweep(interval '0') where payment_request_id = 'pr-3421'),
+  'but not a paid one');
+select ok(not exists (select 1 from public.xendit_pending_for_sweep(interval '1 hour') where payment_request_id = 'pr-3410'),
+  'nor one younger than the age asked for');
+
+-- Apps cannot call the service-side functions.
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
+select throws_ok($$select public.xendit_attach_payment_request(gen_random_uuid(), 'x', 'https://x.test', null)$$,
+  '42501', null, 'apps cannot call xendit_attach_payment_request');
+select throws_ok($$select public.xendit_mark_start_failed(gen_random_uuid(), 'x')$$,
+  '42501', null, 'apps cannot call xendit_mark_start_failed');
+select throws_ok($$select public.xendit_record_webhook('x', 'x', '{}'::jsonb)$$,
+  '42501', null, 'apps cannot call xendit_record_webhook');
+select throws_ok($$select public.xendit_finish_webhook('x', 'x', null)$$,
+  '42501', null, 'apps cannot call xendit_finish_webhook');
+select throws_ok($$select public.xendit_settle_topup('pr-3420', 'SUCCEEDED', 30000, 'PHP', 'x')$$,
+  '42501', null, 'apps cannot call xendit_settle_topup');
+select throws_ok($$select public.admin_resolve_topup_review(gen_random_uuid(), gen_random_uuid(), true, 'xxxxxxxxxxxx')$$,
+  '42501', null, 'apps cannot call admin_resolve_topup_review');
+select throws_ok($$select public.xendit_record_fee('x', 1)$$,
+  '42501', null, 'apps cannot call xendit_record_fee');
+select throws_ok($$select public.xendit_open_reconciliation_run('sweep', null, null)$$,
+  '42501', null, 'apps cannot call xendit_open_reconciliation_run');
+select throws_ok($$select public.xendit_add_reconciliation_item(gen_random_uuid(), 'reversed', 'x', null, 1, 1)$$,
+  '42501', null, 'apps cannot call xendit_add_reconciliation_item');
+select throws_ok($$select public.xendit_close_reconciliation_run(gen_random_uuid(), 0, 0, null)$$,
+  '42501', null, 'apps cannot call xendit_close_reconciliation_run');
+select throws_ok($$select * from public.xendit_pending_for_sweep(interval '0')$$,
+  '42501', null, 'apps cannot call xendit_pending_for_sweep');
+select throws_ok($$select public.admin_resolve_reconciliation_item(gen_random_uuid(), gen_random_uuid(), 'xxxxxxxxxxxx')$$,
+  '42501', null, 'apps cannot call admin_resolve_reconciliation_item');
+reset role;
+
 select * from finish();
 rollback;

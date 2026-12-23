@@ -42,6 +42,19 @@ insert into expected_fn (name, class) values
   ('push_finish', 'service'),                 -- send-push Edge Function, service key (F5.6)
   ('purge_delivery_quotes', 'service'),        -- cron job
   ('set_profile_role', 'service'),             -- ops-only role change; refuses anyone but service_role/postgres
+  -- F6.3 Xendit top-ups (20260104100000): Edge Functions (service key) and web-admin
+  ('xendit_attach_payment_request', 'service'),   -- xendit-topup
+  ('xendit_mark_start_failed', 'service'),        -- xendit-topup
+  ('xendit_record_webhook', 'service'),           -- xendit-webhook: the inbox
+  ('xendit_finish_webhook', 'service'),           -- xendit-webhook
+  ('xendit_settle_topup', 'service'),             -- xendit-webhook and xendit-reconcile: the only credit path
+  ('xendit_record_fee', 'service'),               -- xendit-reconcile
+  ('xendit_open_reconciliation_run', 'service'),  -- xendit-reconcile
+  ('xendit_add_reconciliation_item', 'service'),  -- xendit-reconcile
+  ('xendit_close_reconciliation_run', 'service'), -- xendit-reconcile
+  ('xendit_pending_for_sweep', 'service'),        -- xendit-reconcile
+  ('admin_resolve_topup_review', 'service'),      -- web-admin: a paid payment in review
+  ('admin_resolve_reconciliation_item', 'service'), -- web-admin: Needs attention
   -- client: the mobile app calls these with the signed-in user's JWT
   ('cancel_active_errand', 'client'),
   ('create_errand_v2', 'client'),
@@ -90,6 +103,8 @@ insert into expected_fn (name, class) values
   ('rider_register', 'client'),
   ('rider_report_wrong_pin', 'client'),
   ('rider_request_topup', 'client'),
+  ('rider_start_xendit_topup', 'client'),       -- F6.3: via xendit-topup with the rider's JWT (20260104100000)
+  ('rider_cancel_xendit_topup', 'client'),      -- F6.3 (20260104100000)
   ('rider_save_identity', 'client'),
   ('rider_save_vehicle', 'client'),
   ('rider_set_online', 'client'),
