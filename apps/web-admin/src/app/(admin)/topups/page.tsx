@@ -22,9 +22,19 @@ import {
   type XenditTopupRow,
 } from "@/lib/admin/credit";
 import { peso } from "@/components/credit/money";
+import { XenditFilterForm } from "@/components/credit/xendit-filter-form";
+import { manilaDay } from "@/lib/admin/dashboard-series";
+import { parseXenditFilter } from "@/lib/admin/xendit-filter";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
-export default async function TopupsPage() {
+export default async function TopupsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string | string[]; day?: string | string[] }>;
+}) {
+  const now = new Date();
+  const filter = parseXenditFilter(await searchParams, now);
+  const filtered = filter.status !== null || filter.day !== null;
   let pending: TopupRow[] = [];
   let reviewed: TopupRow[] = [];
   let settings: PaymentSettings | null = null;
@@ -37,7 +47,7 @@ export default async function TopupsPage() {
   // Separate reads: the Xendit sections failing doesn't hide the manual queue.
   const [manual, online] = await Promise.allSettled([
     Promise.all([fetchPendingTopups(), fetchReviewedTopups(), fetchPaymentSettings()]),
-    Promise.all([fetchXenditTopups(), fetchTopupsInReview(), fetchOpenReconciliationItems()]),
+    Promise.all([fetchXenditTopups(filter), fetchTopupsInReview(), fetchOpenReconciliationItems()]),
   ]);
   if (manual.status === "fulfilled") {
     [pending, reviewed, settings] = manual.value;
@@ -135,11 +145,17 @@ export default async function TopupsPage() {
           <Card className="mb-4">
             <CardTitle className="mb-1">Xendit payments</CardTitle>
             <p className="mb-2 text-xs text-ink-muted">
-              The latest 100. Norte adds the credit once it confirms the payment with Xendit; there is nothing to
-              approve. Xendit&apos;s fee is Norte&apos;s cost and is never taken off the rider&apos;s credit.
+              The latest 100{filtered ? " that match the filter" : ""}. Norte adds the credit once it confirms the
+              payment with Xendit; there is nothing to approve. Xendit&apos;s fee is Norte&apos;s cost and is never
+              taken off the rider&apos;s credit.
             </p>
+            <XenditFilterForm filter={filter} maxDay={manilaDay(now)} />
             {xendit.length === 0 ? (
-              <EmptyState title="No Xendit payments yet">Payments riders start in the app show up here.</EmptyState>
+              filtered ? (
+                <EmptyState title="No payments match">Change the status or day, or clear the filter.</EmptyState>
+              ) : (
+                <EmptyState title="No Xendit payments yet">Payments riders start in the app show up here.</EmptyState>
+              )
             ) : (
               <XenditTopupsTable rows={xendit} />
             )}
