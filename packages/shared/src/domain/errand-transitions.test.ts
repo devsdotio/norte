@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ErrandStatus, RequestKind } from "./enums";
+import { ErrandStatus, RequestKind, SettlementMode } from "./enums";
 import {
   ACTIVE_CANCELLABLE,
   canRiderAdvance,
@@ -26,6 +26,12 @@ describe("canRiderAdvance", () => {
     expect(
       canRiderAdvance(ErrandStatus.Confirmed, ErrandStatus.Delivered, RequestKind.Pabili),
     ).toBe(false);
+  });
+
+  it("keeps a rider-fronts-COD Pabili in shopping until the receipt (20260103090000)", () => {
+    const step = [ErrandStatus.Purchasing, ErrandStatus.InTransit, RequestKind.Pabili] as const;
+    expect(canRiderAdvance(...step, SettlementMode.RiderFrontsCod)).toBe(false);
+    expect(canRiderAdvance(...step, SettlementMode.CustomerPaidSeller)).toBe(true);
   });
 
   it("lists cancellable active statuses", () => {

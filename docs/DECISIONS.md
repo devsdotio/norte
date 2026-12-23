@@ -525,3 +525,14 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - On the way to the door the rider taps "I'm here" (`rider_arrive_dropoff`). The server records the time and point and refuses beyond **200 m** of the drop-off pin (`PHASE1_BOGO.dropoffArrivalMeters`), unless the errand has no pin or the rider reported the drop-off pin wrong. It pushes `rider_arrived` to the customer, whose tracker shows "Your rider is here" with what to pay (and the code on a high-value order).
 - The receipt also records where the rider bought the items (`errands.purchase_point`, from the phone at that moment), for disputes only; it never changes the fee (ADR-037).
 - No new errand status: arrival is a column on `errands`, so the status rules and their tests are unchanged.
+
+## ADR-052 — Every PR goes to staging; main takes PRs from staging only
+
+**Status:** Accepted (2026-12-23, developer).
+
+- Feature, fix and docs branches start from `origin/staging` and open their PR with `--base staging`.
+- `main` takes only a PR whose head is `staging`, opened when what is on staging is ready to release.
+- Hosted migrations are pushed (`npx supabase db push --linked`) from what is merged on `staging`, after `pnpm test:db:hosted`, as before.
+- **Why:** staging is where both developers' work meets and is checked together (the nightly e2e already tests `staging`). On 2026-12-23 audit fixes #93 and #94 were merged straight into `main`, so `main` moved ahead of `staging` by 9 commits.
+- **Catch-up:** one `main` → `staging` PR brings those 9 commits into staging; after it, `staging` is always ahead of or equal to `main`.
+- **Rejected:** branch protection on `main` (worth adding later; GitHub Free on a private repo doesn't enforce it).

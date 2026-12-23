@@ -71,7 +71,7 @@ Both devs run the same local tools, so use them before opening or grepping files
 | `apps/mobile` | Expo RN — one app "Norte", customer and rider sides (ADR-043) |
 | `apps/web-admin` | Next.js admin (port 3001, service role server-only) |
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
-| `supabase/migrations` | Migrations — head `20251231090000_customer_one_open_cod_pabili.sql` (62 files; all on hosted) |
+| `supabase/migrations` | Migrations — head `20260103110000_audit_pins_dates_settlements.sql` (65 files; the last 3, audit fixes 2026-12-21, not on hosted yet. Hosted also has F9.1 vouchers `20260101090000`–`20260102090000` from `xyp/customer-vouchers`, not on staging yet) |
 | `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images; `send-sms` is Auth's Send SMS Hook → Semaphore (ADR-041); `send-push` sends queued pushes through Expo (ADR-032) |
 | `.claude/` | Claude Code skills, subagents, hooks, permissions, `mcp/` launchers |
 | `graphify-out/` | Local knowledge graph (git-ignored; `node scripts/ai-setup.mjs` builds it) |
@@ -88,6 +88,7 @@ Both devs run the same local tools, so use them before opening or grepping files
 8. Trust and money state change only through `SECURITY DEFINER` RPCs, never client table writes (ADR-016).
 9. **Never break what works:** add tests for new behaviour; edit an existing test only when its behaviour was deliberately changed, and log it in `docs/team/TEST_CHANGES.md` (`docs/TESTING.md`).
 10. **Claim before you build:** put your feature ID on `docs/team/WORKBOARD.md` before starting, so the other dev doesn't duplicate it.
+11. **PRs go to `staging`:** branch from `origin/staging` and open every PR with `--base staging`. Only a `staging` → `main` PR merges into `main` (ADR-052).
 
 ## Commands
 

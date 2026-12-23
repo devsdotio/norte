@@ -17,7 +17,7 @@ import { fetchZoneFares, type ZoneFares } from "@/lib/admin/fares";
 import { fetchZones, type ZoneListRow } from "@/lib/admin/zones";
 
 const when = (iso: string) =>
-  new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
+  new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
 
 export default async function ZonesPage() {
   let rows: ZoneListRow[] = [];

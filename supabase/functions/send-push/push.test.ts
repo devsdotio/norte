@@ -228,4 +228,40 @@ describe("handleSendPush", () => {
     assert.equal((await handleSendPush(post(), deps(hosted.fetchFn, { mode: "log" }))).status, 500);
     assert.equal(hosted.calls.length, 0);
   });
+
+  it("retries a lost push_finish, then stops claiming so nothing is sent twice", async () => {
+    const full = Array.from({ length: 100 }, (_, i) => ({ id: i, kind: "delivered", data: {}, tokens: [`ExponentPushToken[f${i}]`] }));
+    const inner = fakeServer({ batches: [full, full] });
+    let finishes = 0;
+    const flaky = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).endsWith("/push_finish") && finishes++ < 1) return new Response(null, { status: 503 });
+      return inner.fetchFn(input, init);
+    }) as typeof fetch;
+    const ok = await handleSendPush(post(), deps(flaky));
+    assert.equal(ok.status, 200);
+    assert.equal(finishes, 3, "first round retried once, second round finished first time");
+
+    const down = fakeServer({ batches: [full, full] });
+    const noFinish = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).endsWith("/push_finish")) return new Response(null, { status: 503 });
+      return down.fetchFn(input, init);
+    }) as typeof fetch;
+    const res = await handleSendPush(post(), deps(noFinish));
+    assert.equal(res.status, 502);
+    assert.equal(down.calls.filter((c) => c.url.endsWith("/push_claim")).length, 1, "no second claim");
+  });
+
+  it("gives every outside call a timeout, and a hung Expo leaves the pushes to retry", async () => {
+    const { calls, fetchFn } = fakeServer({ batches: [[{ id: 5, kind: "delivered", data: {}, tokens: ["ExponentPushToken[h]"] }]] });
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const hung = (async (input: string | URL | Request, init?: RequestInit) => {
+      signals.push(init?.signal);
+      if (String(input) === EXPO_PUSH_URL) throw new DOMException("timed out", "TimeoutError");
+      return fetchFn(input, init);
+    }) as typeof fetch;
+    const res = await handleSendPush(post(), deps(hung));
+    assert.equal(res.status, 200);
+    assert.ok(signals.length >= 3 && signals.every((sig) => sig instanceof AbortSignal));
+    assert.deepEqual(finishCalls(calls), [{ p_sent: [], p_failed: [5], p_error: "expo_unreachable", p_dead_tokens: [] }]);
+  });
 });
