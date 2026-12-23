@@ -107,6 +107,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-23 · Rendyll · Release `staging` → `main` (#106): audit fixes, Xendit top-ups, fare change confirmation and handoff docs; branches level (same files). Hosted unchanged until `db push`
 - 2026-12-23 · Rendyll · F7.5 fare admin polish (#104): step focus, one peso format, reason length as the database counts it, stale message points to Start again
 - 2026-12-23 · Rendyll · F7.5 fare change confirmation (#102): `admin_set_zone_fare` needs reason + expected version + typed zone name (old signature dropped); admin edit → review → confirm; "Delivery from" labels read the zone fare
 - 2026-12-23 · Rendyll · F6.3 admin follow-ups (#100): Top-ups badge counts Xendit reviews and reconciliation findings; Xendit list filters by status and Manila day
