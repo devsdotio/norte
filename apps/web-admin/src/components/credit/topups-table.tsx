@@ -1,4 +1,4 @@
-import { topupStatusLabel } from "@norte/shared";
+import { topupStatusAdminLabel } from "@norte/shared";
 
 import { Badge } from "@/components/ui/badge";
 import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
@@ -77,7 +77,7 @@ export function ReviewedTopupsTable({ rows }: { rows: TopupRow[] }) {
             <td className="text-right tabular-nums">{peso(row.amountCentavos)}</td>
             <td className="font-mono tabular-nums">{row.gcashReference}</td>
             <td>
-              <Badge tone={row.status === "approved" ? "success" : "danger"}>{topupStatusLabel[row.status]}</Badge>
+              <Badge tone={row.status === "approved" ? "success" : "danger"}>{topupStatusAdminLabel[row.status]}</Badge>
               {row.reviewNote ? <span className="mt-0.5 block text-xs text-ink-muted">“{row.reviewNote}”</span> : null}
             </td>
           </tr>

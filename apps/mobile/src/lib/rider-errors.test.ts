@@ -84,3 +84,24 @@ describe("riderErrorKind over budget (F6.5)", () => {
     expect(riderErrorKind(" over_budget_needs_approval ")).toBe("over_budget");
   });
 });
+
+describe("friendlyRiderKycError — Pay with GCash messages (F6.3)", () => {
+  const passThrough = [
+    "Enter an amount.",
+    "Your GCash payment is still being set up. Try again in a few seconds.",
+    "That payment has ended. Tap Pay with GCash to start again.",
+    "GCash isn't answering. Try again in a minute.",
+    "Something went wrong starting your payment. Try again.",
+    "GCash reference top-ups are off. Use Pay with GCash.",
+  ];
+  for (const message of passThrough) {
+    it(`passes "${message}" through`, () => {
+      expect(friendlyRiderKycError(message)).toBe(message);
+    });
+  }
+
+  it("maps the function's setup and sign-in errors", () => {
+    expect(friendlyRiderKycError("not configured")).toMatch(/isn't ready yet/);
+    expect(friendlyRiderKycError("Unauthorized.")).toMatch(/signed out/i);
+  });
+});

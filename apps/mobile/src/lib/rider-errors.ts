@@ -27,6 +27,9 @@ const KNOWN: readonly [RegExp, string][] = [
   [/top-up not found/i, "We couldn't find that top-up. Pull down to refresh."],
   [/rider_credit_topups_one_open_xendit/i,
     "You already have a GCash payment open. Pull down to refresh, then try again."],
+  // xendit-topup's own {error} sentences and "GCash reference top-ups are off. Use Pay with GCash." pass through.
+  [/^not configured\.?$/i, "Pay with GCash isn't ready yet. Please try again later or contact Norte."],
+  [/^unauthorized\.?$/i, "You've been signed out. Please sign in again."],
   [/violates check constraint|value too long|invalid input syntax|out of range/i,
     "Some details aren't in the right format. Check the fields and try again."],
 ];
