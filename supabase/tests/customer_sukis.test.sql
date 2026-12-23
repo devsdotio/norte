@@ -54,9 +54,17 @@ values (pg_temp.u('d1'), 'Juan', 'dela Cruz', '1995-01-01', 'philsys', 'T-2001')
        (pg_temp.u('d2'), 'Ana', 'Reyes', '1996-02-02', 'philsys', 'T-2002');
 insert into public.rider_credit_ledger (rider_id, entry, amount_centavos, actor_id, reason) values
   (pg_temp.u('d1'), 'adjustment', 100000, pg_temp.u('d1'), 'test fixture credit');
-select public.admin_set_zone_fare(pg_temp.u('a1'),
-  (select id from public.service_zones where slug = 'bogo-city'),
-  '{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500}', 'test');
+-- F7.5: a change needs a reason, the current version and the zone name; a fare equal to the one
+-- in force is refused, and on a fresh database this setup fare already is it, so that refusal is skipped.
+do $fare$ begin
+  perform public.admin_set_zone_fare(pg_temp.u('a1'), z.id,
+    '{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500}', 'test fare setup',
+    (select c.id from public.zone_fare_config as c where c.zone_id = z.id order by c.created_at desc, c.id desc limit 1),
+    z.name)
+  from public.service_zones as z where z.slug = 'bogo-city';
+exception when sqlstate 'P0001' then
+  if sqlerrm <> 'This is the same as the current fare.' then raise; end if;
+end $fare$;
 
 create function pg_temp.as_(p text) returns void language plpgsql as $$
 begin

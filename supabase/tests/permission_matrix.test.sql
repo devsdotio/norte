@@ -33,7 +33,7 @@ insert into expected_fn (name, class) values
   ('admin_set_customer_trust_settings', 'service'),
   ('admin_set_payment_settings', 'service'),    -- F6.3: 9 args since 20260104090000 (trailing switches); old 6-arg dropped
   ('admin_set_rider_status', 'service'),
-  ('admin_set_zone_fare', 'service'),
+  ('admin_set_zone_fare', 'service'),           -- F7.5: 6 args since 20260105090000 (expected version, zone name); old 4-arg dropped
   ('assert_admin_profile', 'service'),
   ('create_errand', 'service'),               -- old create path, revoked from apps (ADR-031); tests call it as service_role
   ('expire_stale_rider_confirms', 'service'),  -- cron job
