@@ -68,8 +68,9 @@ export type SettleForm = {
   dueCentavos: number | null;
   /** Receipt goods collected at the door (0 when the customer paid the store). */
   receiptGoodsCentavos: number;
-  /** F9.1: the customer's voucher. The rider collects that much less; Norte adds it to their credit. */
-  voucherCentavos?: number;
+  /** F9.1: the customer's voucher. The rider collects that much less; Norte adds it to their credit. null = not
+   * read yet (or the read failed): no "Collect" estimate is shown, since the full fee would be too much. */
+  voucherCentavos?: number | null;
   /** Why `dueCentavos` is null. */
   unknown?: "loading" | "error";
   /** Read the receipt again after a failed lookup. */
@@ -174,6 +175,13 @@ export function ActiveJobCard({
     settlementMode: job.settlementMode,
     goodsCentavos: job.estimatedGoodsCentavos,
   });
+  const estCollect =
+    settle.voucherCentavos === null
+      ? null
+      : estDoorGoods +
+        job.deliveryFeeCentavos -
+        Math.min(settle.voucherCentavos ?? 0, job.deliveryFeeCentavos) +
+        job.serviceFeeCentavos;
   const pinsLeft = reportablePins(job.kind, job.pickupPoint != null).filter(
     (pin) => !pinReport.reported.includes(pin),
   );
@@ -201,14 +209,14 @@ export function ActiveJobCard({
         {isPabili ? <ErrandItemPhotos errandId={job.id} /> : null}
         <CustomerLine customer={customer} />
         {/* Money to keep in mind on this job, as pills: what to collect at the door and the new-customer cap. */}
-        {job.status !== ErrandStatus.InTransit || job.goodsCapCentavos != null ? (
+        {(job.status !== ErrandStatus.InTransit && estCollect != null) || job.goodsCapCentavos != null ? (
           <View style={styles.facts}>
-            {job.status !== ErrandStatus.InTransit ? (
+            {job.status !== ErrandStatus.InTransit && estCollect != null ? (
               <StatusPill
                 tone="info"
                 icon="cash-outline"
-                label={`Collect ~${peso(estDoorGoods + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
-                accessibilityLabel={`Est. collect at door ${peso(estDoorGoods + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+                label={`Collect ~${peso(estCollect)}`}
+                accessibilityLabel={`Est. collect at door ${peso(estCollect)}`}
               />
             ) : null}
             {job.goodsCapCentavos != null ? (

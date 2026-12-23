@@ -13,6 +13,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
 import {
+  fetchBudgetLimit,
   fetchCampaigns,
   fetchPromoCodes,
   fetchRewardReport,
@@ -24,7 +25,7 @@ import {
   type RewardReport,
   type RewardRules,
 } from "@/lib/admin/promos";
-import { formatPeso } from "@/lib/admin/promo-rows";
+import { formatPeso, manilaMonth } from "@/lib/admin/promo-rows";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 const STATUSES = ["issued", "reserved", "spent", "expired", "void"] as const;
@@ -48,11 +49,8 @@ const fieldClass =
 const peso = formatPeso;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" });
 
-/** First day of this month in Asia/Manila, as the budget key. */
-function manilaMonth(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit" }).format(new Date());
-  return `${parts}-01`;
-}
+/** "January 2027" for a budget month key. */
+const monthName = (month: string) => new Date(month).toLocaleDateString("en-PH", { month: "long", year: "numeric", timeZone: "UTC" });
 
 export default async function PromosPage({
   searchParams,
@@ -63,14 +61,16 @@ export default async function PromosPage({
   const q = typeof params.q === "string" && params.q.trim() ? params.q.trim() : null;
   const status = typeof params.status === "string" && (STATUSES as readonly string[]).includes(params.status) ? params.status : null;
   const month = manilaMonth();
+  const nextMonth = manilaMonth(1);
 
   // Each part loads on its own: one failed read shows its notice, the rest of the page still works.
-  const [reportR, codesR, campaignsR, vouchersR, rulesR] = await Promise.allSettled([
+  const [reportR, codesR, campaignsR, vouchersR, rulesR, nextR] = await Promise.allSettled([
     fetchRewardReport(month),
     fetchPromoCodes(),
     fetchCampaigns(),
     searchVouchers(q, status),
     fetchRewardRules(),
+    fetchBudgetLimit(nextMonth),
   ]);
   const failed = (r: PromiseSettledResult<unknown>, what: string) =>
     r.status === "rejected" ? friendlyAdminError(r.reason, `We couldn't load ${what}. Refresh the page to try again.`) : null;
@@ -111,7 +111,20 @@ export default async function PromosPage({
             {loadError ? (
               <Notice tone="danger" title="Couldn't load the budget">{loadError}</Notice>
             ) : (
-              <BudgetForm month={month} initialCentavos={budget.limit_centavos} />
+              <BudgetForm key={month} month={month} label={`Budget for ${monthName(month)} (₱)`} initialCentavos={budget.limit_centavos} />
+            )}
+            {nextR.status === "rejected" ? (
+              <Notice tone="danger" title="Couldn't load next month's budget">{failed(nextR, "next month's budget")}</Notice>
+            ) : (
+              <div className="mt-4 grid gap-3">
+                {nextR.value === 0 ? (
+                  <Notice tone="warning" title={`No budget for ${monthName(nextMonth)} yet`}>
+                    Each month needs its own budget. Without one, no vouchers are given and promo codes stop from the 1st,
+                    and vouchers customers would have earned are not given later.
+                  </Notice>
+                ) : null}
+                <BudgetForm key={nextMonth} month={nextMonth} label={`Budget for ${monthName(nextMonth)} (₱)`} initialCentavos={nextR.value} />
+              </div>
             )}
           </Card>
 

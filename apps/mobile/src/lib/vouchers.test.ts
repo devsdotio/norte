@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { friendlyError } from "./friendly-errors";
-import { discountLabel, errandVoucherDiscount, voucherStatusLabel, voucherTitle, welcomeGift } from "./voucher-labels";
+import { discountLabel, errandVoucherDiscount, riderSplitLabel, voucherStatusLabel, voucherTitle, welcomeGift } from "./voucher-labels";
 
 describe("voucher copy", () => {
   it("names each kind", () => {
@@ -72,5 +72,15 @@ describe("welcome gift", () => {
   });
   it("is nothing without an unused welcome voucher", () => {
     expect(welcomeGift([v("c", "come_back")])).toBeNull();
+  });
+});
+
+describe("riderSplitLabel (ADR-039: cash and credit before accepting)", () => {
+  it("splits the rider's pay when the customer has a voucher", () => {
+    expect(riderSplitLabel(5500, 2000)).toBe("₱35 cash + ₱20 Norte credit");
+  });
+  it("says nothing without a voucher and never goes past the fees", () => {
+    expect(riderSplitLabel(5500, 0)).toBeNull();
+    expect(riderSplitLabel(1500, 2000)).toBe("₱0 cash + ₱15 Norte credit");
   });
 });

@@ -389,6 +389,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - All numbers are ops-set and versioned; the client never sends a discount (ADR-016).
 - **Confirmed 2026-12-21 (developer):** Norte pays the full discount on every voucher, holiday ones included; riders never share the cost. Ops may run **holiday campaigns** whose promo codes give a percent off the delivery fee, **at most 50%**, with a peso cap. **Every other voucher takes at most 40% of the delivery fee** (welcome, come back, fixed-amount codes, and every 10th, which becomes "40% off, up to ₱60" instead of free delivery). Plan: `docs/superpowers/plans/2026-12-21-customer-vouchers.md`.
 - **2026-12-22 (developer):** the welcome stays ₱20 off × 2 orders (a 50% new-user voucher and a spin wheel were considered and dropped). It is shown as a gift box the customer taps open after login; the server still issues it once per phone and account.
+- **2026-12-23 (developer):** the welcome is for **new accounts only** (no delivered order yet). A voucher on a cancelled order is given back **only while it is still valid**; one that ran out during the order is not.
 
 ## ADR-040 — Ratings and rider fault on cancel cases
 

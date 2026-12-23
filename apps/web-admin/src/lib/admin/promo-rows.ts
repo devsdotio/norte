@@ -82,6 +82,12 @@ export function manilaDate(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+/** First day of the Asia/Manila month, `ahead` months from now: the budget key. */
+export function manilaMonth(ahead = 0, now: Date = new Date()): string {
+  const [year, month] = manilaDate(now).split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, month - 1 + ahead, 1)).toISOString().slice(0, 10);
+}
+
 export type RulesForm = {
   welcomeFacePhp: string;
   welcomeCount: string;

@@ -72,7 +72,7 @@ const pesoNumber = (text: string) => {
 const wholeNumber = (text: string) => (/^\d+$/.test(text.trim()) ? Number.parseInt(text, 10) : null);
 
 /** The month's reward budget (₱). Below what is already promised + spent, the server refuses. */
-export function BudgetForm({ month, initialCentavos }: { month: string; initialCentavos: number }) {
+export function BudgetForm({ month, label, initialCentavos }: { month: string; label: string; initialCentavos: number }) {
   const id = useId();
   const [text, setText] = useState(String(centavosToPhp(initialCentavos)));
   const { pending, error, done, run } = useAction();
@@ -87,7 +87,7 @@ export function BudgetForm({ month, initialCentavos }: { month: string; initialC
     >
       <div className="max-w-xs">
         <label htmlFor={`${id}-b`} className={labelClass}>
-          Budget this month (₱)
+          {label}
         </label>
         <input id={`${id}-b`} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)}
           aria-invalid={php == null} className={inputClass} autoComplete="off" />

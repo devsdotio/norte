@@ -73,7 +73,7 @@ export default function RiderJobsScreen() {
   const [settleBusyId, setSettleBusyId] = useState<string | null>(null);
   // A job missing here is still loading; "error" means the lookup failed (the settle step offers Retry).
   const [receiptTotals, setReceiptTotals] = useState<Record<string, Exclude<ReceiptTotal, undefined>>>({});
-  // F9.1: a customer's voucher on the job, per errand id (absent = none).
+  // F9.1: a customer's voucher on the job, per errand id (absent = not read yet).
   const [discounts, setDiscounts] = useState<Record<string, number | "error">>({});
   const [detailsAttempt, setDetailsAttempt] = useState(0);
   // ADR-031: drop-off photo per job, and pins already reported (`${id}:${pin}`).
@@ -142,7 +142,7 @@ export default function RiderJobsScreen() {
           const result = await fetchDropoffProof(row.id);
           photos[row.id] = result.proof != null;
         }),
-        ...inTransit.map(async (row) => {
+        ...active.map(async (row) => {
           jobDiscounts[row.id] = await fetchRiderErrandDiscount(row.id);
         }),
         ...active
@@ -510,7 +510,7 @@ export default function RiderJobsScreen() {
         return {
           dueCentavos: amount.known ? amount.dueCentavos : null,
           receiptGoodsCentavos: amount.known ? amount.goodsCentavos : 0,
-          voucherCentavos: typeof discounts[job.id] === "number" ? (discounts[job.id] as number) : 0,
+          voucherCentavos: typeof discounts[job.id] === "number" ? (discounts[job.id] as number) : null,
           unknown: amount.known ? undefined : amount.reason,
           onRetry: () => setDetailsAttempt((n) => n + 1),
           cash: formOf(job).cash,

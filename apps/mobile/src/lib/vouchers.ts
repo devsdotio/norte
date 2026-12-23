@@ -11,6 +11,7 @@ import type { ErrandVoucherRow } from "./voucher-labels";
 export {
   discountLabel,
   errandVoucherDiscount,
+  riderSplitLabel,
   voucherStatusLabel,
   voucherTitle,
   welcomeGift,

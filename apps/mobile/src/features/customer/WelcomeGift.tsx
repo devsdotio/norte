@@ -1,5 +1,5 @@
 import { router, type Href } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Animated,
   Easing,
@@ -92,12 +92,12 @@ export function WelcomeGift({
   const reduced = useReducedMotion();
   const locked = useAppLockStatus() === "locked";
   const [opened, setOpened] = useState(reduced);
-  const scrim = useRef(new Animated.Value(reduced ? 1 : 0)).current;
-  const drop = useRef(new Animated.Value(reduced ? 1 : 0)).current;
-  const wiggle = useRef(new Animated.Value(0)).current;
-  const open = useRef(new Animated.Value(reduced ? 1 : 0)).current;
-  const burst = useRef(new Animated.Value(0)).current;
-  const card = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const [scrim] = useState(() => new Animated.Value(reduced ? 1 : 0));
+  const [drop] = useState(() => new Animated.Value(reduced ? 1 : 0));
+  const [wiggle] = useState(() => new Animated.Value(0));
+  const [open] = useState(() => new Animated.Value(reduced ? 1 : 0));
+  const [burst] = useState(() => new Animated.Value(0));
+  const [card] = useState(() => new Animated.Value(reduced ? 1 : 0));
 
   // Arrive: the scrim fades, the box drops and settles, then wiggles until it is opened.
   useEffect(() => {
@@ -415,7 +415,7 @@ export function WelcomeGift({
               onPress={() => go("/request" as Href)}
             />
             <KitButton
-              variant="quiet"
+              variant="outline"
               label="See my vouchers"
               onPress={() => go("/vouchers" as Href)}
             />

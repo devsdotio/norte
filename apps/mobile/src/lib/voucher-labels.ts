@@ -54,6 +54,12 @@ export function errandVoucherDiscount(
   return { kind: v.kind, discountCentavos: amount };
 }
 
+/** A job offer with a voucher: the rider earns the full fees, part in cash and part as credit from Norte. Null without one. */
+export function riderSplitLabel(feesCentavos: number, voucherCentavos: number): string | null {
+  const credit = Math.min(voucherCentavos, feesCentavos);
+  return credit > 0 ? `${off(feesCentavos - credit)} cash + ${off(credit)} Norte credit` : null;
+}
+
 /** `expiresAt`: a usable voucher past its end reads "Expired" before the 15-minute sweep catches it. */
 export function voucherStatusLabel(status: VoucherStatus, expiresAt?: string, now: Date = new Date()): string {
   if ((status === "issued" || status === "released") && expiresAt && new Date(expiresAt) <= now) return "Expired";

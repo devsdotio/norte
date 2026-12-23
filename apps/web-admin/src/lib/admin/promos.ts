@@ -154,6 +154,15 @@ export async function searchVouchers(query: string | null, status: string | null
   return ((data ?? []) as AdminVoucherDbRow[]).map(mapVoucherRow);
 }
 
+/** A month's budget limit; 0 when ops hasn't set one (nothing is issued that month). */
+export async function fetchBudgetLimit(month: string): Promise<number> {
+  await assertAdmin();
+  const row = check(
+    await createServiceClient().from("reward_budget_months").select("limit_centavos").eq("month", month).maybeSingle(),
+  ) as { limit_centavos: number } | null;
+  return Number(row?.limit_centavos ?? 0);
+}
+
 export async function setRewardBudget(month: string, limitCentavos: number): Promise<void> {
   const admin = await assertAdmin();
   check(

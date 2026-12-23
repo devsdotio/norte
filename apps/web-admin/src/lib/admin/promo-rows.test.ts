@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mapVoucherRow, type AdminVoucherDbRow, formatPeso, manilaDate, parseRulesForm } from "./promo-rows";
+import { mapVoucherRow, type AdminVoucherDbRow, formatPeso, manilaDate, manilaMonth, parseRulesForm } from "./promo-rows";
 
 const base: AdminVoucherDbRow = {
   id: "v1",
@@ -54,6 +54,13 @@ describe("promo admin helpers", () => {
     // 2026-12-21 17:00 UTC is already the 22nd in Manila.
     expect(manilaDate(new Date("2026-12-21T17:00:00Z"))).toBe("2026-12-22");
     expect(manilaDate(new Date("2026-12-21T15:00:00Z"))).toBe("2026-12-21");
+  });
+
+  it("gives this and next month's budget key in Manila time, across a year end", () => {
+    expect(manilaMonth(0, new Date("2026-12-23T00:00:00Z"))).toBe("2026-12-01");
+    expect(manilaMonth(1, new Date("2026-12-23T00:00:00Z"))).toBe("2027-01-01");
+    // 17:00 UTC on the 31st is already January in Manila.
+    expect(manilaMonth(0, new Date("2026-12-31T17:00:00Z"))).toBe("2027-01-01");
   });
 
   const form = {

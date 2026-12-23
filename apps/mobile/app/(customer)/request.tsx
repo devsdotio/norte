@@ -1189,7 +1189,11 @@ export default function PabiliRequestScreen() {
           budgetRequest && created
             ? {
                 request: budgetRequest,
-                doorEstimateCentavos: budgetDoorEstimateCentavos(created, budgetRequest),
+                doorEstimateCentavos: budgetDoorEstimateCentavos(
+                  created,
+                  budgetRequest,
+                  errandVoucherDiscount(errandVoucher ? [errandVoucher] : [], created.deliveryFeeCentavos)?.discountCentavos,
+                ),
                 busy: budgetBusy,
                 onApprove: () => void onAnswerBudget(true),
                 onKeep: () => void onAnswerBudget(false),

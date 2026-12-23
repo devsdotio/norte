@@ -470,5 +470,81 @@ select ok(jsonb_typeof(public.admin_reward_report(pg_temp.u('a1'), current_date)
   and jsonb_typeof(public.admin_reward_report(pg_temp.u('a1'), current_date) -> 'riders_at_cap') = 'array',
   'report: stuck reservations and riders at the cap');
 
+-- ===========================================================================
+-- Audit fixes (20260103090000)
+-- ===========================================================================
+-- c6: a customer with a delivered order · c7: a new customer
+insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
+values (pg_temp.u('c6'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990091016', now()),
+       (pg_temp.u('c7'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990091017', now());
+update public.profiles set display_name = 'Audit Customer' where id in (pg_temp.u('c6'), pg_temp.u('c7'));
+insert into public.errands (zone_id, customer_id, kind, status, settlement_mode, description, dropoff_landmark)
+select z.id, pg_temp.u('c6'), 'pabili', 'delivered', 'rider_fronts_cod', 'an old order', 'Plaza'
+from public.service_zones as z where z.slug = 'bogo-city';
+set local role authenticated;
+select pg_temp.as_('c6');
+select is(public.customer_claim_welcome(), 0, 'welcome: not for a customer who already has a delivered order');
+select pg_temp.as_('c7');
+select is(public.customer_claim_welcome(), 2, 'welcome: a new customer still gets both');
+reset role;
+
+-- An early code: 3 tries (the limit is 2 here) and it still works once the campaign starts.
+insert into public.reward_campaigns (id, name, starts_at, ends_at, max_percent_off, created_by)
+values ('00000000-0000-4000-8000-000000009801', 'Early', now() + interval '200 days', now() + interval '210 days', 50, pg_temp.u('a1'));
+insert into public.promo_codes (code, campaign_id, face_centavos, percent_off, max_uses, ends_at, voucher_days, created_by)
+values ('EARLYBGO', '00000000-0000-4000-8000-000000009801', 6000, 50, 10, now() + interval '210 days', 7, pg_temp.u('a1'));
+insert into public.promo_codes (code, face_centavos, max_uses, starts_at, ends_at, voucher_days, created_by)
+values ('LATERBGO', 1000, 10, now() + interval '1 day', now() + interval '2 days', 7, pg_temp.u('a1'));
+set local role authenticated;
+select pg_temp.as_('c7');
+select is((select error from public.customer_apply_promo_code('EARLYBGO')),
+  'This promo hasn''t started yet. Try again when it does.', 'early code: says so, try ' || n) from generate_series(1, 3) as n;
+select is((select error from public.customer_apply_promo_code('LATERBGO')),
+  'This promo hasn''t started yet. Try again when it does.', 'early code: also when the code itself starts later');
+reset role;
+update public.reward_campaigns set starts_at = now() - interval '1 minute', ends_at = now() + interval '2 hours'
+where id = '00000000-0000-4000-8000-000000009801';
+set local role authenticated;
+select is((select error from public.customer_apply_promo_code('EARLYBGO')), null,
+  'early code: works when the campaign starts; early tries did not lock it');
+reset role;
+
+-- Cancel gives a voucher back only while it is still valid (developer, 2026-12-23).
+create function pg_temp.hold(p_voucher uuid, p_errand uuid, p_left interval) returns void language sql as $$
+  insert into public.errands (id, zone_id, customer_id, kind, status, settlement_mode, description, dropoff_landmark)
+  select p_errand, z.id, pg_temp.u('c7'), 'pabili', 'awaiting_rider', 'rider_fronts_cod', 'hold test', 'Plaza'
+  from public.service_zones as z where z.slug = 'bogo-city';
+  update public.customer_vouchers set status = 'reserved', errand_id = p_errand, reserved_at = now(),
+    issued_at = now() - interval '40 days', expires_at = now() + p_left where id = p_voucher;
+$$;
+create temp table v7 as select id from public.customer_vouchers
+where customer_id = pg_temp.u('c7') and kind = 'welcome' order by id limit 1;
+select pg_temp.hold((select id from v7), '00000000-0000-4000-8000-000000009802', interval '1 hour');
+
+-- A rider with an open offer sees the voucher before accepting; without one, nothing.
+set local role authenticated;
+select pg_temp.as_('d1');
+select is(public.rider_errand_discount('00000000-0000-4000-8000-000000009802'), 0::bigint, 'offer: no offer, no discount shown');
+reset role;
+update public.errands set delivery_fee_centavos = 5500 where id = '00000000-0000-4000-8000-000000009802';
+insert into public.job_offers (job_kind, job_id, rider_id, round, status, expires_at)
+values ('errand', '00000000-0000-4000-8000-000000009802', pg_temp.u('d1'), 1, 'open', now() + interval '1 minute');
+set local role authenticated;
+select is(public.rider_errand_discount('00000000-0000-4000-8000-000000009802'), 2000::bigint, 'offer: the offered rider sees the voucher');
+reset role;
+update public.job_offers set status = 'declined' where job_id = '00000000-0000-4000-8000-000000009802';
+set local role authenticated;
+select is(public.rider_errand_discount('00000000-0000-4000-8000-000000009802'), 0::bigint, 'offer: hidden again once it is closed');
+reset role;
+
+update public.errands set status = 'cancelled' where id = '00000000-0000-4000-8000-000000009802';
+select is((select status || ':' || (expires_at = now() + interval '1 hour') from public.customer_vouchers
+           where id = (select id from v7)), 'issued:true', 'cancel: a voucher still valid comes back, with the same end');
+select pg_temp.hold((select id from v7), '00000000-0000-4000-8000-000000009803', interval '-1 hour');
+update public.errands set status = 'cancelled' where id = '00000000-0000-4000-8000-000000009803';
+select public.expire_customer_vouchers();
+select is((select status from public.customer_vouchers where id = (select id from v7)), 'expired',
+  'cancel: a voucher that ran out during the order is not given back');
+
 select * from finish();
 rollback;
