@@ -1,5 +1,6 @@
 import {
   DistanceBasis,
+  PHASE1_BOGO,
   PricingModel,
   validateFareConfig,
   type FareBand,
@@ -78,6 +79,20 @@ function toVersion(row: FareRow): FareVersion {
       })),
     },
   };
+}
+
+/** The pilot zone's current base delivery fee, or null when it can't be read (F7.5). */
+export async function fetchDeliveryFromCentavos(): Promise<number | null> {
+  await assertAdmin();
+  const { data, error } = await createServiceClient()
+    .from("service_zones")
+    .select("delivery_fee_base_centavos")
+    .eq("slug", PHASE1_BOGO.zoneSlug)
+    .eq("enabled", true)
+    .maybeSingle();
+
+  if (error || data?.delivery_fee_base_centavos == null) return null;
+  return Number(data.delivery_fee_base_centavos);
 }
 
 /** Current fare and recent versions per zone. */

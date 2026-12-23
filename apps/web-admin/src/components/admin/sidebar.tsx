@@ -9,6 +9,7 @@ import { LogOut, Package, Plus } from "lucide-react";
 import { signOutAdmin } from "@/app/(admin)/auth-actions";
 import { Button } from "@/components/ui/button";
 import { CountBadge } from "@/components/ui/badge";
+import { peso } from "@/components/credit/money";
 import { Wordmark } from "@/components/ui/wordmark";
 
 import { useNavPending } from "./navigation-pending";
@@ -18,6 +19,8 @@ type SidebarProps = {
   kycBadge?: number;
   /** Rider top-ups waiting for approval (F7.6). */
   topupBadge?: number;
+  /** The zone's base delivery fee (F7.5); the row is hidden when unknown. */
+  deliveryFromCentavos?: number | null;
 };
 
 /** Overview matches only "/"; every other item also owns its sub-pages. */
@@ -30,7 +33,7 @@ function isActive(pathname: string, href: string) {
  * wordmark, navigation (Electric Blue for where you are), today's pilot
  * numbers on a blue tile, then who's signed in.
  */
-export function Sidebar({ displayName = "Admin", kycBadge, topupBadge }: SidebarProps) {
+export function Sidebar({ displayName = "Admin", kycBadge, topupBadge, deliveryFromCentavos }: SidebarProps) {
   const pathname = usePathname();
   const { pendingHref, navigate } = useNavPending();
   // The clicked link turns active at once, not when the page arrives.
@@ -100,10 +103,12 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge }: Sidebar
             <dt className="text-white/75">Zone</dt>
             <dd className="truncate font-semibold text-white">{PHASE1_BOGO.zoneSlug}</dd>
           </div>
-          <div className="flex justify-between gap-2">
-            <dt className="text-white/75">Delivery base</dt>
-            <dd className="font-semibold tabular-nums text-white">₱{PHASE1_BOGO.deliveryFeeBasePhp}</dd>
-          </div>
+          {deliveryFromCentavos != null ? (
+            <div className="flex justify-between gap-2">
+              <dt className="text-white/75">Delivery base</dt>
+              <dd className="font-semibold tabular-nums text-white">{peso(deliveryFromCentavos)}</dd>
+            </div>
+          ) : null}
           <div className="flex justify-between gap-2">
             <dt className="text-white/75">Commission</dt>
             <dd className="font-semibold tabular-nums text-white">
