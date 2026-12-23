@@ -57,6 +57,12 @@ describe("money conversion", () => {
     assert.equal(pesosFromCentavos(500000), 5000);
   });
 
+  it("rejects centavos that aren't a whole, non-negative amount", () => {
+    for (const bad of [Number.NaN, -1, 100.5, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1]) {
+      assert.throws(() => pesosFromCentavos(bad), RangeError);
+    }
+  });
+
   it("round-trips every amount from 100 to 500000 centavos", () => {
     for (let c = 100; c <= 500000; c++) {
       if (centavosFromPesos(pesosFromCentavos(c)) !== c) assert.fail(`round trip broke at ${c}`);
@@ -161,6 +167,30 @@ describe("getPaymentRequest", () => {
     await assert.rejects(getPaymentRequest(deps, "pr-missing"), xenditError(404));
   });
 
+  it("says a 2xx answer that isn't JSON is that, with its status", async () => {
+    const { deps } = fakeXendit(() => new Response("<html>"));
+    await assert.rejects(getPaymentRequest(deps, "pr-1"), xenditError(200));
+  });
+
+  it("treats a body that can't be read as no answer", async () => {
+    const body = new ReadableStream({
+      pull(controller) {
+        controller.error(new DOMException("timed out", "TimeoutError"));
+      },
+    });
+    const { deps } = fakeXendit(() => new Response(body));
+    await assert.rejects(getPaymentRequest(deps, "pr-1"), xenditError(0));
+  });
+
+  it("keeps an error body out of the message", async () => {
+    const { deps } = fakeXendit(() => Response.json({ message: "MARKER-7f3a" }, { status: 400 }));
+    await assert.rejects(getPaymentRequest(deps, "pr-1"), (e: unknown) => {
+      assert.ok(e instanceof XenditError);
+      assert.ok(!e.message.includes("MARKER-7f3a"));
+      return true;
+    });
+  });
+
   it("throws XenditError when Xendit can't be reached", async () => {
     const { deps } = fakeXendit(() => {
       throw new TypeError("fetch failed");
@@ -228,6 +258,22 @@ describe("listPaymentTransactions", () => {
     const { calls, deps } = fakeXendit(() => Response.json(page));
     await assert.rejects(listPaymentTransactions(deps, FROM, TO), XenditError);
     assert.equal(calls.length, 1);
+  });
+
+  it("throws XenditError on a next link that isn't a URL", async () => {
+    const page = fixture("transactions_page_1");
+    page.links[0].href = "http://[";
+    const { deps } = fakeXendit(() => Response.json(page));
+    await assert.rejects(listPaymentTransactions(deps, FROM, TO), XenditError);
+  });
+
+  it("throws XenditError on a transaction without a readable created time", async () => {
+    for (const created of [undefined, "", "yesterday"]) {
+      const page = fixture("transactions_page_2");
+      page.data[0].created = created;
+      const { deps } = fakeXendit(() => Response.json(page));
+      await assert.rejects(listPaymentTransactions(deps, FROM, TO), XenditError);
+    }
   });
 
   it("throws rather than return a short list", async () => {

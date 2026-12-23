@@ -50,6 +50,7 @@ export class XenditError extends Error {
 }
 
 export function pesosFromCentavos(c: number): number {
+  if (!Number.isSafeInteger(c) || c < 0) throw new RangeError("not a centavo amount");
   return c / 100;
 }
 
@@ -112,8 +113,10 @@ async function request(
   if (!res.ok) throw new XenditError(`Xendit answered ${res.status}`, res.status);
   try {
     return { body: record(await res.json()), status: res.status };
-  } catch {
-    throw new XenditError("Xendit answered with something that isn't JSON", res.status);
+  } catch (e) {
+    if (e instanceof SyntaxError) throw new XenditError("Xendit answered with something that isn't JSON", res.status);
+    // Timeout, abort or a dropped connection while reading the body: there was no answer.
+    throw new XenditError("Xendit is unreachable", 0);
   }
 }
 
@@ -196,6 +199,10 @@ function toTransaction(row: unknown, status: number): XenditTransaction {
   const tx = record(row);
   const fee = record(tx.fee);
   const productId = text(tx.product_id);
+  const created = text(tx.created);
+  if (!created || Number.isNaN(Date.parse(created))) {
+    throw new XenditError("Xendit answered without a usable transaction time", status);
+  }
   return {
     paymentRequestId:
       text(record(tx.product_data).payment_request_id) ?? (productId?.startsWith("pr-") ? productId : null),
@@ -204,7 +211,7 @@ function toTransaction(row: unknown, status: number): XenditTransaction {
     status: text(tx.status) ?? "",
     type: text(tx.type) ?? "",
     channelCode: text(tx.channel_code),
-    created: text(tx.created) ?? "",
+    created,
   };
 }
 
@@ -215,7 +222,12 @@ function nextPage(body: Json, current: string, status: number): string | null {
     if (body.has_more === true) throw new XenditError("Xendit has more transactions but no next link", status);
     return null;
   }
-  const next = new URL(href, current);
+  let next: URL;
+  try {
+    next = new URL(href, current);
+  } catch {
+    throw new XenditError("Xendit's next link isn't a URL", status);
+  }
   // The key goes with every page: only ever to Xendit.
   if (next.origin !== XENDIT_API_URL) throw new XenditError("Xendit's next link points elsewhere", status);
   return next.href;
@@ -241,5 +253,5 @@ export async function listPaymentTransactions(deps: XenditDeps, from: string, to
   if (url) throw new XenditError(`More than ${MAX_PAGES} pages of transactions`, 502);
   // Xendit only filters with "lte"; a transaction exactly at `to` belongs to the next window.
   const end = Date.parse(to);
-  return all.filter((tx) => !(Date.parse(tx.created) >= end));
+  return all.filter((tx) => Date.parse(tx.created) < end);
 }
