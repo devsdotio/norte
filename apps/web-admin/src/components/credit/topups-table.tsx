@@ -39,7 +39,7 @@ export function PendingTopupsTable({ rows }: { rows: TopupRow[] }) {
               <Rider row={row} />
             </td>
             <td className="text-right font-semibold tabular-nums">{peso(row.amountCentavos)}</td>
-            <td className="font-mono tabular-nums">{row.gcashReference}</td>
+            <td className="font-mono tabular-nums">{row.gcashReference ?? "—"}</td>
             <td className="text-right">
               <TopupReviewControl
                 topupId={row.id}
@@ -75,7 +75,7 @@ export function ReviewedTopupsTable({ rows }: { rows: TopupRow[] }) {
               <Rider row={row} />
             </td>
             <td className="text-right tabular-nums">{peso(row.amountCentavos)}</td>
-            <td className="font-mono tabular-nums">{row.gcashReference}</td>
+            <td className="font-mono tabular-nums">{row.gcashReference ?? "—"}</td>
             <td>
               <Badge tone={row.status === "approved" ? "success" : "danger"}>{topupStatusAdminLabel[row.status]}</Badge>
               {row.reviewNote ? <span className="mt-0.5 block text-xs text-ink-muted">“{row.reviewNote}”</span> : null}

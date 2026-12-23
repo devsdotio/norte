@@ -29,7 +29,8 @@ export function TopupReviewControl({
 }: {
   topupId: string;
   amountCentavos: number;
-  gcashReference: string;
+  /** Always set on a manual top-up; null only if the row isn't one. */
+  gcashReference: string | null;
 }) {
   const id = useId();
   const [pending, startTransition] = useTransition();
@@ -81,7 +82,7 @@ export function TopupReviewControl({
         <div className="flex w-60 flex-col gap-1.5 text-left">
           <p className="text-xs text-ink">
             The rider says <span className="font-semibold">{peso(amountCentavos)}</span> with reference{" "}
-            <span className="font-mono font-semibold">{gcashReference}</span>. Find it in Norte&apos;s GCash history.
+            <span className="font-mono font-semibold">{gcashReference ?? "—"}</span>. Find it in Norte&apos;s GCash history.
           </p>
           <label htmlFor={`${id}-verified`} className="text-xs font-semibold text-ink">
             Amount you see in Norte&apos;s GCash history (₱)
