@@ -1,4 +1,4 @@
--- F6.3 — Xendit rider top-ups (20260104090000 schema + manual verified amount; 20260104100000 RPCs).
+-- F6.3 — Xendit rider top-ups (20260104090000 schema + manual verified amount; 20260104100000 RPCs; 20260104110000 cron dispatch).
 -- Run with: pnpm test:db
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -538,7 +538,47 @@ select throws_ok($$select * from public.xendit_pending_for_sweep(interval '0')$$
   '42501', null, 'apps cannot call xendit_pending_for_sweep');
 select throws_ok($$select public.admin_resolve_reconciliation_item(gen_random_uuid(), gen_random_uuid(), 'xxxxxxxxxxxx')$$,
   '42501', null, 'apps cannot call admin_resolve_reconciliation_item');
+select throws_ok($$select public.xendit_reconcile_dispatch('sweep')$$,
+  '42501', null, 'apps cannot call xendit_reconcile_dispatch');
 reset role;
+
+-- 20260104110000: xendit_reconcile_dispatch and the cron jobs -----------------------------------------
+select ok(not has_function_privilege('authenticated', 'public.xendit_reconcile_dispatch(text)', 'execute'),
+  'authenticated cannot execute xendit_reconcile_dispatch');
+select ok(not has_function_privilege('service_role', 'public.xendit_reconcile_dispatch(text)', 'execute'),
+  'nor can the service key (cron only)');
+
+-- Other tests in this file may have queued push calls: compare against the count before.
+delete from public.xendit_settings;
+create temp table xendit_queued as select count(*)::int as n from net.http_request_queue;
+select lives_ok($$select public.xendit_reconcile_dispatch('sweep')$$, 'dispatch runs with no xendit_settings');
+select is((select count(*)::int from net.http_request_queue), (select n from xendit_queued),
+  'with no xendit_settings, no HTTP call is queued');
+
+insert into public.xendit_settings (function_url, auth_secret) values (null, null);
+select public.xendit_reconcile_dispatch('sweep');
+select is((select count(*)::int from net.http_request_queue), (select n from xendit_queued),
+  'with an empty xendit_settings row, no HTTP call is queued');
+
+update public.xendit_settings
+set function_url = 'https://example.invalid/functions/v1/xendit-reconcile', auth_secret = 'test-secret-0123456789';
+select public.xendit_reconcile_dispatch('daily');
+select is((select count(*)::int from net.http_request_queue where url = 'https://example.invalid/functions/v1/xendit-reconcile'), 1,
+  'with settings, one call is queued');
+select is((select convert_from(body, 'utf8')::jsonb ->> 'kind' from net.http_request_queue
+           where url = 'https://example.invalid/functions/v1/xendit-reconcile'), 'daily',
+  'it posts the kind');
+select is((select headers ->> 'Authorization' from net.http_request_queue
+           where url = 'https://example.invalid/functions/v1/xendit-reconcile'), 'Bearer test-secret-0123456789',
+  'with the xendit_settings secret as a bearer');
+select public.xendit_reconcile_dispatch('weekly');
+select is((select count(*)::int from net.http_request_queue where url = 'https://example.invalid/functions/v1/xendit-reconcile'), 1,
+  'an unknown kind queues nothing');
+
+select ok(exists (select 1 from cron.job where jobname = 'xendit-sweep' and schedule = '*/10 * * * *'),
+  'xendit-sweep runs every 10 minutes');
+select ok(exists (select 1 from cron.job where jobname = 'xendit-daily' and schedule = '0 19 * * *'),
+  'xendit-daily runs at 19:00 UTC (03:00 Manila)');
 
 select * from finish();
 rollback;

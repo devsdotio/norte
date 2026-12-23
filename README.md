@@ -117,6 +117,32 @@ In order:
    customer account on another phone; the push should arrive. Edge Functions → send-push → Logs shows each run; waiting or
    failed pushes are in `push_outbox` (`last_error`).
 
+#### Xendit top-ups (GCash through Xendit) — F6.3
+
+Built but off until the functions, secrets and settings exist (`payment_settings.xendit_topups_enabled`
+stays false; riders use the manual GCash path). Start in Xendit's test mode; switch to live only with a
+live key. In order:
+
+1. **Migrations:** `20260104090000`, `20260104100000`, `20260104110000` (`db push` after `test:db:hosted`).
+2. **Functions:** `npx supabase functions deploy xendit-topup`, then
+   `npx supabase functions deploy xendit-webhook --no-verify-jwt` and
+   `npx supabase functions deploy xendit-reconcile --no-verify-jwt`.
+3. **Secrets** (values from the Xendit dashboard; never commit them):
+   `npx supabase secrets set XENDIT_SECRET_KEY="…" XENDIT_MODE="test" XENDIT_WEBHOOK_TOKEN="…" RECONCILE_SECRET="…" TOPUP_RETURN_BASE_URL="https://<admin site>"`.
+   `XENDIT_MODE` must match the key (`xnd_development_…` = `test`, `xnd_production_…` = `live`);
+   `RECONCILE_SECRET` is one you pick (16+ characters). `XENDIT_WEBHOOK_TOKEN` is the callback verification
+   token from Xendit → Settings → Webhooks.
+4. **Webhook URL:** in Xendit → Settings → Webhooks, set the payment and payment request notifications to
+   `https://<ref>.supabase.co/functions/v1/xendit-webhook`.
+5. **Cron target:** in the SQL editor (the sweep runs every 10 minutes, the daily check at 03:00 Manila):
+   ```sql
+   insert into public.xendit_settings (function_url, auth_secret)
+   values ('https://<ref>.supabase.co/functions/v1/xendit-reconcile', '<the same RECONCILE_SECRET>');
+   ```
+6. **Switch on:** `payment_settings.xendit_topups_enabled = true` (admin payment settings, which call
+   `admin_set_payment_settings`). Edge Functions →
+   xendit-reconcile → Logs shows each run; runs and findings are in `xendit_reconciliation_runs` / `_items`.
+
 Before pushing a new migration, test it on hosted without applying it:
 
 ```bash
@@ -127,7 +153,7 @@ Each test file runs in one transaction that is never committed — nothing is wr
 ([`docs/TESTING.md`](./docs/TESTING.md#database-tests-without-docker)).
 
 Then confirm the `kyc-documents` and `errand-receipts` buckets, the pg_cron jobs
-(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`) and promote the first admin — see
+(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`, `xendit-sweep`, `xendit-daily`) and promote the first admin — see
 [`supabase/README.md`](./supabase/README.md).
 
 Optional local stack (Docker): `npx supabase start` then `npx supabase db reset` (migrations + `seed.sql`).

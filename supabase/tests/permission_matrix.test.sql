@@ -157,6 +157,7 @@ insert into expected_fn (name, class) values
   ('release_errand_float', 'internal'),
   ('release_errand_float_on_cancel', 'internal'),
   ('push_dispatch', 'internal'),               -- trigger + cron: pg_net call to send-push
+  ('xendit_reconcile_dispatch', 'internal'),   -- F6.3 cron: pg_net call to xendit-reconcile (20260104110000)
   ('push_enqueue', 'internal'),
   ('push_on_errand_change', 'internal'),
   ('expire_stale_jobs', 'internal'),          -- F2.3: timeouts sweep, pg_cron (20251221090000)
