@@ -1,8 +1,9 @@
-import { PHASE1_BOGO, centavosToPhp } from "@norte/shared";
+import { PHASE1_BOGO } from "@norte/shared";
 import Link from "next/link";
 import { Bike, ChevronRight, ClipboardList, Hourglass, ShieldCheck, type LucideIcon } from "lucide-react";
 
 import { AdminHeader } from "@/components/admin/header";
+import { peso, when } from "@/components/credit/money";
 import { ErrandsPerDayChart } from "@/components/dashboard/errands-per-day-chart";
 import { PilotCtaBanner } from "@/components/dashboard/pilot-cta-banner";
 import { StatusDistribution } from "@/components/dashboard/status-distribution";
@@ -12,18 +13,13 @@ import { Notice } from "@/components/ui/notice";
 import {
   ACTIVE_ERRAND_STATUSES,
   fetchDashboardSummary,
+  fetchTopupsDashboard,
   type DashboardSummary,
+  type TopupsDashboard,
 } from "@/lib/admin/dashboard";
 import { fetchRecentErrands, type ErrandListRow } from "@/lib/admin/errands";
 import { friendlyAdminError } from "@/lib/friendly-error";
 import { cn } from "@/lib/utils";
-
-function peso(centavos: number): string {
-  return `₱${centavosToPhp(centavos).toLocaleString("en-PH", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 /** One live queue number, linking to the page where it's handled. */
 function QueueItem({
@@ -62,18 +58,78 @@ function QueueItem({
   );
 }
 
+/** F6.3 — credit bought today (Bogo day) and the last daily Xendit reconciliation. */
+function TopupsTile({ data, error }: { data: TopupsDashboard | null; error: string | null }) {
+  const run = data?.lastDailyRun ?? null;
+  return (
+    <Card className="mt-4">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <CardTitle>Top-ups today</CardTitle>
+          <p className="mt-0.5 text-xs text-ink-muted">Bogo time. Xendit&apos;s fees are Norte&apos;s cost.</p>
+        </div>
+        <Link href="/topups" className="text-sm font-semibold text-info-ink hover:underline">
+          Top-ups
+        </Link>
+      </div>
+      {error || !data ? (
+        <Notice tone="danger" title="Couldn't load today's top-ups" className="mt-3">
+          {error ?? "Refresh the page to try again."}
+        </Notice>
+      ) : (
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <p className="text-sm text-ink">
+            Top-ups today: <span className="font-semibold tabular-nums">{peso(data.today.xenditCentavos)}</span> Xendit
+            (fees <span className="tabular-nums">{peso(data.today.xenditFeesCentavos)}</span>, recorded next day by the
+            daily check),{" "}
+            <span className="font-semibold tabular-nums">{peso(data.today.manualCentavos)}</span> manual
+            <span className="block text-xs text-ink-muted">
+              {data.today.xenditCount} Xendit · {data.today.manualCount} manual
+            </span>
+          </p>
+          <div className="text-sm text-ink">
+            <span className="font-semibold">Last daily check</span>
+            {!run ? (
+              <span className="block text-xs text-ink-muted">Hasn&apos;t run yet.</span>
+            ) : (
+              <span className="block text-xs text-ink-muted">
+                {run.finishedAt ? `Finished ${when(run.finishedAt)}` : `Started ${when(run.startedAt)}, not finished`}
+                {" · "}
+                {run.checked} checked ·{" "}
+                <span className={run.mismatches > 0 ? "font-semibold text-danger" : undefined}>
+                  {run.mismatches} mismatch{run.mismatches === 1 ? "" : "es"}
+                </span>
+                {run.error ? <span className="block text-danger">Error: {run.error}</span> : null}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default async function DashboardPage() {
   let summary: DashboardSummary | null = null;
   let recent: ErrandListRow[] = [];
   let loadError: string | null = null;
+  let topups: TopupsDashboard | null = null;
+  let topupsError: string | null = null;
 
-  try {
-    [summary, recent] = await Promise.all([
-      fetchDashboardSummary(),
-      fetchRecentErrands(10),
-    ]);
-  } catch (e) {
-    loadError = friendlyAdminError(e, "We couldn't load the dashboard. Refresh the page to try again.");
+  // The top-ups tile reads separately: it failing doesn't hide the rest of the dashboard.
+  const [main, credit] = await Promise.allSettled([
+    Promise.all([fetchDashboardSummary(), fetchRecentErrands(10)]),
+    fetchTopupsDashboard(),
+  ]);
+  if (main.status === "fulfilled") {
+    [summary, recent] = main.value;
+  } else {
+    loadError = friendlyAdminError(main.reason, "We couldn't load the dashboard. Refresh the page to try again.");
+  }
+  if (credit.status === "fulfilled") {
+    topups = credit.value;
+  } else {
+    topupsError = friendlyAdminError(credit.reason, "We couldn't load today's top-ups. Refresh the page to try again.");
   }
 
   if (loadError || !summary) {
@@ -152,6 +208,8 @@ export default async function DashboardPage() {
 
         <PilotCtaBanner className="animate-rise-in stagger-5 xl:col-span-2" />
       </div>
+
+      <TopupsTile data={topups} error={topupsError} />
 
       <Card className="mt-4">
         <div className="flex flex-wrap items-end justify-between gap-2">

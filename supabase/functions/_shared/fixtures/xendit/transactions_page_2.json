@@ -1,0 +1,31 @@
+{
+  "_source": "docs",
+  "has_more": false,
+  "data": [
+    {
+      "id": "txn_0002",
+      "product_id": "py-0002",
+      "type": "PAYMENT",
+      "status": "REVERSED",
+      "channel_category": "EWALLET",
+      "channel_code": "GCASH",
+      "reference_id": "7b1f3a52-4c1e-4a8b-9d0f-2e6a5c9b1d34",
+      "currency": "PHP",
+      "amount": 4999.99,
+      "net_amount": 4999.99,
+      "cashflow": "MONEY_IN",
+      "business_id": "5f27a14a9bf05c73dd040bc8",
+      "created": "2026-12-23T09:00:00.000Z",
+      "updated": "2026-12-23T09:00:00.000Z",
+      "fee": {
+        "xendit_fee": 114.99,
+        "value_added_tax": 13.8,
+        "status": "COMPLETED"
+      },
+      "product_data": {
+        "payment_request_id": "pr-2b7c9d10-5e6f-4a1b-8c3d-9e0f1a2b3c4d"
+      }
+    }
+  ],
+  "links": []
+}

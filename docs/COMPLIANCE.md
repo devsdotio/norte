@@ -16,6 +16,7 @@ Not legal advice—use with local counsel and LGU requirements.
 - [ ] Errand pickup/drop-off points (ADR-026): stored on the errand for pricing and disputes; only the customer, the assigned rider and ops can read them; quotes purged after 30 days
 - [x] KYC images are decoded and re-encoded server-side (`kyc-upload`); EXIF/GPS and other capture metadata never reach storage
 - [~] Data retention policy for KYC and trip logs — **KYC images: 12 months after rider deactivation** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`); no deactivation flag or purge job yet, trip-log retention still open
+- [ ] **Xendit webhook payloads (F6.3, ADR-053):** `payment_webhook_events.payload` stores each Xendit notification as received, which may hold payer personal data (GCash account name, mobile number). Service-role only (no app or admin page reads it). **Retention period to decide**; no purge job yet
 - [ ] Breach response contact
 
 ## Rider background checks (Phase 1, F1.7 — planned)
@@ -33,7 +34,7 @@ Not legal advice—use with local counsel and LGU requirements.
 
 ## Financial
 
-- [ ] Xendit merchant KYC and webhook security
+- [ ] Xendit merchant KYC and webhook security — webhook security is built for rider top-ups (ADR-053: callback token compared in constant time, payment re-fetched from Xendit before any credit, daily reconciliation) but **not live or tried against Xendit**; merchant KYC (Norte's business account) is not done
 - [ ] Ledger audit trail for commissions and rider commission credit (F6.3–F6.4, ADR-028)
 - [ ] Rider **float / cash-on-hand** policy documented (`docs/PAYMENTS.md`) and rider agreement
 - [ ] Receipt image retention & privacy (F2.5)

@@ -4,6 +4,7 @@ import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 
 import { errandsPerDay, manilaDayStart, type ErrandsPerDay } from "./dashboard-series";
+import { topupsToday, type TopupTodayDbRow, type TopupsToday } from "./topups-today";
 
 export const DASHBOARD_WINDOW_DAYS = 7;
 
@@ -133,5 +134,78 @@ export async function fetchDashboardSummary(): Promise<DashboardSummary> {
     onlineRiders: onlineResult.count ?? 0,
     pendingKyc: kycResult.count ?? 0,
     perDay: errandsPerDay(errands, now, DASHBOARD_WINDOW_DAYS),
+  };
+}
+
+export type ReconciliationRunSummary = {
+  startedAt: string;
+  finishedAt: string | null;
+  checked: number;
+  mismatches: number;
+  error: string | null;
+};
+
+export type TopupsDashboard = {
+  today: TopupsToday;
+  /** The last daily Xendit reconciliation, or null if none has run. */
+  lastDailyRun: ReconciliationRunSummary | null;
+};
+
+const TOPUP_TODAY_SELECT = "method, status, amount_centavos, paid_amount_centavos, fee_centavos, paid_at, reviewed_at";
+
+/** F6.3 — credit bought today (Manila day) and the last daily reconciliation. Service role, admin-gated. */
+export async function fetchTopupsDashboard(): Promise<TopupsDashboard> {
+  await assertAdmin();
+  const supabase = createServiceClient();
+  const now = new Date();
+  const since = manilaDayStart(now, 0).toISOString();
+
+  const [xendit, manual, runResult] = await Promise.all([
+    allRows<TopupTodayDbRow>((from, to) =>
+      supabase
+        .from("rider_credit_topups")
+        .select(TOPUP_TODAY_SELECT)
+        .eq("method", "xendit")
+        .eq("status", "approved")
+        .gte("paid_at", since)
+        .order("paid_at")
+        .order("id")
+        .range(from, to),
+    ),
+    allRows<TopupTodayDbRow>((from, to) =>
+      supabase
+        .from("rider_credit_topups")
+        .select(TOPUP_TODAY_SELECT)
+        .eq("method", "gcash_manual")
+        .eq("status", "approved")
+        .gte("reviewed_at", since)
+        .order("reviewed_at")
+        .order("id")
+        .range(from, to),
+    ),
+    supabase
+      .from("xendit_reconciliation_runs")
+      .select("started_at, finished_at, checked, mismatches, error")
+      .eq("kind", "daily")
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+
+  if (runResult.error) {
+    throw new Error(runResult.error.message);
+  }
+  const run = runResult.data;
+  return {
+    today: topupsToday([...xendit, ...manual], now),
+    lastDailyRun: run
+      ? {
+          startedAt: run.started_at,
+          finishedAt: run.finished_at,
+          checked: Number(run.checked),
+          mismatches: Number(run.mismatches),
+          error: run.error,
+        }
+      : null,
   };
 }

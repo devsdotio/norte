@@ -44,3 +44,14 @@ describe("rider credit wording", () => {
     expect(topupAmountCentavos("")).toBeNaN();
   });
 });
+
+describe("Pay with GCash status pills (F6.3)", () => {
+  it("uses the shared words for each method", () => {
+    expect(topupStatusForRider("pending", "xendit")).toEqual({ label: "Waiting for payment", tone: "muted" });
+    expect(topupStatusForRider("pending", "gcash_manual").label).toBe("Waiting for approval");
+    expect(topupStatusForRider("approved", "xendit")).toEqual({ label: "Added", tone: "blue" });
+    expect(topupStatusForRider("failed", "xendit").tone).toBe("danger");
+    expect(topupStatusForRider("expired", "xendit")).toEqual({ label: "Expired", tone: "muted" });
+    expect(topupStatusForRider("review", "xendit").label).toBe("Being checked by Norte");
+  });
+});

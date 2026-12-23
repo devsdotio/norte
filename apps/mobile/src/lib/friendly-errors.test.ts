@@ -136,3 +136,37 @@ describe("friendlyError", () => {
     expect(friendlyError("suki list is full")).toBe("You already have 10 suki riders. Remove one to add another.");
   });
 });
+
+describe("friendlyError — Pay with GCash (F6.3)", () => {
+  const passThrough = [
+    "Enter an amount.",
+    "Your GCash payment is still being set up. Try again in a few seconds.",
+    "That payment has ended. Tap Pay with GCash to start again.",
+    "GCash isn't answering. Try again in a minute.",
+    "Something went wrong starting your payment. Try again.",
+    "GCash reference top-ups are off. Use Pay with GCash.",
+    "Pay with GCash is off. Ask Norte or use a GCash reference.",
+    "Top up at least ₱100.",
+    "Top up at most ₱5,000 at a time.",
+  ];
+  for (const message of passThrough) {
+    it(`passes "${message}" through`, () => {
+      expect(friendlyError(message)).toBe(message);
+    });
+  }
+
+  it("maps a cancel for a top-up that isn't the rider's", () => {
+    expect(friendlyError("top-up not found")).toBe("We couldn't find that top-up. Pull down to refresh.");
+  });
+
+  it("maps a second open payment before the generic database rule", () => {
+    expect(
+      friendlyError('duplicate key value violates unique constraint "rider_credit_topups_one_open_xendit"'),
+    ).toMatch(/GCash payment open/);
+  });
+
+  it("maps the function's setup and sign-in errors", () => {
+    expect(friendlyError("not configured")).toMatch(/isn't ready yet/);
+    expect(friendlyError("Unauthorized.")).toMatch(/signed out/i);
+  });
+});

@@ -69,7 +69,11 @@ end $$;
 grant execute on function pg_temp.act_as(text) to public;
 create function pg_temp.set_fare(p_config jsonb) returns public.zone_fare_config language sql as
   $$select public.admin_set_zone_fare('00000000-0000-4000-8000-0000000006aa',
-      (select id from public.service_zones where slug = 'bogo-city'), p_config, 'test')$$;
+      (select id from public.service_zones where slug = 'bogo-city'), p_config, 'test fare change',
+      (select c.id from public.zone_fare_config as c
+       where c.zone_id = (select id from public.service_zones where slug = 'bogo-city')
+       order by c.created_at desc, c.id desc limit 1),
+      (select name from public.service_zones where slug = 'bogo-city'))$$;
 -- Quote with the store at (124.0, 11.05) and the drop-off p_lat_delta degrees north.
 create function pg_temp.quote(p_lat_delta numeric, p_goods bigint default null, p_kind text default 'pabili')
 returns public.delivery_quotes language sql as $$

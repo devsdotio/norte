@@ -25,7 +25,9 @@ grant execute on function pg_temp.bogo() to public;
 
 -- Ops sets a fare (as the web-admin server action does).
 create function pg_temp.set_fare(p_config jsonb) returns public.zone_fare_config language sql as
-  $$select public.admin_set_zone_fare('00000000-0000-4000-8000-0000000000e9', pg_temp.bogo(), p_config, 'test')$$;
+  $$select public.admin_set_zone_fare('00000000-0000-4000-8000-0000000000e9', pg_temp.bogo(), p_config, 'test fare change',
+      (select c.id from public.zone_fare_config as c where c.zone_id = pg_temp.bogo() order by c.created_at desc, c.id desc limit 1),
+      (select z.name from public.service_zones as z where z.id = pg_temp.bogo()))$$;
 
 -- 1. Parity with @norte/shared ----------------------------------------------
 select is(
@@ -255,23 +257,25 @@ select throws_like(
   $$select public.fare_for_config(null::public.zone_fare_config, 100)$$,
   '%no fare is set%', 'the pricing rule refuses a zone with no fare');
 select throws_ok(
-  $$select public.admin_set_zone_fare('00000000-0000-4000-8000-0000000000ea', pg_temp.bogo(), '{"pricing_model":"flat","base_fee_centavos":1,"no_store_fee_centavos":1}', null)$$,
+  $$select public.admin_set_zone_fare('00000000-0000-4000-8000-0000000000ea', pg_temp.bogo(), '{"pricing_model":"flat","base_fee_centavos":1,"no_store_fee_centavos":1}', 'test fare change',
+      (select c.id from public.zone_fare_config as c where c.zone_id = pg_temp.bogo() order by c.created_at desc, c.id desc limit 1),
+      (select z.name from public.service_zones as z where z.id = pg_temp.bogo()))$$,
   '42501', null, 'only an admin can set a fare');
 
 -- 5. Who can read and write ---------------------------------------------------
 select ok(not has_function_privilege('authenticated', f, 'execute'), f || ' is not callable by apps')
 from unnest(array[
-  'public.admin_set_zone_fare(uuid,uuid,jsonb,text)',
+  'public.admin_set_zone_fare(uuid,uuid,jsonb,text,uuid,text)',
   'public.fare_for_distance(text,bigint,integer,bigint,jsonb,bigint,bigint,bigint,integer,integer)',
   'public.zone_current_fare(uuid)',
   'public.fare_for_config(public.zone_fare_config,integer)',
   'public.zone_fare_config_append_only()'
 ]) as f;
 select ok(
-  not has_function_privilege('anon', 'public.admin_set_zone_fare(uuid,uuid,jsonb,text)', 'execute')
-  and not has_function_privilege('public', 'public.admin_set_zone_fare(uuid,uuid,jsonb,text)', 'execute'),
+  not has_function_privilege('anon', 'public.admin_set_zone_fare(uuid,uuid,jsonb,text,uuid,text)', 'execute')
+  and not has_function_privilege('public', 'public.admin_set_zone_fare(uuid,uuid,jsonb,text,uuid,text)', 'execute'),
   'nobody signed out can set fares');
-select ok(has_function_privilege('service_role', 'public.admin_set_zone_fare(uuid,uuid,jsonb,text)', 'execute'),
+select ok(has_function_privilege('service_role', 'public.admin_set_zone_fare(uuid,uuid,jsonb,text,uuid,text)', 'execute'),
   'web-admin can set fares');
 
 set local role authenticated;

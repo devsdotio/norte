@@ -205,6 +205,8 @@ The delivery fee is charged per delivery and depends on distance. **Ops sets the
 - **Default:** every zone is seeded as **flat ₱55, store → drop-off**, so nothing changes until ops edits the zone.
 - Tracked as **F3.3** (quotes, both services), **F3.1** (map pins) and **F7.5** (fare configuration).
 
+**Addendum 2026-12-23 (decided by Rendyll; `20260105090000`, not on hosted yet):** the Bogo fare is not final, so ops can still change it in web-admin, but not by accident. A change needs a reason, a side-by-side review and the typed zone name, and `admin_set_zone_fare` enforces the reason, the name, the reviewed version and a real change, so a direct call needs the same confirmation. **Confirmation only:** no waiting period and no second approver while there is one admin; the new fare applies to the next quote. Spec: `docs/superpowers/specs/2026-12-23-fare-change-confirmation-design.md`.
+
 
 ## ADR-027 — Two ways to get a rider: "Pick my rider" or "Fastest rider"
 
@@ -536,3 +538,15 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Why:** staging is where both developers' work meets and is checked together (the nightly e2e already tests `staging`). On 2026-12-23 audit fixes #93 and #94 were merged straight into `main`, so `main` moved ahead of `staging` by 9 commits.
 - **Catch-up:** one `main` → `staging` PR brings those 9 commits into staging; after it, `staging` is always ahead of or equal to `main`.
 - **Rejected:** branch protection on `main` (worth adding later; GitHub Free on a private repo doesn't enforce it).
+
+## ADR-053 — Rider commission top-ups through Xendit
+
+**Status:** Accepted (decided by Rendyll 2026-12-23), migrations `20260104090000`–`20260104110000` (not on hosted yet). Spec: `docs/superpowers/specs/2026-12-23-xendit-topups-design.md`. Extends ADR-004 (Xendit) and ADR-028 (prepaid commission credit).
+
+- A rider can pay for commission credit with GCash through Xendit (Payments API v3). Credit is added **only after Norte's server has fetched the payment from Xendit** and checked status, amount, currency and our reference id; a notification's own values are never trusted. A mismatch goes to `review` for ops.
+- **Exactly once:** the existing unique index (one `topup` ledger row per top-up) plus a row lock in `xendit_settle_topup`. Duplicate, late or replayed notifications, and the webhook racing the sweep, credit once. A payment reported paid after Norte marked it expired or cancelled is still credited.
+- Three Edge Functions hold every Xendit call and secret: `xendit-topup`, `xendit-webhook` and `xendit-reconcile` (a 10-minute sweep for missed notifications and a daily 03:00 Manila reconciliation of Xendit's transactions against the ledger).
+- **Norte absorbs the Xendit fee:** credit = the amount requested; the fee is recorded per payment (`fee_centavos`) and never deducted.
+- **Manual GCash stays as a fallback ops can switch off.** Approving one now takes the amount ops sees in Norte's GCash history, which must equal the rider's (the 2026-12-21 audit: the credit was whatever the rider typed).
+- Off by default (`payment_settings.xendit_topups_enabled`); test mode until Xendit approves Norte's business account.
+- **Rejected:** notifications straight into a database function (the token would live in the database, and the database can't call Xendit inside the crediting transaction); polling only (slower; kept as the sweep).

@@ -1,6 +1,5 @@
-import { PHASE1_BOGO } from "@norte/shared";
 import { router, useLocalSearchParams, type Href } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -27,6 +26,7 @@ import { findStore } from "@/features/stores/data";
 import { usePabiliList } from "@/features/stores/pabili-list";
 import { PickCard } from "@/features/stores/PickCard";
 import { StoreBanner } from "@/features/stores/StoreBanner";
+import { deliveryFromLabel, fetchDeliveryFromCentavos } from "@/lib/zone-fare";
 
 const BANNER = 200;
 const LOGO = 84;
@@ -39,6 +39,17 @@ export default function StoreScreen() {
   const insets = useSafeAreaInsets();
   const [section, setSection] = useState<string>("All");
   const [saved, setSaved] = useState(false);
+  const [fromCentavos, setFromCentavos] = useState<number | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void fetchDeliveryFromCentavos().then((centavos) => {
+      if (live) setFromCentavos(centavos);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const sections = useMemo(
     () => (store ? ["All", ...Array.from(new Set(store.picks.map((p) => p.section)))] : []),
@@ -63,6 +74,7 @@ export default function StoreScreen() {
   const picks = section === "All" ? store.picks : store.picks.filter((p) => p.section === section);
   const listHere = list.store?.id === store.id && list.count > 0;
   const back = () => (router.canGoBack() ? router.back() : router.navigate("/"));
+  const fromLabel = deliveryFromLabel(fromCentavos);
 
   return (
     <AppScreen
@@ -131,7 +143,7 @@ export default function StoreScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.howTitle}>A rider buys it for you</Text>
           <Text style={styles.howBody}>
-            {`Delivery from ${peso(PHASE1_BOGO.deliveryFeeBasePhp)}. Prices are approximate: you pay the receipt total at the door.`}
+            {`${fromLabel ? `${fromLabel}. ` : ""}Prices are approximate: you pay the receipt total at the door.`}
           </Text>
         </View>
       </Card>
