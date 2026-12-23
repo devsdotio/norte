@@ -29,17 +29,31 @@ export const creditEntryLabel: Record<CreditEntry, string> = {
   [CreditEntry.Adjustment]: "Adjustment by Norte",
 };
 
+/**
+ * Mirrors `rider_credit_topups.status` (20260104090000). A manual GCash reference top-up is only ever
+ * pending / approved / rejected; a Xendit one can also end expired, failed, cancelled or in review.
+ * Rider-facing words: `topupStatusLabel(status, method)` in `topup-status.ts`.
+ */
 export const TopupStatus = {
   Pending: "pending",
   Approved: "approved",
   Rejected: "rejected",
+  Expired: "expired",
+  Failed: "failed",
+  Cancelled: "cancelled",
+  Review: "review",
 } as const;
 export type TopupStatus = (typeof TopupStatus)[keyof typeof TopupStatus];
 
-export const topupStatusLabel: Record<TopupStatus, string> = {
+/** Ops words for a top-up status (web-admin). */
+export const topupStatusAdminLabel: Record<TopupStatus, string> = {
   [TopupStatus.Pending]: "Waiting for approval",
   [TopupStatus.Approved]: "Approved",
   [TopupStatus.Rejected]: "Rejected",
+  [TopupStatus.Expired]: "Expired",
+  [TopupStatus.Failed]: "Failed",
+  [TopupStatus.Cancelled]: "Cancelled",
+  [TopupStatus.Review]: "Needs attention",
 };
 
 export function isTopupStatus(value: string): value is TopupStatus {

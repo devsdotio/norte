@@ -123,3 +123,44 @@ describe("prototype backend: new-customer cap (F1.2)", () => {
     expect(created.error).toBe("This payment option isn't available yet.");
   });
 });
+
+describe("prototype backend: Pay with GCash (F6.3)", () => {
+  it("returns a fake checkout, then finds it paid after one check", async () => {
+    const before = await proto.fetchCreditSummary();
+    const started = await proto.startXenditTopup(30_000);
+    expect(started.error).toBeUndefined();
+    expect(started.checkoutUrl).toMatch(/^https:\/\//);
+    const id = started.topupId!;
+
+    const first = await proto.fetchTopup(id);
+    expect(first.row?.status).toBe("pending");
+    expect(first.row?.method).toBe("xendit");
+    expect((await proto.fetchCreditSummary()).availableCentavos).toBe(before.availableCentavos);
+
+    const second = await proto.fetchTopup(id);
+    expect(second.row?.status).toBe("approved");
+    expect((await proto.fetchCreditSummary()).availableCentavos).toBe(before.availableCentavos + 30_000);
+    // Paid once only.
+    await proto.fetchTopup(id);
+    expect((await proto.fetchCreditSummary()).availableCentavos).toBe(before.availableCentavos + 30_000);
+  });
+
+  it("reopens the same checkout for the same amount and replaces it for another", async () => {
+    const a = await proto.startXenditTopup(20_000);
+    expect(await proto.startXenditTopup(20_000)).toEqual(a);
+    const b = await proto.startXenditTopup(25_000);
+    expect(b.topupId).not.toBe(a.topupId);
+    expect((await proto.fetchTopup(a.topupId!)).row?.status).toBe("cancelled");
+    const open = (await proto.fetchOwnTopups()).filter((t) => t.method === "xendit" && t.status === "pending");
+    expect(open).toHaveLength(1);
+  });
+
+  it("cancels an unpaid payment, never counts it as waiting, and refuses amounts out of range", async () => {
+    const started = await proto.startXenditTopup(15_000);
+    expect((await proto.fetchCreditSummary()).pendingTopupCentavos).toBe(0);
+    expect(await proto.cancelXenditTopup(started.topupId!)).toEqual({});
+    expect((await proto.fetchTopup(started.topupId!)).row?.status).toBe("cancelled");
+    expect((await proto.startXenditTopup(100)).error).toMatch(/at least/);
+    expect((await proto.startXenditTopup(10_000_000)).error).toMatch(/at most/);
+  });
+});

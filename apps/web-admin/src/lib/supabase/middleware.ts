@@ -3,8 +3,14 @@ import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { UserRole } from "@norte/shared";
 import { type NextRequest, NextResponse } from "next/server";
 
+import { isPayReturnPath } from "@/lib/pay-return";
 import { safeNextPath } from "@/lib/safe-redirect";
 
+/**
+ * Pages for signed-out admins (`/login` and its sub-paths); a signed-in admin is sent on from them.
+ * `/pay/return` (F6.3) is public too, but as an exact path that skips the session altogether (`isPayReturnPath`):
+ * riders land there from Xendit, and it must neither redirect a signed-in admin nor read or refresh any cookie.
+ */
 const PUBLIC_PATHS = ["/login"];
 
 // Plain page: the app shell needs Supabase too, so this can't be a React route.
@@ -20,6 +26,10 @@ function isPublicPath(pathname: string): boolean {
 }
 
 export async function updateSession(request: NextRequest) {
+  if (isPayReturnPath(request.nextUrl.pathname)) {
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });

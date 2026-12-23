@@ -591,7 +591,7 @@ select is(pg_temp.q(format('select count(*) from public.rider_kyc_events where r
 select is(pg_temp.q(format('select kyc_status from public.rider_profiles where profile_id = %L', pg_temp.u('r_pend'))), 'pending', 'admin_set_rider_status refusals leave r_pend pending');
 
 set local role service_role;
-select lives_ok($$select public.admin_review_topup(pg_temp.u('adm'), pg_temp.topup(), true, null)$$, 'admin_review_topup works for adm');
+select lives_ok($$select public.admin_review_topup(pg_temp.u('adm'), pg_temp.topup(), true, null, 30000)$$, 'admin_review_topup works for adm');
 select lives_ok($$select public.admin_adjust_rider_credit(pg_temp.u('adm'), pg_temp.u('r_pick'), 5000, 'Goodwill credit for testing')$$, 'admin_adjust_rider_credit works for adm');
 select lives_ok($$select public.admin_customers(pg_temp.u('adm'))$$, 'admin_customers works for adm');
 select lives_ok($$select public.admin_rider_credit_balances(array[pg_temp.u('r_pick')])$$, 'admin_rider_credit_balances works for service_role');

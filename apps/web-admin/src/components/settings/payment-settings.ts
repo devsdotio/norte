@@ -1,3 +1,13 @@
+/** `payment_settings_xendit_expiry_range` and `admin_set_payment_settings` (20260104090000). */
+export const XENDIT_EXPIRY_MIN_MINUTES = 10;
+export const XENDIT_EXPIRY_MAX_MINUTES = 1440;
+
+/** Whole minutes typed by ops; NaN when it isn't a whole number. */
+export function minutesInput(input: string): number {
+  const cleaned = input.replace(/[,\s]/g, "");
+  return /^\d+$/.test(cleaned) ? Number.parseInt(cleaned, 10) : Number.NaN;
+}
+
 /** What is wrong with the form, or null. The server checks the same things. */
 export function paymentSettingsProblem(input: {
   gcashAccountName: string;
@@ -5,6 +15,8 @@ export function paymentSettingsProblem(input: {
   minOnlineCreditCentavos: number;
   topupMinCentavos: number;
   topupMaxCentavos: number;
+  /** F6.3: how long a Xendit checkout stays open; checked when given (the form always gives it). */
+  xenditPaymentExpiryMinutes?: number;
 }): string | null {
   const name = input.gcashAccountName.trim();
   const number = input.gcashNumber.replace(/[\s-]/g, "");
@@ -15,6 +27,12 @@ export function paymentSettingsProblem(input: {
   if (amounts.some((value) => !Number.isFinite(value) || value < 0)) return "Enter each amount in pesos, e.g. 200.";
   if (input.topupMinCentavos <= 0 || input.topupMaxCentavos < input.topupMinCentavos) {
     return "The smallest top-up must be above zero and not more than the largest.";
+  }
+  if (input.xenditPaymentExpiryMinutes !== undefined) {
+    const minutes = input.xenditPaymentExpiryMinutes;
+    if (!Number.isInteger(minutes) || minutes < XENDIT_EXPIRY_MIN_MINUTES || minutes > XENDIT_EXPIRY_MAX_MINUTES) {
+      return "Set the payment expiry between 10 and 1,440 minutes.";
+    }
   }
   return null;
 }

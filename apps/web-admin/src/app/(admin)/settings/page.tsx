@@ -56,7 +56,8 @@ export default async function SettingsPage() {
       <Card>
         <CardTitle className="mb-1">Rider top-ups</CardTitle>
         <p className="mb-4 text-xs text-ink-muted">
-          Riders prepay commission credit by sending GCash to Norte. Every change here is saved with your name.
+          Riders prepay commission credit with GCash, through Xendit or by sending it to Norte. Every change here
+          is saved with your name.
         </p>
         {loadError || !settings ? (
           <Notice tone="danger" title="Couldn't load settings">

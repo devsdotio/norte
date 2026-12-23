@@ -112,19 +112,30 @@ Riders collect cash at the door, so Norte takes its commission from **prepaid cr
 
 | Step | What happens | Ledger row |
 |------|--------------|------------|
-| Top up | Rider sends GCash to Norte's account and enters the amount + **GCash reference number** (no screenshot: rider photos are camera-only, and ops checks the number in Norte's GCash history). An admin approves, or rejects with a reason. Xendit later. | `topup` |
+| Top up | Rider sends GCash to Norte's account and enters the amount + **GCash reference number** (no screenshot: rider photos are camera-only, and ops checks the number in Norte's GCash history). An admin types the amount seen there (it must equal the rider's) and approves, or rejects with a reason. **Or** the rider pays with GCash through Xendit (below), credited automatically. | `topup` |
 | Accept a job | The job's commission (12% of the locked delivery fee) is held from available credit. Refused if available credit is lower. | `hold` |
 | Delivered | The hold becomes the commission charge. | `release` + `commission` |
 | Cancelled | The hold is released. | `release` |
 | Ops correction | Admin adjusts with a reason; logged. | `adjustment` |
 
 - **Available credit = the sum of the ledger rows** (a hold is a negative row until its release). Never negative; there is no editable balance column.
-- Limits live in `payment_settings` (ops-editable): ₱200 to go online, top-ups ₱100–₱5,000, at most 3 waiting per rider; a GCash reference can be claimed once.
+- Limits live in `payment_settings` (ops-editable): ₱200 to go online, top-ups ₱100–₱5,000, at most 3 manual top-ups waiting per rider (and one unpaid Xendit payment at a time); a GCash reference can be claimed once.
 - Errands a rider accepted before credit shipped (2026-12-04) have no hold and are not charged.
 - **Go online** needs available credit ≥ **₱200** (`PHASE1_BOGO.commissionWalletMinBalancePhp`).
 - Rows carry `job_kind` + `job_id`, so later modules (rides) charge commission the same way.
 - Credit is not withdrawable in Phase 1; refunds of unused credit are an ops decision.
 - **Planned (ADR-039):** new ledger entries `promo` (Norte pays the rider a customer's discount), `bonus` (weekly goal, rider referral) and `commission_waived` (milestone free jobs: the hold is ₱0 and the waived amount is recorded). Promo and bonus credit is counted apart from top-ups so it can be **cashed out later** once payouts exist; until then it is available credit like any other (it counts toward the ₱200 online minimum).
+
+### Xendit top-ups (ADR-053; built, off by default, not live)
+
+1. The rider picks an amount and pays on Xendit's GCash checkout (`xendit-topup`). Tapping Pay again with the same amount reopens an unpaid checkout; another amount cancels it first.
+2. Xendit notifies `xendit-webhook`, which **fetches the payment from Xendit** and settles it: status, amount, PHP and reference id must match. One `topup` ledger row per top-up, however often it is settled.
+3. A paid payment that doesn't match gets status `review` ("Being checked by Norte"): no credit until ops adds what was paid or closes it with a note.
+4. **Fee:** Norte's cost. Credit = the requested amount; `fee_centavos` is recorded by reconciliation.
+5. **Sweep** (every 10 minutes): unpaid payments older than 5 minutes are re-checked, so a missed notification is still credited.
+6. **Daily reconciliation** (03:00 Manila, the previous day): lists Xendit's transactions and records findings for ops (paid but not credited, credited but not paid, amount mismatch, reversed or refunded, still in review). Reversals are not automatic: ops corrects with `admin_adjust_rider_credit`.
+
+Ops switches Xendit and manual top-ups on or off in admin Settings. Setup: `README.md` → Xendit top-ups.
 
 ## Rewards and discounts (planned, ADR-039)
 

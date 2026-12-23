@@ -1,4 +1,11 @@
-import { canGoOnlineWithCredit, creditEntryLabel, type CreditEntry, type TopupStatus } from "@norte/shared";
+import {
+  canGoOnlineWithCredit,
+  creditEntryLabel,
+  topupStatusLabel,
+  type CreditEntry,
+  type TopupMethod,
+  type TopupStatus,
+} from "@norte/shared";
 
 import { pesoFromCentavos } from "../shared/money";
 
@@ -38,15 +45,20 @@ export function creditHistoryLine(row: { entry: CreditEntry; amountCentavos: num
   };
 }
 
-/** Top-up status words and pill tone for the rider. */
-export function topupStatusForRider(status: TopupStatus): { label: string; tone: "muted" | "blue" | "danger" } {
+/** Top-up status words (shared `topupStatusLabel`, F6.3) and pill tone for the rider. */
+export function topupStatusForRider(
+  status: TopupStatus,
+  method: TopupMethod = "gcash_manual",
+): { label: string; tone: "muted" | "blue" | "danger" } {
+  const label = topupStatusLabel(status, method);
   switch (status) {
     case "approved":
-      return { label: "Added", tone: "blue" };
+      return { label, tone: "blue" };
     case "rejected":
-      return { label: "Not added", tone: "danger" };
+    case "failed":
+      return { label, tone: "danger" };
     default:
-      return { label: "Waiting for Norte", tone: "muted" };
+      return { label, tone: "muted" };
   }
 }
 

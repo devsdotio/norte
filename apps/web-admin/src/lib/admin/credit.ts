@@ -23,6 +23,10 @@ export type PaymentSettings = {
   minOnlineCreditCentavos: number;
   topupMinCentavos: number;
   topupMaxCentavos: number;
+  /** F6.3: Pay with GCash through Xendit, the manual GCash path, and how long a Xendit checkout stays open. */
+  xenditTopupsEnabled: boolean;
+  manualTopupsEnabled: boolean;
+  xenditPaymentExpiryMinutes: number;
   updatedAt: string;
 };
 
@@ -32,7 +36,8 @@ export type TopupRow = {
   riderName: string;
   riderPhone: string | null;
   amountCentavos: number;
-  gcashReference: string;
+  /** Manual top-ups always have one; the column is nullable since Xendit rows (20260104090000). */
+  gcashReference: string | null;
   status: TopupStatus;
   reviewNote: string | null;
   reviewedAt: string | null;
@@ -47,7 +52,7 @@ type TopupDbRow = {
   id: string;
   rider_id: string;
   amount_centavos: number;
-  gcash_reference: string;
+  gcash_reference: string | null;
   status: string;
   review_note: string | null;
   reviewed_at: string | null;
@@ -85,7 +90,9 @@ export async function fetchPaymentSettings(): Promise<PaymentSettings> {
   await assertAdmin();
   const { data, error } = await createServiceClient()
     .from("payment_settings")
-    .select("gcash_account_name, gcash_number, min_online_credit_centavos, topup_min_centavos, topup_max_centavos, updated_at")
+    .select(
+      "gcash_account_name, gcash_number, min_online_credit_centavos, topup_min_centavos, topup_max_centavos, xendit_topups_enabled, manual_topups_enabled, xendit_payment_expiry_minutes, updated_at",
+    )
     .eq("id", true)
     .single();
 
@@ -98,6 +105,9 @@ export async function fetchPaymentSettings(): Promise<PaymentSettings> {
     minOnlineCreditCentavos: Number(data.min_online_credit_centavos),
     topupMinCentavos: Number(data.topup_min_centavos),
     topupMaxCentavos: Number(data.topup_max_centavos),
+    xenditTopupsEnabled: Boolean(data.xendit_topups_enabled),
+    manualTopupsEnabled: Boolean(data.manual_topups_enabled),
+    xenditPaymentExpiryMinutes: Number(data.xendit_payment_expiry_minutes),
     updatedAt: data.updated_at,
   };
 }
@@ -137,6 +147,7 @@ export async function fetchPendingTopups(limit = 100): Promise<TopupRow[]> {
   const { data, error } = await createServiceClient()
     .from("rider_credit_topups")
     .select(TOPUP_SELECT)
+    .eq("method", "gcash_manual")
     .eq("status", "pending")
     .order("created_at", { ascending: true })
     .limit(limit);
@@ -153,6 +164,7 @@ export async function fetchReviewedTopups(limit = 30): Promise<TopupRow[]> {
   const { data, error } = await createServiceClient()
     .from("rider_credit_topups")
     .select(TOPUP_SELECT)
+    .eq("method", "gcash_manual")
     .neq("status", "pending")
     .order("reviewed_at", { ascending: false })
     .limit(limit);
@@ -169,6 +181,7 @@ export async function countPendingTopups(): Promise<number> {
   const { count, error } = await createServiceClient()
     .from("rider_credit_topups")
     .select("id", { count: "exact", head: true })
+    .eq("method", "gcash_manual")
     .eq("status", "pending");
 
   if (error) {
@@ -199,13 +212,23 @@ export async function fetchCreditBalances(riderIds: string[]): Promise<Map<strin
   return balances;
 }
 
-export async function reviewTopup(topupId: string, approve: boolean, note: string): Promise<void> {
+/**
+ * Manual top-ups only. Approving passes the amount ops sees in Norte's GCash history; the RPC refuses it unless it
+ * equals the rider's amount (F6.3, 20260104090000).
+ */
+export async function reviewTopup(
+  topupId: string,
+  approve: boolean,
+  note: string,
+  verifiedAmountCentavos?: number,
+): Promise<void> {
   const admin = await assertAdmin();
   const { error } = await createServiceClient().rpc("admin_review_topup", {
     p_admin_id: admin.userId,
     p_topup_id: topupId,
     p_approve: approve,
     p_note: note.trim() || null,
+    p_verified_amount_centavos: approve ? (verifiedAmountCentavos ?? null) : null,
   });
 
   if (error) {
@@ -227,13 +250,19 @@ export async function adjustRiderCredit(riderId: string, amountCentavos: number,
   }
 }
 
-export async function savePaymentSettings(input: {
+export type PaymentSettingsInput = {
   gcashAccountName: string;
   gcashNumber: string;
   minOnlineCreditCentavos: number;
   topupMinCentavos: number;
   topupMaxCentavos: number;
-}): Promise<void> {
+  xenditTopupsEnabled: boolean;
+  manualTopupsEnabled: boolean;
+  xenditPaymentExpiryMinutes: number;
+};
+
+/** `admin_set_payment_settings` checks the same rules, the expiry range (10–1,440 minutes) included. */
+export async function savePaymentSettings(input: PaymentSettingsInput): Promise<void> {
   const admin = await assertAdmin();
   const { error } = await createServiceClient().rpc("admin_set_payment_settings", {
     p_admin_id: admin.userId,
@@ -242,6 +271,9 @@ export async function savePaymentSettings(input: {
     p_min_online_credit_centavos: input.minOnlineCreditCentavos,
     p_topup_min_centavos: input.topupMinCentavos,
     p_topup_max_centavos: input.topupMaxCentavos,
+    p_xendit_topups_enabled: input.xenditTopupsEnabled,
+    p_manual_topups_enabled: input.manualTopupsEnabled,
+    p_xendit_payment_expiry_minutes: input.xenditPaymentExpiryMinutes,
   });
 
   if (error) {
@@ -298,6 +330,203 @@ export async function saveCustomerTrustSettings(input: AdminCustomerTrustSetting
     p_goods_cap_centavos: input.goodsCapCentavos,
     p_until_delivered: input.untilDelivered,
     p_wrong_pin_flag_reports: input.wrongPinFlagReports,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+/*
+ * F6.3 — Xendit top-ups (ADR-053). Credited by Norte once it confirms the payment with Xendit; ops only sees them,
+ * resolves the ones in review, and resolves what the reconciliation finds.
+ */
+
+export type XenditTopupRow = {
+  id: string;
+  riderId: string;
+  riderName: string;
+  riderPhone: string | null;
+  amountCentavos: number;
+  status: TopupStatus;
+  paymentRequestId: string | null;
+  paidAt: string | null;
+  paidAmountCentavos: number | null;
+  paidCurrency: string | null;
+  /** Xendit's fee: Norte's cost, recorded, never taken off the credit. */
+  feeCentavos: number | null;
+  flag: string | null;
+  resolvedNote: string | null;
+  createdAt: string;
+};
+
+type XenditTopupDbRow = {
+  id: string;
+  rider_id: string;
+  amount_centavos: number;
+  status: string;
+  xendit_payment_request_id: string | null;
+  paid_at: string | null;
+  paid_amount_centavos: number | null;
+  paid_currency: string | null;
+  fee_centavos: number | null;
+  flag: string | null;
+  resolved_note: string | null;
+  created_at: string;
+  rider: ProfileJoin | ProfileJoin[] | null;
+};
+
+const XENDIT_TOPUP_SELECT = `
+  id, rider_id, amount_centavos, status, xendit_payment_request_id, paid_at, paid_amount_centavos, paid_currency,
+  fee_centavos, flag, resolved_note, created_at,
+  rider:profiles!rider_credit_topups_rider_id_fkey ( display_name, phone )
+`;
+
+function nullableNumber(value: number | null): number | null {
+  return value === null || value === undefined ? null : Number(value);
+}
+
+function toXenditTopupRow(row: XenditTopupDbRow): XenditTopupRow {
+  const rider = one(row.rider);
+  return {
+    id: row.id,
+    riderId: row.rider_id,
+    riderName: rider?.display_name?.trim() || rider?.phone?.trim() || "Rider",
+    riderPhone: rider?.phone ?? null,
+    amountCentavos: Number(row.amount_centavos),
+    status: isTopupStatus(row.status) ? row.status : "pending",
+    paymentRequestId: row.xendit_payment_request_id,
+    paidAt: row.paid_at,
+    paidAmountCentavos: nullableNumber(row.paid_amount_centavos),
+    paidCurrency: row.paid_currency,
+    feeCentavos: nullableNumber(row.fee_centavos),
+    flag: row.flag,
+    resolvedNote: row.resolved_note,
+    createdAt: row.created_at,
+  };
+}
+
+/** The latest Xendit payments, newest first. */
+export async function fetchXenditTopups(limit = 100): Promise<XenditTopupRow[]> {
+  await assertAdmin();
+  const { data, error } = await createServiceClient()
+    .from("rider_credit_topups")
+    .select(XENDIT_TOPUP_SELECT)
+    .eq("method", "xendit")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return ((data ?? []) as XenditTopupDbRow[]).map(toXenditTopupRow);
+}
+
+/** Xendit payments confirmed with a different amount, currency or reference: not credited until ops decides. */
+export async function fetchTopupsInReview(limit = 100): Promise<XenditTopupRow[]> {
+  await assertAdmin();
+  const { data, error } = await createServiceClient()
+    .from("rider_credit_topups")
+    .select(XENDIT_TOPUP_SELECT)
+    .eq("method", "xendit")
+    .eq("status", "review")
+    .order("created_at", { ascending: true })
+    .limit(limit);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return ((data ?? []) as XenditTopupDbRow[]).map(toXenditTopupRow);
+}
+
+export type ReconciliationItemKind =
+  | "xendit_paid_not_credited"
+  | "credited_not_paid"
+  | "amount_mismatch"
+  | "reversed"
+  | "open_review";
+
+/** Ops words for what the reconciliation found (`xendit_reconciliation_items.kind`). */
+export const reconciliationItemLabel: Record<ReconciliationItemKind, string> = {
+  xendit_paid_not_credited: "Paid at Xendit, not credited",
+  credited_not_paid: "Credited, not paid at Xendit",
+  amount_mismatch: "Amounts differ",
+  reversed: "Reversed at Xendit",
+  open_review: "Still in review",
+};
+
+export type ReconciliationItemRow = {
+  id: string;
+  kind: ReconciliationItemKind | null;
+  rawKind: string;
+  paymentRequestId: string | null;
+  topupId: string | null;
+  xenditAmountCentavos: number | null;
+  norteAmountCentavos: number | null;
+  createdAt: string;
+};
+
+type ReconciliationItemDbRow = {
+  id: string;
+  kind: string;
+  payment_request_id: string | null;
+  topup_id: string | null;
+  xendit_amount_centavos: number | null;
+  norte_amount_centavos: number | null;
+  created_at: string;
+};
+
+function isReconciliationItemKind(value: string): value is ReconciliationItemKind {
+  return Object.prototype.hasOwnProperty.call(reconciliationItemLabel, value);
+}
+
+/** What the reconciliation found and nobody has resolved yet, newest first. */
+export async function fetchOpenReconciliationItems(limit = 100): Promise<ReconciliationItemRow[]> {
+  await assertAdmin();
+  const { data, error } = await createServiceClient()
+    .from("xendit_reconciliation_items")
+    .select("id, kind, payment_request_id, topup_id, xendit_amount_centavos, norte_amount_centavos, created_at")
+    .is("resolved_at", null)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+  return ((data ?? []) as ReconciliationItemDbRow[]).map((row) => ({
+    id: row.id,
+    kind: isReconciliationItemKind(row.kind) ? row.kind : null,
+    rawKind: row.kind,
+    paymentRequestId: row.payment_request_id,
+    topupId: row.topup_id,
+    xenditAmountCentavos: nullableNumber(row.xendit_amount_centavos),
+    norteAmountCentavos: nullableNumber(row.norte_amount_centavos),
+    createdAt: row.created_at,
+  }));
+}
+
+/** Credit a top-up in review (the paid amount) or close it without credit; a note of 10+ characters either way. */
+export async function resolveTopupReview(topupId: string, credit: boolean, note: string): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_resolve_topup_review", {
+    p_admin_id: admin.userId,
+    p_topup_id: topupId,
+    p_credit: credit,
+    p_note: note.trim(),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+/** Mark a reconciliation finding as handled, with a note of what was done. */
+export async function resolveReconciliationItem(itemId: string, note: string): Promise<void> {
+  const admin = await assertAdmin();
+  const { error } = await createServiceClient().rpc("admin_resolve_reconciliation_item", {
+    p_admin_id: admin.userId,
+    p_item_id: itemId,
+    p_note: note.trim(),
   });
 
   if (error) {

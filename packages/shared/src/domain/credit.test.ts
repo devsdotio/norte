@@ -17,7 +17,7 @@ import {
   isValidGcashReference,
   normalizeGcashReference,
   topupRequestProblem,
-  topupStatusLabel,
+  topupStatusAdminLabel,
 } from "./credit";
 
 const limits = { minCentavos: 10_000, maxCentavos: 500_000 };
@@ -25,9 +25,9 @@ const limits = { minCentavos: 10_000, maxCentavos: 500_000 };
 describe("credit ledger", () => {
   it("entry and status values match the database", () => {
     expect(Object.values(CreditEntry)).toEqual(["topup", "hold", "release", "commission", "adjustment"]);
-    expect(Object.values(TopupStatus)).toEqual(["pending", "approved", "rejected"]);
+    expect(Object.values(TopupStatus)).toEqual(["pending", "approved", "rejected", "expired", "failed", "cancelled", "review"]);
     for (const entry of Object.values(CreditEntry)) expect(creditEntryLabel[entry]).toBeTruthy();
-    for (const status of Object.values(TopupStatus)) expect(topupStatusLabel[status]).toBeTruthy();
+    for (const status of Object.values(TopupStatus)) expect(topupStatusAdminLabel[status]).toBeTruthy();
   });
 
   it("balance is the sum of the rows through a whole job", () => {
