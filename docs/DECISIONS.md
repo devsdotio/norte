@@ -205,6 +205,8 @@ The delivery fee is charged per delivery and depends on distance. **Ops sets the
 - **Default:** every zone is seeded as **flat ₱55, store → drop-off**, so nothing changes until ops edits the zone.
 - Tracked as **F3.3** (quotes, both services), **F3.1** (map pins) and **F7.5** (fare configuration).
 
+**Addendum 2026-12-23 (decided by Rendyll; `20260105090000`, not on hosted yet):** the Bogo fare is not final, so ops can still change it in web-admin, but not by accident. A change needs a reason, a side-by-side review and the typed zone name, and `admin_set_zone_fare` enforces the reason, the name, the reviewed version and a real change, so a direct call needs the same confirmation. **Confirmation only:** no waiting period and no second approver while there is one admin; the new fare applies to the next quote. Spec: `docs/superpowers/specs/2026-12-23-fare-change-confirmation-design.md`.
+
 
 ## ADR-027 — Two ways to get a rider: "Pick my rider" or "Fastest rider"
 
