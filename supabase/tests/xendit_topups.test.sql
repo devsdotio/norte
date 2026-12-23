@@ -338,13 +338,13 @@ select is((select status from public.rider_credit_topups where id = (select id f
 -- A late start-failure report for a payment whose checkout is already attached leaves it to the webhook / sweep.
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-4000-8000-000000003402');
-insert into xt select 'G', id from public.rider_start_xendit_topup(17000);
+insert into xt select 'G0', id from public.rider_start_xendit_topup(17000);
 reset role;
 select pg_temp.act_as_service();
-select public.xendit_attach_payment_request((select id from xt where k = 'G'), 'pr-3428', 'https://checkout.test/3428', null);
-select public.xendit_mark_start_failed((select id from xt where k = 'G'), 'timed out after Xendit answered');
+select public.xendit_attach_payment_request((select id from xt where k = 'G0'), 'pr-3428', 'https://checkout.test/3428', null);
+select public.xendit_mark_start_failed((select id from xt where k = 'G0'), 'timed out after Xendit answered');
 select is(
-  (select row(status, flag is null)::text from public.rider_credit_topups where id = (select id from xt where k = 'G')),
+  (select row(status, flag is null)::text from public.rider_credit_topups where id = (select id from xt where k = 'G0')),
   '(pending,t)', 'a pending payment with a payment request attached is not marked failed');
 
 -- A double tap: the first tap's payment request isn't attached yet; the second gets the same row back.
