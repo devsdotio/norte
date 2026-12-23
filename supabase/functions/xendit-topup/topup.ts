@@ -8,11 +8,12 @@
  * 2. A row with a checkout already is returned as it is. Otherwise Xendit is asked for a GCash payment request,
  *    with `Idempotency-key` = the row's `xendit_reference_id`, so a second call for the same row gets the same
  *    request back.
- * 3. `xendit_attach_payment_request` (service key) stores the request id, checkout URL and expiry.
+ * 3. `xendit_attach_payment_request` (service key) stores the request id, checkout URL and expiry; the row is then
+ *    re-read as the rider and its checkout returned only if it is still pending.
  *
  * Xendit failing → `xendit_mark_start_failed` (a short generic reason: the rider can read it) and 502.
- * Another call already attaching the same row (a double tap) → the row is re-read as the rider; it never ends
- * `failed` from here.
+ * Another call already attaching the same row (a double tap: attach says `already attached`, or Xendit answers 409
+ * for the shared Idempotency-key) → the row is re-read as the rider; it never ends `failed` from here.
  *
  * Logs ids and statuses only. No dependencies, like send-push: tested with `pnpm test:functions`.
  */
@@ -214,6 +215,11 @@ export async function handleTopup(request: Request, deps: TopupDeps): Promise<Re
       description: DESCRIPTION,
     });
   } catch (e) {
+    // 409: another call holds the same Idempotency-key (a double tap). Its row isn't ours to fail.
+    if (e instanceof XenditError && e.status === 409) {
+      deps.log(`${TAG} ${id} create answered 409: another call is creating it`);
+      return await reread(deps, rider, id);
+    }
     const reason = e instanceof XenditError ? `xendit ${e.status}` : "xendit error";
     deps.log(`${TAG} ${id} create failed: ${reason}`);
     await markStartFailed(deps, id, reason);
@@ -245,7 +251,9 @@ export async function handleTopup(request: Request, deps: TopupDeps): Promise<Re
     deps.log(`${TAG} ${id} attach failed: ${attach.status}`);
     return json({ error: ERRORS.generic }, 502);
   }
-  return json({ topupId: id, checkoutUrl: payment.checkoutUrl });
+  // A concurrent tap may have cancelled or failed the row meanwhile (attach records whatever the status):
+  // hand out the checkout only if the row is still pending.
+  return await reread(deps, rider, id);
 }
 
 async function markStartFailed(deps: TopupDeps, id: string, reason: string): Promise<void> {

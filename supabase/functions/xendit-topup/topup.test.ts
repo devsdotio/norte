@@ -56,6 +56,8 @@ function fakeServer(opts: {
   reread?: Answer;
 } = {}) {
   const calls: Call[] = [];
+  /** What attach stored, so the default re-read sees the row as the database would. */
+  let attachedUrl: string | null = null;
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     const body = init?.body ? JSON.parse(String(init.body)) : null;
@@ -66,13 +68,20 @@ function fakeServer(opts: {
       return reply(opts.start ?? { status: 200, body: row() });
     }
     if (url === `${SUPABASE_URL}/rest/v1/rpc/xendit_attach_payment_request`) {
-      return reply(opts.attach ?? { status: 204 });
+      const answer = opts.attach ?? { status: 204 };
+      if (answer.status < 300) attachedUrl = body.p_checkout_url;
+      return reply(answer);
     }
     if (url === `${SUPABASE_URL}/rest/v1/rpc/xendit_mark_start_failed`) {
       return reply(opts.markFailed ?? { status: 204 });
     }
     if (url.startsWith(`${SUPABASE_URL}/rest/v1/rider_credit_topups?`)) {
-      return reply(opts.reread ?? { status: 200, body: [] });
+      return reply(
+        opts.reread ?? {
+          status: 200,
+          body: attachedUrl ? [{ id: TOPUP_ID, status: "pending", checkout_url: attachedUrl }] : [],
+        },
+      );
     }
     if (url === `${XENDIT_API_URL}/v3/payment_requests`) {
       if (opts.xendit === "unreachable") throw new TypeError("network down");
@@ -304,6 +313,44 @@ describe("handleTopup", () => {
   });
 
   describe("a double tap (another call is setting the payment up)", () => {
+    it("Xendit 409 on a reused row → no mark-failed, re-read", async () => {
+      const { calls, fetchFn } = fakeServer({
+        xendit: { status: 409, body: { error_code: "DUPLICATE_ERROR" } },
+        reread: {
+          status: 200,
+          body: [{ id: TOPUP_ID, status: "pending", checkout_url: "https://checkout.xendit.co/pr-abc" }],
+        },
+      });
+      const res = await handleTopup(post(), deps(fetchFn));
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { topupId: TOPUP_ID, checkoutUrl: "https://checkout.xendit.co/pr-abc" });
+      assert.equal(callsTo(calls, "/rpc/xendit_mark_start_failed").length, 0);
+      assert.equal(callsTo(calls, "/rpc/xendit_attach_payment_request").length, 0);
+      assert.equal(callsTo(calls, "/rest/v1/rider_credit_topups?")[0].headers.get("authorization"), RIDER_JWT);
+    });
+
+    it("attach succeeds but row is now cancelled → 409 ended", async () => {
+      const { calls, fetchFn } = fakeServer({
+        reread: {
+          status: 200,
+          body: [{ id: TOPUP_ID, status: "cancelled", checkout_url: "https://checkout.xendit.co/pr-abc" }],
+        },
+      });
+      const res = await handleTopup(post(), deps(fetchFn));
+      assert.equal(res.status, 409);
+      assert.deepEqual(await res.json(), { error: "That payment has ended. Tap Pay with GCash to start again." });
+      assert.equal(callsTo(calls, "/rpc/xendit_attach_payment_request").length, 1);
+      assert.equal(callsTo(calls, "/rpc/xendit_mark_start_failed").length, 0);
+    });
+
+    it("attach succeeds but row is now failed → 409 ended", async () => {
+      const { fetchFn } = fakeServer({
+        reread: { status: 200, body: [{ id: TOPUP_ID, status: "failed", checkout_url: "https://checkout.xendit.co/pr-abc" }] },
+      });
+      const res = await handleTopup(post(), deps(fetchFn));
+      assert.equal(res.status, 409);
+    });
+
     it("attach raising already attached re-reads the row as the rider and returns its checkout", async () => {
       const { calls, fetchFn } = fakeServer({
         attach: { status: 400, body: { code: "P0001", message: "already attached" } },
