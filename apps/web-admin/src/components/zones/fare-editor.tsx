@@ -13,22 +13,26 @@ import {
   type FareConfigErrors,
 } from "@norte/shared";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useId, useMemo, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 
 import { saveZoneFareAction } from "@/app/(admin)/zones/actions";
+import { peso } from "@/components/credit/money";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { FareReviewStep } from "@/components/zones/fare-review-step";
-import { FARE_REASON_MAX, FARE_REASON_MIN, FARE_REVIEW_KM, fareChangeReview } from "@/lib/admin/fare-review";
+import {
+  FARE_REASON_MAX,
+  FARE_REASON_MIN,
+  FARE_REVIEW_KM,
+  fareChangeReview,
+  fareReasonLength,
+} from "@/lib/admin/fare-review";
 import { cn } from "@/lib/utils";
 
 const inputClass =
   "h-10 w-full rounded-xl border border-transparent bg-surface-muted px-3 text-sm text-ink shadow-well outline-none " +
   "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none " +
   "focus:ring-4 focus:ring-info/15 aria-[invalid=true]:border-danger";
-
-const peso = (centavos: number) =>
-  `₱${(centavos / 100).toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
 /** Text the admin types, kept as text so a half-typed number is not lost. */
 type Draft = {
@@ -215,6 +219,8 @@ export function FareEditor({
   initial: FareConfig;
 }) {
   const [step, setStep] = useState<Step>("view");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const firstRender = useRef(true);
   const [base, setBase] = useState<Base>({ versionId, config: initial });
   const [draft, setDraft] = useState<Draft>(() => toDraft(initial));
   const [note, setNote] = useState("");
@@ -230,8 +236,18 @@ export function FareEditor({
   // Only a valid draft is reviewed: the review prices it.
   const review = useMemo(() => (valid ? fareChangeReview(base.config, config) : null), [valid, base, config]);
   const changed = review?.changed ?? false;
-  const reasonLength = note.trim().length;
+  const reasonLength = fareReasonLength(note);
   const reasonOk = reasonLength >= FARE_REASON_MIN && reasonLength <= FARE_REASON_MAX;
+
+  // The button that was pressed unmounts on every step change: move focus to the new step's heading
+  // (or the "Saved" notice) so keyboard and screen-reader users keep their place. Not on page load.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    rootRef.current?.querySelector<HTMLElement>("[data-step-heading]")?.focus();
+  }, [step, saved]);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
@@ -276,17 +292,19 @@ export function FareEditor({
 
   if (step === "view") {
     return (
-      <div className="space-y-4">
+      <div ref={rootRef} className="space-y-4">
         <div className="rounded-2xl bg-surface-muted/60 p-3">
           <p className="text-xs font-semibold text-ink">Fee by distance now</p>
           <FeeGrid config={initial} label="Current fee by distance" />
           <p className="mt-2 text-[11px] text-ink-muted">{describeServiceFee(initial.serviceFeeBands)}.</p>
         </div>
         {saved ? (
-          <Notice tone="success">
+          <div data-step-heading tabIndex={-1} className="outline-none">
+            <Notice tone="success">
             Saved. New quotes for {zoneName} use this fare; errands already priced keep their fee. The new version is
             in History below.
-          </Notice>
+            </Notice>
+          </div>
         ) : null}
         <div className="flex justify-end">
           <Button variant="outline" onClick={startChange}>
@@ -300,6 +318,7 @@ export function FareEditor({
 
   if (step === "review" && review) {
     return (
+      <div ref={rootRef}>
       <FareReviewStep
         zoneName={zoneName}
         rules={review.rules}
@@ -319,12 +338,15 @@ export function FareEditor({
         // A refused save revalidates the page; a newer versionId means this review can never be saved.
         onStartAgain={versionId !== base.versionId ? startChange : undefined}
       />
+      </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Step 1 of 3 · Edit the fare</p>
+    <div ref={rootRef} className="space-y-4">
+      <h3 data-step-heading tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-ink-muted outline-none">
+        Step 1 of 3 · Edit the fare
+      </h3>
       <Segmented
         label="Pricing model"
         value={draft.pricingModel}

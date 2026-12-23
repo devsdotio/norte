@@ -21,7 +21,7 @@ const KNOWN: readonly [RegExp, string][] = [
   [/keep the reason under 500 characters/i, "Keep the reason under 500 characters."],
   [/type the zone's name exactly/i, "Type the zone's name exactly as shown, with the same capital letters."],
   [/fare changed since you opened it/i,
-    "The fare changed since you opened it. Refresh the page and review the change again."],
+    "The fare changed since you opened it. Start again from the latest fare, then review the change."],
   [/same as the current fare/i, "This is the same as the current fare. Change at least one value, or cancel."],
   [/^zone not found/i, "That zone no longer exists. Refresh the page to see the latest."],
   [/case not found/i, "We couldn't find that case. Refresh the page to see the latest."],

@@ -9,6 +9,8 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-23 · `apps/web-admin/src/lib/friendly-error-fares.test.ts` · "The fare changed since you opened it. Reload and review again." · the stale-fare message now points to the Start again from the latest fare button (added in #102) instead of "Refresh the page"; expected regex changed to match. `apps/mobile/src/lib/zone-fare.test.ts` · mock only · `select`/`eq`/`from` now record their calls for the new filter test; existing assertions unchanged
+
 - 2026-12-19 · `apps/mobile/.maestro/subflows/rider-accept.yaml` · accept step · with a job in progress Accept is now off with "Finish your current job…" (one job at a time); the step taps Accept only when that line is not shown. Assertions unchanged
 
 - 2026-12-19 · `apps/mobile/src/features/rider/home-state.test.ts` · "puts a new pick first, even during a job" · one job at a time: rider Home now shows the job in hand before a new pick (the server allows one open errand per rider, and Accept is off while a job is in progress); replaced by "shows the job in hand first, even with a new pick (one job at a time)", plus "shows a new pick when there is no job in hand"
