@@ -32,9 +32,17 @@ grant execute on function pg_temp.as_(text) to public;
 create function pg_temp.eid(p_desc text) returns uuid language sql security definer as
   'select id from public.errands where description = p_desc';
 grant execute on function pg_temp.eid(text) to public;
-create function pg_temp.set_fare(p_config jsonb) returns void language sql security definer as
-  $$select public.admin_set_zone_fare(pg_temp.u('a1'), (select id from public.service_zones where slug = 'bogo-city'),
-      p_config, 'test')$$;
+-- F7.5: a change needs a reason, the current version and the zone name. A fare equal to the one in
+-- force is refused; here that only means the fare wanted is already set (fresh database), so it is skipped.
+create function pg_temp.set_fare(p_config jsonb) returns void language plpgsql security definer as $$
+begin
+  perform public.admin_set_zone_fare(pg_temp.u('a1'), z.id, p_config, 'test fare setup',
+      (select c.id from public.zone_fare_config as c where c.zone_id = z.id order by c.created_at desc, c.id desc limit 1),
+      z.name)
+  from public.service_zones as z where z.slug = 'bogo-city';
+exception when sqlstate 'P0001' then
+  if sqlerrm <> 'This is the same as the current fare.' then raise; end if;
+end $$;
 grant execute on function pg_temp.set_fare(jsonb) to public;
 -- A Pabili from a quote: store about 1 km from the drop-off, inside Bogo.
 create function pg_temp.order_(p_desc text) returns uuid language sql as $$

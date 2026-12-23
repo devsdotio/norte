@@ -76,6 +76,14 @@ grant execute on function pg_temp.st(text) to public;
 create function pg_temp.bogo() returns uuid language sql security definer as
   $$select id from public.service_zones where slug = 'bogo-city'$$;
 grant execute on function pg_temp.bogo() to public;
+-- F7.5: admin_set_zone_fare takes the zone's newest version and its name (callable by every actor here,
+-- so the refusals below are the RPC's, not these helpers').
+create function pg_temp.fare_ver() returns uuid language sql security definer as
+  $$select id from public.zone_fare_config where zone_id = pg_temp.bogo() order by created_at desc, id desc limit 1$$;
+grant execute on function pg_temp.fare_ver() to public;
+create function pg_temp.zname() returns text language sql security definer as
+  $$select name from public.service_zones where slug = 'bogo-city'$$;
+grant execute on function pg_temp.zname() to public;
 create function pg_temp.kyc_at() returns timestamptz language sql security definer as
   $$select kyc_submitted_at from public.rider_profiles where profile_id = pg_temp.u('r_pend')$$;
 grant execute on function pg_temp.kyc_at() to public;
@@ -122,19 +130,26 @@ update public.rider_presence set online = false;
 
 -- 0. Admin settings: adm succeeds, notadm and a signed-in caller are refused -------------------------
 set local role service_role;
-select lives_ok($$select public.admin_set_zone_fare(pg_temp.u('adm'), pg_temp.bogo(), '{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500}', 'test')$$, 'admin_set_zone_fare works for adm');
+-- F7.5: a fare equal to the one in force is refused, so start from a known ₱55 (skipping that refusal when
+-- it is already in force) and change it to ₱56.
+do $fare$ begin
+  perform public.admin_set_zone_fare(pg_temp.u('adm'), pg_temp.bogo(), '{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500}', 'test fare setup', pg_temp.fare_ver(), pg_temp.zname());
+exception when sqlstate 'P0001' then
+  if sqlerrm <> 'This is the same as the current fare.' then raise; end if;
+end $fare$;
+select lives_ok($$select public.admin_set_zone_fare(pg_temp.u('adm'), pg_temp.bogo(), '{"pricing_model":"flat","base_fee_centavos":5600,"no_store_fee_centavos":5600}', 'test fare change', pg_temp.fare_ver(), pg_temp.zname())$$, 'admin_set_zone_fare works for adm');
 select lives_ok($$select public.admin_set_customer_trust_settings(pg_temp.u('adm'), 30000, 2, 2)$$, 'admin_set_customer_trust_settings works for adm');
 select lives_ok($$select public.admin_set_payment_settings(pg_temp.u('adm'), 'Norte Express', '09171234567', 20000, 10000, 500000)$$, 'admin_set_payment_settings works for adm');
 select lives_ok($$select public.admin_set_customer_status(pg_temp.u('adm'), pg_temp.u('c_susp'), 'suspended', 'Fake orders reported twice')$$, 'admin_set_customer_status works for adm');
 insert into snap values ('fares', pg_temp.q(format('select count(*) from public.zone_fare_config where zone_id = %L', pg_temp.bogo())));
 
-select throws_ok($$select public.admin_set_zone_fare(pg_temp.u('c_other'), pg_temp.bogo(), '{"pricing_model":"flat","base_fee_centavos":100,"no_store_fee_centavos":100}', 'cheap')$$, null, null, 'admin_set_zone_fare refuses notadm');
+select throws_ok($$select public.admin_set_zone_fare(pg_temp.u('c_other'), pg_temp.bogo(), '{"pricing_model":"flat","base_fee_centavos":100,"no_store_fee_centavos":100}', 'cheap fare test', pg_temp.fare_ver(), pg_temp.zname())$$, null, null, 'admin_set_zone_fare refuses notadm');
 select throws_ok($$select public.admin_set_customer_trust_settings(pg_temp.u('c_other'), 99900, 9, 9)$$, null, null, 'admin_set_customer_trust_settings refuses notadm');
 select throws_ok($$select public.admin_set_payment_settings(pg_temp.u('c_other'), 'Someone Else', '09179999999', 0, 10000, 500000)$$, null, null, 'admin_set_payment_settings refuses notadm');
 select throws_ok($$select public.admin_set_customer_status(pg_temp.u('c_other'), pg_temp.u('c_susp'), 'active', 'Reinstating my friend now')$$, null, null, 'admin_set_customer_status refuses notadm');
 set local role authenticated;
 select pg_temp.as_('c_own');
-select throws_ok($$select public.admin_set_zone_fare(pg_temp.u('adm'), pg_temp.bogo(), '{"pricing_model":"flat","base_fee_centavos":100,"no_store_fee_centavos":100}', 'cheap')$$, '42501', null, 'admin_set_zone_fare refuses c_own');
+select throws_ok($$select public.admin_set_zone_fare(pg_temp.u('adm'), pg_temp.bogo(), '{"pricing_model":"flat","base_fee_centavos":100,"no_store_fee_centavos":100}', 'cheap fare test', pg_temp.fare_ver(), pg_temp.zname())$$, '42501', null, 'admin_set_zone_fare refuses c_own');
 select throws_ok($$select public.admin_set_customer_trust_settings(pg_temp.u('adm'), 99900, 9, 9)$$, '42501', null, 'admin_set_customer_trust_settings refuses c_own');
 select throws_ok($$select public.admin_set_payment_settings(pg_temp.u('adm'), 'Someone Else', '09179999999', 0, 10000, 500000)$$, '42501', null, 'admin_set_payment_settings refuses c_own');
 select throws_ok($$select public.admin_set_customer_status(pg_temp.u('adm'), pg_temp.u('c_susp'), 'active', 'Reinstating my friend now')$$, '42501', null, 'admin_set_customer_status refuses c_own');
@@ -220,7 +235,8 @@ set local role authenticated;
 --    rider_decline_errand, customer_cancel_errand ------------------------------------------------------
 reset role;
 select public.admin_set_zone_fare(pg_temp.u('adm'), pg_temp.bogo(),
-  '{"pricing_model":"per_km","base_fee_centavos":5000,"included_meters":0,"per_km_centavos":1000,"rounding_step_centavos":100,"no_store_fee_centavos":5000,"distance_basis":"rider_store_dropoff"}', 'test');
+  '{"pricing_model":"per_km","base_fee_centavos":5000,"included_meters":0,"per_km_centavos":1000,"rounding_step_centavos":100,"no_store_fee_centavos":5000,"distance_basis":"rider_store_dropoff"}', 'test fare change',
+  pg_temp.fare_ver(), pg_temp.zname());
 set local role authenticated;
 select pg_temp.as_('c_own');
 create temp table qv as select * from public.quote_delivery('bogo-city', 'pabili', 124.0, 11.059, 124.0, 11.05, 10000);
@@ -323,7 +339,8 @@ select pg_temp.as_('c_own');
 select lives_ok($$select public.customer_cancel_errand(pg_temp.eid('pa v2'))$$, 'customer_cancel_errand works for c_own');
 
 reset role;
-select public.admin_set_zone_fare(pg_temp.u('adm'), pg_temp.bogo(), '{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500}', 'test');
+select public.admin_set_zone_fare(pg_temp.u('adm'), pg_temp.bogo(), '{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500}', 'test fare change',
+  pg_temp.fare_ver(), pg_temp.zname());
 set local role authenticated;
 
 -- 3. Errand 'pa main' through every state, picked by r_pick --------------------------------------------

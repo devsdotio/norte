@@ -335,6 +335,10 @@ function presence(): RiderPresenceRow {
   return store.presence;
 }
 
+export async function fetchDeliveryFromCentavos(): Promise<number | null> {
+  return PHASE1_BOGO.deliveryFeeBasePhp * 100;
+}
+
 export async function fetchBogoZoneId(): Promise<string> {
   await protoDelay(150);
   return PROTO_ZONE_ID;

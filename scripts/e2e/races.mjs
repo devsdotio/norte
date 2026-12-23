@@ -11,6 +11,7 @@
 // fresh stack and reads only its own errands, riders and top-ups.
 // Leaves one permanent change on the shared stack: if payment_settings has no GCash details, the
 // top-up race sets them (top-ups are refused without them); the other settings are kept as they were.
+// The fare race also leaves two versions in Bogo's fare history (the winner, then the restore).
 //
 // Credit arithmetic: c = commission = commission_for_delivery_fee(delivery fee). Accept writes hold −c; cancel writes
 // release +c; settle writes release +c and commission −c. Credit baselines are taken BEFORE accept.
@@ -246,6 +247,31 @@ async function xenditSettleTwice() {
   ];
 }
 
+// F7.5: two admin saves reviewed against the same version. The zone row lock and the expected version id
+// must let one through. Only the any-nearby-store fee differs, so it is valid under every pricing model.
+async function fareChangedTwice() {
+  const ad = await makeAdmin(phone());
+  const [zoneId, zoneName] = psql(`select id || '|' || name from public.service_zones where slug = 'bogo-city'`).split("|");
+  const current = () => psql(`select id from public.zone_fare_config where zone_id = '${zoneId}' order by created_at desc, id desc limit 1`);
+  const versions = () => Number(psql(`select count(*) from public.zone_fare_config where zone_id = '${zoneId}'`));
+  const expected = current();
+  // The function reads the config keys by column name and ignores the row's other columns.
+  const original = JSON.parse(psql(`select to_jsonb(c) from public.zone_fare_config as c where id = '${expected}'`));
+  const save = (config, note, versionId) => srpc("admin_set_zone_fare", {
+    p_admin_id: ad.id, p_zone_id: zoneId, p_config: config, p_note: note, p_expected_version_id: versionId, p_confirm_zone_name: zoneName,
+  });
+  const before = versions();
+  const rs = await Promise.all([100, 200].map((add) => save({ ...original, no_store_fee_centavos: original.no_store_fee_centavos + add }, `E2E race: fare change +${add}`, expected)));
+  const after = versions();
+  const restore = await save(original, "E2E race: restore the fare", current());
+  return [
+    ["exactly one fare change wins", one(rs), show(rs)],
+    ["the loser was told the fare changed", rs.some((r) => !won(r) && r.j?.message === "The fare changed since you opened it. Reload and review again."), show(rs)],
+    ["one new fare version", after === before + 1, `${before} -> ${after}`],
+    ["starting fare restored", won(restore) || /same as the current fare/.test(restore.j?.message ?? ""), show(restore)],
+  ];
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Runner: one check per race. Only a setup failure (thrown) is retried, once, with new actors.
 // ---------------------------------------------------------------------------------------------------
@@ -268,6 +294,7 @@ await race("receipt submitted twice", receiptTwice);
 await race("cancel and settle at once", cancelAndSettle);
 await race("top-up approved twice", topupApprovedTwice);
 await race("xendit settle twice at once", xenditSettleTwice);
+await race("fare changed twice at once", fareChangedTwice);
 
 const failed = failures();
 console.log(failed ? `${failed} FAILED` : "ALL OK");

@@ -1,5 +1,6 @@
 import { getAdminSession } from "@/lib/admin/session";
 import { countPendingTopups } from "@/lib/admin/credit";
+import { fetchDeliveryFromCentavos } from "@/lib/admin/fares";
 import { countPendingKyc } from "@/lib/admin/kyc";
 import { Sidebar } from "./sidebar";
 
@@ -13,9 +14,29 @@ async function badge(count: () => Promise<number>): Promise<number | undefined> 
   }
 }
 
+/** The zone's delivery fee, or null when it can't be read. */
+async function deliveryFee(): Promise<number | null> {
+  try {
+    return await fetchDeliveryFromCentavos();
+  } catch {
+    return null;
+  }
+}
+
 export async function SidebarNav() {
   const session = await getAdminSession();
-  const [kycBadge, topupBadge] = await Promise.all([badge(countPendingKyc), badge(countPendingTopups)]);
+  const [kycBadge, topupBadge, deliveryFromCentavos] = await Promise.all([
+    badge(countPendingKyc),
+    badge(countPendingTopups),
+    deliveryFee(),
+  ]);
 
-  return <Sidebar displayName={session?.displayName ?? "Admin"} kycBadge={kycBadge} topupBadge={topupBadge} />;
+  return (
+    <Sidebar
+      displayName={session?.displayName ?? "Admin"}
+      kycBadge={kycBadge}
+      topupBadge={topupBadge}
+      deliveryFromCentavos={deliveryFromCentavos}
+    />
+  );
 }
