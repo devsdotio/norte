@@ -3,6 +3,8 @@ import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { UserRole } from "@norte/shared";
 import { type NextRequest, NextResponse } from "next/server";
 
+import { safeNextPath } from "@/lib/safe-redirect";
+
 const PUBLIC_PATHS = ["/login"];
 
 // Plain page: the app shell needs Supabase too, so this can't be a React route.
@@ -100,10 +102,8 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (user && isLogin) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = request.nextUrl.searchParams.get("next") || "/";
-    redirectUrl.searchParams.delete("next");
-    redirectUrl.searchParams.delete("error");
+    // Same check as the login action (lib/safe-redirect.ts); the target is always on this site.
+    const redirectUrl = new URL(safeNextPath(request.nextUrl.searchParams.get("next")), request.nextUrl.origin);
     return NextResponse.redirect(redirectUrl);
   }
 

@@ -1,4 +1,4 @@
-import { ErrandStatus, RequestKind } from "./enums";
+import { ErrandStatus, RequestKind, SettlementMode } from "./enums";
 
 const TERMINAL: ReadonlySet<ErrandStatus> = new Set([
   ErrandStatus.Delivered,
@@ -6,11 +6,15 @@ const TERMINAL: ReadonlySet<ErrandStatus> = new Set([
   ErrandStatus.Disputed,
 ]);
 
-/** Client-side guard; server enforces via `rider_advance_errand`. */
+/**
+ * Client-side guard; server enforces via `rider_advance_errand`. With `settlementMode`, a rider-fronts-COD Pabili
+ * can't go from shopping to on the way by itself: `rider_submit_receipt` moves it (20260103090000).
+ */
 export function canRiderAdvance(
   from: ErrandStatus,
   to: ErrandStatus,
   kind: RequestKind,
+  settlementMode?: SettlementMode,
 ): boolean {
   if (TERMINAL.has(from)) return false;
 
@@ -20,7 +24,9 @@ export function canRiderAdvance(
   if (from === ErrandStatus.Confirmed && to === ErrandStatus.PickingUp) {
     return kind === RequestKind.Padeliver;
   }
-  if (from === ErrandStatus.Purchasing && to === ErrandStatus.InTransit) return true;
+  if (from === ErrandStatus.Purchasing && to === ErrandStatus.InTransit) {
+    return !(kind === RequestKind.Pabili && settlementMode === SettlementMode.RiderFrontsCod);
+  }
   if (from === ErrandStatus.PickingUp && to === ErrandStatus.InTransit) return true;
   if (from === ErrandStatus.InTransit && to === ErrandStatus.Delivered) return true;
 
@@ -29,7 +35,8 @@ export function canRiderAdvance(
 
 /**
  * The single status a rider may move to next, or null when nothing is left.
- * Mirrors the branches allowed by `public.rider_advance_errand`.
+ * Mirrors the lifecycle of `public.rider_advance_errand`; on a rider-fronts-COD Pabili the purchasing → in_transit
+ * step is taken by `rider_submit_receipt`, not by advancing (see `canRiderAdvance`).
  */
 export function nextRiderStatus(
   from: ErrandStatus,

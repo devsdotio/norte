@@ -6,13 +6,13 @@ import {
   anyCancelCaseOutcomeLabel,
   cancelCaseNeedsAmount,
   cancelCaseOutcomesFor,
-  phpToCentavos,
   type AnyCancelCaseOutcome,
 } from "@norte/shared";
 import { CheckCircle2 } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 
 import { resolveCancelCaseAction } from "@/app/(admin)/errands/actions";
+import { pesoInputToCentavos } from "@/components/credit/money";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -54,8 +54,9 @@ export function CancelCaseResolveControl({
   const [error, setError] = useState<string | null>(null);
 
   const needsAmount = outcome !== "" && cancelCaseNeedsAmount(outcome);
-  const amountPhp = Number.parseFloat(amount.replace(/,/g, ""));
-  const amountOk = !needsAmount || (Number.isFinite(amountPhp) && amountPhp > 0);
+  // Strict: "5OO" or "12abc" is refused, not read as ₱5 / ₱12 (audit 2026-12-21).
+  const amountCentavos = pesoInputToCentavos(amount);
+  const amountOk = !needsAmount || (Number.isFinite(amountCentavos) && amountCentavos > 0);
   const noteOk = note.trim().length <= CANCEL_CASE_NOTE_MAX_CHARS;
   const canSave = outcome !== "" && amountOk && noteOk && atFault !== null;
 
@@ -75,7 +76,7 @@ export function CancelCaseResolveControl({
       const result = await resolveCancelCaseAction(
         caseId,
         outcome,
-        needsAmount ? phpToCentavos(amountPhp) : null,
+        needsAmount ? amountCentavos : null,
         note,
         atFault,
       );
