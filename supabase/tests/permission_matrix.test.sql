@@ -27,11 +27,11 @@ insert into expected_fn (name, class) values
   ('admin_review_kyc_document', 'service'),
   ('admin_review_message_report', 'service'),
   ('admin_review_pin_report', 'service'),
-  ('admin_review_topup', 'service'),
+  ('admin_review_topup', 'service'),            -- F6.3: 5 args since 20260104090000 (verified amount); old 4-arg dropped
   ('admin_rider_credit_balances', 'service'),
   ('admin_set_customer_status', 'service'),
   ('admin_set_customer_trust_settings', 'service'),
-  ('admin_set_payment_settings', 'service'),
+  ('admin_set_payment_settings', 'service'),    -- F6.3: 9 args since 20260104090000 (trailing switches); old 6-arg dropped
   ('admin_set_rider_status', 'service'),
   ('admin_set_zone_fare', 'service'),
   ('assert_admin_profile', 'service'),
@@ -78,7 +78,7 @@ insert into expected_fn (name, class) values
   ('rider_accept_errand', 'client'),
   ('rider_accept_kyc_consent', 'client'),
   ('rider_advance_errand', 'client'),
-  ('rider_credit_summary', 'client'),
+  ('rider_credit_summary', 'client'),          -- F6.3: adds xendit_enabled, manual_enabled (20260104090000)
   ('rider_decline_errand', 'client'),
   ('rider_errand_customer', 'client'),
   ('support_contact', 'public'),            -- F7.4: support phone / Facebook link before sign-in (20251226090000)

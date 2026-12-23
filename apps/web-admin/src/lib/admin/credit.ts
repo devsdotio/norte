@@ -137,6 +137,7 @@ export async function fetchPendingTopups(limit = 100): Promise<TopupRow[]> {
   const { data, error } = await createServiceClient()
     .from("rider_credit_topups")
     .select(TOPUP_SELECT)
+    .eq("method", "gcash_manual")
     .eq("status", "pending")
     .order("created_at", { ascending: true })
     .limit(limit);
@@ -153,6 +154,7 @@ export async function fetchReviewedTopups(limit = 30): Promise<TopupRow[]> {
   const { data, error } = await createServiceClient()
     .from("rider_credit_topups")
     .select(TOPUP_SELECT)
+    .eq("method", "gcash_manual")
     .neq("status", "pending")
     .order("reviewed_at", { ascending: false })
     .limit(limit);
@@ -169,6 +171,7 @@ export async function countPendingTopups(): Promise<number> {
   const { count, error } = await createServiceClient()
     .from("rider_credit_topups")
     .select("id", { count: "exact", head: true })
+    .eq("method", "gcash_manual")
     .eq("status", "pending");
 
   if (error) {
@@ -199,13 +202,23 @@ export async function fetchCreditBalances(riderIds: string[]): Promise<Map<strin
   return balances;
 }
 
-export async function reviewTopup(topupId: string, approve: boolean, note: string): Promise<void> {
+/**
+ * Manual top-ups only. Approving passes the amount ops sees in Norte's GCash history; the RPC refuses it unless it
+ * equals the rider's amount (F6.3, 20260104090000).
+ */
+export async function reviewTopup(
+  topupId: string,
+  approve: boolean,
+  note: string,
+  verifiedAmountCentavos?: number,
+): Promise<void> {
   const admin = await assertAdmin();
   const { error } = await createServiceClient().rpc("admin_review_topup", {
     p_admin_id: admin.userId,
     p_topup_id: topupId,
     p_approve: approve,
     p_note: note.trim() || null,
+    p_verified_amount_centavos: approve ? (verifiedAmountCentavos ?? null) : null,
   });
 
   if (error) {

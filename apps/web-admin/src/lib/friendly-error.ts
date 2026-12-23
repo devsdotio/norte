@@ -19,6 +19,12 @@ const KNOWN: readonly [RegExp, string][] = [
   [/case not found/i, "We couldn't find that case. Refresh the page to see the latest."],
   [/errand not found/i, "We couldn't find that errand. Refresh the page to see the latest."],
   [/top-up not found/i, "We couldn't find that top-up. Refresh the page to see the latest."],
+  // F6.3 (20260104090000): the manual approve's verified amount, and Xendit rows.
+  [/doesn't match the rider's amount/i,
+    "That doesn't match the rider's amount. Reject it with a reason, or ask the rider."],
+  [/xendit top-ups are added automatically/i,
+    "Xendit top-ups are added automatically when Xendit confirms the payment. Nothing to approve here."],
+  [/payment expiry between/i, "Set the payment expiry between 10 and 1,440 minutes."],
   [/report not found/i, "We couldn't find that report. Refresh the page to see the latest."],
   [/rider not found/i, "We couldn't find that rider. Refresh the page to see the latest."],
   [/violates|value too long|invalid input syntax|duplicate key/i,

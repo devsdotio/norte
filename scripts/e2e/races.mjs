@@ -209,7 +209,7 @@ async function topupApprovedTwice() {
   const ref = "9" + String(Date.now()).slice(-9) + String(n).padStart(3, "0"); // 13 digits, unique per run
   const t = need("request top-up", await rpc(r.t, "rider_request_topup", { p_amount_centavos: amount, p_gcash_reference: ref })).j;
   const before = Number(sumCredit(r.id));
-  const rs = await Promise.all([1, 2].map(() => srpc("admin_review_topup", { p_admin_id: ad.id, p_topup_id: t.id, p_approve: true, p_note: null })));
+  const rs = await Promise.all([1, 2].map(() => srpc("admin_review_topup", { p_admin_id: ad.id, p_topup_id: t.id, p_approve: true, p_note: null, p_verified_amount_centavos: amount })));
   const rows = psql(`select count(*) from public.rider_credit_ledger where topup_id = '${t.id}'`);
   const status = psql(`select status from public.rider_credit_topups where id = '${t.id}'`);
   const after = Number(sumCredit(r.id));

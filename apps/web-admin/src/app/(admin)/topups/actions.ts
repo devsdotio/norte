@@ -23,9 +23,17 @@ async function run(action: () => Promise<void>, paths: string[]): Promise<Credit
 
 // Each call below authenticates in the credit library (`assertAdmin`), and the RPC checks again.
 
-/** Approve a top-up (adds the credit), or reject it with a reason the rider sees (F7.6). */
-export async function reviewTopupAction(topupId: string, approve: boolean, note: string): Promise<CreditActionResult> {
-  return run(() => reviewTopup(topupId, approve, note), ["/topups", "/riders"]);
+/**
+ * Approve a manual top-up (adds the credit) with the amount ops sees in Norte's GCash history, or reject it with a
+ * reason the rider sees (F7.6, F6.3).
+ */
+export async function reviewTopupAction(
+  topupId: string,
+  approve: boolean,
+  note: string,
+  verifiedAmountCentavos?: number,
+): Promise<CreditActionResult> {
+  return run(() => reviewTopup(topupId, approve, note, verifiedAmountCentavos), ["/topups", "/riders"]);
 }
 
 /** Add (+) or take off (−) a rider's credit, with a reason kept in the ledger. */

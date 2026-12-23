@@ -2,19 +2,25 @@
 
 import { CREDIT_REASON_MIN_CHARS } from "@norte/shared";
 import { Check, X } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 
 import { reviewTopupAction } from "@/app/(admin)/topups/actions";
 import { Button } from "@/components/ui/button";
 import { ReasonField } from "@/components/ui/reason-field";
 
-import { peso } from "./money";
+import { peso, pesoInputToCentavos } from "./money";
 
 type Mode = "idle" | "approve" | "reject";
 
+const fieldClass =
+  "h-9 w-full rounded-xl border border-transparent bg-surface-muted px-2.5 text-xs text-ink shadow-well outline-none " +
+  "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none " +
+  "focus:ring-4 focus:ring-info/15";
+
 /**
- * Approve or reject one top-up. Approving asks once more (it adds real
- * credit); rejecting needs a reason the rider sees.
+ * Approve or reject one manual top-up. Approving asks for the amount ops sees
+ * in Norte's GCash history (it adds real credit, and the server checks it
+ * equals the rider's amount); rejecting needs a reason the rider sees.
  */
 export function TopupReviewControl({
   topupId,
@@ -25,22 +31,31 @@ export function TopupReviewControl({
   amountCentavos: number;
   gcashReference: string;
 }) {
+  const id = useId();
   const [pending, startTransition] = useTransition();
   const [mode, setMode] = useState<Mode>("idle");
   const [note, setNote] = useState("");
+  const [verified, setVerified] = useState("");
   const [error, setError] = useState<string | null>(null);
   const noteOk = note.trim().length >= CREDIT_REASON_MIN_CHARS;
+  const verifiedCentavos = pesoInputToCentavos(verified);
+  const verifiedOk = Number.isFinite(verifiedCentavos) && verifiedCentavos > 0;
+  const verifiedBad = verified.trim() !== "" && !verifiedOk;
 
   function reset() {
     setMode("idle");
     setNote("");
+    setVerified("");
     setError(null);
   }
 
   function submit(approve: boolean) {
+    if (approve && !verifiedOk) return;
     setError(null);
     startTransition(async () => {
-      const result = await reviewTopupAction(topupId, approve, approve ? "" : note);
+      const result = approve
+        ? await reviewTopupAction(topupId, true, "", verifiedCentavos)
+        : await reviewTopupAction(topupId, false, note);
       if (result.error) {
         setError(result.error);
         return;
@@ -63,17 +78,33 @@ export function TopupReviewControl({
           </Button>
         </div>
       ) : mode === "approve" ? (
-        <div className="w-60 text-right">
+        <div className="flex w-60 flex-col gap-1.5 text-left">
           <p className="text-xs text-ink">
-            Is <span className="font-semibold">{peso(amountCentavos)}</span> with reference{" "}
-            <span className="font-mono font-semibold">{gcashReference}</span> in Norte&apos;s GCash history?
+            The rider says <span className="font-semibold">{peso(amountCentavos)}</span> with reference{" "}
+            <span className="font-mono font-semibold">{gcashReference}</span>. Find it in Norte&apos;s GCash history.
           </p>
-          <div className="mt-1.5 flex justify-end gap-1.5">
+          <label htmlFor={`${id}-verified`} className="text-xs font-semibold text-ink">
+            Amount you see in Norte&apos;s GCash history (₱)
+          </label>
+          <input
+            id={`${id}-verified`}
+            autoFocus
+            inputMode="decimal"
+            value={verified}
+            onChange={(e) => setVerified(e.target.value)}
+            placeholder="e.g. 500"
+            aria-invalid={verifiedBad ? true : undefined}
+            className={fieldClass}
+          />
+          {verifiedBad ? (
+            <p className="text-[11px] text-danger">Enter the amount in pesos, e.g. 500 or 250.50.</p>
+          ) : null}
+          <div className="flex justify-end gap-1.5">
             <Button size="sm" variant="quiet" disabled={pending} onClick={reset}>
               Cancel
             </Button>
-            <Button size="sm" loading={pending} onClick={() => submit(true)}>
-              Yes, add {peso(amountCentavos)}
+            <Button size="sm" disabled={!verifiedOk} loading={pending} onClick={() => submit(true)}>
+              Approve
             </Button>
           </div>
         </div>
