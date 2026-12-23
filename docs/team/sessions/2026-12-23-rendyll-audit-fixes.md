@@ -73,3 +73,18 @@ Audit the whole repo (security, money, bugs, performance), then fix what it foun
 - None of your voucher migrations redefines a function changed here; you only touch `settle_errand_at_door`. Your `settle_errand_at_door` INSERT into `errand_settlements` still works: it's SECURITY DEFINER, owned by postgres.
 - `permission_matrix` needs your 21 voucher functions in `expected_fn` (your branch already has them).
 - Your 2026-12-20 audit findings 3, 6, 7 and 10 are covered by #93.
+
+## Later the same day: merges and PR flow (ADR-052)
+- **Merges:** #93, then #94, were merged into `main`, which left `staging` 9 commits behind.
+- **New rule (ADR-052, developer's decision):** every PR targets `staging`, and `main` only takes PRs from `staging`.
+  - The rule is in `AGENTS.md` (rule 11), `CLAUDE.md` (session protocol step 2) and `docs/team/README.md` (rule 6).
+  - `/feature-start` branches from `origin/staging`; `/handoff` compares against `origin/staging`.
+- **Syncing the branches:**
+  - #95 (`docs/staging-first-prs`, cut from `main`) went into `staging`: it brought in `main`'s 9 commits plus the ADR-052 docs.
+  - #96 (`staging` → `main`) went into `main`.
+  - The two branches now have identical files; `main` has one extra merge commit (#96's).
+- **Verification:** markdown and skill text only since the earlier handoff, so typecheck and tests were not re-run. The earlier run in this session: typecheck clean, 684 shared, 402 mobile, 33 admin, 35 Edge Function.
+
+## For Torresypther (added)
+- Cut new branches from `origin/staging` and open PRs with `--base staging`. Never open a PR into `main` except from `staging` (ADR-052).
+- `xyp/customer-vouchers` should target `staging`. After it merges, the three audit migrations (`20260103090000`–`20260103110000`) can be pushed to hosted, with Rendyll's OK.
