@@ -44,6 +44,7 @@ export function FareReviewStep({
   onSave,
   saving,
   error,
+  onStartAgain,
 }: {
   zoneName: string;
   rules: FareRuleChange[];
@@ -57,6 +58,8 @@ export function FareReviewStep({
   onSave: () => void;
   saving: boolean;
   error: string | null;
+  /** Set when the fare changed since this change was started: begin again from the latest one. */
+  onStartAgain?: () => void;
 }) {
   const confirmId = useId();
   // Same rule as `admin_set_zone_fare`: trimmed, case-sensitive.
@@ -158,7 +161,17 @@ export function FareReviewStep({
       </div>
 
       {error ? (
-        <Notice tone="danger" title="Not saved">
+        <Notice
+          tone="danger"
+          title="Not saved"
+          action={
+            onStartAgain ? (
+              <Button variant="outline" size="sm" onClick={onStartAgain}>
+                Start again from the latest fare
+              </Button>
+            ) : undefined
+          }
+        >
           {error}
         </Notice>
       ) : null}

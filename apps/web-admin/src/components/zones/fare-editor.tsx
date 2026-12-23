@@ -316,6 +316,8 @@ export function FareEditor({
         onSave={save}
         saving={pending}
         error={serverError}
+        // A refused save revalidates the page; a newer versionId means this review can never be saved.
+        onStartAgain={versionId !== base.versionId ? startChange : undefined}
       />
     );
   }

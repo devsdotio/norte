@@ -1,6 +1,6 @@
 # Phase 1 (Bogo) — implementation status
 
-**Last updated:** 2026-12-20 · **Branch snapshot:** `staging` (PR 87 door handoff merged; `main` at PR 85)
+**Last updated:** 2026-12-23 · **Branch snapshot:** `feat/F7.5-fare-lock` (F7.5 fare change confirmation on branch, not on hosted; `main` at PR 85)
 
 Canonical feature IDs: `docs/FEATURES.md`. Who is working on what right now: `docs/team/WORKBOARD.md`. Concept-PDF differences: `docs/BLUEPRINT_ALIGNMENT.md`. Locked numbers: `docs/PHASE1_LOCKED.md`. Sprint order: `docs/ROADMAP.md`. **Can we run the pilot yet?** `docs/PILOT_CHECKLIST.md`. Current build order: `docs/plans/pilot-hardening.md`.
 
