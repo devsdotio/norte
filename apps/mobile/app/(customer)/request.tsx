@@ -19,7 +19,7 @@ import {
 import * as Crypto from "expo-crypto";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Linking } from "react-native";
+import { AppState, Linking } from "react-native";
 
 import { CATEGORIES } from "@/features/customer/catalog";
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
@@ -654,8 +654,15 @@ export default function PabiliRequestScreen() {
   useEffect(() => {
     if (!fastestOfferErrandId) return;
     let live = true;
+    // One request at a time, and none while the app is in the background (audit 2026-12-21): a slow answer
+    // no longer stacks a second call, and a backgrounded phone stops polling until it is opened again.
+    let inFlight = false;
     const poll = async () => {
-      const state = await fetchFastestOfferState(fastestOfferErrandId);
+      if (inFlight || AppState.currentState !== "active") return;
+      inFlight = true;
+      const state = await fetchFastestOfferState(fastestOfferErrandId).finally(() => {
+        inFlight = false;
+      });
       if (!live || state.error || !state.data) return;
       if (state.data.status === "offers_open") {
         setFastest({ status: "offers_open", expiresAt: state.data.expiresAt, round: state.data.round });
@@ -667,9 +674,13 @@ export default function PabiliRequestScreen() {
       }
     };
     const timer = setInterval(() => void poll(), 3000);
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active") void poll();
+    });
     return () => {
       live = false;
       clearInterval(timer);
+      sub.remove();
     };
   }, [fastestOfferErrandId, reloadErrand]);
 

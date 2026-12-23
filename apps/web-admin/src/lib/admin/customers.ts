@@ -23,18 +23,29 @@ export type CustomerStatusEvent = {
 /** History rows shown per customer in the table. */
 const EVENTS_PER_CUSTOMER = 6;
 
+/**
+ * Newest customers shown. The RPC sorts newest first; a fixed cap keeps the page and the history lookup
+ * (one id per row in the URL) bounded, where PostgREST would otherwise cut the list at 1,000 without saying
+ * so (audit 2026-12-21).
+ */
+export const CUSTOMERS_SHOWN = 300;
+
 /** Everyone who is a customer or has ordered (`admin_customers`), flagged by the settings threshold. */
-export async function fetchCustomers(): Promise<CustomerRow[]> {
+export async function fetchCustomers(): Promise<{ rows: CustomerRow[]; more: boolean }> {
   const admin = await assertAdmin();
   const [threshold, result] = await Promise.all([
     fetchWrongPinThreshold(),
-    createServiceClient().rpc("admin_customers", { p_admin_id: admin.userId }),
+    createServiceClient().rpc("admin_customers", { p_admin_id: admin.userId }).limit(CUSTOMERS_SHOWN + 1),
   ]);
 
   if (result.error) {
     throw new Error(result.error.message);
   }
-  return ((result.data ?? []) as AdminCustomerDbRow[]).map((row) => mapCustomerRow(row, threshold));
+  const data = (result.data ?? []) as AdminCustomerDbRow[];
+  return {
+    rows: data.slice(0, CUSTOMERS_SHOWN).map((row) => mapCustomerRow(row, threshold)),
+    more: data.length > CUSTOMERS_SHOWN,
+  };
 }
 
 /** Recent suspend / reinstate events per customer, newest first. */

@@ -102,7 +102,7 @@ export default async function DashboardPage() {
           {
             label: "Delivery fees",
             value: peso(summary.deliveryFeesCentavos),
-            note: `booked on ${windowLabel} errands`,
+            note: `collected on ${summary.settledCount} delivered errands`,
           },
           {
             label: `Commission (${Math.round(PHASE1_BOGO.commissionRateOnDelivery * 100)}%)`,

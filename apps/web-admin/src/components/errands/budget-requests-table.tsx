@@ -21,7 +21,7 @@ function peso(centavos: number): string {
 }
 
 function when(iso: string): string {
-  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
+  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
 }
 
 /** Approve or decline for a customer who called; the reason is required (`admin_answer_budget`). */

@@ -75,7 +75,7 @@ export async function fetchOpenPinReports(limit = 100): Promise<PinReportRow[]> 
       .from("errands")
       .select("id, kind, dropoff_landmark, pickup_hint, pickup_location, dropoff_location")
       .in("id", errandIds),
-    supabase.from("job_pin_reports").select("customer_id").in("customer_id", customerIds),
+    supabase.from("job_pin_reports").select("customer_id, job_id, pin").in("customer_id", customerIds),
     // payment_settings.wrong_pin_flag_reports; the shared default if it can't be read.
     fetchWrongPinThreshold(),
   ]);
@@ -83,11 +83,15 @@ export async function fetchOpenPinReports(limit = 100): Promise<PinReportRow[]> 
   if (counts.error) throw new Error(counts.error.message);
 
   const errandById = new Map((errands.data ?? []).map((e) => [e.id as string, e]));
-  const countByCustomer = new Map<string, number>();
+  // One per pin, however many riders reported it (as customer_track_record counts, 20260103110000).
+  const pinsByCustomer = new Map<string, Set<string>>();
   for (const row of counts.data ?? []) {
     const id = row.customer_id as string;
-    countByCustomer.set(id, (countByCustomer.get(id) ?? 0) + 1);
+    const pins = pinsByCustomer.get(id) ?? new Set<string>();
+    pins.add(`${row.job_id as string}:${row.pin as string}`);
+    pinsByCustomer.set(id, pins);
   }
+  const countByCustomer = new Map([...pinsByCustomer].map(([id, pins]) => [id, pins.size]));
 
   return reports.map((r) => {
     const errand = errandById.get(r.job_id as string);
