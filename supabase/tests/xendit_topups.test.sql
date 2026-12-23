@@ -354,9 +354,13 @@ reset role;
 select pg_temp.act_as_service();
 select is(public.xendit_record_webhook('evt-3401', 'payment.capture', '{"id":"evt-3401"}'::jsonb), true,
   'a new notification is recorded');
-select is(public.xendit_record_webhook('evt-3401', 'payment.capture', '{"id":"evt-3401"}'::jsonb), false,
-  'the same notification again is a duplicate');
+select is(public.xendit_record_webhook('evt-3401', 'payment.capture', '{"id":"evt-3401"}'::jsonb), true,
+  'the same notification again, before the first finished, is processed again (Xendit''s retry)');
+select is((select count(*)::int from public.payment_webhook_events where provider = 'xendit' and dedupe_key = 'evt-3401'),
+  1, 'and is stored once');
 select public.xendit_finish_webhook('evt-3401', 'credited', null);
+select is(public.xendit_record_webhook('evt-3401', 'payment.capture', '{"id":"evt-3401"}'::jsonb), false,
+  'once processed, the same notification is a duplicate');
 select is(
   (select row(outcome, processed_at is not null)::text from public.payment_webhook_events
    where provider = 'xendit' and dedupe_key = 'evt-3401'),

@@ -197,7 +197,9 @@ grant execute on function public.xendit_mark_start_failed(uuid, text) to service
 -- 3. xendit-webhook: the inbox
 -- ---------------------------------------------------------------------------
 
--- True = a new notification; false = already received (answer 200 at once).
+-- True = process it: a new notification, or one stored before whose processing never finished (processed_at still
+-- null: an earlier attempt failed or timed out, so Xendit's retry processes it again). False = already processed
+-- (answer 200 at once). Two copies arriving together may both be processed: settle is idempotent.
 create or replace function public.xendit_record_webhook(p_dedupe_key text, p_event text, p_payload jsonb)
 returns boolean
 language plpgsql
@@ -205,13 +207,18 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_count integer;
+  v_processed_at timestamptz;
 begin
+  -- A concurrent insert of the same key waits here until the other transaction ends, then sees its row.
   insert into public.payment_webhook_events (provider, event, dedupe_key, payload)
   values ('xendit', p_event, p_dedupe_key, coalesce(p_payload, '{}'::jsonb))
   on conflict (provider, dedupe_key) do nothing;
-  get diagnostics v_count = row_count;
-  return v_count = 1;
+
+  select e.processed_at into v_processed_at
+  from public.payment_webhook_events as e
+  where e.provider = 'xendit' and e.dedupe_key = p_dedupe_key;
+
+  return v_processed_at is null;
 end;
 $$;
 
