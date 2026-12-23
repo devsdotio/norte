@@ -108,11 +108,11 @@ select ok(not has_table_privilege('authenticated', 'public.payment_settings', 'u
 select ok(not has_table_privilege('anon', 'public.rider_credit_ledger', 'select')
           and not has_table_privilege('anon', 'public.payment_settings', 'select'),
   'signed-out clients read nothing');
-select ok(not has_function_privilege('authenticated', 'public.admin_review_topup(uuid, uuid, boolean, text)', 'execute')
+select ok(not has_function_privilege('authenticated', 'public.admin_review_topup(uuid, uuid, boolean, text, bigint)', 'execute')
           and not has_function_privilege('authenticated', 'public.admin_adjust_rider_credit(uuid, uuid, bigint, text)', 'execute')
-          and not has_function_privilege('authenticated', 'public.admin_set_payment_settings(uuid, text, text, bigint, bigint, bigint)', 'execute'),
+          and not has_function_privilege('authenticated', 'public.admin_set_payment_settings(uuid, text, text, bigint, bigint, bigint, boolean, boolean, integer)', 'execute'),
   'apps cannot call the admin credit RPCs');
-select ok(has_function_privilege('service_role', 'public.admin_review_topup(uuid, uuid, boolean, text)', 'execute')
+select ok(has_function_privilege('service_role', 'public.admin_review_topup(uuid, uuid, boolean, text, bigint)', 'execute')
           and has_function_privilege('service_role', 'public.admin_adjust_rider_credit(uuid, uuid, bigint, text)', 'execute'),
   'web-admin can');
 select ok(not has_function_privilege('authenticated', 'public.rider_credit_available_centavos(uuid)', 'execute')
@@ -183,7 +183,7 @@ select throws_ok(
   $$select public.admin_review_topup('00000000-0000-4000-8000-0000000007a4', pg_temp.topup('2000000000001'), false, 'no')$$,
   '22023', null, 'a rejection needs a reason the rider can act on');
 select is(
-  (select status from public.admin_review_topup('00000000-0000-4000-8000-0000000007a4', pg_temp.topup('1234567890123'), true, null)),
+  (select status from public.admin_review_topup('00000000-0000-4000-8000-0000000007a4', pg_temp.topup('1234567890123'), true, null, 30000)),
   'approved', 'ops approves the ₱300 top-up');
 select is(pg_temp.credit('00000000-0000-4000-8000-0000000007a2'), 30000::bigint, 'the rider now has ₱300 of credit');
 select throws_like(

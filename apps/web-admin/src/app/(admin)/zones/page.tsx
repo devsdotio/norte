@@ -125,7 +125,12 @@ export default async function ZonesPage() {
                   their fee.
                 </Notice>
 
-                <FareEditor zoneId={row.id} zoneName={row.name} initial={zone.current.config} />
+                <FareEditor
+                  zoneId={row.id}
+                  zoneName={row.name}
+                  versionId={zone.current.id}
+                  initial={zone.current.config}
+                />
 
                 <details className="mt-5">
                   <summary className="cursor-pointer text-xs font-semibold text-ink">

@@ -13,9 +13,17 @@ insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at) v
   ('00000000-0000-4000-8000-000000000bd1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000104', now()),
   ('00000000-0000-4000-8000-000000000bd2', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990000105', now());
 update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-000000000ba1';
-select public.admin_set_zone_fare('00000000-0000-4000-8000-000000000ba1',
-  (select id from public.service_zones where slug = 'bogo-city'),
-  '{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500,"service_fee_bands":[{"over_centavos":0,"fee_centavos":1000}]}', 'test');
+-- F7.5: a change needs a reason, the current version and the zone name; a fare equal to the one
+-- in force is refused, and on a fresh database this setup fare already is it, so that refusal is skipped.
+do $fare$ begin
+  perform public.admin_set_zone_fare('00000000-0000-4000-8000-000000000ba1', z.id,
+    '{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500,"service_fee_bands":[{"over_centavos":0,"fee_centavos":1000}]}', 'test fare setup',
+    (select c.id from public.zone_fare_config as c where c.zone_id = z.id order by c.created_at desc, c.id desc limit 1),
+    z.name)
+  from public.service_zones as z where z.slug = 'bogo-city';
+exception when sqlstate 'P0001' then
+  if sqlerrm <> 'This is the same as the current fare.' then raise; end if;
+end $fare$;
 update public.rider_presence set online = false;
 insert into public.rider_profiles (profile_id, vehicle_tier, kyc_status) values
   ('00000000-0000-4000-8000-000000000bd1', 1, 'approved'),

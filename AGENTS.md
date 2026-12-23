@@ -71,8 +71,8 @@ Both devs run the same local tools, so use them before opening or grepping files
 | `apps/mobile` | Expo RN — one app "Norte", customer and rider sides (ADR-043) |
 | `apps/web-admin` | Next.js admin (port 3001, service role server-only) |
 | `packages/shared` | Domain + `PHASE1_BOGO` + **Vitest tests** |
-| `supabase/migrations` | Migrations — head `20260103110000_audit_pins_dates_settlements.sql` (71 files; the last 3, `20260103093000`, `20260103100000`, `20260103110000` from the 2026-12-21 repo audit, **not on hosted yet**; the rest on hosted — F9.1 vouchers pushed 2026-12-21, hardening 2026-12-22, audit fixes 2026-12-23) |
-| `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images; `send-sms` is Auth's Send SMS Hook → Semaphore (ADR-041); `send-push` sends queued pushes through Expo (ADR-032) |
+| `supabase/migrations` | Migrations — head `20260105090000_fare_change_confirmation.sql` (75 files; the last 7, `20260103093000`–`20260105090000` — audit fixes of 2026-12-21, F6.3 Xendit top-ups, F7.5 fare change confirmation — **not on hosted yet**; the rest on hosted — F9.1 vouchers pushed 2026-12-21, hardening 2026-12-22, audit fixes 2026-12-23) |
+| `supabase/functions` | Edge Functions — `kyc-upload` validates/re-encodes KYC images; `send-sms` is Auth's Send SMS Hook → Semaphore (ADR-041); `send-push` sends queued pushes through Expo (ADR-032); `xendit-topup`, `xendit-webhook` and `xendit-reconcile` run rider GCash top-ups (ADR-053) |
 | `.claude/` | Claude Code skills, subagents, hooks, permissions, `mcp/` launchers |
 | `graphify-out/` | Local knowledge graph (git-ignored; `node scripts/ai-setup.mjs` builds it) |
 

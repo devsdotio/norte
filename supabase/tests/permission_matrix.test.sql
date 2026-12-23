@@ -27,13 +27,13 @@ insert into expected_fn (name, class) values
   ('admin_review_kyc_document', 'service'),
   ('admin_review_message_report', 'service'),
   ('admin_review_pin_report', 'service'),
-  ('admin_review_topup', 'service'),
+  ('admin_review_topup', 'service'),            -- F6.3: 5 args since 20260104090000 (verified amount); old 4-arg dropped
   ('admin_rider_credit_balances', 'service'),
   ('admin_set_customer_status', 'service'),
   ('admin_set_customer_trust_settings', 'service'),
-  ('admin_set_payment_settings', 'service'),
+  ('admin_set_payment_settings', 'service'),    -- F6.3: 9 args since 20260104090000 (trailing switches); old 6-arg dropped
   ('admin_set_rider_status', 'service'),
-  ('admin_set_zone_fare', 'service'),
+  ('admin_set_zone_fare', 'service'),           -- F7.5: 6 args since 20260105090000 (expected version, zone name); old 4-arg dropped
   ('assert_admin_profile', 'service'),
   ('create_errand', 'service'),               -- old create path, revoked from apps (ADR-031); tests call it as service_role
   ('expire_stale_rider_confirms', 'service'),  -- cron job
@@ -42,6 +42,19 @@ insert into expected_fn (name, class) values
   ('push_finish', 'service'),                 -- send-push Edge Function, service key (F5.6)
   ('purge_delivery_quotes', 'service'),        -- cron job
   ('set_profile_role', 'service'),             -- ops-only role change; refuses anyone but service_role/postgres
+  -- F6.3 Xendit top-ups (20260104100000): Edge Functions (service key) and web-admin
+  ('xendit_attach_payment_request', 'service'),   -- xendit-topup
+  ('xendit_mark_start_failed', 'service'),        -- xendit-topup
+  ('xendit_record_webhook', 'service'),           -- xendit-webhook: the inbox
+  ('xendit_finish_webhook', 'service'),           -- xendit-webhook
+  ('xendit_settle_topup', 'service'),             -- xendit-webhook and xendit-reconcile: the only credit path
+  ('xendit_record_fee', 'service'),               -- xendit-reconcile
+  ('xendit_open_reconciliation_run', 'service'),  -- xendit-reconcile
+  ('xendit_add_reconciliation_item', 'service'),  -- xendit-reconcile
+  ('xendit_close_reconciliation_run', 'service'), -- xendit-reconcile
+  ('xendit_pending_for_sweep', 'service'),        -- xendit-reconcile
+  ('admin_resolve_topup_review', 'service'),      -- web-admin: a paid payment in review
+  ('admin_resolve_reconciliation_item', 'service'), -- web-admin: Needs attention
   -- client: the mobile app calls these with the signed-in user's JWT
   ('cancel_active_errand', 'client'),
   ('create_errand_v2', 'client'),
@@ -78,7 +91,7 @@ insert into expected_fn (name, class) values
   ('rider_accept_errand', 'client'),
   ('rider_accept_kyc_consent', 'client'),
   ('rider_advance_errand', 'client'),
-  ('rider_credit_summary', 'client'),
+  ('rider_credit_summary', 'client'),          -- F6.3: adds xendit_enabled, manual_enabled (20260104090000)
   ('rider_decline_errand', 'client'),
   ('rider_errand_customer', 'client'),
   ('support_contact', 'public'),            -- F7.4: support phone / Facebook link before sign-in (20251226090000)
@@ -90,6 +103,8 @@ insert into expected_fn (name, class) values
   ('rider_register', 'client'),
   ('rider_report_wrong_pin', 'client'),
   ('rider_request_topup', 'client'),
+  ('rider_start_xendit_topup', 'client'),       -- F6.3: via xendit-topup with the rider's JWT (20260104100000)
+  ('rider_cancel_xendit_topup', 'client'),      -- F6.3 (20260104100000)
   ('rider_save_identity', 'client'),
   ('rider_save_vehicle', 'client'),
   ('rider_set_online', 'client'),
@@ -142,6 +157,7 @@ insert into expected_fn (name, class) values
   ('release_errand_float', 'internal'),
   ('release_errand_float_on_cancel', 'internal'),
   ('push_dispatch', 'internal'),               -- trigger + cron: pg_net call to send-push
+  ('xendit_reconcile_dispatch', 'internal'),   -- F6.3 cron: pg_net call to xendit-reconcile (20260104110000)
   ('push_enqueue', 'internal'),
   ('push_on_errand_change', 'internal'),
   ('expire_stale_jobs', 'internal'),          -- F2.3: timeouts sweep, pg_cron (20251221090000)

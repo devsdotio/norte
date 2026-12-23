@@ -55,10 +55,15 @@ Audit customer vouchers, run every test available, then fix all the findings.
 - SQL in memory (PGlite, 71 migrations), every test file: green, including `customer_vouchers` 118/118, `audit_fixes_2026_12_21` 26/26 and part 2 12/12, except what the in-memory setup can't cover: `push_notifications` stops part-way (needs pg_net), one check each in `job_timeouts` and `errand_lifecycle` (need pg_cron), one in `fares` (newer Postgres gives another error code) and two in `permission_matrix` (they flag the harness's own table).
 - The merged tree was not run on hosted.
 
+## Merge of `staging` for the PR
+- 8 conflicts (docs, README, `credit.test.ts`): both sides kept. `customer_vouchers.test.sql` setup now calls the 6-argument `admin_set_zone_fare` (F7.5).
+- Merged tree: typecheck, lint, Vitest (shared 726, mobile 480, web-admin 103), scripts 6, Edge Functions 136, both builds pass; 2613 existing tests in place.
+- SQL in memory, 75 migrations, all 46 files: same gaps as above, and `xendit_topups` also stops part-way (needs pg_net). `customer_vouchers` 118/118, `rider_credit` 64/64. Not run on hosted.
+
 ## Not done / loose ends
 - Hosted: only those two SQL files were run with the new migration, not the full suite.
 - HTTP e2e flows, races and admin Playwright need Docker; Maestro needs a device. None of them covers vouchers yet.
 
 ## For Rendyll
 - **Your `20260103090000_audit_rider_safety_fixes.sql` is now `20260103093000_audit_rider_safety_fixes.sql`** (renamed when `main` was merged into `xyp/customer-vouchers`; contents unchanged). F9.1's audit fixes were pushed to hosted as `20260103090000` the same day, and `db push` goes by version only, so it would have skipped yours. Your session log, your WORKBOARD lines and one test title in `errand-transitions.test.ts` still say `20260103090000`.
-- Hosted is at `20260103090000` (F9.1). Your three, `20260103093000`, `20260103100000`, `20260103110000`, are still not on hosted: push them from a branch that has this rename, not from `main` as it is now. No F9.1 function is redefined by them, and no F9.1 signature changed.
+- Hosted is at `20260103090000` (F9.1). Your seven, `20260103093000`–`20260105090000`, are still not on hosted: push them only after this PR is merged, never from a `main` or `staging` without the rename. No F9.1 function is redefined by them, and no F9.1 signature changed.

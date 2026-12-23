@@ -51,7 +51,7 @@ import {
 import { pesoFromCentavos } from "../features/shared/money";
 import type { BudgetRequest } from "@/lib/budget-requests";
 import type { CustomerAddress } from "@/lib/customer-address";
-import type { CreditLedgerRow, CreditSummary, TopupRequestRow, TopupSettings } from "@/lib/rider-credit";
+import type { CreditLedgerRow, CreditSummaryWithMethods, TopupRequestRow, TopupSettings } from "@/lib/rider-credit";
 import type { DeliveryQuote, RiderFeeQuote } from "@/lib/delivery-quote";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandCustomer, ErrandRow, FastestOfferState, NearbyRider, PabiliCategory } from "@/lib/errands";
@@ -340,6 +340,10 @@ function presence(): RiderPresenceRow {
   return store.presence;
 }
 
+export async function fetchDeliveryFromCentavos(): Promise<number | null> {
+  return PHASE1_BOGO.deliveryFeeBasePhp * 100;
+}
+
 export async function fetchBogoZoneId(): Promise<string> {
   await protoDelay(150);
   return PROTO_ZONE_ID;
@@ -404,15 +408,18 @@ function creditAvailable(): number {
   return store.ledger.reduce((sum, row) => sum + row.amountCentavos, 0);
 }
 
-export async function fetchCreditSummary(): Promise<CreditSummary> {
+export async function fetchCreditSummary(): Promise<CreditSummaryWithMethods> {
   await protoDelay(200);
   return {
     availableCentavos: creditAvailable(),
     heldCentavos: 0,
     minOnlineCentavos: PROTO_MIN_ONLINE_CENTAVOS,
+    // Like rider_credit_summary: manual top-ups waiting for ops only.
     pendingTopupCentavos: store.topups
-      .filter((t) => t.status === "pending")
+      .filter((t) => t.status === "pending" && t.method === "gcash_manual")
       .reduce((sum, t) => sum + t.amountCentavos, 0),
+    xenditEnabled: true,
+    manualEnabled: true,
   };
 }
 
@@ -434,7 +441,7 @@ export async function fetchCreditHistory(): Promise<CreditLedgerRow[]> {
 export async function requestTopup(amountCentavos: number, reference: string): Promise<{ error?: string }> {
   await protoDelay();
   // Same limits as rider_request_topup.
-  if (store.topups.filter((t) => t.status === "pending").length >= 3) {
+  if (store.topups.filter((t) => t.status === "pending" && t.method === "gcash_manual").length >= 3) {
     return { error: "You already have 3 top-ups waiting. Wait for Norte to check them." };
   }
   if (store.topups.some((t) => t.gcashReference === reference && t.status !== "rejected")) {
@@ -443,28 +450,96 @@ export async function requestTopup(amountCentavos: number, reference: string): P
   store.topups.push({
     id: nextId("topup"),
     amountCentavos,
+    method: "gcash_manual",
     gcashReference: reference,
     status: "pending",
     reviewNote: null,
+    checkoutUrl: null,
+    expiresAt: null,
     createdAt: nowIso(),
   });
   return {};
 }
 
-/** Simulated ops review, only when asked (the credit screen's prototype button). */
-export function simulateTopupApproval() {
-  store.topups = store.topups.map((t) => {
-    if (t.status !== "pending") return t;
-    store.ledger.push({
-      id: nextId("credit"),
-      entry: "topup",
-      amountCentavos: t.amountCentavos,
-      jobId: null,
-      reason: null,
-      createdAt: nowIso(),
-    });
-    return { ...t, status: "approved" };
+function creditTopup(t: TopupRequestRow): TopupRequestRow {
+  store.ledger.push({
+    id: nextId("credit"),
+    entry: "topup",
+    amountCentavos: t.amountCentavos,
+    jobId: null,
+    reason: null,
+    createdAt: nowIso(),
   });
+  return { ...t, status: "approved" };
+}
+
+/** Simulated ops review of manual top-ups, only when asked (the credit screen's prototype button). */
+export function simulateTopupApproval() {
+  store.topups = store.topups.map((t) =>
+    t.status === "pending" && t.method === "gcash_manual" ? creditTopup(t) : t,
+  );
+}
+
+/** Like payment_settings.xendit_payment_expiry_minutes' default. */
+const PROTO_CHECKOUT_MINUTES = 30;
+/** Fake Pay with GCash payments already checked once: the next check finds them paid. */
+const protoPolledTopups = new Set<string>();
+
+/**
+ * Pay with GCash, faked (F6.3): same limits and one-unpaid-payment rule as rider_start_xendit_topup. The checkout
+ * URL is not a real page (the app opens nothing in PROTOTYPE_MODE); `fetchTopup` finds it paid on its second check.
+ */
+export async function startXenditTopup(
+  amountCentavos: number,
+): Promise<{ topupId?: string; checkoutUrl?: string; error?: string }> {
+  await protoDelay();
+  const { topupMinCentavos, topupMaxCentavos } = PROTO_TOPUP_SETTINGS;
+  if (!Number.isInteger(amountCentavos) || amountCentavos <= 0) return { error: "Enter an amount." };
+  if (amountCentavos < topupMinCentavos) return { error: `Top up at least ${peso(topupMinCentavos)}.` };
+  if (amountCentavos > topupMaxCentavos) return { error: `Top up at most ${peso(topupMaxCentavos)} at a time.` };
+  const open = store.topups.find((t) => t.method === "xendit" && t.status === "pending");
+  if (open && open.amountCentavos === amountCentavos && open.checkoutUrl) {
+    return { topupId: open.id, checkoutUrl: open.checkoutUrl };
+  }
+  if (open) store.topups = store.topups.map((t) => (t.id === open.id ? { ...t, status: "cancelled" } : t));
+  const id = nextId("topup");
+  const checkoutUrl = `https://checkout.norte.test/${id}`;
+  store.topups.push({
+    id,
+    amountCentavos,
+    method: "xendit",
+    gcashReference: null,
+    status: "pending",
+    reviewNote: null,
+    checkoutUrl,
+    expiresAt: new Date(Date.now() + PROTO_CHECKOUT_MINUTES * 60_000).toISOString(),
+    createdAt: nowIso(),
+  });
+  return { topupId: id, checkoutUrl };
+}
+
+export async function cancelXenditTopup(topupId: string): Promise<{ error?: string }> {
+  await protoDelay(200);
+  const row = store.topups.find((t) => t.id === topupId && t.method === "xendit");
+  if (!row) return { error: "We couldn't find that top-up. Pull down to refresh." };
+  if (row.status === "pending") {
+    store.topups = store.topups.map((t) => (t.id === topupId ? { ...t, status: "cancelled" } : t));
+  }
+  return {};
+}
+
+export async function fetchTopup(topupId: string): Promise<{ row?: TopupRequestRow; error?: string }> {
+  await protoDelay(150);
+  const row = store.topups.find((t) => t.id === topupId);
+  if (!row) return { error: "We couldn't find that top-up. Pull down to refresh." };
+  if (row.method !== "xendit" || row.status !== "pending") return { row };
+  if (!protoPolledTopups.has(topupId)) {
+    protoPolledTopups.add(topupId);
+    return { row };
+  }
+  const paid = creditTopup(row);
+  store.topups = store.topups.map((t) => (t.id === topupId ? paid : t));
+  return { row: paid };
 }
 
 /* ------------------------------------------------------------------ */

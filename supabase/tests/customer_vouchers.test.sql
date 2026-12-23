@@ -169,8 +169,16 @@ select is((select face_centavos from public.customer_vouchers where kind = 'ever
 -- Lifecycle (20260101110000): quote preview, reserve, release, spend, rider promo credit, counted
 -- ===========================================================================
 update public.payment_settings set new_customer_until_delivered = 0 where id;
-select public.admin_set_zone_fare(pg_temp.u('a1'), (select id from public.service_zones where slug = 'bogo-city'),
-  '{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500}', 'voucher test');
+-- F7.5: a fare equal to the one in force is refused; on a fresh database this one already is it, so that refusal is skipped.
+do $fare$ begin
+  perform public.admin_set_zone_fare(pg_temp.u('a1'), z.id,
+    '{"pricing_model":"flat","base_fee_centavos":5500,"no_store_fee_centavos":5500}', 'voucher test fare',
+    (select c.id from public.zone_fare_config as c where c.zone_id = z.id order by c.created_at desc, c.id desc limit 1),
+    z.name)
+  from public.service_zones as z where z.slug = 'bogo-city';
+exception when sqlstate 'P0001' then
+  if sqlerrm <> 'This is the same as the current fare.' then raise; end if;
+end $fare$;
 -- c4: a clean customer · d1: a rider
 insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
 values (pg_temp.u('c4'), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '639990091004', now()),

@@ -16,6 +16,7 @@ export * from "./domain/rider-identity";
 export * from "./domain/rider-onboarding";
 export * from "./domain/cancel-cases";
 export * from "./domain/credit";
+export * from "./domain/topup-status";
 export * from "./domain/earnings";
 export * from "./domain/errand-transitions";
 export * from "./domain/errand-chat";
