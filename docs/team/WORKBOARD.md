@@ -3,13 +3,13 @@
 > What is happening **right now**. Keep each section short — details belong in `sessions/`.
 > Status per feature lives in `../PHASE1_STATUS.md`. Rules: `README.md` in this folder.
 
-**Last updated:** 2026-12-23 · by Rendyll with Claude Code (F6.3 Xendit top-ups merged to `staging` as #98, not on hosted; `staging` 25 commits ahead of `main`; audit + Xendit migrations wait for the vouchers, then `db push`)
+**Last updated:** 2026-12-23 · by Rendyll with Claude Code (F6.3 Xendit top-ups #98 + admin follow-ups #100 merged to `staging`, not on hosted; `staging` 29 commits ahead of `main`; audit + Xendit migrations wait for the vouchers, then `db push`)
 
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
 - Audit fixes 2026-12-21 · #93, #94 merged to `main` and `staging` 2026-12-23 · **next: `db push` of `20260103090000`–`20260103110000` after `xyp/customer-vouchers` merges to staging (needs Rendyll's OK)** · open: rider Jobs tab refetch left as is · log `sessions/2026-12-23-rendyll-audit-fixes.md`
-- F6.3 Xendit top-ups (ADR-053) · #98 merged to `staging` 2026-12-23 · off by default, **migrations `20260104090000`–`20260104110000` not on hosted** · hosted SQL passed (rolled back; 43/44, only `permission_matrix` on the voucher functions) · next: Xendit test key (plan Task 1 + test-mode run), races + phone check · **deploy order: `db push` (after vouchers + audit migrations, Rendyll's OK) → admin deploy → app build/OTA** · also closes the top-up review amount item above · log `sessions/2026-12-23-rendyll-xendit-topups.md`
+- F6.3 Xendit top-ups (ADR-053) · #98 and #100 (admin badge + list filters) merged to `staging` 2026-12-23 · off by default, **migrations `20260104090000`–`20260104110000` not on hosted** · hosted SQL passed (rolled back; 43/44, only `permission_matrix` on the voucher functions) · next: Xendit test key (plan Task 1 + test-mode run), races + phone check, try the admin filter/badge after the push · **deploy order: `db push` (after vouchers + audit migrations, Rendyll's OK) → admin deploy → app build/OTA** · also closes the top-up review amount item above · log `sessions/2026-12-23-rendyll-xendit-topups.md`
 - Pabili flow v3 (F2.1 / F2.2 / F2.5 / F2.8 / F3.4) · spec `docs/superpowers/specs/2026-12-19-pabili-flow-v3-design.md` (#82) · **all 5 PRs merged to staging**: stepper (#83), fast receipt (#84), door handoff (#87), item photos (#89), Fastest rider + picker map (#90) · every migration through `20251231090000` **on hosted 2026-12-20**, `send-push` redeployed (`job_offer`) · ops: leave Settings → Handoff code blank until the app build ships · none tried on a phone; Maestro flows not updated for Fastest rider · next: promote staging to main, phone check · logs `sessions/2026-12-20-rendyll-pabili-flow-v3.md`, `sessions/2026-12-20-rendyll-pabili-flow-v3-pr5.md`
 - F7.4 support contact (pilot-safety PR 4) · `feat/F7.4-support-contact` · 2026-12-19 · merged to staging (#80) · ops sets a support phone / Facebook link in admin Settings; Call Norte / Message on Facebook buttons wherever the app says to contact Norte, before sign-in too · migration `20251226090000` on hosted 2026-12-19 · **ops must enter the real phone / Facebook link in admin Settings** · no button until ops enters a value · not tried on a phone
 - F3.4 / F7.4 Padeliver parcel cases (ADR-049) · `fix/padeliver-cancel-case` · 2026-12-19 · merged to staging (#78) · an ops cancel of a Padeliver in `picking_up`/`in_transit` opens a parcel "to settle" case (custody only, no amounts; reuses `errand_cancel_cases` with `kind`); admin To settle list shows it and offers parcel outcomes · migration `20251225090000` on hosted 2026-12-19
@@ -106,6 +106,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-23 · Rendyll · F6.3 admin follow-ups (#100): Top-ups badge counts Xendit reviews and reconciliation findings; Xendit list filters by status and Manila day
 - 2026-12-23 · Rendyll · F6.3 Xendit GCash top-ups (#98, ADR-053): riders pay with GCash, credited once after the server checks with Xendit; webhook inbox, 10-min sweep, daily reconciliation with fees; manual approval now needs the verified amount · not on hosted
 - 2026-12-23 · Rendyll · Audit fixes (#93, #94): rider cash hidden from customers, no own-order offers, COD receipt rule, cancel-case cash, pin reports per rider, Manila dates, append-only settlements, push timeouts, admin times; ADR-052 PR flow (#95), `staging` → `main` (#96)
 - 2026-12-20 · Rendyll · Pabili order stepper + recent orders + Order again (#83) and rider fast receipt: camera → total → swipe (#84); staging promoted to main (#85); Dev B's PR 86 merged to staging

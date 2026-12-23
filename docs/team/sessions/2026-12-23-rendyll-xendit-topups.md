@@ -32,7 +32,7 @@ Let riders top up commission credit by paying with GCash through Xendit, with no
 ## Not done / loose ends
 - **Plan Task 1:** record real Xendit responses in test mode — needs a Xendit test key; field names are from Xendit's docs until then.
 - Not run: `scripts/e2e/races.mjs` ("xendit settle twice at once"), any Xendit test-mode run, any phone check.
-- Deferred minors (none money-affecting): checkout-host allowlist, no Xendit badge in the admin sidebar, no status/day filters on the Xendit list, sweep index at scale, settle compares the requested amount (confirm with the test key), webhook payload retention to decide.
+- Deferred minors (none money-affecting): checkout-host allowlist, sweep index at scale, settle compares the requested amount (confirm with the test key), webhook payload retention to decide.
 - `apps/mobile/.env` lists `SEMAPHORE_KEY` (names only seen): a server SMS key that belongs only in Supabase secrets.
 
 ## Verification
@@ -45,3 +45,10 @@ Let riders top up commission credit by paying with GCash through Xendit, with no
 - **Deploy order:** `db push` (Rendyll's OK) → admin deploy → app build/OTA. The admin Top-ups page and the manual queue fail without the new columns.
 - `admin_review_topup` has a new 5th argument `p_verified_amount_centavos`; any caller must pass it.
 - New Supabase secrets before Xendit goes on: `XENDIT_SECRET_KEY`, `XENDIT_WEBHOOK_TOKEN`, `XENDIT_MODE`, `RECONCILE_SECRET`, `TOPUP_RETURN_BASE_URL`, plus the `xendit_settings` row (README → Xendit top-ups).
+
+## Later the same day: admin follow-ups (#100)
+- `feat/F6.3-xendit-admin-followups`, **merged to `staging` as #100** (`69e83a6`). No SQL.
+- Sidebar badge: `countPendingTopups` (`apps/web-admin/src/lib/admin/credit.ts`) now adds Xendit rows in `review` and open `xendit_reconciliation_items` to manual top-ups waiting; each part counts 0 when unreadable, so the manual count still shows before `db push`.
+- Xendit payments list: status + Manila-day filter through a GET form (`components/credit/xendit-filter-form.tsx`); `parseXenditFilter` (`lib/admin/xendit-filter.ts`, 7 tests) keeps only a known status and a real, non-future day, as a half-open UTC window.
+- Not checked in a browser (needs admin login, and hosted has no Xendit tables yet): try the filter and badge after `db push`.
+- Verification on `staging` after the merge: `pnpm typecheck` clean; `pnpm test` shared 700, mobile 453, web-admin 65; admin lint (2 existing KYC warnings) and build pass; `check-tests` 2912 in place.
