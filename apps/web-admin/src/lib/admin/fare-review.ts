@@ -2,8 +2,12 @@ import { computeDeliveryFeeCentavos, distanceBasisLabels, pricingModelLabels, ty
 
 import { peso } from "../../components/credit/money";
 
-/** Distances the review prices, in km (the editor preview's). */
-const REVIEW_KM = [1, 2, 3, 5, 8, 10, 15, 20];
+/** Distances the review and the editor's preview price, in km. */
+export const FARE_REVIEW_KM: readonly number[] = [1, 2, 3, 5, 8, 10, 15, 20];
+
+/** A fare change's reason, trimmed: 10–500 characters (`admin_set_zone_fare` checks the same). */
+export const FARE_REASON_MIN = 10;
+export const FARE_REASON_MAX = 500;
 
 /** null = not served at that distance. */
 export type FareReviewRow = { km: number; oldCentavos: number | null; newCentavos: number | null; diffCentavos: number | null };
@@ -38,7 +42,7 @@ export function fareChangeReview(
   oldConfig: FareConfig,
   newConfig: FareConfig,
 ): { rows: FareReviewRow[]; rules: FareRuleChange[]; warnings: FareReviewWarning[]; changed: boolean } {
-  const rows = REVIEW_KM.map((k): FareReviewRow => {
+  const rows = FARE_REVIEW_KM.map((k): FareReviewRow => {
     const oldCentavos = computeDeliveryFeeCentavos(oldConfig, k * 1000);
     const newCentavos = computeDeliveryFeeCentavos(newConfig, k * 1000);
     const diffCentavos = oldCentavos == null || newCentavos == null ? null : newCentavos - oldCentavos;
@@ -56,7 +60,10 @@ export function fareChangeReview(
   if (rows.some((r) => r.oldCentavos != null && r.oldCentavos > 0 && r.diffCentavos != null && Math.abs(r.diffCentavos) * 2 >= r.oldCentavos)) {
     warnings.push("big_change");
   }
-  if (rows.some((r) => r.newCentavos === 0)) warnings.push("zero_fee");
+  // At a review distance, or on the shortest trip (0 m), which the review distances can miss.
+  if (rows.some((r) => r.newCentavos === 0) || computeDeliveryFeeCentavos(newConfig, 0) === 0) {
+    warnings.push("zero_fee");
+  }
   if (newConfig.maxDistanceMeters < oldConfig.maxDistanceMeters) warnings.push("shorter_max_distance");
 
   return { rows, rules, warnings, changed: rules.some((r) => r.changed) };

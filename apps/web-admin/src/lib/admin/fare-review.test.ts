@@ -1,4 +1,4 @@
-import { PricingModel, defaultFareConfig, type FareConfig } from "@norte/shared";
+import { DistanceBasis, PricingModel, defaultFareConfig, type FareConfig } from "@norte/shared";
 import { describe, expect, it } from "vitest";
 
 import { fareChangeReview } from "./fare-review";
@@ -71,5 +71,42 @@ describe("fareChangeReview", () => {
     const { rules } = fareChangeReview(flat(20), bands);
     expect(rules).toHaveLength(Object.keys(bands).length);
     expect(rules.find((r) => r.label === "Distance bands")?.newText).toBe("up to 3 km ₱40.00 · up to 6 km ₱60.00");
+  });
+});
+
+describe("fareChangeReview — one field at a time", () => {
+  // Every FareConfig field (the Record type makes a new field fail to compile here until it is listed).
+  const base = flat(20);
+  const oneField: Record<keyof FareConfig, [change: Partial<FareConfig>, label: string]> = {
+    pricingModel: [{ pricingModel: PricingModel.PerKm }, "Pricing model"],
+    baseFeeCentavos: [{ baseFeeCentavos: 2_500 }, "Base fee"],
+    perKmCentavos: [{ perKmCentavos: 300 }, "Per km"],
+    includedMeters: [{ includedMeters: 2_000 }, "Included distance"],
+    bands: [{ bands: [{ upToMeters: 20_000, feeCentavos: 2_000 }] }, "Distance bands"],
+    minFeeCentavos: [{ minFeeCentavos: 1_000 }, "Minimum fee"],
+    maxFeeCentavos: [{ maxFeeCentavos: 10_000 }, "Maximum fee"],
+    roundingStepCentavos: [{ roundingStepCentavos: 500 }, "Round up to"],
+    maxDistanceMeters: [{ maxDistanceMeters: 25_000 }, "Longest delivery"],
+    distanceBasis: [{ distanceBasis: DistanceBasis.RiderStoreDropoff }, "Distance measured from"],
+    roadFactorPermille: [{ roadFactorPermille: 1_400 }, "Road factor"],
+    noStoreFeeCentavos: [{ noStoreFeeCentavos: 3_000 }, "Pabili, any nearby store"],
+    serviceFeeBands: [{ serviceFeeBands: [{ overCentavos: 0, feeCentavos: 1_000 }] }, "Service fee bands"],
+  };
+
+  it.each(Object.entries(oneField))("%s marks only its own rule as changed", (field, [change, label]) => {
+    const next = { ...base, ...change };
+    expect(next[field as keyof FareConfig]).not.toEqual(base[field as keyof FareConfig]);
+    const review = fareChangeReview(base, next);
+    expect(review.changed).toBe(true);
+    expect(review.rules.filter((r) => r.changed).map((r) => r.label)).toEqual([label]);
+  });
+});
+
+describe("fareChangeReview — ₱0 on the shortest trip", () => {
+  it("warns when the fee at 0 m is ₱0 even though every review distance costs more", () => {
+    const zeroAtStart = flat(0, { pricingModel: PricingModel.PerKm, perKmCentavos: 200, roundingStepCentavos: 100 });
+    const review = fareChangeReview(perKm(200), zeroAtStart);
+    expect(review.rows.every((r) => r.newCentavos != null && r.newCentavos > 0)).toBe(true);
+    expect(review.warnings).toContain("zero_fee");
   });
 });

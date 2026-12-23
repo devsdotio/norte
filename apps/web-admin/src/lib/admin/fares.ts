@@ -6,6 +6,7 @@ import {
   type FareConfig,
 } from "@norte/shared";
 
+import { FARE_REASON_MAX, FARE_REASON_MIN } from "@/lib/admin/fare-review";
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -107,9 +108,26 @@ export async function fetchZoneFares(zoneIds: string[]): Promise<Map<string, Zon
   return result;
 }
 
-/** Appends a new fare version through `admin_set_zone_fare` (validated again there). */
-export async function setZoneFare(zoneId: string, config: FareConfig, note: string | null): Promise<void> {
+/**
+ * Appends a new fare version through `admin_set_zone_fare`, which validates it again and refuses a
+ * missing reason, a wrong zone name, a stale `expectedVersionId` or no change (F7.5).
+ */
+export async function setZoneFare(
+  zoneId: string,
+  config: FareConfig,
+  note: string,
+  expectedVersionId: string,
+  confirmZoneName: string,
+): Promise<void> {
   const admin = await assertAdmin();
+
+  const reason = note.trim();
+  if (reason.length < FARE_REASON_MIN) {
+    throw new Error("Write why you're changing the fare (at least 10 characters).");
+  }
+  if (reason.length > FARE_REASON_MAX) {
+    throw new Error("Keep the reason under 500 characters.");
+  }
 
   const errors = validateFareConfig(config);
   const first = Object.values(errors)[0];
@@ -120,7 +138,9 @@ export async function setZoneFare(zoneId: string, config: FareConfig, note: stri
   const { error } = await createServiceClient().rpc("admin_set_zone_fare", {
     p_admin_id: admin.userId,
     p_zone_id: zoneId,
-    p_note: note?.trim() || null,
+    p_note: reason,
+    p_expected_version_id: expectedVersionId,
+    p_confirm_zone_name: confirmZoneName,
     p_config: {
       pricing_model: config.pricingModel,
       base_fee_centavos: config.baseFeeCentavos,
