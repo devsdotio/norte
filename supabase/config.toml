@@ -452,3 +452,7 @@ verify_jwt = false
 # Called by the rider's app with their JWT; the function starts the top-up as that rider (F6.3).
 [functions.xendit-topup]
 verify_jwt = true
+
+# Called by Xendit with its callback token, not a user JWT; the function checks the token (F6.3).
+[functions.xendit-webhook]
+verify_jwt = false
