@@ -358,6 +358,13 @@ select is(public.xendit_record_webhook('evt-3401', 'payment.capture', '{"id":"ev
   'the same notification again, before the first finished, is processed again (Xendit''s retry)');
 select is((select count(*)::int from public.payment_webhook_events where provider = 'xendit' and dedupe_key = 'evt-3401'),
   1, 'and is stored once');
+select public.xendit_finish_webhook('evt-3401', 'error', 'Xendit answered 503');
+select is(
+  (select row(outcome, error, processed_at is null)::text from public.payment_webhook_events
+   where provider = 'xendit' and dedupe_key = 'evt-3401'),
+  '(error,"Xendit answered 503",t)', 'a failed attempt records its error but stays unprocessed');
+select is(public.xendit_record_webhook('evt-3401', 'payment.capture', '{"id":"evt-3401"}'::jsonb), true,
+  'so Xendit''s retry after a failed attempt is processed again');
 select public.xendit_finish_webhook('evt-3401', 'credited', null);
 select is(public.xendit_record_webhook('evt-3401', 'payment.capture', '{"id":"evt-3401"}'::jsonb), false,
   'once processed, the same notification is a duplicate');

@@ -232,8 +232,10 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- An attempt that failed (p_error given) keeps processed_at null, so Xendit's retry is processed again
+  -- (xendit_record_webhook returns true for it). A later successful attempt sets processed_at and clears the error.
   update public.payment_webhook_events
-  set processed_at = now(),
+  set processed_at = case when nullif(btrim(coalesce(p_error, '')), '') is null then now() end,
       outcome = left(nullif(btrim(coalesce(p_outcome, '')), ''), 50),
       error = left(nullif(btrim(coalesce(p_error, '')), ''), 1000)
   where provider = 'xendit' and dedupe_key = p_dedupe_key;
