@@ -33,7 +33,7 @@ Not legal advice—use with local counsel and LGU requirements.
 
 ## Financial
 
-- [ ] Xendit merchant KYC and webhook security
+- [ ] Xendit merchant KYC and webhook security — webhook security is built for rider top-ups (ADR-053: callback token compared in constant time, payment re-fetched from Xendit before any credit, daily reconciliation) but **not live or tried against Xendit**; merchant KYC (Norte's business account) is not done
 - [ ] Ledger audit trail for commissions and rider commission credit (F6.3–F6.4, ADR-028)
 - [ ] Rider **float / cash-on-hand** policy documented (`docs/PAYMENTS.md`) and rider agreement
 - [ ] Receipt image retention & privacy (F2.5)

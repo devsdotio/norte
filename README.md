@@ -129,6 +129,7 @@ live key. In order:
    `npx supabase functions deploy xendit-reconcile --no-verify-jwt`.
 3. **Secrets** (values from the Xendit dashboard; never commit them):
    `npx supabase secrets set XENDIT_SECRET_KEY="…" XENDIT_MODE="test" XENDIT_WEBHOOK_TOKEN="…" RECONCILE_SECRET="…" TOPUP_RETURN_BASE_URL="https://<admin site>"`.
+   `TOPUP_RETURN_BASE_URL` is the deployed web-admin, which serves `/pay/return`.
    `XENDIT_MODE` must match the key (`xnd_development_…` = `test`, `xnd_production_…` = `live`);
    `RECONCILE_SECRET` is one you pick (16+ characters). `XENDIT_WEBHOOK_TOKEN` is the callback verification
    token from Xendit → Settings → Webhooks.
