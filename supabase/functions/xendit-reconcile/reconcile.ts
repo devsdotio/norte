@@ -40,7 +40,8 @@ import {
 
 export const FETCH_TIMEOUT_MS = 10_000;
 /** Unpaid top-ups younger than this are left to the webhook. */
-export const SWEEP_AGE = "5 minutes";
+export const SWEEP_AGE_MINUTES = 5;
+const SWEEP_AGE = `${SWEEP_AGE_MINUTES} minutes`;
 /** Xendit and PostgREST calls in flight at once. */
 export const CONCURRENCY = 5;
 const PAGE_SIZE = 1000;
@@ -346,11 +347,23 @@ async function compare(run: Run, byPayment: Map<string, XenditTransaction[]>, to
       await run.item("reversed", id, topup?.id ?? null, reversed.amountCentavos, topup?.amount_centavos ?? null);
     }
     if (!success) return;
+
+    // Xendit charged the fee whether or not Norte credited the payment, and this day's run is the only one that sees
+    // the transaction: record it for every payment Norte knows, before any branching.
+    let feeRecorded = false;
+    const fee = async () => {
+      if (feeRecorded) return;
+      feeRecorded = true;
+      await recordFee(run, id, success.feeCentavos);
+    };
+    if (topup) await fee();
+
     // A payment in review is handled there (its `open_review` item is written below), not flagged twice.
     if (topup?.status === "review") return;
 
     if (topup?.status !== "approved") {
       const outcome = await fetchAndSettle(run, id);
+      if (outcome !== null && outcome !== "unknown") await fee(); // a row Norte didn't have when it read
       if (outcome === "review") return; // settle sent it to review just now: `open_review` below
       let credited = outcome === "credited";
       if (outcome === "unchanged" && topup) {
@@ -375,7 +388,8 @@ async function compare(run: Run, byPayment: Map<string, XenditTransaction[]>, to
     }
     if (!topup) return;
 
-    await recordFee(run, id, success.feeCentavos);
+    // Credited rows only. `amount_centavos` is what Norte credited (settle credits exactly that amount), so it is
+    // the figure Xendit's must equal; `paid_amount_centavos` is Xendit's own figure copied in at settle time.
     if (success.amountCentavos !== topup.amount_centavos) {
       await run.item("amount_mismatch", id, topup.id, success.amountCentavos, topup.amount_centavos);
     }
@@ -418,7 +432,8 @@ function readJob(body: unknown, now: Date): Job | null {
   if (b.kind === "sweep") return { kind: "sweep" };
   if (b.kind !== "daily") return null;
   if (b.day === undefined || b.day === null) return { kind: "daily", day: manilaYesterday(now) };
-  return isDay(b.day) ? { kind: "daily", day: b.day } : null;
+  // Only finished Manila days: today's (or a future) list would be incomplete. YYYY-MM-DD compares as text.
+  return isDay(b.day) && b.day <= manilaYesterday(now) ? { kind: "daily", day: b.day } : null;
 }
 
 export async function handleReconcile(request: Request, deps: ReconcileDeps): Promise<Response> {
@@ -454,7 +469,7 @@ export async function handleReconcile(request: Request, deps: ReconcileDeps): Pr
   const period =
     job.kind === "daily"
       ? manilaDayWindow(job.day)
-      : { start: new Date(now.getTime() - 5 * 60 * 1000).toISOString(), end: now.toISOString() };
+      : { start: new Date(now.getTime() - SWEEP_AGE_MINUTES * 60 * 1000).toISOString(), end: now.toISOString() };
 
   const opened = await rpc(deps, "xendit_open_reconciliation_run", {
     p_kind: job.kind,

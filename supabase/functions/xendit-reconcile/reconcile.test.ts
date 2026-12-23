@@ -226,6 +226,33 @@ describe("handleReconcile: the door", () => {
   });
 });
 
+describe("handleReconcile: days not yet finished", () => {
+  it("answers 400 to today or a later day in Manila, and accepts yesterday", async () => {
+    // now = 09:00 on the 23rd in Manila: yesterday is the 22nd.
+    for (const day of ["2026-12-23", "2026-12-24", "2027-01-01"]) {
+      const s = fakeServer();
+      const res = await handleReconcile(post({ kind: "daily", day }), deps(s.fetchFn));
+      assert.equal(res.status, 400, day);
+      assert.equal(s.calls.length, 0);
+    }
+    const s = fakeServer();
+    const res = await handleReconcile(post({ kind: "daily", day: "2026-12-22" }), deps(s.fetchFn));
+    assert.equal(res.status, 200);
+  });
+});
+
+describe("handleReconcile: sweep period", () => {
+  it("opens the sweep run over the last 5 minutes", async () => {
+    const s = fakeServer();
+    await handleReconcile(post({ kind: "sweep" }), deps(s.fetchFn));
+    assert.deepEqual(s.call("xendit_open_reconciliation_run")[0].body, {
+      p_kind: "sweep",
+      p_period_start: "2026-12-23T00:55:00.000Z",
+      p_period_end: "2026-12-23T01:00:00.000Z",
+    });
+  });
+});
+
 describe("handleReconcile: sweep", () => {
   it("settles each waiting payment with the values fetched from Xendit", async () => {
     const s = fakeServer({
@@ -463,6 +490,24 @@ describe("handleReconcile: daily", () => {
     const res = await handleReconcile(post({ kind: "daily", day: DAY }), deps(s.fetchFn));
     assert.deepEqual(await res.json(), { runId: "run-1", checked: 1, mismatches: 1, errors: 0 });
     assert.deepEqual(s.items().map((i) => [i.p_kind, i.p_topup_id]), [["open_review", "t-rv"]]);
+  });
+
+  it("records the fee of a paid payment in review, and of a rejected one, though neither is credited", async () => {
+    const s = fakeServer({
+      rows: [row("t-rv", "pr-rv", "review", 30000, IN_DAY), row("t-rj", "pr-rj", "rejected", 20000)],
+      transactions: [tx("pr-rv", "SUCCESS", 300, IN_DAY, 7.25), tx("pr-rj", "SUCCESS", 200, IN_DAY, 4.6)],
+      xenditPr: (id) => ({ status: 200, body: pr(id, "SUCCEEDED", id === "pr-rv" ? 300 : 200) }),
+      settle: () => ({ status: 200, body: "unchanged" }),
+    });
+    const res = await handleReconcile(post({ kind: "daily", day: DAY }), deps(s.fetchFn));
+    assert.equal((await res.json()).errors, 0);
+    const fees = s.call("xendit_record_fee").map((c) => c.body).sort((a, b) => a.p_payment_request_id.localeCompare(b.p_payment_request_id));
+    assert.deepEqual(fees, [
+      { p_payment_request_id: "pr-rj", p_fee_centavos: 460 },
+      { p_payment_request_id: "pr-rv", p_fee_centavos: 725 },
+    ]);
+    // Neither is an amount_mismatch: that compares credited rows only.
+    assert.ok(!s.items().some((i) => i.p_kind === "amount_mismatch"));
   });
 
   it("a payment settle sends to review just now gets only open_review too", async () => {
