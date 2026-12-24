@@ -62,6 +62,7 @@ import type { RiderPresenceRow } from "@/lib/rider-presence";
 import type { RiderProfileRow } from "@/lib/rider-profile";
 import type { RiderKycEvent } from "@/lib/rider-events";
 import type { RiderVehicleDetails } from "@/lib/rider-vehicle";
+import type { DeleteAccountResult } from "@/lib/account-deletion";
 import type { MyVoucher } from "@/lib/vouchers";
 
 import { protoDelay } from "./mode";
@@ -1606,4 +1607,13 @@ export async function applyPromoCode(code: string): Promise<{ error?: string }> 
   }
   protoIssue("promo_code", found.face, 14, found.pct, `${nextId("voucher")}-${c}`);
   return {};
+}
+
+/**
+ * Account deletion, faked (F1.15): nothing is stored, so it always succeeds; the app then signs out as it would.
+ * The real refusals (open order, job, case, credit, top-up) come from account_delete and are tested there.
+ */
+export async function deleteAccount(): Promise<DeleteAccountResult> {
+  await protoDelay();
+  return { status: "deleted" };
 }

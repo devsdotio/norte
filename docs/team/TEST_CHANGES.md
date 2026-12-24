@@ -9,6 +9,8 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-25 · `supabase/tests/permission_matrix.test.sql` · expected functions list · four rows added for 20260106090000 (`account_delete` service; `profiles_guard_deletion`, `rider_profiles_guard_deletion` and `refuse_deleted_profile` internal). No row or assertion changed
+
 - 2026-12-23 · `apps/web-admin/src/lib/friendly-error-fares.test.ts` · "The fare changed since you opened it. Reload and review again." · the stale-fare message now points to the Start again from the latest fare button (added in #102) instead of "Refresh the page"; expected regex changed to match. `apps/mobile/src/lib/zone-fare.test.ts` · mock only · `select`/`eq`/`from` now record their calls for the new filter test; existing assertions unchanged
 
 - 2026-12-19 · `apps/mobile/.maestro/subflows/rider-accept.yaml` · accept step · with a job in progress Accept is now off with "Finish your current job…" (one job at a time); the step taps Accept only when that line is not shown. Assertions unchanged

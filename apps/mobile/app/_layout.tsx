@@ -97,6 +97,10 @@ export default function RootLayout() {
                       name="privacy"
                       options={{ headerShown: false, animation: "slide_from_right" }}
                     />
+                    <Stack.Screen
+                      name="delete-account"
+                      options={{ headerShown: false, animation: "slide_from_right" }}
+                    />
                   </Stack>
                 </HideWhileLocked>
                 {/* Push (F5.6): registers this phone and opens tapped pushes; renders nothing. */}

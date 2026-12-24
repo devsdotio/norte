@@ -15,6 +15,8 @@ const KNOWN: readonly [RegExp, string][] = [
   // Connection and sign-in
   [/not authenticated|jwt|refresh token|auth user not found/i,
     "You've been signed out. Please sign in again."],
+  // F1.15 (20260106090000): a token still valid for a while after the account was deleted.
+  [/this account was deleted/i, "This account was deleted. Sign up again to use Norte."],
 
   // Customer: places and requests
   [/choose a barangay from the list/i, "Please pick your barangay from the list."],
