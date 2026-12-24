@@ -556,7 +556,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 
 ## ADR-054 — Account deletion from the app
 
-**Status:** Draft (decided by Rendyll 2026-12-25, to confirm), migration `20260106090000` (not on hosted yet), Edge Function `delete-account`. Amends ADR-018's "ops suspends instead of deleting" for a person deleting their own account.
+**Status:** Accepted (decided by Rendyll 2026-12-25), migration `20260106090000` and Edge Function `delete-account` on hosted 2026-12-25. Amends ADR-018's "ops suspends instead of deleting" for a person deleting their own account.
 
 - A customer or rider deletes their account in the app (Account → Delete account, type DELETE). Google Play and the App Store require it.
 - **Immediate**, no cooling-off period.
