@@ -2,6 +2,8 @@ import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 import { normalizeKycMatchKey } from "@norte/shared";
 
+import { allRows } from "./paged";
+
 export type KycReuseField =
   | "license_number"
   | "plate_number"
@@ -67,8 +69,8 @@ type Match = {
  * legal name + birthdate. Advisory: exact ID, license and plate reuse is already
  * blocked at submit (F1.8); these flags catch what a hard rule cannot.
  *
- * The pilot tables are small, so this reads all unit rows and hashes rather
- * than issuing a query per value.
+ * Values are compared after `normalizeKycMatchKey`, which the database can't do in a filter, so every row is read
+ * — in pages: one request stops at 1,000 rows without an error, and matches past that were silently missed.
  */
 export async function fetchKycReuseFlags(
   riderIds: string[],
@@ -79,29 +81,31 @@ export async function fetchKycReuseFlags(
 
   const supabase = createServiceClient();
 
-  const [vehicleResponse, documentResponse, identityResponse] = await Promise.all([
-    supabase
-      .from("rider_vehicle_details")
-      .select("rider_id, plate_number, or_number, cr_number, license_number"),
-    supabase.from("rider_kyc_documents").select("rider_id, sha256").not("sha256", "is", null),
-    supabase
-      .from("rider_identities")
-      .select("rider_id, first_name, last_name, birthdate, government_id_number"),
+  // Each read is ordered by its unique key, so pages neither skip nor repeat a row.
+  const [vehicleRows, documentRows, identityRows] = await Promise.all([
+    allRows<VehicleRow>((from, to) =>
+      supabase
+        .from("rider_vehicle_details")
+        .select("rider_id, plate_number, or_number, cr_number, license_number")
+        .order("rider_id")
+        .range(from, to),
+    ),
+    allRows<DocumentRow>((from, to) =>
+      supabase
+        .from("rider_kyc_documents")
+        .select("rider_id, sha256")
+        .not("sha256", "is", null)
+        .order("id")
+        .range(from, to),
+    ),
+    allRows<IdentityRow>((from, to) =>
+      supabase
+        .from("rider_identities")
+        .select("rider_id, first_name, last_name, birthdate, government_id_number")
+        .order("rider_id")
+        .range(from, to),
+    ),
   ]);
-
-  if (identityResponse.error) {
-    throw new Error(identityResponse.error.message);
-  }
-
-  if (vehicleResponse.error) {
-    throw new Error(vehicleResponse.error.message);
-  }
-  if (documentResponse.error) {
-    throw new Error(documentResponse.error.message);
-  }
-
-  const vehicleRows = (vehicleResponse.data ?? []) as VehicleRow[];
-  const documentRows = (documentResponse.data ?? []) as DocumentRow[];
 
   const ridersByValue = new Map<string, string[]>();
   for (const row of vehicleRows) {
@@ -124,7 +128,6 @@ export async function fetchKycReuseFlags(
   }
 
   // Government ID and license numbers share one namespace, like the DB claim.
-  const identityRows = (identityResponse.data ?? []) as IdentityRow[];
   const identityByRider = new Map(identityRows.map((row) => [row.rider_id, row]));
   const ridersByPerson = new Map<string, string[]>();
   const addRider = (map: Map<string, string[]>, key: string, riderId: string) => {

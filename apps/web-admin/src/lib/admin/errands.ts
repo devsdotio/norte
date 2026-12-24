@@ -1,5 +1,12 @@
 import { CancelCaseKind, isErrandStuck, type ErrandStatus } from "@norte/shared";
 
+import {
+  chunks,
+  OPEN_ERRAND_STATUSES,
+  opsErrandOrder,
+  RECENT_ERRANDS_SHOWN,
+} from "@/lib/admin/errand-list";
+import { allRows } from "@/lib/admin/paged";
 import { receiptView, type ReceiptView } from "@/lib/admin/receipt-row";
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -46,15 +53,7 @@ function displayName(profile: ProfileJoin | null, fallback: string): string {
   return profile?.display_name?.trim() || profile?.phone?.trim() || fallback;
 }
 
-/** Newest errands across the zone — service role, admin-gated. */
-export async function fetchRecentErrands(limit = 50): Promise<ErrandListRow[]> {
-  await assertAdmin();
-  const supabase = createServiceClient();
-
-  const { data, error } = await supabase
-    .from("errands")
-    .select(
-      `
+const ERRAND_LIST_SELECT = `
       id,
       kind,
       status,
@@ -67,18 +66,63 @@ export async function fetchRecentErrands(limit = 50): Promise<ErrandListRow[]> {
       dropoff_landmark,
       customer:profiles!errands_customer_id_fkey ( display_name, phone ),
       rider:profiles!errands_rider_id_fkey ( display_name, phone )
-    `,
-    )
+    `;
+
+type ErrandListDbRow = Record<string, unknown>;
+
+/** Newest errands across the zone — service role, admin-gated. The dashboard's short list. */
+export async function fetchRecentErrands(limit = 50): Promise<ErrandListRow[]> {
+  await assertAdmin();
+  const { data, error } = await createServiceClient()
+    .from("errands")
+    .select(ERRAND_LIST_SELECT)
     .order("created_at", { ascending: false })
     .limit(limit);
 
   if (error) {
     throw new Error(error.message);
   }
+  return mapErrandRows((data ?? []) as ErrandListDbRow[], new Date());
+}
 
+/**
+ * The Errands page: every open errand, however old (read in pages), then the latest closed ones
+ * (`opsErrandOrder`: stuck first). Service role, admin-gated.
+ */
+export async function fetchOpsErrands(): Promise<{ rows: ErrandListRow[]; openCount: number }> {
+  await assertAdmin();
+  const supabase = createServiceClient();
+  const [open, closed] = await Promise.all([
+    allRows<ErrandListDbRow>((from, to) =>
+      supabase
+        .from("errands")
+        .select(ERRAND_LIST_SELECT)
+        .in("status", [...OPEN_ERRAND_STATUSES])
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
+    supabase
+      .from("errands")
+      .select(ERRAND_LIST_SELECT)
+      .not("status", "in", `(${OPEN_ERRAND_STATUSES.join(",")})`)
+      .order("created_at", { ascending: false })
+      .limit(RECENT_ERRANDS_SHOWN),
+  ]);
+  if (closed.error) {
+    throw new Error(closed.error.message);
+  }
   // One clock reading per load, so every row is measured against the same moment.
   const now = new Date();
-  return (data ?? []).map((row) => {
+  const openRows = mapErrandRows(open, now);
+  return {
+    rows: opsErrandOrder(openRows, mapErrandRows((closed.data ?? []) as ErrandListDbRow[], now)),
+    openCount: openRows.length,
+  };
+}
+
+function mapErrandRows(data: ErrandListDbRow[], now: Date): ErrandListRow[] {
+  return data.map((row) => {
     const customer = normalizeProfileJoin(
       row.customer as ProfileJoin | ProfileJoin[] | null,
     );
@@ -112,14 +156,21 @@ export async function fetchReceipts(errandIds: string[]): Promise<Map<string, Re
   const receipts = new Map<string, ReceiptView>();
   if (errandIds.length === 0) return receipts;
   const supabase = createServiceClient();
-  const { data, error } = await supabase
-    .from("errand_receipts")
-    .select("errand_id, storage_path, goods_total_centavos, errand:errands!inner ( estimated_goods_centavos )")
-    .in("errand_id", errandIds);
-  if (error) {
-    throw new Error(error.message);
+  // Every open errand is listed now, so the id list can be long: ask in chunks to keep each URL short.
+  const parts = await Promise.all(
+    chunks(errandIds, 100).map((ids) =>
+      supabase
+        .from("errand_receipts")
+        .select("errand_id, storage_path, goods_total_centavos, errand:errands!inner ( estimated_goods_centavos )")
+        .in("errand_id", ids),
+    ),
+  );
+  const failed = parts.find((part) => part.error);
+  if (failed?.error) {
+    throw new Error(failed.error.message);
   }
-  if (!data || data.length === 0) return receipts;
+  const data = parts.flatMap((part) => part.data ?? []);
+  if (data.length === 0) return receipts;
 
   const signed = await supabase.storage
     .from("errand-receipts")
