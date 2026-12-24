@@ -49,6 +49,7 @@
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
 <!-- Only Dev B edits this block. -->
+- F7.7 admin finance (income, expenses, net, growth) · `xyp/admin-finance` · claimed 2026-12-24 · design + plan only, no code yet (`docs/superpowers/specs/2026-12-24-admin-finance-design.md`, `docs/superpowers/plans/2026-12-24-admin-finance.md`) · **waits for `xyp/customer-vouchers` to merge to staging**
 - F1.8 UI · `xyp-frontend` · done locally · web-admin Riders: suspend (reason) / reinstate + remark history; mobile review screen: rider's own history; shared `kyc-events` labels + tests
 - ~~F3.3 fare zones · `xyp-frontend`~~ · dropped 2026-12-04 when staging was merged: staging's per-zone fare config + quotes (ADR-025/026) kept instead; our ₱55 / 3 km + ₱7/km can be set as a per-km zone fare in the Zones editor
 - F1.7 unit photo · `xyp-frontend` · committed (`90f22c7`), not pushed · `vehicle_photo` on the Unit step for every tier, make/model/color dropped · **on hosted** 2026-12-03 (see below) · SQL tests not run (no Docker)
