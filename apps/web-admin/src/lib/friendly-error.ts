@@ -6,6 +6,9 @@
 const KNOWN: readonly [RegExp, string][] = [
   [/fetch failed|network|timed? ?out|ENOTFOUND|ECONNRESET|UND_ERR/i,
     "We couldn't connect. Check your internet, then refresh the page."],
+  // F1.15 (20260106090000): a person who deleted their account can't be reinstated or restored.
+  [/deleted (by its owner|their account) and cannot be reinstated|deleted account cannot be restored/i,
+    "This person deleted their account, so it can't be reinstated. They can sign up again as a new account."],
   [/admin required|not an admin|42501|permission denied|forbidden/i,
     "Your account doesn't have admin access for this."],
   [/not authenticated|jwt|session/i, "You've been signed out. Please sign in again."],

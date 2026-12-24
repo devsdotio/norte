@@ -62,6 +62,7 @@ export default function AccountScreen() {
         fallback={user?.id}
         onSignOut={() => void signOut()}
         switchRow={<SideSwitchRow />}
+        side="customer"
       />
       <HelpSection key="help" />
       {PROTOTYPE_MODE ? (

@@ -553,3 +553,15 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Manual GCash stays as a fallback ops can switch off.** Approving one now takes the amount ops sees in Norte's GCash history, which must equal the rider's (the 2026-12-21 audit: the credit was whatever the rider typed).
 - Off by default (`payment_settings.xendit_topups_enabled`); test mode until Xendit approves Norte's business account.
 - **Rejected:** notifications straight into a database function (the token would live in the database, and the database can't call Xendit inside the crediting transaction); polling only (slower; kept as the sweep).
+
+## ADR-054 — Account deletion from the app
+
+**Status:** Draft (decided by Rendyll 2026-12-25, to confirm), migration `20260106090000` (not on hosted yet), Edge Function `delete-account`. Amends ADR-018's "ops suspends instead of deleting" for a person deleting their own account.
+
+- A customer or rider deletes their account in the app (Account → Delete account, type DELETE). Google Play and the App Store require it.
+- **Immediate**, no cooling-off period.
+- **Anonymised in place, never hard-deleted:** 31 foreign keys point at `profiles` with `on delete restrict`, and errands, chat, settlements and the credit ledger are Norte's records. The profile becomes "Deleted account" with no phone and `deleted_at` set; places, push tokens, unsent pushes and sukis are deleted; issued vouchers are voided. The auth user is soft-deleted (phone obfuscated, so the number can sign up again as a new account; every session ends).
+- **Refused while money or goods are open:** a customer with an order in progress; a rider with a job in progress, a top-up pending or in review (or a Xendit payment that ended in the last 25 hours, which could still be paid late), or credit other than zero; either side of an open to-settle case or handoff review (ops may need to reach them). Credit is never written off: ops refunds and zeroes it (Riders → Adjust) first.
+- **A rider's ID, licence and plate claims stay** (ADR-018), so deleting can't be used to escape a suspension; ops can release them. KYC rows stay for 12 months from `deleted_at` (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`); the purge job is still to build.
+- A deleted account is suspended on both sides, can't be reinstated or renamed, and can't start new business: a trigger on new errands, rider assignment, top-ups, saved places and push tokens reads the profile `for share`, so a write racing the deletion either lands first (and the deletion refuses) or fails. An access token still valid for up to an hour can do nothing new.
+- **Rejected:** a 7-day grace period (a scheduled job and a pending state for little gain at pilot size); deleting the auth user outright (blocked by the restrict foreign keys, and it would free the rider's ID numbers); forfeiting leftover credit.

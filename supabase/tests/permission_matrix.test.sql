@@ -96,6 +96,7 @@ insert into expected_fn (name, class) values
   ('rider_errand_customer', 'client'),
   ('support_contact', 'public'),            -- F7.4: support phone / Facebook link before sign-in (20251226090000)
   ('admin_set_support_contact', 'service'),   -- F7.4: ops sets them (20251226090000)
+  ('account_delete', 'service'),              -- F1.15: via delete-account with the caller's verified id (20260106090000)
   ('rider_release_errand', 'client'),         -- F5.2: the rider gives a job back (20251217090000)
   ('job_photo_is_recorded', 'client'),        -- F2.5/F3.4: rider leftover-photo delete policies call it as the caller (20251224090000)
   ('rider_request_budget', 'client'),           -- F6.5
@@ -122,6 +123,9 @@ insert into expected_fn (name, class) values
   ('errands_rider_fee_lock', 'internal'),
   ('handle_new_user', 'internal'),
   ('profiles_guard_customer_trust', 'internal'),
+  ('profiles_guard_deletion', 'internal'),        -- F1.15 (20260106090000)
+  ('rider_profiles_guard_deletion', 'internal'),  -- F1.15 (20260106090000)
+  ('refuse_deleted_profile', 'internal'),         -- F1.15: no new business with a deleted account (20260106090000)
   ('profiles_lock_rider_name', 'internal'),
   ('profiles_prevent_self_role_change', 'internal'),
   ('rider_credit_ledger_append_only', 'internal'),

@@ -169,4 +169,10 @@ describe("friendlyError — Pay with GCash (F6.3)", () => {
     expect(friendlyError("not configured")).toMatch(/isn't ready yet/);
     expect(friendlyError("Unauthorized.")).toMatch(/signed out/i);
   });
+
+  it("explains a write refused because the account was deleted (F1.15)", () => {
+    expect(friendlyError("This account was deleted.", "fallback")).toBe(
+      "This account was deleted. Sign up again to use Norte.",
+    );
+  });
 });
