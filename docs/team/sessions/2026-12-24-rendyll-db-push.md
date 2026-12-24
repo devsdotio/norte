@@ -61,3 +61,12 @@ Not tried: the manual approve-with-verified-amount (no top-up waiting), one real
 - **Bug found and fixed (#114, admin only):** the history labelled every admin save "Set by migration" when the admin had no display name, although `created_by` was recorded. New `fareVersionAuthor(createdById, displayName)` in `apps/web-admin/src/lib/admin/fare-review.ts` → display name, "An admin", or "Set by migration" only when `created_by` is null; `FareVersion.createdBy` is now always the label (`lib/admin/fares.ts`, `zones/page.tsx`). 3 new tests. History now reads "An admin" on the 4 admin-saved versions and "Set by migration" on the ₱55 seed.
 - Checks: admin typecheck, lint (0 errors, 2 existing warnings), tests 106/106, `check-tests` 3135 in place. `pnpm verify` not run in full.
 - Still open: Xendit test account + 5 secrets (none set on hosted yet), then the 3 Xendit functions. Correction: the Xendit pg_cron jobs do **not** fail without setup — `xendit_cron` returns early when the `xendit_settings` row is missing.
+
+## Later the same day: rider Jobs tab refetch (#117)
+
+Closes the 2026-12-21 audit item "rider Jobs tab refetch". `useRiderWork` re-reads the job list on every poll and live update (15–30 s while working), and each new list made `app/(rider)/(tabs)/jobs.tsx` re-read every detail of every job (pin reports, receipt totals, drop-off photos, discounts, budget requests, seller proofs).
+
+- New `apps/mobile/src/features/rider/job-details.ts`: `planJobDetailReads(active, loaded, sellerProofs)` → `{ full, budgetOnly, sellerOnly }`; `jobDetailsKey` = id + status; `hasBudget` moved here from `jobs.tsx`.
+- A job is read in full only when new, its status moved, a receipt/discount read failed (not marked as read), or Retry. Other refreshes read only the budget request (while shopping — `customer_answer_budget` doesn't change any column the app selects) and a missing Padeliver seller proof (`customer_attach_seller_proof` doesn't touch `errands`).
+- `jobs.tsx` merges per job instead of replacing the maps and drops jobs no longer in hand. Rider actions (drop-off photo, pin report, budget ask) already update state locally.
+- Checks: mobile typecheck, tests 487/487 (7 new in `job-details.test.ts`), lint 0 errors / 245 warnings (unchanged), `check-tests` 3138 in place. **Not tried on a phone:** a budget answer should still show within a refresh; an in-transit job should make no detail reads.

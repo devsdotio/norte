@@ -8,7 +8,7 @@
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
-- Audit fixes 2026-12-21 · #93, #94 merged to `main` and `staging` 2026-12-23 · migrations `20260103093000`–`20260103110000` on hosted 2026-12-24 · open: rider Jobs tab refetch left as is · log `sessions/2026-12-23-rendyll-audit-fixes.md`
+- Audit fixes 2026-12-21 · #93, #94 merged to `main` and `staging` 2026-12-23 · migrations `20260103093000`–`20260103110000` on hosted 2026-12-24 · rider Jobs tab refetch fixed in #117 (2026-12-24; not tried on a phone) · log `sessions/2026-12-23-rendyll-audit-fixes.md`
 - F6.3 Xendit top-ups (ADR-053) · #98 and #100 (admin badge + list filters) merged to `staging` 2026-12-23 · off by default, migrations `20260104090000`–`20260104110000` on hosted 2026-12-24 · **next: deploy `xendit-topup`, `xendit-webhook`, `xendit-reconcile` + the 5 secrets + `xendit_settings` row (none set yet; the pg_cron jobs skip quietly until the row exists)**, Top-ups page + filters checked in local admin 2026-12-24 (manual approve-with-amount not tried: no top-up waiting), Xendit test key (plan Task 1 + test-mode run), races + phone check, try the admin filter/badge · also closes the top-up review amount item above · log `sessions/2026-12-23-rendyll-xendit-topups.md`
 - Pabili flow v3 (F2.1 / F2.2 / F2.5 / F2.8 / F3.4) · spec `docs/superpowers/specs/2026-12-19-pabili-flow-v3-design.md` (#82) · **all 5 PRs merged to staging**: stepper (#83), fast receipt (#84), door handoff (#87), item photos (#89), Fastest rider + picker map (#90) · every migration through `20251231090000` **on hosted 2026-12-20**, `send-push` redeployed (`job_offer`) · ops: leave Settings → Handoff code blank until the app build ships · none tried on a phone; Maestro flows not updated for Fastest rider · next: promote staging to main, phone check · logs `sessions/2026-12-20-rendyll-pabili-flow-v3.md`, `sessions/2026-12-20-rendyll-pabili-flow-v3-pr5.md`
 - F7.4 support contact (pilot-safety PR 4) · `feat/F7.4-support-contact` · 2026-12-19 · merged to staging (#80) · ops sets a support phone / Facebook link in admin Settings; Call Norte / Message on Facebook buttons wherever the app says to contact Norte, before sign-in too · migration `20251226090000` on hosted 2026-12-19 · **ops must enter the real phone / Facebook link in admin Settings** · no button until ops enters a value · not tried on a phone
@@ -107,6 +107,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-24 · Rendyll · Rider Jobs tab reads a job's details in full only when it's new, moves status, failed or on Retry; budget request and missing seller proof still re-read each refresh (#117, app only)
 - 2026-12-24 · Rendyll · F7.5 fare save + revert in local admin (PILOT_CHECKLIST O1 passed); fare history credits admin saves (#114)
 - 2026-12-24 · Rendyll · Local admin (from `staging`) browser-checked against hosted: Change fare flow, Top-ups page and filters, sidebar "Delivery base ₱5.00"; no errors
 - 2026-12-24 · Rendyll · `db push` of the 7 audit/Xendit/fare migrations (`20260103093000`–`20260105090000`) after F9.1 merged (#109); hosted SQL 46/46 first (rolled back). Admin redeploy and Xendit functions still to do
