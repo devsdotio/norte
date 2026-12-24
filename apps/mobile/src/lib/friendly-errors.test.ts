@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { friendlyError } from "./friendly-errors";
+import { friendlyError, orderPhotoError } from "./friendly-errors";
 
 describe("friendlyError", () => {
   it("turns connection and sign-in failures into plain words", () => {
@@ -174,5 +174,11 @@ describe("friendlyError — Pay with GCash (F6.3)", () => {
     expect(friendlyError("This account was deleted.", "fallback")).toBe(
       "This account was deleted. Sign up again to use Norte.",
     );
+  });
+
+  it("explains a photo removed after the retention period (F7.7)", () => {
+    expect(friendlyError("Object not found", "fallback")).toBe("This photo is no longer available.");
+    expect(orderPhotoError("Object not found")).toMatch(/kept for 90 days/);
+    expect(orderPhotoError("Not authenticated")).toBe(friendlyError("Not authenticated"));
   });
 });

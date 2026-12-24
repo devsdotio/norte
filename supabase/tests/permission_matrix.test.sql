@@ -162,6 +162,8 @@ insert into expected_fn (name, class) values
   ('release_errand_float_on_cancel', 'internal'),
   ('push_dispatch', 'internal'),               -- trigger + cron: pg_net call to send-push
   ('xendit_reconcile_dispatch', 'internal'),   -- F6.3 cron: pg_net call to xendit-reconcile (20260104110000)
+  ('photo_purge_candidates', 'service'),        -- F7.7: files the purge-photos function removes (20260107090000)
+  ('photo_purge_dispatch', 'internal'),         -- F7.7 cron: pg_net call to purge-photos (20260107090000)
   ('push_enqueue', 'internal'),
   ('push_on_errand_change', 'internal'),
   ('expire_stale_jobs', 'internal'),          -- F2.3: timeouts sweep, pg_cron (20251221090000)

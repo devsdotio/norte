@@ -1,7 +1,7 @@
 import type { AppSide, ChatReportReason } from "@norte/shared";
 import { ERRAND_CHAT } from "@norte/shared";
 
-import { friendlyError } from "./friendly-errors";
+import { friendlyError, orderPhotoError } from "./friendly-errors";
 import { readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
 import { supabase } from "./supabase";
 import * as proto from "@/prototype/chat";
@@ -202,7 +202,7 @@ export async function chatPhotoUrl(path: string): Promise<{ url?: string; error?
   const known = links.get(path);
   if (known && known.expiresAt > Date.now()) return { url: known.url };
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, LINK_SECONDS);
-  if (error || !data?.signedUrl) return { error: friendlyError(error?.message) };
+  if (error || !data?.signedUrl) return { error: orderPhotoError(error?.message) };
   links.set(path, { url: data.signedUrl, expiresAt: Date.now() + (LINK_SECONDS - 300) * 1000 });
   return { url: data.signedUrl };
 }
