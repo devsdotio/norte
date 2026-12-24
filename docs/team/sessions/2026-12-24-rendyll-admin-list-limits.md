@@ -39,8 +39,6 @@ item: admin lists that silently dropped rows.
 - Riders "Low credit" stays per page, labelled "on this page": credit is a per-rider ledger sum.
 
 ## Not done / loose ends
-- `pnpm verify` not run: the admin `next build` was skipped because another dev server was using this checkout's
-  `.next`. Run it before merging #120.
 - Audit findings, roughly in order:
   1. Hosted is on the **Free** plan: no backups, 200 Realtime connections, 1 GB storage, pauses after inactivity.
      Needs a Pro production project.
@@ -61,6 +59,8 @@ item: admin lists that silently dropped rows.
 - `pnpm audit --prod` finds 19 vulnerabilities (1 critical: `cross-spawn` <7.1.1 via the Expo CLI); not addressed.
 
 ## Verification
+- `pnpm verify` (run by Rendyll after the PR opened): exit 0, including the admin `next build` and the Android
+  bundle check.
 - `pnpm typecheck`: 3/3 packages pass.
 - Vitest:
   - shared 726/726, run with `--testTimeout 20000`: `commission-rate.test.ts` "rounds like the database" times out
