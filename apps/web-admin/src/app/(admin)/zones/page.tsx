@@ -145,7 +145,7 @@ export default async function ZonesPage() {
                         </p>
                         <p className="text-ink-muted">{describeFare(v.config)}</p>
                         <p className="text-ink-subtle">
-                          {v.createdBy ?? "Set by migration"}
+                          {v.createdBy}
                           {v.note ? ` · ${v.note}` : ""}
                         </p>
                       </li>

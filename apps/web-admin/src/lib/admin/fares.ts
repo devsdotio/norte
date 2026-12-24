@@ -7,7 +7,7 @@ import {
   type FareConfig,
 } from "@norte/shared";
 
-import { FARE_REASON_MAX, FARE_REASON_MIN, fareReasonLength } from "@/lib/admin/fare-review";
+import { FARE_REASON_MAX, FARE_REASON_MIN, fareReasonLength, fareVersionAuthor } from "@/lib/admin/fare-review";
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -17,7 +17,8 @@ export type FareVersion = {
   config: FareConfig;
   note: string | null;
   createdAt: string;
-  createdBy: string | null;
+  /** History label: display name, "An admin", or "Set by migration" (`fareVersionAuthor`). */
+  createdBy: string;
 };
 
 export type ZoneFares = {
@@ -45,6 +46,7 @@ type FareRow = {
   service_fee_bands?: { over_centavos: number; fee_centavos: number }[] | null;
   note: string | null;
   created_at: string;
+  created_by: string | null;
   creator: { display_name: string | null } | { display_name: string | null }[] | null;
 };
 
@@ -56,7 +58,7 @@ function toVersion(row: FareRow): FareVersion {
     id: row.id,
     note: row.note,
     createdAt: row.created_at,
-    createdBy: creator?.display_name?.trim() || null,
+    createdBy: fareVersionAuthor(row.created_by, creator?.display_name),
     config: {
       pricingModel: row.pricing_model as PricingModel,
       baseFeeCentavos: Number(row.base_fee_centavos),

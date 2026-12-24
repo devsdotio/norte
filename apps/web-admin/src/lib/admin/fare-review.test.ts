@@ -1,11 +1,28 @@
 import { DistanceBasis, PricingModel, defaultFareConfig, type FareConfig } from "@norte/shared";
 import { describe, expect, it } from "vitest";
 
-import { fareChangeReview, fareReasonLength } from "./fare-review";
+import { fareChangeReview, fareReasonLength, fareVersionAuthor } from "./fare-review";
 
 const flat = (pesos: number, over: Partial<FareConfig> = {}): FareConfig => ({ ...defaultFareConfig(pesos), ...over });
 const perKm = (perKmCentavos: number): FareConfig =>
   flat(5, { pricingModel: PricingModel.PerKm, perKmCentavos });
+
+describe("fareVersionAuthor", () => {
+  const adminId = "00000000-0000-4000-8000-000000000001";
+
+  it("shows the admin's display name when there is one", () => {
+    expect(fareVersionAuthor(adminId, "  Rendyll  ")).toBe("Rendyll");
+  });
+
+  it("says an admin saved it when the admin has no display name", () => {
+    expect(fareVersionAuthor(adminId, null)).toBe("An admin");
+    expect(fareVersionAuthor(adminId, "   ")).toBe("An admin");
+  });
+
+  it("says Set by migration only when nobody is recorded", () => {
+    expect(fareVersionAuthor(null, null)).toBe("Set by migration");
+  });
+});
 
 describe("fareReasonLength", () => {
   it("counts characters the way the database does: trimmed, an emoji is one", () => {
