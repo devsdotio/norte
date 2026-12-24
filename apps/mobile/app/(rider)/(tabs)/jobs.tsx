@@ -1,6 +1,5 @@
 import {
   ErrandStatus,
-  SettlementMode,
   centavosToPhp,
   commissionOnDeliveryCentavos,
   isOverGoodsCap,
@@ -11,10 +10,11 @@ import {
   type RiderReleaseReason,
 } from "@norte/shared";
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Linking } from "react-native";
 
 import { openPicks } from "@/features/rider/home-state";
+import { hasBudget, jobDetailsKey, planJobDetailReads } from "@/features/rider/job-details";
 import { overCapConfirmMessage } from "@/features/rider/over-cap";
 import { RiderJobsView, type JobsTab } from "@/features/rider/RiderJobsView";
 import { settleAmount, type ReceiptTotal } from "@/features/rider/settle-amount";
@@ -48,15 +48,6 @@ import { fetchRiderErrandDiscount } from "@/lib/vouchers";
 
 /** What the rider has typed or photographed for one job, not sent yet. */
 type JobForm = { receiptAmount: string; receiptImage: PickedReceiptImage | null; cash: string };
-/** F6.5 — a Pabili being bought with money the customer pays back has a budget the rider may ask to raise. */
-function hasBudget(job: ErrandRow): boolean {
-  return (
-    job.kind === "pabili" &&
-    job.status === ErrandStatus.Purchasing &&
-    job.settlementMode !== SettlementMode.CustomerPaidSeller
-  );
-}
-
 const EMPTY_FORM: JobForm = { receiptAmount: "", receiptImage: null, cash: "" };
 
 /** Rider Jobs (F5.7): new requests, the job in hand with its receipt and cash steps, and past jobs (F6.4). */
@@ -119,18 +110,36 @@ export default function RiderJobsScreen() {
     if (tab === "past") void Promise.resolve().then(reloadPast);
   }, [tab, weekJobs, reloadPast]);
 
-  // What each job in hand already has on the server.
+  // What each job in hand already has on the server. The job list is read again on every poll and live update
+  // (every 15–30 s while working), so a job's details are read in full only when it is new, its status moved, a
+  // read failed, or the rider taps Retry; what the customer can change (budget answer, seller proof) on each refresh.
+  const loadedDetails = useRef<Record<string, string>>({});
+  const retriedAt = useRef(detailsAttempt);
+  const sellerProofIds = useRef(new Set<string>());
   useEffect(() => {
     let cancelled = false;
+    if (retriedAt.current !== detailsAttempt) {
+      retriedAt.current = detailsAttempt;
+      loadedDetails.current = {};
+    }
+    const inHand = new Set(active.map((row) => row.id));
+    for (const id of Object.keys(loadedDetails.current)) if (!inHand.has(id)) delete loadedDetails.current[id];
+    const plan = planJobDetailReads(active, loadedDetails.current, sellerProofIds.current);
+    const fullIds = new Set(plan.full);
+    const fullRows = active.filter((row) => fullIds.has(row.id));
+    const budgetRows = active.filter((row) => hasBudget(row) && (fullIds.has(row.id) || plan.budgetOnly.includes(row.id)));
+    const sellerRows = active.filter(
+      (row) => row.kind === "padeliver" && (fullIds.has(row.id) || plan.sellerOnly.includes(row.id)),
+    );
     const loadDetails = async () => {
       const totals: Record<string, Exclude<ReceiptTotal, undefined>> = {};
       const photos: Record<string, boolean> = {};
       const jobDiscounts: Record<string, number | "error"> = {};
       const sellers: Record<string, SellerProof> = {};
       const budgetStates: Record<string, BudgetState> = {};
-      const inTransit = active.filter((row) => row.status === ErrandStatus.InTransit);
+      const inTransit = fullRows.filter((row) => row.status === ErrandStatus.InTransit);
       const [reports] = await Promise.all([
-        fetchMyPinReports(active.map((row) => row.id)),
+        fetchMyPinReports(fullRows.map((row) => row.id)),
         ...inTransit
           .filter((row) => row.kind === "pabili")
           .map(async (row) => {
@@ -142,31 +151,47 @@ export default function RiderJobsScreen() {
           const result = await fetchDropoffProof(row.id);
           photos[row.id] = result.proof != null;
         }),
-        ...active.map(async (row) => {
+        ...fullRows.map(async (row) => {
           jobDiscounts[row.id] = await fetchRiderErrandDiscount(row.id);
         }),
-        ...active
-          .filter((row) => hasBudget(row))
-          .map(async (row) => {
-            const result = await fetchBudgetRequests(row.id);
-            if (!result.error) budgetStates[row.id] = budgetState(result.requests);
-          }),
-        ...active
-          .filter((row) => row.kind === "padeliver")
-          .map(async (row) => {
-            const result = await fetchSellerProof(row.id);
-            if (result.proof) sellers[row.id] = result.proof;
-          }),
+        ...budgetRows.map(async (row) => {
+          const result = await fetchBudgetRequests(row.id);
+          if (!result.error) budgetStates[row.id] = budgetState(result.requests);
+        }),
+        ...sellerRows.map(async (row) => {
+          const result = await fetchSellerProof(row.id);
+          if (result.proof) sellers[row.id] = result.proof;
+        }),
       ]);
       if (cancelled) return;
-      setSellerProofs(sellers);
-      setBudgets(budgetStates);
-      setReceiptTotals(totals);
-      setDiscounts(jobDiscounts);
-      setDropoffTaken(photos);
-      setPinReports(reports);
+      // Jobs read in full replace what was there; the rest keep it. Jobs no longer in hand drop out.
+      const merge = <T,>(prev: Record<string, T>, next: Record<string, T>, replaced: Set<string>) => {
+        const out: Record<string, T> = {};
+        for (const [id, value] of Object.entries(prev)) if (inHand.has(id) && !replaced.has(id)) out[id] = value;
+        return { ...out, ...next };
+      };
+      setReceiptTotals((prev) => merge(prev, totals, fullIds));
+      setDropoffTaken((prev) => merge(prev, photos, fullIds));
+      setDiscounts((prev) => merge(prev, jobDiscounts, fullIds));
+      setBudgets((prev) => merge(prev, budgetStates, new Set(Object.keys(budgetStates))));
+      setSellerProofs((prev) => merge(prev, sellers, new Set()));
+      setPinReports((prev) => {
+        const next = new Set(reports);
+        for (const entry of prev) {
+          const id = entry.slice(0, entry.indexOf(":"));
+          if (inHand.has(id) && !fullIds.has(id)) next.add(entry);
+        }
+        return next;
+      });
+      for (const id of Object.keys(sellers)) sellerProofIds.current.add(id);
+      for (const id of [...sellerProofIds.current]) if (!inHand.has(id)) sellerProofIds.current.delete(id);
+      // A failed read isn't marked as read, so the next refresh tries it again.
+      for (const row of fullRows) {
+        if (totals[row.id] === "error" || jobDiscounts[row.id] === "error") continue;
+        loadedDetails.current[row.id] = jobDetailsKey(row);
+      }
     };
-    if (active.length > 0) void loadDetails();
+    if (fullRows.length + budgetRows.length + sellerRows.length > 0) void loadDetails();
     return () => {
       cancelled = true;
     };
