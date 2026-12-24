@@ -43,3 +43,14 @@ After F9.1 vouchers merged to `staging` (#109), check hosted against `staging`, 
 - Hosted is now at `20260105090000`. Your next migration needs a later version.
 - `admin_set_zone_fare` takes 6 arguments (reason, expected version id, typed zone name); `admin_review_topup` takes the verified amount. Any script or test calling the old forms will fail.
 - Don't deploy the admin from a branch without #102/#104 and #98/#100 — the old admin breaks against hosted now.
+
+## Later the same day: admin browser check
+
+The admin runs **locally** (`pnpm --filter @norte/web-admin dev`, no hosted admin), so "redeploy" just means running it from the latest `staging`. Ran it from `staging` at `c981cc0` against hosted and checked in the browser (nothing saved or approved):
+
+- **Zones → Change fare:** fare read-only until Change fare; reason required (counter), an unchanged fare refused ("This is the same as the current fare"). Test change ₱2 → ₱3 per km reached the review: "Per km (changed)", fee by distance old → new with differences (10 km ₱21 → ₱29, +₱8). Confirm: "bogo city" shows "That doesn't match Bogo City yet.", `aria-invalid`, **Save new fare** disabled. Cancelled; fare unchanged.
+- **Top-ups:** page loads with "Xendit off · manual GCash on", Needs attention, Reconciliation findings, Xendit payments, Waiting for approval (empty), Recently reviewed (3 past test approvals). `?status=expired&day=2026-02-30` keeps the status, drops the impossible day, shows "No payments match" and Clear.
+- **Sidebar:** "Delivery base ₱5.00" from the live zone fare.
+- No console errors; no server errors in the dev log.
+
+Not tried: the manual approve-with-verified-amount (no top-up waiting), one real fare save (PILOT_CHECKLIST O1 stays ⚠️ until then), the app's "Delivery from ₱5". Docs only, no test run.
