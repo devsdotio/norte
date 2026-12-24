@@ -15,6 +15,16 @@ export function fareReasonLength(note: string): number {
 }
 
 /** null = not served at that distance. */
+/**
+ * Who a fare version is credited to in the history: the admin's display name, "An admin" when the
+ * saving admin has no name set, and "Set by migration" only when no one is recorded (`created_by` null).
+ */
+export function fareVersionAuthor(createdById: string | null, displayName: string | null | undefined): string {
+  const name = displayName?.trim();
+  if (name) return name;
+  return createdById ? "An admin" : "Set by migration";
+}
+
 export type FareReviewRow = { km: number; oldCentavos: number | null; newCentavos: number | null; diffCentavos: number | null };
 export type FareRuleChange = { label: string; oldText: string; newText: string; changed: boolean };
 export type FareReviewWarning = "big_change" | "zero_fee" | "shorter_max_distance";
