@@ -180,8 +180,11 @@ or wrong-pin report keep theirs. Off until the function and its settings row exi
 
 The `photo-purge` cron runs at 03:17 Manila; check the function's logs for "removed N".
 
+KYC retention (F1.16, ADR-055) uses the same function and secret: migration `20260108090000` adds cron
+`kyc-purge` (03:47 Manila), which posts `{"job":"kyc"}`. After `db push`, redeploy `purge-photos`; nothing else to set.
+
 Then confirm the `kyc-documents` and `errand-receipts` buckets, the pg_cron jobs
-(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`, `expire-customer-vouchers`, `xendit-sweep`, `xendit-daily`, `photo-purge`) and promote the first admin — see
+(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`, `expire-customer-vouchers`, `xendit-sweep`, `xendit-daily`, `photo-purge`, `kyc-purge`) and promote the first admin — see
 [`supabase/README.md`](./supabase/README.md).
 
 Vouchers (F9.1) need one Vault secret before the welcome claim works — a long random string, never committed:

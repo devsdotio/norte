@@ -29,6 +29,8 @@ export type RiderListRow = {
   lastLocationAt: string | null;
   /** Reason ops gave for the current rejection / suspension. */
   statusNote: string | null;
+  /** When the rider's KYC was removed after 12 months (F1.16); null = never. */
+  kycPurgedAt: string | null;
   /** Remark history (rider_kyc_events), newest first, capped per rider. */
   events: RiderEventRow[];
 };
@@ -51,6 +53,7 @@ type RiderDbRow = {
   vehicle_tier: number;
   kyc_status: string;
   kyc_status_note: string | null;
+  kyc_purged_at: string | null;
   pabili_enabled: boolean;
   padeliver_enabled: boolean;
   profile: ProfileJoin | ProfileJoin[] | null;
@@ -128,6 +131,7 @@ export async function fetchRiders(filter: RidersFilter): Promise<RiderPage> {
       vehicle_tier,
       kyc_status,
       kyc_status_note,
+      kyc_purged_at,
       pabili_enabled,
       padeliver_enabled,
       profile:profiles!rider_profiles_profile_id_fkey!inner ( display_name, phone )
@@ -242,6 +246,7 @@ export async function fetchRiders(filter: RidersFilter): Promise<RiderPage> {
       ),
       lastLocationAt: presence?.last_location_at ?? null,
       statusNote: row.kyc_status_note,
+      kycPurgedAt: row.kyc_purged_at,
       events: eventsById.get(row.profile_id) ?? [],
     };
   });

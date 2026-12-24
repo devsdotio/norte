@@ -9,6 +9,10 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-25 · `supabase/tests/permission_matrix.test.sql` · expected functions list · eight rows added for 20260108090000 (`kyc_purge_candidates`, `kyc_purge_begin`, `kyc_purge_finish` service; `kyc_purge_due`, `kyc_purge_in_progress`, `kyc_purge_dispatch` and the two guard triggers internal). No assertion changed
+
+- 2026-12-25 · `packages/shared/src/domain/kyc-events.test.ts` · "matches the rider_kyc_events check constraint" · `kyc_purged` added to the expected list: the constraint gained the event in 20260108090000 (F1.16). Deliberate; nothing removed
+
 - 2026-12-25 · `supabase/tests/permission_matrix.test.sql` · expected functions list · two rows added for 20260107090000 (`photo_purge_candidates` service, `photo_purge_dispatch` internal). No assertion changed
 
 - 2026-12-25 · `supabase/tests/rider_trust_lock.test.sql` · "implausible expiry refused on save" · the input date is Manila's today + 7306, not `current_date` (UTC) + 7306. Since 20260103110000 the check compares against Manila's date, so from 00:00 to 08:00 Manila the UTC-based date landed exactly on the limit and the test failed. Assertion unchanged

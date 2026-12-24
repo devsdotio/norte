@@ -63,7 +63,7 @@
 | Rider KYC documents (F1.4) | Gov ID, license **front + back**, vehicle **OR + CR**, selfie. **Every tier** also takes a **unit photo** on the Unit step (ops reads make, model and color from it). Tiers 2–4 type plate, OR/CR numbers and license number + expiry; tier 1 (bicycle/e-bike) needs ID + selfie + unit photo only. **Planned (F1.7, ADR-021):** + Barangay Clearance for tier 1, + NBI/Police Clearance for tiers 2–4 |
 | One account per rider (F1.8) | One phone, one government ID number, one license number, one plate. Blocked by the database at submit (ADR-022) |
 | Minimum rider age | **18** (`PHASE1_BOGO.riderMinAgeYears`) |
-| KYC retention | Images kept **12 months after deactivation** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`) |
+| KYC retention | Images and typed details kept **12 months after deactivation** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`); deactivated = account deleted, or suspended/rejected with no change (ADR-055) |
 | Rider location (F6.1) | GPS **only while online**; ~60s foreground refresh + manual refresh; not shared when offline |
 | UI language | **English**; strings externalized for future Cebuano/Bisaya |
 
