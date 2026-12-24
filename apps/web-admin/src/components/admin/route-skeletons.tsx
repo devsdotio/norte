@@ -172,6 +172,18 @@ export function SettingsSkeleton() {
   );
 }
 
+export function PromosSkeleton() {
+  return (
+    <ListPageSkeleton
+      section="Operations"
+      title="Promos"
+      stats={4}
+      columns={["Code", "Gives", "Used", "Until", "Who", ""]}
+      rows={4}
+    />
+  );
+}
+
 const BY_ROUTE: Record<string, () => React.ReactElement> = {
   "/": DashboardSkeleton,
   "/kyc": KycSkeleton,
@@ -181,6 +193,7 @@ const BY_ROUTE: Record<string, () => React.ReactElement> = {
   "/zones": ZonesSkeleton,
   "/topups": TopupsSkeleton,
   "/settings": SettingsSkeleton,
+  "/promos": PromosSkeleton,
 };
 
 /** The skeleton for a sidebar destination, or null if there isn't one. */

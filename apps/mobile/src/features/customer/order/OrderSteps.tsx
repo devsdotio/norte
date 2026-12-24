@@ -37,6 +37,8 @@ import type { PabiliCategory } from "@/lib/errands";
 
 import { CATEGORIES, peso } from "../catalog";
 import { FeeLine, type DeliverySectionProps } from "../DeliverySection";
+import { PromoCodeField } from "../PromoCodeField";
+import { discountLabel } from "@/lib/vouchers";
 import { parseBudgetPhp, type OrderStep } from "./order-steps";
 
 /* Step bodies of the Pabili order stepper (spec 2026-12-19-pabili-flow-v3, §1). Layout only: the screen owns the data. */
@@ -456,6 +458,12 @@ export function ReviewStep(p: ReviewStepProps) {
           <ReviewTotals budgetPhp={budgetPhp} paysStore={paysStore} delivery={p.delivery} />
         </Card>
       </Section>
+
+      <Section key="promo" title="Have a promo code?">
+        <Card>
+          <PromoCodeField onApplied={p.delivery.onRetryQuote} />
+        </Card>
+      </Section>
     </>
   );
 }
@@ -500,7 +508,8 @@ function ReviewTotals({
         });
   const total = doorSettlementDueCentavos({
     goodsCentavos,
-    deliveryFeeCentavos: quote.feeCentavos,
+    // F9.1: the voucher comes off the delivery fee only; the server already chose it.
+    deliveryFeeCentavos: quote.feeCentavos - quote.discountCentavos,
     serviceFeeCentavos: quote.serviceFeeCentavos,
   });
   return (
@@ -513,6 +522,9 @@ function ReviewTotals({
         label="Delivery"
         value={riderBasis ? `from ${peso(centavosToPhp(quote.feeCentavos))}` : peso(centavosToPhp(quote.feeCentavos))}
       />
+      {quote.discountCentavos > 0 ? (
+        <SummaryRow label={discountLabel(quote.voucherKind)} value={`−${peso(centavosToPhp(quote.discountCentavos))}`} />
+      ) : null}
       {quote.serviceFeeCentavos > 0 ? (
         <SummaryRow label="Service fee" value={peso(centavosToPhp(quote.serviceFeeCentavos))} />
       ) : null}

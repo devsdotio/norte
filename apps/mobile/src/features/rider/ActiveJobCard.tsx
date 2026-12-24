@@ -68,6 +68,9 @@ export type SettleForm = {
   dueCentavos: number | null;
   /** Receipt goods collected at the door (0 when the customer paid the store). */
   receiptGoodsCentavos: number;
+  /** F9.1: the customer's voucher. The rider collects that much less; Norte adds it to their credit. null = not
+   * read yet (or the read failed): no "Collect" estimate is shown, since the full fee would be too much. */
+  voucherCentavos?: number | null;
   /** Why `dueCentavos` is null. */
   unknown?: "loading" | "error";
   /** Read the receipt again after a failed lookup. */
@@ -172,6 +175,13 @@ export function ActiveJobCard({
     settlementMode: job.settlementMode,
     goodsCentavos: job.estimatedGoodsCentavos,
   });
+  const estCollect =
+    settle.voucherCentavos === null
+      ? null
+      : estDoorGoods +
+        job.deliveryFeeCentavos -
+        Math.min(settle.voucherCentavos ?? 0, job.deliveryFeeCentavos) +
+        job.serviceFeeCentavos;
   const pinsLeft = reportablePins(job.kind, job.pickupPoint != null).filter(
     (pin) => !pinReport.reported.includes(pin),
   );
@@ -199,14 +209,14 @@ export function ActiveJobCard({
         {isPabili ? <ErrandItemPhotos errandId={job.id} /> : null}
         <CustomerLine customer={customer} />
         {/* Money to keep in mind on this job, as pills: what to collect at the door and the new-customer cap. */}
-        {job.status !== ErrandStatus.InTransit || job.goodsCapCentavos != null ? (
+        {(job.status !== ErrandStatus.InTransit && estCollect != null) || job.goodsCapCentavos != null ? (
           <View style={styles.facts}>
-            {job.status !== ErrandStatus.InTransit ? (
+            {job.status !== ErrandStatus.InTransit && estCollect != null ? (
               <StatusPill
                 tone="info"
                 icon="cash-outline"
-                label={`Collect ~${peso(estDoorGoods + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
-                accessibilityLabel={`Est. collect at door ${peso(estDoorGoods + job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+                label={`Collect ~${peso(estCollect)}`}
+                accessibilityLabel={`Est. collect at door ${peso(estCollect)}`}
               />
             ) : null}
             {job.goodsCapCentavos != null ? (
@@ -457,6 +467,7 @@ function CashAtDoor({
   settle: SettleForm & { dueCentavos: number };
   locked: boolean;
 }) {
+  const voucher = Math.min(settle.voucherCentavos ?? 0, job.deliveryFeeCentavos);
   return (
     <>
       <View>
@@ -464,8 +475,15 @@ function CashAtDoor({
           <SummaryRow label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} />
         ) : null}
         <SummaryRow label="Delivery" value={peso(job.deliveryFeeCentavos)} />
+        {voucher > 0 ? <SummaryRow label="Customer voucher" value={`−${peso(voucher)}`} /> : null}
         {job.serviceFeeCentavos > 0 ? <SummaryRow label="Service fee" value={peso(job.serviceFeeCentavos)} /> : null}
         <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
+        {voucher > 0 ? (
+          <Text style={styles.voucherNote}>
+            You still earn {peso(job.deliveryFeeCentavos)}: {peso(job.deliveryFeeCentavos - voucher)} cash +{" "}
+            {peso(voucher)} Norte credit.
+          </Text>
+        ) : null}
       </View>
       {/* A gap between the field and "Exact", so a thumb doesn't hit both. */}
       <View style={styles.fields}>
@@ -491,6 +509,7 @@ function CashAtDoor({
 }
 
 const styles = StyleSheet.create({
+  voucherNote: { ...type.caption, color: color.textMuted, marginTop: space.xs },
   top: {
     flexDirection: "row",
     alignItems: "center",

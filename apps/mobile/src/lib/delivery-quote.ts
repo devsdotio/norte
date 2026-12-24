@@ -4,6 +4,7 @@ import {
   type DistanceSource,
   type LatLng,
   type RequestKind,
+  type VoucherKind,
 } from "@norte/shared";
 
 import * as proto from "@/prototype/backend";
@@ -27,6 +28,9 @@ export type DeliveryQuote = {
   /** rider_store_dropoff: the fee grows by each rider's leg to the store. */
   fareBasis: DistanceBasis;
   expiresAt: string;
+  /** F9.1: off the delivery fee, picked by the server; 0 without a voucher. */
+  discountCentavos: number;
+  voucherKind: VoucherKind | null;
 };
 
 type QuoteDbRow = {
@@ -40,9 +44,11 @@ type QuoteDbRow = {
   expires_at: string;
   rider_id?: string | null;
   rider_leg_meters?: number | null;
+  voucher_id?: string | null;
+  discount_centavos?: number | null;
 };
 
-function mapQuote(row: QuoteDbRow): DeliveryQuote {
+function mapQuote(row: QuoteDbRow, voucherKind: VoucherKind | null = null): DeliveryQuote {
   return {
     id: row.id,
     feeCentavos: Number(row.fee_centavos),
@@ -52,6 +58,8 @@ function mapQuote(row: QuoteDbRow): DeliveryQuote {
     distanceSource: row.distance_source as DistanceSource,
     fareBasis: row.fare_basis as DistanceBasis,
     expiresAt: row.expires_at,
+    discountCentavos: Number(row.discount_centavos ?? 0),
+    voucherKind,
   };
 }
 
@@ -83,7 +91,12 @@ export async function quoteDelivery(input: {
   });
   if (error) return { error: quoteError(error.message) };
   if (!data) return { error: quoteError("") };
-  return { quote: mapQuote(data as QuoteDbRow) };
+  const row = data as QuoteDbRow;
+  // Only the label needs the kind; the amount is already on the quote.
+  const kind = row.voucher_id
+    ? ((await supabase.from("customer_vouchers").select("kind").eq("id", row.voucher_id).maybeSingle()).data?.kind ?? null)
+    : null;
+  return { quote: mapQuote(row, kind as VoucherKind | null) };
 }
 
 /** One rider's fee on a rider → store → drop-off errand. */

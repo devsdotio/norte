@@ -55,6 +55,8 @@ export default function CustomerPrototype() {
           distanceSource: storeMode === "pin" ? "estimate" : "none",
           fareBasis: "store_to_dropoff",
           expiresAt: new Date(Date.now() + 600_000).toISOString(),
+          discountCentavos: 0,
+          voucherKind: null,
         }
       : null;
 
