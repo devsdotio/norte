@@ -16,6 +16,8 @@ export const KycEventType = {
   ClaimsReleased: "claims_released",
   /** Ops returned a pending application for changes (F1.10). */
   SentBack: "sent_back",
+  /** KYC files and typed details removed 12 months after deactivation (F1.16 / ADR-055). */
+  KycPurged: "kyc_purged",
 } as const;
 
 export type KycEventType = (typeof KycEventType)[keyof typeof KycEventType];
@@ -61,5 +63,7 @@ export function kycEventTitle(event: KycEventType, documentKind?: string | null)
       return "ID numbers released";
     case KycEventType.SentBack:
       return "Sent back for changes";
+    case KycEventType.KycPurged:
+      return "KYC removed after 12 months";
   }
 }

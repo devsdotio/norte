@@ -10,6 +10,7 @@ describe("KycEventType", () => {
         "claims_released",
         "document_approved",
         "document_rejected",
+        "kyc_purged",
         "rejected",
         "reinstated",
         "reopened",

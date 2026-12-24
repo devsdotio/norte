@@ -2,6 +2,7 @@
  * purge-photos (F7.7): removes order photos 90 days after the errand ends. Called once a day by pg_cron through
  * `photo_purge_dispatch()` (20260107090000), never by an app.
  *
+ *   POST {"job":"kyc"} runs the KYC purge instead (kyc.ts, F1.16).
  *   POST {}   Authorization: Bearer <PURGE_SECRET>  → 202 {started: true}, the purge then runs in the background
  *   (EdgeRuntime.waitUntil; pg_net hangs up after 10 s). Without a background runner (tests) → 200 {removed, rounds,
  *   done}, or 502 when listing or removing fails.
@@ -16,60 +17,21 @@
  */
 
 import { tokensMatch } from "../_shared/token.ts";
+import { call, json, type PurgeDeps } from "./http.ts";
+import { runKycPurge } from "./kyc.ts";
+
+export type { PurgeDeps, PurgeEnv } from "./http.ts";
+export { FETCH_TIMEOUT_MS } from "./http.ts";
 
 export const BATCH = 500;
 export const MAX_ROUNDS = 20;
-export const FETCH_TIMEOUT_MS = 15_000;
 const TAG = "[purge-photos]";
 
 export const BUCKETS = ["errand-receipts", "job-proofs", "errand-item-photos", "errand-chat"] as const;
 
-export type PurgeEnv = {
-  purgeSecret?: string;
-  supabaseUrl?: string;
-  serviceRoleKey?: string;
-};
-
-export type PurgeDeps = {
-  env: PurgeEnv;
-  fetch: typeof fetch;
-  log: (message: string) => void;
-  /** Keeps the worker alive until the purge finishes (EdgeRuntime.waitUntil). */
-  background?: (work: Promise<unknown>) => void;
-};
-
 export type PurgeResult = { ok: boolean; removed: number; rounds: number; done: boolean };
 
 type Candidate = { bucket: string; path: string };
-
-function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-}
-
-async function call(
-  deps: PurgeDeps,
-  url: string,
-  init: { method: string; body: unknown },
-): Promise<{ ok: boolean; status: number; body: unknown }> {
-  const key = deps.env.serviceRoleKey!;
-  try {
-    const res = await deps.fetch(url, {
-      method: init.method,
-      headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}` },
-      body: JSON.stringify(init.body),
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    let body: unknown = null;
-    try {
-      body = await res.json();
-    } catch {
-      body = null;
-    }
-    return { ok: res.ok, status: res.status, body };
-  } catch {
-    return { ok: false, status: 0, body: null };
-  }
-}
 
 function readCandidates(body: unknown): Candidate[] | null {
   if (!Array.isArray(body)) return null;
@@ -98,6 +60,22 @@ export async function handlePurge(request: Request, deps: PurgeDeps): Promise<Re
   if (offered === null || !(await tokensMatch(offered, env.purgeSecret))) {
     deps.log(`${TAG} wrong or missing bearer`);
     return json({ error: "Unauthorized." }, 401);
+  }
+
+  // {"job":"kyc"} (cron kyc-purge, F1.16) removes riders' KYC after 12 months; anything else is the order-photo purge.
+  let job: unknown = null;
+  try {
+    job = ((await request.json()) as Record<string, unknown> | null)?.job ?? null;
+  } catch {
+    job = null;
+  }
+  if (job === "kyc") {
+    if (deps.background) {
+      deps.background(runKycPurge(deps));
+      return json({ started: true, job: "kyc" }, 202);
+    }
+    const kyc = await runKycPurge(deps);
+    return json(kyc, kyc.ok ? 200 : 502);
   }
 
   if (deps.background) {

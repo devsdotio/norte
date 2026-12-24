@@ -164,6 +164,14 @@ insert into expected_fn (name, class) values
   ('xendit_reconcile_dispatch', 'internal'),   -- F6.3 cron: pg_net call to xendit-reconcile (20260104110000)
   ('photo_purge_candidates', 'service'),        -- F7.7: files the purge-photos function removes (20260107090000)
   ('photo_purge_dispatch', 'internal'),         -- F7.7 cron: pg_net call to purge-photos (20260107090000)
+  ('kyc_purge_candidates', 'service'),          -- F1.16: riders whose KYC is due (20260108090000)
+  ('kyc_purge_finish', 'service'),              -- F1.16: removes their KYC rows once the files are gone (20260108090000)
+  ('kyc_purge_begin', 'service'),               -- F1.16: freezes one rider and lists their files (20260108090000)
+  ('kyc_purge_due', 'internal'),                -- F1.16 (20260108090000)
+  ('kyc_purge_in_progress', 'internal'),        -- F1.16 (20260108090000)
+  ('rider_profiles_guard_kyc_purge', 'internal'), -- F1.16 trigger (20260108090000)
+  ('rider_kyc_guard_purge', 'internal'),        -- F1.16 trigger (20260108090000)
+  ('kyc_purge_dispatch', 'internal'),           -- F1.16 cron: pg_net call to purge-photos {job: kyc} (20260108090000)
   ('push_enqueue', 'internal'),
   ('push_on_errand_change', 'internal'),
   ('expire_stale_jobs', 'internal'),          -- F2.3: timeouts sweep, pg_cron (20251221090000)
