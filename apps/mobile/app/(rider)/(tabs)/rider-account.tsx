@@ -186,6 +186,7 @@ export default function RiderAccountScreen() {
         fallback={user?.id}
         onSignOut={() => void onSignOut()}
         switchRow={<SideSwitchRow />}
+        side="rider"
       />
       <HelpSection key="help" />
     </AppScreen>

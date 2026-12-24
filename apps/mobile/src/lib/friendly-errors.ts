@@ -17,6 +17,8 @@ const KNOWN: readonly [RegExp, string][] = [
   // Connection and sign-in
   [/not authenticated|jwt|refresh token|auth user not found/i,
     "You've been signed out. Please sign in again."],
+  // F1.15 (20260106090000): a token still valid for a while after the account was deleted.
+  [/this account was deleted/i, "This account was deleted. Sign up again to use Norte."],
   // A Storage file that is gone (removed after its retention period, or never finished uploading).
   [/object not found/i, "This photo is no longer available."],
 
