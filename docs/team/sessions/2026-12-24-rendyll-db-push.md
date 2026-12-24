@@ -54,3 +54,10 @@ The admin runs **locally** (`pnpm --filter @norte/web-admin dev`, no hosted admi
 - No console errors; no server errors in the dev log.
 
 Not tried: the manual approve-with-verified-amount (no top-up waiting), one real fare save (PILOT_CHECKLIST O1 stays ⚠️ until then), the app's "Delivery from ₱5". Docs only, no test run.
+
+## Later the same day: real fare save and history label (#114)
+
+- **Fare save + revert** in the local admin against hosted: Bogo ₱2 → ₱3 per km (reason "Pilot checklist O1 test save; reverted right after", review, typed "Bogo City", "Saved."), then ₱3 → ₱2 (reason "Revert O1 test save: back to P2 per km"; the review showed the decreases, e.g. 10 km ₱29 → ₱21). Bogo is back to ₱5 first 2 km + ₱2/km; history has 5 versions. `PILOT_CHECKLIST.md` O1 → ✅.
+- **Bug found and fixed (#114, admin only):** the history labelled every admin save "Set by migration" when the admin had no display name, although `created_by` was recorded. New `fareVersionAuthor(createdById, displayName)` in `apps/web-admin/src/lib/admin/fare-review.ts` → display name, "An admin", or "Set by migration" only when `created_by` is null; `FareVersion.createdBy` is now always the label (`lib/admin/fares.ts`, `zones/page.tsx`). 3 new tests. History now reads "An admin" on the 4 admin-saved versions and "Set by migration" on the ₱55 seed.
+- Checks: admin typecheck, lint (0 errors, 2 existing warnings), tests 106/106, `check-tests` 3135 in place. `pnpm verify` not run in full.
+- Still open: Xendit test account + 5 secrets (none set on hosted yet), then the 3 Xendit functions. Correction: the Xendit pg_cron jobs do **not** fail without setup — `xendit_cron` returns early when the `xendit_settings` row is missing.
