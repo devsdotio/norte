@@ -1,0 +1,45 @@
+---
+date: 2026-12-24
+dev: Rendyll
+agent: claude-code
+branch: docs/handoff-2026-12-24-db-push
+features: [F6.3, F7.5]
+---
+
+# Hosted push of audit, Xendit and fare migrations
+
+## Goal
+After F9.1 vouchers merged to `staging` (#109), check hosted against `staging`, run the full SQL suite on hosted once more, and push the 7 pending migrations.
+
+## Done
+- Checked `npx supabase migration list --linked`: hosted matched `staging` through `20260103090000_customer_vouchers_audit_fixes.sql` (F9.1, already on hosted); the 7 pending were all Rendyll's and all after it.
+- Checked for overlap: none of the 7 redefines a function the voucher migrations define (`customer_apply_promo_code`, `customer_claim_welcome`, `rider_errand_discount` and the earlier voucher RPCs), and `20260103090000` doesn't touch `errand_settlements`, `rider_credit_topups`, `zone_fare_config`, `job_pin_reports`, `admin_set_zone_fare` or `admin_review_topup`.
+- **Pushed to hosted 2026-12-24** (`npx supabase db push --linked`), then confirmed with `migration list`:
+  - `20260103093000_audit_rider_safety_fixes.sql`
+  - `20260103100000_cancel_case_cash_restore.sql`
+  - `20260103110000_audit_pins_dates_settlements.sql`
+  - `20260104090000_topup_methods.sql`
+  - `20260104100000_xendit_topup_rpcs.sql`
+  - `20260104110000_xendit_cron.sql`
+  - `20260105090000_fare_change_confirmation.sql`
+- Docs: "not on hosted" notes removed in `AGENTS.md`, `docs/PHASE1_STATUS.md`, `docs/FEATURES.md`, `docs/DATABASE.md`; WORKBOARD updated.
+
+## Decisions
+- Pushed before the admin deploy, per the agreed order. Accepted the short window where the deployed admin can't save fares or load the new Top-ups sections.
+
+## Not done / loose ends
+- **Admin not redeployed yet.** Until it is, fare saving (old 4-argument `admin_set_zone_fare` is dropped) and manual top-up approval (`admin_review_topup` now takes the verified amount) fail in the deployed admin.
+- **Xendit Edge Functions not deployed, secrets not set.** `20260104110000` scheduled the 10-minute check and daily reconciliation in pg_cron; they fail on each run until `xendit-reconcile` exists. Harmless while Xendit is off, but noisy.
+- App build not shipped. Browser checks (Change fare / PILOT_CHECKLIST O1, Top-ups badge and filters, "Delivery from ₱5") not done.
+- `staging` is 25 commits ahead of `main` (voucher merge + docs); release when the admin is out.
+- Xendit test key still needed for plan Task 1 and a test-mode run.
+
+## Verification
+- `node scripts/test-db-hosted.mjs --yes --with-migration …` (the 7 above), rolled back: **46/46 files pass**, including `permission_matrix` 11/11 (green now that the voucher functions are in staging's list), `customer_vouchers` 118/118, `xendit_topups` 139/139, `fare_change_confirmation` 35/35, `audit_fixes_2026_12_21` 26/26, `audit_fixes_2026_12_21_part2` 12/12.
+- `db push` finished cleanly; `migration list --linked` shows local = remote through `20260105090000`.
+- No code changed this session, so no typecheck/unit run.
+
+## For Torresypther
+- Hosted is now at `20260105090000`. Your next migration needs a later version.
+- `admin_set_zone_fare` takes 6 arguments (reason, expected version id, typed zone name); `admin_review_topup` takes the verified amount. Any script or test calling the old forms will fail.
+- Don't deploy the admin from a branch without #102/#104 and #98/#100 — the old admin breaks against hosted now.
