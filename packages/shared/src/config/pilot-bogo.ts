@@ -70,6 +70,8 @@ export const PHASE1_BOGO = {
   stuckJobAfterMinutes: 120,
   /** KYC images kept after a rider is deactivated (docs/COMPLIANCE.md). */
   kycRetentionMonthsAfterDeactivation: 12,
+  /** Order photos (receipts, proofs, item and chat photos) are removed this long after the errand ends (F7.7, `photo_purge_candidates`). */
+  orderPhotoRetentionDays: 90,
   /** Riders handle cash and goods on the road. Mirrored in `rider_save_identity`. */
   riderMinAgeYears: 18,
   /** App lock (F1.12, ADR-042): ask again after this long in the background; sign out after this many wrong PINs. */

@@ -166,8 +166,22 @@ node scripts/test-db-hosted.mjs --with-migration supabase/migrations/<new>.sql
 Each test file runs in one transaction that is never committed — nothing is written
 ([`docs/TESTING.md`](./docs/TESTING.md#database-tests-without-docker)).
 
+#### Photo retention — F7.7
+
+Order photos (receipts, pickup/delivery and seller proofs, item photos, chat photos) are removed **90 days after
+the errand ends** (`PHASE1_BOGO.orderPhotoRetentionDays`); errands with an open to-settle case, handoff review, chat report
+or wrong-pin report keep theirs. Off until the function and its settings row exist:
+
+1. **Migration:** `20260107090000` (`db push` after `test:db:hosted`).
+2. **Function:** `npx supabase functions deploy purge-photos --no-verify-jwt`.
+3. **Secret** (one you pick, 16+ characters; never commit it): `npx supabase secrets set PURGE_SECRET="…"`.
+4. **Settings row** (SQL editor), the same secret:
+   `insert into public.photo_purge_settings (function_url, auth_secret) values ('https://<project>.supabase.co/functions/v1/purge-photos', '<PURGE_SECRET>') on conflict (id) do update set function_url = excluded.function_url, auth_secret = excluded.auth_secret, updated_at = now();`
+
+The `photo-purge` cron runs at 03:17 Manila; check the function's logs for "removed N".
+
 Then confirm the `kyc-documents` and `errand-receipts` buckets, the pg_cron jobs
-(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`, `expire-customer-vouchers`, `xendit-sweep`, `xendit-daily`) and promote the first admin — see
+(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`, `expire-customer-vouchers`, `xendit-sweep`, `xendit-daily`, `photo-purge`) and promote the first admin — see
 [`supabase/README.md`](./supabase/README.md).
 
 Vouchers (F9.1) need one Vault secret before the welcome claim works — a long random string, never committed:

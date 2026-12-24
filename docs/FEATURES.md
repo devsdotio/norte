@@ -93,6 +93,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F7.4 | Web admin (KYC, riders, zones, settings; disputes not built) | Admin | 1 | [~] |
 | F7.5 | Fare configuration per zone: flat / per-km / bands, distance basis, versioned (ADR-026; hosted Bogo ₱5 + ₱2/km, seed flat ₱55); a change takes a reason, a review and the typed zone name (on hosted 2026-12-24; admin redeploy pending, not tried in a browser) | Admin | 1 | [~] |
 | F7.6 | Rider top-up approval (GCash reference number) + credit adjustments with reason (ADR-028) | Admin | 1 | [x] |
+| F7.7 | Order photo retention: receipts, proofs, item and chat photos removed 90 days after the errand ends | Ops | 1 | [~] |
 
 ## 1.8 Merchant commerce (Phase 2 — from concept blueprint, ADR-019)
 

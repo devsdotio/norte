@@ -5,7 +5,7 @@ import { readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
 import { preparePhotoForUpload } from "./photo-prep";
 import { takeLeftovers, uploadOnce } from "./upload-once";
 import { supabase } from "./supabase";
-import { friendlyError } from "./friendly-errors";
+import { friendlyError, orderPhotoError } from "./friendly-errors";
 import { riderErrorKind, type RiderErrorKind } from "./rider-errors";
 import { Platform } from "react-native";
 import * as proto from "@/prototype/backend";
@@ -201,7 +201,7 @@ export async function receiptSignedUrl(
     .createSignedUrl(storagePath, 60 * 60);
 
   if (error) {
-    return { error: friendlyError(error.message) };
+    return { error: orderPhotoError(error.message) };
   }
   return { url: data?.signedUrl };
 }

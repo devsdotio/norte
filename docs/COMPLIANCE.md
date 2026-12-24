@@ -10,7 +10,7 @@ Not legal advice—use with local counsel and LGU requirements.
 - [ ] **Rider short names to customers (F9.5, ADR-045):** customers see a rider's first name + last initial on errands that rider accepted or delivered for them, and in their suki list. The rider privacy notice must say so; bump `KYC_CONSENT_VERSION` so existing riders see it once.
 - [x] Map attribution: every map shows "© OpenStreetMap contributors" (ODbL, OpenFreeMap tiles, ADR-025) — expanded attribution in `apps/mobile/src/features/map/map-html.ts`, checked by its test
 - [ ] **Google Maps Platform terms (ADR-035–037, planned):** Google's logo and terms on every Google map, "Powered by Google" on search results; Places results shown only on a Google map (the OpenFreeMap fallback turns Google search off); store only `place_id` plus the customer-confirmed or ops-checked name and pin, not Google's address text; confirm the Routes terms allow using the distance for pricing and how long route results may be cached — **check before building**
-- [ ] **In-errand chat (ADR-038, built 2026-12-12):** readable only by the errand's customer, rider and ops; phone numbers not shown; photos in a private bucket; reports go to ops; retention period to decide with trip logs
+- [ ] **In-errand chat (ADR-038, built 2026-12-12):** readable only by the errand's customer, rider and ops; phone numbers not shown; photos in a private bucket; reports go to ops; chat photos removed 90 days after the errand ends (F7.7), message text retention to decide with trip logs
 - [ ] **Ratings (ADR-040, planned):** comments seen by ops only; ratings are blind to the other side; no automatic action on low ratings
 - [ ] **Referrals and promos (ADR-039):** vouchers (F9.1, built) keep a peppered SHA-256 of the phone in `voucher_identity_claims` so a welcome or new-customer promo is claimed once per number; the pepper is Vault secret `voucher_phone_pepper`. Voucher rows point at the customer `on delete restrict`, so deleting a customer account must first void and detach their vouchers (no erasure flow yet). Referrals (planned) reuse it. Promo messages to customers need marketing consent (absent today)
 - [ ] Errand pickup/drop-off points (ADR-026): stored on the errand for pricing and disputes; only the customer, the assigned rider and ops can read them; quotes purged after 30 days
@@ -37,7 +37,7 @@ Not legal advice—use with local counsel and LGU requirements.
 - [ ] Xendit merchant KYC and webhook security — webhook security is built for rider top-ups (ADR-053: callback token compared in constant time, payment re-fetched from Xendit before any credit, daily reconciliation) but **not live or tried against Xendit**; merchant KYC (Norte's business account) is not done
 - [ ] Ledger audit trail for commissions and rider commission credit (F6.3–F6.4, ADR-028)
 - [ ] Rider **float / cash-on-hand** policy documented (`docs/PAYMENTS.md`) and rider agreement
-- [ ] Receipt image retention & privacy (F2.5)
+- [~] Receipt image retention & privacy (F2.5) — **order photos (receipts, proofs, item and chat photos) removed 90 days after the errand ends** (F7.7, `20260107090000`, not on hosted yet); errands with an open case, review or report keep theirs
 - [ ] Dispute SOP for COD refusal and prefund mismatch (F6.5, F7.4)
 
 ## Product launch (Bogo pilot)
