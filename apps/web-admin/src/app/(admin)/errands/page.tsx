@@ -8,16 +8,16 @@ import { PinReportsTable } from "@/components/errands/pin-reports-table";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { fetchPendingBudgetRequests } from "@/lib/admin/budget-requests";
-import { ACTIVE_ERRAND_STATUSES } from "@/lib/admin/dashboard";
+import { RECENT_ERRANDS_SHOWN } from "@/lib/admin/errand-list";
 import { fetchOpenMessageReports } from "@/lib/admin/errand-chat";
-import { fetchOpenCancelCases, fetchReceipts, fetchRecentErrands } from "@/lib/admin/errands";
+import { fetchOpenCancelCases, fetchOpsErrands, fetchReceipts } from "@/lib/admin/errands";
 import { fetchOpenHandoffReviews } from "@/lib/admin/handoff-reviews";
 import { fetchDropoffPhotoUrls, fetchOpenPinReports } from "@/lib/admin/pin-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 export default async function ErrandsPage() {
   const [errands, cases, pins, reports, budgets, handoffs] = await Promise.allSettled([
-    fetchRecentErrands(),
+    fetchOpsErrands(),
     fetchOpenCancelCases(),
     fetchOpenPinReports(),
     fetchOpenMessageReports(),
@@ -38,7 +38,9 @@ export default async function ErrandsPage() {
     budgets.status === "rejected"
       ? friendlyAdminError(budgets.reason, "We couldn't load the budget requests. Refresh the page to try again.")
       : null;
-  const rows = errands.status === "fulfilled" ? errands.value : [];
+  const rows = errands.status === "fulfilled" ? errands.value.rows : [];
+  const openCount = errands.status === "fulfilled" ? errands.value.openCount : 0;
+  const stuckCount = rows.filter((r) => r.stuck).length;
   const loadError =
     errands.status === "rejected"
       ? friendlyAdminError(errands.reason, "We couldn't load the errands. Refresh the page to try again.")
@@ -70,8 +72,6 @@ export default async function ErrandsPage() {
   const receiptMap = await fetchReceipts(receiptIds).catch(() => null);
   const receipts = Object.fromEntries(receiptMap ?? []);
 
-  const active = rows.filter((r) => (ACTIVE_ERRAND_STATUSES as readonly string[]).includes(r.status)).length;
-  const delivered = rows.filter((r) => r.status === "delivered").length;
 
   return (
     <>
@@ -79,8 +79,13 @@ export default async function ErrandsPage() {
         section="Operations"
         title="Errands"
         stats={[
-          { label: "Active now", value: loadError ? "—" : String(active), note: `of the latest ${rows.length}` },
-          { label: "Delivered", value: loadError ? "—" : String(delivered), note: "in this list" },
+          { label: "Open now", value: loadError ? "—" : String(openCount), note: "every open errand" },
+          {
+            label: "Stuck",
+            value: loadError ? "—" : String(stuckCount),
+            note: "no status change for 2 h",
+            tone: stuckCount > 0 ? "accent" : "default",
+          },
           {
             label: "To settle",
             value: casesError ? "—" : String(openCases.length),
@@ -195,11 +200,11 @@ export default async function ErrandsPage() {
       ) : null}
 
       <Card>
-        <CardTitle className="mb-1">Active &amp; recent errands</CardTitle>
+        <CardTitle className="mb-1">Open &amp; recent errands</CardTitle>
         <p className="mb-2 text-xs text-ink-muted">
-          The latest {rows.length || 50} requests, newest first.
-          Cancel ends an open errand when nobody else can (e.g. the rider stopped
-          answering); status filters and re-dispatch land in a later pass.
+          Every open errand, however old (stuck ones first), then the latest {RECENT_ERRANDS_SHOWN} delivered or
+          cancelled. Cancel ends an open errand when nobody else can (e.g. the rider stopped answering); status
+          filters and re-dispatch land in a later pass.
         </p>
 
         {loadError ? (

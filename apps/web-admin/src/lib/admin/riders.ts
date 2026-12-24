@@ -1,12 +1,14 @@
 import {
   availableFloatCentavos,
   isKycEventType,
+  RIDER_LOCATION_FRESH_MS,
   riderPresenceState,
   type KycEventType,
   type RiderPresenceState,
   type VehicleTier,
 } from "@norte/shared";
 
+import { pageWindow, riderSearchOr, RIDERS_PER_PAGE, type PageWindow, type RidersFilter } from "@/lib/admin/riders-filter";
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -83,32 +85,83 @@ function displayName(profile: ProfileJoin | null, fallback: string): string {
   return profile?.display_name?.trim() || profile?.phone?.trim() || fallback;
 }
 
-/** Riders with tier, KYC, service toggles, and float — service role, admin-gated. */
-export async function fetchRiders(limit = 100): Promise<RiderListRow[]> {
+export type RiderTotals = { riders: number; online: number; approved: number };
+
+/** Fleet-wide counts for the page header, whatever the search: head-only counts, no rows read. */
+export async function fetchRiderTotals(now = new Date()): Promise<RiderTotals> {
+  await assertAdmin();
+  const supabase = createServiceClient();
+  const [riders, online, approved] = await Promise.all([
+    supabase.from("rider_profiles").select("*", { count: "exact", head: true }),
+    supabase
+      .from("rider_presence")
+      .select("*", { count: "exact", head: true })
+      .eq("online", true)
+      // As matching does (ADR-032): online only with a location under 5 minutes old.
+      .gt("last_location_at", new Date(now.getTime() - RIDER_LOCATION_FRESH_MS).toISOString()),
+    supabase.from("rider_profiles").select("*", { count: "exact", head: true }).eq("kyc_status", "approved"),
+  ]);
+  const failed = riders.error ?? online.error ?? approved.error;
+  if (failed) {
+    throw new Error(failed.message);
+  }
+  return { riders: riders.count ?? 0, online: online.count ?? 0, approved: approved.count ?? 0 };
+}
+
+export type RiderPage = { rows: RiderListRow[]; total: number; window: PageWindow };
+
+/**
+ * One page of riders, newest first, with tier, KYC, service toggles and float — service role, admin-gated.
+ * `filter.q` matches part of the name or phone; `filter.status` the KYC status.
+ */
+export async function fetchRiders(filter: RidersFilter): Promise<RiderPage> {
   await assertAdmin();
   const supabase = createServiceClient();
 
-  const { data: riders, error } = await supabase
-    .from("rider_profiles")
-    .select(
-      `
+  const pageQuery = (from: number, to: number) => {
+    // `!inner` so a search on the profile filters the riders, not only the joined columns.
+    let query = supabase
+      .from("rider_profiles")
+      .select(
+        `
       profile_id,
       vehicle_tier,
       kyc_status,
       kyc_status_note,
       pabili_enabled,
       padeliver_enabled,
-      profile:profiles!rider_profiles_profile_id_fkey ( display_name, phone )
+      profile:profiles!rider_profiles_profile_id_fkey!inner ( display_name, phone )
     `,
-    )
-    .order("created_at", { ascending: false })
-    .limit(limit);
+        { count: "exact" },
+      )
+      .order("created_at", { ascending: false })
+      .order("profile_id")
+      .range(from, to);
+    if (filter.status) query = query.eq("kyc_status", filter.status);
+    if (filter.q) query = query.or(riderSearchOr(filter.q), { referencedTable: "profile" });
+    return query;
+  };
 
-  if (error) {
-    throw new Error(error.message);
+  const asked = pageWindow(filter.page, Number.MAX_SAFE_INTEGER);
+  let result = await pageQuery(asked.from, asked.to);
+  // A page past the end (an old link, a narrower search): PostgREST answers PGRST103 instead of an empty page.
+  // Read page 1 for the count, then show the last page.
+  if (result.error?.code === "PGRST103") {
+    result = await pageQuery(0, RIDERS_PER_PAGE - 1);
+  }
+  if (result.error) {
+    throw new Error(result.error.message);
+  }
+  const total = result.count ?? 0;
+  const window = pageWindow(filter.page, total);
+  if (window.from !== asked.from && window.from !== 0) {
+    result = await pageQuery(window.from, window.to);
+    if (result.error) {
+      throw new Error(result.error.message);
+    }
   }
 
-  const rows = (riders ?? []) as RiderDbRow[];
+  const rows = (result.data ?? []) as RiderDbRow[];
   const presenceById = new Map<string, PresenceDbRow>();
   const eventsById = new Map<string, RiderEventRow[]>();
 
@@ -161,7 +214,7 @@ export async function fetchRiders(limit = 100): Promise<RiderListRow[]> {
     }
   }
 
-  return rows.map((row) => {
+  const listed = rows.map((row): RiderListRow => {
     const profile = normalizeProfileJoin(row.profile);
     const presence = presenceById.get(row.profile_id) ?? null;
     const declared = Number(presence?.declared_cash_centavos ?? 0);
@@ -192,4 +245,5 @@ export async function fetchRiders(limit = 100): Promise<RiderListRow[]> {
       events: eventsById.get(row.profile_id) ?? [],
     };
   });
+  return { rows: listed, total, window };
 }

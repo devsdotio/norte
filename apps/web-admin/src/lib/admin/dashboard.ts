@@ -3,6 +3,7 @@ import { RIDER_LOCATION_FRESH_MS } from "@norte/shared";
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 
+import { allRows } from "./paged";
 import { errandsPerDay, manilaDayStart, type ErrandsPerDay } from "./dashboard-series";
 import { topupsToday, type TopupTodayDbRow, type TopupsToday } from "./topups-today";
 
@@ -42,17 +43,6 @@ type SettlementDbRow = {
   commission_centavos: number;
 };
 
-/** PostgREST returns at most 1,000 rows a request: read a window in pages so no total is cut short. */
-const PAGE_ROWS = 1000;
-async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += PAGE_ROWS) {
-    const { data, error } = await page(from, from + PAGE_ROWS - 1);
-    if (error) throw new Error(error.message);
-    rows.push(...(data ?? []));
-    if (!data || data.length < PAGE_ROWS) return rows;
-  }
-}
 
 /** Pilot overview from the real tables — service role, admin-gated. */
 export async function fetchDashboardSummary(): Promise<DashboardSummary> {
