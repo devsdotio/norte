@@ -3,6 +3,7 @@ import { CUSTOMER_PRIVACY_VERSION } from "@norte/shared";
 import { isOnHoldStatus } from "./customer-hold";
 import { friendlyError } from "./friendly-errors";
 import { supabase } from "./supabase";
+import { claimWelcome } from "./vouchers";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
@@ -73,10 +74,15 @@ export async function fetchOwnCustomerProfile(userId: string): Promise<CustomerP
  * name is locked to their verified identity). Throws a readable message.
  */
 export async function completeCustomerProfile(input: { displayName: string | null }): Promise<void> {
-  if (PROTOTYPE_MODE) return proto.completeCustomerProfile(input);
-  const { error } = await supabase.rpc("customer_complete_profile", {
-    p_display_name: input.displayName,
-    p_privacy_version: CUSTOMER_PRIVACY_VERSION,
-  });
-  if (error) throw new Error(friendlyError(error.message, "Couldn't save your name. Try again."));
+  if (PROTOTYPE_MODE) {
+    await proto.completeCustomerProfile(input);
+  } else {
+    const { error } = await supabase.rpc("customer_complete_profile", {
+      p_display_name: input.displayName,
+      p_privacy_version: CUSTOMER_PRIVACY_VERSION,
+    });
+    if (error) throw new Error(friendlyError(error.message, "Couldn't save your name. Try again."));
+  }
+  // F9.1: the welcome vouchers, once per phone (the server decides); never blocks saving the name.
+  await claimWelcome();
 }

@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { StyleSheet, Text } from "react-native";
 
 import { AppHeader, AppScreen, Card, ListRow, Section, color, type } from "@/components/kit";
@@ -40,6 +40,18 @@ export default function AccountScreen() {
             label="Suki riders"
             detail="Riders you saved to book directly."
             onPress={() => router.push("/sukis")}
+            divider={false}
+          />
+        </Card>
+      </Section>
+      <Section key="vouchers" title="Vouchers">
+        <Card flush>
+          <ListRow
+            icon="pricetag-outline"
+            iconTone="coral"
+            label="Your vouchers"
+            detail="Discounts on your delivery fee, and promo codes."
+            onPress={() => router.push("/vouchers" as Href)}
             divider={false}
           />
         </Card>

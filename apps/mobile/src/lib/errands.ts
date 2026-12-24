@@ -95,7 +95,7 @@ export type NearbyRider = {
   vehicleTier: number;
   distanceMeters: number;
   /** What this errand needs fronted (its item budget on a rider-fronts-COD Pabili, else 0), never the rider's own cash
-   *  (20260103090000). Not shown in the picker. */
+   *  (20260103093000). Not shown in the picker. */
   availableFloatCentavos: number;
   /** Rider-basis errands only: this rider's quoted fee and the quote to pick with. */
   feeCentavos?: number;

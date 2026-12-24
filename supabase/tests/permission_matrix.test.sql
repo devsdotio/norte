@@ -200,7 +200,33 @@ insert into expected_fn (name, class) values
   ('rider_take_claims', 'internal'),
   ('service_fee_for_goods', 'internal'),
   ('tier_cap_centavos', 'internal'),
-  ('zone_current_fare', 'internal');
+  ('zone_current_fare', 'internal'),
+  -- F9.1 vouchers (20260101090000)
+  ('reward_month', 'internal'),
+  ('voucher_discount', 'internal'),
+  ('voucher_phone_hash', 'internal'),
+  ('zone_reward_rules', 'internal'),
+  -- F9.1 vouchers (20260101100000)
+  ('customer_apply_promo_code', 'client'),
+  ('customer_claim_welcome', 'client'),
+  ('voucher_issue', 'internal'),
+  ('voucher_on_counted_delivery', 'internal'),
+  -- F9.1 vouchers (20260101110000)
+  ('delivery_quotes_voucher_preview', 'internal'),
+  ('errand_voucher_discount', 'internal'),
+  ('errands_voucher_lifecycle', 'internal'),
+  ('errands_voucher_reserve', 'internal'),
+  ('rider_errand_discount', 'client'),
+  -- F9.1 vouchers (20260101120000)
+  ('admin_create_promo_code', 'service'),
+  ('admin_disable_promo_code', 'service'),
+  ('admin_reward_report', 'service'),
+  ('admin_search_vouchers', 'service'),
+  ('admin_set_reward_budget', 'service'),
+  ('admin_set_reward_rules', 'service'),
+  ('admin_upsert_campaign', 'service'),
+  ('admin_void_voucher', 'service'),
+  ('expire_customer_vouchers', 'internal');
 
 -- One report row per function overload (by oid) in public, extension-owned functions excluded.
 -- ok = listed and its grants match the class rule. Both fn_grants_match and the probe use it.

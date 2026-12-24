@@ -1,4 +1,4 @@
--- Audit fixes 2026-12-21: 20260103090000_audit_rider_safety_fixes.sql and 20260103100000_cancel_case_cash_restore.sql.
+-- Audit fixes 2026-12-21: 20260103093000_audit_rider_safety_fixes.sql and 20260103100000_cancel_case_cash_restore.sql.
 --   1. customer_match_riders never shows a rider's cash, nor the caller's own rider account.
 --   2. Fastest rider never offers an order to its own customer, and rider_accept_offer refuses one.
 --   3. A rider-fronts-COD Pabili can't skip the receipt (purchasing → in_transit only via rider_submit_receipt).

@@ -10,6 +10,7 @@ import {
   stepBefore,
   type OrderDraft,
 } from "./order-steps";
+import { placeNeedsReview } from "./order-steps";
 
 const pin = { lat: 11.05, lng: 124.0 };
 
@@ -122,5 +123,22 @@ describe("item photos on the order (F2.1)", () => {
 
   it("never holds Continue on step 1 while a photo uploads", () => {
     expect(orderStepIssue(0, { ...complete, photosPending: "uploading" })).toBeNull();
+  });
+});
+
+describe("placeNeedsReview (F9.1: never place on a fee the customer hasn't seen)", () => {
+  const q = { feeCentavos: 6000, discountCentavos: 2000, serviceFeeCentavos: 0 };
+  it("places when the fresh quote costs what was shown", () => {
+    expect(placeNeedsReview(q, { ...q })).toBe(false);
+  });
+  it("stops when nothing was shown yet", () => {
+    expect(placeNeedsReview(null, q)).toBe(true);
+  });
+  it("stops when the voucher dropped off the new quote", () => {
+    expect(placeNeedsReview(q, { ...q, discountCentavos: 0 })).toBe(true);
+  });
+  it("stops when the fee or service fee moved", () => {
+    expect(placeNeedsReview(q, { ...q, feeCentavos: 6200 })).toBe(true);
+    expect(placeNeedsReview(q, { ...q, serviceFeeCentavos: 500 })).toBe(true);
   });
 });
