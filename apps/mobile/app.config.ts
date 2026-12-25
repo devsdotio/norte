@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { withAndroidManifest } from "expo/config-plugins";
+import { withSentry } from "@sentry/react-native/expo";
 
 /** From `eas init` on slug `norte` (README → "Push notifications"). Empty = no EAS project yet. */
 const easProjectId = "448754fa-3529-4892-9efd-b5f04c617dc2";
@@ -28,7 +29,15 @@ function withE2eCleartext(cfg: ExpoConfig): ExpoConfig {
   });
 }
 
-export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
+/**
+ * Crash reporting (Sentry, ADR-058): release builds upload source maps to `norte-wv/norte-mobile` so stack traces
+ * read as source. The upload authenticates with SENTRY_AUTH_TOKEN, an EAS secret (README → Crash reporting).
+ */
+function withSentryUploads(cfg: ExpoConfig): ExpoConfig {
+  return withSentry(cfg, { url: "https://sentry.io/", organization: "norte-wv", project: "norte-mobile" });
+}
+
+export default ({ config }: ConfigContext): ExpoConfig => withSentryUploads(withE2eCleartext({
   ...config,
   name: "Norte",
   slug: "norte",
@@ -99,4 +108,4 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
   web: {
     favicon: "./assets/favicon.png",
   },
-});
+}));
