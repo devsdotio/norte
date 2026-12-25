@@ -591,3 +591,18 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **iOS:** foreground only for the pilot.
 - **Costs:** Google Play background-location declaration + video before the store listing; a development or store build (Expo Go has no background services); a little more battery while online.
 - **Rejected:** requiring the permission to go online (riders who refuse couldn't work); foreground only with a reminder push (riders still tied to the screen).
+
+## ADR-057 — Production builds and over-the-air updates
+
+**Status:** Accepted (Rendyll asked for it 2026-12-25).
+
+- **EAS Update** (`expo-updates`): JS, styling and asset fixes reach installed apps without a store release. Values from
+  `eas update:configure` (`updates.url` for project `448754fa-…`, runtime version policy **`appVersion`**).
+- **Channels = profile names:** `development`, `preview`, `production`; test an update on `preview` before
+  `production`.
+- **`production` build profile:** Play Store app bundle, EAS environment `production`, version codes kept by EAS
+  (`appVersionSource: remote`, `autoIncrement`).
+- **Native changes** (new native module, permission, config plugin, SDK) need a new build **and** a `version` bump, so
+  an update never reaches a build without the native code it needs. Pinned by `apps/mobile/src/lib/release-config.test.ts`.
+- **Rejected:** `fingerprint` runtime policy (automatic, but a harder-to-explain rule for a two-person team);
+  blocking app start until an update downloads (slower and riskier launches).

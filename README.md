@@ -166,6 +166,23 @@ node scripts/test-db-hosted.mjs --with-migration supabase/migrations/<new>.sql
 Each test file runs in one transaction that is never committed — nothing is written
 ([`docs/TESTING.md`](./docs/TESTING.md#database-tests-without-docker)).
 
+#### Production builds and over-the-air updates
+
+Profiles in `apps/mobile/eas.json` (ADR-057): `development` (dev client), `preview` (installable APK) and
+`production` (Play Store app bundle). Each build carries the update **channel** of the same name. Version codes are
+kept by EAS (`appVersionSource: remote`, `autoIncrement` on production); the first remote build asks to start from
+the current value.
+
+- **Production env:** `eas env:create` for `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` in the
+  `production` environment (the Pro production project once it exists).
+- **Store build:** `eas build --profile production --platform android`, then upload or `eas submit`.
+- **JS-only fix to installed phones:** `eas update --channel preview --environment preview --message "…"`; check it on a
+  preview build, then the same for `production`. A release build downloads it in the background and runs it on the
+  next cold start (up to two restarts).
+- **Native changes need a new build, not an update:** a new native module, permission, config plugin or SDK. Bump
+  `version` in `app.config.ts` for that build: the runtime version follows it (`appVersion` policy), so older
+  builds never receive JS that needs native code they don't have.
+
 #### Background rider location — F5.3
 
 Android riders who allow location "all the time" keep sending their position while online with Norte in the

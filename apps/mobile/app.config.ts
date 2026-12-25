@@ -34,7 +34,12 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
   slug: "norte",
   // Expo account that owns the EAS project.
   owner: "rrndxx",
+  // Bump this for every store build that changes native code (a new native module, permission or SDK): with the
+  // appVersion policy below, over-the-air updates only reach builds with the same version.
   version: "0.0.1",
+  // EAS Update (values from `eas update:configure`): JS-only fixes reach installed builds without a store release.
+  updates: { url: `https://u.expo.dev/${easProjectId}` },
+  runtimeVersion: { policy: "appVersion" },
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
