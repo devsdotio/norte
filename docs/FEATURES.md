@@ -27,7 +27,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F1.13 | One app: rider/customer side by account, switch in Account — ADR-043 | Customer / Rider | 1 | [~] |
 | F1.14 | First open asks to order or ride; sign-in follows the choice — ADR-044 | Customer / Rider | 1 | [~] |
 | F1.15 | Delete account from the app (Play / App Store requirement) — ADR-054 | Customer / Rider | 1 | [~] |
-| F1.16 | KYC retention: ID, licence and vehicle files and typed details removed 12 months after a rider is deactivated — ADR-055 | Ops | 1 | [~] |
+| F1.16 | KYC retention: ID, licence and vehicle files and typed details removed 12 months after a rider is deactivated — ADR-055 | Ops | 1 | [x] |
 
 ## 1.2 Norte Pabili (pasabuy)
 
