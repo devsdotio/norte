@@ -166,6 +166,20 @@ node scripts/test-db-hosted.mjs --with-migration supabase/migrations/<new>.sql
 Each test file runs in one transaction that is never committed — nothing is written
 ([`docs/TESTING.md`](./docs/TESTING.md#database-tests-without-docker)).
 
+#### Background rider location — F5.3
+
+Android riders who allow location "all the time" keep sending their position while online with Norte in the
+background or closed (ADR-056). It needs a **new native build** (`eas build --profile development --platform android`,
+or `preview`): Expo Go has no background services, and the permissions come from `app.config.ts`. To try it: go
+online, tap **Stay online with Norte closed** on rider Home, choose **Allow all the time**, then leave the app; the
+"Norte: you're online" notification shows while it runs, and going offline removes it. Also check that it keeps
+sending after `adb shell am kill com.norte` (Android restarting the app for the service), and that after a reboot the
+notification is gone until Norte is opened again. The task is defined in `apps/mobile/index.js` (the app entry), not in a
+screen.
+
+Before the Play Store listing, fill in **App content → Location permissions** in the Play Console (background location
+for "riders' live location while online so customers can book them") and attach a short video of that flow.
+
 #### Photo retention — F7.7
 
 Order photos (receipts, pickup/delivery and seller proofs, item photos, chat photos) are removed **90 days after
