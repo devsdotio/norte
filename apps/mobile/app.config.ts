@@ -52,7 +52,12 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
       "expo-location",
       {
         locationWhenInUsePermission:
-          "Norte uses your location to fill in your barangay and find riders near you, and, while you are online as a rider, so customers can pick you. It is read only while the app is open.",
+          "Norte uses your location to fill in your barangay and find riders near you, and, while you are online as a rider, so customers can pick you.",
+        // F5.3: Android riders who allow "all the time" stay visible while online with Norte closed (foreground service
+        // with a notification). iOS stays foreground-only for the pilot (decided 2026-12-25).
+        isAndroidBackgroundLocationEnabled: true,
+        isAndroidForegroundServiceEnabled: true,
+        isIosBackgroundLocationEnabled: false,
       },
     ],
     [
