@@ -8,7 +8,7 @@
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
-- Production build + over-the-air updates · `chore/eas-production-updates` · 2026-12-25 · building · `production` profile in `eas.json`, `expo-updates` channels; testing needs Rendyll's Expo account
+- Crash reporting (ADR-058) · `chore/sentry-crash-reporting` · 2026-12-25 · built, PR to staging · Sentry project `norte-wv/norte-mobile`, scrubbed on the phone; needs `SENTRY_AUTH_TOKEN` in EAS before preview/production builds
 - Audit fixes 2026-12-21 · #93, #94 merged to `main` and `staging` 2026-12-23 · migrations `20260103093000`–`20260103110000` on hosted 2026-12-24 · rider Jobs tab refetch fixed in #117 (2026-12-24; not tried on a phone) · log `sessions/2026-12-23-rendyll-audit-fixes.md`
 - F6.3 Xendit top-ups (ADR-053) · #98 and #100 (admin badge + list filters) merged to `staging` 2026-12-23 · off by default, migrations `20260104090000`–`20260104110000` on hosted 2026-12-24 · **next: deploy `xendit-topup`, `xendit-webhook`, `xendit-reconcile` + the 5 secrets + `xendit_settings` row (none set yet; the pg_cron jobs skip quietly until the row exists)**, Top-ups page + filters checked in local admin 2026-12-24 (manual approve-with-amount not tried: no top-up waiting), Xendit test key (plan Task 1 + test-mode run), races + phone check, try the admin filter/badge · also closes the top-up review amount item above · log `sessions/2026-12-23-rendyll-xendit-topups.md`
 - Pabili flow v3 (F2.1 / F2.2 / F2.5 / F2.8 / F3.4) · spec `docs/superpowers/specs/2026-12-19-pabili-flow-v3-design.md` (#82) · **all 5 PRs merged to staging**: stepper (#83), fast receipt (#84), door handoff (#87), item photos (#89), Fastest rider + picker map (#90) · every migration through `20251231090000` **on hosted 2026-12-20**, `send-push` redeployed (`job_offer`) · ops: leave Settings → Handoff code blank until the app build ships · none tried on a phone; Maestro flows not updated for Fastest rider · next: promote staging to main, phone check · logs `sessions/2026-12-20-rendyll-pabili-flow-v3.md`, `sessions/2026-12-20-rendyll-pabili-flow-v3-pr5.md`
@@ -108,6 +108,7 @@
 
 ## Recently finished (last ~2 weeks, newest first)
 
+- 2026-12-25 · Rendyll · Production build profile + over-the-air updates (#127, ADR-057): `production` profile, `expo-updates`, channels per profile; only builds made after it can receive updates
 - 2026-12-25 · Rendyll · F5.3 background rider location on Android while online (#126, ADR-056): foreground service + "you're online" notification with "Allow all the time"; app entry is now `apps/mobile/index.js`; **needs a new Android build and a phone test**
 - 2026-12-25 · Rendyll · F1.16 KYC retention (#124, ADR-055): KYC files + typed details removed 12 months after a rider is deleted, or suspended/rejected with no change; claims stay. `purge-photos` redeployed, migration `20260108090000` on hosted, cron `kyc-purge` 03:47 Manila (first run: purged 0)
 - 2026-12-25 · Rendyll · F7.7 order photos removed 90 days after the errand ends (#122): `purge-photos` deployed, secret + `photo_purge_settings` set, cron `photo-purge` 03:17 Manila (first run: removed 0); migration `20260107090000` on hosted

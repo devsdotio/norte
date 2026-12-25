@@ -606,3 +606,23 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
   an update never reaches a build without the native code it needs. Pinned by `apps/mobile/src/lib/release-config.test.ts`.
 - **Rejected:** `fingerprint` runtime policy (automatic, but a harder-to-explain rule for a two-person team);
   blocking app start until an update downloads (slower and riskier launches).
+
+## ADR-058 — Crash reporting with Sentry, scrubbed
+
+**Status:** Accepted (Rendyll chose Sentry, crashes plus 10% performance, 2026-12-25).
+
+- **Sentry** (`@sentry/react-native`, project `norte-wv/norte-mobile`) for the Norte app. Started first in
+  `apps/mobile/index.js`, before the background location task, so headless crashes are caught too.
+- **What is sent:** every crash and reported error, plus traces for **10%** of screen loads and network calls
+  (`TRACES_SAMPLE_RATE`). Environment = the EAS Update channel. Off in prototype mode.
+- **What is never sent:** no user, `sendDefaultPii: false`, no screenshots, view dumps, session replays, profiling or
+  feedback widget. `apps/mobile/src/lib/crash-scrub.ts` runs on every event, transaction and breadcrumb: drops
+  query strings and request bodies/headers, redacts PH mobiles, emails, JWT/bearer tokens and GPS-precision
+  coordinates, and replaces personal keys (`phone`, `name`, `lat`, `address`, …). Pinned by
+  `crash-scrub.test.ts` and `crash-reporting-config.test.ts`.
+- **Secrets:** the DSN is a public client key and is committed. `SENTRY_AUTH_TOKEN` (source map upload) is an EAS
+  environment variable only. Release builds fail their upload step without it, so set it before the first
+  `preview` or `production` build.
+- **Data location:** Sentry's US region. The privacy notice must name crash reports before the public launch
+  (`docs/COMPLIANCE.md`).
+- **Rejected:** EAS Observe (paid, newer), no crash reporting (riders' crashes would go unseen).

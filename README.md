@@ -166,6 +166,18 @@ node scripts/test-db-hosted.mjs --with-migration supabase/migrations/<new>.sql
 Each test file runs in one transaction that is never committed — nothing is written
 ([`docs/TESTING.md`](./docs/TESTING.md#database-tests-without-docker)).
 
+#### Crash reporting (Sentry) — ADR-058
+
+Project `norte-wv/norte-mobile` on sentry.io. Reports are scrubbed on the phone (`apps/mobile/src/lib/crash-scrub.ts`):
+no user, phone, email, location or token is sent. Prototype mode sends nothing.
+
+- **Once:** in Sentry → Settings → Auth Tokens, create an organization token, then add it to EAS (never to the repo):
+  `eas env:create --name SENTRY_AUTH_TOKEN --value <token> --environment preview --environment production --visibility sensitive`.
+  Without it, `preview` and `production` builds fail at the source map upload. `development` builds don't upload.
+- **After `eas update`:** upload that update's source maps with
+  `eas env:exec production 'npx @sentry/expo-upload-sourcemaps dist'` (or `preview`).
+- **Check:** a new build reports to Sentry → Issues; the environment is the build's channel.
+
 #### Production builds and over-the-air updates
 
 Profiles in `apps/mobile/eas.json` (ADR-057): `development` (dev client), `preview` (installable APK) and
