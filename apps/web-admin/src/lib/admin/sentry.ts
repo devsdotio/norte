@@ -4,6 +4,8 @@ import { assertAdmin } from "@/lib/admin/session";
 
 import {
   SENTRY_ISSUE_LIMIT,
+  sentryErrorMessage,
+  sentryReason,
   parseSentryIssues,
   sentryIssuesUrl,
   type SentryEnvironment,
@@ -33,10 +35,10 @@ export async function fetchSentryProblems(env: SentryEnvironment): Promise<Sentr
   } catch {
     return { state: "error", message: "Couldn't reach Sentry. Refresh to try again." };
   }
-  if (response.status === 401 || response.status === 403) {
-    return { state: "error", message: "Sentry refused the token. Check SENTRY_API_TOKEN and its read permissions." };
+  if (!response.ok) {
+    const reason = sentryReason(await response.text().catch(() => ""));
+    return { state: "error", message: sentryErrorMessage(response.status, reason) };
   }
-  if (!response.ok) return { state: "error", message: `Sentry answered ${response.status}. Refresh to try again.` };
 
   try {
     const now = new Date();

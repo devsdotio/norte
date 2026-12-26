@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { parseSentryIssues, sentryIssuesUrl, sentrySummary, sumStats } from "./sentry-issues";
+import {
+  parseSentryIssues,
+  sentryErrorMessage,
+  sentryIssuesUrl,
+  sentryReason,
+  sentrySummary,
+  sumStats,
+} from "./sentry-issues";
 
 const NOW = new Date("2026-12-26T13:00:00Z");
 
@@ -100,5 +107,21 @@ describe("sentrySummary", () => {
   });
   it("says so plainly when there are none", () => {
     expect(sentrySummary([], false)).toBe("No problems reported in the last 24 hours.");
+  });
+});
+
+describe("Sentry error answers", () => {
+  it("reads Sentry's reason and nothing else", () => {
+    expect(sentryReason('{"detail":"Invalid token"}')).toBe("Invalid token");
+    expect(sentryReason("<html>oops</html>")).toBeNull();
+    expect(sentryReason('{"detail":""}')).toBeNull();
+  });
+  it("says what to check for each refusal", () => {
+    expect(sentryErrorMessage(401, "Invalid token")).toBe(
+      'Sentry didn\'t accept the token (401). Sentry said: "Invalid token" Check that SENTRY_API_TOKEN is the integration\'s token from its Tokens section, not the Client ID or Client Secret.',
+    );
+    expect(sentryErrorMessage(403, null)).toContain("Issue & Event: Read and Project: Read");
+    expect(sentryErrorMessage(404, null)).toContain("norte-wv");
+    expect(sentryErrorMessage(502, null)).toBe("Sentry answered 502. Refresh to try again.");
   });
 });

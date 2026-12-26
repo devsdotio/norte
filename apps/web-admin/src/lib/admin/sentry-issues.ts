@@ -37,6 +37,30 @@ export type SentryResult =
   | { state: "not_configured" }
   | { state: "error"; message: string };
 
+/** Sentry's short reason from an error answer ({"detail": "..."}), cut to 200 characters; null if there isn't one. */
+export function sentryReason(body: string): string | null {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    const detail = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>).detail : undefined;
+    return typeof detail === "string" && detail.trim() !== "" ? detail.trim().slice(0, 200) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What to tell the admin when Sentry says no, with Sentry's own reason when it gave one. */
+export function sentryErrorMessage(status: number, reason: string | null): string {
+  const said = reason ? ` Sentry said: "${reason}"` : "";
+  if (status === 401) {
+    return `Sentry didn't accept the token (401).${said} Check that SENTRY_API_TOKEN is the integration's token from its Tokens section, not the Client ID or Client Secret.`;
+  }
+  if (status === 403) {
+    return `The token can't read problems (403).${said} Give the integration Issue & Event: Read and Project: Read, then save.`;
+  }
+  if (status === 404) return `Sentry couldn't find the norte-wv organization or the norte-mobile project (404).${said}`;
+  return `Sentry answered ${status}.${said} Refresh to try again.`;
+}
+
 export function sentryIssuesUrl(base: string, env: SentryEnvironment): string {
   const params = new URLSearchParams({
     project: SENTRY_PROJECT,
