@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Activity,
   ClipboardList,
   LayoutDashboard,
   MapPinned,
@@ -27,6 +28,7 @@ export const adminNav: NavItem[] = [
   { href: "/topups", label: "Top-ups", icon: Wallet },
   { href: "/promos", label: "Promos", icon: Ticket },
   { href: "/zones", label: "Zones & fares", icon: MapPinned },
+  { href: "/monitoring", label: "Monitoring", icon: Activity },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
