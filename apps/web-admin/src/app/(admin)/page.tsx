@@ -46,7 +46,13 @@ async function DashboardStats({ promise }: { promise: Promise<Settled<DashboardS
 async function DashboardErrandsChart({ promise }: { promise: Promise<Settled<DashboardSummary>> }) {
   const result = await promise;
   if (!result.ok) {
-    return <ErrandsPerDayChart data={[]} windowDays={7} className="xl:col-span-2" />;
+    return (
+      <ErrandsPerDayChart
+        data={[]}
+        error={friendlyAdminError(result.reason, "We couldn't load the last 7 days' errands. Refresh the page to try again.")}
+        className="xl:col-span-2"
+      />
+    );
   }
   return (
     <ErrandsPerDayChart
@@ -99,7 +105,13 @@ async function DashboardMoneyChart({
 async function DashboardStatusMix({ promise }: { promise: Promise<Settled<DashboardSummary>> }) {
   const result = await promise;
   if (!result.ok) {
-    return <StatusDistribution byStatus={{}} total={0} windowDays={7} />;
+    return (
+      <StatusDistribution
+        byStatus={{}}
+        total={0}
+        error={friendlyAdminError(result.reason, "We couldn't load the last 7 days' errands. Refresh the page to try again.")}
+      />
+    );
   }
   return (
     <StatusDistribution

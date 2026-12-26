@@ -7,6 +7,7 @@ import { ChartBar } from "lucide-react";
 
 import { ChartTooltipCard, chartAxis, chartCursor } from "@/components/charts/chart-theme";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Notice } from "@/components/ui/notice";
 import { statusMix, type StatusBucketKey, type StatusSlice } from "@/lib/admin/dashboard-series";
 
 /*
@@ -38,14 +39,28 @@ export function StatusDistribution({
   total,
   windowDays = 7,
   loading = false,
+  error,
   className,
 }: {
   byStatus: Record<string, number>;
   total: number;
   windowDays?: number;
   loading?: boolean;
+  /** Shown instead of the numbers, so a failed read never looks like zero errands. */
+  error?: string | null;
   className?: string;
 }) {
+  if (error) {
+    return (
+      <Card className={className}>
+        <CardTitle icon={ChartBar}>Errand status mix</CardTitle>
+        <Notice tone="danger" title="Couldn't load the status mix" className="mt-3">
+          {error}
+        </Notice>
+      </Card>
+    );
+  }
+
   const slices = statusMix(byStatus, total);
 
   return (
