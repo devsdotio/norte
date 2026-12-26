@@ -79,7 +79,7 @@ export function PastJobsList({ earnings, past }: { earnings: EarningsSummary | n
                 <ListRow
                   key={job.errandId}
                   icon={job.kind === "padeliver" ? "cube-outline" : "basket-outline"}
-                  label={job.description ?? (job.kind === "padeliver" ? "Padeliver" : "Pabili")}
+                  label={job.description ?? (job.kind === "padeliver" ? "Delivery" : "Shop")}
                   detail={[whenLabel(job.createdAt), job.dropoffLandmark].filter(Boolean).join(" · ")}
                   divider={i < (past.jobs?.length ?? 0) - 1}
                   right={<Text style={styles.amount}>{pesoFromCentavos(riderEarnedCentavos(job))}</Text>}

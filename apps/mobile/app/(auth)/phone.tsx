@@ -15,13 +15,13 @@ import { useSide } from "@/lib/side-context";
 const COPY = {
   customer: {
     headline: "Every errand,\none local app.",
-    tag: "Pabili and Padeliver in Bogo City.",
+    tag: "Shop and Delivery in Bogo City.",
     heroArt: "list",
     change: "Want to ride instead?",
   },
   rider: {
     headline: "Run errands,\nearn nearby.",
-    tag: "Pabili and Padeliver jobs in Bogo City.",
+    tag: "Shop and Delivery jobs in Bogo City.",
     heroArt: "job",
     change: "Want to order instead?",
   },

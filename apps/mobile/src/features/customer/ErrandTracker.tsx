@@ -130,7 +130,7 @@ export function ErrandTracker({
 
       <Card>
         <Text style={styles.item} numberOfLines={2}>
-          {errand.description ?? (isPadeliver ? "Padeliver" : "Pabili")}
+          {errand.description ?? (isPadeliver ? "Delivery" : "Shop")}
         </Text>
         {isPadeliver ? null : <ErrandItemPhotos errandId={errand.id} title="Your photos" />}
         <View style={styles.divider} />

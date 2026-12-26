@@ -101,7 +101,7 @@ export default function StoreScreen() {
             <KitButton
               variant="accent"
               icon="basket"
-              label={`Pabili list · ${list.count} item${list.count === 1 ? "" : "s"}`}
+              label={`Shopping list · ${list.count} item${list.count === 1 ? "" : "s"}`}
               trailing={`~${peso(list.approxTotalPhp)}`}
               onPress={() => router.push("/request" as Href)}
             />
@@ -128,7 +128,7 @@ export default function StoreScreen() {
             flex
             variant="accent"
             icon="basket-outline"
-            label="Pabili here"
+            label="Shop here"
             onPress={() => router.push(`/request?store=${encodeURIComponent(store.name)}` as Href)}
           />
         </View>

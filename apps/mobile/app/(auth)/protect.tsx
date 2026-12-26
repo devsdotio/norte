@@ -29,7 +29,7 @@ export default function ProtectScreen() {
   return (
     <AuthShell
       compact
-      tag="Pabili and Padeliver in Bogo City."
+      tag="Shop and Delivery in Bogo City."
       headline={"Keep it\nyours"}
       title="Protect your account"
       subtitle="Use a PIN or fingerprint so no one else can open Norte on this phone."

@@ -112,7 +112,7 @@ export default function VerifyScreen() {
     <AuthShell
       completing={verified}
       progress={verified ? 1 : code.length / CODE_LENGTH}
-      tag="Pabili and Padeliver in Bogo City."
+      tag="Shop and Delivery in Bogo City."
       headline={"Check your\nmessages."}
       heroArt="sms"
       steps={authStepsFor(side)}

@@ -127,7 +127,7 @@ export default function NameScreen() {
       completing={completing}
       progress={progress}
       heroBack={editing ? { label: "Account", onPress: leave } : undefined}
-      tag="Pabili and Padeliver in Bogo City."
+      tag="Shop and Delivery in Bogo City."
       headline={editing ? "Change your\nname" : askName ? "What should\nwe call you?" : "One more\nthing."}
       steps={editing ? undefined : authStepsFor("customer")}
       step={2}

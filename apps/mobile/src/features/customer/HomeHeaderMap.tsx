@@ -228,8 +228,8 @@ type HomeService = {
 
 /** Services a customer can book from Home. Rides (Sakay) are Phase 2 (docs/MODULES.md), so shown but not bookable. */
 const HOME_SERVICES: HomeService[] = [
-  { key: "pabili", label: "Pabili", hint: "Buy for me", icon: "basket", kind: RequestKind.Pabili },
-  { key: "padeliver", label: "Padeliver", hint: "Send a package", icon: "cube", kind: RequestKind.Padeliver },
+  { key: "pabili", label: "Shop", hint: "Buy for me", icon: "basket", kind: RequestKind.Pabili },
+  { key: "padeliver", label: "Delivery", hint: "Send a package", icon: "cube", kind: RequestKind.Padeliver },
   { key: "ride", label: "Ride", hint: "Soon", icon: "car-sport", kind: null },
 ];
 
