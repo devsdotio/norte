@@ -1,6 +1,6 @@
 # Phase 1 (Bogo) — implementation status
 
-**Last updated:** 2026-12-24 · **Branch snapshot:** `staging` after #109 (F9.1 vouchers merged; audit, F6.3 Xendit and F7.5 migrations pushed to hosted 2026-12-24; admin redeploy pending)
+**Last updated:** 2026-12-26 · **Branch snapshot:** `staging` after #128 (Sentry); web-admin hosted on Vercel from `main` (ADR-059), Xendit functions and `send-sms` deployed on hosted 2026-12-26
 
 Canonical feature IDs: `docs/FEATURES.md`. Who is working on what right now: `docs/team/WORKBOARD.md`. Concept-PDF differences: `docs/BLUEPRINT_ALIGNMENT.md`. Locked numbers: `docs/PHASE1_LOCKED.md`. Sprint order: `docs/ROADMAP.md`. **Can we run the pilot yet?** `docs/PILOT_CHECKLIST.md`. Current build order: `docs/plans/pilot-hardening.md`.
 
@@ -71,7 +71,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 | ID | Feature | Status | Notes |
 |----|---------|--------|-------|
-| F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization. **Real SMS built** (ADR-041, `feat/F1.1-semaphore-sms-hook`): Auth's Send SMS Hook → `supabase/functions/send-sms` → Semaphore; 18 unit tests (`pnpm test:functions`) and CI runs real Auth → hook → code → verify in log mode. **Off on hosted** until Semaphore has credits and an approved sender name; go-live steps in README → Real SMS |
+| F1.1 | Phone OTP | 🔧 | `(auth)/phone` + `verify` screens wired with PH normalization. **Real SMS built** (ADR-041, `feat/F1.1-semaphore-sms-hook`): Auth's Send SMS Hook → `supabase/functions/send-sms` → Semaphore; 18 unit tests (`pnpm test:functions`) and CI runs real Auth → hook → code → verify in log mode. **Deployed on hosted 2026-12-26** (secrets set, hook configured); waiting on Semaphore credits and an approved sender name; go-live steps in README → Real SMS |
 | F1.2 | Role & profile | 🔧 | `profiles` + rider onboarding (name, tier) + `ensure_user_profile`. Customers set a saved place (barangay + landmark, optional in-zone GPS point) as sign-up step 3 — `customer_addresses` + `save_customer_address` (ADR-023); skippable. **Customer name + privacy consent built** (branch `feat/F1.2-customer-trust`, `20251206090000`, SQL `customer_profile_trust`): sign-up is Phone → Code → Name → Place; `customer_complete_profile` stores the name (2–60 chars) and the accepted privacy version; Account → "Your name" edits it (consent isn't re-asked). A rider account (name already locked) is asked for consent only. A profile that can't be read shows "Try again", not the Name step. The in-app privacy notice text is a **draft** — final text is a launch blocker (`docs/COMPLIANCE.md`). Not on hosted, not tried on a phone |
 | F1.3 | Vehicle tier | ✅ | Rider onboarding tier step; tier drives float caps and matching |
 | F1.4 | KYC document upload | ✅ | Six documents: gov ID, license front/back, vehicle OR/CR, selfie. Unit details (plate, OR/CR numbers, make/model/color, license no. + expiry) in `rider_vehicle_details`; per-document approve/reject with a reason the rider sees; rider approval blocked until every required doc is approved; re-upload resets review and returns to `draft`; queue flags license/plate/OR/CR/photo reuse across accounts, including rejected riders (advisory, ADR-017). Uploads go through the `kyc-upload` Edge Function: bytes are sniffed and re-encoded to JPEG (EXIF/GPS stripped), and the bucket rejects client writes (ADR-018) |
@@ -182,7 +182,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 **Engineering**
 
-- `supabase/functions/` holds `kyc-upload`, `send-sms` (F1.1) `send-push` (F5.6) and, on `feat/F6.3-xendit-topups`, `xendit-topup` / `xendit-webhook` / `xendit-reconcile` (F6.3, not deployed) — no routing function yet
+- `supabase/functions/` holds `kyc-upload`, `send-sms` (F1.1) `send-push` (F5.6) `xendit-topup` / `xendit-webhook` / `xendit-reconcile` (F6.3, deployed 2026-12-26), `delete-account` (F1.15) and `purge-photos` (F7.7/F1.16); all deployed on hosted. The web-admin is hosted on Vercel (https://norte-admin-weld.vercel.app, deploys from `main`, ADR-059) — no routing function yet
 - KYC photos are shrunk to 1280 px on the phone so `kyc-upload` fits hosted Edge Function limits (ADR-018); not yet tested on a device
 - Rider location is foreground-only; a rider whose phone locks drops out of matching after ~5 minutes (accepted for the pilot, ADR-032)
 - Fee distance is straight line × road factor (Google Routes later, ADR-030); fare guards built (zone, max distance, no-store fee, 150 m rule, ADR-031) and the old `create_errand` revoked from apps (`20251204180000`)

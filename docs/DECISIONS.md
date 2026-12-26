@@ -627,7 +627,25 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
   (`docs/COMPLIANCE.md`).
 - **Rejected:** EAS Observe (paid, newer), no crash reporting (riders' crashes would go unseen).
 
-## ADR-059 — The admin is flat; soft 3D stays in the mobile app
+## ADR-059 — Admin site on Vercel; repository public
+
+**Status:** Accepted (Rendyll, 2026-12-26).
+
+- **Web-admin is hosted on Vercel**, project `norte-admin` in the Norte team (account norte.support), at
+  https://norte-admin-weld.vercel.app. Root `apps/web-admin`, functions in `hnd1` (Tokyo) next to the Supabase
+  project (`ap-northeast-1`). **Production deploys from `main`** (ADR-052: `main` only moves by a `staging` → `main`
+  PR); other branches get protected preview links.
+- **Secrets:** `SUPABASE_SERVICE_ROLE_KEY` is a sensitive Vercel variable entered by a developer, never in the repo
+  or seen by an agent. The URL and anon key are public. `/pay/return` stays public for riders coming back from GCash.
+- **The GitHub repository `devsdotio/norte` is public** so the free Hobby plan can link it (Hobby refuses private
+  organization repos). Checked before linking: no secret keys in any commit; only public identifiers (Sentry DSN,
+  `google-services.json`, Supabase anon key). From now on a leaked secret in a commit is public at once: secrets go in
+  Supabase, EAS and Vercel only, and a committed secret must be rotated, not just deleted.
+- **Hobby is non-commercial.** Move the team to **Pro** (or make the repo private again on Pro) before real riders
+  pay through the pilot.
+- **Not chosen:** Vercel Pro now (deferred to before the paid pilot), deploying from a local CLI (no automatic deploys).
+
+## ADR-061 — The admin is flat; soft 3D stays in the mobile app
 
 **Status:** Proposed (asked for by torresypther 2026-12-24; Rendyll to confirm). Changes the web-admin part of the soft-3D look in `docs/PRODUCT.md` → Brand. The mobile app is unchanged.
 
