@@ -19,6 +19,7 @@ Not legal advice—use with local counsel and LGU requirements.
 - [~] Data retention policy for KYC and trip logs — **KYC images and typed details: 12 months after rider deactivation** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`; deactivated = account deleted, or suspended/rejected 12 months with no change; ADR-055, F1.16 `20260108090000`, on hosted 2026-12-25 with cron `kyc-purge` 03:47 Manila; ID/plate claims stay), trip-log retention still open
 - [ ] **Xendit webhook payloads (F6.3, ADR-053):** `payment_webhook_events.payload` stores each Xendit notification as received, which may hold payer personal data (GCash account name, mobile number). Service-role only (no app or admin page reads it). **Retention period to decide**; no purge job yet
 - [ ] **Crash reports (ADR-058):** the app sends crash reports and 10% performance traces to Sentry (US region), scrubbed on the phone of user, phone, email, location and tokens (`crash-scrub.ts`). The privacy notice (`CUSTOMER_PRIVACY_NOTICE` and the rider notice) must name it before the public launch; bump the consent versions when it does
+- [ ] **Public repository (ADR-059):** the code is public since 2026-12-26; no secrets in it. Vercel Hobby is non-commercial: move to Pro before paid pilot use
 - [ ] Breach response contact
 
 ## Rider background checks (Phase 1, F1.7 — planned)

@@ -66,6 +66,10 @@ npx supabase functions deploy kyc-upload       # rider KYC uploads fail without 
 
 #### Real SMS (Semaphore) — F1.1, ADR-041
 
+**Hosted state (2026-12-26):** `send-sms` deployed, its three secrets set (sender `NORTE`), Send SMS hook
+configured. **Waiting on Semaphore credits and sender approval**; keep the hook off until then, or every real-number
+sign-in fails. Test numbers work either way.
+
 Off on hosted until Semaphore has credits **and** an approved sender name; until then only test
 numbers can sign in. In order:
 
@@ -118,6 +122,11 @@ In order:
    failed pushes are in `push_outbox` (`last_error`).
 
 #### Xendit top-ups (GCash through Xendit) — F6.3
+
+**Hosted state (2026-12-26):** migrations on hosted, the three functions deployed, secrets set (test mode),
+webhooks set in Xendit. **Still to do:** `TOPUP_RETURN_BASE_URL` = `https://norte-admin-weld.vercel.app`, the
+`xendit_settings` row (step 5), then switch on (step 6). In Xendit → Settings → Webhooks only **Payment Request
+Status** and **Payment Status** are needed; leave the others empty.
 
 Built but off until the functions, secrets and settings exist (`payment_settings.xendit_topups_enabled`
 stays false; riders use the manual GCash path). Start in Xendit's test mode; switch to live only with a
@@ -258,6 +267,13 @@ server-only. No map key is needed (OpenFreeMap, ADR-025).
 ```bash
 pnpm --filter @norte/web-admin dev
 ```
+
+**Hosted (since 2026-12-26, ADR-059):** https://norte-admin-weld.vercel.app — Vercel project `norte-admin` (team "Norte",
+account norte.support), root `apps/web-admin`, functions in Tokyo (`hnd1`, next to Supabase `ap-northeast-1`).
+Every push to `main` deploys it; other branches get preview links. Environment variables live in Vercel → Project →
+Settings: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (public) and `SUPABASE_SERVICE_ROLE_KEY`
+(sensitive, Production + Preview; never in the repo). `/pay/return` (Xendit) must stay public: Vercel's deployment
+protection covers previews only.
 
 Sign in at `/login` with a user whose `profiles.role = 'admin'`
 ([first admin steps](./supabase/README.md#first-admin-user-web-admin)). Delivery fares are set
