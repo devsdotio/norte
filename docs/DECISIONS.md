@@ -550,3 +550,12 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Manual GCash stays as a fallback ops can switch off.** Approving one now takes the amount ops sees in Norte's GCash history, which must equal the rider's (the 2026-12-21 audit: the credit was whatever the rider typed).
 - Off by default (`payment_settings.xendit_topups_enabled`); test mode until Xendit approves Norte's business account.
 - **Rejected:** notifications straight into a database function (the token would live in the database, and the database can't call Xendit inside the crediting transaction); polling only (slower; kept as the sweep).
+
+## ADR-054 — The admin is flat; soft 3D stays in the mobile app
+
+**Status:** Proposed (asked for by torresypther 2026-12-24; Rendyll to confirm). Changes the web-admin part of the soft-3D look in `docs/PRODUCT.md` → Brand. The mobile app is unchanged.
+
+- Web-admin uses no bevels, sheens, blur or drop shadows. Surfaces are a solid colour with one hairline edge (`shadow-rim`); text boxes have a darker edge (`border-field`, about 3:1).
+- `uiDepth` and `uiSheen` stay in `@norte/shared` for the mobile app. `apps/web-admin/tailwind.config.ts` no longer reads them.
+- **Why:** ops staff read dense tables all day; depth on every control made buttons, labels and panels look equally important.
+- **Rejected:** removing the depth tokens from `@norte/shared` (it would restyle the mobile app).

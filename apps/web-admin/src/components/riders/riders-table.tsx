@@ -123,7 +123,7 @@ export function RidersTable({
   }
 
   return (
-    <TableFrame minWidth={1200} label="Riders">
+    <TableFrame minWidth={1080} label="Riders">
         <thead className={tableHead}>
           <tr>
             <th>Rider</th>
@@ -135,7 +135,6 @@ export function RidersTable({
             <th>Reserved</th>
             <th>Available</th>
             <th>Credit</th>
-            <th>Last ping</th>
             <th className="text-right">Account</th>
           </tr>
         </thead>
@@ -160,6 +159,9 @@ export function RidersTable({
               </td>
               <td>
                 <PresenceBadge presence={row.presence} />
+                {row.lastLocationAt ? (
+                  <p className="mt-1 max-w-[9rem] text-xs text-ink-muted">Last seen {when(row.lastLocationAt)}</p>
+                ) : null}
               </td>
               <td className="text-ink-muted">{services(row)}</td>
               <td className="text-ink-muted">{peso(row.declaredCentavos)}</td>
@@ -167,15 +169,6 @@ export function RidersTable({
               <td className="font-semibold">{peso(row.availableCentavos)}</td>
               <td className="align-top">
                 <Credit row={row} balance={credit?.get(row.id)} minOnlineCentavos={minOnlineCentavos ?? null} />
-              </td>
-              <td className="text-xs text-ink-muted">
-                {row.lastLocationAt
-                  ? new Date(row.lastLocationAt).toLocaleString("en-PH", {
-                      timeZone: "Asia/Manila",
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })
-                  : "—"}
               </td>
               <td className="align-top">
                 <RiderStatusControl riderId={row.id} kycStatus={row.kycStatus} />

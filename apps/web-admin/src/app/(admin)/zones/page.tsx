@@ -6,7 +6,7 @@ import {
 } from "@norte/shared";
 
 import { AdminHeader } from "@/components/admin/header";
-import { MapPinned } from "lucide-react";
+import { MapPinned, Percent, Power, ReceiptText } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -15,9 +15,12 @@ import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
 import { FareEditor } from "@/components/zones/fare-editor";
 import { fetchZoneFares, type ZoneFares } from "@/lib/admin/fares";
 import { fetchZones, type ZoneListRow } from "@/lib/admin/zones";
+import { friendlyAdminError } from "@/lib/friendly-error";
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
+
+export const metadata = { title: "Zones & fares" };
 
 export default async function ZonesPage() {
   let rows: ZoneListRow[] = [];
@@ -28,25 +31,23 @@ export default async function ZonesPage() {
     rows = await fetchZones();
     fares = await fetchZoneFares(rows.map((row) => row.id));
   } catch (e) {
-    loadError =
-      e instanceof Error
-        ? e.message
-        : "Could not load zones. Check SUPABASE_SERVICE_ROLE_KEY in .env.local.";
+    loadError = friendlyAdminError(e, "We couldn't load the zones. Refresh the page to try again.");
   }
 
   return (
     <>
       <AdminHeader
-        section="Config"
+        section="Setup"
         title="Zones & fares"
         stats={
           loadError
             ? undefined
             : [
-                { label: "Service zones", value: String(rows.length), note: "Phase 1: Bogo only" },
-                { label: "Enabled", value: String(rows.filter((row) => row.enabled).length), note: "taking errands" },
+                { label: "Service zones", icon: MapPinned, value: String(rows.length), note: "Phase 1: Bogo only" },
+                { label: "Enabled", icon: Power, value: String(rows.filter((row) => row.enabled).length), note: "taking errands" },
                 {
                   label: "Commission",
+                  icon: Percent,
                   value: `${PHASE1_BOGO.commissionRateOnDelivery * 100}%`,
                   note: "of each delivery fee",
                 },
@@ -55,17 +56,16 @@ export default async function ZonesPage() {
       />
 
       <Card>
-        <CardTitle className="mb-1">Service zones</CardTitle>
+        <CardTitle icon={MapPinned} className="mb-1">Service zones</CardTitle>
         <p className="mb-4 text-xs text-ink-muted">
-          Platform commission is {PHASE1_BOGO.commissionRateOnDelivery * 100}% of each delivery fee.
-          Fares are set per zone below.
+          Where Norte takes errands. Each zone&apos;s fare is set below.
         </p>
 
         {loadError ? (
           <Notice tone="danger" title="Couldn't load zones">{loadError}</Notice>
         ) : rows.length === 0 ? (
           <EmptyState icon={MapPinned} title="No service zones">
-            Apply the seed migration to create <code>bogo-city</code>.
+            Bogo isn&apos;t set up on this database yet. Ask the Norte developers to finish the setup.
           </EmptyState>
         ) : (
           <TableFrame minWidth={640} label="Service zones" className="mt-0">
@@ -114,7 +114,7 @@ export default async function ZonesPage() {
             if (!zone?.current) return null;
             return (
               <Card key={row.id} className="mt-4">
-                <CardTitle className="mb-1">Fare — {row.name}</CardTitle>
+                <CardTitle icon={ReceiptText} className="mb-1">Fare: {row.name}</CardTitle>
                 <p className="mb-4 text-xs text-ink-muted">
                   Now: {describeFare(zone.current.config)} Distance:{" "}
                   {distanceBasisLabels[zone.current.config.distanceBasis].toLowerCase()}.
@@ -144,7 +144,7 @@ export default async function ZonesPage() {
                           {i === 0 ? <span className="ml-2 font-normal text-success">current</span> : null}
                         </p>
                         <p className="text-ink-muted">{describeFare(v.config)}</p>
-                        <p className="text-ink-subtle">
+                        <p className="text-ink-muted">
                           {v.createdBy ?? "Set by migration"}
                           {v.note ? ` · ${v.note}` : ""}
                         </p>

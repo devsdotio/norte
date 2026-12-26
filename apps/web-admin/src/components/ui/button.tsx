@@ -4,13 +4,12 @@ import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Admin button — the web twin of the mobile KitButton (same variants, same
- * soft-3D bevels from @norte/shared `uiDepth`/`uiSheen`).
+ * Admin button: the mobile KitButton's variants, drawn flat (ADR-054).
  *
- *   primary  bevelled graphite — the usual action
+ *   primary  graphite — the usual action
  *   accent   Sunset Coral with graphite text — the one call to action per page
  *   blue     Electric Blue — selection / informational actions
- *   outline  white, rim + bevel — secondary
+ *   outline  white with a rim — secondary
  *   quiet    text only — tertiary
  *   danger   destructive (suspend, reject)
  *   dangerOutline  the entry point to a destructive flow
@@ -20,21 +19,20 @@ export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
   "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold " +
-  "transition-[transform,box-shadow,filter,background-color,color] duration-instant ease-out " +
-  "active:translate-y-px active:scale-[0.98] " +
-  "disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none " +
+  "transition-[filter,background-color,color] duration-instant ease-out " +
+  "disabled:pointer-events-none disabled:opacity-45 " +
   "aria-[busy=true]:pointer-events-none";
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: "bg-primary bg-sheen-dark text-primary-fg shadow-button-primary hover:brightness-125",
-  accent: "bg-accent bg-sheen-coral text-accent-fg shadow-button-accent hover:brightness-105",
-  blue: "bg-info bg-sheen-blue text-info-fg shadow-button-blue hover:brightness-110",
+  primary: "bg-primary text-primary-fg hover:brightness-125",
+  accent: "bg-accent text-accent-fg hover:brightness-105",
+  blue: "bg-info text-info-fg hover:brightness-110",
   outline:
-    "bg-surface-card bg-sheen-light text-ink shadow-button-outline hover:shadow-lifted active:shadow-pressed",
-  quiet: "bg-transparent text-ink-muted hover:bg-surface-muted hover:text-ink active:shadow-pressed",
-  danger: "bg-danger text-danger-fg shadow-button-danger hover:brightness-110",
+    "bg-surface-card text-ink shadow-rim hover:bg-surface-muted",
+  quiet: "bg-transparent text-ink-muted hover:bg-surface-muted hover:text-ink",
+  danger: "bg-danger text-danger-fg hover:brightness-110",
   dangerOutline:
-    "bg-surface-card bg-sheen-light text-ink-muted shadow-button-outline hover:bg-none hover:bg-danger-soft hover:text-danger active:shadow-pressed",
+    "bg-surface-card text-ink-muted shadow-rim hover:bg-danger-soft hover:text-danger",
 };
 
 const SIZE: Record<ButtonSize, string> = {

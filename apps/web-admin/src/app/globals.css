@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /*
- * Colours, radii, soft-3D depth (shadow-*), sheens (bg-sheen-*), type ramp
+ * Colours, radii, one flat hairline edge (shadow-rim), type ramp
  * and motion all come from @norte/shared design tokens via tailwind.config.ts —
  * the same source as the mobile kit. Don't add hex values here.
  */

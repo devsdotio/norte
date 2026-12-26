@@ -13,6 +13,8 @@ import {
   type TooltipContentProps,
 } from "recharts";
 
+import { ChartColumn } from "lucide-react";
+
 import { ChartLegend, ChartTooltipCard, chartAxis, chartCursor, chartGrid } from "@/components/charts/chart-theme";
 import { Card, CardTitle } from "@/components/ui/card";
 import { formatDay, type ErrandsPerDay } from "@/lib/admin/dashboard-series";
@@ -50,7 +52,7 @@ export function ErrandsPerDayChart({ data, className }: { data: ErrandsPerDay[];
     <Card className={className}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <CardTitle>Errands per day</CardTitle>
+          <CardTitle icon={ChartColumn}>Errands per day</CardTitle>
           <p className="mt-0.5 text-xs text-ink-muted">New requests over the last {data.length} days, by service.</p>
         </div>
         <ChartLegend

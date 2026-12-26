@@ -25,19 +25,6 @@ export function DashboardSkeleton() {
         </Card>
         <Card>
           <Skeleton className="h-4 w-32" />
-          <div className="mt-6 grid gap-4">
-            {[85, 60, 40, 25, 10].map((w, i) => (
-              <div key={i} className="flex items-center gap-3">
-                <Skeleton className="h-3 w-16" />
-                <Skeleton className="h-4 rounded-md" style={{ width: `${w}%` }} />
-              </div>
-            ))}
-          </div>
-        </Card>
-      </div>
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <Card>
-          <Skeleton className="h-4 w-32" />
           <div className="mt-4 grid gap-3">
             {Array.from({ length: 4 }, (_, j) => (
               <div key={j} className="flex items-center gap-3">
@@ -48,7 +35,20 @@ export function DashboardSkeleton() {
             ))}
           </div>
         </Card>
-        <Skeleton className="h-full min-h-40 rounded-3xl xl:col-span-2" />
+      </div>
+      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+        <Card>
+          <Skeleton className="h-4 w-32" />
+          <div className="mt-6 grid gap-4">
+            {[85, 60, 40, 25, 10].map((w, i) => (
+              <div key={i} className="flex items-center gap-3">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-4 rounded-md" style={{ width: `${w}%` }} />
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Skeleton className="min-h-40 rounded-2xl" />
       </div>
       <Card className="mt-4">
         <Skeleton className="h-4 w-32" />
@@ -76,7 +76,7 @@ export function KycSkeleton() {
           {Array.from({ length: 3 }, (_, i) => (
             <div
               key={i}
-              className={`grid animate-fade-in gap-4 rounded-2xl bg-surface-card p-4 shadow-well lg:grid-cols-[240px_1fr_200px] stagger-${i}`}
+              className={`grid animate-fade-in gap-4 rounded-2xl bg-surface-card p-4 shadow-rim lg:grid-cols-[240px_1fr_200px] stagger-${i}`}
             >
               <div>
                 <Skeleton className="h-4 w-36" />
@@ -108,7 +108,7 @@ export function RidersSkeleton() {
       section="Fleet"
       title="Riders"
       stats={4}
-      columns={["Rider", "Tier", "KYC", "Status", "Services", "Declared", "Reserved", "Available", "Credit", "Last ping", "Account"]}
+      columns={["Rider", "Tier", "KYC", "Status", "Services", "Declared", "Reserved", "Available", "Credit", "Account"]}
     />
   );
 }
@@ -118,7 +118,7 @@ export function ErrandsSkeleton() {
     <ListPageSkeleton
       section="Operations"
       title="Errands"
-      stats={4}
+      stats={6}
       columns={["Created", "Kind", "Status", "Customer", "Rider", "Budget", "Delivery", "Drop-off"]}
       rows={8}
     />

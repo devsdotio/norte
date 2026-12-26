@@ -5,8 +5,8 @@ import { buttonClass } from "@/components/ui/button";
 import type { XenditFilter } from "@/lib/admin/xendit-filter";
 
 const fieldClass =
-  "h-9 rounded-xl border border-transparent bg-surface-muted px-2.5 text-xs text-ink shadow-well outline-none " +
-  "transition duration-fast focus:border-info focus:bg-surface-card focus:shadow-none focus:ring-4 focus:ring-info/15";
+  "h-9 rounded-xl border border-field bg-surface-card px-2.5 text-xs text-ink outline-none " +
+  "transition duration-fast focus:border-info focus:ring-4 focus:ring-info/15";
 
 /** A plain GET form: the filter lives in the URL, so it works without client code and can be shared. */
 export function XenditFilterForm({ filter, maxDay }: { filter: XenditFilter; maxDay: string }) {

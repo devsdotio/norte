@@ -1,4 +1,4 @@
-import { Bell, MapPin, Search } from "lucide-react";
+import { MapPin, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -7,7 +7,10 @@ export type HeaderStat = {
   value: string;
   /** Small line under the value, e.g. the time window. */
   note?: string;
-  /** "accent" = Sunset Coral value: the number that needs someone to act. */
+  icon?: LucideIcon;
+  /** Where the number is handled: a page, or a section of this one (#id). */
+  href?: string;
+  /** "accent" = Sunset Coral icon: the number that needs someone to act. */
   tone?: "default" | "accent";
 };
 
@@ -16,105 +19,81 @@ type AdminHeaderProps = {
   title: string;
   /** Page-level actions, right-aligned (e.g. a primary Button). */
   actions?: React.ReactNode;
-  /** The page's key numbers, shown as raised tiles inside the header. */
+  /** The page's key numbers, as tiles under the title bar. */
   stats?: HeaderStat[];
 };
 
-/**
- * Page header: the web twin of the mobile AppHeader — a Graphite Navy block
- * pinned to the top of the window with soft rounded bottom corners, title in
- * display weight, and the page's numbers as raised tiles (mobile StatTile).
- *
- * Search and notifications are not wired yet. They are shown disabled with a
- * "soon" hint rather than as controls that silently do nothing, and there's
- * no made-up unread count.
- */
+/** Columns for a row of stat tiles; the skeleton uses the same so nothing jumps. */
+export function statGrid(count: number): string {
+  return cn(
+    "mt-4 grid gap-3 sm:grid-cols-2",
+    count >= 6 ? "lg:grid-cols-3 2xl:grid-cols-6" : count === 5 ? "lg:grid-cols-5" : count === 4 ? "xl:grid-cols-4" : count === 3 ? "lg:grid-cols-3" : "",
+  );
+}
+
+/** The flat Electric Blue title bar, shared with the skeleton. */
+export const titleBar = "flex flex-wrap items-end justify-between gap-3 rounded-b-2xl bg-info px-5 py-5 text-white lg:px-6";
+
+/** Page header: a flat Electric Blue title bar, then the page's numbers as outlined tiles. */
 export function AdminHeader({ section, title, actions, stats }: AdminHeaderProps) {
   return (
-    <header className="relative mb-6 animate-fade-in overflow-hidden rounded-b-4xl bg-info bg-sheen-blue px-5 pb-6 pt-5 text-white shadow-header-blue lg:px-7">
-      <HeaderGlow />
-      <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <p className="flex items-center gap-2 text-caption text-white/85">
-          <span>{section}</span>
-          <span aria-hidden className="h-1 w-1 rounded-full bg-white/60" />
-          <span className="inline-flex items-center gap-1">
-            <MapPin aria-hidden className="h-3.5 w-3.5 text-accent" />
-            Bogo City
-          </span>
-        </p>
-        <div className="flex items-center gap-2">
-          <label className="flex h-10 min-w-0 flex-1 cursor-not-allowed items-center gap-2 rounded-2xl bg-white/15 px-3 lg:w-64 lg:flex-none">
-            <Search aria-hidden className="h-4 w-4 shrink-0 text-white/70" />
-            <span className="sr-only">Search (coming soon)</span>
-            <input
-              type="search"
-              disabled
-              placeholder="Search — coming soon"
-              className="w-full min-w-0 cursor-not-allowed bg-transparent text-sm text-white outline-none placeholder:text-white/70"
-            />
-          </label>
-          <button
-            type="button"
-            disabled
-            title="Notifications — coming soon"
-            aria-label="Notifications (coming soon)"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white/70"
-          >
-            <Bell aria-hidden className="h-[18px] w-[18px]" />
-          </button>
+    <header className="mb-4 animate-fade-in">
+      <div className={titleBar}>
+        <div>
+          <p className="flex items-center gap-2 text-caption">
+            {section}
+            <span aria-hidden className="h-1 w-1 rounded-full bg-white/60" />
+            <span className="inline-flex items-center gap-1">
+              <MapPin aria-hidden className="h-3.5 w-3.5" />
+              Bogo City
+            </span>
+          </p>
+          <h1 className="mt-1 text-display text-white">{title}</h1>
         </div>
-      </div>
-
-      <div className="relative mt-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <h1 className="text-display text-white">{title}</h1>
         {actions ? <div className="flex flex-wrap items-center gap-3">{actions}</div> : null}
       </div>
 
       {stats && stats.length > 0 ? (
-        <dl
-          className={cn(
-            "relative mt-5 grid gap-2.5 sm:grid-cols-2",
-            stats.length >= 5 ? "xl:grid-cols-5" : stats.length === 4 ? "xl:grid-cols-4" : stats.length === 3 ? "lg:grid-cols-3" : "",
-          )}
-        >
-          {stats.map((stat, i) => (
-            <StatTile key={stat.label} stat={stat} index={i} />
+        <ul className={statGrid(stats.length)} aria-label="Key numbers">
+          {stats.map((stat) => (
+            <li key={stat.label}>
+              <StatTile stat={stat} />
+            </li>
           ))}
-        </dl>
+        </ul>
       ) : null}
     </header>
   );
 }
 
-function StatTile({ stat, index }: { stat: HeaderStat; index: number }) {
-  return (
-    <div
-      className={cn(
-        "flex min-w-0 animate-rise-in flex-col rounded-2xl bg-white/15 px-4 py-3.5",
-        `stagger-${Math.min(index + 1, 6)}`,
-      )}
-    >
-      <dt className="text-caption text-white/80">{stat.label}</dt>
-      <dd
-        className={cn(
-          "mt-1 truncate text-title tabular-nums",
-          // Coral text on blue is too faint; the soft coral reads.
-          stat.tone === "accent" ? "text-accent-soft" : "text-white",
-        )}
-      >
-        {stat.value}
-      </dd>
-      {stat.note ? <dd className="mt-0.5 truncate text-caption text-white/80">{stat.note}</dd> : null}
-    </div>
+function StatTile({ stat }: { stat: HeaderStat }) {
+  const Icon = stat.icon;
+  const tile = "flex h-full min-w-0 items-start gap-3 rounded-2xl bg-surface-card p-4 shadow-rim";
+  const body = (
+    <>
+      {Icon ? (
+        <span
+          className={cn(
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+            stat.tone === "accent" ? "bg-accent text-accent-fg" : "bg-info-soft text-info-ink",
+          )}
+        >
+          <Icon aria-hidden className="h-[18px] w-[18px]" />
+        </span>
+      ) : null}
+      <span className="min-w-0 flex-1">
+        <span className="block text-caption text-ink-muted">{stat.label}</span>
+        <span className="block break-words text-title tabular-nums text-ink">{stat.value}</span>
+        {stat.note ? <span className="mt-0.5 block text-xs text-ink-muted">{stat.note}</span> : null}
+      </span>
+    </>
   );
-}
-
-/** Faint white light in the block's corner, like the sign-in hero. Decorative. */
-export function HeaderGlow() {
-  return (
-    <span
-      aria-hidden
-      className="pointer-events-none absolute -right-24 -top-32 h-72 w-72 rounded-full bg-white/15 blur-3xl"
-    />
+  // A plain anchor: these are jumps within a page.
+  return stat.href ? (
+    <a href={stat.href} className={cn(tile, "transition-colors duration-fast hover:bg-surface-lavender")}>
+      {body}
+    </a>
+  ) : (
+    <div className={tile}>{body}</div>
   );
 }

@@ -1,3 +1,5 @@
+import { Banknote, CircleCheck, ClipboardList, HandCoins, KeyRound, MapPinOff, MessageSquareWarning, PackageOpen } from "lucide-react";
+
 import { AdminHeader } from "@/components/admin/header";
 import { BudgetRequestsTable } from "@/components/errands/budget-requests-table";
 import { CancelCasesTable } from "@/components/errands/cancel-cases-table";
@@ -7,15 +9,29 @@ import { MessageReportsTable } from "@/components/errands/message-reports-table"
 import { PinReportsTable } from "@/components/errands/pin-reports-table";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
+import { NoMatches, SearchForm } from "@/components/ui/search-form";
 import { fetchPendingBudgetRequests } from "@/lib/admin/budget-requests";
 import { ACTIVE_ERRAND_STATUSES } from "@/lib/admin/dashboard";
 import { fetchOpenMessageReports } from "@/lib/admin/errand-chat";
 import { fetchOpenCancelCases, fetchReceipts, fetchRecentErrands } from "@/lib/admin/errands";
 import { fetchOpenHandoffReviews } from "@/lib/admin/handoff-reviews";
+import { matchesQuery, queryParam } from "@/lib/admin/list-search";
 import { fetchDropoffPhotoUrls, fetchOpenPinReports } from "@/lib/admin/pin-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
-export default async function ErrandsPage() {
+/** The status filter, in the order the select shows it. */
+const SHOW = { active: "Active", delivered: "Delivered", cancelled: "Cancelled" } as const;
+
+export const metadata = { title: "Errands" };
+
+export default async function ErrandsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[]; show?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const query = queryParam(params.q);
+  const show = queryParam(params.show);
   const [errands, cases, pins, reports, budgets, handoffs] = await Promise.allSettled([
     fetchRecentErrands(),
     fetchOpenCancelCases(),
@@ -70,7 +86,14 @@ export default async function ErrandsPage() {
   const receiptMap = await fetchReceipts(receiptIds).catch(() => null);
   const receipts = Object.fromEntries(receiptMap ?? []);
 
-  const active = rows.filter((r) => (ACTIVE_ERRAND_STATUSES as readonly string[]).includes(r.status)).length;
+  const isActive = (status: string) => (ACTIVE_ERRAND_STATUSES as readonly string[]).includes(status);
+  const active = rows.filter((r) => isActive(r.status)).length;
+  const filtered = query !== "" || show in SHOW;
+  const shown = rows.filter(
+    (r) =>
+      (show === "active" ? isActive(r.status) : !(show in SHOW) || r.status === show) &&
+      matchesQuery(query, [r.customerName, r.riderName, r.dropoffLandmark]),
+  );
   const delivered = rows.filter((r) => r.status === "delivered").length;
 
   return (
@@ -79,28 +102,36 @@ export default async function ErrandsPage() {
         section="Operations"
         title="Errands"
         stats={[
-          { label: "Active now", value: loadError ? "—" : String(active), note: `of the latest ${rows.length}` },
-          { label: "Delivered", value: loadError ? "—" : String(delivered), note: "in this list" },
+          { label: "Active now", icon: PackageOpen, href: "#errands", value: loadError ? "—" : String(active), note: `of the latest ${rows.length}` },
+          { label: "Delivered", icon: CircleCheck, value: loadError ? "—" : String(delivered), note: "in this list" },
           {
             label: "To settle",
+            icon: HandCoins,
+            href: openCases.length > 0 ? "#to-settle" : undefined,
             value: casesError ? "—" : String(openCases.length),
             note: "cancelled after shopping",
             tone: openCases.length > 0 ? "accent" : "default",
           },
           {
             label: "Wrong pins",
+            icon: MapPinOff,
+            href: openPins.length > 0 ? "#wrong-pins" : undefined,
             value: pinsError ? "—" : String(openPins.length),
             note: "reports to review",
             tone: openPins.length > 0 ? "accent" : "default",
           },
           {
             label: "Handoffs",
+            icon: KeyRound,
+            href: openHandoffs.length > 0 ? "#handoffs" : undefined,
             value: handoffsError ? "—" : String(openHandoffs.length),
             note: "without the code",
             tone: openHandoffs.length > 0 ? "accent" : "default",
           },
           {
             label: "Reported messages",
+            icon: MessageSquareWarning,
+            href: openReports.length > 0 ? "#reports" : undefined,
             value: reportsError ? "—" : String(openReports.length),
             note: "chats to review",
             tone: openReports.length > 0 ? "accent" : "default",
@@ -119,8 +150,8 @@ export default async function ErrandsPage() {
           {budgetsError}
         </Notice>
       ) : pendingBudgets.length > 0 ? (
-        <Card className="mb-4">
-          <CardTitle className="mb-1">Waiting for a bigger budget ({pendingBudgets.length})</CardTitle>
+        <Card id="budgets" className="mb-4">
+          <CardTitle icon={Banknote} className="mb-1">Waiting for a bigger budget ({pendingBudgets.length})</CardTitle>
           <p className="mb-2 text-xs text-ink-muted">
             The rider is in the store and the items cost more than 110% of the customer&apos;s budget. The customer
             answers in the app; if they call instead, answer for them here with what they said.
@@ -134,8 +165,8 @@ export default async function ErrandsPage() {
           {casesError}
         </Notice>
       ) : openCases.length > 0 ? (
-        <Card className="mb-4">
-          <CardTitle className="mb-1">To settle ({openCases.length})</CardTitle>
+        <Card id="to-settle" className="mb-4">
+          <CardTitle icon={HandCoins} className="mb-1">To settle ({openCases.length})</CardTitle>
           <p className="mb-2 text-xs text-ink-muted">
             Pabili errands cancelled after the rider started shopping with their own cash (the amount
             was taken off the rider&apos;s declared cash), and Padeliver errands cancelled after the
@@ -151,8 +182,8 @@ export default async function ErrandsPage() {
           {handoffsError}
         </Notice>
       ) : openHandoffs.length > 0 ? (
-        <Card className="mb-4">
-          <CardTitle className="mb-1">Handoff review ({openHandoffs.length})</CardTitle>
+        <Card id="handoffs" className="mb-4">
+          <CardTitle icon={KeyRound} className="mb-1">Handoff review ({openHandoffs.length})</CardTitle>
           <p className="mb-2 text-xs text-ink-muted">
             The rider couldn&apos;t get the customer&apos;s handoff code at the door. &ldquo;Left with someone
             else&rdquo; is already delivered: check with the customer. &ldquo;Not here&rdquo; and &ldquo;Refused&rdquo;
@@ -168,8 +199,8 @@ export default async function ErrandsPage() {
           {pinsError}
         </Notice>
       ) : openPins.length > 0 ? (
-        <Card className="mb-4">
-          <CardTitle className="mb-1">Wrong pins ({openPins.length})</CardTitle>
+        <Card id="wrong-pins" className="mb-4">
+          <CardTitle icon={MapPinOff} className="mb-1">Wrong pins ({openPins.length})</CardTitle>
           <p className="mb-2 text-xs text-ink-muted">
             Riders said a pin was in the wrong place. The fee stayed as quoted. Compare the
             customer&apos;s pin with where the rider was, follow up, then mark it reviewed. Customers
@@ -184,8 +215,8 @@ export default async function ErrandsPage() {
           {reportsError}
         </Notice>
       ) : openReports.length > 0 ? (
-        <Card className="mb-4">
-          <CardTitle className="mb-1">Reported messages ({openReports.length})</CardTitle>
+        <Card id="reports" className="mb-4">
+          <CardTitle icon={MessageSquareWarning} className="mb-1">Reported messages ({openReports.length})</CardTitle>
           <p className="mb-2 text-xs text-ink-muted">
             A customer or rider reported something the other person wrote. Read the chat, follow up, then mark it
             reviewed. A rider can be suspended on the Riders page.
@@ -194,12 +225,11 @@ export default async function ErrandsPage() {
         </Card>
       ) : null}
 
-      <Card>
-        <CardTitle className="mb-1">Active &amp; recent errands</CardTitle>
-        <p className="mb-2 text-xs text-ink-muted">
-          The latest {rows.length || 50} requests, newest first.
-          Cancel ends an open errand when nobody else can (e.g. the rider stopped
-          answering); status filters and re-dispatch land in a later pass.
+      <Card id="errands">
+        <CardTitle icon={ClipboardList} className="mb-1">Active &amp; recent errands</CardTitle>
+        <p className="text-xs text-ink-muted">
+          The latest {rows.length || 50} requests, newest first; search looks through these only. Cancel ends an open
+          errand when nobody else can, e.g. the rider stopped answering.
         </p>
 
         {loadError ? (
@@ -207,7 +237,37 @@ export default async function ErrandsPage() {
             {loadError}
           </Notice>
         ) : (
-          <ErrandsTable rows={rows} photoUrls={photoUrls} receipts={receipts} />
+          <>
+            {rows.length > 0 ? (
+              <SearchForm
+                action="/errands"
+                query={query}
+                label="Search the latest errands"
+                placeholder="Customer, rider or drop-off"
+                filtered={filtered}
+              >
+                <select
+                  name="show"
+                  key={show}
+                  defaultValue={show in SHOW ? show : ""}
+                  aria-label="Status"
+                  className="h-10 rounded-xl border border-field bg-surface-card px-3 text-sm text-ink outline-none transition duration-fast focus:border-info focus:ring-4 focus:ring-info/15"
+                >
+                  <option value="">All statuses</option>
+                  {Object.entries(SHOW).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </SearchForm>
+            ) : null}
+            {filtered && shown.length === 0 && rows.length > 0 ? (
+              <NoMatches action="/errands">Try another name or place, or show all statuses.</NoMatches>
+            ) : (
+              <ErrandsTable rows={shown} photoUrls={photoUrls} receipts={receipts} />
+            )}
+          </>
         )}
       </Card>
     </>

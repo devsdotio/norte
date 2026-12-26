@@ -1,29 +1,30 @@
+import type { LucideIcon } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 
-/** Raised white card — soft-3D bevel (`shadow-card`) and top-lit sheen, like the mobile Card. */
+/** White card with a flat hairline edge: the admin has no 3D depth (ADR-054). */
 export function Card({
   className,
   children,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div
-      className={cn("rounded-3xl bg-surface-card bg-sheen-light p-5 shadow-card", className)}
-      {...props}
-    >
+    <div className={cn("scroll-mt-4 rounded-2xl bg-surface-card p-5 shadow-rim", className)} {...props}>
       {children}
     </div>
   );
 }
 
 export function CardTitle({
+  icon: Icon,
   className,
   children,
   ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) {
+}: React.HTMLAttributes<HTMLHeadingElement> & { icon?: LucideIcon }) {
   return (
-    <h2 className={cn("text-section text-ink", className)} {...props}>
-      {children}
+    <h2 className={cn("flex items-center gap-2 text-section text-ink", className)} {...props}>
+      {Icon ? <Icon aria-hidden className="h-[18px] w-[18px] shrink-0 text-info" /> : null}
+      <span>{children}</span>
     </h2>
   );
 }

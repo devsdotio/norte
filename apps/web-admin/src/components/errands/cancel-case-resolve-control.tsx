@@ -22,8 +22,8 @@ const FAULT_CHOICES = [
 ] as const;
 
 const fieldClass =
-  "h-9 w-full rounded-xl border border-transparent bg-surface-muted px-2.5 text-xs text-ink shadow-well outline-none " +
-  "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none " +
+  "h-9 w-full rounded-xl border border-field bg-surface-card px-2.5 text-xs text-ink outline-none " +
+  "transition duration-fast placeholder:text-ink-subtle focus:border-info " +
   "focus:ring-4 focus:ring-info/15";
 
 /**
@@ -144,7 +144,7 @@ export function CancelCaseResolveControl({
             <label
               key={choice.label}
               className={cn(
-                "flex h-9 flex-1 cursor-pointer items-center justify-center rounded-xl text-xs font-semibold shadow-well",
+                "flex h-9 flex-1 cursor-pointer items-center justify-center rounded-xl text-xs font-semibold shadow-rim",
                 "transition duration-fast has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-info/15",
                 atFault === choice.value ? "bg-info-soft text-info-ink" : "bg-surface-muted text-ink-muted hover:text-ink",
               )}

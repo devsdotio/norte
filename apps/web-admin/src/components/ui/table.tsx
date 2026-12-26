@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
 /**
- * Data table frame shared by the admin lists: a recessed well holding a white
- * sheet, a sticky lavender header, quiet row hover.
+ * Data table frame shared by the admin lists: an outlined white sheet,
+ * a sticky lavender header, quiet row hover.
  */
 export function TableFrame({
   minWidth,
@@ -23,7 +23,7 @@ export function TableFrame({
       tabIndex={0}
       role="region"
       aria-label={label}
-      className={cn("mt-4 overflow-x-auto rounded-2xl bg-surface-card shadow-well", className)}
+      className={cn("mt-4 overflow-x-auto rounded-xl border border-line bg-surface-card", className)}
     >
       <table className="w-full text-left text-sm" style={{ minWidth }}>
         {children}

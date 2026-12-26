@@ -48,10 +48,12 @@ export function PendingMain({ children }: { children: React.ReactNode }) {
 
   return (
     <main
+      id="main"
+      tabIndex={-1}
       // The page header is pinned to the top edge like the mobile header
       // block; content keeps a gutter on the right.
       // Width is capped so wide screens do not stretch lines.
-      className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 pb-10 pr-3 lg:pr-5"
+      className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 pb-10 pr-3 outline-none lg:pr-4"
       aria-busy={showing || undefined}
     >
       {/* Kept mounted (only hidden) so a cancelled navigation loses nothing. */}
