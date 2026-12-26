@@ -2,9 +2,9 @@ import { Ban, UserRound, UserRoundX } from "lucide-react";
 
 import { AdminHeader } from "@/components/admin/header";
 import { CustomersTable } from "@/components/customers/customers-table";
-import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { NoMatches, SearchForm } from "@/components/ui/search-form";
+import { TableCard } from "@/components/ui/table";
 import {
   CUSTOMERS_SHOWN,
   fetchCustomerStatusEvents,
@@ -85,43 +85,40 @@ export default async function CustomersPage({
               ]
         }
       />
-      <Card>
-        <CardTitle icon={UserRound} className="mb-1">Customers</CardTitle>
-        <p className="mb-2 text-xs text-ink-muted">
-          &ldquo;No-shows&rdquo; are cancelled errands ops settled as the customer&apos;s fault. Riders see the
-          delivered count and no-shows; only admins see wrong-pin reports. A suspended customer can&apos;t order until
-          reinstated.
-        </p>
-
-        {loadError ? (
-          <Notice tone="danger" title="Couldn't load customers" className="mt-4">
-            {loadError}
-          </Notice>
-        ) : (
-          <>
-            {eventsError ? (
-              <Notice tone="warning" title="History not shown" className="mt-2">
-                {eventsError}
-              </Notice>
-            ) : null}
-            {rows.length > 0 ? (
+      {eventsError ? (
+        <Notice tone="warning" title="History not shown" className="mb-4">
+          {eventsError}
+        </Notice>
+      ) : null}
+      {loadError ? (
+        <Notice tone="danger" title="Couldn't load customers">
+          {loadError}
+        </Notice>
+      ) : (
+        <TableCard
+          icon={UserRound}
+          title="All customers"
+          description="Open a customer to see their track record and suspend history. A suspended customer can't order until reinstated."
+          toolbar={
+            rows.length > 0 ? (
               <SearchForm
                 action="/customers"
                 query={query}
                 label="Search customers"
                 placeholder="Name or phone, e.g. 0917 123 4567"
               />
-            ) : null}
-            {query && shown.length === 0 && rows.length > 0 ? (
-              <NoMatches action="/customers">
-                No customer {more ? `among the newest ${CUSTOMERS_SHOWN} ` : ""}has that name or phone.
-              </NoMatches>
-            ) : (
-              <CustomersTable rows={shown} events={events} highlightId={highlightId} />
-            )}
-          </>
-        )}
-      </Card>
+            ) : null
+          }
+        >
+          {query && shown.length === 0 && rows.length > 0 ? (
+            <NoMatches action="/customers">
+              No customer {more ? `among the newest ${CUSTOMERS_SHOWN} ` : ""}has that name or phone.
+            </NoMatches>
+          ) : (
+            <CustomersTable rows={shown} events={events} highlightId={highlightId} />
+          )}
+        </TableCard>
+      )}
     </>
   );
 }

@@ -1,7 +1,6 @@
 import type { ErrandListRow } from "@/lib/admin/errands";
 import type { ReceiptView } from "@/lib/admin/receipt-row";
 import {
-  centavosToPhp,
   errandStatusLabel,
   errandStatusTone,
   isChatOpen,
@@ -9,21 +8,35 @@ import {
   toneFor,
   type ErrandStatus,
 } from "@norte/shared";
-import { ClipboardList } from "lucide-react";
+import {
+  Banknote,
+  Bike,
+  ClipboardList,
+  Clock,
+  Hourglass,
+  Images,
+  MessageSquare,
+  Receipt,
+  ReceiptText,
+  ShieldAlert,
+  ShoppingBasket,
+  TrendingUp,
+  Truck,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
 
+import { peso, when } from "@/components/credit/money";
 import { Badge } from "@/components/ui/badge";
+import { buttonClass } from "@/components/ui/button";
+import { Details, KeyFacts, PhotoLink, SheetSection, cellLink } from "@/components/ui/details";
+import { errandKindIcon, statusIcon } from "@/components/ui/icons";
+import { DetailsSheet } from "@/components/ui/modal";
 import { EmptyState } from "@/components/ui/notice";
-import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
+import { TableFrame, rowActions, tableBody, tableHead } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 import { ErrandCancelControl } from "./errand-cancel-control";
-
-export function peso(centavos: number): string {
-  return `₱${centavosToPhp(centavos).toLocaleString("en-PH", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 /** Links a customer's name to their row on the Customers page (F1.2). */
 export function CustomerLink({ id, name }: { id: string; name: string }) {
@@ -40,7 +53,7 @@ export function CustomerLink({ id, name }: { id: string; name: string }) {
 /** The rider confirmed a receipt above the new-customer limit (`receipt_over_cap_confirmed_at`). */
 export function OverCapBadge() {
   return (
-    <Badge tone="warning" className="mt-1 flex w-fit">
+    <Badge tone="warning" icon={ShieldAlert} className="mt-1">
       Over new-customer limit
     </Badge>
   );
@@ -49,7 +62,7 @@ export function OverCapBadge() {
 /** No status change for 2 hours while shopping, heading to a pickup or delivering (`isErrandStuck`): call the rider and the customer. */
 export function StuckBadge({ hours }: { hours: number | null }) {
   return (
-    <Badge tone="danger" className="mt-1 flex w-fit">
+    <Badge tone="danger" icon={Hourglass}>
       {hours != null && hours >= 2 ? `Stuck · no change for ${hours} h` : "Stuck"}
     </Badge>
   );
@@ -59,7 +72,8 @@ export function StuckBadge({ hours }: { hours: number | null }) {
 export function ReceiptPhotoLink({ url, label }: { url: string | null | undefined; label: string }) {
   if (!url) return null;
   return (
-    <a className="mt-1 block text-xs text-info-ink underline" href={url} target="_blank" rel="noreferrer">
+    <a className={cn(cellLink, "mt-1")} href={url} target="_blank" rel="noreferrer">
+      <Receipt aria-hidden />
       {label}
     </a>
   );
@@ -76,7 +90,9 @@ function ReceiptLine({ receipt }: { receipt: ReceiptView }) {
         <span className="mt-1 block text-xs">{total} (photo couldn&apos;t be loaded)</span>
       )}
       {receipt.overBudgetCentavos > 0 ? (
-        <span className="block text-xs font-semibold text-ink">{peso(receipt.overBudgetCentavos)} over budget</span>
+        <Badge tone="danger" icon={TrendingUp} className="mt-1">
+          {peso(receipt.overBudgetCentavos)} over budget
+        </Badge>
       ) : null}
     </>
   );
@@ -85,6 +101,22 @@ function ReceiptLine({ receipt }: { receipt: ReceiptView }) {
 /** The customer and rider can write to each other from the accept on; afterwards the chat stays readable. */
 function hasChat(status: string): boolean {
   return isChatOpen(status) || status === "delivered" || status === "cancelled";
+}
+
+function StatusBadge({ status }: { status: string }) {
+  return (
+    <Badge tone={toneFor(errandStatusTone, status)} icon={statusIcon[status]}>
+      {errandStatusLabel[status as keyof typeof errandStatusLabel] ?? status}
+    </Badge>
+  );
+}
+
+function KindBadge({ kind }: { kind: string }) {
+  return (
+    <Badge icon={errandKindIcon[kind]} className="capitalize">
+      {kind}
+    </Badge>
+  );
 }
 
 export function ErrandsTable({
@@ -108,76 +140,139 @@ export function ErrandsTable({
 
   return (
     <TableFrame minWidth={980} label="Errands">
-        <thead className={tableHead}>
-          <tr>
-            <th>Created</th>
-            <th>Kind</th>
-            <th>Status</th>
-            <th>Customer</th>
-            <th>Rider</th>
-            <th>Budget</th>
-            <th>Delivery</th>
-            <th>Drop-off</th>
-            <th className="text-right">
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody className={tableBody}>
-          {rows.map((row) => (
+      <thead className={tableHead}>
+        <tr>
+          <th>Errand</th>
+          <th>Status</th>
+          <th>Customer</th>
+          <th>Rider</th>
+          <th className="text-right">Goods budget</th>
+          <th className="text-right">Delivery fee</th>
+          <th>
+            <span className="sr-only">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody className={tableBody}>
+        {rows.map((row) => {
+          const receipt = receipts[row.id];
+          const photo = photoUrls[row.id];
+          const KindIcon = errandKindIcon[row.kind] ?? ClipboardList;
+          const over = receipt != null && receipt.overBudgetCentavos > 0;
+          const chat = row.riderName !== null && hasChat(row.status);
+          const cancel = opsCanCancel(row.status as ErrandStatus) ? (
+            <ErrandCancelControl errandId={row.id} summary={`${row.customerName} · ${row.dropoffLandmark}`} />
+          ) : null;
+          return (
             <tr key={row.id}>
-              <td className="text-ink-muted">
-                {new Date(row.createdAt).toLocaleString("en-PH", {
-                  timeZone: "Asia/Manila",
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
+              <td className="max-w-72">
+                <DetailsSheet
+                  trigger={
+                    <span className="flex items-center gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-info-soft text-info-ink">
+                        <KindIcon aria-hidden className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{row.dropoffLandmark}</span>
+                        <span className="block text-xs text-ink-muted">
+                          <span className="capitalize">{row.kind}</span> · {when(row.createdAt)}
+                        </span>
+                      </span>
+                    </span>
+                  }
+                  icon={<KindIcon />}
+                  title={row.dropoffLandmark}
+                  description={
+                    <span className="flex flex-wrap gap-1.5">
+                      <StatusBadge status={row.status} />
+                      {row.stuck ? <StuckBadge hours={row.hoursSinceStatusChange} /> : null}
+                      <KindBadge kind={row.kind} />
+                    </span>
+                  }
+                  footer={
+                    chat || cancel ? (
+                      <>
+                        {chat ? (
+                          <Link className={buttonClass("outline", "sm")} href={`/errands/${row.id}/chat`}>
+                            <MessageSquare aria-hidden />
+                            Read the chat
+                          </Link>
+                        ) : null}
+                        {cancel}
+                      </>
+                    ) : null
+                  }
+                >
+                  <SheetSection icon={Banknote} title="Money">
+                    <KeyFacts
+                      items={[
+                        { icon: ShoppingBasket, label: "Goods budget", value: peso(row.estimatedGoodsCentavos) },
+                        ...(receipt
+                          ? [
+                              {
+                                icon: ReceiptText,
+                                label: "Receipt",
+                                value: peso(receipt.goodsCentavos),
+                                note: over ? `${peso(receipt.overBudgetCentavos)} over budget` : "within budget",
+                                tone: over ? ("danger" as const) : ("success" as const),
+                              },
+                            ]
+                          : []),
+                        { icon: Truck, label: "Delivery fee", value: peso(row.deliveryFeeCentavos) },
+                      ]}
+                    />
+                    {row.overCapConfirmedAt ? <OverCapBadge /> : null}
+                  </SheetSection>
+                  <SheetSection icon={ClipboardList} title="Errand">
+                    <Details
+                      items={[
+                        ["Customer", <CustomerLink key="c" id={row.customerId} name={row.customerName} />, UserRound],
+                        ["Rider", row.riderName ?? <Badge key="r" tone="warning">Not assigned</Badge>, Bike],
+                        ["Ordered", when(row.createdAt), Clock],
+                        ["Last status change", row.statusChangedAt ? when(row.statusChangedAt) : null, Hourglass],
+                      ]}
+                    />
+                  </SheetSection>
+                  {receipt || photo ? (
+                    <SheetSection icon={Images} title="Photos">
+                      <div className="grid grid-cols-2 gap-3">
+                        {receipt?.url ? <PhotoLink url={receipt.url} label="Receipt" /> : null}
+                        {photo ? <PhotoLink url={photo} label="At the drop-off" /> : null}
+                      </div>
+                      {receipt && !receipt.url ? (
+                        <p className="text-sm text-ink-muted">
+                          The receipt photo couldn&apos;t be loaded. Refresh the page to try again.
+                        </p>
+                      ) : null}
+                    </SheetSection>
+                  ) : null}
+                </DetailsSheet>
               </td>
-              <td className="capitalize text-ink-muted">{row.kind}</td>
               <td>
-                <Badge tone={toneFor(errandStatusTone, row.status)}>
-                  {errandStatusLabel[row.status as keyof typeof errandStatusLabel] ?? row.status}
-                </Badge>
-                {row.stuck ? <StuckBadge hours={row.hoursSinceStatusChange} /> : null}
-                {photoUrls[row.id] ? (
-                  <a
-                    className="mt-1 block text-xs text-info-ink underline"
-                    href={photoUrls[row.id]}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Drop-off photo
-                  </a>
-                ) : null}
+                <span className="flex flex-col items-start gap-1">
+                  <StatusBadge status={row.status} />
+                  {row.stuck ? <StuckBadge hours={row.hoursSinceStatusChange} /> : null}
+                </span>
               </td>
               <td>
                 <CustomerLink id={row.customerId} name={row.customerName} />
               </td>
-              <td className="text-ink-muted">
-                {row.riderName ?? (
-                  <span className="text-xs text-ink-subtle">Not assigned</span>
-                )}
-                {row.riderName && hasChat(row.status) ? (
-                  <Link className="mt-1 block text-xs text-info-ink underline" href={`/errands/${row.id}/chat`}>
-                    Chat
-                  </Link>
+              <td>{row.riderName ?? <span className="text-ink-muted">Not assigned</span>}</td>
+              <td className="text-right tabular-nums text-ink-muted">
+                <span className="font-semibold text-ink">{peso(row.estimatedGoodsCentavos)}</span>
+                {receipt ? (
+                  <span className="flex flex-col items-end">
+                    <ReceiptLine receipt={receipt} />
+                  </span>
                 ) : null}
-              </td>
-              <td className="text-ink-muted">
-                {peso(row.estimatedGoodsCentavos)}
-                {receipts[row.id] ? <ReceiptLine receipt={receipts[row.id]!} /> : null}
                 {row.overCapConfirmedAt ? <OverCapBadge /> : null}
               </td>
-              <td className="text-ink-muted">{peso(row.deliveryFeeCentavos)}</td>
-              <td className="text-ink-muted">{row.dropoffLandmark}</td>
-              <td className="text-right">
-                {opsCanCancel(row.status as ErrandStatus) ? (
-                  <ErrandCancelControl errandId={row.id} />
-                ) : null}
-              </td>
+              <td className="text-right tabular-nums">{peso(row.deliveryFeeCentavos)}</td>
+              <td className={rowActions}>{cancel}</td>
             </tr>
-          ))}
-        </tbody>
+          );
+        })}
+      </tbody>
     </TableFrame>
   );
 }

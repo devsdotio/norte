@@ -3,7 +3,7 @@ import { Banknote, Download, PiggyBank, Receipt, ReceiptText, Scale, Wallet } fr
 import type { Metadata } from "next";
 
 import { AdminHeader } from "@/components/admin/header";
-import { ExpenseForm } from "@/components/finance/expense-forms";
+import { AddExpenseControl } from "@/components/finance/expense-forms";
 import { ExpensesTable } from "@/components/finance/expenses-table";
 import { FinanceChart } from "@/components/finance/finance-chart";
 import { GrowthCard } from "@/components/finance/growth-card";
@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
+import { TableCard } from "@/components/ui/table";
 import { fetchExpenses, fetchFinanceDays, fetchFinanceMonths } from "@/lib/admin/finance";
 import { monthLabel, monthOptions, parseMonth, signedPeso } from "@/lib/admin/finance-rows";
 import { monthEndDate } from "@/lib/admin/finance-series";
@@ -121,7 +122,6 @@ export default async function FinancePage({
                     {expenseShareOfIncome != null ? (
                       <Badge
                         tone={expenseShareOfIncome > 100 ? "danger" : expenseShareOfIncome > 75 ? "warning" : "neutral"}
-                        dot={false}
                         className="mt-1"
                       >
                         {expenseShareOfIncome}% of income
@@ -187,40 +187,38 @@ export default async function FinancePage({
           </>
         ) : null}
 
-        <Card id="expenses">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle icon={ReceiptText}>Expenses</CardTitle>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                Vouchers and Xendit fees are added automatically. Don&apos;t enter them here.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {expensesList && countedExpenses.length > 0 ? (
-                <Badge tone="neutral" dot={false} className="py-1 text-xs">
-                  <span className="tabular-nums">
-                    {countedExpenses.length} counted · {signedPeso(countedSum)}
-                  </span>
-                </Badge>
-              ) : null}
-              <a href={`/api/finance-export?month=${month.slice(0, 7)}`} download className={buttonClass("outline", "sm")}>
-                <Download aria-hidden />
-                Download CSV
-              </a>
-            </div>
-          </div>
-
-          {/* A past month starts with no date, so nothing lands in the wrong month unnoticed. */}
-          <ExpenseForm key={month} today={manilaDate()} initialDate={isCurrent ? manilaDate() : ""} />
-
-          {expensesR.status === "rejected" ? (
-            <Notice tone="danger" title="Couldn't load the expenses" className="mt-4">
-              {friendlyAdminError(expensesR.reason, "We couldn't load the expenses. Refresh the page to try again.")}
-            </Notice>
-          ) : (
-            <ExpensesTable expenses={expensesR.value} monthLabel={label} />
-          )}
-        </Card>
+        <div id="expenses" className="scroll-mt-4">
+          <TableCard
+            icon={ReceiptText}
+            title={`Expenses in ${label}`}
+            description="Vouchers and Xendit fees are counted above on their own; they aren't in this list."
+            actions={
+              <>
+                {countedExpenses.length > 0 ? (
+                  <Badge tone="neutral" className="py-1 text-xs">
+                    <span className="tabular-nums">
+                      {countedExpenses.length} counted · {signedPeso(countedSum)}
+                    </span>
+                  </Badge>
+                ) : null}
+                <a href={`/api/finance-export?month=${month.slice(0, 7)}`} download className={buttonClass("outline", "sm")}>
+                  <Download aria-hidden />
+                  Download CSV
+                </a>
+                {/* A past month starts with no date, so nothing lands in the wrong month unnoticed. */}
+                <AddExpenseControl today={manilaDate()} initialDate={isCurrent ? manilaDate() : ""} />
+              </>
+            }
+          >
+            {expensesR.status === "rejected" ? (
+              <Notice tone="danger" title="Couldn't load the expenses" className="mx-5 mb-5">
+                {friendlyAdminError(expensesR.reason, "We couldn't load the expenses. Refresh the page to try again.")}
+              </Notice>
+            ) : (
+              <ExpensesTable key={month} expenses={expensesR.value} monthLabel={label} />
+            )}
+          </TableCard>
+        </div>
 
         <p className="text-xs text-ink-muted">Management view — not official accounting books.</p>
       </div>

@@ -1,16 +1,23 @@
-import { errandStatusLabel, handoffProblemLabel } from "@norte/shared";
+import { errandStatusLabel, errandStatusTone, handoffProblemLabel, toneFor } from "@norte/shared";
+
+import { DoorClosed, ImageIcon, Lock, UserCheck, UserX } from "lucide-react";
 
 import { resolveHandoffReviewAction } from "@/app/(admin)/errands/actions";
 import type { HandoffReviewRow } from "@/lib/admin/handoff-reviews";
+import { when } from "@/components/credit/money";
 import { Badge } from "@/components/ui/badge";
-import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
+import { Person, Phone, cellLink } from "@/components/ui/details";
+import { statusIcon } from "@/components/ui/icons";
+import { TableFrame, rowActions, tableBody, tableHead } from "@/components/ui/table";
 
 import { CustomerLink } from "./errands-table";
 import { ReportReviewControl } from "./report-review-control";
 
-function when(iso: string): string {
-  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
-}
+const PROBLEM = {
+  left_with_someone: { tone: "info", icon: UserCheck },
+  customer_absent: { tone: "warning", icon: DoorClosed },
+  customer_refused: { tone: "danger", icon: UserX },
+} as const;
 
 /**
  * Handoffs without the customer's code (spec 2026-12-19 §4.6). "Left with someone else" is already delivered: check
@@ -27,7 +34,7 @@ export function HandoffReviewsTable({ rows, photoUrls }: { rows: HandoffReviewRo
           <th>Rider</th>
           <th>Customer</th>
           <th>Errand</th>
-          <th className="text-right">
+          <th>
             <span className="sr-only">Actions</span>
           </th>
         </tr>
@@ -40,37 +47,38 @@ export function HandoffReviewsTable({ rows, photoUrls }: { rows: HandoffReviewRo
               {row.arrivedAt ? <span className="block text-xs">at the door since {when(row.arrivedAt)}</span> : null}
             </td>
             <td className="max-w-[18rem]">
-              <span className="font-semibold">{handoffProblemLabel(row.kind)}</span>
-              {row.receivedBy ? <span className="block text-xs text-ink-muted">Received by {row.receivedBy}</span> : null}
-              {row.note ? <span className="block text-xs text-ink-muted">&ldquo;{row.note}&rdquo;</span> : null}
+              <Badge {...PROBLEM[row.kind]}>{handoffProblemLabel(row.kind)}</Badge>
+              {row.receivedBy ? <span className="mt-1 block text-xs text-ink-muted">Received by {row.receivedBy}</span> : null}
+              {row.note ? <span className="mt-1 block text-xs text-ink-muted">&ldquo;{row.note}&rdquo;</span> : null}
               {row.codeLocked ? (
-                <Badge tone="warning" className="mt-1">
+                <Badge tone="warning" icon={Lock} className="mt-1">
                   Code locked: 5 wrong tries
                 </Badge>
               ) : null}
             </td>
             <td>
-              <span className="font-semibold">{row.riderName}</span>
-              {row.riderPhone ? <span className="block text-xs text-ink-muted">{row.riderPhone}</span> : null}
+              <Person avatar name={row.riderName} phone={row.riderPhone} />
             </td>
             <td>
               <CustomerLink id={row.customerId} name={row.customerName} />
-              {row.customerPhone ? <span className="block text-xs text-ink-muted">{row.customerPhone}</span> : null}
+              <Phone value={row.customerPhone} />
             </td>
             <td className="text-xs">
-              <span className="block font-semibold">
+              <Badge tone={toneFor(errandStatusTone, row.errandStatus)} icon={statusIcon[row.errandStatus]}>
                 {errandStatusLabel[row.errandStatus as keyof typeof errandStatusLabel] ?? row.errandStatus}
-              </span>
-              <span className="block text-ink-muted">{row.dropoffLandmark}</span>
+              </Badge>
+              <span className="mt-1 block text-ink-muted">{row.dropoffLandmark}</span>
               {photoUrls[row.errandId] ? (
-                <a className="block text-info-ink underline" href={photoUrls[row.errandId]} target="_blank" rel="noreferrer">
+                <a className={cellLink} href={photoUrls[row.errandId]} target="_blank" rel="noreferrer">
+                  <ImageIcon aria-hidden />
                   Drop-off photo
                 </a>
               ) : null}
             </td>
-            <td className="text-right">
+            <td className={rowActions}>
               <ReportReviewControl
                 reportId={row.id}
+                summary={`${handoffProblemLabel(row.kind)} · ${row.customerName}`}
                 action={resolveHandoffReviewAction}
                 placeholder="e.g. Called the customer; their sister received it"
               />

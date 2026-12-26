@@ -1,34 +1,41 @@
-import { UserRound } from "lucide-react";
+import {
+  Ban,
+  CalendarDays,
+  CircleCheck,
+  Gauge,
+  History,
+  MapPinOff,
+  PackageCheck,
+  Phone,
+  Sparkles,
+  UserRound,
+  UserX,
+} from "lucide-react";
 
 import { when } from "@/components/credit/money";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, Details, KeyFacts, Person, SheetSection, Timeline } from "@/components/ui/details";
+import { DetailsSheet } from "@/components/ui/modal";
 import { EmptyState } from "@/components/ui/notice";
-import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
+import { TableFrame, rowActions, tableBody, tableHead } from "@/components/ui/table";
 import type { CustomerRow, CustomerStatusEvent } from "@/lib/admin/customers";
-import { cn } from "@/lib/utils";
+import { cn, formatPhone } from "@/lib/utils";
 
 import { CustomerStatusControl } from "./customer-status-control";
 
-/** Collapsible suspend / reinstate history (customer_status_events), newest first. */
-function History({ events }: { events: CustomerStatusEvent[] }) {
-  if (events.length === 0) return null;
+function StatusBadge({ row }: { row: CustomerRow }) {
   return (
-    <details className="mt-1 text-xs">
-      <summary className="cursor-pointer select-none rounded-md py-1 text-ink-muted hover:text-ink">
-        History ({events.length})
-      </summary>
-      <ol className="mt-1.5 space-y-1.5 border-l border-line pl-3">
-        {events.map((item) => (
-          <li key={item.id}>
-            <p className={item.to === "suspended" ? "font-semibold text-danger" : "font-semibold text-ink"}>
-              {item.to === "suspended" ? "Suspended" : "Reinstated"}
-            </p>
-            <p className="text-ink-muted">{when(item.createdAt)}</p>
-            {item.reason ? <p className="text-ink-muted">“{item.reason}”</p> : null}
-          </li>
-        ))}
-      </ol>
-    </details>
+    <Badge tone={row.status === "suspended" ? "danger" : "success"} icon={row.status === "suspended" ? Ban : CircleCheck}>
+      {row.status === "suspended" ? "Suspended" : "Active"}
+    </Badge>
+  );
+}
+
+function NewBadge() {
+  return (
+    <Badge tone="info" icon={Sparkles}>
+      New
+    </Badge>
   );
 }
 
@@ -56,56 +63,118 @@ export function CustomersTable({
     : rows;
 
   return (
-    <TableFrame minWidth={900} label="Customers">
+    <TableFrame minWidth={860} label="Customers">
       <thead className={tableHead}>
         <tr>
           <th>Customer</th>
           <th>Joined</th>
           <th>Status</th>
-          <th>Delivered</th>
-          <th>No-shows</th>
-          <th>Wrong pins</th>
-          <th className="text-right">Account</th>
+          <th className="text-right">Delivered</th>
+          <th className="text-right">No-shows</th>
+          <th className="text-right">Wrong pins</th>
+          <th>
+            <span className="sr-only">Actions</span>
+          </th>
         </tr>
       </thead>
       <tbody className={tableBody}>
-        {ordered.map((row) => (
-          <tr
-            key={row.id}
-            id={`customer-${row.id}`}
-            aria-current={row.id === highlightId ? "true" : undefined}
-            className={cn(row.id === highlightId && "bg-info-soft/60")}
-          >
-            <td>
-              <p className="font-semibold">{row.name}</p>
-              <p className="text-xs text-ink-muted">{row.phone ?? "—"}</p>
-              <History events={events?.get(row.id) ?? []} />
-            </td>
-            <td className="text-ink-muted">{when(row.joinedAt)}</td>
-            <td>
-              <Badge tone={row.status === "suspended" ? "danger" : "success"}>
-                {row.status === "suspended" ? "Suspended" : "Active"}
-              </Badge>
-            </td>
-            <td className="tabular-nums">
-              {row.delivered > 0 ? row.delivered : <span className="text-ink-muted">New customer</span>}
-            </td>
-            <td className={cn("tabular-nums", row.noShows > 0 ? "font-semibold text-danger" : "text-ink-muted")}>
-              {row.noShows}
-            </td>
-            <td className="tabular-nums">
-              <span className={row.flagged ? "font-semibold text-danger" : "text-ink-muted"}>{row.wrongPins}</span>
-              {row.flagged ? (
-                <Badge tone="warning" className="ml-2">
-                  Review pins
-                </Badge>
-              ) : null}
-            </td>
-            <td className="text-right">
-              <CustomerStatusControl customerId={row.id} status={row.status} />
-            </td>
-          </tr>
-        ))}
+        {ordered.map((row) => {
+          const control = <CustomerStatusControl customerId={row.id} name={row.name} status={row.status} />;
+          return (
+            <tr
+              key={row.id}
+              id={`customer-${row.id}`}
+              aria-current={row.id === highlightId ? "true" : undefined}
+              className={cn(row.id === highlightId && "bg-info-soft/60")}
+            >
+              <td>
+                <DetailsSheet
+                  trigger={<Person avatar name={row.name} phone={row.phone} />}
+                  icon={<Avatar name={row.name} className="h-full w-full rounded-2xl text-sm" />}
+                  title={row.name}
+                  description={
+                    <span className="flex flex-wrap gap-1.5">
+                      <StatusBadge row={row} />
+                      {row.delivered === 0 ? <NewBadge /> : null}
+                    </span>
+                  }
+                  footer={control}
+                >
+                  <SheetSection icon={Gauge} title="Track record">
+                    <KeyFacts
+                      items={[
+                        { icon: PackageCheck, label: "Delivered", value: row.delivered },
+                        { icon: UserX, label: "No-shows", value: row.noShows, tone: row.noShows > 0 ? "danger" : "default" },
+                        {
+                          icon: MapPinOff,
+                          label: "Wrong pins",
+                          value: row.wrongPins,
+                          note: row.flagged ? "review their pins" : null,
+                          tone: row.flagged ? "warning" : "default",
+                        },
+                      ]}
+                    />
+                    <p className="mt-3 text-xs text-ink-muted">
+                      No-shows are cancelled errands ops settled as the customer&apos;s fault. Riders see delivered and
+                      no-shows; only admins see wrong-pin reports.
+                    </p>
+                  </SheetSection>
+                  <SheetSection icon={UserRound} title="Account">
+                    <Details
+                      items={[
+                        ["Phone", row.phone ? formatPhone(row.phone) : "—", Phone],
+                        ["Joined", when(row.joinedAt), CalendarDays],
+                      ]}
+                    />
+                  </SheetSection>
+                  <SheetSection icon={History} title="Suspend history">
+                    {events ? (
+                      <Timeline
+                        items={(events.get(row.id) ?? []).map((item) => ({
+                          id: item.id,
+                          title: item.to === "suspended" ? "Suspended" : "Reinstated",
+                          bad: item.to === "suspended",
+                          when: when(item.createdAt),
+                          note: item.reason,
+                        }))}
+                      />
+                    ) : (
+                      <p className="text-sm text-ink-muted">Couldn&apos;t be loaded. Refresh the page to try again.</p>
+                    )}
+                  </SheetSection>
+                </DetailsSheet>
+              </td>
+              <td className="whitespace-nowrap text-ink-muted">{when(row.joinedAt)}</td>
+              <td>
+                <StatusBadge row={row} />
+              </td>
+              <td className="text-right tabular-nums">
+                {row.delivered > 0 ? <span className="font-semibold">{row.delivered}</span> : <NewBadge />}
+              </td>
+              <td
+                className="text-right tabular-nums text-ink-muted"
+              >
+                {row.noShows > 0 ? (
+                  <Badge tone="danger" icon={UserX}>
+                    {row.noShows}
+                  </Badge>
+                ) : (
+                  row.noShows
+                )}
+              </td>
+              <td className="whitespace-nowrap text-right tabular-nums">
+                {row.flagged ? (
+                  <Badge tone="warning" icon={MapPinOff}>
+                    {row.wrongPins} · review
+                  </Badge>
+                ) : (
+                  <span className="text-ink-muted">{row.wrongPins}</span>
+                )}
+              </td>
+              <td className={rowActions}>{control}</td>
+            </tr>
+          );
+        })}
       </tbody>
     </TableFrame>
   );
