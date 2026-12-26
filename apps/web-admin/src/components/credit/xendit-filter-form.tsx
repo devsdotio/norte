@@ -17,7 +17,7 @@ export function XenditFilterForm({ filter, maxDay }: { filter: XenditFilter; max
         <label htmlFor="xendit-status" className="text-xs font-semibold text-ink">
           Status
         </label>
-        <select id="xendit-status" name="status" defaultValue={filter.status ?? ""} className={fieldClass}>
+        <select id="xendit-status" key={`status-${filter.status}`} name="status" defaultValue={filter.status ?? ""} className={fieldClass}>
           <option value="">All</option>
           {Object.values(TopupStatus).map((status) => (
             <option key={status} value={status}>
@@ -30,7 +30,7 @@ export function XenditFilterForm({ filter, maxDay }: { filter: XenditFilter; max
         <label htmlFor="xendit-day" className="text-xs font-semibold text-ink">
           Started on (Manila)
         </label>
-        <input id="xendit-day" name="day" type="date" max={maxDay} defaultValue={filter.day ?? ""} className={fieldClass} />
+        <input id="xendit-day" key={`day-${filter.day}`} name="day" type="date" max={maxDay} defaultValue={filter.day ?? ""} className={fieldClass} />
       </div>
       <button type="submit" className={buttonClass("outline", "sm")}>
         Filter

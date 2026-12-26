@@ -2,9 +2,7 @@ import { Card } from "@/components/ui/card";
 import { HeaderSkeleton, ListPageSkeleton, Skeleton, TableSkeleton } from "@/components/ui/skeleton";
 
 /*
- * One skeleton per admin route. Used twice: by each route's loading.tsx, and
- * by the sidebar, which shows the target's skeleton the moment a link is
- * clicked (before the server has answered).
+ * One skeleton per admin route, shown by PendingMain while a slow page loads.
  */
 
 /** Dashboard skeleton: header with four stat tiles, two chart cards, queue + banner, latest errands. */

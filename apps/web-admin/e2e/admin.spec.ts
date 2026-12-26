@@ -133,3 +133,28 @@ test("Settings: save new-customer trust numbers", async ({ page }) => {
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form.getByRole("status")).toHaveText("Saved.");
 });
+
+test("a page visited in the last minutes opens from memory; clicking the current page reads it again", async ({ page }) => {
+  const reads: string[] = [];
+  page.on("request", (r) => {
+    // Page reads only: a prefetch asks for the loading state, not the data.
+    if (r.headers()["rsc"] && !r.headers()["next-router-prefetch"]) reads.push(new URL(r.url()).pathname);
+  });
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const open = async (name: string) => {
+    await nav.getByRole("link", { name: new RegExp(`^${name}`) }).click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  };
+
+  await page.goto("/settings");
+  await open("Customers");
+  await open("Riders");
+  expect(reads.filter((p) => p === "/customers")).toHaveLength(1);
+
+  await open("Customers");
+  await expect(page.getByRole("region", { name: "Customers", exact: true })).toBeVisible();
+  expect(reads.filter((p) => p === "/customers")).toHaveLength(1);
+
+  await open("Customers");
+  await expect.poll(() => reads.filter((p) => p === "/customers").length).toBe(2);
+});

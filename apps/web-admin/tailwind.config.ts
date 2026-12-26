@@ -115,6 +115,11 @@ const config: Config = {
           to: { opacity: "1", transform: "translateY(0)" },
         },
         "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
+        // A page arriving. Ends on `none`: a leftover transform would trap fixed dialogs inside the page.
+        "page-in": {
+          from: { opacity: "0", transform: `translateY(${uiMotion.enterDistance}px)` },
+          to: { opacity: "1", transform: "none" },
+        },
         // Skeleton sweep: a light band crossing a placeholder.
         shimmer: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(100%)" } },
         // Dialogs and popovers arriving.
@@ -126,6 +131,7 @@ const config: Config = {
       animation: {
         "rise-in": `rise-in ${ms(uiMotion.duration.enter)} ${cssEasing(uiMotion.easing.out)} both`,
         "fade-in": `fade-in ${ms(uiMotion.duration.base)} ${cssEasing(uiMotion.easing.out)} both`,
+        "page-in": `page-in ${ms(uiMotion.duration.enter)} ${cssEasing(uiMotion.easing.out)} backwards`,
         shimmer: `shimmer 1.4s ${cssEasing(uiMotion.easing.inOut)} infinite`,
         "scale-in": `scale-in ${ms(uiMotion.duration.base)} ${cssEasing(uiMotion.easing.out)} both`,
       },

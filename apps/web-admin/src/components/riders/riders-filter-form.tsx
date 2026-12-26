@@ -19,6 +19,7 @@ export function RidersFilterForm({ filter }: { filter: RidersFilter }) {
         </label>
         <input
           id="riders-q"
+          key={`q-${filter.q}`}
           name="q"
           type="search"
           maxLength={60}
@@ -31,7 +32,7 @@ export function RidersFilterForm({ filter }: { filter: RidersFilter }) {
         <label htmlFor="riders-status" className="text-xs font-semibold text-ink">
           KYC status
         </label>
-        <select id="riders-status" name="status" defaultValue={filter.status ?? ""} className={`${fieldClass} capitalize`}>
+        <select id="riders-status" key={`status-${filter.status}`} name="status" defaultValue={filter.status ?? ""} className={`${fieldClass} capitalize`}>
           <option value="">All</option>
           {Object.values(KycStatus).map((status) => (
             <option key={status} value={status}>

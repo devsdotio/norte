@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { adminNav, adminPilotTagline } from "@/config/navigation";
 import { PHASE1_BOGO } from "@norte/shared";
 import { LogOut } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { signOutAdmin } from "@/app/(admin)/auth-actions";
 import { Button } from "@/components/ui/button";
 import { CountBadge } from "@/components/ui/badge";
@@ -39,10 +39,32 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge, deliveryF
   const pathname = usePathname();
   const { pendingHref, navigate } = useNavPending();
   // The clicked link turns active at once, not when the page arrives.
-  const current = pendingHref ?? pathname;
+  const current = pendingHref?.split("?")[0] ?? pathname;
+
+  // One blue highlight slides to the active link. Until it is placed (first paint), the link paints its own.
+  const navRef = useRef<HTMLElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const pill = pillRef.current;
+    if (!nav || !pill) return;
+    const place = () => {
+      const link = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!link) return nav.removeAttribute("data-pill");
+      pill.style.transform = `translateY(${link.offsetTop}px)`;
+      pill.style.height = `${link.offsetHeight}px`;
+      if (nav.dataset.pill) return;
+      void pill.offsetHeight; // Land on the first link without sliding from the top.
+      nav.dataset.pill = "on";
+    };
+    place();
+    const resize = new ResizeObserver(place);
+    resize.observe(nav);
+    return () => resize.disconnect();
+  }, [current]);
 
   return (
-    <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface-card p-2 lg:w-56 lg:p-3">
+    <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col overflow-y-auto border-r [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-line bg-surface-card p-2 lg:w-56 lg:p-3">
       <div className="flex justify-center py-3 lg:hidden">
         <LogoMark className="h-7" />
       </div>
@@ -51,7 +73,12 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge, deliveryF
         <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-ink">Admin</span>
       </div>
 
-      <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
+      <nav ref={navRef} aria-label="Main" className="group/nav relative flex flex-1 flex-col gap-1">
+        <span
+          ref={pillRef}
+          aria-hidden
+          className="absolute inset-x-0 top-0 rounded-xl bg-info opacity-0 group-data-[pill]/nav:opacity-100 group-data-[pill]/nav:transition-[transform,height] group-data-[pill]/nav:duration-slow group-data-[pill]/nav:ease-in-out"
+        />
         {adminNav.map((item, i) => {
           const active = isActive(current, item.href);
           const Icon = item.icon;
@@ -60,7 +87,7 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge, deliveryF
           return (
             <Fragment key={item.href}>
             {item.group !== adminNav[i - 1]?.group ? (
-              <p className="mt-3 px-2 pb-1 text-xs font-semibold text-ink-muted max-lg:sr-only">{item.group}</p>
+              <p className="relative mt-3 px-2 pb-1 text-xs font-semibold text-ink-muted max-lg:sr-only">{item.group}</p>
             ) : null}
             <Link
               href={item.href}
@@ -70,13 +97,13 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge, deliveryF
                 // New tab / window clicks keep the browser's own behaviour.
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
                 event.preventDefault();
-                if (item.href !== pathname) navigate(item.href);
+                navigate(item.href);
               }}
               className={cn(
                 "group relative flex min-h-touch items-center gap-3 rounded-xl px-2 text-sm font-medium max-lg:justify-center",
-                "transition-colors duration-fast",
+                "transition-colors duration-slow ease-in-out hover:duration-fast",
                 active
-                  ? "bg-info text-info-fg"
+                  ? "bg-info text-info-fg group-data-[pill]/nav:bg-transparent"
                   : "text-ink-muted hover:bg-surface-muted hover:text-ink",
               )}
             >

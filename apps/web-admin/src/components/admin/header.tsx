@@ -37,7 +37,7 @@ export const titleBar = "flex flex-wrap items-end justify-between gap-3 rounded-
 /** Page header: a flat Electric Blue title bar, then the page's numbers as outlined tiles. */
 export function AdminHeader({ section, title, actions, stats }: AdminHeaderProps) {
   return (
-    <header className="mb-4 animate-fade-in">
+    <header className="mb-4">
       <div className={titleBar}>
         <div>
           <p className="flex items-center gap-2 text-caption">

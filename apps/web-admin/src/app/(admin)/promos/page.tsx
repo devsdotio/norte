@@ -199,11 +199,11 @@ export default async function PromosPage({
             <form className="mt-2 flex flex-wrap items-end gap-3" method="get">
               <label className="grid gap-1 text-xs font-semibold text-ink">
                 Phone, name, code or errand id
-                <input name="q" defaultValue={q ?? ""} autoComplete="off" className={`${fieldClass} w-72`} />
+                <input name="q" key={`q-${q}`} defaultValue={q ?? ""} autoComplete="off" className={`${fieldClass} w-72`} />
               </label>
               <label className="grid gap-1 text-xs font-semibold text-ink">
                 Status
-                <select name="status" defaultValue={status ?? ""} className={fieldClass}>
+                <select name="status" key={`status-${status}`} defaultValue={status ?? ""} className={fieldClass}>
                   <option value="">Any</option>
                   {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                 </select>
