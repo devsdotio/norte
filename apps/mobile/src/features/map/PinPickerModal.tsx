@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { Icon, KitButton, Notice, color, depth, radius, space, type } from "@/components/kit";
+import { Icon, KitButton, Notice, color, radius, space, type } from "@/components/kit";
 import { readRiderGps } from "@/lib/rider-location";
 
 import type { MapPinKind } from "./map-html";
@@ -137,7 +137,6 @@ const styles = StyleSheet.create({
     gap: space.md,
     padding: space.xl,
     backgroundColor: color.white,
-    boxShadow: depth.chip,
   },
   hint: { ...type.body, color: color.textMuted },
 });

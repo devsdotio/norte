@@ -1,7 +1,7 @@
 import { errandsTogetherLabel, sortSukis, sukiAvailabilityLabel, sukiFirstName } from "@norte/shared";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-import { Icon, color, depth, font, radius, sheen, space, type } from "@/components/kit";
+import { Icon, color, edge, font, radius, space, type } from "@/components/kit";
 import type { Suki } from "@/lib/suki";
 
 import { TIER } from "./catalog";
@@ -102,16 +102,13 @@ const styles = StyleSheet.create({
     gap: space.sm,
     padding: space.md,
     borderRadius: radius.lg,
-    // Soft 3D, like a resting card: a light top edge and a faint ambient shadow.
     backgroundColor: color.card,
-    boxShadow: depth.card,
-    backgroundImage: sheen.light,
+    boxShadow: edge,
   },
   cardOff: {
     // Not bookable now: flat, sitting in the page.
     backgroundColor: color.muted,
     boxShadow: "none",
-    backgroundImage: "none",
   },
   pressed: {
     opacity: 0.9,

@@ -2,7 +2,7 @@ import type React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { TOUCH, color, radius, space, type, depth, sheen } from "./theme";
+import { TOUCH, color, radius, space, type } from "./theme";
 
 type ListRowProps = {
   icon?: IconName;
@@ -105,8 +105,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     justifyContent: "center",
     backgroundColor: color.coralSoft,
-    boxShadow: depth.chip,
-    backgroundImage: sheen.light,
   },
   textCol: {
     flex: 1,

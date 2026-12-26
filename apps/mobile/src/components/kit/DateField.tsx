@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "./Icon";
 import { DURATION, EASE_IN, useReducedMotion } from "./motion";
-import { TOUCH, color, depth, font, radius, sheen, space, type } from "./theme";
+import { TOUCH, color, font, radius, space, type } from "./theme";
 import { useAppLockStatus } from "@/lib/app-lock-context";
 
 const MONTHS = [
@@ -338,9 +338,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: color.border,
+    borderColor: color.textSubtle,
     backgroundColor: color.card,
-    boxShadow: depth.well,
   },
   boxPressed: {
     borderColor: color.blue,
@@ -381,8 +380,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     backgroundColor: color.card,
-    boxShadow: depth.tabBar,
-    backgroundImage: sheen.light,
   },
   grabber: {
     alignSelf: "center",
@@ -443,7 +440,6 @@ const styles = StyleSheet.create({
     height: ROW * 5,
     borderRadius: radius.md,
     backgroundColor: color.lavenderSoft,
-    boxShadow: depth.well,
   },
   row: {
     height: ROW,
@@ -454,8 +450,6 @@ const styles = StyleSheet.create({
   },
   rowOn: {
     backgroundColor: color.blue,
-    boxShadow: depth.buttonBlue,
-    backgroundImage: sheen.blue,
   },
   rowText: {
     fontFamily: font.medium,

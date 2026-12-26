@@ -1,7 +1,7 @@
 import type { AppSide } from "@norte/shared";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Icon, TOUCH, color, depth, font, radius, space, type } from "@/components/kit";
+import { Icon, TOUCH, color, font, radius, space, type } from "@/components/kit";
 import type { ChatMessage } from "@/lib/errand-chat";
 
 import { Appear, usePulse } from "./chat-motion";
@@ -150,17 +150,14 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 0,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.border,
-    boxShadow: depth.chip,
   },
   mineCustomer: {
     backgroundColor: color.blue,
     borderBottomRightRadius: 0,
-    boxShadow: depth.chip,
   },
   mineRider: {
     backgroundColor: color.graphite,
     borderBottomRightRadius: 0,
-    boxShadow: depth.chip,
   },
   sending: {
     opacity: 0.75,

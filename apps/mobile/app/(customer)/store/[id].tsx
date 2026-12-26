@@ -13,8 +13,6 @@ import {
   KitButton,
   TOUCH,
   color,
-  depth,
-  sheen,
   font,
   space,
   type,
@@ -200,7 +198,7 @@ function GlassButton({
   onPress: () => void;
   active?: boolean;
 }) {
-  const press = usePressDepth({ maxTilt: 0, sink: 0.88 });
+  const press = usePressDepth({ sink: 0.88 });
   return (
     <Pressable
       accessibilityRole="button"
@@ -209,7 +207,6 @@ function GlassButton({
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      onLayout={press.onLayout}
     >
       <Animated.View style={[styles.glass, press.style]}>
         <Icon name={icon} size={20} color={active ? color.coral : color.white} />
@@ -235,8 +232,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.graphiteRaised,
     borderWidth: 1,
     borderColor: color.graphiteBorder,
-    boxShadow: depth.tile,
-    backgroundImage: sheen.dark,
   },
   logoWrap: {
     alignItems: "center",
@@ -252,8 +247,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.coral,
     borderWidth: 4,
     borderColor: color.background,
-    boxShadow: depth.buttonAccent,
-    backgroundImage: sheen.coral,
   },
   logoText: {
     fontSize: 36,

@@ -1,13 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { flatSurface, useFlat } from "./flat";
-import { color, depth, font, radius, sheen, space, type } from "./theme";
+import { color, font, radius, space, type } from "./theme";
 
 type Segment<K extends string> = { key: K; label: string; count?: number };
 
 /**
- * Full-width switch between two or three views of one list ("Current · 2 | Past"): equal parts in one recessed
- * track, the chosen one raised in Sunset Coral with graphite text (white on coral is below AA). Uses the row's whole
+ * Full-width switch between two or three views of one list ("Current · 2 | Past"): equal parts in one grey
+ * track, the chosen one in Sunset Coral with graphite text (white on coral is below AA). Uses the row's whole
  * width instead of leaving it empty beside small chips.
  */
 export function Segmented<K extends string>({
@@ -21,9 +20,8 @@ export function Segmented<K extends string>({
   onChange: (key: K) => void;
   accessibilityLabel?: string;
 }) {
-  const flat = useFlat();
   return (
-    <View style={[styles.track, flat && flatSurface]} accessibilityRole="tablist" accessibilityLabel={accessibilityLabel}>
+    <View style={styles.track} accessibilityRole="tablist" accessibilityLabel={accessibilityLabel}>
       {segments.map((s) => {
         const on = s.key === value;
         return (
@@ -33,7 +31,7 @@ export function Segmented<K extends string>({
             accessibilityState={{ selected: on }}
             accessibilityLabel={s.count ? `${s.label}, ${s.count}` : s.label}
             onPress={() => onChange(s.key)}
-            style={[styles.segment, on && styles.segmentOn, flat && flatSurface]}
+            style={[styles.segment, on && styles.segmentOn]}
           >
             <Text style={[styles.label, on && styles.labelOn]} numberOfLines={1}>
               {s.label}
@@ -57,7 +55,6 @@ const styles = StyleSheet.create({
     gap: space.xs,
     borderRadius: radius.md,
     backgroundColor: color.muted,
-    boxShadow: depth.well,
   },
   segment: {
     flex: 1,
@@ -70,8 +67,6 @@ const styles = StyleSheet.create({
   },
   segmentOn: {
     backgroundColor: color.coral,
-    boxShadow: depth.buttonAccent,
-    backgroundImage: sheen.coral,
   },
   label: { ...type.label, color: color.textMuted },
   labelOn: { fontFamily: font.bold, color: color.graphite },

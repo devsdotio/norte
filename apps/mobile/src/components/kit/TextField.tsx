@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
-import { flatSurface, useFlat } from "./flat";
 import { Icon, type IconName } from "./Icon";
-import { color, font, radius, space, type, depth } from "./theme";
+import { color, font, radius, space, type } from "./theme";
 
 type TextFieldProps = TextInputProps & {
   label?: string;
@@ -32,7 +31,6 @@ export function TextField({
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const dark = tone === "dark";
-  const flat = useFlat();
 
   return (
     <View>
@@ -42,8 +40,6 @@ export function TextField({
           styles.box,
           dark ? styles.boxDark : styles.boxLight,
           multiline && styles.boxMultiline,
-          flat && flatSurface,
-          flat && !dark && styles.boxFlat,
           focused && styles.boxFocused,
           error ? styles.boxError : null,
         ]}
@@ -99,17 +95,12 @@ const styles = StyleSheet.create({
   },
   boxLight: {
     backgroundColor: color.card,
-    borderColor: color.border,
-    boxShadow: depth.well,
+    // The edge alone shows the field: about 3:1 on white.
+    borderColor: color.textSubtle,
   },
   boxDark: {
     backgroundColor: color.graphiteRaised,
-    borderColor: color.graphiteRaised,
-    boxShadow: depth.wellDark,
-  },
-  // Without the well's shading the edge alone shows the field: about 3:1 on white.
-  boxFlat: {
-    borderColor: color.textSubtle,
+    borderColor: color.graphiteBorder,
   },
   boxMultiline: {
     alignItems: "flex-start",

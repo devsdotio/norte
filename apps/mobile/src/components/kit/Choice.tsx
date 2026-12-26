@@ -4,7 +4,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
 import { SPRING, useReducedMotion, usePressDepth } from "./motion";
-import { TOUCH, color, depth, sheen, font, radius, space, type } from "./theme";
+import { TOUCH, color, font, radius, space, type } from "./theme";
 
 /** 0 → 1 spring that follows `on`; used for lift and pop-in. */
 function useSelectSpring(on: boolean) {
@@ -34,7 +34,7 @@ type OptionCardProps = {
 
 /** One choice in a single-select list (radio). Selected = graphite border + filled dot. */
 export function OptionCard({ icon, title, detail, meta, selected, onPress }: OptionCardProps) {
-  const press = usePressDepth({ maxTilt: 3, sink: 0.98 });
+  const press = usePressDepth({ sink: 0.98 });
   const lift = useSelectSpring(selected);
 
   return (
@@ -45,7 +45,6 @@ export function OptionCard({ icon, title, detail, meta, selected, onPress }: Opt
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      onLayout={press.onLayout}
     >
       <Animated.View
         style={[
@@ -110,24 +109,21 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    padding: space.lg,
+    padding: space.lg + 1,
     borderRadius: radius.lg,
-    borderWidth: 2,
-    borderColor: "transparent",
+    borderWidth: 1,
+    borderColor: color.border,
     backgroundColor: color.card,
-    boxShadow: depth.card,
-    backgroundImage: sheen.light,
   },
+  // The border grows by what the padding gives up, so the text stays put.
   optionOn: {
+    padding: space.lg,
+    borderWidth: 2,
     borderColor: color.blue,
     backgroundColor: color.lavenderSoft,
-    boxShadow: depth.selected,
-    backgroundImage: sheen.lavender,
   },
   optionIconOn: {
     backgroundColor: color.coral,
-    boxShadow: depth.coralGlow,
-    backgroundImage: sheen.coral,
   },
   optionIcon: {
     width: 48,
@@ -136,8 +132,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.coralSoft,
-    boxShadow: depth.chip,
-    backgroundImage: sheen.light,
   },
   optionText: {
     flex: 1,
@@ -195,7 +189,6 @@ const styles = StyleSheet.create({
   boxOn: {
     backgroundColor: color.blue,
     borderColor: color.blue,
-    boxShadow: depth.buttonBlue,
   },
   checkText: {
     ...type.caption,

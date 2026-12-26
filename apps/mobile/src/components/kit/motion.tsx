@@ -6,8 +6,6 @@ import {
   Animated,
   Easing,
   Platform,
-  type GestureResponderEvent,
-  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -138,58 +136,24 @@ export function FadeIn({
   );
 }
 
-/**
- * Press feedback with a subtle 3D tilt toward the finger: the surface
- * leans up to `maxTilt` degrees and sinks slightly, then springs back.
- */
-export function usePressDepth({
-  maxTilt = uiMotion.press.tilt,
-  sink = uiMotion.press.sink,
-}: { maxTilt?: number; sink?: number } = {}) {
+/** Press feedback: the surface sinks slightly, then springs back. */
+export function usePressDepth({ sink = uiMotion.press.sink }: { sink?: number } = {}) {
   const reduce = useReducedMotion();
   const press = useRef(new Animated.Value(0)).current;
-  const tiltX = useRef(new Animated.Value(0)).current;
-  const tiltY = useRef(new Animated.Value(0)).current;
-  const size = useRef({ w: 1, h: 1 });
 
-  function onLayout(e: LayoutChangeEvent) {
-    size.current = { w: e.nativeEvent.layout.width || 1, h: e.nativeEvent.layout.height || 1 };
-  }
-
-  function to(value: Animated.Value, toValue: number) {
-    return Animated.spring(value, { toValue, useNativeDriver: true, ...SPRING.press });
-  }
-
-  function onPressIn(e: GestureResponderEvent) {
+  function to(toValue: number) {
     if (reduce) {
-      press.setValue(1);
+      press.setValue(toValue);
       return;
     }
-    const { locationX, locationY } = e.nativeEvent;
-    // -1 … 1 from the centre of the surface
-    const nx = Math.max(-1, Math.min(1, (locationX / size.current.w) * 2 - 1));
-    const ny = Math.max(-1, Math.min(1, (locationY / size.current.h) * 2 - 1));
-    Animated.parallel([to(press, 1), to(tiltY, nx), to(tiltX, -ny)]).start();
+    Animated.spring(press, { toValue, useNativeDriver: true, ...SPRING.press }).start();
   }
 
-  function onPressOut() {
-    if (reduce) {
-      press.setValue(0);
-      return;
-    }
-    Animated.parallel([to(press, 0), to(tiltX, 0), to(tiltY, 0)]).start();
-  }
-
-  const style = {
-    transform: [
-      { perspective: 900 },
-      { rotateX: tiltX.interpolate({ inputRange: [-1, 1], outputRange: [`-${maxTilt}deg`, `${maxTilt}deg`] }) },
-      { rotateY: tiltY.interpolate({ inputRange: [-1, 1], outputRange: [`-${maxTilt}deg`, `${maxTilt}deg`] }) },
-      { scale: press.interpolate({ inputRange: [0, 1], outputRange: [1, sink] }) },
-    ],
+  return {
+    style: { transform: [{ scale: press.interpolate({ inputRange: [0, 1], outputRange: [1, sink] }) }] },
+    onPressIn: () => to(1),
+    onPressOut: () => to(0),
   };
-
-  return { style, onLayout, onPressIn, onPressOut };
 }
 
 /** A looping 0→1→0 value for a soft "breathing" pulse (badges, live dots). */
