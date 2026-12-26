@@ -25,6 +25,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { statusIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { ReasonField } from "@/components/ui/reason-field";
 import { cn } from "@/lib/utils";
@@ -265,11 +266,11 @@ export function KycDocumentViewer({
           setNote("");
         }
       }}
-      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 text-ink backdrop:bg-graphite/80 backdrop:backdrop-blur-sm"
+      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-hidden bg-transparent p-0 text-ink backdrop:bg-graphite/80"
     >
       <div className="flex h-full animate-scale-in flex-col gap-3 p-3 lg:flex-row lg:p-4">
         {/* Photo stage */}
-        <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-3xl bg-graphite bg-sheen-dark shadow-dark-card">
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-3xl bg-graphite">
           <header className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-3 text-graphite-fg">
             <p className="min-w-0 flex-1 truncate text-sm">
               <span className="font-semibold">{rider.displayName}</span>
@@ -292,7 +293,7 @@ export function KycDocumentViewer({
                     aria-label="Compare with"
                     value={compareKind}
                     onChange={(e) => setCompareKind(e.target.value as KycDocumentKind)}
-                    className="h-9 rounded-xl bg-graphite-raised px-2 text-xs text-graphite-fg shadow-well outline-none"
+                    className="h-9 rounded-xl bg-graphite-raised px-2 text-xs text-graphite-fg"
                   >
                     {partners.map((k) => (
                       <option key={k} value={k}>
@@ -383,7 +384,7 @@ export function KycDocumentViewer({
         </section>
 
         {/* Decision panel */}
-        <aside className="flex max-h-[45vh] w-full shrink-0 flex-col overflow-y-auto rounded-3xl bg-surface-card bg-sheen-light p-5 shadow-float lg:max-h-none lg:w-[340px]">
+        <aside className="flex max-h-[45vh] w-full shrink-0 flex-col overflow-y-auto rounded-3xl bg-surface-card p-5 shadow-rim lg:max-h-none lg:w-[340px]">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-micro uppercase text-ink-muted">
@@ -399,7 +400,7 @@ export function KycDocumentViewer({
 
           {doc ? (
             <div className="mt-3 flex items-center gap-2">
-              <Badge tone={toneFor(kycDocumentTone, doc.reviewStatus)} className="capitalize">
+              <Badge tone={toneFor(kycDocumentTone, doc.reviewStatus)} icon={statusIcon[doc.reviewStatus]} className="capitalize">
                 {doc.reviewStatus}
               </Badge>
               {doc.saving ? (
@@ -412,7 +413,7 @@ export function KycDocumentViewer({
           ) : null}
 
           {doc ? (
-            <section className="mt-4 rounded-2xl bg-surface-lavender p-3 shadow-well">
+            <section className="mt-4 rounded-2xl bg-surface-lavender p-3 shadow-rim">
               <h3 className="text-xs font-semibold text-ink">Check against what the rider typed</h3>
               <dl className="mt-2 grid gap-1.5 text-xs">
                 {factsFor(doc.kind, rider, vehicle).map((f) => (
@@ -447,6 +448,7 @@ export function KycDocumentViewer({
                   onChange={setNote}
                   label={`Reason for rejecting ${doc?.label ?? "this photo"}`}
                   placeholder="What should the rider fix? e.g. Glare covers the license number."
+                  prompts={["The photo is blurry. Please retake it.", "Glare covers the details. Please retake it.", "This isn't the right document."]}
                   minChars={KYC_REJECTION_NOTE_MIN_CHARS}
                   hint="The rider sees this."
                 />
@@ -625,7 +627,7 @@ function StageButton({
       onClick={onClick}
       className={cn(
         "flex h-9 w-9 items-center justify-center rounded-xl text-graphite-fg transition-[background-color,transform] duration-fast active:scale-95 disabled:opacity-40",
-        pressed ? "bg-info text-info-fg shadow-button-blue" : "hover:bg-graphite-raised",
+        pressed ? "bg-info text-info-fg" : "hover:bg-graphite-raised",
       )}
     >
       {children}
@@ -647,7 +649,7 @@ export function Thumb({ doc, className }: { doc: ReviewDoc; className?: string }
 
 /** Review state as an icon dot, readable without colour. */
 export function StatusDot({ doc, className }: { doc: ReviewDoc; className?: string }) {
-  const base = "flex h-5 w-5 items-center justify-center rounded-full shadow-chip [&_svg]:h-3 [&_svg]:w-3";
+  const base = "flex h-5 w-5 items-center justify-center rounded-full shadow-rim [&_svg]:h-3 [&_svg]:w-3";
   if (doc.saving) {
     return (
       <span className={cn(base, "bg-surface-card text-ink-muted", className)}>
@@ -681,7 +683,7 @@ export function Progress({ value, total, className }: { value: number; total: nu
       aria-valuemax={total}
       aria-valuenow={value}
       aria-label={`${value} of ${total} photos approved`}
-      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-surface-muted shadow-well", className)}
+      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-surface-muted shadow-rim", className)}
     >
       <div
         className="h-full rounded-full bg-success transition-[width] duration-slow ease-out"
@@ -693,7 +695,7 @@ export function Progress({ value, total, className }: { value: number; total: nu
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="ml-0.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-md bg-surface-muted px-1 font-sans text-[10px] font-semibold text-ink-muted shadow-chip">
+    <kbd className="ml-0.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-md bg-surface-muted px-1 font-sans text-[10px] font-semibold text-ink-muted shadow-rim">
       {children}
     </kbd>
   );

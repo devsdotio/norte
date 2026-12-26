@@ -66,6 +66,10 @@ npx supabase functions deploy kyc-upload       # rider KYC uploads fail without 
 
 #### Real SMS (Semaphore) — F1.1, ADR-041
 
+**Hosted state (2026-12-26):** `send-sms` deployed, its three secrets set (sender `NORTE`), Send SMS hook
+configured. **Waiting on Semaphore credits and sender approval**; keep the hook off until then, or every real-number
+sign-in fails. Test numbers work either way.
+
 Off on hosted until Semaphore has credits **and** an approved sender name; until then only test
 numbers can sign in. In order:
 
@@ -119,6 +123,11 @@ In order:
 
 #### Xendit top-ups (GCash through Xendit) — F6.3
 
+**Hosted state (2026-12-26):** migrations on hosted, the three functions deployed, secrets set (test mode),
+webhooks set in Xendit. **Still to do:** `TOPUP_RETURN_BASE_URL` = `https://norte-admin-weld.vercel.app`, the
+`xendit_settings` row (step 5), then switch on (step 6). In Xendit → Settings → Webhooks only **Payment Request
+Status** and **Payment Status** are needed; leave the others empty.
+
 Built but off until the functions, secrets and settings exist (`payment_settings.xendit_topups_enabled`
 stays false; riders use the manual GCash path). Start in Xendit's test mode; switch to live only with a
 live key. In order:
@@ -166,8 +175,82 @@ node scripts/test-db-hosted.mjs --with-migration supabase/migrations/<new>.sql
 Each test file runs in one transaction that is never committed — nothing is written
 ([`docs/TESTING.md`](./docs/TESTING.md#database-tests-without-docker)).
 
+#### Admin Monitoring page — F7.8, ADR-060
+
+Web-admin → **Monitoring** reads Sentry and the database live on every visit. The database part works once
+`20260109090000_admin_monitoring.sql` is on hosted. For the Sentry part:
+
+1. Sentry → Settings → Developer Settings → **Custom Integrations** → **Create New Integration** → **Internal
+   Integration**, name `norte-admin-monitoring`, permissions **Issue & Event: Read** and **Project: Read**, nothing else.
+   Save, then copy its token.
+2. Vercel → `norte-admin` → Settings → Environment Variables: `SENTRY_API_TOKEN` = the token, **Sensitive**,
+   Production and Preview. Redeploy. (Optional `SENTRY_API_URL`, default `https://us.sentry.io`.)
+3. For local admin dev, put the same line in `apps/web-admin/.env.local`.
+
+Without the token the page says Sentry isn't connected and still shows the database checks.
+
+#### Crash reporting (Sentry) — ADR-058
+
+Project `norte-wv/norte-mobile` on sentry.io. Reports are scrubbed on the phone (`apps/mobile/src/lib/crash-scrub.ts`):
+no user, phone, email, location or token is sent. Prototype mode sends nothing.
+
+- **Once:** in Sentry → Settings → Auth Tokens, create an organization token, then add it to EAS (never to the repo):
+  `eas env:create --name SENTRY_AUTH_TOKEN --value <token> --environment preview --environment production --visibility sensitive`.
+  Without it, `preview` and `production` builds fail at the source map upload. `development` builds don't upload.
+- **After `eas update`:** upload that update's source maps with
+  `eas env:exec production 'npx @sentry/expo-upload-sourcemaps dist'` (or `preview`).
+- **Check:** a new build reports to Sentry → Issues; the environment is the build's channel.
+
+#### Production builds and over-the-air updates
+
+Profiles in `apps/mobile/eas.json` (ADR-057): `development` (dev client), `preview` (installable APK) and
+`production` (Play Store app bundle). Each build carries the update **channel** of the same name. Version codes are
+kept by EAS (`appVersionSource: remote`, `autoIncrement` on production); the first remote build asks to start from
+the current value.
+
+- **Production env:** `eas env:create` for `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` in the
+  `production` environment (the Pro production project once it exists).
+- **Store build:** `eas build --profile production --platform android`, then upload or `eas submit`.
+- **JS-only fix to installed phones:** `eas update --channel preview --environment preview --message "…"`; check it on a
+  preview build, then the same for `production`. A release build downloads it in the background and runs it on the
+  next cold start (up to two restarts).
+- **Native changes need a new build, not an update:** a new native module, permission, config plugin or SDK. Bump
+  `version` in `app.config.ts` for that build: the runtime version follows it (`appVersion` policy), so older
+  builds never receive JS that needs native code they don't have.
+
+#### Background rider location — F5.3
+
+Android riders who allow location "all the time" keep sending their position while online with Norte in the
+background or closed (ADR-056). It needs a **new native build** (`eas build --profile development --platform android`,
+or `preview`): Expo Go has no background services, and the permissions come from `app.config.ts`. To try it: go
+online, tap **Stay online with Norte closed** on rider Home, choose **Allow all the time**, then leave the app; the
+"Norte: you're online" notification shows while it runs, and going offline removes it. Also check that it keeps
+sending after `adb shell am kill com.norte` (Android restarting the app for the service), and that after a reboot the
+notification is gone until Norte is opened again. The task is defined in `apps/mobile/index.js` (the app entry), not in a
+screen.
+
+Before the Play Store listing, fill in **App content → Location permissions** in the Play Console (background location
+for "riders' live location while online so customers can book them") and attach a short video of that flow.
+
+#### Photo retention — F7.7
+
+Order photos (receipts, pickup/delivery and seller proofs, item photos, chat photos) are removed **90 days after
+the errand ends** (`PHASE1_BOGO.orderPhotoRetentionDays`); errands with an open to-settle case, handoff review, chat report
+or wrong-pin report keep theirs. Off until the function and its settings row exist:
+
+1. **Migration:** `20260107090000` (`db push` after `test:db:hosted`).
+2. **Function:** `npx supabase functions deploy purge-photos --no-verify-jwt`.
+3. **Secret** (one you pick, 16+ characters; never commit it): `npx supabase secrets set PURGE_SECRET="…"`.
+4. **Settings row** (SQL editor), the same secret:
+   `insert into public.photo_purge_settings (function_url, auth_secret) values ('https://<project>.supabase.co/functions/v1/purge-photos', '<PURGE_SECRET>') on conflict (id) do update set function_url = excluded.function_url, auth_secret = excluded.auth_secret, updated_at = now();`
+
+The `photo-purge` cron runs at 03:17 Manila; check the function's logs for "removed N".
+
+KYC retention (F1.16, ADR-055) uses the same function and secret: migration `20260108090000` adds cron
+`kyc-purge` (03:47 Manila), which posts `{"job":"kyc"}`. After `db push`, redeploy `purge-photos`; nothing else to set.
+
 Then confirm the `kyc-documents` and `errand-receipts` buckets, the pg_cron jobs
-(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`, `expire-customer-vouchers`, `xendit-sweep`, `xendit-daily`) and promote the first admin — see
+(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`, `expire-customer-vouchers`, `xendit-sweep`, `xendit-daily`, `photo-purge`, `kyc-purge`) and promote the first admin — see
 [`supabase/README.md`](./supabase/README.md).
 
 Vouchers (F9.1) need one Vault secret before the welcome claim works — a long random string, never committed:
@@ -198,6 +281,13 @@ server-only. No map key is needed (OpenFreeMap, ADR-025).
 ```bash
 pnpm --filter @norte/web-admin dev
 ```
+
+**Hosted (since 2026-12-26, ADR-059):** https://norte-admin-weld.vercel.app — Vercel project `norte-admin` (team "Norte",
+account norte.support), root `apps/web-admin`, functions in Tokyo (`hnd1`, next to Supabase `ap-northeast-1`).
+Every push to `main` deploys it; other branches get preview links. Environment variables live in Vercel → Project →
+Settings: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (public) and `SUPABASE_SERVICE_ROLE_KEY`
+(sensitive, Production + Preview; never in the repo). `/pay/return` (Xendit) must stay public: Vercel's deployment
+protection covers previews only.
 
 Sign in at `/login` with a user whose `profiles.role = 'admin'`
 ([first admin steps](./supabase/README.md#first-admin-user-web-admin)). Delivery fares are set

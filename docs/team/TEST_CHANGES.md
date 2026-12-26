@@ -9,6 +9,26 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-26 · `apps/web-admin/e2e/admin.spec.ts` · "KYC queue shows the pending rider and approves a document" · the queue is now a table and the photos are in the rider's sheet (ADR-062): the test opens Review first. Same assertions
+
+- 2026-12-26 · `apps/web-admin/e2e/admin.spec.ts` · "Customers: suspend with a reason, then reinstate" · Reinstate now asks for confirmation (ADR-062): the test also presses Reinstate customer. Same assertions
+
+- 2026-12-26 · `apps/web-admin/e2e/admin.spec.ts` · "Errands: resolve the to-settle case with customer at fault" · the list moved to the To settle tab (ADR-062): the test opens `/errands?tab=to-settle`. Same assertions
+
+- 2026-12-26 · `apps/web-admin/e2e/admin.spec.ts` · "Settings: save new-customer trust numbers" · the form is now in a dialog that closes on save (ADR-062): the test opens Edit, and reads "Saved." from the page message
+
+- 2026-12-26 · `apps/web-admin/e2e/admin.spec.ts` · "Finance: add an expense once, then void it" · the form is now in a dialog (ADR-062): Add expense opens it and Save expense is the double-clicked button. The Expenses tile is matched from its start, since "income minus expenses" matched too. Same assertions
+
+- 2026-12-25 · `supabase/tests/permission_matrix.test.sql` · expected functions list · eight rows added for 20260108090000 (`kyc_purge_candidates`, `kyc_purge_begin`, `kyc_purge_finish` service; `kyc_purge_due`, `kyc_purge_in_progress`, `kyc_purge_dispatch` and the two guard triggers internal). No assertion changed
+
+- 2026-12-25 · `packages/shared/src/domain/kyc-events.test.ts` · "matches the rider_kyc_events check constraint" · `kyc_purged` added to the expected list: the constraint gained the event in 20260108090000 (F1.16). Deliberate; nothing removed
+
+- 2026-12-25 · `supabase/tests/permission_matrix.test.sql` · expected functions list · two rows added for 20260107090000 (`photo_purge_candidates` service, `photo_purge_dispatch` internal). No assertion changed
+
+- 2026-12-25 · `supabase/tests/rider_trust_lock.test.sql` · "implausible expiry refused on save" · the input date is Manila's today + 7306, not `current_date` (UTC) + 7306. Since 20260103110000 the check compares against Manila's date, so from 00:00 to 08:00 Manila the UTC-based date landed exactly on the limit and the test failed. Assertion unchanged
+
+- 2026-12-25 · `supabase/tests/permission_matrix.test.sql` · expected functions list · four rows added for 20260106090000 (`account_delete` service; `profiles_guard_deletion`, `rider_profiles_guard_deletion` and `refuse_deleted_profile` internal). No row or assertion changed
+
 - 2026-12-23 · `apps/web-admin/src/lib/friendly-error-fares.test.ts` · "The fare changed since you opened it. Reload and review again." · the stale-fare message now points to the Start again from the latest fare button (added in #102) instead of "Refresh the page"; expected regex changed to match. `apps/mobile/src/lib/zone-fare.test.ts` · mock only · `select`/`eq`/`from` now record their calls for the new filter test; existing assertions unchanged
 
 - 2026-12-19 · `apps/mobile/.maestro/subflows/rider-accept.yaml` · accept step · with a job in progress Accept is now off with "Finish your current job…" (one job at a time); the step taps Accept only when that line is not shown. Assertions unchanged

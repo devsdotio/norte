@@ -1,41 +1,45 @@
 import { centavosToPhp, topupStatusAdminLabel } from "@norte/shared";
+import { Banknote, CalendarCheck, Clock, CreditCard, Hash, Percent, Phone, UserRound, Wallet } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
+import { Details, KeyFacts, Person, SheetSection } from "@/components/ui/details";
+import { statusIcon } from "@/components/ui/icons";
+import { DetailsSheet } from "@/components/ui/modal";
+import { Notice } from "@/components/ui/notice";
+import { TableFrame, rowActions, tableBody, tableHead } from "@/components/ui/table";
 import {
   reconciliationItemLabel,
   type ReconciliationItemRow,
   type XenditTopupRow,
 } from "@/lib/admin/credit";
+import { formatPhone } from "@/lib/utils";
 
 import { peso, when } from "./money";
 import { ReconciliationResolveControl } from "./reconciliation-resolve-control";
 import { TopupResolveControl } from "./topup-resolve-control";
 import { canCreditReview, topupStatusTone } from "./xendit-topup";
 
-function Rider({ row }: { row: XenditTopupRow }) {
-  return (
-    <>
-      <span className="font-semibold">{row.riderName}</span>
-      {row.riderPhone ? <span className="block text-xs text-ink-muted">{row.riderPhone}</span> : null}
-    </>
-  );
-}
-
 function optionalPeso(centavos: number | null): string {
   return centavos === null ? "—" : peso(centavos);
 }
 
-/** The paid amount, when Xendit's differs from the request or wasn't in PHP. */
-function Paid({ row }: { row: XenditTopupRow }) {
-  if (row.paidAmountCentavos === null) return null;
+function paidAmount(row: XenditTopupRow): string {
+  if (row.paidAmountCentavos === null) return "—";
+  return row.paidCurrency !== null && row.paidCurrency !== "PHP"
+    ? `${centavosToPhp(row.paidAmountCentavos).toFixed(2)} ${row.paidCurrency}`
+    : peso(row.paidAmountCentavos);
+}
+
+/** Xendit's paid amount differs from the request or wasn't in PHP. */
+function paidDiffers(row: XenditTopupRow): boolean {
+  if (row.paidAmountCentavos === null) return false;
   const otherCurrency = row.paidCurrency !== null && row.paidCurrency !== "PHP";
-  if (row.paidAmountCentavos === row.amountCentavos && !otherCurrency) return null;
-  return (
-    <span className="block text-xs text-warning">
-      paid {otherCurrency ? `${centavosToPhp(row.paidAmountCentavos).toFixed(2)} ${row.paidCurrency}` : peso(row.paidAmountCentavos)}
-    </span>
-  );
+  return row.paidAmountCentavos !== row.amountCentavos || otherCurrency;
+}
+
+function Paid({ row }: { row: XenditTopupRow }) {
+  if (!paidDiffers(row)) return null;
+  return <span className="block text-xs font-normal text-warning">paid {paidAmount(row)}</span>;
 }
 
 /** The latest Xendit payments, newest first (F6.3). Credited by Norte on Xendit's confirmation; nothing to approve. */
@@ -44,35 +48,83 @@ export function XenditTopupsTable({ rows }: { rows: XenditTopupRow[] }) {
     <TableFrame minWidth={860} label="Xendit payments">
       <thead className={tableHead}>
         <tr>
-          <th>Started</th>
           <th>Rider</th>
-          <th className="text-right">Amount</th>
+          <th>Started</th>
           <th>Status</th>
-          <th>Paid at</th>
+          <th className="text-right">Amount</th>
           <th className="text-right">Xendit fee</th>
-          <th>Flag</th>
         </tr>
       </thead>
       <tbody className={tableBody}>
-        {rows.map((row) => (
-          <tr key={row.id}>
-            <td className="text-ink-muted">{when(row.createdAt)}</td>
-            <td>
-              <Rider row={row} />
-            </td>
-            <td className="text-right tabular-nums">
-              {peso(row.amountCentavos)}
-              <Paid row={row} />
-            </td>
-            <td>
-              <Badge tone={topupStatusTone(row.status)}>{topupStatusAdminLabel[row.status]}</Badge>
-              {row.resolvedNote ? <span className="mt-0.5 block text-xs text-ink-muted">“{row.resolvedNote}”</span> : null}
-            </td>
-            <td className="text-ink-muted">{row.paidAt ? when(row.paidAt) : "—"}</td>
-            <td className="text-right tabular-nums text-ink-muted">{optionalPeso(row.feeCentavos)}</td>
-            <td className="max-w-56 text-xs text-ink-muted">{row.flag ?? "—"}</td>
-          </tr>
-        ))}
+        {rows.map((row) => {
+          const status = <Badge tone={topupStatusTone(row.status)} icon={statusIcon[row.status]}>{topupStatusAdminLabel[row.status]}</Badge>;
+          return (
+            <tr key={row.id}>
+              <td>
+                <DetailsSheet
+                  trigger={<Person avatar name={row.riderName} phone={row.riderPhone} />}
+                  icon={<CreditCard />}
+                  title={`${peso(row.amountCentavos)} from ${row.riderName}`}
+                  description={status}
+                >
+                  {row.flag ? (
+                    <Notice tone="warning" title="What didn't match" className="mb-5">
+                      {row.flag}
+                    </Notice>
+                  ) : null}
+                  <SheetSection icon={Banknote} title="Payment">
+                    <KeyFacts
+                      items={[
+                        { icon: Wallet, label: "Asked for", value: peso(row.amountCentavos) },
+                        {
+                          icon: Banknote,
+                          label: "Paid",
+                          value: row.paidAmountCentavos === null ? "—" : paidAmount(row),
+                          note: paidDiffers(row) ? "not the same amount" : row.paidAmountCentavos === null ? "not paid yet" : "matches",
+                          tone: paidDiffers(row) ? "warning" : row.paidAmountCentavos === null ? "default" : "success",
+                        },
+                        { icon: Percent, label: "Xendit fee", value: optionalPeso(row.feeCentavos), note: "Norte pays" },
+                      ]}
+                    />
+                    <Details
+                      className="mt-4"
+                      items={[
+                        ["Started", when(row.createdAt), Clock],
+                        ["Paid", row.paidAt ? when(row.paidAt) : "—", CalendarCheck],
+                        ["Note", row.resolvedNote],
+                        [
+                          "Xendit payment",
+                          row.paymentRequestId ? (
+                            <span key="id" className="break-all font-mono text-xs">{row.paymentRequestId}</span>
+                          ) : null,
+                          Hash,
+                        ],
+                      ]}
+                    />
+                  </SheetSection>
+                  <SheetSection icon={UserRound} title="Rider">
+                    <Details
+                      items={[
+                        ["Name", row.riderName, UserRound],
+                        ["Phone", row.riderPhone ? formatPhone(row.riderPhone) : null, Phone],
+                      ]}
+                    />
+                  </SheetSection>
+                </DetailsSheet>
+              </td>
+              <td className="text-ink-muted">{when(row.createdAt)}</td>
+              <td>
+                {status}
+                {row.flag ? <span className="mt-0.5 block max-w-56 truncate text-xs text-ink-muted">{row.flag}</span> : null}
+              </td>
+              <td className="text-right font-semibold tabular-nums">
+                {peso(row.amountCentavos)}
+                <Paid row={row} />
+              </td>
+              <td className="text-right tabular-nums text-ink-muted">{optionalPeso(row.feeCentavos)}</td>
+            </tr>
+          );
+        })}
       </tbody>
     </TableFrame>
   );
@@ -88,7 +140,7 @@ export function TopupsInReviewTable({ rows }: { rows: XenditTopupRow[] }) {
           <th>Rider</th>
           <th className="text-right">Amount</th>
           <th>What didn&apos;t match</th>
-          <th className="text-right">
+          <th>
             <span className="sr-only">Actions</span>
           </th>
         </tr>
@@ -98,21 +150,24 @@ export function TopupsInReviewTable({ rows }: { rows: XenditTopupRow[] }) {
           <tr key={row.id}>
             <td className="text-ink-muted">{when(row.createdAt)}</td>
             <td>
-              <Rider row={row} />
+              <Person avatar name={row.riderName} phone={row.riderPhone} />
             </td>
             <td className="text-right font-semibold tabular-nums">
               {peso(row.amountCentavos)}
               <Paid row={row} />
             </td>
             <td className="max-w-64 text-xs text-ink">
-              {row.flag ?? "—"}
+              <Badge tone="warning" className="whitespace-normal">
+                {row.flag ?? "Not said"}
+              </Badge>
               {row.paymentRequestId ? (
                 <span className="mt-0.5 block font-mono text-[11px] text-ink-muted">{row.paymentRequestId}</span>
               ) : null}
             </td>
-            <td className="text-right">
+            <td className={rowActions}>
               <TopupResolveControl
                 topupId={row.id}
+                riderName={row.riderName}
                 paidAmountCentavos={row.paidAmountCentavos}
                 canCredit={canCreditReview(row)}
               />
@@ -135,7 +190,7 @@ export function ReconciliationItemsTable({ rows }: { rows: ReconciliationItemRow
           <th>Xendit payment</th>
           <th className="text-right">Xendit</th>
           <th className="text-right">Norte</th>
-          <th className="text-right">
+          <th>
             <span className="sr-only">Actions</span>
           </th>
         </tr>
@@ -148,10 +203,13 @@ export function ReconciliationItemsTable({ rows }: { rows: ReconciliationItemRow
               <Badge tone="warning">{row.kind ? reconciliationItemLabel[row.kind] : row.rawKind}</Badge>
             </td>
             <td className="font-mono text-[11px] text-ink-muted">{row.paymentRequestId ?? "—"}</td>
-            <td className="text-right tabular-nums">{optionalPeso(row.xenditAmountCentavos)}</td>
-            <td className="text-right tabular-nums">{optionalPeso(row.norteAmountCentavos)}</td>
-            <td className="text-right">
-              <ReconciliationResolveControl itemId={row.id} />
+            <td className="text-right font-semibold tabular-nums">{optionalPeso(row.xenditAmountCentavos)}</td>
+            <td className="text-right font-semibold tabular-nums">{optionalPeso(row.norteAmountCentavos)}</td>
+            <td className={rowActions}>
+              <ReconciliationResolveControl
+                itemId={row.id}
+                finding={row.kind ? reconciliationItemLabel[row.kind] : row.rawKind}
+              />
             </td>
           </tr>
         ))}

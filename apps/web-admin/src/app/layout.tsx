@@ -11,7 +11,7 @@ const figtree = Figtree({
 });
 
 export const metadata: Metadata = {
-  title: "Norte Admin",
+  title: { default: "Norte Admin", template: "%s · Norte Admin" },
   description: "Bogo pilot operations — KYC, errands, zones",
 };
 

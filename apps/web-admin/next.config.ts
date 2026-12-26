@@ -6,6 +6,11 @@ const sharedEntry = path.resolve(process.cwd(), "../../packages/shared/src/index
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@norte/shared"],
+  experimental: {
+    // Going back to an admin page within 5 minutes shows it at once from the browser's memory. Saving anything,
+    // signing out, reloading, or clicking the current page in the sidebar clears it.
+    staleTimes: { dynamic: 300 },
+  },
   webpack: (config) => {
     config.resolve.alias = {
       ...config.resolve.alias,

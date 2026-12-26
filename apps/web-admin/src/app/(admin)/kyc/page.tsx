@@ -1,13 +1,16 @@
 import { KycStatus } from "@norte/shared";
 
+import { CircleX, FileClock, Undo2 } from "lucide-react";
+
 import { AdminHeader } from "@/components/admin/header";
 import { KycQueueTable } from "@/components/kyc/kyc-queue-table";
-import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { fetchKycDocumentsForRiders, fetchRiderVehicleDetails } from "@/lib/admin/kyc-documents";
 import { fetchKycReuseFlags } from "@/lib/admin/kyc-duplicates";
 import { fetchKycQueue } from "@/lib/admin/kyc";
 import { friendlyAdminError } from "@/lib/friendly-error";
+
+export const metadata = { title: "KYC queue" };
 
 export default async function KycPage() {
   let rows: Awaited<ReturnType<typeof fetchKycQueue>> = [];
@@ -44,36 +47,28 @@ export default async function KycPage() {
             : [
                 {
                   label: "Waiting for review",
+                  icon: FileClock,
                   value: String(count(KycStatus.Pending)),
                   note: "new or updated",
                   tone: count(KycStatus.Pending) > 0 ? "accent" : "default",
                 },
-                { label: "Sent back", value: String(count(KycStatus.Resubmit)), note: "waiting on the rider" },
-                { label: "Rejected", value: String(count(KycStatus.Rejected)), note: "kept here so it can be undone" },
+                { label: "Sent back", icon: Undo2, value: String(count(KycStatus.Resubmit)), note: "waiting on the rider" },
+                { label: "Rejected", icon: CircleX, value: String(count(KycStatus.Rejected)), note: "kept here so it can be undone" },
               ]
         }
       />
-      <Card>
-        <CardTitle className="mb-1">Riders awaiting review</CardTitle>
-        <p className="max-w-3xl text-xs text-ink-muted">
-          Open a rider&apos;s photos to zoom, rotate and compare them side by side with what they
-          typed. Approve every photo, then the rider. ID, license or plate numbers already held by
-          another rider are blocked on submit; duplicate flags are extra hints. Rejected riders stay
-          here so a mistake can be undone.
-        </p>
-        {loadError ? (
-          <Notice tone="danger" title="Couldn't load the KYC queue" className="mt-4">
-            {loadError}
-          </Notice>
-        ) : (
-          <KycQueueTable
-            rows={rows}
-            documentsByRider={documentsByRider}
-            vehicleByRider={vehicleByRider}
-            reuseByRider={reuseByRider}
-          />
-        )}
-      </Card>
+      {loadError ? (
+        <Notice tone="danger" title="Couldn't load the KYC queue">
+          {loadError}
+        </Notice>
+      ) : (
+        <KycQueueTable
+          rows={rows}
+          documentsByRider={documentsByRider}
+          vehicleByRider={vehicleByRider}
+          reuseByRider={reuseByRider}
+        />
+      )}
     </>
   );
 }

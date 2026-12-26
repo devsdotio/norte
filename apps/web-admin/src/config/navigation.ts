@@ -1,5 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Activity,
+  ChartColumn,
   ClipboardList,
   LayoutDashboard,
   MapPinned,
@@ -15,19 +17,23 @@ export type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Heading this item sits under in the sidebar. */
+  group: "Operations" | "Fleet" | "Money" | "Setup";
   badge?: number;
 };
 
 export const adminNav: NavItem[] = [
-  { href: "/", label: "Overview", icon: LayoutDashboard },
-  { href: "/errands", label: "Errands", icon: ClipboardList },
-  { href: "/customers", label: "Customers", icon: UserRound },
-  { href: "/riders", label: "Riders", icon: Users },
-  { href: "/kyc", label: "KYC queue", icon: ShieldCheck },
-  { href: "/topups", label: "Top-ups", icon: Wallet },
-  { href: "/promos", label: "Promos", icon: Ticket },
-  { href: "/zones", label: "Zones & fares", icon: MapPinned },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/", label: "Overview", icon: LayoutDashboard, group: "Operations" },
+  { href: "/errands", label: "Errands", icon: ClipboardList, group: "Operations" },
+  { href: "/customers", label: "Customers", icon: UserRound, group: "Operations" },
+  { href: "/riders", label: "Riders", icon: Users, group: "Fleet" },
+  { href: "/kyc", label: "KYC queue", icon: ShieldCheck, group: "Fleet" },
+  { href: "/topups", label: "Top-ups", icon: Wallet, group: "Money" },
+  { href: "/promos", label: "Promos", icon: Ticket, group: "Money" },
+  { href: "/finance", label: "Finance", icon: ChartColumn, group: "Money" },
+  { href: "/zones", label: "Zones & fares", icon: MapPinned, group: "Setup" },
+  { href: "/monitoring", label: "Monitoring", icon: Activity, group: "Setup" },
+  { href: "/settings", label: "Settings", icon: Settings, group: "Setup" },
 ];
 
 export const adminPilotTagline = "Bogo City · Phase 1";

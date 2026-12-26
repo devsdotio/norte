@@ -14,6 +14,7 @@ import { PROTOTYPE_MODE, protoDelay } from "@/prototype/mode";
 
 import { appLockStore } from "./app-lock-store";
 import { pushRegistration } from "./push";
+import { stopRiderBackgroundLocation } from "./rider-background-location";
 import { fetchOwnRiderPresence, setRiderOnline } from "./rider-presence";
 import { signOutSteps } from "./sign-out";
 import { clearPlaceSkipped } from "./customer-address";
@@ -106,6 +107,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
       setSession(next);
+      // Signed out, or the session was lost: never keep sharing a location (F5.3).
+      if (!next) void stopRiderBackgroundLocation();
     });
 
     return () => {

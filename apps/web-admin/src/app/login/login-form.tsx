@@ -11,7 +11,7 @@ type LoginFormProps = {
 };
 
 const inputClass =
-  "peer h-12 w-full rounded-2xl border border-transparent bg-surface-muted pl-11 pr-4 text-base text-ink shadow-well outline-none transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none focus:ring-4 focus:ring-info/15 focus-visible:outline-none aria-[invalid=true]:border-danger sm:text-sm";
+  "peer h-12 w-full rounded-2xl border border-field bg-surface-card pl-11 pr-4 text-base text-ink outline-none transition duration-fast placeholder:text-ink-subtle focus:border-info focus:ring-4 focus:ring-info/15 focus-visible:outline-none aria-[invalid=true]:border-danger sm:text-sm";
 
 const iconClass =
   "pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle transition duration-fast peer-focus:text-info";

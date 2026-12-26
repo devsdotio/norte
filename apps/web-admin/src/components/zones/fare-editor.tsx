@@ -12,13 +12,15 @@ import {
   type FareConfig,
   type FareConfigErrors,
 } from "@norte/shared";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, ReceiptText, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 
 import { saveZoneFareAction } from "@/app/(admin)/zones/actions";
 import { peso } from "@/components/credit/money";
 import { Button } from "@/components/ui/button";
-import { Notice } from "@/components/ui/notice";
+import { inputClass, labelClass, textareaClass } from "@/components/ui/field";
+import { Modal } from "@/components/ui/modal";
+import { toast } from "@/components/ui/toast";
 import { FareReviewStep } from "@/components/zones/fare-review-step";
 import {
   FARE_REASON_MAX,
@@ -28,11 +30,6 @@ import {
   fareReasonLength,
 } from "@/lib/admin/fare-review";
 import { cn } from "@/lib/utils";
-
-const inputClass =
-  "h-10 w-full rounded-xl border border-transparent bg-surface-muted px-3 text-sm text-ink shadow-well outline-none " +
-  "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none " +
-  "focus:ring-4 focus:ring-info/15 aria-[invalid=true]:border-danger";
 
 /** Text the admin types, kept as text so a half-typed number is not lost. */
 type Draft = {
@@ -119,7 +116,7 @@ function Field({
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-xs font-semibold text-ink">
+      <label htmlFor={id} className={labelClass}>
         {label}
         {unit ? <span className="font-normal text-ink-muted"> ({unit})</span> : null}
       </label>
@@ -134,7 +131,7 @@ function Field({
         className={inputClass}
       />
       {error || hint ? (
-        <p id={`${id}-msg`} className={cn("mt-1 text-[11px] leading-snug", error ? "text-danger" : "text-ink-muted")}>
+        <p id={`${id}-msg`} className={cn("mt-1 text-xs leading-snug", error ? "text-danger" : "text-ink-muted")}>
           {error ?? hint}
         </p>
       ) : null}
@@ -166,7 +163,7 @@ function Segmented<T extends string>({
             onClick={() => onChange(key)}
             className={cn(
               "h-9 rounded-xl px-3 text-xs font-semibold transition duration-fast",
-              value === key ? "bg-primary text-primary-fg shadow-button-primary" : "bg-surface-muted text-ink-muted shadow-well hover:text-ink",
+              value === key ? "bg-primary text-primary-fg" : "bg-surface-muted text-ink-muted shadow-rim hover:text-ink",
             )}
           >
             {options[key]}
@@ -184,8 +181,8 @@ function FeeGrid({ config, label }: { config: FareConfig; label: string }) {
       {FARE_REVIEW_KM.map((k) => {
         const fee = computeDeliveryFeeCentavos(config, k * 1000);
         return (
-          <div key={k} className="rounded-xl bg-surface-card px-2 py-1.5 text-center shadow-well">
-            <dt className="text-[11px] text-ink-muted">{k} km</dt>
+          <div key={k} className="rounded-xl bg-surface-card px-2 py-1.5 text-center shadow-rim">
+            <dt className="text-xs text-ink-muted">{k} km</dt>
             <dd className="text-sm font-semibold text-ink">{fee == null ? "—" : peso(fee)}</dd>
           </div>
         );
@@ -201,7 +198,7 @@ type Step = "view" | "edit" | "review";
 type Base = { versionId: string; config: FareConfig };
 
 /**
- * One zone's fare rules (F7.5, ADR-026), read-only until **Change fare**. A change needs a reason,
+ * One zone's fare rules (F7.5, ADR-026), read-only until **Change fare** opens its dialog. A change needs a reason,
  * a review of old → new and the zone's name typed to confirm; `admin_set_zone_fare` enforces the
  * same. Every save appends a version; errands already priced keep their fee. Validation mirrors
  * the server's, and the preview uses the same pricing rule as quotes.
@@ -220,12 +217,10 @@ export function FareEditor({
 }) {
   const [step, setStep] = useState<Step>("view");
   const rootRef = useRef<HTMLDivElement>(null);
-  const firstRender = useRef(true);
   const [base, setBase] = useState<Base>({ versionId, config: initial });
   const [draft, setDraft] = useState<Draft>(() => toDraft(initial));
   const [note, setNote] = useState("");
   const [confirmText, setConfirmText] = useState("");
-  const [saved, setSaved] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const noteId = useId();
@@ -239,15 +234,11 @@ export function FareEditor({
   const reasonLength = fareReasonLength(note);
   const reasonOk = reasonLength >= FARE_REASON_MIN && reasonLength <= FARE_REASON_MAX;
 
-  // The button that was pressed unmounts on every step change: move focus to the new step's heading
-  // (or the "Saved" notice) so keyboard and screen-reader users keep their place. Not on page load.
+  // The button that was pressed goes away between edit and review: move focus to the new step's heading so
+  // keyboard and screen-reader users keep their place. Closing gives focus back to Change fare.
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
     rootRef.current?.querySelector<HTMLElement>("[data-step-heading]")?.focus();
-  }, [step, saved]);
+  }, [step]);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
@@ -260,7 +251,6 @@ export function FareEditor({
     setNote("");
     setConfirmText("");
     setServerError(null);
-    setSaved(false);
     setStep("edit");
   }
 
@@ -286,65 +276,13 @@ export function FareEditor({
       setNote("");
       setConfirmText("");
       setStep("view");
-      setSaved(true);
+      toast(`Saved. New quotes for ${zoneName} use this fare; errands already priced keep their fee.`);
     });
   }
 
-  if (step === "view") {
-    return (
-      <div ref={rootRef} className="space-y-4">
-        <div className="rounded-2xl bg-surface-muted/60 p-3">
-          <p className="text-xs font-semibold text-ink">Fee by distance now</p>
-          <FeeGrid config={initial} label="Current fee by distance" />
-          <p className="mt-2 text-[11px] text-ink-muted">{describeServiceFee(initial.serviceFeeBands)}.</p>
-        </div>
-        {saved ? (
-          <div data-step-heading tabIndex={-1} className="outline-none">
-            <Notice tone="success">
-            Saved. New quotes for {zoneName} use this fare; errands already priced keep their fee. The new version is
-            in History below.
-            </Notice>
-          </div>
-        ) : null}
-        <div className="flex justify-end">
-          <Button variant="outline" onClick={startChange}>
-            <Pencil aria-hidden />
-            Change fare
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  if (step === "review" && review) {
-    return (
-      <div ref={rootRef}>
-      <FareReviewStep
-        zoneName={zoneName}
-        rules={review.rules}
-        rows={review.rows}
-        warnings={review.warnings}
-        reason={note}
-        confirmText={confirmText}
-        onConfirmTextChange={setConfirmText}
-        onBack={() => {
-          setServerError(null);
-          setStep("edit");
-        }}
-        onCancel={cancel}
-        onSave={save}
-        saving={pending}
-        error={serverError}
-        // A refused save revalidates the page; a newer versionId means this review can never be saved.
-        onStartAgain={versionId !== base.versionId ? startChange : undefined}
-      />
-      </div>
-    );
-  }
-
-  return (
-    <div ref={rootRef} className="space-y-4">
-      <h3 data-step-heading tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-ink-muted outline-none">
+  const editStep = (
+    <div className="space-y-5">
+      <h3 data-step-heading tabIndex={-1} className="text-sm font-semibold text-ink outline-none">
         Step 1 of 3 · Edit the fare
       </h3>
       <Segmented
@@ -425,7 +363,7 @@ export function FareEditor({
               </li>
             ))}
           </ul>
-          {errors.bands ? <p className="mt-1 text-[11px] text-danger">{errors.bands}</p> : null}
+          {errors.bands ? <p className="mt-1 text-xs text-danger">{errors.bands}</p> : null}
           <Button
             size="sm"
             variant="outline"
@@ -446,7 +384,7 @@ export function FareEditor({
         onChange={(v) => set("distanceBasis", v)}
       />
       {draft.distanceBasis === DistanceBasis.RiderStoreDropoff ? (
-        <p className="-mt-2 text-[11px] text-ink-muted">
+        <p className="-mt-2 text-xs text-ink-muted">
           Each rider in the customer&apos;s list then shows their own fee; picking the rider locks it.
         </p>
       ) : null}
@@ -455,17 +393,17 @@ export function FareEditor({
         <summary className="cursor-pointer text-xs font-semibold text-ink">Limits and rounding</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <Field label="Minimum fee" unit="₱" value={draft.min} onChange={(v) => set("min", v)} error={errors.minFeeCentavos} placeholder="0" />
-          <Field label="Maximum fee" unit="₱" value={draft.max} onChange={(v) => set("max", v)} error={errors.maxFeeCentavos} hint="Empty = no cap" />
-          <Field label="Round up to" unit="₱" value={draft.rounding} onChange={(v) => set("rounding", v)} error={errors.roundingStepCentavos} hint="e.g. 5 = nearest ₱5" />
-          <Field label="Longest delivery" unit="km" value={draft.maxKm} onChange={(v) => set("maxKm", v)} error={errors.maxDistanceMeters} hint="No quote beyond this" />
-          <Field label="Pabili, any nearby store" unit="₱" value={draft.noStore} onChange={(v) => set("noStore", v)} error={errors.noStoreFeeCentavos} hint="When there is no store pin" />
-          <Field label="Road factor" value={draft.roadFactor} onChange={(v) => set("roadFactor", v)} error={errors.roadFactorPermille} hint="Straight line × this if Google can't answer" />
+          <Field label="Maximum fee" unit="₱" value={draft.max} onChange={(v) => set("max", v)} error={errors.maxFeeCentavos} placeholder="No cap" hint="Empty = no cap" />
+          <Field label="Round up to" unit="₱" value={draft.rounding} onChange={(v) => set("rounding", v)} error={errors.roundingStepCentavos} placeholder="e.g. 5" hint="e.g. 5 = nearest ₱5" />
+          <Field label="Longest delivery" unit="km" value={draft.maxKm} onChange={(v) => set("maxKm", v)} error={errors.maxDistanceMeters} placeholder="e.g. 15" hint="No quote beyond this" />
+          <Field label="Pabili, any nearby store" unit="₱" value={draft.noStore} onChange={(v) => set("noStore", v)} error={errors.noStoreFeeCentavos} placeholder="e.g. 55" hint="When there is no store pin" />
+          <Field label="Road factor" value={draft.roadFactor} onChange={(v) => set("roadFactor", v)} error={errors.roadFactorPermille} placeholder="e.g. 1.3" hint="Straight line × this if Google can't answer" />
         </div>
       </details>
 
       <div>
         <p className="text-xs font-semibold text-ink">Pabili service fee</p>
-        <p className="mb-1 text-[11px] text-ink-muted">
+        <p className="mb-1 text-xs text-ink-muted">
           By the customer&apos;s item budget. All of it goes to the rider; no commission is taken from it. No bands = no
           service fee.
         </p>
@@ -503,7 +441,7 @@ export function FareEditor({
             </li>
           ))}
         </ul>
-        {errors.serviceFeeBands ? <p className="mt-1 text-[11px] text-danger">{errors.serviceFeeBands}</p> : null}
+        {errors.serviceFeeBands ? <p className="mt-1 text-xs text-danger">{errors.serviceFeeBands}</p> : null}
         <Button
           size="sm"
           variant="outline"
@@ -514,7 +452,7 @@ export function FareEditor({
           <Plus aria-hidden />
           Add service fee band
         </Button>
-        {valid ? <p className="mt-1 text-[11px] text-ink-muted">{describeServiceFee(config.serviceFeeBands)}.</p> : null}
+        {valid ? <p className="mt-1 text-xs text-ink-muted">{describeServiceFee(config.serviceFeeBands)}.</p> : null}
       </div>
 
       <div className="rounded-2xl bg-surface-muted/60 p-3">
@@ -524,7 +462,7 @@ export function FareEditor({
       </div>
 
       <div>
-        <label htmlFor={noteId} className="mb-1 block text-xs font-semibold text-ink">
+        <label htmlFor={noteId} className={labelClass}>
           Why the change
         </label>
         <textarea
@@ -536,16 +474,12 @@ export function FareEditor({
           placeholder="e.g. Pilot review: riders asked for ₱3 per km from January."
           aria-describedby={`${noteId}-count`}
           aria-invalid={reasonLength > FARE_REASON_MAX ? true : undefined}
-          className={cn(
-            "w-full resize-y rounded-xl border border-transparent bg-surface-muted p-2.5 text-sm text-ink shadow-well outline-none",
-            "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none",
-            "focus:ring-4 focus:ring-info/15 aria-[invalid=true]:border-danger",
-          )}
+          className={textareaClass}
         />
         <p
           id={`${noteId}-count`}
           aria-live="polite"
-          className={cn("mt-1 text-[11px] leading-snug", reasonLength > FARE_REASON_MAX ? "text-danger" : "text-ink-muted")}
+          className={cn("mt-1 text-xs leading-snug", reasonLength > FARE_REASON_MAX ? "text-danger" : "text-ink-muted")}
         >
           {reasonLength < FARE_REASON_MIN
             ? `Required. ${FARE_REASON_MIN - reasonLength} more character${FARE_REASON_MIN - reasonLength === 1 ? "" : "s"} needed.`
@@ -556,7 +490,7 @@ export function FareEditor({
       </div>
 
       {valid && !changed ? (
-        <p className="text-[11px] text-ink-muted">This is the same as the current fare. Change a value to review it.</p>
+        <p className="text-xs text-ink-muted">This is the same as the current fare. Change a value to review it.</p>
       ) : null}
 
       <div className="flex justify-end gap-2">
@@ -568,5 +502,55 @@ export function FareEditor({
         </Button>
       </div>
     </div>
+  );
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-ink">Fee by distance now</h3>
+        <Button size="sm" variant="outline" onClick={startChange}>
+          <Pencil aria-hidden />
+          Change fare
+        </Button>
+      </div>
+      <FeeGrid config={initial} label="Current fee by distance" />
+      <p className="mt-3 text-xs text-ink-muted">{describeServiceFee(initial.serviceFeeBands)}.</p>
+      {step === "view" ? null : (
+        <Modal
+          size="xl"
+          icon={<ReceiptText />}
+          title={`Change the fare for ${zoneName}`}
+          description="New quotes use it as soon as you save. Errands already priced keep their fee."
+          busy={pending}
+          onClose={cancel}
+        >
+          <div ref={rootRef}>
+            {step === "review" && review ? (
+              <FareReviewStep
+                zoneName={zoneName}
+                rules={review.rules}
+                rows={review.rows}
+                warnings={review.warnings}
+                reason={note}
+                confirmText={confirmText}
+                onConfirmTextChange={setConfirmText}
+                onBack={() => {
+                  setServerError(null);
+                  setStep("edit");
+                }}
+                onCancel={cancel}
+                onSave={save}
+                saving={pending}
+                error={serverError}
+                // A refused save revalidates the page; a newer versionId means this review can never be saved.
+                onStartAgain={versionId !== base.versionId ? startChange : undefined}
+              />
+            ) : (
+              editStep
+            )}
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }

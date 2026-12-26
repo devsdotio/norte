@@ -75,7 +75,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 
 | # | Topic | PDF | Repo | Status |
 |---|-------|-----|------|--------|
-| T1 | Driver location | Background GPS via Android foreground service | Foreground only, ~60 s while online (PHASE1_LOCKED) | **DECIDED — repo** for pilot; background = F5.3 |
+| T1 | Driver location | Background GPS via Android foreground service | Android: background via foreground service while online, with "Allow all the time" (ADR-056); iOS and riders without the permission: foreground only, ~60 s | **DECIDED — blueprint** on Android (2026-12-25, F5.3) |
 | T2 | Matching inputs | Tier, radius, **wallet balance** | Zone, distance, KYC, toggles, tier float, settlement mode (`match_riders_nearby`); planned: credit ≥ the job's commission (ADR-028) | ALIGNED; credit check lands with F6.3 |
 | T3 | Mobile libraries | NativeWind, Reanimated, Gesture Handler, FlashList, Zustand, TanStack Query, RHF, MMKV/SQLite, maps, task-manager, notifications, Sentry | Not installed yet; docs previously implied they were | **DECIDED — PDF as target**; `ARCHITECTURE.md` now marks each as installed vs target |
 | T4 | Admin portal | "Admin & Merchant Portal", shadcn/ui, heatmaps | Admin only, hand-rolled UI, no heatmaps | **DECIDED — repo** for Phase 1 (merchant portal = F8.6); shadcn + heatmaps = target |

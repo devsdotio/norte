@@ -460,3 +460,11 @@ verify_jwt = false
 # Called by Postgres (pg_cron + pg_net) with the xendit_settings secret, not a user JWT; the function checks it (F6.3).
 [functions.xendit-reconcile]
 verify_jwt = false
+
+# Called by the app with the user's JWT; the function reads the caller from Auth and deletes that account only (F1.15).
+[functions.delete-account]
+verify_jwt = true
+
+# Called by Postgres (pg_cron + pg_net) with the photo_purge_settings secret, not a user JWT; the function checks it (F7.7).
+[functions.purge-photos]
+verify_jwt = false

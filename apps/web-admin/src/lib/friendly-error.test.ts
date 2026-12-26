@@ -13,6 +13,15 @@ describe("friendlyAdminError", () => {
     expect(friendlyAdminError(new Error("rider not found"), FALLBACK)).toMatch(/couldn't find that rider/i);
   });
 
+  it("only warns when a migration isn't applied yet", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(console.error).mockClear();
+    const missing = "Could not find the function public.admin_finance_months(p_month) in the schema cache";
+    expect(friendlyAdminError(new Error(missing), FALLBACK)).toMatch(/isn't switched on yet/i);
+    expect(warn).toHaveBeenCalledWith("[admin]", missing);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
   it("turns missing admin rights into plain words", () => {
     expect(friendlyAdminError(new Error("admin required"), FALLBACK)).toMatch(/admin access/i);
   });

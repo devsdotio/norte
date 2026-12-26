@@ -9,6 +9,8 @@ export function confirmAction(input: {
   title: string;
   message: string;
   confirmLabel: string;
+  /** Defaults to "Cancel". */
+  cancelLabel?: string;
   destructive?: boolean;
 }): Promise<boolean> {
   if (Platform.OS === "web") {
@@ -23,7 +25,7 @@ export function confirmAction(input: {
       input.title,
       input.message,
       [
-        { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+        { text: input.cancelLabel ?? "Cancel", style: "cancel", onPress: () => resolve(false) },
         {
           text: input.confirmLabel,
           style: input.destructive ? "destructive" : "default",

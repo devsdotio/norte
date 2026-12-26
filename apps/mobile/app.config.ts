@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { withAndroidManifest } from "expo/config-plugins";
+import { withSentry } from "@sentry/react-native/expo";
 
 /** From `eas init` on slug `norte` (README → "Push notifications"). Empty = no EAS project yet. */
 const easProjectId = "448754fa-3529-4892-9efd-b5f04c617dc2";
@@ -28,13 +29,26 @@ function withE2eCleartext(cfg: ExpoConfig): ExpoConfig {
   });
 }
 
-export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
+/**
+ * Crash reporting (Sentry, ADR-058): release builds upload source maps to `norte-wv/norte-mobile` so stack traces
+ * read as source. The upload authenticates with SENTRY_AUTH_TOKEN, an EAS secret (README → Crash reporting).
+ */
+function withSentryUploads(cfg: ExpoConfig): ExpoConfig {
+  return withSentry(cfg, { url: "https://sentry.io/", organization: "norte-wv", project: "norte-mobile" });
+}
+
+export default ({ config }: ConfigContext): ExpoConfig => withSentryUploads(withE2eCleartext({
   ...config,
   name: "Norte",
   slug: "norte",
   // Expo account that owns the EAS project.
   owner: "rrndxx",
+  // Bump this for every store build that changes native code (a new native module, permission or SDK): with the
+  // appVersion policy below, over-the-air updates only reach builds with the same version.
   version: "0.0.1",
+  // EAS Update (values from `eas update:configure`): JS-only fixes reach installed builds without a store release.
+  updates: { url: `https://u.expo.dev/${easProjectId}` },
+  runtimeVersion: { policy: "appVersion" },
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "light",
@@ -52,7 +66,12 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
       "expo-location",
       {
         locationWhenInUsePermission:
-          "Norte uses your location to fill in your barangay and find riders near you, and, while you are online as a rider, so customers can pick you. It is read only while the app is open.",
+          "Norte uses your location to fill in your barangay and find riders near you, and, while you are online as a rider, so customers can pick you.",
+        // F5.3: Android riders who allow "all the time" stay visible while online with Norte closed (foreground service
+        // with a notification). iOS stays foreground-only for the pilot (decided 2026-12-25).
+        isAndroidBackgroundLocationEnabled: true,
+        isAndroidForegroundServiceEnabled: true,
+        isIosBackgroundLocationEnabled: false,
       },
     ],
     [
@@ -89,4 +108,4 @@ export default ({ config }: ConfigContext): ExpoConfig => withE2eCleartext({
   web: {
     favicon: "./assets/favicon.png",
   },
-});
+}));

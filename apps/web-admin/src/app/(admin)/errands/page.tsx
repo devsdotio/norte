@@ -1,3 +1,16 @@
+import {
+  Banknote,
+  CheckCircle2,
+  ClipboardList,
+  HandCoins,
+  Hourglass,
+  KeyRound,
+  ListChecks,
+  MapPinOff,
+  MessageSquareWarning,
+  PackageOpen,
+} from "lucide-react";
+
 import { AdminHeader } from "@/components/admin/header";
 import { BudgetRequestsTable } from "@/components/errands/budget-requests-table";
 import { CancelCasesTable } from "@/components/errands/cancel-cases-table";
@@ -5,19 +18,36 @@ import { ErrandsTable } from "@/components/errands/errands-table";
 import { HandoffReviewsTable } from "@/components/errands/handoff-reviews-table";
 import { MessageReportsTable } from "@/components/errands/message-reports-table";
 import { PinReportsTable } from "@/components/errands/pin-reports-table";
-import { Card, CardTitle } from "@/components/ui/card";
-import { Notice } from "@/components/ui/notice";
+import { filterSelectClass } from "@/components/ui/field";
+import { ListCard } from "@/components/ui/list-card";
+import { EmptyState, Notice } from "@/components/ui/notice";
+import { NoMatches, SearchForm } from "@/components/ui/search-form";
+import { TableCard } from "@/components/ui/table";
+import { Tabs } from "@/components/ui/tabs";
 import { fetchPendingBudgetRequests } from "@/lib/admin/budget-requests";
-import { ACTIVE_ERRAND_STATUSES } from "@/lib/admin/dashboard";
+import { isOpenErrandStatus, RECENT_ERRANDS_SHOWN } from "@/lib/admin/errand-list";
 import { fetchOpenMessageReports } from "@/lib/admin/errand-chat";
-import { fetchOpenCancelCases, fetchReceipts, fetchRecentErrands } from "@/lib/admin/errands";
+import { fetchOpenCancelCases, fetchOpsErrands, fetchReceipts } from "@/lib/admin/errands";
 import { fetchOpenHandoffReviews } from "@/lib/admin/handoff-reviews";
+import { matchesQuery, queryParam } from "@/lib/admin/list-search";
 import { fetchDropoffPhotoUrls, fetchOpenPinReports } from "@/lib/admin/pin-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
-export default async function ErrandsPage() {
+/** The status filter, in the order the select shows it. */
+const SHOW = { open: "Open", delivered: "Delivered", cancelled: "Cancelled" } as const;
+
+export const metadata = { title: "Errands" };
+
+export default async function ErrandsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[]; show?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const query = queryParam(params.q);
+  const show = queryParam(params.show);
   const [errands, cases, pins, reports, budgets, handoffs] = await Promise.allSettled([
-    fetchRecentErrands(),
+    fetchOpsErrands(),
     fetchOpenCancelCases(),
     fetchOpenPinReports(),
     fetchOpenMessageReports(),
@@ -38,7 +68,9 @@ export default async function ErrandsPage() {
     budgets.status === "rejected"
       ? friendlyAdminError(budgets.reason, "We couldn't load the budget requests. Refresh the page to try again.")
       : null;
-  const rows = errands.status === "fulfilled" ? errands.value : [];
+  const rows = errands.status === "fulfilled" ? errands.value.rows : [];
+  const openCount = errands.status === "fulfilled" ? errands.value.openCount : 0;
+  const stuckCount = rows.filter((r) => r.stuck).length;
   const loadError =
     errands.status === "rejected"
       ? friendlyAdminError(errands.reason, "We couldn't load the errands. Refresh the page to try again.")
@@ -70,8 +102,16 @@ export default async function ErrandsPage() {
   const receiptMap = await fetchReceipts(receiptIds).catch(() => null);
   const receipts = Object.fromEntries(receiptMap ?? []);
 
-  const active = rows.filter((r) => (ACTIVE_ERRAND_STATUSES as readonly string[]).includes(r.status)).length;
-  const delivered = rows.filter((r) => r.status === "delivered").length;
+  const waiting = openCases.length + pendingBudgets.length + openHandoffs.length + openPins.length + openReports.length;
+  // A list that couldn't be read looks empty on its tab, so say it above the tabs too.
+  const someError = casesError ?? budgetsError ?? handoffsError ?? pinsError ?? reportsError;
+
+  const filtered = query !== "" || show in SHOW;
+  const shown = rows.filter(
+    (r) =>
+      (show === "open" ? isOpenErrandStatus(r.status) : !(show in SHOW) || r.status === show) &&
+      matchesQuery(query, [r.customerName, r.riderName, r.dropoffLandmark]),
+  );
 
   return (
     <>
@@ -79,31 +119,20 @@ export default async function ErrandsPage() {
         section="Operations"
         title="Errands"
         stats={[
-          { label: "Active now", value: loadError ? "—" : String(active), note: `of the latest ${rows.length}` },
-          { label: "Delivered", value: loadError ? "—" : String(delivered), note: "in this list" },
+          { label: "Open now", icon: PackageOpen, value: loadError ? "—" : String(openCount), note: "every open errand" },
           {
-            label: "To settle",
-            value: casesError ? "—" : String(openCases.length),
-            note: "cancelled after shopping",
-            tone: openCases.length > 0 ? "accent" : "default",
+            label: "Stuck",
+            icon: Hourglass,
+            value: loadError ? "—" : String(stuckCount),
+            note: "no status change for 2 h",
+            tone: stuckCount > 0 ? "accent" : "default",
           },
           {
-            label: "Wrong pins",
-            value: pinsError ? "—" : String(openPins.length),
-            note: "reports to review",
-            tone: openPins.length > 0 ? "accent" : "default",
-          },
-          {
-            label: "Handoffs",
-            value: handoffsError ? "—" : String(openHandoffs.length),
-            note: "without the code",
-            tone: openHandoffs.length > 0 ? "accent" : "default",
-          },
-          {
-            label: "Reported messages",
-            value: reportsError ? "—" : String(openReports.length),
-            note: "chats to review",
-            tone: openReports.length > 0 ? "accent" : "default",
+            label: "Waiting on ops",
+            icon: ListChecks,
+            value: someError ? "—" : String(waiting),
+            note: "to settle, answer or review, in the tabs below",
+            tone: waiting > 0 ? "accent" : "default",
           },
         ]}
       />
@@ -114,102 +143,165 @@ export default async function ErrandsPage() {
         </Notice>
       )}
 
-      {budgetsError ? (
-        <Notice tone="danger" title="Couldn't load budget requests" className="mb-4">
-          {budgetsError}
+      {someError ? (
+        <Notice tone="danger" title="Some lists couldn't be loaded" className="mb-4">
+          {[
+            casesError && "To settle",
+            budgetsError && "Budgets",
+            handoffsError && "Handoffs",
+            pinsError && "Wrong pins",
+            reportsError && "Reported messages",
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          : rows may be waiting there. Refresh the page to try again.
         </Notice>
-      ) : pendingBudgets.length > 0 ? (
-        <Card className="mb-4">
-          <CardTitle className="mb-1">Waiting for a bigger budget ({pendingBudgets.length})</CardTitle>
-          <p className="mb-2 text-xs text-ink-muted">
-            The rider is in the store and the items cost more than 110% of the customer&apos;s budget. The customer
-            answers in the app; if they call instead, answer for them here with what they said.
-          </p>
-          <BudgetRequestsTable rows={pendingBudgets} />
-        </Card>
       ) : null}
 
-      {casesError ? (
-        <Notice tone="danger" title="Couldn't load errands to settle" className="mb-4">
-          {casesError}
-        </Notice>
-      ) : openCases.length > 0 ? (
-        <Card className="mb-4">
-          <CardTitle className="mb-1">To settle ({openCases.length})</CardTitle>
-          <p className="mb-2 text-xs text-ink-muted">
-            Pabili errands cancelled after the rider started shopping with their own cash (the amount
-            was taken off the rider&apos;s declared cash), and Padeliver errands cancelled after the
-            rider headed to the pickup (the parcel may be with them). Contact the rider, sort it out,
-            then record what happened.
-          </p>
-          <CancelCasesTable rows={openCases} receipts={receipts} />
-        </Card>
-      ) : null}
-
-      {handoffsError ? (
-        <Notice tone="danger" title="Couldn't load handoff reviews" className="mb-4">
-          {handoffsError}
-        </Notice>
-      ) : openHandoffs.length > 0 ? (
-        <Card className="mb-4">
-          <CardTitle className="mb-1">Handoff review ({openHandoffs.length})</CardTitle>
-          <p className="mb-2 text-xs text-ink-muted">
-            The rider couldn&apos;t get the customer&apos;s handoff code at the door. &ldquo;Left with someone
-            else&rdquo; is already delivered: check with the customer. &ldquo;Not here&rdquo; and &ldquo;Refused&rdquo;
-            are still open: call both, then cancel the errand below (it opens a case to settle) or ask the rider to try
-            again, and close the review.
-          </p>
-          <HandoffReviewsTable rows={openHandoffs} photoUrls={handoffPhotos} />
-        </Card>
-      ) : null}
-
-      {pinsError ? (
-        <Notice tone="danger" title="Couldn't load wrong-pin reports" className="mb-4">
-          {pinsError}
-        </Notice>
-      ) : openPins.length > 0 ? (
-        <Card className="mb-4">
-          <CardTitle className="mb-1">Wrong pins ({openPins.length})</CardTitle>
-          <p className="mb-2 text-xs text-ink-muted">
-            Riders said a pin was in the wrong place. The fee stayed as quoted. Compare the
-            customer&apos;s pin with where the rider was, follow up, then mark it reviewed. Customers
-            with repeated reports are flagged.
-          </p>
-          <PinReportsTable rows={openPins} />
-        </Card>
-      ) : null}
-
-      {reportsError ? (
-        <Notice tone="danger" title="Couldn't load reported messages" className="mb-4">
-          {reportsError}
-        </Notice>
-      ) : openReports.length > 0 ? (
-        <Card className="mb-4">
-          <CardTitle className="mb-1">Reported messages ({openReports.length})</CardTitle>
-          <p className="mb-2 text-xs text-ink-muted">
-            A customer or rider reported something the other person wrote. Read the chat, follow up, then mark it
-            reviewed. A rider can be suspended on the Riders page.
-          </p>
-          <MessageReportsTable rows={openReports} />
-        </Card>
-      ) : null}
-
-      <Card>
-        <CardTitle className="mb-1">Active &amp; recent errands</CardTitle>
-        <p className="mb-2 text-xs text-ink-muted">
-          The latest {rows.length || 50} requests, newest first.
-          Cancel ends an open errand when nobody else can (e.g. the rider stopped
-          answering); status filters and re-dispatch land in a later pass.
-        </p>
-
-        {loadError ? (
-          <Notice tone="danger" title="Couldn't load errands" className="mt-4">
-            {loadError}
-          </Notice>
-        ) : (
-          <ErrandsTable rows={rows} photoUrls={photoUrls} receipts={receipts} />
-        )}
-      </Card>
+      <Tabs
+        label="Errand lists"
+        tabs={[
+          {
+            id: "errands",
+            icon: <ClipboardList />,
+            label: "All errands",
+            content: loadError ? (
+              <Notice tone="danger" title="Couldn't load errands">
+                {loadError}
+              </Notice>
+            ) : (
+              <TableCard
+                icon={ClipboardList}
+                title="Open & recent errands"
+                description={`Every open errand, stuck ones first, then the latest ${RECENT_ERRANDS_SHOWN} delivered or cancelled. Search looks through these only.`}
+                toolbar={
+                  rows.length > 0 ? (
+                    <SearchForm
+                      action="/errands"
+                      query={query}
+                      label="Search these errands"
+                      placeholder="Customer, rider or drop-off"
+                      filtered={filtered}
+                    >
+                      <select
+                        name="show"
+                        key={show}
+                        defaultValue={show in SHOW ? show : ""}
+                        aria-label="Status"
+                        className={filterSelectClass}
+                      >
+                        <option value="">All statuses</option>
+                        {Object.entries(SHOW).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </SearchForm>
+                  ) : null
+                }
+              >
+                {filtered && shown.length === 0 && rows.length > 0 ? (
+                  <NoMatches action="/errands">Try another name or place, or show all statuses.</NoMatches>
+                ) : (
+                  <ErrandsTable rows={shown} photoUrls={photoUrls} receipts={receipts} />
+                )}
+              </TableCard>
+            ),
+          },
+          {
+            id: "to-settle",
+            icon: <HandCoins />,
+            label: "To settle",
+            waiting: openCases.length,
+            content: (
+              <ListCard
+                icon={HandCoins}
+                title="Cancelled errands to settle"
+                description="The errand was cancelled after the rider paid for goods or went to get the parcel. Contact the rider, sort it out, then record what happened."
+                error={casesError}
+                empty={openCases.length === 0 ? <EmptyState icon={CheckCircle2} title="Nothing to settle" /> : null}
+              >
+                <CancelCasesTable rows={openCases} receipts={receipts} />
+              </ListCard>
+            ),
+          },
+          {
+            id: "budgets",
+            icon: <Banknote />,
+            label: "Budgets",
+            waiting: pendingBudgets.length,
+            content: (
+              <ListCard
+                icon={Banknote}
+                title="Waiting for a bigger budget"
+                description="The rider is in the store and the items cost more than 110% of the budget. The customer answers in the app; if they call instead, answer for them here."
+                error={budgetsError}
+                empty={pendingBudgets.length === 0 ? <EmptyState icon={CheckCircle2} title="No budget requests waiting" /> : null}
+              >
+                <BudgetRequestsTable rows={pendingBudgets} />
+              </ListCard>
+            ),
+          },
+          {
+            id: "handoffs",
+            icon: <KeyRound />,
+            label: "Handoffs",
+            waiting: openHandoffs.length,
+            content: (
+              <ListCard
+                icon={KeyRound}
+                title="Handoffs without the code"
+                description={
+                  <>
+                    &ldquo;Left with someone else&rdquo; is already delivered: check with the customer. &ldquo;Not
+                    here&rdquo; and &ldquo;Refused&rdquo; are still open: call both, then cancel the errand under All
+                    errands or ask the rider to try again, and close the review.
+                  </>
+                }
+                error={handoffsError}
+                empty={openHandoffs.length === 0 ? <EmptyState icon={CheckCircle2} title="No handoffs to review" /> : null}
+              >
+                <HandoffReviewsTable rows={openHandoffs} photoUrls={handoffPhotos} />
+              </ListCard>
+            ),
+          },
+          {
+            id: "wrong-pins",
+            icon: <MapPinOff />,
+            label: "Wrong pins",
+            waiting: openPins.length,
+            content: (
+              <ListCard
+                icon={MapPinOff}
+                title="Wrong pins"
+                description="Compare the customer's pin with where the rider was, follow up, then mark it reviewed. The fee stayed as quoted. Customers with repeated reports are flagged."
+                error={pinsError}
+                empty={openPins.length === 0 ? <EmptyState icon={CheckCircle2} title="No wrong pins to review" /> : null}
+              >
+                <PinReportsTable rows={openPins} />
+              </ListCard>
+            ),
+          },
+          {
+            id: "reports",
+            icon: <MessageSquareWarning />,
+            label: "Reported messages",
+            waiting: openReports.length,
+            content: (
+              <ListCard
+                icon={MessageSquareWarning}
+                title="Reported messages"
+                description="Read the chat, follow up, then mark it reviewed. A rider can be suspended on the Riders page."
+                error={reportsError}
+                empty={openReports.length === 0 ? <EmptyState icon={CheckCircle2} title="No reported messages" /> : null}
+              >
+                <MessageReportsTable rows={openReports} />
+              </ListCard>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }

@@ -26,6 +26,8 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F1.12 | App lock: one SMS per phone, then PIN or fingerprint/face; riders required — ADR-042 | Customer / Rider | 1 | [~] |
 | F1.13 | One app: rider/customer side by account, switch in Account — ADR-043 | Customer / Rider | 1 | [~] |
 | F1.14 | First open asks to order or ride; sign-in follows the choice — ADR-044 | Customer / Rider | 1 | [~] |
+| F1.15 | Delete account from the app (Play / App Store requirement) — ADR-054 | Customer / Rider | 1 | [~] |
+| F1.16 | KYC retention: ID, licence and vehicle files and typed details removed 12 months after a rider is deactivated — ADR-055 | Ops | 1 | [x] |
 
 ## 1.2 Norte Pabili (pasabuy)
 
@@ -67,7 +69,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 |----|---------|------|-------|--------|
 | F5.1 | Service toggles (Pabili, Padeliver, …) | Rider | 1 | [x] |
 | F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [~] |
-| F5.3 | Background GPS & live map | Rider / Customer | 1 | [ ] |
+| F5.3 | Background GPS & live map — Android background location while online (ADR-056) | Rider / Customer | 1 | [~] |
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |
 | F5.5 | In-app chat per errand (text + photos, report), out-of-stock settled in chat, cancel by agreement (ADR-038) | Customer / Rider | 1 | [~] |
 | F5.6 | Push notifications (offers, status, top-ups, KYC) + live errand status, Activity history, customer cancel (ADR-032) | Customer / Rider | 1 | [~] |
@@ -79,7 +81,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 |----|---------|------|-------|--------|
 | F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [x] |
 | F6.2 | Customer prefund (Xendit GCash/Maya/QRPh) | Customer | 1 | [ ] |
-| F6.3 | Rider commission credit: prepaid top-up, held per job, deducted on delivery; ₱200 to go online (ADR-028). Xendit GCash top-ups (ADR-053) built, off by default, migrations on hosted 2026-12-24 (functions not deployed), not tried on a phone, waiting for the Xendit business account | Rider | 1 | [x] |
+| F6.3 | Rider commission credit: prepaid top-up, held per job, deducted on delivery; ₱200 to go online (ADR-028). Xendit GCash top-ups (ADR-053) built, off by default, migrations on hosted 2026-12-24, functions deployed 2026-12-26 (test mode), not tried on a phone, waiting for the Xendit business account | Rider | 1 | [x] |
 | F6.4 | Credit ledger + rider earnings history (append-only, job_kind + job_id) | Rider / Admin | 1 | [~] |
 | F6.5 | Over-estimate / receipt mismatch approval flow | Customer / Rider | 1 | [~] |
 
@@ -93,6 +95,9 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F7.4 | Web admin (KYC, riders, zones, settings; disputes not built) | Admin | 1 | [~] |
 | F7.5 | Fare configuration per zone: flat / per-km / bands, distance basis, versioned (ADR-026; hosted Bogo ₱5 + ₱2/km, seed flat ₱55); a change takes a reason, a review and the typed zone name (on hosted 2026-12-24; admin redeploy pending, not tried in a browser) | Admin | 1 | [~] |
 | F7.6 | Rider top-up approval (GCash reference number) + credit adjustments with reason (ADR-028) | Admin | 1 | [x] |
+| F7.7 | Order photo retention: receipts, proofs, item and chat photos removed 90 days after the errand ends | Ops | 1 | [x] |
+| F7.8 | Admin Monitoring page: app problems (Sentry), background jobs, notifications, Xendit checks, backend calls, read live (ADR-060) | Admin | 1 | [~] |
+| F7.9 | Admin finance: monthly income, expenses, net and growth, hand-entered expenses, CSV (ADR-063). Migration on hosted 2026-12-26; live admin after the next `staging` → `main` | Ops | 1 | [~] |
 
 ## 1.8 Merchant commerce (Phase 2 — from concept blueprint, ADR-019)
 

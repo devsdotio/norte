@@ -9,24 +9,28 @@ test("KYC queue shows the pending rider and approves a document", async ({ page 
   await page.goto("/kyc");
   await expect(page.getByRole("heading", { level: 1, name: "KYC queue" })).toBeVisible();
 
-  // One card per rider (components/kyc/kyc-queue-table.tsx); the seeded rider's ID number is on it.
-  const card = page
-    .getByRole("list", { name: "Riders awaiting review" })
-    .getByRole("listitem")
+  // One row per rider (components/kyc/kyc-queue-table.tsx); the seeded rider's ID number is on it.
+  const row = page
+    .getByRole("region", { name: "Riders awaiting review" })
+    .getByRole("row")
     .filter({ hasText: seed().pendingRiderIdNumber });
-  await expect(card).toHaveCount(1);
-  await expect(card.getByText("pending", { exact: true })).toBeVisible();
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText("pending", { exact: true })).toBeVisible();
 
+  // Review opens the rider's sheet, where the photos are.
+  await row.getByRole("button", { name: /^Review / }).click();
+  const sheet = page.getByRole("dialog");
   // The first photo still waiting (a retry finds the next one). Tile buttons: "Approve <label>".
-  const approve = card.getByRole("button", { name: /^Approve (?!rider$)/ }).first();
+  const approve = sheet.getByRole("button", { name: /^Approve (?!rider$)/ }).first();
   const label = ((await approve.getAttribute("aria-label")) ?? "").replace(/^Approve /, "");
   expect(label).not.toBe("");
   await approve.click();
 
-  await expect(card.getByRole("button", { name: `Open ${label} (approved)`, exact: true })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: `Open ${label} (approved)`, exact: true })).toBeVisible();
   // Saved, not only optimistic: still approved after a reload.
   await page.reload();
-  await expect(card.getByRole("button", { name: `Open ${label} (approved)`, exact: true })).toBeVisible();
+  await row.getByRole("button", { name: /^Review / }).click();
+  await expect(sheet.getByRole("button", { name: `Open ${label} (approved)`, exact: true })).toBeVisible();
 });
 
 test("Customers: suspend with a reason, then reinstate", async ({ page }) => {
@@ -40,9 +44,14 @@ test("Customers: suspend with a reason, then reinstate", async ({ page }) => {
   const status = row.getByRole("cell").nth(2);
   await expect(status).toHaveText(/^(Active|Suspended)$/);
 
+  const reinstate = async () => {
+    await row.getByRole("button", { name: "Reinstate", exact: true }).click();
+    await row.getByRole("button", { name: "Reinstate customer" }).click();
+  };
+
   // A retry after a failure mid-test may find the customer still suspended: reinstate first.
   if ((await status.textContent())?.trim() === "Suspended") {
-    await row.getByRole("button", { name: "Reinstate" }).click();
+    await reinstate();
     await expect(status).toHaveText("Active");
   }
 
@@ -53,7 +62,7 @@ test("Customers: suspend with a reason, then reinstate", async ({ page }) => {
   await page.reload();
   await expect(status).toHaveText("Suspended");
 
-  await row.getByRole("button", { name: "Reinstate" }).click();
+  await reinstate();
   await expect(status).toHaveText("Active");
   await page.reload();
   await expect(status).toHaveText("Active");
@@ -70,7 +79,7 @@ test("Errands: receipts show their amount and open the photo", async ({ page }) 
 });
 
 test("Errands: resolve the to-settle case with customer at fault", async ({ page }) => {
-  await page.goto("/errands");
+  await page.goto("/errands?tab=to-settle");
   const cases = page.getByRole("region", { name: "Cancelled errands to settle" });
   // The seed opens two cases, so a retry still finds one; take the first one still open.
   const seeded = new RegExp(seed().toSettleCustomerNames.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"));
@@ -78,8 +87,6 @@ test("Errands: resolve the to-settle case with customer at fault", async ({ page
   await expect(first).toBeVisible();
   const name = (await first.getByRole("link").first().textContent())?.trim() ?? "";
   expect(seed().toSettleCustomerNames).toContain(name);
-  // `row` re-resolves inside the cases region, so the cancelled errand in the recent-errands table
-  // below never counts.
   const row = cases.getByRole("row").filter({ hasText: name });
   await expect(row).toHaveCount(1);
 
@@ -92,7 +99,7 @@ test("Errands: resolve the to-settle case with customer at fault", async ({ page
   await row.getByLabel("Note (optional)").fill("E2E: customer did not answer at the door");
   await row.getByRole("button", { name: "Save", exact: true }).click();
 
-  // The case leaves the open list (the card disappears when it was the last one).
+  // The case leaves the open list (the table disappears when it was the last one).
   await expect(row).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Errands" })).toBeVisible();
@@ -101,12 +108,18 @@ test("Errands: resolve the to-settle case with customer at fault", async ({ page
 
 test("Settings: save new-customer trust numbers", async ({ page }) => {
   await page.goto("/settings");
-  // components/settings/customer-trust-form.tsx; the page has a second form with its own Save.
-  const cap = page.getByLabel("Cash-on-delivery item limit (₱)");
-  const until = page.getByLabel("Until this many delivered errands");
-  const pins = page.getByLabel("Wrong-pin reports before review");
-  const form = page.locator("form").filter({ has: cap });
+  // components/settings/customer-trust-form.tsx: Edit opens the form in a dialog.
+  const edit = () => page.getByRole("button", { name: "Edit new customer limits" }).click();
+  const dialog = page.getByRole("dialog");
+  const cap = dialog.getByLabel("Cash-on-delivery item limit (₱)");
+  const until = dialog.getByLabel("Until this many delivered errands");
+  const pins = dialog.getByLabel("Wrong-pin reports before review");
+  const save = async () => {
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toHaveCount(0);
+  };
 
+  await edit();
   const before = { cap: await cap.inputValue(), until: await until.inputValue(), pins: await pins.inputValue() };
   // Values that differ from whatever is stored now.
   const next = {
@@ -118,10 +131,11 @@ test("Settings: save new-customer trust numbers", async ({ page }) => {
   await cap.fill(next.cap);
   await until.fill(next.until);
   await pins.fill(next.pins);
-  await form.getByRole("button", { name: "Save" }).click();
-  await expect(form.getByRole("status")).toHaveText("Saved.");
+  await save();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 
   await page.reload();
+  await edit();
   await expect(cap).toHaveValue(next.cap);
   await expect(until).toHaveValue(next.until);
   await expect(pins).toHaveValue(next.pins);
@@ -130,6 +144,54 @@ test("Settings: save new-customer trust numbers", async ({ page }) => {
   await cap.fill(before.cap);
   await until.fill(before.until);
   await pins.fill(before.pins);
-  await form.getByRole("button", { name: "Save" }).click();
-  await expect(form.getByRole("status")).toHaveText("Saved.");
+  await save();
+});
+
+test("a page visited in the last minutes opens from memory; clicking the current page reads it again", async ({ page }) => {
+  const reads: string[] = [];
+  page.on("request", (r) => {
+    // Page reads only: a prefetch asks for the loading state, not the data.
+    if (r.headers()["rsc"] && !r.headers()["next-router-prefetch"]) reads.push(new URL(r.url()).pathname);
+  });
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const open = async (name: string) => {
+    await nav.getByRole("link", { name: new RegExp(`^${name}`) }).click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  };
+
+  await page.goto("/settings");
+  await open("Customers");
+  await open("Riders");
+  expect(reads.filter((p) => p === "/customers")).toHaveLength(1);
+
+  await open("Customers");
+  await expect(page.getByRole("region", { name: "Customers", exact: true })).toBeVisible();
+  expect(reads.filter((p) => p === "/customers")).toHaveLength(1);
+
+  await open("Customers");
+  await expect.poll(() => reads.filter((p) => p === "/customers").length).toBe(2);
+});
+
+test("Finance: add an expense once, then void it", async ({ page }) => {
+  await page.goto("/finance");
+  const tile = page.getByRole("list", { name: "Key numbers" }).getByRole("listitem").filter({ hasText: /^Expenses/ });
+  const before = await tile.innerText();
+  const payee = `E2E payee ${Date.now()}`;
+
+  await page.getByRole("button", { name: "Add expense" }).click();
+  await page.getByLabel("Amount (₱)").fill("123.45");
+  await page.getByLabel("Category").selectOption("sms");
+  await page.getByLabel("Paid to").fill(payee);
+  await page.getByRole("button", { name: "Save expense" }).dblclick();
+  const row = page.getByRole("row").filter({ hasText: payee });
+  await expect(row).toHaveCount(1);
+  await page.reload();
+  await expect(row).toHaveCount(1);
+  expect(await tile.innerText()).not.toBe(before);
+
+  await row.getByRole("button", { name: "Void" }).click();
+  await row.getByLabel("Reason for voiding this expense").fill("E2E: entered by mistake");
+  await row.getByRole("button", { name: "Void expense" }).click();
+  await expect(row.getByText("Voided", { exact: true })).toBeVisible();
+  await expect.poll(() => tile.innerText()).toBe(before);
 });

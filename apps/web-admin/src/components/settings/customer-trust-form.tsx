@@ -1,17 +1,14 @@
 "use client";
 
-import { Save } from "lucide-react";
-import { useId, useState, useTransition } from "react";
+import { Pencil, ShieldAlert } from "lucide-react";
+import { useId, useState } from "react";
 
 import { saveCustomerTrustSettingsAction } from "@/app/(admin)/customers/actions";
 import { pesoInputToCentavos } from "@/components/credit/money";
 import { Button } from "@/components/ui/button";
+import { inputClass, labelClass } from "@/components/ui/field";
+import { FormDialog } from "@/components/ui/modal";
 import type { AdminCustomerTrustSettings } from "@/lib/admin/credit";
-
-const inputClass =
-  "h-10 w-full rounded-xl border border-transparent bg-surface-muted px-3 text-sm text-ink shadow-well outline-none " +
-  "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none " +
-  "focus:ring-4 focus:ring-info/15 aria-[invalid=true]:border-danger";
 
 function pesos(centavos: number): string {
   return Number.isInteger(centavos / 100) ? String(centavos / 100) : (centavos / 100).toFixed(2);
@@ -36,14 +33,24 @@ function problemWith(input: AdminCustomerTrustSettings): string | null {
 }
 
 /** New-customer cash-on-delivery limit and the wrong-pin review flag (F1.2). */
-export function CustomerTrustForm({ initial }: { initial: AdminCustomerTrustSettings }) {
+export function CustomerTrustControl({ initial }: { initial: AdminCustomerTrustSettings }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button size="sm" variant="outline" aria-label="Edit new customer limits" onClick={() => setOpen(true)}>
+        <Pencil aria-hidden />
+        Edit
+      </Button>
+      {open ? <CustomerTrustDialog initial={initial} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function CustomerTrustDialog({ initial, onClose }: { initial: AdminCustomerTrustSettings; onClose: () => void }) {
   const id = useId();
-  const [pending, startTransition] = useTransition();
   const [cap, setCap] = useState(pesos(initial.goodsCapCentavos));
   const [until, setUntil] = useState(String(initial.untilDelivered));
   const [pins, setPins] = useState(String(initial.wrongPinFlagReports));
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   const input: AdminCustomerTrustSettings = {
     goodsCapCentavos: pesoInputToCentavos(cap),
@@ -52,42 +59,26 @@ export function CustomerTrustForm({ initial }: { initial: AdminCustomerTrustSett
   };
   const problem = problemWith(input);
 
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (problem) return;
-    setError(null);
-    setSaved(false);
-    startTransition(async () => {
-      const result = await saveCustomerTrustSettingsAction(input);
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
-      setSaved(true);
-    });
-  }
-
   function field(
     key: string,
     label: string,
     value: string,
     set: (value: string) => void,
     inputMode: "decimal" | "numeric",
+    placeholder: string,
   ) {
     return (
       <div>
-        <label htmlFor={`${id}-${key}`} className="mb-1 block text-xs font-semibold text-ink">
+        <label htmlFor={`${id}-${key}`} className={labelClass}>
           {label}
         </label>
         <input
           id={`${id}-${key}`}
           value={value}
           inputMode={inputMode}
+          placeholder={placeholder}
           autoComplete="off"
-          onChange={(e) => {
-            set(e.target.value);
-            setSaved(false);
-          }}
+          onChange={(e) => set(e.target.value)}
           className={inputClass}
         />
       </div>
@@ -95,36 +86,28 @@ export function CustomerTrustForm({ initial }: { initial: AdminCustomerTrustSett
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <FormDialog
+      size="lg"
+      icon={<ShieldAlert />}
+      title="New customers"
+      submitLabel="Save"
+      canSubmit={problem === null}
+      problem={problem}
+      action={() => saveCustomerTrustSettingsAction(input)}
+      success="Saved."
+      onClose={onClose}
+    >
       <fieldset className="grid gap-3 sm:grid-cols-3">
         <legend className="sr-only">New-customer limits</legend>
-        {field("cap", "Cash-on-delivery item limit (₱)", cap, setCap, "decimal")}
-        {field("until", "Until this many delivered errands", until, setUntil, "numeric")}
-        {field("pins", "Wrong-pin reports before review", pins, setPins, "numeric")}
+        {field("cap", "Cash-on-delivery item limit (₱)", cap, setCap, "decimal", "e.g. 300")}
+        {field("until", "Until this many delivered errands", until, setUntil, "numeric", "e.g. 2")}
+        {field("pins", "Wrong-pin reports before review", pins, setPins, "numeric", "e.g. 2")}
         <p className="text-xs text-ink-muted sm:col-span-3">
           A new customer can order items up to the limit with cash on delivery until they have this many delivered
           errands; above it they pay the store themselves. Customers with this many wrong-pin reports are flagged for
           review.
         </p>
       </fieldset>
-
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {problem ? <p className="text-xs text-ink-muted">{problem}</p> : null}
-        {saved ? (
-          <p role="status" className="text-xs font-medium text-success">
-            Saved.
-          </p>
-        ) : null}
-        <Button type="submit" disabled={problem !== null} loading={pending}>
-          <Save aria-hidden />
-          Save
-        </Button>
-      </div>
-      {error ? (
-        <p role="alert" className="text-right text-xs font-medium text-danger">
-          {error}
-        </p>
-      ) : null}
-    </form>
+    </FormDialog>
   );
 }

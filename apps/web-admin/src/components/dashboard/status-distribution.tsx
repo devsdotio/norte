@@ -3,6 +3,8 @@
 import { uiColor } from "@norte/shared";
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from "recharts";
 
+import { ChartBar } from "lucide-react";
+
 import { ChartTooltipCard, chartAxis, chartCursor } from "@/components/charts/chart-theme";
 import { Card, CardTitle } from "@/components/ui/card";
 import { statusMix, type StatusBucketKey, type StatusSlice } from "@/lib/admin/dashboard-series";
@@ -48,7 +50,7 @@ export function StatusDistribution({
     <Card className={className}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <CardTitle>Errand status mix</CardTitle>
+          <CardTitle icon={ChartBar}>Errand status mix</CardTitle>
           <p className="mt-0.5 text-xs text-ink-muted">Where the last {windowDays} days&apos; errands stand now.</p>
         </div>
         <p className="text-right">

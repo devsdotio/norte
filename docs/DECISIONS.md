@@ -518,7 +518,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 **Status:** Accepted (2026-12-20, developer), migration `20251228090000` (on hosted 2026-12-20; ops amount blank until the app build ships). Spec: `docs/superpowers/specs/2026-12-19-pabili-flow-v3-design.md`, amended 2026-12-20.
 
 - Every errand gets a random 4-digit code at creation (`errand_handoff_codes`, readable by its customer only, never by the rider or in a push). It is **asked for only on a rider-fronted Pabili whose receipt goods reach `payment_settings.handoff_code_min_goods_centavos`**, an amount ops sets in Settings. Blank (the default) = never.
-- On such an order the rider types the code at the door; the server checks it (`rider_check_handoff_code`) and `rider_settle_errand` refuses without a checked code. 5 wrong tries lock it. After 5 minutes at the drop-off (or a locked code) the rider can use "Can't get the code?": left with someone (completes, ops reviews), customer not here or customer refused (ops reviews). Reviews show in web-admin Errands → Handoff review. A locked code still waits the 5 minutes, and on such an order a "Pin was wrong" report does not lift the 200 m arrival check, so neither is a shortcut past the code (rls-reviewer, 2026-12-20).
+- On such an order the rider types the code at the door; the server checks it (`rider_check_handoff_code`) and `rider_settle_errand` refuses without a checked code. 5 wrong tries lock it. After 5 minutes at the drop-off (or a locked code) the rider can use "Can't get the code?": left with someone (completes, ops reviews), customer not here or customer refused (ops reviews). Reviews show in web-admin Errands → Handoffs. A locked code still waits the 5 minutes, and on such an order a "Pin was wrong" report does not lift the 200 m arrival check, so neither is a shortcut past the code (rls-reviewer, 2026-12-20).
 - Every other drop-off is "I'm here" (ADR-051), the drop-off photo and a swipe, as before.
 - **Why:** the user wanted the drop-off as simple as Angkas or Maxim ("photo + GPS"), with the code kept where a dispute costs the most: the rider's own cash on a large receipt. Asking on every errand slowed every handoff for little risk.
 - **Rejected:** a code on every errand (2026-12-19 decision, replaced); an on/off switch for all orders; checking the code on the rider's phone (a 4-digit hash is cracked at once).
@@ -553,3 +553,140 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Manual GCash stays as a fallback ops can switch off.** Approving one now takes the amount ops sees in Norte's GCash history, which must equal the rider's (the 2026-12-21 audit: the credit was whatever the rider typed).
 - Off by default (`payment_settings.xendit_topups_enabled`); test mode until Xendit approves Norte's business account.
 - **Rejected:** notifications straight into a database function (the token would live in the database, and the database can't call Xendit inside the crediting transaction); polling only (slower; kept as the sweep).
+
+## ADR-054 — Account deletion from the app
+
+**Status:** Accepted (decided by Rendyll 2026-12-25), migration `20260106090000` and Edge Function `delete-account` on hosted 2026-12-25. Amends ADR-018's "ops suspends instead of deleting" for a person deleting their own account.
+
+- A customer or rider deletes their account in the app (Account → Delete account, type DELETE). Google Play and the App Store require it.
+- **Immediate**, no cooling-off period.
+- **Anonymised in place, never hard-deleted:** 31 foreign keys point at `profiles` with `on delete restrict`, and errands, chat, settlements and the credit ledger are Norte's records. The profile becomes "Deleted account" with no phone and `deleted_at` set; places, push tokens, unsent pushes and sukis are deleted; issued vouchers are voided. The auth user is soft-deleted (phone obfuscated, so the number can sign up again as a new account; every session ends).
+- **Refused while money or goods are open:** a customer with an order in progress; a rider with a job in progress, a top-up pending or in review (or a Xendit payment that ended in the last 25 hours, which could still be paid late), or credit other than zero; either side of an open to-settle case or handoff review (ops may need to reach them). Credit is never written off: ops refunds and zeroes it (Riders → Adjust) first.
+- **A rider's ID, licence and plate claims stay** (ADR-018), so deleting can't be used to escape a suspension; ops can release them. KYC rows stay for 12 months from `deleted_at` (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`); the purge job is still to build.
+- A deleted account is suspended on both sides, can't be reinstated or renamed, and can't start new business: a trigger on new errands, rider assignment, top-ups, saved places and push tokens reads the profile `for share`, so a write racing the deletion either lands first (and the deletion refuses) or fails. An access token still valid for up to an hour can do nothing new.
+- **Rejected:** a 7-day grace period (a scheduled job and a pending state for little gain at pilot size); deleting the auth user outright (blocked by the restrict foreign keys, and it would free the rider's ID numbers); forfeiting leftover credit.
+
+## ADR-055 — KYC retention: what "deactivated" means and what is removed
+
+**Status:** Accepted (decided by Rendyll 2026-12-25), migration `20260108090000` (F1.16). Makes PHASE1_LOCKED's "KYC images kept 12 months after deactivation" concrete.
+
+- **Deactivated** = the account was deleted (`profiles.deleted_at`, ADR-054), or the rider has been **suspended or rejected with no KYC change for 12 months** (their latest `rider_kyc_events` row, else `rider_profiles.updated_at`). Approved, pending and resubmit riders keep everything.
+- **Removed 12 months later** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`): every file in the rider's `kyc-documents` folder (earlier re-uploads too) and the typed details — `rider_kyc_documents`, `rider_identities` (name, birthdate, ID number), `rider_vehicle_details` (plate, OR/CR, licence).
+- **Kept:** `rider_unique_claims` (ADR-018: the same ID or plate can't open a new rider account unless ops releases it; the claim holds the normalised number), the `rider_kyc_events` audit trail (a `kyc_purged` event is added) and the `rider_profiles` row with `kyc_purged_at`.
+- A purged rider can't be approved until they resubmit (approval runs `rider_assert_kyc_complete`). Their display name, copied from the verified ID, becomes "Rider"; ops sees "KYC removed …" on the Riders page and a `kyc_purged` row in the history.
+- **How:** cron `kyc-purge` (03:47 Manila) posts `{"job":"kyc"}` to the `purge-photos` Edge Function with the F7.7 secret. Per rider, `kyc_purge_begin` re-checks under a lock, **freezes** the rider (no status change or KYC save for up to 15 minutes) and returns the files in their folder at that moment; the function removes them through the Storage API, then `kyc_purge_finish` deletes the rows only once the folder is empty and lifts the freeze. Without the freeze, a rider re-uploading or ops reinstating them mid-run could be left with rows pointing at deleted photos.
+- **Draft riders are not purged** (a rider who uploaded and never submitted keeps their files); revisit if abandoned drafts pile up.
+- **Rejected:** photos only (the typed ID number and birthdate would stay forever); also purging approved riders inactive for 12 months (a returning rider would have to redo KYC).
+
+## ADR-056 — Background rider location on Android while online
+
+**Status:** Accepted (decided by Rendyll 2026-12-25), F5.3. Supersedes the pilot's "foreground only" rule in PHASE1_LOCKED and BLUEPRINT_ALIGNMENT T1.
+
+- **Why:** with foreground-only GPS a rider had to keep Norte on screen; switching apps or locking the phone stopped updates, and after `riderLocationMaxAgeMinutes` (10) matching and the customer map dropped them.
+- **What:** while an approved rider is **online on Android** and has allowed **"Allow all the time"**, an Android foreground service (`expo-location` + `expo-task-manager`, task `norte-rider-location`) keeps sending their position with the app in the background, the phone locked or Norte swiped away. Android shows a "Norte: you're online" notification. Fixes go through the same `shouldPushFix` rules as the foreground watcher (15 s rate limit, ~60 s heartbeat, no vague fixes or jumps), so the write rate (docs/SCALABILITY.md) doesn't change.
+- **Stops** when the rider goes offline (`setRiderOnline`, once the server agreed: the toggle, switching side, signing out), when the session is gone (sign-out, lost session), and when `rider_update_location` answers that they aren't online any more (another phone, ops, server timeout, account deleted).
+- **Restarts by Android:** the task is defined in the app entry (`apps/mobile/index.js`), so it runs when Android restarts the app only for the service. After a **reboot or app update** Android restores the task without its notification; the task then stops itself (`headlessMayContinue`: no lease from an open app on this build, or the phone was up for less time than since the lease), and the app restarts it properly when the rider opens Norte.
+- The app re-checks on every return to the foreground, so a service that couldn't start (Android refuses to start one from the background) or stopped itself is started again, and its errors (e.g. outside Bogo) show on rider Home.
+- **Refused permission:** the rider can still go online; the foreground watcher works while the app is open, as before, and rider Home keeps offering the setting. The offer card is Google Play's prominent disclosure (what is collected, and that it is collected with the app closed) shown before the system prompt.
+- **iOS:** foreground only for the pilot.
+- **Costs:** Google Play background-location declaration + video before the store listing; a development or store build (Expo Go has no background services); a little more battery while online.
+- **Rejected:** requiring the permission to go online (riders who refuse couldn't work); foreground only with a reminder push (riders still tied to the screen).
+
+## ADR-057 — Production builds and over-the-air updates
+
+**Status:** Accepted (Rendyll asked for it 2026-12-25).
+
+- **EAS Update** (`expo-updates`): JS, styling and asset fixes reach installed apps without a store release. Values from
+  `eas update:configure` (`updates.url` for project `448754fa-…`, runtime version policy **`appVersion`**).
+- **Channels = profile names:** `development`, `preview`, `production`; test an update on `preview` before
+  `production`.
+- **`production` build profile:** Play Store app bundle, EAS environment `production`, version codes kept by EAS
+  (`appVersionSource: remote`, `autoIncrement`).
+- **Native changes** (new native module, permission, config plugin, SDK) need a new build **and** a `version` bump, so
+  an update never reaches a build without the native code it needs. Pinned by `apps/mobile/src/lib/release-config.test.ts`.
+- **Rejected:** `fingerprint` runtime policy (automatic, but a harder-to-explain rule for a two-person team);
+  blocking app start until an update downloads (slower and riskier launches).
+
+## ADR-058 — Crash reporting with Sentry, scrubbed
+
+**Status:** Accepted (Rendyll chose Sentry, crashes plus 10% performance, 2026-12-25).
+
+- **Sentry** (`@sentry/react-native`, project `norte-wv/norte-mobile`) for the Norte app. Started first in
+  `apps/mobile/index.js`, before the background location task, so headless crashes are caught too.
+- **What is sent:** every crash and reported error, plus traces for **10%** of screen loads and network calls
+  (`TRACES_SAMPLE_RATE`). Environment = the EAS Update channel. Off in prototype mode.
+- **What is never sent:** no user, `sendDefaultPii: false`, no screenshots, view dumps, session replays, profiling or
+  feedback widget. `apps/mobile/src/lib/crash-scrub.ts` runs on every event, transaction and breadcrumb: drops
+  query strings and request bodies/headers, redacts PH mobiles, emails, JWT/bearer tokens and GPS-precision
+  coordinates, and replaces personal keys (`phone`, `name`, `lat`, `address`, …). Pinned by
+  `crash-scrub.test.ts` and `crash-reporting-config.test.ts`.
+- **Secrets:** the DSN is a public client key and is committed. `SENTRY_AUTH_TOKEN` (source map upload) is an EAS
+  environment variable only. Release builds fail their upload step without it, so set it before the first
+  `preview` or `production` build.
+- **Data location:** Sentry's US region. The privacy notice must name crash reports before the public launch
+  (`docs/COMPLIANCE.md`).
+- **Rejected:** EAS Observe (paid, newer), no crash reporting (riders' crashes would go unseen).
+
+## ADR-059 — Admin site on Vercel; repository public
+
+**Status:** Accepted (Rendyll, 2026-12-26).
+
+- **Web-admin is hosted on Vercel**, project `norte-admin` in the Norte team (account norte.support), at
+  https://norte-admin-weld.vercel.app. Root `apps/web-admin`, functions in `hnd1` (Tokyo) next to the Supabase
+  project (`ap-northeast-1`). **Production deploys from `main`** (ADR-052: `main` only moves by a `staging` → `main`
+  PR); other branches get protected preview links.
+- **Secrets:** `SUPABASE_SERVICE_ROLE_KEY` is a sensitive Vercel variable entered by a developer, never in the repo
+  or seen by an agent. The URL and anon key are public. `/pay/return` stays public for riders coming back from GCash.
+- **The GitHub repository `devsdotio/norte` is public** so the free Hobby plan can link it (Hobby refuses private
+  organization repos). Checked before linking: no secret keys in any commit; only public identifiers (Sentry DSN,
+  `google-services.json`, Supabase anon key). From now on a leaked secret in a commit is public at once: secrets go in
+  Supabase, EAS and Vercel only, and a committed secret must be rotated, not just deleted.
+- **Hobby is non-commercial.** Move the team to **Pro** (or make the repo private again on Pro) before real riders
+  pay through the pilot.
+- **Not chosen:** Vercel Pro now (deferred to before the paid pilot), deploying from a local CLI (no automatic deploys).
+
+## ADR-060 — Admin Monitoring page reads its sources live
+
+**Status:** Accepted (Rendyll, 2026-12-26).
+
+- **What:** a web-admin **Monitoring** page (F7.8) for ops: app crashes and errors from Sentry, the database's
+  scheduled jobs, push notifications, the Xendit checks and the database's calls to Edge Functions, in plain sentences.
+- **Accuracy rule:** every number is read from its source on each visit (`force-dynamic`, `cache: "no-store"`), with
+  its time window and read time on the page. Nothing is copied or stored in between. A source that can't be read, or
+  sends data the page can't check, shows an error, never a 0 or a partial total. Sentry events are the sum of its hourly
+  24-hour stats; "people affected" is Sentry's all-time count and says so.
+- **Sources:** Sentry's organization issues API with a **read-only** token (`SENTRY_API_TOKEN`, server-only in Vercel;
+  the EAS upload token can't read). The database through one service-role RPC, `admin_monitoring_snapshot()`, after
+  `assertAdmin()`. No recipient ids, payloads, headers or bodies; messages keep their first line with tokens masked.
+- **Not included:** raw Edge Function logs (`send-sms`, `kyc-upload`, `delete-account`…). Reading them needs a Supabase
+  account-wide access token, too powerful for a website; the page links to each function's logs in Supabase instead.
+- **Housekeeping:** pg_cron keeps every run forever; `cron-history-purge` keeps 14 days.
+
+## ADR-061 — The admin is flat; soft 3D stays in the mobile app
+
+**Status:** Proposed (asked for by torresypther 2026-12-24; Rendyll to confirm). Changes the web-admin part of the soft-3D look in `docs/PRODUCT.md` → Brand. The mobile app is unchanged.
+
+- Web-admin uses no bevels, sheens, blur or drop shadows. Surfaces are a solid colour with one hairline edge (`shadow-rim`); text boxes have a darker edge (`border-field`, about 3:1).
+- `uiDepth` and `uiSheen` stay in `@norte/shared` for the mobile app. `apps/web-admin/tailwind.config.ts` no longer reads them.
+- **Why:** ops staff read dense tables all day; depth on every control made buttons, labels and panels look equally important.
+- **Rejected:** removing the depth tokens from `@norte/shared` (it would restyle the mobile app).
+
+## ADR-062 — Admin pages: tabs for lists, a sheet for details, a dialog for every change
+
+**Status:** Proposed (asked for by torresypther 2026-12-26; Rendyll to confirm). Web-admin only; still flat (ADR-061). No RPC, migration or permission changed.
+
+- **Sheet** (from the right): everything about one row. Clicking anywhere on the row opens it. It starts with two or three key facts in large type (`KeyFacts`), then icon-labelled lines. Colour marks only what needs a second look.
+- **Dialog:** every update, confirmation and review before a decision. It stays open with the reason when the server refuses, saves once on a double click, and closes with a short message when it worked. Nothing is typed inside a table row any more. Reinstating a customer or rider is now confirmed too.
+- **Tabs** (`?tab=`) split pages that had many lists: Errands, Top-ups, Promos. A tab with waiting rows shows the count.
+- **Icons and pills:** each status, vehicle, service and category has one icon (`components/ui/icons.ts`), so a pill never relies on colour alone.
+- Built on the browser's own `<dialog>` in `components/ui/modal.tsx`; no new dependency.
+- **Rejected:** a dialog or table library (the browser covers it); a page per record (loses the place in the list).
+
+## ADR-063 — Admin finance is a monthly view worked out from the ledger, with void-only expenses
+
+**Status:** Proposed (approved by torresypther 2026-12-24; Rendyll to confirm). Feature F7.9, migration `20260110090000`.
+
+- Income, voucher cost and Xendit fees are worked out from existing records each time (`admin_finance_months`); nobody retypes them and no monthly totals are stored. What each number means: `docs/PAYMENTS.md` → Monthly finance.
+- Other costs are typed in by an admin (`business_expenses`). A mistake is voided with a reason and stays in the list; expenses are never edited or deleted.
+- Every admin sees and edits finances; each entry and void records the admin.
+- **Rejected:** a double-entry ledger (more than a pilot needs, and it duplicates `rider_credit_ledger`); adding rows up in the page (downloads six months of ledger on each visit).

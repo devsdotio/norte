@@ -6,18 +6,21 @@ import {
 } from "@norte/shared";
 
 import { AdminHeader } from "@/components/admin/header";
-import { MapPinned } from "lucide-react";
+import { History, MapPinned, Percent, Power, ReceiptText } from "lucide-react";
 
+import { when } from "@/components/credit/money";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Timeline } from "@/components/ui/details";
+import { DetailsButton } from "@/components/ui/modal";
 import { EmptyState, Notice } from "@/components/ui/notice";
-import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
+import { TableCard, TableFrame, tableBody, tableHead } from "@/components/ui/table";
 import { FareEditor } from "@/components/zones/fare-editor";
 import { fetchZoneFares, type ZoneFares } from "@/lib/admin/fares";
 import { fetchZones, type ZoneListRow } from "@/lib/admin/zones";
+import { friendlyAdminError } from "@/lib/friendly-error";
 
-const when = (iso: string) =>
-  new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
+export const metadata = { title: "Zones & fares" };
 
 export default async function ZonesPage() {
   let rows: ZoneListRow[] = [];
@@ -28,25 +31,23 @@ export default async function ZonesPage() {
     rows = await fetchZones();
     fares = await fetchZoneFares(rows.map((row) => row.id));
   } catch (e) {
-    loadError =
-      e instanceof Error
-        ? e.message
-        : "Could not load zones. Check SUPABASE_SERVICE_ROLE_KEY in .env.local.";
+    loadError = friendlyAdminError(e, "We couldn't load the zones. Refresh the page to try again.");
   }
 
   return (
     <>
       <AdminHeader
-        section="Config"
+        section="Setup"
         title="Zones & fares"
         stats={
           loadError
             ? undefined
             : [
-                { label: "Service zones", value: String(rows.length), note: "Phase 1: Bogo only" },
-                { label: "Enabled", value: String(rows.filter((row) => row.enabled).length), note: "taking errands" },
+                { label: "Service zones", icon: MapPinned, value: String(rows.length), note: "Phase 1: Bogo only" },
+                { label: "Enabled", icon: Power, value: String(rows.filter((row) => row.enabled).length), note: "taking errands" },
                 {
                   label: "Commission",
+                  icon: Percent,
                   value: `${PHASE1_BOGO.commissionRateOnDelivery * 100}%`,
                   note: "of each delivery fee",
                 },
@@ -54,107 +55,103 @@ export default async function ZonesPage() {
         }
       />
 
-      <Card>
-        <CardTitle className="mb-1">Service zones</CardTitle>
-        <p className="mb-4 text-xs text-ink-muted">
-          Platform commission is {PHASE1_BOGO.commissionRateOnDelivery * 100}% of each delivery fee.
-          Fares are set per zone below.
-        </p>
+      {loadError ? (
+        <Notice tone="danger" title="Couldn't load zones">
+          {loadError}
+        </Notice>
+      ) : (
+        <TableCard icon={MapPinned} title="Service zones" description="Where Norte takes errands. Each zone's fare is below.">
+          {rows.length === 0 ? (
+            <EmptyState icon={MapPinned} title="No service zones">
+              Bogo isn&apos;t set up on this database yet. Ask the Norte developers to finish the setup.
+            </EmptyState>
+          ) : (
+            <TableFrame minWidth={640} label="Service zones">
+              <thead className={tableHead}>
+                <tr>
+                  <th>Zone</th>
+                  <th>Municipality</th>
+                  <th>Phase</th>
+                  <th>Enabled</th>
+                  <th>Fare</th>
+                </tr>
+              </thead>
+              <tbody className={tableBody}>
+                {rows.map((row) => {
+                  const current = fares.get(row.id)?.current;
+                  return (
+                    <tr key={row.id}>
+                      <td>
+                        <span className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-info-soft text-info-ink">
+                            <MapPinned aria-hidden className="h-4 w-4" />
+                          </span>
+                          <span>
+                            <span className="block font-semibold">{row.name}</span>
+                            <span className="block text-xs text-ink-muted">{row.slug}</span>
+                          </span>
+                        </span>
+                      </td>
+                      <td className="text-ink-muted">{row.municipalityCode}</td>
+                      <td className="text-ink-muted">{row.phase}</td>
+                      <td>
+                        <Badge tone={row.enabled ? "success" : "neutral"}>
+                          {row.enabled ? "Enabled" : "Disabled"}
+                        </Badge>
+                      </td>
+                      <td className="font-semibold">
+                        {current
+                          ? describeFare(current.config)
+                          : `₱${centavosToPhp(row.deliveryFeeCentavos).toLocaleString("en-PH")} flat`}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </TableFrame>
+          )}
+        </TableCard>
+      )}
 
-        {loadError ? (
-          <Notice tone="danger" title="Couldn't load zones">{loadError}</Notice>
-        ) : rows.length === 0 ? (
-          <EmptyState icon={MapPinned} title="No service zones">
-            Apply the seed migration to create <code>bogo-city</code>.
-          </EmptyState>
-        ) : (
-          <TableFrame minWidth={640} label="Service zones" className="mt-0">
-            <thead className={tableHead}>
-              <tr>
-                <th>Zone</th>
-                <th>Municipality</th>
-                <th>Phase</th>
-                <th>Enabled</th>
-                <th>Fare</th>
-              </tr>
-            </thead>
-            <tbody className={tableBody}>
-              {rows.map((row) => {
-                const current = fares.get(row.id)?.current;
-                return (
-                  <tr key={row.id}>
-                    <td>
-                      <p className="font-semibold">{row.name}</p>
-                      <p className="text-xs text-ink-muted">{row.slug}</p>
-                    </td>
-                    <td className="text-ink-muted">{row.municipalityCode}</td>
-                    <td className="text-ink-muted">{row.phase}</td>
-                    <td>
-                      <Badge tone={row.enabled ? "success" : "neutral"}>
-                        {row.enabled ? "Enabled" : "Disabled"}
-                      </Badge>
-                    </td>
-                    <td className="text-ink-muted">
-                      {current
-                        ? describeFare(current.config)
-                        : `₱${centavosToPhp(row.deliveryFeeCentavos).toLocaleString("en-PH")} flat`}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </TableFrame>
-        )}
-      </Card>
-
-      {loadError
-        ? null
-        : rows.map((row) => {
-            const zone = fares.get(row.id);
-            if (!zone?.current) return null;
-            return (
-              <Card key={row.id} className="mt-4">
-                <CardTitle className="mb-1">Fare — {row.name}</CardTitle>
-                <p className="mb-4 text-xs text-ink-muted">
-                  Now: {describeFare(zone.current.config)} Distance:{" "}
+      {rows.map((row) => {
+        const zone = fares.get(row.id);
+        if (loadError || !zone?.current) return null;
+        return (
+          <Card key={row.id} className="mt-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <CardTitle icon={ReceiptText}>Fare: {row.name}</CardTitle>
+                <p className="mt-1 text-xs text-ink-muted">
+                  {describeFare(zone.current.config)} Distance:{" "}
                   {distanceBasisLabels[zone.current.config.distanceBasis].toLowerCase()}.
                 </p>
-
-                <Notice tone="info" className="mb-4">
-                  New quotes use this fare as soon as you save it. Errands already priced always keep
-                  their fee.
-                </Notice>
-
-                <FareEditor
-                  zoneId={row.id}
-                  zoneName={row.name}
-                  versionId={zone.current.id}
-                  initial={zone.current.config}
+              </div>
+              <DetailsButton icon={<History />} label={`History (${zone.history.length})`} title={`Fare history: ${row.name}`}>
+                <Timeline
+                  items={zone.history.map((v, i) => ({
+                    id: v.id,
+                    title: (
+                      <>
+                        {describeFare(v.config)} {i === 0 ? <Badge tone="success">Current</Badge> : null}
+                      </>
+                    ),
+                    when: `${when(v.createdAt)} · ${v.createdBy}`,
+                    note: v.note,
+                  }))}
                 />
-
-                <details className="mt-5">
-                  <summary className="cursor-pointer text-xs font-semibold text-ink">
-                    History ({zone.history.length})
-                  </summary>
-                  <ol className="mt-2 space-y-2">
-                    {zone.history.map((v, i) => (
-                      <li key={v.id} className="rounded-xl bg-surface-muted/60 px-3 py-2 text-xs">
-                        <p className="font-semibold text-ink">
-                          {when(v.createdAt)}
-                          {i === 0 ? <span className="ml-2 font-normal text-success">current</span> : null}
-                        </p>
-                        <p className="text-ink-muted">{describeFare(v.config)}</p>
-                        <p className="text-ink-subtle">
-                          {v.createdBy}
-                          {v.note ? ` · ${v.note}` : ""}
-                        </p>
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-              </Card>
-            );
-          })}
+              </DetailsButton>
+            </div>
+            <div className="mt-5 border-t border-line pt-5">
+              <FareEditor
+                zoneId={row.id}
+                zoneName={row.name}
+                versionId={zone.current.id}
+                initial={zone.current.config}
+              />
+            </div>
+          </Card>
+        );
+      })}
     </>
   );
 }
