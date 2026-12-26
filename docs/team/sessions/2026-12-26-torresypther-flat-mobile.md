@@ -24,6 +24,8 @@ Give every customer and rider screen the flat look the rider credit screen got.
 - Pushed 2026-12-26; PR to `staging` not opened yet, and it comes after the one for `xyp/rider-credit-flat`.
 - Not tried on a phone, and not against hosted Supabase.
 - Sign-in screens still have the soft look.
+- Uncommitted edits by someone else were in this folder: admin finance (`apps/web-admin`), and, after the push, 24 files in `apps/mobile` (some sign-in, customer and rider screens). They are not part of this work, not reviewed or tested here, and not on the pushed branch.
+- PR titles and descriptions for both branches are written; torresypther opens them.
 - Rider registration stepper splits "Documents" at 360 px in the browser; the stepper's sizes were not changed here.
 
 ## Verification
