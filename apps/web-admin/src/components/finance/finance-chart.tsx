@@ -1,12 +1,12 @@
 "use client";
 
-import { financeTotals, uiColor, type FinanceMonth } from "@norte/shared";
-import { ChartColumn } from "lucide-react";
+import { uiColor, type FinanceMonth } from "@norte/shared";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { useId, useMemo, useState } from "react";
 import {
-  Bar,
+  Area,
+  AreaChart,
   CartesianGrid,
-  ComposedChart,
-  Line,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -15,90 +15,508 @@ import {
   type TooltipContentProps,
 } from "recharts";
 
-import { ChartLegend, ChartTooltipCard, chartAxis, chartCursor, chartGrid } from "@/components/charts/chart-theme";
-import { Card, CardTitle } from "@/components/ui/card";
-import { axisPeso, monthLabel, signedPeso } from "@/lib/admin/finance-rows";
+import { Card } from "@/components/ui/card";
+import { axisPeso, signedPeso } from "@/lib/admin/finance-rows";
+import {
+  buildChartSeries,
+  computeNiceAxis,
+  percentDelta,
+  type ChartDatum,
+  type FinanceDayPoint,
+  type FinanceLens,
+  type FinanceRange,
+} from "@/lib/admin/finance-series";
+import { cn } from "@/lib/utils";
 
-/* Same validated pair as Errands per day; coral is below 3:1 on white, so the legend, tooltip and table carry it. */
-const SERIES = [
-  { key: "income", label: "Income", color: uiColor.info },
-  { key: "expenses", label: "Expenses", color: uiColor.accent },
-  { key: "net", label: "Net", color: uiColor.ink },
-] as const;
+type SingleMetric = "income" | "expenses" | "net";
 
-type Point = { month: string; income: number; expenses: number; net: number };
+const LENS_OPTIONS: ReadonlyArray<{ id: FinanceLens; label: string }> = [
+  { id: "overview", label: "Income & Expenses" },
+  { id: "income", label: "Income" },
+  { id: "expenses", label: "Expenses" },
+  { id: "net", label: "Net" },
+];
 
-function MonthTooltip({ active, payload, label }: TooltipContentProps) {
-  if (!active || !payload?.length) return null;
-  const point = payload[0]?.payload as Point;
+const METRIC_META: Record<SingleMetric, { label: string; color: string; ringClass: string; invertTrend?: boolean }> = {
+  income: { label: "Income", color: uiColor.info, ringClass: "border-info" },
+  expenses: { label: "Expenses", color: uiColor.accent, ringClass: "border-accent", invertTrend: true },
+  net: { label: "Net", color: uiColor.ink, ringClass: "border-ink" },
+};
+
+const RANGE_LABELS: Record<FinanceRange, string> = {
+  "12m": "12 months",
+  "6m": "6 months",
+  "30d": "30 days",
+  "7d": "7 days",
+};
+
+function getMetricValue(point: ChartDatum, metric: SingleMetric): number {
+  return point[metric];
+}
+
+function getPrevMetricValue(point: ChartDatum, metric: SingleMetric): number | null {
+  if (metric === "income") return point.prevIncome;
+  if (metric === "expenses") return point.prevExpenses;
+  return point.prevNet;
+}
+
+function getPrevDataKey(metric: SingleMetric): "prevIncome" | "prevExpenses" | "prevNet" {
+  if (metric === "income") return "prevIncome";
+  if (metric === "expenses") return "prevExpenses";
+  return "prevNet";
+}
+
+function RingDot({ className }: { className: string }) {
+  return <span aria-hidden className={cn("h-2.5 w-2.5 shrink-0 rounded-full border-2 bg-surface-card", className)} />;
+}
+
+function LineSwatch({ color, dotted }: { color: string; dotted?: boolean }) {
   return (
-    <ChartTooltipCard
-      title={monthLabel(String(label))}
-      rows={SERIES.map((s) => ({ label: s.label, value: signedPeso(point[s.key]), color: s.color }))}
-    />
+    <span aria-hidden className="inline-flex h-2 w-5 shrink-0 items-center">
+      <svg viewBox="0 0 20 6" className="h-1.5 w-5 overflow-visible">
+        <line
+          x1="0"
+          y1="3"
+          x2="20"
+          y2="3"
+          stroke={color}
+          strokeWidth={dotted ? 2 : 2.25}
+          strokeDasharray={dotted ? "1.5 4" : undefined}
+          strokeLinecap="round"
+        />
+      </svg>
+    </span>
   );
 }
 
-export function FinanceChart({ months }: { months: FinanceMonth[] }) {
-  const data: Point[] = months.map((m) => {
-    const t = financeTotals(m);
-    return { month: m.month, income: t.incomeCentavos, expenses: t.expenseCentavos, net: t.netCentavos };
-  });
-  const any = data.some((d) => d.income !== 0 || d.expenses !== 0);
+function FinanceTooltip({
+  active,
+  payload,
+  lens,
+}: Partial<TooltipContentProps> & { lens: FinanceLens }) {
+  const point = payload?.[0]?.payload as ChartDatum | undefined;
+  if (!active || !point) return null;
+
+  if (lens === "overview") {
+    return (
+      <div className="min-w-[13.5rem] animate-scale-in rounded-xl border border-line bg-surface-card px-3.5 py-2.5 text-xs">
+        <p className="mb-2 font-medium text-ink-muted">{point.fullLabel}</p>
+        <ul className="space-y-1.5">
+          <li className="flex items-center justify-between gap-5">
+            <span className="flex items-center gap-2 text-ink-muted">
+              <RingDot className="border-info" />
+              Income
+            </span>
+            <span className="font-semibold tabular-nums text-ink">{signedPeso(point.income)}</span>
+          </li>
+          <li className="flex items-center justify-between gap-5">
+            <span className="flex items-center gap-2 text-ink-muted">
+              <RingDot className="border-accent" />
+              Expenses
+            </span>
+            <span className="font-semibold tabular-nums text-ink">{signedPeso(point.expenses)}</span>
+          </li>
+          <li className="flex items-center justify-between gap-5 border-t border-line pt-1.5">
+            <span className="flex items-center gap-2 text-ink-muted">
+              <RingDot className="border-ink" />
+              Net
+            </span>
+            <span className="font-semibold tabular-nums text-ink">{signedPeso(point.net)}</span>
+          </li>
+        </ul>
+      </div>
+    );
+  }
+
+  const meta = METRIC_META[lens];
+  const currentVal = getMetricValue(point, lens);
+  const prevVal = getPrevMetricValue(point, lens);
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <CardTitle icon={ChartColumn}>Income, expenses and net</CardTitle>
-          <p className="mt-0.5 text-xs text-ink-muted">Six months ending {monthLabel(months.at(-1)!.month)}.</p>
+    <div className="min-w-[14rem] animate-scale-in rounded-xl border border-line bg-surface-card px-3.5 py-2.5 text-xs">
+      <ul className="space-y-1.5">
+        <li className="flex items-center justify-between gap-5">
+          <span className="flex items-center gap-2">
+            <RingDot className={meta.ringClass} />
+            <span className="font-semibold tabular-nums text-ink">{signedPeso(currentVal)}</span>
+          </span>
+          <span className="whitespace-nowrap text-ink-muted">{point.fullLabel}</span>
+        </li>
+        {prevVal != null && point.prevFullLabel ? (
+          <li className="flex items-center justify-between gap-5">
+            <span className="flex items-center gap-2">
+              <RingDot className="border-ink-subtle" />
+              <span className="font-medium tabular-nums text-ink-muted">{signedPeso(prevVal)}</span>
+            </span>
+            <span className="whitespace-nowrap text-ink-subtle">{point.prevFullLabel}</span>
+          </li>
+        ) : null}
+      </ul>
+    </div>
+  );
+}
+
+/** Modern flat Income, Expenses & Net chart with segmented time ranges and previous-period comparison overlays. */
+export function FinanceChart({
+  months,
+  days,
+}: {
+  months: FinanceMonth[];
+  days?: FinanceDayPoint[] | null;
+}) {
+  const uid = useId().replace(/:/g, "");
+  const hasDaily = Boolean(days && days.length > 0);
+  const ranges: FinanceRange[] = hasDaily ? ["12m", "6m", "30d", "7d"] : ["12m", "6m"];
+
+  const [range, setRange] = useState<FinanceRange>(hasDaily ? "30d" : "6m");
+  const [lens, setLens] = useState<FinanceLens>("overview");
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+
+  const effectiveRange: FinanceRange = ranges.includes(range) ? range : "6m";
+
+  const series = useMemo(
+    () => buildChartSeries(effectiveRange, months, days ?? null),
+    [effectiveRange, months, days],
+  );
+
+  const activeMetric: SingleMetric = lens === "overview" ? "net" : lens;
+  const heroValue = series.totals[activeMetric];
+  const prevHeroValue = series.previousTotals ? series.previousTotals[activeMetric] : null;
+  const delta = percentDelta(heroValue, prevHeroValue);
+  const invertTrend = METRIC_META[activeMetric].invertTrend ?? false;
+
+  const axis = useMemo(() => {
+    const values: number[] = [];
+    for (const p of series.points) {
+      if (lens === "overview") {
+        values.push(p.income, p.expenses);
+      } else {
+        values.push(getMetricValue(p, lens));
+        const prev = getPrevMetricValue(p, lens);
+        if (prev != null) values.push(prev);
+      }
+    }
+    return computeNiceAxis(values);
+  }, [series.points, lens]);
+
+  const labelsByKey = useMemo(
+    () => new Map(series.points.map((p) => [p.key, p.axisLabel])),
+    [series.points],
+  );
+
+  const isGoodDelta = delta == null || delta === 0 ? null : invertTrend ? delta < 0 : delta > 0;
+  const trendColorClass =
+    isGoodDelta === null ? "text-ink-muted" : isGoodDelta ? "text-success" : "text-danger";
+
+  const activeMeta = lens === "overview" ? null : METRIC_META[lens];
+  const prevDataKey = activeMeta ? getPrevDataKey(lens as SingleMetric) : null;
+
+  return (
+    <Card className="overflow-hidden">
+      {/* Top bar: lens pills + hero KPI on the left, segmented range control on the right */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Chart metric view">
+            {LENS_OPTIONS.map((option) => {
+              const selected = lens === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setLens(option.id)}
+                  className={cn(
+                    "rounded-lg px-2.5 py-1 text-xs transition-colors duration-fast",
+                    selected
+                      ? "bg-info-soft font-semibold text-info-ink"
+                      : "font-medium text-ink-muted hover:bg-surface-muted hover:text-ink",
+                  )}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <p className="text-3xl font-extrabold tracking-tight tabular-nums text-ink">
+              {signedPeso(heroValue)}
+            </p>
+            <span className="text-xs font-medium text-ink-muted">
+              {lens === "overview" ? "Net" : METRIC_META[lens].label} · {RANGE_LABELS[effectiveRange]}
+            </span>
+          </div>
+
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+            {delta != null ? (
+              <span className="inline-flex items-center gap-1">
+                <span className={cn("inline-flex items-center gap-0.5 font-semibold tabular-nums", trendColorClass)}>
+                  {delta > 0 ? (
+                    <ArrowUp aria-hidden className="h-3.5 w-3.5" />
+                  ) : delta < 0 ? (
+                    <ArrowDown aria-hidden className="h-3.5 w-3.5" />
+                  ) : null}
+                  {Math.abs(delta).toFixed(1)}%
+                </span>
+                <span className="text-ink-muted">{series.comparisonLabel}</span>
+              </span>
+            ) : heroValue !== 0 ? (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="font-semibold text-info-ink">New activity</span>
+                <span className="text-ink-muted">{series.comparisonLabel}</span>
+              </span>
+            ) : (
+              <span className="text-ink-muted">No activity in this window</span>
+            )}
+
+            {lens === "overview" ? (
+              <div className="flex flex-wrap items-center gap-2 border-l border-line pl-3">
+                <button
+                  type="button"
+                  onClick={() => setLens("income")}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-ink transition-colors duration-fast hover:bg-info-soft hover:text-info-ink"
+                >
+                  <span aria-hidden className="h-2 w-2 rounded-full bg-info" />
+                  Income <span className="font-semibold tabular-nums">{signedPeso(series.totals.income)}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLens("expenses")}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-ink transition-colors duration-fast hover:bg-accent-soft"
+                >
+                  <span aria-hidden className="h-2 w-2 rounded-full bg-accent" />
+                  Expenses <span className="font-semibold tabular-nums">{signedPeso(series.totals.expenses)}</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
-        <ChartLegend items={SERIES.map((s) => ({ label: s.label, value: "", color: s.color }))} />
+
+        {/* Segmented time-range switcher */}
+        <div
+          role="group"
+          aria-label="Chart time range"
+          className="inline-flex w-fit flex-wrap items-center rounded-xl border border-line bg-surface-muted p-1"
+        >
+          {ranges.map((r) => {
+            const active = effectiveRange === r;
+            return (
+              <button
+                key={r}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setRange(r)}
+                className={cn(
+                  "whitespace-nowrap rounded-lg px-3 py-1.5 text-xs transition-colors duration-fast",
+                  active
+                    ? "bg-surface-card font-semibold text-ink shadow-rim"
+                    : "font-medium text-ink-muted hover:text-ink",
+                )}
+              >
+                {RANGE_LABELS[r]}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="relative mt-4 h-64" aria-hidden>
+      {/* Main curved area chart */}
+      <div className="relative mt-5 h-72" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="28%" barGap={2}>
-            <CartesianGrid {...chartGrid} />
-            <XAxis dataKey="month" {...chartAxis} tickFormatter={(m: string) => monthLabel(m, "short")} dy={6} />
-            <YAxis {...chartAxis} tickFormatter={axisPeso} width={56} domain={any ? undefined : [0, 100_000]} />
-            <Tooltip content={MonthTooltip} cursor={chartCursor} isAnimationActive={false} />
-            <ReferenceLine y={0} stroke={uiColor.inkMuted} />
-            <Bar dataKey="income" fill={uiColor.info} radius={[4, 4, 0, 0]} maxBarSize={28} animationDuration={500} />
-            <Bar dataKey="expenses" fill={uiColor.accent} radius={[4, 4, 0, 0]} maxBarSize={28} animationDuration={500} />
-            <Line
-              dataKey="net"
-              type="linear"
-              stroke={uiColor.ink}
-              strokeWidth={2}
-              dot={{ r: 4, fill: uiColor.ink, stroke: uiColor.card, strokeWidth: 2 }}
-              activeDot={{ r: 5 }}
-              animationDuration={500}
+          <AreaChart
+            data={series.points}
+            margin={{ top: 10, right: 12, bottom: 2, left: 0 }}
+            onMouseMove={(state) => {
+              setHoveredKey(state.activeLabel == null ? null : String(state.activeLabel));
+            }}
+            onMouseLeave={() => setHoveredKey(null)}
+          >
+            <defs>
+              <linearGradient id={`${uid}-income`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={uiColor.info} stopOpacity={0.16} />
+                <stop offset="65%" stopColor={uiColor.info} stopOpacity={0.03} />
+                <stop offset="100%" stopColor={uiColor.info} stopOpacity={0} />
+              </linearGradient>
+              <linearGradient id={`${uid}-expenses`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={uiColor.accent} stopOpacity={0.11} />
+                <stop offset="65%" stopColor={uiColor.accent} stopOpacity={0.02} />
+                <stop offset="100%" stopColor={uiColor.accent} stopOpacity={0} />
+              </linearGradient>
+              <linearGradient id={`${uid}-net`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={uiColor.ink} stopOpacity={0.12} />
+                <stop offset="65%" stopColor={uiColor.ink} stopOpacity={0.02} />
+                <stop offset="100%" stopColor={uiColor.ink} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid stroke={uiColor.line} strokeOpacity={0.75} vertical={false} />
+            <XAxis
+              dataKey="key"
+              axisLine={false}
+              tickLine={false}
+              interval="preserveStartEnd"
+              minTickGap={28}
+              height={28}
+              tick={(tickProps: { x?: string | number; y?: string | number; payload?: { value: string } }) => {
+                const value = tickProps.payload?.value ?? "";
+                const label = labelsByKey.get(value) ?? value;
+                const active = value === hoveredKey;
+                return (
+                  <text
+                    x={tickProps.x}
+                    y={Number(tickProps.y ?? 0) + 14}
+                    textAnchor="middle"
+                    fontSize={11}
+                    fontWeight={active ? 600 : 400}
+                    fill={active ? uiColor.ink : uiColor.inkSubtle}
+                  >
+                    {label}
+                  </text>
+                );
+              }}
             />
-          </ComposedChart>
+            <YAxis
+              axisLine={false}
+              tickLine={false}
+              width={54}
+              domain={axis.domain}
+              ticks={axis.ticks}
+              tick={{ fill: uiColor.inkSubtle, fontSize: 11, fontFamily: "inherit" }}
+              tickFormatter={axisPeso}
+            />
+            {axis.domain[0] < 0 ? (
+              <ReferenceLine y={0} stroke={uiColor.line} strokeDasharray="4 4" />
+            ) : null}
+            <Tooltip
+              content={(props) => <FinanceTooltip {...props} lens={lens} />}
+              cursor={{ stroke: uiColor.line, strokeWidth: 1 }}
+              isAnimationActive={false}
+            />
+
+            {lens === "overview" ? (
+              <>
+                <Area
+                  dataKey="income"
+                  type="monotone"
+                  stroke={uiColor.info}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill={`url(#${uid}-income)`}
+                  baseValue={0}
+                  dot={false}
+                  activeDot={{ r: 5, fill: uiColor.card, stroke: uiColor.info, strokeWidth: 2 }}
+                  animationDuration={450}
+                />
+                <Area
+                  dataKey="expenses"
+                  type="monotone"
+                  stroke={uiColor.accent}
+                  strokeWidth={2}
+                  strokeDasharray="2 4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill={`url(#${uid}-expenses)`}
+                  baseValue={0}
+                  dot={false}
+                  activeDot={{ r: 5, fill: uiColor.card, stroke: uiColor.accent, strokeWidth: 2 }}
+                  animationDuration={450}
+                />
+              </>
+            ) : activeMeta && prevDataKey ? (
+              <>
+                <Area
+                  dataKey={prevDataKey}
+                  type="monotone"
+                  stroke={uiColor.inkSubtle}
+                  strokeWidth={1.75}
+                  strokeDasharray="2 4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="none"
+                  dot={false}
+                  activeDot={{ r: 4.5, fill: uiColor.card, stroke: uiColor.inkSubtle, strokeWidth: 2 }}
+                  connectNulls
+                  animationDuration={450}
+                />
+                <Area
+                  dataKey={lens}
+                  type="monotone"
+                  stroke={activeMeta.color}
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill={`url(#${uid}-${lens})`}
+                  baseValue={0}
+                  dot={false}
+                  activeDot={{ r: 5, fill: uiColor.card, stroke: activeMeta.color, strokeWidth: 2 }}
+                  animationDuration={450}
+                />
+              </>
+            ) : null}
+          </AreaChart>
         </ResponsiveContainer>
-        {!any ? (
-          <p className="absolute inset-0 flex items-center justify-center text-sm text-ink-muted">
-            No income or expenses in these months yet.
-          </p>
+
+        {!series.hasAnyActivity ? (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <p className="rounded-full border border-line bg-surface-card/95 px-3.5 py-1.5 text-xs font-medium text-ink-muted">
+              No income or expenses recorded in this window yet.
+            </p>
+          </div>
         ) : null}
       </div>
 
-      {/* The same numbers for screen readers. In a div: a table ignores sr-only's 1px width and widens a phone page. */}
+      {/* Bottom metadata bar */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-ink-muted">
+        <ul className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          {lens === "overview" ? (
+            <>
+              <li className="inline-flex items-center gap-2">
+                <LineSwatch color={uiColor.info} />
+                <span>Income</span>
+              </li>
+              <li className="inline-flex items-center gap-2">
+                <LineSwatch color={uiColor.accent} dotted />
+                <span>Expenses</span>
+              </li>
+            </>
+          ) : activeMeta ? (
+            <>
+              <li className="inline-flex items-center gap-2">
+                <LineSwatch color={activeMeta.color} />
+                <span>Current ({RANGE_LABELS[effectiveRange]})</span>
+              </li>
+              <li className="inline-flex items-center gap-2">
+                <LineSwatch color={uiColor.inkSubtle} dotted />
+                <span>Previous period</span>
+              </li>
+            </>
+          ) : null}
+        </ul>
+        <p className="tabular-nums">
+          {series.periodSummary ? `${series.periodSummary} · ` : ""}Asia/Manila
+        </p>
+      </div>
+
+      {/* The same numbers for screen readers. In a div so the table can't widen a phone page. */}
       <div className="sr-only">
         <table>
-          <caption>Income, expenses and net per month</caption>
+          <caption>Income, expenses and net for {RANGE_LABELS[effectiveRange]}</caption>
           <thead>
             <tr>
-              <th scope="col">Month</th>
-              {SERIES.map((s) => <th key={s.key} scope="col">{s.label}</th>)}
+              <th scope="col">Period</th>
+              <th scope="col">Income</th>
+              <th scope="col">Expenses</th>
+              <th scope="col">Net</th>
             </tr>
           </thead>
           <tbody>
-            {data.map((d) => (
-              <tr key={d.month}>
-                <th scope="row">{monthLabel(d.month)}</th>
-                {SERIES.map((s) => <td key={s.key}>{signedPeso(d[s.key])}</td>)}
+            {series.points.map((d) => (
+              <tr key={d.key}>
+                <th scope="row">{d.fullLabel}</th>
+                <td>{signedPeso(d.income)}</td>
+                <td>{signedPeso(d.expenses)}</td>
+                <td>{signedPeso(d.net)}</td>
               </tr>
             ))}
           </tbody>

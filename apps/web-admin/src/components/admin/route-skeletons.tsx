@@ -205,13 +205,63 @@ export function MonitoringSkeleton() {
 
 export function FinanceSkeleton() {
   return (
-    <ListPageSkeleton
-      section="Money"
-      title="Finance"
-      stats={4}
-      columns={["Date", "Paid to", "Category", "Amount", "Added by", ""]}
-      rows={4}
-    />
+    <div role="status" aria-live="polite">
+      <span className="sr-only">Loading finance…</span>
+      <HeaderSkeleton section="Money" title="Finance" stats={4} />
+      <div className="grid grid-cols-1 gap-4">
+        <Card>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <div className="flex gap-1.5">
+                {Array.from({ length: 4 }, (_, i) => (
+                  <Skeleton key={i} className="h-6 w-20 rounded-lg" />
+                ))}
+              </div>
+              <Skeleton className="mt-3 h-9 w-44 rounded-xl" />
+              <Skeleton className="mt-2 h-4 w-56" />
+            </div>
+            <Skeleton className="h-9 w-72 max-w-full rounded-xl" />
+          </div>
+          <Skeleton className="mt-5 h-72 rounded-xl" />
+          <div className="mt-3 flex justify-between border-t border-line pt-3">
+            <Skeleton className="h-3.5 w-40" />
+            <Skeleton className="h-3.5 w-36" />
+          </div>
+        </Card>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <Card>
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="mt-2 h-3 w-28" />
+            <div className="mt-4 space-y-3">
+              {[85, 55, 35].map((w, i) => (
+                <div key={i} className="space-y-1.5">
+                  <div className="flex justify-between">
+                    <Skeleton className="h-3.5 w-28" />
+                    <Skeleton className="h-3.5 w-20" />
+                  </div>
+                  <Skeleton className="h-1.5 w-full rounded-full" style={{ width: `${w}%` }} />
+                </div>
+              ))}
+            </div>
+          </Card>
+          <Card>
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="mt-2 h-3 w-48" />
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+              {Array.from({ length: 6 }, (_, i) => (
+                <Skeleton key={i} className="h-24 rounded-xl" />
+              ))}
+            </div>
+          </Card>
+        </div>
+        <Card>
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="mt-2 h-3 w-72 max-w-full" />
+          <Skeleton className="mt-4 h-36 rounded-xl" />
+          <TableSkeleton columns={["Date", "Paid to", "Category", "Amount", "Added by", ""]} rows={4} />
+        </Card>
+      </div>
+    </div>
   );
 }
 
