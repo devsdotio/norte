@@ -97,3 +97,18 @@ export function stepAfter(step: OrderStep, returnToReview: boolean): OrderStep {
 export function stepBefore(step: OrderStep): OrderStep | null {
   return step === 0 ? null : ((step - 1) as OrderStep);
 }
+
+type QuoteTotal = { feeCentavos: number; discountCentavos: number; serviceFeeCentavos: number };
+
+/**
+ * F9.1: Place re-prices a stale quote. If the fresh one costs something else (a voucher went to another order, the
+ * fee moved), show it and let the customer tap Place again instead of ordering on a price they never saw.
+ */
+export function placeNeedsReview(shown: QuoteTotal | null, fresh: QuoteTotal): boolean {
+  return (
+    shown == null ||
+    shown.feeCentavos !== fresh.feeCentavos ||
+    shown.discountCentavos !== fresh.discountCentavos ||
+    shown.serviceFeeCentavos !== fresh.serviceFeeCentavos
+  );
+}

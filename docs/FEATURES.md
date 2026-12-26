@@ -26,6 +26,8 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F1.12 | App lock: one SMS per phone, then PIN or fingerprint/face; riders required — ADR-042 | Customer / Rider | 1 | [~] |
 | F1.13 | One app: rider/customer side by account, switch in Account — ADR-043 | Customer / Rider | 1 | [~] |
 | F1.14 | First open asks to order or ride; sign-in follows the choice — ADR-044 | Customer / Rider | 1 | [~] |
+| F1.15 | Delete account from the app (Play / App Store requirement) — ADR-054 | Customer / Rider | 1 | [~] |
+| F1.16 | KYC retention: ID, licence and vehicle files and typed details removed 12 months after a rider is deactivated — ADR-055 | Ops | 1 | [x] |
 
 ## 1.2 Norte Pabili (pasabuy)
 
@@ -67,7 +69,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 |----|---------|------|-------|--------|
 | F5.1 | Service toggles (Pabili, Padeliver, …) | Rider | 1 | [x] |
 | F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [~] |
-| F5.3 | Background GPS & live map | Rider / Customer | 1 | [ ] |
+| F5.3 | Background GPS & live map — Android background location while online (ADR-056) | Rider / Customer | 1 | [~] |
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |
 | F5.5 | In-app chat per errand (text + photos, report), out-of-stock settled in chat, cancel by agreement (ADR-038) | Customer / Rider | 1 | [~] |
 | F5.6 | Push notifications (offers, status, top-ups, KYC) + live errand status, Activity history, customer cancel (ADR-032) | Customer / Rider | 1 | [~] |
@@ -79,7 +81,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 |----|---------|------|-------|--------|
 | F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [x] |
 | F6.2 | Customer prefund (Xendit GCash/Maya/QRPh) | Customer | 1 | [ ] |
-| F6.3 | Rider commission credit: prepaid top-up, held per job, deducted on delivery; ₱200 to go online (ADR-028). Xendit GCash top-ups (ADR-053) built, off by default, not on hosted, not tried on a phone, waiting for the Xendit business account | Rider | 1 | [x] |
+| F6.3 | Rider commission credit: prepaid top-up, held per job, deducted on delivery; ₱200 to go online (ADR-028). Xendit GCash top-ups (ADR-053) built, off by default, migrations on hosted 2026-12-24 (functions not deployed), not tried on a phone, waiting for the Xendit business account | Rider | 1 | [x] |
 | F6.4 | Credit ledger + rider earnings history (append-only, job_kind + job_id) | Rider / Admin | 1 | [~] |
 | F6.5 | Over-estimate / receipt mismatch approval flow | Customer / Rider | 1 | [~] |
 
@@ -91,8 +93,9 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F7.2 | Emergency SOS | Customer / Rider | 1 | [ ] |
 | F7.3 | Ratings (blind, both ways, "Top rider" badge, rider fault on cancel cases — ADR-040) & incident reports — part 1 (customer rates rider, server both ways) built, migration on hosted | Customer / Rider | 1 | [~] |
 | F7.4 | Web admin (KYC, riders, zones, settings; disputes not built) | Admin | 1 | [~] |
-| F7.5 | Fare configuration per zone: flat / per-km / bands, distance basis, versioned (ADR-026; hosted Bogo ₱5 + ₱2/km, seed flat ₱55); a change takes a reason, a review and the typed zone name (not on hosted, not tried in a browser) | Admin | 1 | [~] |
+| F7.5 | Fare configuration per zone: flat / per-km / bands, distance basis, versioned (ADR-026; hosted Bogo ₱5 + ₱2/km, seed flat ₱55); a change takes a reason, a review and the typed zone name (on hosted 2026-12-24; admin redeploy pending, not tried in a browser) | Admin | 1 | [~] |
 | F7.6 | Rider top-up approval (GCash reference number) + credit adjustments with reason (ADR-028) | Admin | 1 | [x] |
+| F7.7 | Order photo retention: receipts, proofs, item and chat photos removed 90 days after the errand ends | Ops | 1 | [x] |
 
 ## 1.8 Merchant commerce (Phase 2 — from concept blueprint, ADR-019)
 
@@ -111,8 +114,8 @@ The blueprint's Food & Mart marketplace. Not in the Bogo pilot; the F2.7 store l
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F9.1 | Customer rewards: welcome, come back, every 10th free, promo codes; one per errand, fee only | Customer | 1 | [ ] |
+| F9.1 | Customer rewards: welcome, come back, every 10th (40% off, up to ₱60), promo codes; one per errand, fee only | Customer | 1 | [~] |
 | F9.2 | Rider rewards: milestone commission-free jobs, weekly goal credit; promo credit for discounts (cash-out later) | Rider | 1 | [ ] |
 | F9.3 | Referrals: customer codes, rider codes/QR, limits | Customer / Rider | 1 | [ ] |
-| F9.4 | Reward rules, monthly budget, counted-errand checks, reports (web-admin) | Admin | 1 | [ ] |
+| F9.4 | Reward rules, monthly budget, counted-errand checks, reports (web-admin) | Admin | 1 | [~] |
 | F9.5 | Suki riders: save a rider after 3 errands, book them directly (ADR-045) — built, migrations on hosted | Customer / Rider | 1 | [~] |

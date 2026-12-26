@@ -8,6 +8,7 @@ import type { MapPin } from "@/features/map/map-html";
 import { NorteMap } from "@/features/map/NorteMap";
 
 import { peso } from "./catalog";
+import { discountLabel } from "@/lib/vouchers";
 
 export type StoreMode = "any" | "pin";
 
@@ -131,6 +132,12 @@ export function FeeLine(p: DeliverySectionProps) {
           {p.quote.fareBasis === "rider_store_dropoff" ? `from ${fee}` : fee}
         </Text>
       </View>
+      {p.quote.discountCentavos > 0 ? (
+        <View style={styles.feeRow}>
+          <Text style={styles.feeLabel}>{discountLabel(p.quote.voucherKind)}</Text>
+          <Text style={styles.feeLabel}>−{peso(centavosToPhp(p.quote.discountCentavos))}</Text>
+        </View>
+      ) : null}
       {p.quote.serviceFeeCentavos > 0 ? (
         <View style={styles.feeRow}>
           <Text style={styles.feeLabel}>Service fee</Text>

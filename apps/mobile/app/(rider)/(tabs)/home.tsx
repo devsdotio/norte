@@ -49,6 +49,8 @@ export default function RiderHomeScreen() {
       onOpenPast={() => router.navigate(`/(rider)/(tabs)/jobs?past=${Date.now()}` as Href)}
       error={work.loadError}
       locationProblem={work.locationProblem}
+      offerBackgroundLocation={work.offerBackgroundLocation}
+      onAllowBackgroundLocation={() => void work.allowBackgroundLocation()}
       servicesOff={work.profile != null && !work.profile.pabiliEnabled && !work.profile.padeliverEnabled}
       onOpenAccount={() => router.navigate("/(rider)/(tabs)/rider-account")}
       refreshing={work.refreshing}

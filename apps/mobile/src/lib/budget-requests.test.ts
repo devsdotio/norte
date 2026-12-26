@@ -48,6 +48,13 @@ describe("budgetDoorEstimateCentavos (F6.5)", () => {
     ).toBe(65000 + 5500 + 1500);
   });
 
+  it("takes the customer's voucher off the delivery fee, never below zero (F9.1)", () => {
+    const request = mapBudgetRequest(ROW);
+    const errand = { kind: "pabili", settlementMode: "rider_fronts_cod", deliveryFeeCentavos: 5500 } as const;
+    expect(budgetDoorEstimateCentavos(errand, request, 2000)).toBe(65000 + 3500 + 1500);
+    expect(budgetDoorEstimateCentavos(errand, request, 9900)).toBe(65000 + 1500);
+  });
+
   it("leaves the goods out when the customer prefunded them", () => {
     const request = mapBudgetRequest(ROW);
     expect(

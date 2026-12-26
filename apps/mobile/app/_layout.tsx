@@ -17,6 +17,7 @@ import { PushBridge } from "@/components/PushBridge";
 import { SplashOverlay } from "@/components/splash/SplashOverlay";
 import { AppLockProvider } from "@/lib/app-lock-context";
 import { AuthProvider } from "@/lib/auth-context";
+import { Sentry } from "@/lib/crash-reporting";
 import { CustomerPlaceProvider } from "@/lib/customer-place-context";
 import { RiderEntryProvider } from "@/lib/rider-entry";
 import { SideProvider } from "@/lib/side-context";
@@ -25,7 +26,7 @@ import { brandColors } from "@norte/shared";
 // Keep the blue native splash up until the fonts are in and the first frame has laid out (Expo: call at module scope).
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-export default function RootLayout() {
+function RootLayout() {
   // Figtree is the brand typeface (see `font` in components/kit/theme). Keys must match `font`.
   const [fontsLoaded, fontError] = useFonts({
     Figtree_400Regular,
@@ -97,6 +98,10 @@ export default function RootLayout() {
                       name="privacy"
                       options={{ headerShown: false, animation: "slide_from_right" }}
                     />
+                    <Stack.Screen
+                      name="delete-account"
+                      options={{ headerShown: false, animation: "slide_from_right" }}
+                    />
                   </Stack>
                 </HideWhileLocked>
                 {/* Push (F5.6): registers this phone and opens tapped pushes; renders nothing. */}
@@ -113,3 +118,6 @@ export default function RootLayout() {
     </View>
   );
 }
+
+// Reports render crashes and records touch breadcrumbs (scrubbed, ADR-058).
+export default Sentry.wrap(RootLayout);

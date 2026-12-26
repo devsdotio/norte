@@ -1,3 +1,5 @@
+import { PHASE1_BOGO } from "@norte/shared";
+
 import { classifyNetworkError, NO_CONNECTION_MESSAGE } from "./network-errors";
 
 /** React Native sets __DEV__; under Node (Vitest) fall back to NODE_ENV. */
@@ -15,6 +17,10 @@ const KNOWN: readonly [RegExp, string][] = [
   // Connection and sign-in
   [/not authenticated|jwt|refresh token|auth user not found/i,
     "You've been signed out. Please sign in again."],
+  // F1.15 (20260106090000): a token still valid for a while after the account was deleted.
+  [/this account was deleted/i, "This account was deleted. Sign up again to use Norte."],
+  // A Storage file that is gone (removed after its retention period, or never finished uploading).
+  [/object not found/i, "This photo is no longer available."],
 
   // Customer: places and requests
   [/choose a barangay from the list/i, "Please pick your barangay from the list."],
@@ -57,6 +63,9 @@ const KNOWN: readonly [RegExp, string][] = [
   [/suki needs 3 errands together/i, "You can save a rider as suki after 3 errands together."],
   [/suki list is full/i, "You already have 10 suki riders. Remove one to add another."],
   [/cannot save yourself as suki/i, "You can't save yourself as suki."],
+
+  // Vouchers (F9.1): the voucher on the quote was used or ran out before the order went in
+  [/your promo changed/i, "Your promo changed, please check the fee again."],
 
   // Chat
   [/message not found/i, "That message is no longer there."],
@@ -102,4 +111,15 @@ export function friendlyError(message: string | null | undefined, fallback: stri
   }
   if (isPlainSentence(raw)) return raw;
   return IS_DEV ? raw : fallback;
+}
+
+/**
+ * Why an order photo (receipt, proof, item or chat photo) can't be shown. A missing file is one removed after the
+ * retention period (F7.7, 20260107090000), so the copy says how long photos are kept; anything else as usual.
+ */
+export function orderPhotoError(message: string | undefined): string {
+  if (message && /object not found/i.test(message)) {
+    return `This photo is no longer available. Order photos are kept for ${PHASE1_BOGO.orderPhotoRetentionDays} days after the order ends.`;
+  }
+  return friendlyError(message);
 }

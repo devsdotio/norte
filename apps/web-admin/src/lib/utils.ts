@@ -11,7 +11,7 @@ const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
       "font-size": [{ text: Object.keys(uiType) }],
-      shadow: [{ shadow: ["rim", "well"] }],
+      shadow: [{ shadow: ["rim"] }],
     },
   },
 });

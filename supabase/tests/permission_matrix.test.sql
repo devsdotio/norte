@@ -96,6 +96,7 @@ insert into expected_fn (name, class) values
   ('rider_errand_customer', 'client'),
   ('support_contact', 'public'),            -- F7.4: support phone / Facebook link before sign-in (20251226090000)
   ('admin_set_support_contact', 'service'),   -- F7.4: ops sets them (20251226090000)
+  ('account_delete', 'service'),              -- F1.15: via delete-account with the caller's verified id (20260106090000)
   ('rider_release_errand', 'client'),         -- F5.2: the rider gives a job back (20251217090000)
   ('job_photo_is_recorded', 'client'),        -- F2.5/F3.4: rider leftover-photo delete policies call it as the caller (20251224090000)
   ('rider_request_budget', 'client'),           -- F6.5
@@ -122,6 +123,9 @@ insert into expected_fn (name, class) values
   ('errands_rider_fee_lock', 'internal'),
   ('handle_new_user', 'internal'),
   ('profiles_guard_customer_trust', 'internal'),
+  ('profiles_guard_deletion', 'internal'),        -- F1.15 (20260106090000)
+  ('rider_profiles_guard_deletion', 'internal'),  -- F1.15 (20260106090000)
+  ('refuse_deleted_profile', 'internal'),         -- F1.15: no new business with a deleted account (20260106090000)
   ('profiles_lock_rider_name', 'internal'),
   ('profiles_prevent_self_role_change', 'internal'),
   ('rider_credit_ledger_append_only', 'internal'),
@@ -158,6 +162,16 @@ insert into expected_fn (name, class) values
   ('release_errand_float_on_cancel', 'internal'),
   ('push_dispatch', 'internal'),               -- trigger + cron: pg_net call to send-push
   ('xendit_reconcile_dispatch', 'internal'),   -- F6.3 cron: pg_net call to xendit-reconcile (20260104110000)
+  ('photo_purge_candidates', 'service'),        -- F7.7: files the purge-photos function removes (20260107090000)
+  ('photo_purge_dispatch', 'internal'),         -- F7.7 cron: pg_net call to purge-photos (20260107090000)
+  ('kyc_purge_candidates', 'service'),          -- F1.16: riders whose KYC is due (20260108090000)
+  ('kyc_purge_finish', 'service'),              -- F1.16: removes their KYC rows once the files are gone (20260108090000)
+  ('kyc_purge_begin', 'service'),               -- F1.16: freezes one rider and lists their files (20260108090000)
+  ('kyc_purge_due', 'internal'),                -- F1.16 (20260108090000)
+  ('kyc_purge_in_progress', 'internal'),        -- F1.16 (20260108090000)
+  ('rider_profiles_guard_kyc_purge', 'internal'), -- F1.16 trigger (20260108090000)
+  ('rider_kyc_guard_purge', 'internal'),        -- F1.16 trigger (20260108090000)
+  ('kyc_purge_dispatch', 'internal'),           -- F1.16 cron: pg_net call to purge-photos {job: kyc} (20260108090000)
   ('push_enqueue', 'internal'),
   ('push_on_errand_change', 'internal'),
   ('expire_stale_jobs', 'internal'),          -- F2.3: timeouts sweep, pg_cron (20251221090000)
@@ -200,7 +214,33 @@ insert into expected_fn (name, class) values
   ('rider_take_claims', 'internal'),
   ('service_fee_for_goods', 'internal'),
   ('tier_cap_centavos', 'internal'),
-  ('zone_current_fare', 'internal');
+  ('zone_current_fare', 'internal'),
+  -- F9.1 vouchers (20260101090000)
+  ('reward_month', 'internal'),
+  ('voucher_discount', 'internal'),
+  ('voucher_phone_hash', 'internal'),
+  ('zone_reward_rules', 'internal'),
+  -- F9.1 vouchers (20260101100000)
+  ('customer_apply_promo_code', 'client'),
+  ('customer_claim_welcome', 'client'),
+  ('voucher_issue', 'internal'),
+  ('voucher_on_counted_delivery', 'internal'),
+  -- F9.1 vouchers (20260101110000)
+  ('delivery_quotes_voucher_preview', 'internal'),
+  ('errand_voucher_discount', 'internal'),
+  ('errands_voucher_lifecycle', 'internal'),
+  ('errands_voucher_reserve', 'internal'),
+  ('rider_errand_discount', 'client'),
+  -- F9.1 vouchers (20260101120000)
+  ('admin_create_promo_code', 'service'),
+  ('admin_disable_promo_code', 'service'),
+  ('admin_reward_report', 'service'),
+  ('admin_search_vouchers', 'service'),
+  ('admin_set_reward_budget', 'service'),
+  ('admin_set_reward_rules', 'service'),
+  ('admin_upsert_campaign', 'service'),
+  ('admin_void_voucher', 'service'),
+  ('expire_customer_vouchers', 'internal');
 
 -- One report row per function overload (by oid) in public, extension-owned functions excluded.
 -- ok = listed and its grants match the class rule. Both fn_grants_match and the probe use it.

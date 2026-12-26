@@ -1,4 +1,4 @@
-import { Banknote, CircleCheck, ClipboardList, HandCoins, KeyRound, MapPinOff, MessageSquareWarning, PackageOpen } from "lucide-react";
+import { Banknote, ClipboardList, HandCoins, Hourglass, KeyRound, MapPinOff, MessageSquareWarning, PackageOpen } from "lucide-react";
 
 import { AdminHeader } from "@/components/admin/header";
 import { BudgetRequestsTable } from "@/components/errands/budget-requests-table";
@@ -11,16 +11,16 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { NoMatches, SearchForm } from "@/components/ui/search-form";
 import { fetchPendingBudgetRequests } from "@/lib/admin/budget-requests";
-import { ACTIVE_ERRAND_STATUSES } from "@/lib/admin/dashboard";
+import { isOpenErrandStatus, RECENT_ERRANDS_SHOWN } from "@/lib/admin/errand-list";
 import { fetchOpenMessageReports } from "@/lib/admin/errand-chat";
-import { fetchOpenCancelCases, fetchReceipts, fetchRecentErrands } from "@/lib/admin/errands";
+import { fetchOpenCancelCases, fetchOpsErrands, fetchReceipts } from "@/lib/admin/errands";
 import { fetchOpenHandoffReviews } from "@/lib/admin/handoff-reviews";
 import { matchesQuery, queryParam } from "@/lib/admin/list-search";
 import { fetchDropoffPhotoUrls, fetchOpenPinReports } from "@/lib/admin/pin-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 /** The status filter, in the order the select shows it. */
-const SHOW = { active: "Active", delivered: "Delivered", cancelled: "Cancelled" } as const;
+const SHOW = { open: "Open", delivered: "Delivered", cancelled: "Cancelled" } as const;
 
 export const metadata = { title: "Errands" };
 
@@ -33,7 +33,7 @@ export default async function ErrandsPage({
   const query = queryParam(params.q);
   const show = queryParam(params.show);
   const [errands, cases, pins, reports, budgets, handoffs] = await Promise.allSettled([
-    fetchRecentErrands(),
+    fetchOpsErrands(),
     fetchOpenCancelCases(),
     fetchOpenPinReports(),
     fetchOpenMessageReports(),
@@ -54,7 +54,9 @@ export default async function ErrandsPage({
     budgets.status === "rejected"
       ? friendlyAdminError(budgets.reason, "We couldn't load the budget requests. Refresh the page to try again.")
       : null;
-  const rows = errands.status === "fulfilled" ? errands.value : [];
+  const rows = errands.status === "fulfilled" ? errands.value.rows : [];
+  const openCount = errands.status === "fulfilled" ? errands.value.openCount : 0;
+  const stuckCount = rows.filter((r) => r.stuck).length;
   const loadError =
     errands.status === "rejected"
       ? friendlyAdminError(errands.reason, "We couldn't load the errands. Refresh the page to try again.")
@@ -86,15 +88,12 @@ export default async function ErrandsPage({
   const receiptMap = await fetchReceipts(receiptIds).catch(() => null);
   const receipts = Object.fromEntries(receiptMap ?? []);
 
-  const isActive = (status: string) => (ACTIVE_ERRAND_STATUSES as readonly string[]).includes(status);
-  const active = rows.filter((r) => isActive(r.status)).length;
   const filtered = query !== "" || show in SHOW;
   const shown = rows.filter(
     (r) =>
-      (show === "active" ? isActive(r.status) : !(show in SHOW) || r.status === show) &&
+      (show === "open" ? isOpenErrandStatus(r.status) : !(show in SHOW) || r.status === show) &&
       matchesQuery(query, [r.customerName, r.riderName, r.dropoffLandmark]),
   );
-  const delivered = rows.filter((r) => r.status === "delivered").length;
 
   return (
     <>
@@ -102,8 +101,15 @@ export default async function ErrandsPage({
         section="Operations"
         title="Errands"
         stats={[
-          { label: "Active now", icon: PackageOpen, href: "#errands", value: loadError ? "—" : String(active), note: `of the latest ${rows.length}` },
-          { label: "Delivered", icon: CircleCheck, value: loadError ? "—" : String(delivered), note: "in this list" },
+          { label: "Open now", icon: PackageOpen, href: "#errands", value: loadError ? "—" : String(openCount), note: "every open errand" },
+          {
+            label: "Stuck",
+            icon: Hourglass,
+            href: stuckCount > 0 ? "#errands" : undefined,
+            value: loadError ? "—" : String(stuckCount),
+            note: "no status change for 2 h",
+            tone: stuckCount > 0 ? "accent" : "default",
+          },
           {
             label: "To settle",
             icon: HandCoins,
@@ -226,10 +232,11 @@ export default async function ErrandsPage({
       ) : null}
 
       <Card id="errands">
-        <CardTitle icon={ClipboardList} className="mb-1">Active &amp; recent errands</CardTitle>
+        <CardTitle icon={ClipboardList} className="mb-1">Open &amp; recent errands</CardTitle>
         <p className="text-xs text-ink-muted">
-          The latest {rows.length || 50} requests, newest first; search looks through these only. Cancel ends an open
-          errand when nobody else can, e.g. the rider stopped answering.
+          Every open errand, however old (stuck ones first), then the latest {RECENT_ERRANDS_SHOWN} delivered or
+          cancelled; search looks through these only. Cancel ends an open errand when nobody else can, e.g. the rider
+          stopped answering.
         </p>
 
         {loadError ? (
@@ -242,7 +249,7 @@ export default async function ErrandsPage({
               <SearchForm
                 action="/errands"
                 query={query}
-                label="Search the latest errands"
+                label="Search these errands"
                 placeholder="Customer, rider or drop-off"
                 filtered={filtered}
               >

@@ -84,12 +84,10 @@ const config: Config = {
         "3xl": px(uiRadius.lg),
         "4xl": px(uiRadius.xl),
       },
-      // The admin is flat (ADR-054): one hairline edge, no bevels, sheens or drop shadows.
+      // The admin is flat (ADR-059): one hairline edge, no bevels, sheens or drop shadows.
       // The soft-3D `uiDepth` / `uiSheen` tokens stay for the mobile app.
       boxShadow: {
         rim: "inset 0 0 0 1px rgb(var(--ui-line))",
-        // Old name, kept until the Promos page (F9.1) merges and moves to `rim`.
-        well: "inset 0 0 0 1px rgb(var(--ui-line))",
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],

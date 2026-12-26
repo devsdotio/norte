@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-/** White card with a flat hairline edge: the admin has no 3D depth (ADR-054). */
+/** White card with a flat hairline edge: the admin has no 3D depth (ADR-059). */
 export function Card({
   className,
   children,

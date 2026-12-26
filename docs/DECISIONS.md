@@ -367,7 +367,7 @@ The developer wants the map Angkas and Move It use, and Google store search need
 
 ## ADR-039 — Rewards, referrals and a monthly reward budget
 
-**Status:** Accepted (2026-12-07) — not built. Amends ADR-028 (ledger entries). Pulls promos from F8.5 into Phase 1 (merchant paid placement stays Phase 2). Spec: `docs/superpowers/specs/2026-12-07-rewards-ratings-design.md`.
+**Status:** Accepted (2026-12-07) — customer vouchers built (F9.1, 2026-12-21); rider rewards and referrals not built. Amends ADR-028 (ledger entries). Pulls promos from F8.5 into Phase 1 (merchant paid placement stays Phase 2). Spec: `docs/superpowers/specs/2026-12-07-rewards-ratings-design.md`.
 
 Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are small and run on a **monthly budget set by ops**.
 
@@ -385,10 +385,13 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
   - ~~suki priority in the picker (3+ counted errands, or signed up with the rider's code)~~ — replaced by ADR-045 (2026-12-14): the customer saves a suki after 3 errands; the list stays nearest first;
   - "Top rider" badge (ADR-040).
 - **The rider is made whole** for a customer discount with `promo` credit (new ledger entries `promo`, `bonus`, `commission_waived`). Commission is still 12% of the full fee. Promo and bonus credit is tracked apart from top-ups so it can be **cashed out later** when payouts exist. It counts as available credit now. Riders see "₱35 cash + ₱20 credit" before accepting.
-- **Lifecycle:** the quote previews a reward; `create_errand_v2` reserves it (refused with "check the fee again" if it's gone); delivery spends it; cancel releases it.
+- **Lifecycle:** the quote previews a reward; the `errands_voucher_reserve` trigger reserves it when the errand is created (refused with "Your promo changed, please check the fee again" if it's gone); delivery spends it; cancel releases it.
 - **Budget:** issuing commits face value to the month under a lock; expiry releases it. When the budget is used up, no new rewards are issued and promo codes stop; already-issued rewards still work.
 - **Counted errands:** a drop-off photo, Pabili goods ≥ ₱50, at most 2 a day per customer–rider pair, and neither side suspended. Set once at settle (`reward_counted`). Only counted errands earn rewards; a discount already promised is honoured.
 - All numbers are ops-set and versioned; the client never sends a discount (ADR-016).
+- **Confirmed 2026-12-21 (developer):** Norte pays the full discount on every voucher, holiday ones included; riders never share the cost. Ops may run **holiday campaigns** whose promo codes give a percent off the delivery fee, **at most 50%**, with a peso cap. **Every other voucher takes at most 40% of the delivery fee** (welcome, come back, fixed-amount codes, and every 10th, which becomes "40% off, up to ₱60" instead of free delivery). Plan: `docs/superpowers/plans/2026-12-21-customer-vouchers.md`.
+- **2026-12-22 (developer):** the welcome stays ₱20 off × 2 orders (a 50% new-user voucher and a spin wheel were considered and dropped). It is shown as a gift box the customer taps open after login; the server still issues it once per phone and account.
+- **2026-12-23 (developer):** the welcome is for **new accounts only** (no delivered order yet). A voucher on a cancelled order is given back **only while it is still valid**; one that ran out during the order is not.
 
 ## ADR-040 — Ratings and rider fault on cancel cases
 
@@ -551,7 +554,80 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - Off by default (`payment_settings.xendit_topups_enabled`); test mode until Xendit approves Norte's business account.
 - **Rejected:** notifications straight into a database function (the token would live in the database, and the database can't call Xendit inside the crediting transaction); polling only (slower; kept as the sweep).
 
-## ADR-054 — The admin is flat; soft 3D stays in the mobile app
+## ADR-054 — Account deletion from the app
+
+**Status:** Accepted (decided by Rendyll 2026-12-25), migration `20260106090000` and Edge Function `delete-account` on hosted 2026-12-25. Amends ADR-018's "ops suspends instead of deleting" for a person deleting their own account.
+
+- A customer or rider deletes their account in the app (Account → Delete account, type DELETE). Google Play and the App Store require it.
+- **Immediate**, no cooling-off period.
+- **Anonymised in place, never hard-deleted:** 31 foreign keys point at `profiles` with `on delete restrict`, and errands, chat, settlements and the credit ledger are Norte's records. The profile becomes "Deleted account" with no phone and `deleted_at` set; places, push tokens, unsent pushes and sukis are deleted; issued vouchers are voided. The auth user is soft-deleted (phone obfuscated, so the number can sign up again as a new account; every session ends).
+- **Refused while money or goods are open:** a customer with an order in progress; a rider with a job in progress, a top-up pending or in review (or a Xendit payment that ended in the last 25 hours, which could still be paid late), or credit other than zero; either side of an open to-settle case or handoff review (ops may need to reach them). Credit is never written off: ops refunds and zeroes it (Riders → Adjust) first.
+- **A rider's ID, licence and plate claims stay** (ADR-018), so deleting can't be used to escape a suspension; ops can release them. KYC rows stay for 12 months from `deleted_at` (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`); the purge job is still to build.
+- A deleted account is suspended on both sides, can't be reinstated or renamed, and can't start new business: a trigger on new errands, rider assignment, top-ups, saved places and push tokens reads the profile `for share`, so a write racing the deletion either lands first (and the deletion refuses) or fails. An access token still valid for up to an hour can do nothing new.
+- **Rejected:** a 7-day grace period (a scheduled job and a pending state for little gain at pilot size); deleting the auth user outright (blocked by the restrict foreign keys, and it would free the rider's ID numbers); forfeiting leftover credit.
+
+## ADR-055 — KYC retention: what "deactivated" means and what is removed
+
+**Status:** Accepted (decided by Rendyll 2026-12-25), migration `20260108090000` (F1.16). Makes PHASE1_LOCKED's "KYC images kept 12 months after deactivation" concrete.
+
+- **Deactivated** = the account was deleted (`profiles.deleted_at`, ADR-054), or the rider has been **suspended or rejected with no KYC change for 12 months** (their latest `rider_kyc_events` row, else `rider_profiles.updated_at`). Approved, pending and resubmit riders keep everything.
+- **Removed 12 months later** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`): every file in the rider's `kyc-documents` folder (earlier re-uploads too) and the typed details — `rider_kyc_documents`, `rider_identities` (name, birthdate, ID number), `rider_vehicle_details` (plate, OR/CR, licence).
+- **Kept:** `rider_unique_claims` (ADR-018: the same ID or plate can't open a new rider account unless ops releases it; the claim holds the normalised number), the `rider_kyc_events` audit trail (a `kyc_purged` event is added) and the `rider_profiles` row with `kyc_purged_at`.
+- A purged rider can't be approved until they resubmit (approval runs `rider_assert_kyc_complete`). Their display name, copied from the verified ID, becomes "Rider"; ops sees "KYC removed …" on the Riders page and a `kyc_purged` row in the history.
+- **How:** cron `kyc-purge` (03:47 Manila) posts `{"job":"kyc"}` to the `purge-photos` Edge Function with the F7.7 secret. Per rider, `kyc_purge_begin` re-checks under a lock, **freezes** the rider (no status change or KYC save for up to 15 minutes) and returns the files in their folder at that moment; the function removes them through the Storage API, then `kyc_purge_finish` deletes the rows only once the folder is empty and lifts the freeze. Without the freeze, a rider re-uploading or ops reinstating them mid-run could be left with rows pointing at deleted photos.
+- **Draft riders are not purged** (a rider who uploaded and never submitted keeps their files); revisit if abandoned drafts pile up.
+- **Rejected:** photos only (the typed ID number and birthdate would stay forever); also purging approved riders inactive for 12 months (a returning rider would have to redo KYC).
+
+## ADR-056 — Background rider location on Android while online
+
+**Status:** Accepted (decided by Rendyll 2026-12-25), F5.3. Supersedes the pilot's "foreground only" rule in PHASE1_LOCKED and BLUEPRINT_ALIGNMENT T1.
+
+- **Why:** with foreground-only GPS a rider had to keep Norte on screen; switching apps or locking the phone stopped updates, and after `riderLocationMaxAgeMinutes` (10) matching and the customer map dropped them.
+- **What:** while an approved rider is **online on Android** and has allowed **"Allow all the time"**, an Android foreground service (`expo-location` + `expo-task-manager`, task `norte-rider-location`) keeps sending their position with the app in the background, the phone locked or Norte swiped away. Android shows a "Norte: you're online" notification. Fixes go through the same `shouldPushFix` rules as the foreground watcher (15 s rate limit, ~60 s heartbeat, no vague fixes or jumps), so the write rate (docs/SCALABILITY.md) doesn't change.
+- **Stops** when the rider goes offline (`setRiderOnline`, once the server agreed: the toggle, switching side, signing out), when the session is gone (sign-out, lost session), and when `rider_update_location` answers that they aren't online any more (another phone, ops, server timeout, account deleted).
+- **Restarts by Android:** the task is defined in the app entry (`apps/mobile/index.js`), so it runs when Android restarts the app only for the service. After a **reboot or app update** Android restores the task without its notification; the task then stops itself (`headlessMayContinue`: no lease from an open app on this build, or the phone was up for less time than since the lease), and the app restarts it properly when the rider opens Norte.
+- The app re-checks on every return to the foreground, so a service that couldn't start (Android refuses to start one from the background) or stopped itself is started again, and its errors (e.g. outside Bogo) show on rider Home.
+- **Refused permission:** the rider can still go online; the foreground watcher works while the app is open, as before, and rider Home keeps offering the setting. The offer card is Google Play's prominent disclosure (what is collected, and that it is collected with the app closed) shown before the system prompt.
+- **iOS:** foreground only for the pilot.
+- **Costs:** Google Play background-location declaration + video before the store listing; a development or store build (Expo Go has no background services); a little more battery while online.
+- **Rejected:** requiring the permission to go online (riders who refuse couldn't work); foreground only with a reminder push (riders still tied to the screen).
+
+## ADR-057 — Production builds and over-the-air updates
+
+**Status:** Accepted (Rendyll asked for it 2026-12-25).
+
+- **EAS Update** (`expo-updates`): JS, styling and asset fixes reach installed apps without a store release. Values from
+  `eas update:configure` (`updates.url` for project `448754fa-…`, runtime version policy **`appVersion`**).
+- **Channels = profile names:** `development`, `preview`, `production`; test an update on `preview` before
+  `production`.
+- **`production` build profile:** Play Store app bundle, EAS environment `production`, version codes kept by EAS
+  (`appVersionSource: remote`, `autoIncrement`).
+- **Native changes** (new native module, permission, config plugin, SDK) need a new build **and** a `version` bump, so
+  an update never reaches a build without the native code it needs. Pinned by `apps/mobile/src/lib/release-config.test.ts`.
+- **Rejected:** `fingerprint` runtime policy (automatic, but a harder-to-explain rule for a two-person team);
+  blocking app start until an update downloads (slower and riskier launches).
+
+## ADR-058 — Crash reporting with Sentry, scrubbed
+
+**Status:** Accepted (Rendyll chose Sentry, crashes plus 10% performance, 2026-12-25).
+
+- **Sentry** (`@sentry/react-native`, project `norte-wv/norte-mobile`) for the Norte app. Started first in
+  `apps/mobile/index.js`, before the background location task, so headless crashes are caught too.
+- **What is sent:** every crash and reported error, plus traces for **10%** of screen loads and network calls
+  (`TRACES_SAMPLE_RATE`). Environment = the EAS Update channel. Off in prototype mode.
+- **What is never sent:** no user, `sendDefaultPii: false`, no screenshots, view dumps, session replays, profiling or
+  feedback widget. `apps/mobile/src/lib/crash-scrub.ts` runs on every event, transaction and breadcrumb: drops
+  query strings and request bodies/headers, redacts PH mobiles, emails, JWT/bearer tokens and GPS-precision
+  coordinates, and replaces personal keys (`phone`, `name`, `lat`, `address`, …). Pinned by
+  `crash-scrub.test.ts` and `crash-reporting-config.test.ts`.
+- **Secrets:** the DSN is a public client key and is committed. `SENTRY_AUTH_TOKEN` (source map upload) is an EAS
+  environment variable only. Release builds fail their upload step without it, so set it before the first
+  `preview` or `production` build.
+- **Data location:** Sentry's US region. The privacy notice must name crash reports before the public launch
+  (`docs/COMPLIANCE.md`).
+- **Rejected:** EAS Observe (paid, newer), no crash reporting (riders' crashes would go unseen).
+
+## ADR-059 — The admin is flat; soft 3D stays in the mobile app
 
 **Status:** Proposed (asked for by torresypther 2026-12-24; Rendyll to confirm). Changes the web-admin part of the soft-3D look in `docs/PRODUCT.md` → Brand. The mobile app is unchanged.
 

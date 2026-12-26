@@ -1,4 +1,11 @@
-import { centavosToPhp, isAdverseKycEvent, kycEventTitle, kycStatusTone, toneFor } from "@norte/shared";
+import {
+  PHASE1_BOGO,
+  centavosToPhp,
+  isAdverseKycEvent,
+  kycEventTitle,
+  kycStatusTone,
+  toneFor,
+} from "@norte/shared";
 import { Users } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -155,6 +162,12 @@ export function RidersTable({
                 </Badge>
                 {row.statusNote && (row.kycStatus === "suspended" || row.kycStatus === "rejected") ? (
                   <p className="mt-1 max-w-[12rem] text-xs text-ink-muted">“{row.statusNote}”</p>
+                ) : null}
+                {row.kycPurgedAt ? (
+                  <p className="mt-1 max-w-[12rem] text-xs text-ink-muted">
+                    KYC removed {new Date(row.kycPurgedAt).toLocaleDateString("en-PH", { timeZone: "Asia/Manila" })} after{" "}
+                    {PHASE1_BOGO.kycRetentionMonthsAfterDeactivation} months; the rider must resubmit.
+                  </p>
                 ) : null}
               </td>
               <td>

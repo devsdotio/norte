@@ -3,30 +3,38 @@ import { PHASE1_BOGO } from "@norte/shared";
 import { BadgeCheck, Bike, Radio, WalletMinimal } from "lucide-react";
 
 import { AdminHeader } from "@/components/admin/header";
+import { RidersFilterForm, RidersPager } from "@/components/riders/riders-filter-form";
 import { RidersTable } from "@/components/riders/riders-table";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
-import { NoMatches, SearchForm } from "@/components/ui/search-form";
+import { NoMatches } from "@/components/ui/search-form";
 import { fetchCreditBalances, fetchPaymentSettings, type CreditBalance } from "@/lib/admin/credit";
-import { matchesQuery, queryParam } from "@/lib/admin/list-search";
-import { fetchRiders, type RiderListRow } from "@/lib/admin/riders";
+import { fetchRiders, fetchRiderTotals, type RiderPage, type RiderTotals } from "@/lib/admin/riders";
+import { parseRidersFilter, RIDERS_PER_PAGE } from "@/lib/admin/riders-filter";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 export const metadata = { title: "Riders" };
 
-export default async function RidersPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
-  const query = queryParam((await searchParams).q);
-  let rows: RiderListRow[] = [];
+export default async function RidersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[]; status?: string | string[]; page?: string | string[] }>;
+}) {
+  const filter = parseRidersFilter(await searchParams);
+  let page: RiderPage | null = null;
+  let totals: RiderTotals | null = null;
   let loadError: string | null = null;
   let credit: Map<string, CreditBalance> | undefined;
   let minOnlineCentavos: number | null = null;
   let creditError: string | null = null;
 
   try {
-    rows = await fetchRiders();
+    [page, totals] = await Promise.all([fetchRiders(filter), fetchRiderTotals()]);
   } catch (e) {
     loadError = friendlyAdminError(e, "We couldn't load the riders. Refresh the page to try again.");
   }
+
+  const rows = page?.rows ?? [];
 
   // Credit is its own read: if it fails, the rest of the page still works.
   if (!loadError) {
@@ -42,8 +50,6 @@ export default async function RidersPage({ searchParams }: { searchParams: Promi
     }
   }
 
-  const online = rows.filter((row) => row.presence === "online").length;
-  const approved = rows.filter((row) => row.kycStatus === "approved").length;
   const lowCredit =
     credit && minOnlineCentavos != null
       ? rows.filter((row) => {
@@ -52,25 +58,23 @@ export default async function RidersPage({ searchParams }: { searchParams: Promi
         }).length
       : null;
 
-  const shown = rows.filter((row) => matchesQuery(query, [row.name, row.phone]));
-
   return (
     <>
       <AdminHeader
         section="Fleet"
         title="Riders"
         stats={
-          loadError
+          loadError || !totals
             ? undefined
             : [
-                { label: "Riders", icon: Bike, value: String(rows.length), note: "all profiles" },
-                { label: "Online now", icon: Radio, value: String(online), note: "location in the last 5 min" },
-                { label: "Approved", icon: BadgeCheck, value: String(approved), note: "KYC approved" },
+                { label: "Riders", icon: Bike, value: String(totals.riders), note: "all profiles" },
+                { label: "Online now", icon: Radio, value: String(totals.online), note: "location in the last 5 min" },
+                { label: "Approved", icon: BadgeCheck, value: String(totals.approved), note: "KYC approved" },
                 {
                   label: "Low credit",
                   icon: WalletMinimal,
                   value: lowCredit == null ? "—" : String(lowCredit),
-                  note: "below the minimum to go online",
+                  note: "on this page, below the minimum to go online",
                   tone: lowCredit ? "accent" : "default",
                 },
               ]
@@ -79,7 +83,7 @@ export default async function RidersPage({ searchParams }: { searchParams: Promi
       <Card>
         <CardTitle icon={Bike} className="mb-1">Riders &amp; float</CardTitle>
         <p className="mb-2 text-xs text-ink-muted">
-          &ldquo;Available&rdquo; is how much cash
+          Newest first, {RIDERS_PER_PAGE} a page. &ldquo;Available&rdquo; is how much cash
           each rider can still spend on customers&apos; items, up to the limit for their vehicle tier. &ldquo;Credit&rdquo;
           is prepaid commission: Norte takes {Math.round(PHASE1_BOGO.commissionRateOnDelivery * 100)}% of each delivery fee
           from it.
@@ -96,19 +100,13 @@ export default async function RidersPage({ searchParams }: { searchParams: Promi
                 {creditError}
               </Notice>
             ) : null}
-            {rows.length > 0 ? (
-              <SearchForm
-                action="/riders"
-                query={query}
-                label="Search riders"
-                placeholder="Name or phone, e.g. 0917 123 4567"
-              />
-            ) : null}
-            {query && shown.length === 0 && rows.length > 0 ? (
-              <NoMatches action="/riders">No rider in this list has that name or phone.</NoMatches>
+            <RidersFilterForm filter={filter} />
+            {page?.total === 0 && (filter.q || filter.status) ? (
+              <NoMatches action="/riders">No rider has that name, phone or status.</NoMatches>
             ) : (
-              <RidersTable rows={shown} credit={credit} minOnlineCentavos={minOnlineCentavos} />
+              <RidersTable rows={rows} credit={credit} minOnlineCentavos={minOnlineCentavos} />
             )}
+            {page ? <RidersPager filter={{ ...filter, page: page.window.page }} window={page.window} total={page.total} /> : null}
           </>
         )}
       </Card>

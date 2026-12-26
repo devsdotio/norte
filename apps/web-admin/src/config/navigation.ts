@@ -5,6 +5,7 @@ import {
   MapPinned,
   Settings,
   ShieldCheck,
+  Ticket,
   UserRound,
   Users,
   Wallet,
@@ -26,6 +27,7 @@ export const adminNav: NavItem[] = [
   { href: "/riders", label: "Riders", icon: Users, group: "Fleet" },
   { href: "/kyc", label: "KYC queue", icon: ShieldCheck, group: "Fleet" },
   { href: "/topups", label: "Top-ups", icon: Wallet, group: "Money" },
+  { href: "/promos", label: "Promos", icon: Ticket, group: "Money" },
   { href: "/zones", label: "Zones & fares", icon: MapPinned, group: "Setup" },
   { href: "/settings", label: "Settings", icon: Settings, group: "Setup" },
 ];
