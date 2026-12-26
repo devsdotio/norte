@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSplashCatch } from "../splash/useSplashCatch";
 import { useHeaderCollapse, useHeaderPin } from "./AppScreen";
+import { flatSurface, useFlat } from "./flat";
 import { Icon, type IconName } from "./Icon";
 import { LogoMark } from "./logo";
 import { TOUCH, color, depth, sheen, font, radius, space, type } from "./theme";
@@ -86,6 +87,7 @@ export function AppHeader({
   compact = false,
 }: AppHeaderProps) {
   const blue = tone === "blue";
+  const flat = useFlat();
   const insets = useSafeAreaInsets();
   // Home is not all blue, so the splash's blue fades while its emblem lands here.
   const splash = useSplashCatch("differs", brand);
@@ -107,6 +109,7 @@ export function AppHeader({
         attached && styles.blockAttached,
         background ? styles.blockWithBackground : null,
         compact && styles.blockCompact,
+        flat && flatSurface,
         { paddingTop: insets.top + space.md },
       ]}
     >
@@ -123,7 +126,7 @@ export function AppHeader({
           accessibilityLabel="Back"
           onPress={onBack}
           hitSlop={8}
-          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.back, flat && flatSurface, pressed && styles.pressed]}
         >
           <Icon name="arrow-back" size={18} color={color.white} />
           <Text style={styles.backText}>Back</Text>
@@ -172,7 +175,7 @@ export function AppHeader({
             accessibilityRole="button"
             accessibilityLabel="Back"
             onPress={onBack}
-            style={({ pressed }) => [styles.backCompact, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.backCompact, flat && flatSurface, pressed && styles.pressed]}
           >
             <Icon name="arrow-back" size={20} color={color.white} />
           </Pressable>

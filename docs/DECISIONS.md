@@ -690,3 +690,13 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - Other costs are typed in by an admin (`business_expenses`). A mistake is voided with a reason and stays in the list; expenses are never edited or deleted.
 - Every admin sees and edits finances; each entry and void records the admin.
 - **Rejected:** a double-entry ledger (more than a pilot needs, and it duplicates `rider_credit_ledger`); adding rows up in the page (downloads six months of ledger on each visit).
+
+## ADR-064 — The rider credit screen is flat, the first mobile screen to leave soft 3D
+
+**Status:** Proposed (asked for by torresypther 2026-12-26; Rendyll to confirm). Narrows ADR-061, which kept soft 3D for the whole mobile app. Every other mobile screen is unchanged.
+
+- A screen wrapped in the kit's `<Flat>` draws solid fills and one hairline edge: no bevel, sheen, shadow or press tilt. Text boxes get a darker edge (about 3:1). Brand colours, type and corners stay.
+- The credit screen has three tabs (Add credit, Top-ups, History). A row opens its details in the kit's new bottom `Sheet`; success shows in the new `Toast`; failures stay beside the action.
+- **Why:** the same reasons as the admin; money, status and the one main button should stand out, not every surface.
+- **Rejected:** setting the depth tokens to "none" (restyles every mobile screen at once); a separate set of flat components (two kits to keep in step).
+- **Open:** whether the rest of the app follows. Until then riders see both looks.

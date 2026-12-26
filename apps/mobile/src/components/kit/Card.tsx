@@ -1,6 +1,7 @@
 import type React from "react";
 import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { flatSurface, useFlat } from "./flat";
 import { usePressDepth } from "./motion";
 import { color, depth, sheen, radius, space } from "./theme";
 
@@ -20,11 +21,14 @@ type CardProps = {
 };
 
 export function Card({ children, tone = "light", flush, onPress, accessibilityLabel, style }: CardProps) {
-  const press = usePressDepth({ maxTilt: 3, sink: 0.985 });
+  const flat = useFlat();
+  const press = usePressDepth({ maxTilt: flat ? 0 : 3, sink: 0.985 });
   const surface = [
     styles.card,
     tone === "dark" ? styles.dark : tone === "blue" ? styles.blue : styles.light,
     flush ? null : styles.padded,
+    flat && flatSurface,
+    flat && tone === "light" && styles.flatEdge,
     style,
   ];
 
@@ -64,6 +68,10 @@ const styles = StyleSheet.create({
     backgroundColor: color.blue,
     boxShadow: depth.buttonBlue,
     backgroundImage: sheen.blue,
+  },
+  flatEdge: {
+    borderWidth: 1,
+    borderColor: color.border,
   },
   padded: {
     padding: space.lg,

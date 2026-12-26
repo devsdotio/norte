@@ -4,6 +4,7 @@ import {
   creditHistoryLine,
   creditSummaryDetail,
   needsCreditToGoOnline,
+  openTopupCount,
   topupAmountCentavos,
   topupStatusForRider,
 } from "./credit-catalog";
@@ -42,6 +43,21 @@ describe("rider credit wording", () => {
     expect(topupAmountCentavos("1,000.50")).toBe(100_050);
     expect(topupAmountCentavos("-5")).toBeNaN();
     expect(topupAmountCentavos("")).toBeNaN();
+  });
+});
+
+describe("Top-ups tab count", () => {
+  it("counts only top-ups that are still open", () => {
+    expect(openTopupCount([])).toBe(0);
+    expect(
+      openTopupCount([
+        { status: "pending" },
+        { status: "review" },
+        { status: "approved" },
+        { status: "cancelled" },
+        { status: "expired" },
+      ]),
+    ).toBe(2);
   });
 });
 
