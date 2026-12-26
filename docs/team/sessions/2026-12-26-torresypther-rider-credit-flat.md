@@ -22,6 +22,8 @@ Bring the admin's UI patterns to the rider Commission credit screen, drawn flat.
 - After Cancel payment the app reads the top-up again and says "cancelled" only if it is: the server leaves a payment that was just paid as it is, without an error.
 
 ## Not done / loose ends
+- Pushed 2026-12-26 (code in `a4888ea`); PR to `staging` not opened yet.
+- `pnpm check:tests` fails on `apps/web-admin/src/lib/friendly-error.test.ts` (12 to 10 assertions), from earlier merged work, not this branch.
 - Not tried on a phone, and not against hosted Supabase.
 - ReceiptSheet, BarangayPicker and PinPickerModal still have their own modals; they could move to `Sheet`.
 
