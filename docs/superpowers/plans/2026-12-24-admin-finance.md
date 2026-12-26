@@ -1,4 +1,4 @@
-# Admin Finance (F7.8) Implementation Plan
+# Admin Finance (F7.9) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- **Updated 2026-12-26:** vouchers are merged, F7.7 went to photo retention so this is F7.8, and the branch sits on `xyp/admin-ui-ux-audit` (flat admin, ADR-061). No `loading.tsx` for the page; `allRows` lives in `lib/admin/paged.ts`.
+- **Updated 2026-12-26:** vouchers are merged, F7.7 went to photo retention and F7.8 to the Monitoring page (#133), so this is F7.9 (its commits say F7.8), and the branch sits on `xyp/admin-ui-ux-audit` (flat admin, ADR-061). No `loading.tsx` for the page; `allRows` lives in `lib/admin/paged.ts`.
 - Branch `xyp/admin-finance`; PR with `--base staging`. No AI attribution lines in commits or the PR.
 - Money is `bigint` centavos. Months are Asia/Manila, keyed `YYYY-MM-01`.
 - Writes only through `SECURITY DEFINER` functions with `set search_path = ''`, granted to `service_role` only.
@@ -34,7 +34,7 @@
 ### Task 1: Expense records and monthly numbers (database)
 
 **Files:**
-- Create: `supabase/migrations/20260109090000_admin_finance.sql` (use a later timestamp if the head has moved)
+- Create: `supabase/migrations/20260110090000_admin_finance.sql` (use a later timestamp if the head has moved)
 - Create: `supabase/tests/admin_finance.test.sql`
 - Modify: `supabase/tests/permission_matrix.test.sql`, `supabase/tests/permission_actors.test.sql` (add rows only)
 
@@ -194,7 +194,7 @@ it("compares months, and only against a positive one", () => {
 **Files:**
 - Modify: `docs/FEATURES.md`, `docs/PHASE1_STATUS.md`, `docs/DATABASE.md`, `docs/PAYMENTS.md`, `docs/DECISIONS.md`, `AGENTS.md`, `docs/team/WORKBOARD.md`
 
-- [ ] **Step 1:** Add F7.8 to both trackers. Record the table, functions and indexes in `DATABASE.md`; update the migration head and count in `AGENTS.md` and `PHASE1_STATUS.md`.
+- [ ] **Step 1:** Add F7.9 to both trackers. Record the table, functions and indexes in `DATABASE.md`; update the migration head and count in `AGENTS.md` and `PHASE1_STATUS.md`.
 - [ ] **Step 2:** Add the spec's "What each number means" table to `PAYMENTS.md` under Platform revenue. Correct that section's stale claim that commission deduction is "not built".
 - [ ] **Step 3:** Add the next free ADR: finance is a monthly management view calculated from the ledger, plus void-only expenses; all admins have access.
 - [ ] **Step 4:** Run `/handoff`, commit, push, and open the PR with `--base staging`. State that the migration is not on hosted.

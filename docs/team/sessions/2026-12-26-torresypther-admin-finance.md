@@ -3,7 +3,7 @@ date: 2026-12-26
 dev: Torresypther
 agent: claude-code
 branch: xyp/admin-finance
-features: [F7.8]
+features: [F7.9]
 ---
 
 # Admin finance page
@@ -13,11 +13,11 @@ Build the Finance page planned on 2026-12-24: income, expenses, net and growth p
 
 ## Done
 - Merged `xyp/admin-ui-ux-audit` in, so the page uses the flat layout. **Its PR comes after the audit PR.**
-- Migration `20260109090000_admin_finance.sql`: `business_expenses`, `admin_add_expense`, `admin_void_expense`, `admin_finance_months`, four indexes. Tests in `admin_finance.test.sql`, plus rows in both permission files.
+- Migration `20260110090000_admin_finance.sql`: `business_expenses`, `admin_add_expense`, `admin_void_expense`, `admin_finance_months`, four indexes. Tests in `admin_finance.test.sql`, plus rows in both permission files.
 - `packages/shared/src/domain/finance.ts`: categories, `financeTotals`, `percentChange`.
 - Web-admin `/finance` (sidebar → Money): month picker, tiles, six-month chart, where the money went, growth, add and void expenses, CSV (`/api/finance-export`).
 - Moved `useAction`, `Feedback` and the field classes from `promo-forms.tsx` to `components/ui/action-form.tsx`; both pages use them.
-- Docs: ADR-060, `PAYMENTS.md` → Monthly finance (and its stale "commission not built" line), DATABASE, FEATURES, PHASE1_STATUS, AGENTS.
+- Docs: ADR-063, `PAYMENTS.md` → Monthly finance (and its stale "commission not built" line), DATABASE, FEATURES, PHASE1_STATUS, AGENTS.
 - Dashboard card "Income and expenses" (`components/dashboard/money-overview-chart.tsx`): two lines by month, 3/6/12-month picker, deliveries as quiet bars. Same `admin_finance_months` call, so no new SQL.
 - `friendlyAdminError` logs a missing migration as a warning, so it no longer opens the Next.js error box in development.
 - Merged `staging` (#129) into both branches and pushed them; the flat admin decision moved from ADR-059 to **ADR-061** because #129 took 059.
@@ -43,4 +43,5 @@ Build the Finance page planned on 2026-12-24: income, expenses, net and growth p
 - After the push, `pnpm typecheck` in torresypther's main folder passes for admin and shared but fails for mobile: `@sentry/react-native`, `expo-updates` and `expo-task-manager` (from #126 and #128) are not installed there. It needs `pnpm install`; mobile typecheck passed in the up-to-date worktree on the merged code.
 
 ## For Rendyll
-- Please confirm ADR-060 (finance) and ADR-061 (flat admin), then run `pnpm test:db:hosted` and `npx supabase db push --linked` for `20260109090000`. It adds indexes to `errand_settlements` and `rider_credit_ledger` and gives up after 5 s if they are locked.
+- Please confirm ADR-063 (finance) and ADR-061 (flat admin), then run `pnpm test:db:hosted` and `npx supabase db push --linked` for `20260110090000`. It adds indexes to `errand_settlements` and `rider_credit_ledger` and gives up after 5 s if they are locked.
+- **Renumbered 2026-12-26** because #133 (Monitoring) already uses F7.8, ADR-060 and `20260109090000`: finance is now F7.9, ADR-063 and `20260110090000`. Commits before this still say F7.8. Push #133's migration to hosted first; an earlier number pushed later needs `--include-all`.

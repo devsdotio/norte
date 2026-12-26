@@ -1,4 +1,4 @@
--- F7.8 admin finance (20260109090000, ADR-060): expense records, voiding, and one row of numbers per Manila month.
+-- F7.9 admin finance (20260110090000, ADR-063): expense records, voiding, and one row of numbers per Manila month.
 -- Fixtures sit in 2024, before the app existed, so real rows can't change the results. Run with: pnpm test:db
 begin;
 create extension if not exists pgtap with schema extensions;

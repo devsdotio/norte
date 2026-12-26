@@ -1,4 +1,4 @@
-# Admin finance (F7.8): short design
+# Admin finance (F7.9): short design
 
 **Status:** approach and design approved 2026-12-24 · Torresypther
 
