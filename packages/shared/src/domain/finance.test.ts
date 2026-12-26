@@ -10,7 +10,7 @@ const base: FinanceMonth = {
   expenses: { hosting: 50_000, sms: 5_000 }, delivered: 100, activeCustomers: 40, newCustomers: 15, activeRiders: 8,
 };
 
-describe("finance (F7.8)", () => {
+describe("finance (F7.9)", () => {
   it("net leaves out rider credit and corrections", () => {
     expect(financeTotals(base)).toEqual({
       incomeCentavos: 66_000, expenseCentavos: 76_000, netCentavos: -10_000,
@@ -30,7 +30,7 @@ describe("finance (F7.8)", () => {
 
   it("uses the same category keys as the database", () => {
     const sql = readFileSync(
-      new URL("../../../../supabase/migrations/20260109090000_admin_finance.sql", import.meta.url), "utf8");
+      new URL("../../../../supabase/migrations/20260110090000_admin_finance.sql", import.meta.url), "utf8");
     expect(sql).toContain(`category in (${EXPENSE_CATEGORIES.map((c) => `'${c}'`).join(", ")})`);
   });
 });

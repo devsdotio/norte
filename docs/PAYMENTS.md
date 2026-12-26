@@ -152,7 +152,7 @@ Ops switches Xendit and manual top-ups on or off in admin Settings. Setup: `READ
 - **12%** commission on **delivery fee only** at pilot (`PHASE1_BOGO.commissionRateOnDelivery`), taken from the rider's prepaid credit on delivery (above; `rider_credit_ledger` entry `commission`).
 - The Pabili service fee is the rider's (and any change the customer tells them to keep).
 
-### Monthly finance (F7.8, ADR-060)
+### Monthly finance (F7.9, ADR-063)
 
 The admin's Finance page is a management view, not official books. Months are Asia/Manila calendar months.
 

@@ -26,7 +26,7 @@ All under `apps/web-admin/src`; no migration, RPC or server action changed.
 - Dialog and sheet icons are passed as elements (`icon={<Ban />}`): a server component can't pass the icon component itself to a client one.
 
 ## Not done / loose ends
-- Committed and pushed; no PR opened yet.
+- Committed as `f8dd9ac` and pushed; no PR opened yet (base `staging`).
 - The e2e suite was not run against a local Supabase stack (no Docker here).
 - Older problem, not from this branch: under heavy load about 15% of page loads log React error #418 (server and browser HTML differ) and React redraws the page. The code before this branch does the same (9 of 60 loads against 10 of 64).
 - `pnpm check:tests` against `origin/main` lists `friendly-error.test.ts` (12 → 10 assertions) and `friendly-errors.test.ts`, both from earlier commits. Against this branch's start it passes.

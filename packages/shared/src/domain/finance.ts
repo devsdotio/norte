@@ -1,9 +1,9 @@
 /**
- * Admin finance (F7.8, ADR-060): what counts as income, expense and net for a month.
+ * Admin finance (F7.9, ADR-063): what counts as income, expense and net for a month.
  * What each number means: docs/PAYMENTS.md → Platform revenue. The numbers come from `admin_finance_months`.
  */
 
-/** Same keys as the `business_expenses.category` check (20260109090000). */
+/** Same keys as the `business_expenses.category` check (20260110090000). */
 export const EXPENSE_CATEGORIES = ["hosting", "sms", "maps", "marketing", "salaries", "permits", "other"] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
 

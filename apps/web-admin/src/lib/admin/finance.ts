@@ -7,8 +7,8 @@ import { mapFinanceMonth, type ExpenseInput, type ExpenseRow, type FinanceMonthD
 import { allRows, type PageResult } from "./paged";
 
 /*
- * Finance (F7.8, ADR-060): monthly income, expenses and net, plus expenses typed in by admins. Every write goes through
- * an admin_* RPC with the signed-in admin's id (20260109090000).
+ * Finance (F7.9, ADR-063): monthly income, expenses and net, plus expenses typed in by admins. Every write goes through
+ * an admin_* RPC with the signed-in admin's id (20260110090000).
  */
 
 /** Months on the chart, ending at the chosen one; the last two are also compared under Growth. */

@@ -6,7 +6,7 @@ import { parseMonth } from "@/lib/admin/finance-rows";
 import { getAdminSession } from "@/lib/admin/session";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
-/** One month of finance as CSV (F7.8). */
+/** One month of finance as CSV (F7.9). */
 export async function GET(request: NextRequest) {
   if (!(await getAdminSession())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -4,7 +4,7 @@ import { peso, pesoInputToCentavos } from "../../components/credit/money";
 
 import { manilaDate, manilaMonth } from "./promo-rows";
 
-/** Finance (F7.8) rows and form checks. Pure, so it is tested without a server. */
+/** Finance (F7.9) rows and form checks. Pure, so it is tested without a server. */
 
 export const MONTHS_OFFERED = 24;
 export const VOID_EXPENSE_MIN_CHARS = 10;
@@ -86,7 +86,7 @@ export function mapFinanceMonth(r: FinanceMonthDbRow): FinanceMonth {
 const isRealDate = (text: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(text) && new Date(`${text}T00:00:00Z`).toJSON()?.slice(0, 10) === text;
 
-/** The same limits as admin_add_expense (20260109090000). */
+/** The same limits as admin_add_expense (20260110090000). */
 export function parseExpenseForm(
   form: ExpenseForm,
   now: Date = new Date(),

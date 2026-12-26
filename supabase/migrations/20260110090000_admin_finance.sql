@@ -1,4 +1,4 @@
--- F7.8 — Admin finance: monthly income, expenses, net and growth (ADR-060).
+-- F7.9 — Admin finance: monthly income, expenses, net and growth (ADR-063).
 --
 -- A management view, not accounting books. Income is the commission riders were actually charged
 -- (rider_credit_ledger); voucher cost and Xendit fees come from records that already exist; every other

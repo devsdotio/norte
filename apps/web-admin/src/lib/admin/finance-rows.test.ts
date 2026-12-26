@@ -6,7 +6,7 @@ import { axisPeso, mapFinanceMonth, monthLabel, monthOptions, parseExpenseForm, 
 const now = new Date("2026-12-31T17:00:00Z");
 const form = { spentOn: "2027-01-01", amountPhp: "1,250.50", category: "sms", payee: " Semaphore ", note: "  " };
 
-describe("finance rows (F7.8)", () => {
+describe("finance rows (F7.9)", () => {
   it("reads the month from the address, falling back to this Manila month", () => {
     expect(parseMonth("2026-11", now)).toBe("2026-11-01");
     for (const bad of [undefined, "2026-13", "abc", "2019-12", "2027-02"]) {

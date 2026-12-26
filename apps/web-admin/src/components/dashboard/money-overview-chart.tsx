@@ -72,7 +72,7 @@ function MonthTooltip({ active, payload, current }: Partial<TooltipContentProps>
   );
 }
 
-/** Income and expenses per Manila month (F7.8), with deliveries as quiet bars behind. `months` ends at the current one. */
+/** Income and expenses per Manila month (F7.9), with deliveries as quiet bars behind. `months` ends at the current one. */
 export function MoneyOverviewChart({ months, className }: { months: FinanceMonth[]; className?: string }) {
   const [range, setRange] = useState<number>(6);
   const [hovered, setHovered] = useState<string | null>(null);

@@ -15,7 +15,7 @@ const row = (change: Partial<ExpenseRow>): ExpenseRow => ({
 });
 const linesOf = (expenses: ExpenseRow[]) => financeCsv(month, expenses).slice(1).trimEnd().split("\r\n");
 
-describe("finance CSV (F7.8)", () => {
+describe("finance CSV (F7.9)", () => {
   it("starts with a byte-order mark, the header, then the automatic lines", () => {
     expect(financeCsv(month, []).charCodeAt(0)).toBe(0xfeff);
     expect(linesOf([])).toEqual([
