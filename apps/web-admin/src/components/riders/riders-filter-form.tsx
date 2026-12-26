@@ -2,64 +2,44 @@ import { KycStatus } from "@norte/shared";
 import Link from "next/link";
 
 import { buttonClass } from "@/components/ui/button";
+import { filterSelectClass } from "@/components/ui/field";
+import { SearchForm } from "@/components/ui/search-form";
 import { ridersHref, type PageWindow, type RidersFilter } from "@/lib/admin/riders-filter";
 
-const fieldClass =
-  "h-9 rounded-xl border border-field bg-surface-card px-2.5 text-xs text-ink outline-none " +
-  "transition duration-fast focus:border-info focus:ring-4 focus:ring-info/15";
-
-/** A plain GET form: the search lives in the URL, so it works without client code and can be shared. */
+/** Search plus KYC status; the filter lives in the URL. */
 export function RidersFilterForm({ filter }: { filter: RidersFilter }) {
-  const active = filter.q !== null || filter.status !== null;
   return (
-    <form method="get" action="/riders" className="mb-3 flex flex-wrap items-end gap-2">
-      <div className="flex flex-col gap-1">
-        <label htmlFor="riders-q" className="text-xs font-semibold text-ink">
-          Name or phone
-        </label>
-        <input
-          id="riders-q"
-          key={`q-${filter.q}`}
-          name="q"
-          type="search"
-          maxLength={60}
-          defaultValue={filter.q ?? ""}
-          placeholder="e.g. Juan or 0917…"
-          className={`${fieldClass} w-56`}
-        />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor="riders-status" className="text-xs font-semibold text-ink">
-          KYC status
-        </label>
-        <select id="riders-status" key={`status-${filter.status}`} name="status" defaultValue={filter.status ?? ""} className={`${fieldClass} capitalize`}>
-          <option value="">All</option>
-          {Object.values(KycStatus).map((status) => (
-            <option key={status} value={status}>
-              {status}
-            </option>
-          ))}
-        </select>
-      </div>
-      <button type="submit" className={buttonClass("outline", "sm")}>
-        Search
-      </button>
-      {active ? (
-        <Link href="/riders" className={buttonClass("quiet", "sm")}>
-          Clear
-        </Link>
-      ) : null}
-    </form>
+    <SearchForm
+      action="/riders"
+      query={filter.q ?? ""}
+      label="Search riders"
+      placeholder="Name or phone, e.g. Juan or 0917…"
+      filtered={filter.q !== null || filter.status !== null}
+    >
+      <select
+        key={`status-${filter.status}`}
+        name="status"
+        defaultValue={filter.status ?? ""}
+        aria-label="KYC status"
+        className={filterSelectClass}
+      >
+        <option value="">Any KYC status</option>
+        {Object.values(KycStatus).map((status) => (
+          <option key={status} value={status}>
+            {status.charAt(0).toUpperCase() + status.slice(1)}
+          </option>
+        ))}
+      </select>
+    </SearchForm>
   );
 }
 
 /** Previous / next links that keep the search. */
 export function RidersPager({ filter, window, total }: { filter: RidersFilter; window: PageWindow; total: number }) {
-  if (total === 0) return null;
   const first = window.from + 1;
   const last = Math.min(window.to + 1, total);
   return (
-    <nav aria-label="Rider pages" className="mt-3 flex items-center justify-between gap-2 text-xs text-ink-muted">
+    <nav aria-label="Rider pages" className="flex items-center justify-between gap-2 text-xs text-ink-muted">
       <span>
         {first}–{last} of {total}
       </span>

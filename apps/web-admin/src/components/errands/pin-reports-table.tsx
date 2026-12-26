@@ -2,18 +2,19 @@ import { errandStatusLabel, pinLabel, type LatLng, type RequestKind } from "@nor
 
 import { reviewPinReportAction } from "@/app/(admin)/errands/actions";
 import type { PinReportRow } from "@/lib/admin/pin-reports";
+import { when } from "@/components/credit/money";
+import { Bike, MapPin, MapPinOff, Package, Store } from "lucide-react";
+
 import { Badge } from "@/components/ui/badge";
-import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
+import { Person, Phone, cellLink } from "@/components/ui/details";
+import { TableFrame, rowActions, tableBody, tableHead } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 import { CustomerLink } from "./errands-table";
 import { ReportReviewControl } from "./report-review-control";
 
 function mapLink(point: LatLng): string {
   return `https://www.openstreetmap.org/?mlat=${point.lat}&mlon=${point.lng}#map=18/${point.lat}/${point.lng}`;
-}
-
-function when(iso: string): string {
-  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
 }
 
 /**
@@ -32,7 +33,7 @@ export function PinReportsTable({ rows }: { rows: PinReportRow[] }) {
           <th>Customer</th>
           <th>Rider&apos;s note</th>
           <th>Map</th>
-          <th className="text-right">
+          <th>
             <span className="sr-only">Actions</span>
           </th>
         </tr>
@@ -47,22 +48,21 @@ export function PinReportsTable({ rows }: { rows: PinReportRow[] }) {
               </span>
             </td>
             <td>
-              <span className="font-semibold">{pinLabel(row.pin, row.kind as RequestKind)}</span>
-              <span className="block text-xs text-ink-muted">
+              <Badge tone="warning" icon={row.pin === "pickup" ? (row.kind === "pabili" ? Store : Package) : MapPin}>
+                {pinLabel(row.pin, row.kind as RequestKind)}
+              </Badge>
+              <span className="mt-1 block text-xs text-ink-muted">
                 {row.pin === "pickup" ? (row.pickupHint ?? "Store") : row.dropoffLandmark}
               </span>
             </td>
             <td>
-              <span className="font-semibold">{row.riderName}</span>
-              {row.riderPhone ? <span className="block text-xs text-ink-muted">{row.riderPhone}</span> : null}
+              <Person avatar name={row.riderName} phone={row.riderPhone} />
             </td>
             <td>
               <CustomerLink id={row.customerId} name={row.customerName} />
-              {row.customerPhone ? (
-                <span className="block text-xs text-ink-muted">{row.customerPhone}</span>
-              ) : null}
+              <Phone value={row.customerPhone} />
               {row.customerFlagged ? (
-                <Badge tone="warning" className="mt-1">
+                <Badge tone="danger" icon={MapPinOff} className="mt-1">
                   {row.customerReportCount} reports · review
                 </Badge>
               ) : null}
@@ -70,21 +70,24 @@ export function PinReportsTable({ rows }: { rows: PinReportRow[] }) {
             <td className="max-w-[16rem] text-ink-muted">{row.note ?? <span className="text-ink-subtle">No note</span>}</td>
             <td className="text-xs">
               {row.pinPoint ? (
-                <a className="block text-info-ink underline" href={mapLink(row.pinPoint)} target="_blank" rel="noreferrer">
+                <a className={cn(cellLink, "flex w-fit py-0.5")} href={mapLink(row.pinPoint)} target="_blank" rel="noreferrer">
+                  <MapPin aria-hidden />
                   Customer&apos;s pin
                 </a>
               ) : null}
               {row.riderPoint ? (
-                <a className="block text-info-ink underline" href={mapLink(row.riderPoint)} target="_blank" rel="noreferrer">
+                <a className={cn(cellLink, "flex w-fit py-0.5")} href={mapLink(row.riderPoint)} target="_blank" rel="noreferrer">
+                  <Bike aria-hidden />
                   Rider{row.riderPointAt ? ` (${when(row.riderPointAt)})` : ""}
                 </a>
               ) : (
                 <span className="block text-ink-subtle">No rider location</span>
               )}
             </td>
-            <td className="text-right">
+            <td className={rowActions}>
               <ReportReviewControl
                 reportId={row.id}
+                summary={`${pinLabel(row.pin, row.kind as RequestKind)} · reported by ${row.riderName}`}
                 action={reviewPinReportAction}
                 placeholder="e.g. Called the customer; they fixed their saved pin"
               />

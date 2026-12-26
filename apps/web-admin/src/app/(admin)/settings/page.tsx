@@ -1,11 +1,33 @@
-import { Headset, KeyRound, ShieldAlert, Wallet, type LucideIcon } from "lucide-react";
+import {
+  ArrowDownToLine,
+  ArrowUpToLine,
+  Clock,
+  CreditCard,
+  HandCoins,
+  Headset,
+  KeyRound,
+  type LucideIcon,
+  MapPinOff,
+  MessageCircle,
+  PackageCheck,
+  Phone,
+  Power,
+  ReceiptText,
+  ShieldAlert,
+  ShoppingBasket,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 
 import { AdminHeader } from "@/components/admin/header";
-import { CustomerTrustForm } from "@/components/settings/customer-trust-form";
-import { PaymentSettingsForm } from "@/components/settings/payment-settings-form";
-import { HandoffCodeMinForm } from "@/components/settings/handoff-code-min-form";
-import { SupportContactForm } from "@/components/settings/support-contact-form";
+import { CustomerTrustControl } from "@/components/settings/customer-trust-form";
+import { PaymentSettingsControl } from "@/components/settings/payment-settings-form";
+import { HandoffCodeMinControl } from "@/components/settings/handoff-code-min-form";
+import { SupportContactControl } from "@/components/settings/support-contact-form";
+import { peso } from "@/components/credit/money";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Details } from "@/components/ui/details";
 import { Notice } from "@/components/ui/notice";
 import {
   fetchCustomerTrustSettings,
@@ -17,27 +39,40 @@ import {
 import { fetchHandoffCodeMin } from "@/lib/admin/handoff-reviews";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
-/** One settings group: what it does on the left, its form on the right (stacked on narrow screens). */
+/** One settings group as it is now; Edit opens its form. */
 function SettingsSection({
   icon,
   title,
   description,
+  edit,
   children,
 }: {
   icon: LucideIcon;
   title: string;
   description: string;
+  edit: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <Card className="grid gap-4 xl:grid-cols-[18rem_minmax(0,1fr)] xl:gap-8">
-      <div>
-        <CardTitle icon={icon}>{title}</CardTitle>
-        <p className="mt-1 text-xs text-ink-muted">{description}</p>
+    <Card>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <CardTitle icon={icon}>{title}</CardTitle>
+          <p className="mt-1 text-xs text-ink-muted">{description}</p>
+        </div>
+        {edit}
       </div>
-      <div className="min-w-0">{children}</div>
+      <div className="mt-5">{children}</div>
     </Card>
   );
+}
+
+function OnOff({ on }: { on: boolean }) {
+  return <Badge tone={on ? "success" : "neutral"} icon={on ? undefined : Power}>{on ? "On" : "Off"}</Badge>;
+}
+
+function NotSet() {
+  return <Badge tone="warning">Not set</Badge>;
 }
 
 export const metadata = { title: "Settings" };
@@ -80,9 +115,10 @@ export default async function SettingsPage() {
   return (
     <>
       <AdminHeader section="Admin" title="Settings" />
-      <div className="grid gap-4">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <SettingsSection
           icon={Wallet}
+          edit={settings ? <PaymentSettingsControl initial={settings} /> : null}
           title="Rider top-ups"
           description="Riders prepay commission credit with GCash, through Xendit or by sending it to Norte. Every change here is saved with your name."
         >
@@ -91,48 +127,79 @@ export default async function SettingsPage() {
               {loadError ?? "Refresh the page to try again."}
             </Notice>
           ) : (
-            <PaymentSettingsForm initial={settings} />
+            <Details
+              items={[
+                ["GCash account name", settings.gcashAccountName || <NotSet key="n" />, UserRound],
+                ["GCash number", settings.gcashNumber || <NotSet key="n" />, Phone],
+                ["Needed to go online", peso(settings.minOnlineCreditCentavos), Power],
+                ["Smallest top-up", peso(settings.topupMinCentavos), ArrowDownToLine],
+                ["Largest top-up", peso(settings.topupMaxCentavos), ArrowUpToLine],
+                ["Pay with GCash (Xendit)", <OnOff key="x" on={settings.xenditTopupsEnabled} />, CreditCard],
+                ["Manual GCash", <OnOff key="m" on={settings.manualTopupsEnabled} />, HandCoins],
+                ["Xendit payment expiry", `${settings.xenditPaymentExpiryMinutes} minutes`, Clock],
+              ]}
+            />
           )}
         </SettingsSection>
-        <SettingsSection
-          icon={ShieldAlert}
-          title="New customers"
-          description="Limits riders' cash risk on customers they don't know yet. Changes apply to the next errand a customer orders."
-        >
-          {trustError || !trust ? (
-            <Notice tone="danger" title="Couldn't load new-customer settings">
-              {trustError ?? "Refresh the page to try again."}
-            </Notice>
-          ) : (
-            <CustomerTrustForm initial={trust} />
-          )}
-        </SettingsSection>
-        <SettingsSection
-          icon={Headset}
-          title="Support contact"
-          description="How riders and customers reach Norte when the app tells them to contact support."
-        >
-          {supportError || !support ? (
-            <Notice tone="danger" title="Couldn't load the support contact">
-              {supportError ?? "Refresh the page to try again."}
-            </Notice>
-          ) : (
-            <SupportContactForm initial={support} />
-          )}
-        </SettingsSection>
-        <SettingsSection
-          icon={KeyRound}
-          title="Handoff code"
-          description="For high-value orders: the customer gets a 4-digit code and the rider types it at the door to complete."
-        >
-          {codeMin == null ? (
-            <Notice tone="danger" title="Couldn't load the handoff code setting">
-              Refresh the page to try again. If it keeps failing, the database may not have the handoff migration yet.
-            </Notice>
-          ) : (
-            <HandoffCodeMinForm initialCentavos={codeMin.centavos} />
-          )}
-        </SettingsSection>
+        <div className="grid gap-4">
+          <SettingsSection
+            icon={ShieldAlert}
+            edit={trust ? <CustomerTrustControl initial={trust} /> : null}
+            title="New customers"
+            description="Limits riders' cash risk on customers they don't know yet. Changes apply to the next errand a customer orders."
+          >
+            {trustError || !trust ? (
+              <Notice tone="danger" title="Couldn't load new-customer settings">
+                {trustError ?? "Refresh the page to try again."}
+              </Notice>
+            ) : (
+              <Details
+                items={[
+                  ["Cash-on-delivery item limit", peso(trust.goodsCapCentavos), ShoppingBasket],
+                  ["Until this many delivered errands", trust.untilDelivered, PackageCheck],
+                  ["Wrong-pin reports before review", trust.wrongPinFlagReports, MapPinOff],
+                ]}
+              />
+            )}
+          </SettingsSection>
+          <SettingsSection
+            icon={Headset}
+            edit={support ? <SupportContactControl initial={support} /> : null}
+            title="Support contact"
+            description="How riders and customers reach Norte when the app tells them to contact support."
+          >
+            {supportError || !support ? (
+              <Notice tone="danger" title="Couldn't load the support contact">
+                {supportError ?? "Refresh the page to try again."}
+              </Notice>
+            ) : (
+              <Details
+                items={[
+                  ["Support phone", support.phone || <NotSet key="n" />, Phone],
+                  ["Facebook page or Messenger link", support.facebookUrl || <NotSet key="n" />, MessageCircle],
+                ]}
+              />
+            )}
+          </SettingsSection>
+          <SettingsSection
+            icon={KeyRound}
+            edit={codeMin ? <HandoffCodeMinControl initialCentavos={codeMin.centavos} /> : null}
+            title="Handoff code"
+            description="For high-value orders: the customer gets a 4-digit code and the rider types it at the door to complete."
+          >
+            {codeMin == null ? (
+              <Notice tone="danger" title="Couldn't load the handoff code setting">
+                Refresh the page to try again. If it keeps failing, the database may not have the handoff migration yet.
+              </Notice>
+            ) : (
+              <Details
+                items={[
+                  ["Asked when the receipt is at least", codeMin.centavos == null ? "Never" : peso(codeMin.centavos), ReceiptText],
+                ]}
+              />
+            )}
+          </SettingsSection>
+        </div>
       </div>
     </>
   );

@@ -19,3 +19,9 @@ const twMerge = extendTailwindMerge({
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+
+/** 639627940674 → +63 962 794 0674; anything else is shown as stored. */
+export function formatPhone(phone: string) {
+  const m = /^63(\d{3})(\d{3})(\d{4})$/.exec(phone.replace(/\D/g, ""));
+  return m ? `+63 ${m[1]} ${m[2]} ${m[3]}` : phone;
+}

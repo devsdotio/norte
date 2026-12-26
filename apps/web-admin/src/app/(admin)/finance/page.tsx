@@ -1,16 +1,35 @@
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABEL, financeTotals } from "@norte/shared";
-import { Banknote, Download, PiggyBank, Receipt, ReceiptText, Scale, Wallet } from "lucide-react";
+import {
+  Ban,
+  Banknote,
+  CalendarDays,
+  CreditCard,
+  Download,
+  type LucideIcon,
+  PiggyBank,
+  Receipt,
+  ReceiptText,
+  Scale,
+  Shapes,
+  StickyNote,
+  Ticket,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import type { Metadata } from "next";
 
 import { AdminHeader } from "@/components/admin/header";
-import { ExpenseForm, VoidExpenseControl } from "@/components/finance/expense-forms";
+import { AddExpenseControl, VoidExpenseControl } from "@/components/finance/expense-forms";
 import { FinanceChart } from "@/components/finance/finance-chart";
 import { GrowthCard } from "@/components/finance/growth-card";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Details, KeyFacts, SheetSection, type DetailItem } from "@/components/ui/details";
+import { expenseIcon } from "@/components/ui/icons";
+import { DetailsSheet } from "@/components/ui/modal";
 import { EmptyState, Notice } from "@/components/ui/notice";
-import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
+import { TableCard, TableFrame, rowActions, tableBody, tableHead } from "@/components/ui/table";
 import { fetchExpenses, fetchFinanceMonths } from "@/lib/admin/finance";
 import { monthLabel, monthOptions, parseMonth, signedPeso } from "@/lib/admin/finance-rows";
 import { manilaDate, manilaMonth } from "@/lib/admin/promo-rows";
@@ -40,11 +59,15 @@ export default async function FinancePage({
   const totals = current ? financeTotals(current) : null;
   const note = isCurrent ? `${label} so far` : label;
 
-  const spent: [string, number][] = current
+  const spent: [string, number, LucideIcon][] = current
     ? [
-        ["Vouchers", current.voucherCentavos] as [string, number],
-        ["Xendit fees", current.xenditFeeCentavos] as [string, number],
-        ...EXPENSE_CATEGORIES.map((c): [string, number] => [EXPENSE_CATEGORY_LABEL[c], current.expenses[c] ?? 0]),
+        ["Vouchers", current.voucherCentavos, Ticket] as [string, number, LucideIcon],
+        ["Xendit fees", current.xenditFeeCentavos, CreditCard] as [string, number, LucideIcon],
+        ...EXPENSE_CATEGORIES.map((c): [string, number, LucideIcon] => [
+          EXPENSE_CATEGORY_LABEL[c],
+          current.expenses[c] ?? 0,
+          expenseIcon[c],
+        ]),
       ].filter(([, centavos]) => centavos !== 0)
     : [];
 
@@ -103,17 +126,13 @@ export default async function FinancePage({
                 {spent.length === 0 ? (
                   <p className="mt-3 text-sm text-ink-muted">No expenses recorded{isCurrent ? " yet" : ""}.</p>
                 ) : (
-                  <dl className="mt-3">
-                    {[...spent, ["Total", totals.expenseCentavos] as [string, number]].map(([name, centavos]) => (
-                      <div
-                        key={name}
-                        className="flex justify-between gap-3 border-b border-line py-2.5 text-sm last:border-0 last:font-semibold"
-                      >
-                        <dt className="text-ink">{name}</dt>
-                        <dd className="tabular-nums text-ink">{signedPeso(centavos)}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                  <Details
+                    className="mt-4 [&>div:last-child]:font-semibold"
+                    items={[
+                      ...spent.map(([name, centavos, icon]): DetailItem => [name, signedPeso(centavos), icon]),
+                      ["Total", signedPeso(totals.expenseCentavos), Scale],
+                    ]}
+                  />
                 )}
                 {current.xenditFeesMissing > 0 ? (
                   <Notice tone="warning" className="mt-3">
@@ -130,61 +149,107 @@ export default async function FinancePage({
           </>
         ) : null}
 
-        <Card id="expenses">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle icon={ReceiptText}>Expenses</CardTitle>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                Vouchers and Xendit fees are added automatically. Don&apos;t enter them here.
-              </p>
-            </div>
-            <a href={`/api/finance-export?month=${month.slice(0, 7)}`} download className={buttonClass("outline", "sm")}>
-              <Download aria-hidden />
-              Download CSV
-            </a>
-          </div>
-          {/* A past month starts with no date, so nothing lands in the wrong month unnoticed. */}
-          <ExpenseForm key={month} today={manilaDate()} initialDate={isCurrent ? manilaDate() : ""} />
-
-          {expensesR.status === "rejected" ? (
-            <Notice tone="danger" title="Couldn't load the expenses" className="mt-4">
-              {friendlyAdminError(expensesR.reason, "We couldn't load the expenses. Refresh the page to try again.")}
-            </Notice>
-          ) : expensesR.value.length === 0 ? (
-            <EmptyState icon={ReceiptText} title={`No expenses entered for ${label}`}>
-              Add hosting, SMS, salaries and other costs above to see the real net.
-            </EmptyState>
-          ) : (
-            <TableFrame minWidth={760} label="Expenses">
-              <thead className={tableHead}>
-                <tr>
-                  <th>Date</th><th>Paid to</th><th>Category</th><th className="text-right">Amount</th><th>Added by</th>
-                  <th><span className="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody className={tableBody}>
-                {expensesR.value.map((e) => (
-                  <tr key={e.id}>
-                    <td className="whitespace-nowrap">{day(e.spentOn)}</td>
-                    <td className="max-w-xs break-words">
-                      {e.payee}
-                      {e.note ? <div className="text-xs text-ink-muted">{e.note}</div> : null}
-                      {e.voidReason ? <div className="text-xs text-ink-muted">Voided: {e.voidReason}</div> : null}
-                    </td>
-                    <td>{EXPENSE_CATEGORY_LABEL[e.category]}</td>
-                    <td className={cn("text-right tabular-nums", e.voidedAt && "text-ink-muted line-through")}>
-                      {signedPeso(e.amountCentavos)}
-                    </td>
-                    <td>{e.addedBy}</td>
-                    <td className="text-right">
-                      {e.voidedAt ? <Badge tone="neutral">Voided</Badge> : <VoidExpenseControl id={e.id} />}
-                    </td>
+        <div id="expenses" className="scroll-mt-4">
+          <TableCard
+            icon={ReceiptText}
+            title={`Expenses in ${label}`}
+            description="Vouchers and Xendit fees are counted above on their own; they aren't in this list."
+            actions={
+              <>
+                <a href={`/api/finance-export?month=${month.slice(0, 7)}`} download className={buttonClass("outline", "sm")}>
+                  <Download aria-hidden />
+                  Download CSV
+                </a>
+                {/* A past month starts with no date, so nothing lands in the wrong month unnoticed. */}
+                <AddExpenseControl today={manilaDate()} initialDate={isCurrent ? manilaDate() : ""} />
+              </>
+            }
+          >
+            {expensesR.status === "rejected" ? (
+              <Notice tone="danger" title="Couldn't load the expenses" className="mx-5 mb-5">
+                {friendlyAdminError(expensesR.reason, "We couldn't load the expenses. Refresh the page to try again.")}
+              </Notice>
+            ) : expensesR.value.length === 0 ? (
+              <EmptyState icon={ReceiptText} title={`No expenses entered for ${label}`}>
+                Add hosting, SMS, salaries and other costs to see the real net.
+              </EmptyState>
+            ) : (
+              <TableFrame minWidth={720} label="Expenses">
+                <thead className={tableHead}>
+                  <tr>
+                    <th>Paid to</th><th>Date</th><th>Category</th><th>Added by</th><th className="text-right">Amount</th>
+                    <th><span className="sr-only">Actions</span></th>
                   </tr>
-                ))}
-              </tbody>
-            </TableFrame>
-          )}
-        </Card>
+                </thead>
+                <tbody className={tableBody}>
+                  {expensesR.value.map((e) => {
+                    const CategoryIcon = expenseIcon[e.category];
+                    const amount = signedPeso(e.amountCentavos);
+                    const control = e.voidedAt ? null : (
+                      <VoidExpenseControl id={e.id} summary={`${amount} to ${e.payee} · ${day(e.spentOn)}`} />
+                    );
+                    return (
+                      <tr key={e.id}>
+                        <td className="max-w-xs">
+                          <DetailsSheet
+                            trigger={
+                              <span className="flex items-center gap-3">
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-info-soft text-info-ink">
+                                  <CategoryIcon aria-hidden className="h-4 w-4" />
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block break-words font-semibold">{e.payee}</span>
+                                  {e.note ? <span className="block max-w-64 truncate text-xs text-ink-muted">{e.note}</span> : null}
+                                </span>
+                              </span>
+                            }
+                            icon={<CategoryIcon />}
+                            title={`${amount} to ${e.payee}`}
+                            description={e.voidedAt ? <Badge icon={Ban}>Voided</Badge> : undefined}
+                            footer={control}
+                          >
+                            {e.voidedAt ? (
+                              <Notice tone="warning" title="Voided: it doesn't count" className="mb-5">
+                                {e.voidReason ?? "No reason given."}
+                              </Notice>
+                            ) : null}
+                            <SheetSection icon={ReceiptText} title="Expense">
+                              <KeyFacts
+                                items={[
+                                  { icon: Receipt, label: "Amount", value: amount, note: e.voidedAt ? "not counted" : `counted in ${label}` },
+                                  { icon: CalendarDays, label: "Date paid", value: day(e.spentOn) },
+                                ]}
+                              />
+                              <Details
+                                className="mt-4"
+                                items={[
+                                  [
+                                    "Category",
+                                    <Badge key="c" tone="info" icon={CategoryIcon}>{EXPENSE_CATEGORY_LABEL[e.category]}</Badge>,
+                                    Shapes,
+                                  ],
+                                  ["Added by", e.addedBy, UserRound],
+                                  ["Note", e.note, StickyNote],
+                                ]}
+                              />
+                            </SheetSection>
+                          </DetailsSheet>
+                        </td>
+                        <td className="whitespace-nowrap text-ink-muted">{day(e.spentOn)}</td>
+                        <td><Badge tone="info" icon={CategoryIcon}>{EXPENSE_CATEGORY_LABEL[e.category]}</Badge></td>
+                        <td className="text-ink-muted">{e.addedBy}</td>
+                        <td className={cn("text-right font-semibold tabular-nums", e.voidedAt && "font-normal text-ink-muted line-through")}>
+                          {amount}
+                        </td>
+                        <td className={rowActions}>{control ?? <Badge icon={Ban}>Voided</Badge>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </TableFrame>
+            )}
+          </TableCard>
+        </div>
       </div>
     </>
   );
