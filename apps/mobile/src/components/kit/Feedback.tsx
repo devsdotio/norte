@@ -2,6 +2,7 @@ import type React from "react";
 import { Fragment, useEffect, useRef } from "react";
 import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
 
+import { flatSurface, useFlat } from "./flat";
 import { Icon, type IconName } from "./Icon";
 import { SPRING, useReducedMotion } from "./motion";
 import { color, depth, sheen, font, radius, space, type } from "./theme";
@@ -312,11 +313,12 @@ export function Notice({
   tone?: "danger" | "info";
 }) {
   const danger = tone === "danger";
+  const flat = useFlat();
   return (
     <View
       accessibilityRole={danger ? "alert" : undefined}
       accessibilityLiveRegion="polite"
-      style={[styles.notice, { backgroundColor: danger ? color.dangerSoft : color.lavenderSoft }]}
+      style={[styles.notice, { backgroundColor: danger ? color.dangerSoft : color.lavenderSoft }, flat && flatSurface]}
     >
       <Icon
         name={danger ? "alert-circle" : "information-circle"}
@@ -345,9 +347,10 @@ export function EmptyState({
   loading?: boolean;
   action?: React.ReactNode;
 }) {
+  const flat = useFlat();
   return (
     <View style={styles.empty}>
-      <View style={styles.emptyIcon}>
+      <View style={[styles.emptyIcon, flat && flatSurface]}>
         {loading ? (
           <ActivityIndicator color={color.blue} />
         ) : (
@@ -382,8 +385,9 @@ export function StatTile({
   icon?: IconName;
 }) {
   const blue = tone === "blue";
+  const flat = useFlat();
   return (
-    <View style={[styles.stat, blue && styles.statOnBlue]} accessible accessibilityLabel={`${label}: ${value}`}>
+    <View style={[styles.stat, blue && styles.statOnBlue, flat && flatSurface]} accessible accessibilityLabel={`${label}: ${value}`}>
       <View style={styles.statHead}>
         <Text style={[styles.statLabel, blue && styles.statLabelOnBlue, styles.statLabelFlex]} numberOfLines={2}>
           {label}
@@ -394,6 +398,7 @@ export function StatTile({
               styles.statBadge,
               blue ? styles.statBadgeOnBlue : styles.statBadgeOnDark,
               accent && styles.statBadgeAccent,
+              flat && flatSurface,
             ]}
           >
             <Icon

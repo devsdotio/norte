@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { flatSurface, useFlat } from "./flat";
 import { color, depth, font, radius, sheen, space, type } from "./theme";
 
 type Segment<K extends string> = { key: K; label: string; count?: number };
@@ -20,8 +21,9 @@ export function Segmented<K extends string>({
   onChange: (key: K) => void;
   accessibilityLabel?: string;
 }) {
+  const flat = useFlat();
   return (
-    <View style={styles.track} accessibilityRole="tablist" accessibilityLabel={accessibilityLabel}>
+    <View style={[styles.track, flat && flatSurface]} accessibilityRole="tablist" accessibilityLabel={accessibilityLabel}>
       {segments.map((s) => {
         const on = s.key === value;
         return (
@@ -31,7 +33,7 @@ export function Segmented<K extends string>({
             accessibilityState={{ selected: on }}
             accessibilityLabel={s.count ? `${s.label}, ${s.count}` : s.label}
             onPress={() => onChange(s.key)}
-            style={[styles.segment, on && styles.segmentOn]}
+            style={[styles.segment, on && styles.segmentOn, flat && flatSurface]}
           >
             <Text style={[styles.label, on && styles.labelOn]} numberOfLines={1}>
               {s.label}

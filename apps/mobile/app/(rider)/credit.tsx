@@ -1,29 +1,38 @@
 import { normalizeGcashReference, topupRequestProblem, topupStatusLabel } from "@norte/shared";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { AppState, Text, View } from "react-native";
+import { AppState, StyleSheet, Text, View } from "react-native";
 
 import {
   AppHeader,
   AppScreen,
   Card,
   EmptyState,
+  Flat,
   KitButton,
   ListRow,
   Notice,
   Section,
+  Segmented,
   StatTile,
   StatusPill,
   TextField,
+  Toast,
   color,
   type,
   space,
 } from "@/components/kit";
+import { CreditEntrySheet, TopupSheet } from "@/features/rider/CreditSheets";
 import {
+  creditEntryIcon,
   creditHistoryLine,
+  creditShortDate,
   needsCreditToGoOnline,
+  openTopupCount,
   topupAmountCentavos,
+  topupMethodLabel,
   topupStatusForRider,
+  topupStatusIcon,
 } from "@/features/rider/credit-catalog";
 import { ContactNorte } from "@/features/shared/ContactNorte";
 import { pesoFromCentavos } from "@/features/shared/money";
@@ -51,9 +60,7 @@ import { useRiderArea } from "@/lib/use-rider-area";
 import { simulateTopupApproval } from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
-function shortDate(iso: string): string {
-  return new Date(iso).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-}
+type Tab = "add" | "topups" | "history";
 
 /** An unpaid Pay with GCash payment whose checkout still works. */
 function canContinueToGcash(row: TopupRequestRow, now: number): boolean {
@@ -87,8 +94,9 @@ function watchFromNow(id: string): Watching {
 
 /**
  * Commission credit (ADR-028, F6.3 / F6.4): balance, top up with Pay with GCash (Xendit) or by sending GCash and
- * entering the reference (manual, no screenshot), the rider's top-ups and the credit history. Ops switches each
- * way on or off (`rider_credit_summary.xendit_enabled` / `manual_enabled`).
+ * entering the reference (manual, no screenshot), the rider's top-ups and the credit history, one tab each; a row
+ * opens its details in a sheet. Ops switches each way on or off (`rider_credit_summary.xendit_enabled` /
+ * `manual_enabled`). Drawn flat (ADR-064).
  */
 export default function RiderCreditScreen() {
   const { user } = useAuth();
@@ -102,19 +110,26 @@ export default function RiderCreditScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [tab, setTab] = useState<Tab>("add");
+  const [toast, setToast] = useState<{ text: string } | null>(null);
+  const hideToast = useCallback(() => setToast(null), []);
+  // Row details. The ids stay set after closing, so the sheet keeps its content while it slides out.
+  const [sheet, setSheet] = useState<"topup" | "entry" | null>(null);
+  const [topupId, setTopupId] = useState<string | null>(null);
+  const [entryId, setEntryId] = useState<string | null>(null);
+  const [topupError, setTopupError] = useState<string | null>(null);
+  const [rowBusy, setRowBusy] = useState<"continue" | "cancel" | null>(null);
   // Manual GCash reference form
   const [amount, setAmount] = useState("");
   const [reference, setReference] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  const [sentNote, setSentNote] = useState<string | null>(null);
   // Pay with GCash
   const [payAmount, setPayAmount] = useState("");
   const [starting, setStarting] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const [payNote, setPayNote] = useState<string | null>(null);
   const [watching, setWatching] = useState<Watching | null>(null);
-  const [rowBusy, setRowBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -191,7 +206,8 @@ export default function RiderCreditScreen() {
         }
         if (row.status === "approved") {
           haptics.success();
-          setPayNote(`${pesoFromCentavos(row.amountCentavos)} added to your credit.`);
+          setPayNote(null);
+          setToast({ text: `${pesoFromCentavos(row.amountCentavos)} added to your credit.` });
         } else {
           setPayNote(`Your GCash payment: ${topupStatusLabel(row.status, row.method)}.`);
         }
@@ -255,33 +271,52 @@ export default function RiderCreditScreen() {
     void load();
   }
 
-  async function onContinue(row: TopupRequestRow) {
-    if (!row.checkoutUrl || rowBusy) return;
-    setRowBusy(row.id);
-    setPayError(null);
-    const opened = await openXenditCheckout(row.checkoutUrl);
-    setRowBusy(null);
-    if (opened.error) {
-      setPayError(opened.error);
-      return;
-    }
-    setWatching(watchFromNow(row.id));
+  const selectedTopup = topups.find((t) => t.id === topupId) ?? null;
+  const selectedEntry = history.find((h) => h.id === entryId) ?? null;
+
+  function openTopup(row: TopupRequestRow) {
+    setNow(Date.now());
+    setTopupError(null);
+    setTopupId(row.id);
+    setSheet("topup");
   }
 
-  async function onCancelPayment(row: TopupRequestRow) {
-    if (rowBusy) return;
-    setRowBusy(row.id);
-    setPayError(null);
-    const result = await cancelXenditTopup(row.id);
+  async function onContinue() {
+    if (!selectedTopup?.checkoutUrl || rowBusy) return;
+    setRowBusy("continue");
+    setTopupError(null);
+    const opened = await openXenditCheckout(selectedTopup.checkoutUrl);
     setRowBusy(null);
-    if (result.error) {
-      haptics.error();
-      setPayError(result.error);
+    if (opened.error) {
+      setTopupError(opened.error);
       return;
     }
-    if (watching?.id === row.id) setWatching(null);
+    setSheet(null);
     setPayNote(null);
+    setWatching(watchFromNow(selectedTopup.id));
+  }
+
+  async function onCancelPayment() {
+    if (!selectedTopup || rowBusy) return;
+    const { id, amountCentavos: amountToCancel } = selectedTopup;
+    setRowBusy("cancel");
+    setTopupError(null);
+    const result = await cancelXenditTopup(id);
+    if (result.error) {
+      setRowBusy(null);
+      haptics.error();
+      setTopupError(result.error);
+      return;
+    }
+    // The server leaves a payment that was just paid as it is, without an error: say "cancelled" only when it is.
+    const after = await fetchTopup(id).catch(() => null);
     await load();
+    setRowBusy(null);
+    if (watching?.id === id) setWatching(null);
+    setPayNote(null);
+    if (after?.row?.status !== "cancelled") return;
+    setSheet(null);
+    setToast({ text: `Your ${pesoFromCentavos(amountToCancel)} payment was cancelled.` });
   }
 
   // Manual GCash reference
@@ -307,7 +342,6 @@ export default function RiderCreditScreen() {
     if (!settings || !canSend) return;
     setSending(true);
     setSendError(null);
-    setSentNote(null);
     const result = await requestTopup(amountCentavos, reference, settings);
     setSending(false);
     if (result.error) {
@@ -316,9 +350,8 @@ export default function RiderCreditScreen() {
       return;
     }
     haptics.success();
-    setSentNote(
-      `Sent. Norte checks ${pesoFromCentavos(amountCentavos)} with reference ${referenceDigits} in GCash, then adds it to your credit.`,
-    );
+    setToast({ text: `Sent. Norte checks your ${pesoFromCentavos(amountCentavos)} in GCash, then adds it to your credit.` });
+    setTab("topups");
     setAmount("");
     setReference("");
     await load();
@@ -329,222 +362,264 @@ export default function RiderCreditScreen() {
   const amountPlaceholder = settings
     ? `${pesoFromCentavos(settings.topupMinCentavos)} to ${pesoFromCentavos(settings.topupMaxCentavos)}`
     : undefined;
-  const topupHint = xenditOn
-    ? "Pay Norte with GCash. Your credit is added once GCash confirms."
-    : manualOn
-      ? "Send GCash to Norte, then tell us the amount and reference number."
-      : undefined;
+  const openTopups = openTopupCount(topups);
+  // What the rider's GCash payment is doing, above the tabs so it shows on each of them.
+  const payStatus = payNote ?? (watching ? "Waiting for GCash to confirm your payment…" : null);
+  const lowCredit = summary != null && needsCreditToGoOnline(summary);
 
   return (
-    <AppScreen
-      pinHeader
-      refreshing={refreshing}
-      onRefresh={() => void onRefresh()}
-      header={
-        <AppHeader tone="blue" compact eyebrow="Rider" title="Commission credit" onBack={() => (router.canGoBack() ? router.back() : openRiderTab("/(rider)/(tabs)/home", ["(rider)"]))}>
-          <View style={{ flexDirection: "row", gap: space.sm }}>
-            <StatTile
-              tone="blue"
-              icon="wallet-outline"
-              label="Available"
-              value={summary ? pesoFromCentavos(summary.availableCentavos) : "—"}
-              accent
-            />
-            <StatTile tone="blue" icon="lock-closed-outline" label="Held for jobs" value={summary ? pesoFromCentavos(summary.heldCentavos) : "—"} />
-          </View>
-        </AppHeader>
-      }
-    >
-      {loadError ? <Notice key="error">{loadError}</Notice> : null}
-
-      {summary && needsCreditToGoOnline(summary) ? (
-        <Notice key="low">
-          {`You need at least ${pesoFromCentavos(summary.minOnlineCentavos)} of credit to go online. Norte takes its commission from your credit each time you deliver.`}
-        </Notice>
-      ) : null}
-
-      <Section key="topup" title="Top up" hint={topupHint}>
-        <View style={{ gap: space.md }}>
-          {bothOff ? (
-            <View>
-              <Notice>Top-ups are paused right now. Contact Norte to add credit.</Notice>
-              <ContactNorte compact />
-            </View>
-          ) : null}
-
-          {xenditOn ? (
-            <Card style={{ gap: space.md }}>
-              <TextField
-                label="Amount"
-                prefix="₱"
-                keyboardType="decimal-pad"
-                value={payAmount}
-                onChangeText={(v) => {
-                  setPayAmount(v);
-                  setPayError(null);
-                }}
-                placeholder={amountPlaceholder}
-                accessibilityLabel="Amount to top up in pesos"
-                error={payAmountError}
-              />
-              <KitButton
-                variant="accent"
-                label="Pay with GCash"
+    <Flat>
+      <AppScreen
+        pinHeader
+        refreshing={refreshing}
+        onRefresh={() => void onRefresh()}
+        header={
+          <AppHeader
+            tone="blue"
+            compact
+            eyebrow="Rider"
+            title="Commission credit"
+            onBack={() => (router.canGoBack() ? router.back() : openRiderTab("/(rider)/(tabs)/home", ["(rider)"]))}
+          >
+            <View style={styles.tiles}>
+              <StatTile
+                tone="blue"
                 icon="wallet-outline"
-                onPress={() => void onPay()}
-                loading={starting}
-                disabled={!canPay}
+                label="Available"
+                value={summary ? pesoFromCentavos(summary.availableCentavos) : "—"}
+                accent
               />
-              {watching ? <Notice tone="info">Waiting for GCash to confirm your payment…</Notice> : null}
-              {payError ? <Notice>{payError}</Notice> : null}
-              {payNote ? <Notice tone="info">{payNote}</Notice> : null}
-            </Card>
-          ) : null}
+              <StatTile
+                tone="blue"
+                icon="lock-closed-outline"
+                label="Held for jobs"
+                value={summary ? pesoFromCentavos(summary.heldCentavos) : "—"}
+              />
+            </View>
+          </AppHeader>
+        }
+      >
+        {loadError || lowCredit || payStatus ? (
+          <View key="status" style={styles.stack}>
+            {loadError ? <Notice>{loadError}</Notice> : null}
+            {summary && lowCredit ? (
+              <Notice>
+                {`You need at least ${pesoFromCentavos(summary.minOnlineCentavos)} of credit to go online. Norte takes its commission from your credit each time you deliver.`}
+              </Notice>
+            ) : null}
+            {payStatus ? <Notice tone="info">{payStatus}</Notice> : null}
+          </View>
+        ) : null}
 
-          {manualOn ? (
-            settings && !topupsOpen ? (
+        {!summary && !loadError ? <EmptyState key="loading" icon="wallet-outline" title="Loading your credit…" loading /> : null}
+
+        {summary ? (
+          <Segmented<Tab>
+            key="tabs"
+            accessibilityLabel="Commission credit"
+            value={tab}
+            onChange={setTab}
+            segments={[
+              { key: "add", label: "Add credit" },
+              { key: "topups", label: "Top-ups", count: openTopups },
+              { key: "history", label: "History" },
+            ]}
+          />
+        ) : null}
+
+        {summary && tab === "add" ? (
+          <View key="add" style={styles.sections}>
+            {bothOff ? (
+              <View>
+                <Notice>Top-ups are paused right now. Contact Norte to add credit.</Notice>
+                <ContactNorte compact />
+              </View>
+            ) : null}
+
+            {xenditOn ? (
+              <Section title="Pay with GCash" hint="Your credit is added once GCash confirms.">
+                <Card style={styles.stack}>
+                  <TextField
+                    label="Amount"
+                    prefix="₱"
+                    keyboardType="decimal-pad"
+                    value={payAmount}
+                    onChangeText={(v) => {
+                      setPayAmount(v);
+                      setPayError(null);
+                    }}
+                    placeholder={amountPlaceholder}
+                    accessibilityLabel="Amount to top up in pesos"
+                    error={payAmountError}
+                  />
+                  <KitButton
+                    variant="accent"
+                    label="Pay with GCash"
+                    icon="wallet-outline"
+                    onPress={() => void onPay()}
+                    loading={starting}
+                    disabled={!canPay}
+                  />
+                  {payError ? <Notice>{payError}</Notice> : null}
+                </Card>
+              </Section>
+            ) : null}
+
+            {manualOn && settings && !topupsOpen ? (
               <View>
                 <Notice>Top-ups aren&apos;t open yet. Contact Norte to add credit.</Notice>
                 <ContactNorte compact />
               </View>
-            ) : (
-              <Card style={{ gap: space.md }}>
-                {xenditOn ? (
-                  <Text style={{ ...type.label, color: color.textMuted }}>Or send GCash yourself</Text>
-                ) : null}
-                <View style={{ gap: space.xs }}>
-                  <Text style={{ ...type.label, color: color.textMuted }}>1. Send GCash to</Text>
-                  <Text style={{ ...type.title, color: color.text }} selectable>
-                    {settings?.gcashNumber ?? "—"}
-                  </Text>
-                  <Text style={{ ...type.body, color: color.text }}>{settings?.gcashAccountName ?? ""}</Text>
-                </View>
-                <Text style={{ ...type.label, color: color.textMuted }}>2. Then enter what you sent</Text>
-                <TextField
-                  label="Amount sent"
-                  prefix="₱"
-                  keyboardType="decimal-pad"
-                  value={amount}
-                  onChangeText={(v) => {
-                    setAmount(v);
-                    setSentNote(null);
-                  }}
-                  placeholder={amountPlaceholder}
-                  accessibilityLabel="Amount sent in pesos"
-                  error={amountError}
-                />
-                <TextField
-                  label="GCash reference number"
-                  keyboardType="number-pad"
-                  value={reference}
-                  onChangeText={(v) => {
-                    setReference(v);
-                    setSentNote(null);
-                  }}
-                  placeholder="From your GCash receipt"
-                  accessibilityLabel="GCash reference number"
-                  error={referenceError}
-                  hint="Norte matches this number in its GCash history before adding your credit."
-                />
-                <KitButton variant={xenditOn ? "outline" : "accent"} label="Send for approval" icon="send" onPress={() => void onSend()} loading={sending} disabled={!canSend} />
-                {sendError ? <Notice>{sendError}</Notice> : null}
-                {sentNote ? <Notice tone="info">{sentNote}</Notice> : null}
-              </Card>
-            )
-          ) : null}
-        </View>
-        {PROTOTYPE_MODE ? (
-          <View style={{ marginTop: space.md }}>
-            <ListRow
-              icon="construct-outline"
-              label="Prototype: simulate Norte approving my top-ups"
-              divider={false}
-              onPress={() => {
-                simulateTopupApproval();
-                void load();
-              }}
-            />
+            ) : null}
+
+            {manualOn && !(settings && !topupsOpen) ? (
+              <Section
+                title={xenditOn ? "Or send GCash yourself" : "Send GCash to Norte"}
+                hint="Then tell us the amount and reference number."
+              >
+                <Card style={styles.stack}>
+                  <View style={styles.account}>
+                    <Text style={styles.step}>1. Send GCash to</Text>
+                    <Text style={styles.accountNumber} selectable>
+                      {settings?.gcashNumber ?? "—"}
+                    </Text>
+                    <Text style={styles.accountName}>{settings?.gcashAccountName ?? ""}</Text>
+                  </View>
+                  <Text style={styles.step}>2. Then enter what you sent</Text>
+                  <TextField
+                    label="Amount sent"
+                    prefix="₱"
+                    keyboardType="decimal-pad"
+                    value={amount}
+                    onChangeText={setAmount}
+                    placeholder={amountPlaceholder}
+                    accessibilityLabel="Amount sent in pesos"
+                    error={amountError}
+                  />
+                  <TextField
+                    label="GCash reference number"
+                    keyboardType="number-pad"
+                    value={reference}
+                    onChangeText={setReference}
+                    placeholder="From your GCash receipt"
+                    accessibilityLabel="GCash reference number"
+                    error={referenceError}
+                    hint="Norte matches this number in its GCash history before adding your credit."
+                  />
+                  <KitButton
+                    variant={xenditOn ? "outline" : "accent"}
+                    label="Send for approval"
+                    icon="send"
+                    onPress={() => void onSend()}
+                    loading={sending}
+                    disabled={!canSend}
+                  />
+                  {sendError ? <Notice>{sendError}</Notice> : null}
+                </Card>
+              </Section>
+            ) : null}
           </View>
         ) : null}
-      </Section>
 
-      <Section key="topups" title="Your top-ups">
-        {topups.length === 0 ? (
-          <EmptyState icon="wallet-outline" title="No top-ups yet" body="Top-ups you send show here with their status." />
-        ) : (
-          <Card flush>
-            {topups.map((t, i) => {
-              const status = topupStatusForRider(t.status, t.method);
-              const how = t.method === "xendit" ? "Pay with GCash" : `ref ${t.gcashReference ?? "—"}`;
-              const unpaid = t.method === "xendit" && t.status === "pending";
-              const last = i === topups.length - 1;
-              return (
-                <View key={t.id}>
-                  <ListRow
-                    label={`${pesoFromCentavos(t.amountCentavos)} · ${how}`}
-                    detail={t.reviewNote ? `${shortDate(t.createdAt)} · “${t.reviewNote}”` : shortDate(t.createdAt)}
-                    right={<StatusPill label={status.label} tone={status.tone} />}
-                    divider={!unpaid && !last}
-                  />
-                  {unpaid ? (
-                    <View
-                      style={{
-                        flexDirection: "row",
-                        gap: space.sm,
-                        paddingHorizontal: space.md,
-                        paddingBottom: space.md,
+        {summary && tab === "topups" ? (
+          <View key="topups" style={styles.stack}>
+            {topups.length === 0 ? (
+              <EmptyState icon="wallet-outline" title="No top-ups yet" body="Top-ups you send show here with their status." />
+            ) : (
+              <Card flush style={styles.list}>
+                {topups.map((t, i) => {
+                  const status = topupStatusForRider(t.status, t.method);
+                  const peso = pesoFromCentavos(t.amountCentavos);
+                  const detail = `${topupMethodLabel[t.method]} · ${creditShortDate(t.createdAt)}`;
+                  return (
+                    <ListRow
+                      key={t.id}
+                      label={peso}
+                      detail={detail}
+                      below={<StatusPill label={status.label} tone={status.tone} icon={topupStatusIcon[t.status]} />}
+                      onPress={() => openTopup(t)}
+                      accessibilityLabel={`${peso}, ${status.label}, ${detail}`}
+                      accessibilityHint="Shows the details"
+                      divider={i < topups.length - 1}
+                    />
+                  );
+                })}
+              </Card>
+            )}
+            {PROTOTYPE_MODE ? (
+              <ListRow
+                icon="construct-outline"
+                label="Prototype: simulate Norte approving my top-ups"
+                divider={false}
+                onPress={() => {
+                  simulateTopupApproval();
+                  void load();
+                }}
+              />
+            ) : null}
+          </View>
+        ) : null}
+
+        {summary && tab === "history" ? (
+          <View key="history">
+            {history.length === 0 ? (
+              <EmptyState icon="receipt-outline" title="No credit changes yet" />
+            ) : (
+              <Card flush style={styles.list}>
+                {history.map((row, i) => {
+                  const line = creditHistoryLine(row);
+                  const date = creditShortDate(row.createdAt);
+                  return (
+                    <ListRow
+                      key={row.id}
+                      icon={creditEntryIcon[row.entry]}
+                      label={line.label}
+                      detail={date}
+                      right={
+                        <Text style={[styles.change, row.amountCentavos > 0 && styles.changeIn]}>{line.amount}</Text>
+                      }
+                      onPress={() => {
+                        setEntryId(row.id);
+                        setSheet("entry");
                       }}
-                    >
-                      {canContinueToGcash(t, now) ? (
-                        <KitButton
-                          flex
-                          variant="blue"
-                          label="Continue to GCash"
-                          onPress={() => void onContinue(t)}
-                          disabled={rowBusy != null}
-                        />
-                      ) : null}
-                      <KitButton
-                        flex
-                        variant="outline"
-                        label="Cancel"
-                        onPress={() => void onCancelPayment(t)}
-                        loading={rowBusy === t.id}
-                        disabled={rowBusy != null}
-                      />
-                    </View>
-                  ) : null}
-                </View>
-              );
-            })}
-          </Card>
-        )}
-      </Section>
+                      accessibilityLabel={`${line.label}, ${line.amount}, ${date}`}
+                      accessibilityHint="Shows the details"
+                      divider={i < history.length - 1}
+                    />
+                  );
+                })}
+              </Card>
+            )}
+          </View>
+        ) : null}
+      </AppScreen>
 
-      <Section key="history" title="Credit history" hint="Every change to your credit, newest first.">
-        {history.length === 0 ? (
-          <EmptyState icon="receipt-outline" title="No credit changes yet" />
-        ) : (
-          <Card flush>
-            {history.map((row, i) => {
-              const line = creditHistoryLine(row);
-              return (
-                <ListRow
-                  key={row.id}
-                  label={line.label}
-                  detail={line.detail ? `${shortDate(row.createdAt)} · ${line.detail}` : shortDate(row.createdAt)}
-                  right={
-                    <Text style={{ ...type.label, color: row.amountCentavos > 0 ? color.text : color.textMuted }}>
-                      {line.amount}
-                    </Text>
-                  }
-                  divider={i < history.length - 1}
-                />
-              );
-            })}
-          </Card>
-        )}
-      </Section>
-    </AppScreen>
+      <TopupSheet
+        visible={sheet === "topup"}
+        row={selectedTopup}
+        canContinue={selectedTopup != null && canContinueToGcash(selectedTopup, now)}
+        busy={rowBusy}
+        error={topupError}
+        onContinue={() => void onContinue()}
+        onCancel={() => void onCancelPayment()}
+        onClose={() => setSheet(null)}
+      />
+      <CreditEntrySheet visible={sheet === "entry"} row={selectedEntry} onClose={() => setSheet(null)} />
+      <Toast message={toast} onHide={hideToast} />
+    </Flat>
   );
 }
+
+const styles = StyleSheet.create({
+  tiles: { flexDirection: "row", gap: space.sm },
+  stack: { gap: space.md },
+  sections: { gap: space.xxl },
+  // The pressed row's fill stays inside the card's corners.
+  list: { overflow: "hidden" },
+  account: { gap: space.xs },
+  accountNumber: { ...type.title, color: color.text },
+  accountName: { ...type.body, color: color.text },
+  step: { ...type.label, color: color.textMuted },
+  change: { ...type.label, color: color.textMuted },
+  changeIn: { color: color.success },
+});

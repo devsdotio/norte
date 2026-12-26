@@ -1,5 +1,6 @@
 import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { flatSurface, useFlat } from "./flat";
 import { Icon, type IconName } from "./Icon";
 import { usePressDepth } from "./motion";
 import { color, depth, sheen, font, radius, space, type } from "./theme";
@@ -45,7 +46,8 @@ export function KitButton({
   flex,
 }: KitButtonProps) {
   const inactive = !!(disabled || loading);
-  const press = usePressDepth({ maxTilt: 2, sink: 0.965 });
+  const flat = useFlat();
+  const press = usePressDepth({ maxTilt: flat ? 0 : 2, sink: 0.965 });
 
   return (
     <Animated.View style={[flex && { flex: 1 }, !inactive && press.style]}>
@@ -58,7 +60,7 @@ export function KitButton({
         onPressOut={press.onPressOut}
         onLayout={press.onLayout}
         disabled={inactive}
-        style={[styles.base, styles[variant], inactive && styles.inactive]}
+        style={[styles.base, styles[variant], inactive && styles.inactive, flat && flatSurface]}
       >
         {loading ? (
           <ActivityIndicator color={FG[variant]} />
