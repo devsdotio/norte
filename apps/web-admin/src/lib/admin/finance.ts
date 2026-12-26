@@ -26,13 +26,13 @@ type ExpenseDbRow = {
   added_by: { display_name: string | null } | null;
 };
 
-/** Oldest first; the last row is `month`. */
-export async function fetchFinanceMonths(month: string): Promise<FinanceMonth[]> {
+/** Oldest first; the last row is `month`. Up to 24 months. */
+export async function fetchFinanceMonths(month: string, months = MONTHS_SHOWN): Promise<FinanceMonth[]> {
   const admin = await assertAdmin();
   const { data, error } = await createServiceClient().rpc("admin_finance_months", {
     p_admin_id: admin.userId,
     p_month: month,
-    p_months: MONTHS_SHOWN,
+    p_months: months,
   });
   if (error) throw new Error(error.message);
   return (data as FinanceMonthDbRow[]).map(mapFinanceMonth);

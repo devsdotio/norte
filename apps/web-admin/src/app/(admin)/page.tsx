@@ -2,6 +2,7 @@ import { PHASE1_BOGO } from "@norte/shared";
 import Link from "next/link";
 import {
   Bike,
+  ChartLine,
   ChevronRight,
   CircleCheck,
   ClipboardList,
@@ -17,6 +18,7 @@ import {
 import { AdminHeader } from "@/components/admin/header";
 import { peso, when } from "@/components/credit/money";
 import { ErrandsPerDayChart } from "@/components/dashboard/errands-per-day-chart";
+import { MoneyOverviewChart } from "@/components/dashboard/money-overview-chart";
 import { StatusDistribution } from "@/components/dashboard/status-distribution";
 import { ErrandsTable } from "@/components/errands/errands-table";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -28,6 +30,8 @@ import {
   type TopupsDashboard,
 } from "@/lib/admin/dashboard";
 import { fetchRecentErrands, type ErrandListRow } from "@/lib/admin/errands";
+import { fetchFinanceMonths } from "@/lib/admin/finance";
+import { manilaMonth } from "@/lib/admin/promo-rows";
 import { friendlyAdminError } from "@/lib/friendly-error";
 import { cn } from "@/lib/utils";
 
@@ -134,10 +138,11 @@ export default async function DashboardPage() {
   let topups: TopupsDashboard | null = null;
   let topupsError: string | null = null;
 
-  // The top-ups tile reads separately: it failing doesn't hide the rest of the dashboard.
-  const [main, credit] = await Promise.allSettled([
+  // Top-ups and money read separately: either failing doesn't hide the rest of the dashboard.
+  const [main, credit, money] = await Promise.allSettled([
     Promise.all([fetchDashboardSummary(), fetchRecentErrands(10)]),
     fetchTopupsDashboard(),
+    fetchFinanceMonths(manilaMonth(), 12),
   ]);
   if (main.status === "fulfilled") {
     [summary, recent] = main.value;
@@ -215,6 +220,17 @@ export default async function DashboardPage() {
           </p>
         </Card>
       </div>
+
+      {money.status === "fulfilled" ? (
+        <MoneyOverviewChart months={money.value} className="mt-4 animate-rise-in stagger-4" />
+      ) : (
+        <Card className="mt-4">
+          <CardTitle icon={ChartLine}>Income and expenses</CardTitle>
+          <Notice tone="warning" className="mt-3">
+            {friendlyAdminError(money.reason, "We couldn't load income and expenses. Refresh the page to try again.")}
+          </Notice>
+        </Card>
+      )}
 
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         <StatusDistribution byStatus={summary.byStatus} total={summary.errandCount} windowDays={summary.windowDays} />

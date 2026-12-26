@@ -34,6 +34,11 @@ export function DashboardSkeleton() {
           </div>
         </Card>
       </div>
+      <Card className="mt-4">
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="mt-2 h-3 w-56" />
+        <Skeleton className="mt-6 h-72 rounded-xl" />
+      </Card>
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         <Card>
           <Skeleton className="h-4 w-32" />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mapFinanceMonth, monthLabel, monthOptions, parseExpenseForm, parseMonth, signedPeso } from "./finance-rows";
+import { axisPeso, mapFinanceMonth, monthLabel, monthOptions, parseExpenseForm, parseMonth, signedPeso } from "./finance-rows";
 
 // Already January 2027 in Manila.
 const now = new Date("2026-12-31T17:00:00Z");
@@ -36,6 +36,7 @@ describe("finance rows (F7.8)", () => {
     expect(signedPeso(-10_000)).toBe("-₱100.00");
     expect(signedPeso(123_450)).toBe("₱1,234.50");
     expect(monthLabel("2026-12-01")).toBe("December 2026");
+    expect([axisPeso(150_000), axisPeso(-150_000)]).toEqual(["₱1.5K", "-₱1.5K"]);
   });
 
   it("accepts a valid expense, up to today in Manila", () => {

@@ -19,6 +19,10 @@ Build the Finance page planned on 2026-12-24: income, expenses, net and growth p
 - Moved `useAction`, `Feedback` and the field classes from `promo-forms.tsx` to `components/ui/action-form.tsx`; both pages use them.
 - Docs: ADR-060, `PAYMENTS.md` → Monthly finance (and its stale "commission not built" line), DATABASE, FEATURES, PHASE1_STATUS, AGENTS.
 
+- Dashboard card "Income and expenses" (`components/dashboard/money-overview-chart.tsx`): two lines by month, 3/6/12-month picker, deliveries as quiet bars. Same `admin_finance_months` call, so no new SQL.
+- `friendlyAdminError` logs a missing migration as a warning, so it no longer opens the Next.js error box in development.
+- Merged `staging` (#129) into both branches and pushed them; the flat admin decision moved from ADR-059 to **ADR-061** because #129 took 059.
+
 ## Decisions
 - A past month opens with a blank expense date, so nothing lands in the wrong month unnoticed.
 - The month picker offers the last 24 months.
@@ -34,6 +38,8 @@ Build the Finance page planned on 2026-12-24: income, expenses, net and growth p
 - SQL: all 79 migrations and `admin_finance` (35), `permission_matrix` (11), `permission_actors` (328) passed on an in-process Postgres (PGlite + pgTAP) with stand-ins for Supabase's own schemas. Not run on hosted or the local stack.
 - `rls-reviewer` on the migration: nothing blocking; added its `lock_timeout`.
 - Browser: double click adds one expense, void puts the total back, CSV downloads and is refused when signed out, empty and negative months, 1024 px and phone widths.
+
+- Dashboard card: typecheck, lint, 148 admin tests, production build; Chrome at 1440 and 390 px with sample data (three ranges, tooltip, no sideways scroll) and without the migration.
 
 ## For Rendyll
 - Please confirm ADR-060, then run `pnpm test:db:hosted` and `npx supabase db push --linked` for `20260109090000`. It adds indexes to `errand_settlements` and `rider_credit_ledger` and gives up after 5 s if they are locked.

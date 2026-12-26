@@ -1,3 +1,6 @@
+/** The database update for a feature isn't applied yet. */
+const NOT_SWITCHED_ON = /does not exist|could not find the (table|function)|PGRST20[25]/i;
+
 /**
  * Plain-language messages for admins. The technical message still goes to the
  * server log so a developer can trace it; the person at the desk sees what
@@ -14,7 +17,7 @@ const KNOWN: readonly [RegExp, string][] = [
   [/not authenticated|jwt|session/i, "You've been signed out. Please sign in again."],
   [/SERVICE_ROLE|Missing Supabase URL|Invalid API key/i,
     "The admin isn't fully set up on this computer yet. Ask the Norte developers to finish the setup."],
-  [/does not exist|could not find the (table|function)|PGRST20[25]/i,
+  [NOT_SWITCHED_ON,
     "This part of the admin isn't switched on yet. Ask the Norte developers to finish the update."],
   [/invalid login credentials/i, "That email and password don't match. Please try again."],
   [/email not confirmed/i, "This email hasn't been confirmed yet. Check your inbox for the confirmation link."],
@@ -61,7 +64,8 @@ function isPlainSentence(message: string): boolean {
 
 export function friendlyAdminError(error: unknown, fallback: string): string {
   const raw = (error instanceof Error ? error.message : typeof error === "string" ? error : "").trim();
-  if (raw) console.error("[admin]", raw);
+  // A migration that isn't applied yet is expected, so it doesn't open the Next.js error box in development.
+  if (raw) console[NOT_SWITCHED_ON.test(raw) ? "warn" : "error"]("[admin]", raw);
   if (!raw) return fallback;
   for (const [pattern, text] of KNOWN) {
     if (pattern.test(raw)) return text;

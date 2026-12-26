@@ -62,6 +62,10 @@ export function signedPeso(centavos: number): string {
   return centavos < 0 ? `-${peso(-centavos)}` : peso(centavos);
 }
 
+/** Short peso amounts for a chart axis: ₱1.5K. */
+export const axisPeso = (centavos: number) =>
+  `${centavos < 0 ? "-" : ""}₱${Math.abs(centavos / 100).toLocaleString("en-PH", { notation: "compact", maximumFractionDigits: 1 })}`;
+
 export function mapFinanceMonth(r: FinanceMonthDbRow): FinanceMonth {
   return {
     month: r.month,

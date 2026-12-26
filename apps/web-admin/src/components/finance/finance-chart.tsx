@@ -17,7 +17,7 @@ import {
 
 import { ChartLegend, ChartTooltipCard, chartAxis, chartCursor, chartGrid } from "@/components/charts/chart-theme";
 import { Card, CardTitle } from "@/components/ui/card";
-import { monthLabel, signedPeso } from "@/lib/admin/finance-rows";
+import { axisPeso, monthLabel, signedPeso } from "@/lib/admin/finance-rows";
 
 /* Same validated pair as Errands per day; coral is below 3:1 on white, so the legend, tooltip and table carry it. */
 const SERIES = [
@@ -27,9 +27,6 @@ const SERIES = [
 ] as const;
 
 type Point = { month: string; income: number; expenses: number; net: number };
-
-const axisPeso = (centavos: number) =>
-  `${centavos < 0 ? "-" : ""}₱${Math.abs(centavos / 100).toLocaleString("en-PH", { notation: "compact", maximumFractionDigits: 1 })}`;
 
 function MonthTooltip({ active, payload, label }: TooltipContentProps) {
   if (!active || !payload?.length) return null;
