@@ -1,3 +1,5 @@
+import { Toaster } from "@/components/ui/toast";
+
 import { NavPendingProvider, PendingMain } from "./navigation-pending";
 import { SidebarNav } from "./sidebar-nav";
 
@@ -13,6 +15,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </a>
         <SidebarNav />
         <PendingMain>{children}</PendingMain>
+        <Toaster />
       </div>
     </NavPendingProvider>
   );

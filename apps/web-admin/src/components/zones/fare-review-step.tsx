@@ -4,6 +4,7 @@ import { useId } from "react";
 
 import { peso } from "@/components/credit/money";
 import { Button } from "@/components/ui/button";
+import { inputClass } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
 import type { FareReviewRow, FareReviewWarning, FareRuleChange } from "@/lib/admin/fare-review";
@@ -68,7 +69,7 @@ export function FareReviewStep({
 
   return (
     <div className="space-y-4">
-      <h3 data-step-heading tabIndex={-1} className="text-xs font-semibold uppercase tracking-wide text-ink-muted outline-none">
+      <h3 data-step-heading tabIndex={-1} className="text-sm font-semibold text-ink outline-none">
         Step 2 of 3 · Review the change
       </h3>
 
@@ -82,7 +83,7 @@ export function FareReviewStep({
         </Notice>
       ) : null}
 
-      <TableFrame minWidth={520} label="Fare rules, now and after the change" className="mt-0">
+      <TableFrame minWidth={520} label="Fare rules, now and after the change" boxed>
         <thead className={tableHead}>
           <tr>
             <th scope="col">Rule</th>
@@ -104,7 +105,7 @@ export function FareReviewStep({
         </tbody>
       </TableFrame>
 
-      <TableFrame minWidth={520} label="Delivery fee by distance, now and after the change" className="mt-0">
+      <TableFrame minWidth={520} label="Delivery fee by distance, now and after the change" boxed>
         <thead className={tableHead}>
           <tr>
             <th scope="col">Distance</th>
@@ -140,7 +141,7 @@ export function FareReviewStep({
       </div>
 
       <div className="space-y-2 border-t border-line pt-4">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Step 3 of 3 · Confirm</h3>
+        <h3 className="text-sm font-semibold text-ink">Step 3 of 3 · Confirm</h3>
         <label htmlFor={confirmId} className="block text-xs font-semibold text-ink">
           Type <span className="rounded bg-surface-muted px-1 font-mono">{zoneName}</span> to confirm
         </label>
@@ -153,13 +154,9 @@ export function FareReviewStep({
           disabled={saving}
           aria-describedby={`${confirmId}-hint`}
           aria-invalid={mismatch ? true : undefined}
-          className={
-            "h-10 w-full rounded-xl border border-field bg-surface-card px-3 text-sm text-ink outline-none " +
-            "transition duration-fast focus:border-info focus:ring-4 focus:ring-info/15 " +
-            "aria-[invalid=true]:border-danger"
-          }
+          className={inputClass}
         />
-        <p id={`${confirmId}-hint`} className="text-[11px] text-ink-muted">
+        <p id={`${confirmId}-hint`} className="text-xs text-ink-muted">
           {mismatch ? <span className="font-semibold text-danger">That doesn&apos;t match {zoneName} yet. </span> : null}
           The name exactly as shown, with the same capital letters. New quotes use the fare as soon as you save;
           errands already priced keep their fee.

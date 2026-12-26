@@ -1,10 +1,9 @@
 import { KycStatus } from "@norte/shared";
 
-import { CircleX, FileClock, ShieldCheck, Undo2 } from "lucide-react";
+import { CircleX, FileClock, Undo2 } from "lucide-react";
 
 import { AdminHeader } from "@/components/admin/header";
 import { KycQueueTable } from "@/components/kyc/kyc-queue-table";
-import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { fetchKycDocumentsForRiders, fetchRiderVehicleDetails } from "@/lib/admin/kyc-documents";
 import { fetchKycReuseFlags } from "@/lib/admin/kyc-duplicates";
@@ -58,27 +57,18 @@ export default async function KycPage() {
               ]
         }
       />
-      <Card>
-        <CardTitle icon={ShieldCheck} className="mb-1">Riders awaiting review</CardTitle>
-        <p className="max-w-3xl text-xs text-ink-muted">
-          Open a rider&apos;s photos to zoom, rotate and compare them side by side with what they
-          typed. Approve every photo, then the rider. ID, license or plate numbers already held by
-          another rider are blocked on submit; duplicate flags are extra hints. Rejected riders stay
-          here so a mistake can be undone.
-        </p>
-        {loadError ? (
-          <Notice tone="danger" title="Couldn't load the KYC queue" className="mt-4">
-            {loadError}
-          </Notice>
-        ) : (
-          <KycQueueTable
-            rows={rows}
-            documentsByRider={documentsByRider}
-            vehicleByRider={vehicleByRider}
-            reuseByRider={reuseByRider}
-          />
-        )}
-      </Card>
+      {loadError ? (
+        <Notice tone="danger" title="Couldn't load the KYC queue">
+          {loadError}
+        </Notice>
+      ) : (
+        <KycQueueTable
+          rows={rows}
+          documentsByRider={documentsByRider}
+          vehicleByRider={vehicleByRider}
+          reuseByRider={reuseByRider}
+        />
+      )}
     </>
   );
 }

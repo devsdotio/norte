@@ -67,7 +67,7 @@ export function TableSkeleton({
   rowHeight?: string;
 }) {
   return (
-    <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-card">
+    <div className="border-t border-line">
       <table className="w-full text-left text-sm">
         <thead className={tableHead}>
           <tr>
@@ -76,7 +76,7 @@ export function TableSkeleton({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line [&_td]:px-4 [&_td]:py-3.5">
+        <tbody className="divide-y divide-line [&_td]:px-4 [&_td]:py-3 [&_td:first-child]:pl-5">
           {Array.from({ length: rows }, (_, r) => (
             <tr key={r} className={cn("animate-fade-in", `stagger-${Math.min(r, 6)}`)}>
               {columns.map((column, c) => (
@@ -93,13 +93,38 @@ export function TableSkeleton({
   );
 }
 
-/** One card with a title line, a note line and a table skeleton. */
+/** Mirrors TableCard: a title line, a note line, then the table edge to edge. */
+export function TableCardSkeleton({ columns, rows, className }: { columns: string[]; rows?: number; className?: string }) {
+  return (
+    <Card className={cn("overflow-hidden p-0", className)}>
+      <div className="px-5 py-4">
+        <Skeleton className="h-4 w-48" />
+        <Skeleton className="mt-2 h-3 w-80 max-w-full" />
+      </div>
+      <TableSkeleton columns={columns} rows={rows} />
+    </Card>
+  );
+}
+
+/** Mirrors Tabs. */
+export function TabsSkeleton({ count }: { count: number }) {
+  return (
+    <div className="mb-4 flex gap-1 overflow-hidden rounded-2xl bg-surface-card p-1 shadow-rim">
+      {Array.from({ length: count }, (_, i) => (
+        <Skeleton key={i} className="h-10 w-28 rounded-xl" />
+      ))}
+    </div>
+  );
+}
+
+/** A page of one list. */
 export function ListPageSkeleton({
   section,
   title,
   columns,
   rows,
   stats,
+  tabs = 0,
 }: {
   section: string;
   title: string;
@@ -107,16 +132,14 @@ export function ListPageSkeleton({
   rows?: number;
   /** Stat tiles in the header, matching the page. */
   stats?: number;
+  tabs?: number;
 }) {
   return (
     <div role="status" aria-live="polite">
       <span className="sr-only">Loading {title}…</span>
       <HeaderSkeleton section={section} title={title} stats={stats} />
-      <Card>
-        <Skeleton className="h-4 w-48" />
-        <Skeleton className="mt-2 h-3 w-80 max-w-full" />
-        <TableSkeleton columns={columns} rows={rows} />
-      </Card>
+      {tabs > 0 ? <TabsSkeleton count={tabs} /> : null}
+      <TableCardSkeleton columns={columns} rows={rows} />
     </div>
   );
 }

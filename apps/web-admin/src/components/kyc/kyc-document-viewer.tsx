@@ -25,6 +25,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { statusIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { ReasonField } from "@/components/ui/reason-field";
 import { cn } from "@/lib/utils";
@@ -399,7 +400,7 @@ export function KycDocumentViewer({
 
           {doc ? (
             <div className="mt-3 flex items-center gap-2">
-              <Badge tone={toneFor(kycDocumentTone, doc.reviewStatus)} className="capitalize">
+              <Badge tone={toneFor(kycDocumentTone, doc.reviewStatus)} icon={statusIcon[doc.reviewStatus]} className="capitalize">
                 {doc.reviewStatus}
               </Badge>
               {doc.saving ? (

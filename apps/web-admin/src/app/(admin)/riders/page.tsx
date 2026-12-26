@@ -5,12 +5,12 @@ import { BadgeCheck, Bike, Radio, WalletMinimal } from "lucide-react";
 import { AdminHeader } from "@/components/admin/header";
 import { RidersFilterForm, RidersPager } from "@/components/riders/riders-filter-form";
 import { RidersTable } from "@/components/riders/riders-table";
-import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { NoMatches } from "@/components/ui/search-form";
+import { TableCard } from "@/components/ui/table";
 import { fetchCreditBalances, fetchPaymentSettings, type CreditBalance } from "@/lib/admin/credit";
 import { fetchRiders, fetchRiderTotals, type RiderPage, type RiderTotals } from "@/lib/admin/riders";
-import { parseRidersFilter, RIDERS_PER_PAGE } from "@/lib/admin/riders-filter";
+import { parseRidersFilter } from "@/lib/admin/riders-filter";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 export const metadata = { title: "Riders" };
@@ -80,36 +80,40 @@ export default async function RidersPage({
               ]
         }
       />
-      <Card>
-        <CardTitle icon={Bike} className="mb-1">Riders &amp; float</CardTitle>
-        <p className="mb-2 text-xs text-ink-muted">
-          Newest first, {RIDERS_PER_PAGE} a page. &ldquo;Available&rdquo; is how much cash
-          each rider can still spend on customers&apos; items, up to the limit for their vehicle tier. &ldquo;Credit&rdquo;
-          is prepaid commission: Norte takes {Math.round(PHASE1_BOGO.commissionRateOnDelivery * 100)}% of each delivery fee
-          from it.
-        </p>
-
-        {loadError ? (
-          <Notice tone="danger" title="Couldn't load riders" className="mt-4">
-            {loadError}
-          </Notice>
-        ) : (
-          <>
-            {creditError ? (
-              <Notice tone="warning" title="Credit not shown" className="mt-2">
-                {creditError}
-              </Notice>
-            ) : null}
-            <RidersFilterForm filter={filter} />
-            {page?.total === 0 && (filter.q || filter.status) ? (
-              <NoMatches action="/riders">No rider has that name, phone or status.</NoMatches>
-            ) : (
-              <RidersTable rows={rows} credit={credit} minOnlineCentavos={minOnlineCentavos} />
-            )}
-            {page ? <RidersPager filter={{ ...filter, page: page.window.page }} window={page.window} total={page.total} /> : null}
-          </>
-        )}
-      </Card>
+      {creditError ? (
+        <Notice tone="warning" title="Credit not shown" className="mb-4">
+          {creditError}
+        </Notice>
+      ) : null}
+      {loadError ? (
+        <Notice tone="danger" title="Couldn't load riders">
+          {loadError}
+        </Notice>
+      ) : (
+        <TableCard
+          icon={Bike}
+          title="All riders"
+          description={
+            <>
+              Newest first. &ldquo;Cash available&rdquo; is what a rider can still spend on customers&apos; items.
+              &ldquo;Credit&rdquo; is prepaid commission: Norte takes{" "}
+              {Math.round(PHASE1_BOGO.commissionRateOnDelivery * 100)}% of each delivery fee from it.
+            </>
+          }
+          toolbar={<RidersFilterForm filter={filter} />}
+          footer={
+            page && page.total > 0 ? (
+              <RidersPager filter={{ ...filter, page: page.window.page }} window={page.window} total={page.total} />
+            ) : null
+          }
+        >
+          {page?.total === 0 && (filter.q || filter.status) ? (
+            <NoMatches action="/riders">No rider has that name, phone or status.</NoMatches>
+          ) : (
+            <RidersTable rows={rows} credit={credit} minOnlineCentavos={minOnlineCentavos} />
+          )}
+        </TableCard>
+      )}
     </>
   );
 }

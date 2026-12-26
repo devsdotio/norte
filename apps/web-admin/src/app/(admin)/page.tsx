@@ -1,18 +1,21 @@
 import { PHASE1_BOGO } from "@norte/shared";
 import Link from "next/link";
 import {
+  ArrowRight,
   Bike,
   ChartLine,
   ChevronRight,
   CircleCheck,
   ClipboardList,
+  CreditCard,
+  HandCoins,
   Hourglass,
   ListChecks,
+  type LucideIcon,
   Percent,
   ShieldCheck,
   Truck,
   Wallet,
-  type LucideIcon,
 } from "lucide-react";
 
 import { AdminHeader } from "@/components/admin/header";
@@ -21,8 +24,11 @@ import { ErrandsPerDayChart } from "@/components/dashboard/errands-per-day-chart
 import { MoneyOverviewChart } from "@/components/dashboard/money-overview-chart";
 import { StatusDistribution } from "@/components/dashboard/status-distribution";
 import { ErrandsTable } from "@/components/errands/errands-table";
+import { Badge } from "@/components/ui/badge";
+import { buttonClass } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
+import { TableCard } from "@/components/ui/table";
 import {
   fetchDashboardSummary,
   fetchTopupsDashboard,
@@ -94,14 +100,14 @@ function TopupsTile({ data, error }: { data: TopupsDashboard | null; error: stri
         <div className="mt-4 grid gap-4">
           <dl className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl bg-surface-lavender p-3">
-              <dt className="text-xs font-semibold text-ink">Manual GCash</dt>
+              <dt className="flex items-center gap-1.5 text-xs font-semibold text-ink"><HandCoins aria-hidden className="h-4 w-4 text-info" />Manual GCash</dt>
               <dd className="mt-1 text-title tabular-nums text-ink">{peso(data.today.manualCentavos)}</dd>
               <dd className="text-xs text-ink-muted">
                 {data.today.manualCount} top-up{data.today.manualCount === 1 ? "" : "s"} approved
               </dd>
             </div>
             <div className="rounded-xl bg-surface-lavender p-3">
-              <dt className="text-xs font-semibold text-ink">Xendit</dt>
+              <dt className="flex items-center gap-1.5 text-xs font-semibold text-ink"><CreditCard aria-hidden className="h-4 w-4 text-info" />Xendit</dt>
               <dd className="mt-1 text-title tabular-nums text-ink">{peso(data.today.xenditCentavos)}</dd>
               <dd className="text-xs text-ink-muted">
                 {data.today.xenditCount} payment{data.today.xenditCount === 1 ? "" : "s"} · fees{" "}
@@ -118,9 +124,9 @@ function TopupsTile({ data, error }: { data: TopupsDashboard | null; error: stri
                 {run.finishedAt ? `Finished ${when(run.finishedAt)}` : `Started ${when(run.startedAt)}, not finished`}
                 {" · "}
                 {run.checked} checked ·{" "}
-                <span className={run.mismatches > 0 ? "font-semibold text-danger" : undefined}>
+                <Badge tone={run.mismatches > 0 ? "danger" : "success"}>
                   {run.mismatches} mismatch{run.mismatches === 1 ? "" : "es"}
-                </span>
+                </Badge>
                 {run.error ? <span className="block text-danger">Error: {run.error}</span> : null}
               </span>
             )}
@@ -187,7 +193,7 @@ export default async function DashboardPage() {
             label: `Commission (${Math.round(PHASE1_BOGO.commissionRateOnDelivery * 100)}%)`,
             icon: Percent,
             value: peso(summary.commissionCentavos),
-            note: `of delivery fees on settled errands (goods ${peso(summary.goodsCentavos)})`,
+            note: `of delivery fees; goods were ${peso(summary.goodsCentavos)}`,
           },
         ]}
       />
@@ -237,18 +243,20 @@ export default async function DashboardPage() {
         <TopupsTile data={topups} error={topupsError} />
       </div>
 
-      <Card className="mt-4">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <CardTitle icon={ClipboardList}>Latest errands</CardTitle>
-            <p className="mt-0.5 text-xs text-ink-muted">The 10 most recent requests.</p>
-          </div>
-          <Link href="/errands" className="text-sm font-semibold text-info-ink hover:underline">
+      <TableCard
+        className="mt-4"
+        icon={ClipboardList}
+        title="Latest errands"
+        description="The 10 most recent requests."
+        actions={
+          <Link href="/errands" className={buttonClass("outline", "sm")}>
             All errands
+            <ArrowRight aria-hidden />
           </Link>
-        </div>
+        }
+      >
         <ErrandsTable rows={recent} />
-      </Card>
+      </TableCard>
     </>
   );
 }

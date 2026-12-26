@@ -63,12 +63,12 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "mt-4 flex flex-col items-center rounded-xl bg-surface-lavender px-6 py-6 text-center",
+        "flex flex-col items-center border-t border-line px-6 py-10 text-center",
         className,
       )}
     >
       {Icon ? (
-        <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-surface-card text-info">
+        <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-info-soft text-info-ink">
           <Icon aria-hidden className="h-5 w-5" />
         </span>
       ) : null}
