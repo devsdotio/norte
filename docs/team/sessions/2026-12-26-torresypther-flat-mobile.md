@@ -26,6 +26,7 @@ Give every customer and rider screen the flat look the rider credit screen got.
 - Sign-in screens still have the soft look.
 - Uncommitted edits by someone else were in this folder: admin finance (`apps/web-admin`), and, after the push, 24 files in `apps/mobile` (some sign-in, customer and rider screens). They are not part of this work, not reviewed or tested here, and not on the pushed branch.
 - PR titles and descriptions for both branches are written; torresypther opens them.
+- Admin dev server error `__webpack_modules__[moduleId] is not a function`: a `next build` ran at 23:40 while `next dev` (port 3001) was using the same `apps/web-admin/.next`. Not a code fault (admin types clean, 197 tests pass). Fix: stop dev, delete `.next`, start dev. Done 2026-12-26; login loads again, pages behind it not checked.
 - Rider registration stepper splits "Documents" at 360 px in the browser; the stepper's sizes were not changed here.
 
 ## Verification
