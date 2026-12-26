@@ -187,7 +187,7 @@ export default async function FinancePage({
           </>
         ) : null}
 
-        <div id="expenses" className="scroll-mt-4">
+        <div id="expenses" className="scroll-mt-28">
           <TableCard
             icon={ReceiptText}
             title={`Expenses in ${label}`}

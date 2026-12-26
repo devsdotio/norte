@@ -26,19 +26,19 @@ type AdminHeaderProps = {
 /** Columns for a row of stat tiles; the skeleton uses the same so nothing jumps. */
 export function statGrid(count: number): string {
   return cn(
-    "mt-4 grid gap-3 sm:grid-cols-2",
+    "mb-4 grid gap-3 sm:grid-cols-2",
     count >= 6 ? "lg:grid-cols-3 2xl:grid-cols-6" : count === 5 ? "lg:grid-cols-5" : count === 4 ? "xl:grid-cols-4" : count === 3 ? "lg:grid-cols-3" : "",
   );
 }
 
 /** The flat Electric Blue title bar, shared with the skeleton. */
-export const titleBar = "flex flex-wrap items-end justify-between gap-3 rounded-b-2xl bg-info px-5 py-5 text-white lg:px-6";
+export const titleBar = "sticky top-0 z-20 mb-4 flex flex-wrap items-end justify-between gap-3 rounded-b-2xl bg-info px-5 py-5 text-white lg:px-6";
 
-/** Page header: a flat Electric Blue title bar, then the page's numbers as outlined tiles. */
+/** Page header: a sticky flat Electric Blue title bar, then the page's numbers as outlined tiles scrolling beneath it. */
 export function AdminHeader({ section, title, actions, stats }: AdminHeaderProps) {
   return (
-    <header className="mb-4">
-      <div className={titleBar}>
+    <>
+      <header className={titleBar}>
         <div>
           <p className="flex items-center gap-2 text-caption">
             {section}
@@ -51,18 +51,23 @@ export function AdminHeader({ section, title, actions, stats }: AdminHeaderProps
           <h1 className="mt-1 text-display text-white">{title}</h1>
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-3">{actions}</div> : null}
-      </div>
+      </header>
 
-      {stats && stats.length > 0 ? (
-        <ul className={statGrid(stats.length)} aria-label="Key numbers">
-          {stats.map((stat) => (
-            <li key={stat.label}>
-              <StatTile stat={stat} />
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </header>
+      {stats && stats.length > 0 ? <AdminHeaderStats stats={stats} /> : null}
+    </>
+  );
+}
+
+/** Outlined key-number tiles beneath the sticky blue title bar. Exported for progressive Dashboard streaming. */
+export function AdminHeaderStats({ stats }: { stats: HeaderStat[] }) {
+  return (
+    <ul className={statGrid(stats.length)} aria-label="Key numbers">
+      {stats.map((stat) => (
+        <li key={stat.label}>
+          <StatTile stat={stat} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
