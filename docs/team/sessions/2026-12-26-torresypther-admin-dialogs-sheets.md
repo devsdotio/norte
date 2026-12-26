@@ -41,3 +41,4 @@ All under `apps/web-admin/src`; no migration, RPC or server action changed.
 - Merge order: `xyp/admin-ui-ux-audit`, then `xyp/admin-finance`, then this branch.
 - "Handoff review" on the Errands page is now the **Handoffs** tab; cases to settle are under **To settle** (`/errands?tab=to-settle`).
 - New admin forms: use `FormDialog`; new row details: `DetailsSheet` with `KeyFacts` first.
+- Finance (#132) was renumbered so it no longer clashes with Monitoring (#133): **F7.9, ADR-063, `20260110090000`** (`47b1c6f` on `xyp/admin-finance`, merged here). Push #133's migration to hosted before it. #132 and #133 still conflict as text in the docs, `navigation.ts` and `route-skeletons.tsx`; whichever merges second resolves those.
