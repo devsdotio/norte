@@ -17,6 +17,7 @@ import { ChartColumn } from "lucide-react";
 
 import { ChartLegend, ChartTooltipCard, chartAxis, chartCursor, chartGrid } from "@/components/charts/chart-theme";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Notice } from "@/components/ui/notice";
 import { formatDay, type ErrandsPerDay } from "@/lib/admin/dashboard-series";
 
 /*
@@ -48,13 +49,27 @@ export function ErrandsPerDayChart({
   data,
   windowDays,
   loading = false,
+  error,
   className,
 }: {
   data: ErrandsPerDay[];
   windowDays?: number;
   loading?: boolean;
+  /** Shown instead of the numbers, so a failed read never looks like zero errands. */
+  error?: string | null;
   className?: string;
 }) {
+  if (error) {
+    return (
+      <Card className={className}>
+        <CardTitle icon={ChartColumn}>Errands per day</CardTitle>
+        <Notice tone="danger" title="Couldn't load errands per day" className="mt-3">
+          {error}
+        </Notice>
+      </Card>
+    );
+  }
+
   const days = windowDays ?? (data.length || 7);
   const totals = SERIES.map((s) => data.reduce((sum, d) => sum + d[s.key], 0));
   const any = totals.some((t) => t > 0);
