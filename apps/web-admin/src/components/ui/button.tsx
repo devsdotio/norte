@@ -18,7 +18,7 @@ export type ButtonVariant = "primary" | "accent" | "blue" | "outline" | "quiet" 
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
-  "relative inline-flex select-none items-center justify-center gap-2 whitespace-nowrap font-semibold " +
+  "relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-semibold " +
   "transition-[filter,background-color,color] duration-instant ease-out " +
   "disabled:pointer-events-none disabled:opacity-45 " +
   "aria-[busy=true]:pointer-events-none";

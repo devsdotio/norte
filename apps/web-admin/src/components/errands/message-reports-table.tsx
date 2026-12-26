@@ -1,7 +1,11 @@
+import { Bike, Flag, ImageIcon, MessageSquare, UserRound } from "lucide-react";
 import Link from "next/link";
 
 import { reviewMessageReportAction } from "@/app/(admin)/errands/actions";
-import { TableFrame, tableBody, tableHead } from "@/components/ui/table";
+import { when } from "@/components/credit/money";
+import { Badge } from "@/components/ui/badge";
+import { Person, cellLink } from "@/components/ui/details";
+import { TableFrame, rowActions, tableBody, tableHead } from "@/components/ui/table";
 import type { MessageReportRow } from "@/lib/admin/errand-chat";
 
 import { ReportReviewControl } from "./report-review-control";
@@ -17,7 +21,7 @@ export function MessageReportsTable({ rows }: { rows: MessageReportRow[] }) {
           <th>Message</th>
           <th>Sent by</th>
           <th>Reported by</th>
-          <th className="text-right">
+          <th>
             <span className="sr-only">Actions</span>
           </th>
         </tr>
@@ -26,30 +30,35 @@ export function MessageReportsTable({ rows }: { rows: MessageReportRow[] }) {
         {rows.map((row) => (
           <tr key={row.id}>
             <td className="text-ink-muted">
-              {new Date(row.createdAt).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })}
+              {when(row.createdAt)}
             </td>
             <td>
-              <span className="font-semibold">{row.reason}</span>
-              {row.note ? <span className="block max-w-[14rem] break-words text-xs text-ink-muted">{row.note}</span> : null}
+              <Badge tone="danger" icon={Flag}>{row.reason}</Badge>
+              {row.note ? <span className="mt-1 block max-w-[14rem] break-words text-xs text-ink-muted">{row.note}</span> : null}
             </td>
             <td className="max-w-[18rem]">
-              <span className="line-clamp-3 break-words">{row.body ?? (row.hasPhoto ? "Photo" : "")}</span>
-              {row.body && row.hasPhoto ? <span className="block text-xs text-ink-muted">with a photo</span> : null}
-              <Link className="text-xs text-info-ink underline" href={`/errands/${row.errandId}/chat`}>
+              <span className="mb-1 line-clamp-3 break-words rounded-xl bg-surface px-3 py-2">{row.body ?? (row.hasPhoto ? "Photo" : "")}</span>
+              {row.body && row.hasPhoto ? (
+                <Badge icon={ImageIcon} className="mr-2">
+                  With a photo
+                </Badge>
+              ) : null}
+              <Link className={cellLink} href={`/errands/${row.errandId}/chat`}>
+                <MessageSquare aria-hidden />
                 Read the chat
               </Link>
             </td>
             <td>
-              <span className="font-semibold">{row.reportedName}</span>
-              <span className="block text-xs text-ink-muted">
+              <Person name={row.reportedName} phone={row.reportedPhone} />
+              <Badge tone="info" icon={row.reportedSide === "rider" ? Bike : UserRound} className="mt-1">
                 {row.reportedSide === "rider" ? "Rider" : "Customer"}
-                {row.reportedPhone ? ` · ${row.reportedPhone}` : ""}
-              </span>
+              </Badge>
             </td>
             <td className="text-ink-muted">{row.reporterName}</td>
-            <td className="text-right">
+            <td className={rowActions}>
               <ReportReviewControl
                 reportId={row.id}
+                summary={`${row.reason} · sent by ${row.reportedName}`}
                 action={reviewMessageReportAction}
                 placeholder="e.g. Called the rider and warned them"
               />

@@ -127,12 +127,15 @@ const config: Config = {
           from: { opacity: "0", transform: "scale(0.97)" },
           to: { opacity: "1", transform: "scale(1)" },
         },
+        // Detail sheets arriving from the right edge.
+        "slide-in": { from: { transform: "translateX(100%)" }, to: { transform: "none" } },
       },
       animation: {
         "rise-in": `rise-in ${ms(uiMotion.duration.enter)} ${cssEasing(uiMotion.easing.out)} both`,
         "fade-in": `fade-in ${ms(uiMotion.duration.base)} ${cssEasing(uiMotion.easing.out)} both`,
         "page-in": `page-in ${ms(uiMotion.duration.enter)} ${cssEasing(uiMotion.easing.out)} backwards`,
         shimmer: `shimmer 1.4s ${cssEasing(uiMotion.easing.inOut)} infinite`,
+        "slide-in": `slide-in ${ms(uiMotion.duration.slow)} ${cssEasing(uiMotion.easing.out)} both`,
         "scale-in": `scale-in ${ms(uiMotion.duration.base)} ${cssEasing(uiMotion.easing.out)} both`,
       },
       minHeight: { touch: "44px" },

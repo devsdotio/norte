@@ -10,7 +10,7 @@ import {
 } from "@/app/(admin)/kyc/actions";
 import type { KycDocumentLink, RiderVehicleDetailsRow } from "@/lib/admin/kyc-documents";
 import type { KycReuseFlag } from "@/lib/admin/kyc-duplicates";
-import type { KycQueueRow } from "@/lib/admin/kyc";
+import type { KycIdentity, KycQueueRow } from "@/lib/admin/kyc";
 import {
   KYC_REJECTION_NOTE_MIN_CHARS,
   KycDocumentReviewStatus,
@@ -22,14 +22,45 @@ import {
   toneFor,
   type KycDocumentKind,
 } from "@norte/shared";
-import { AlertTriangle, Bike, Check, Clock, CornerUpLeft, ImagePlus, Phone, Maximize2, RotateCcw, ScanEye, ShieldCheck, X } from "lucide-react";
+import {
+  Bike,
+  Cake,
+  CalendarClock,
+  Check,
+  Clock,
+  Copy,
+  CornerUpLeft,
+  CreditCard,
+  FileText,
+  Hash,
+  IdCard,
+  ImageOff,
+  ImagePlus,
+  Images,
+  Maximize2,
+  Phone,
+  RectangleEllipsis,
+  RotateCcw,
+  ScanEye,
+  ScrollText,
+  ShieldCheck,
+  Unlock,
+  UserRound,
+  Wrench,
+  X,
+} from "lucide-react";
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 
+import { when } from "@/components/credit/money";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/notice";
+import { Avatar, Details, KeyFacts, Person, SheetSection, type DetailItem } from "@/components/ui/details";
+import { statusIcon, vehicleIcon } from "@/components/ui/icons";
+import { FormDialog, Modal } from "@/components/ui/modal";
+import { EmptyState, Notice } from "@/components/ui/notice";
 import { ReasonField } from "@/components/ui/reason-field";
-import { cn } from "@/lib/utils";
+import { TableCard, TableFrame, rowActions, tableBody, tableHead } from "@/components/ui/table";
+import { cn, formatPhone } from "@/lib/utils";
 
 import { KycDocumentViewer, Progress, StatusDot, Thumb, type ReviewDoc } from "./kyc-document-viewer";
 
@@ -40,14 +71,33 @@ const tierLabel: Record<number, string> = {
   [VehicleTier.FourWheel]: "Tier 4 · 4-wheel",
 };
 
-type Filter = "all" | string;
+/** The numbers a decision rests on, for the row, the sheet and the confirmations. */
+function progressOf(row: KycQueueRow, docs: ReviewDoc[]) {
+  const required = submitKycKindsForTier(row.vehicleTier as VehicleTier);
+  const isApproved = (kind: KycDocumentKind) =>
+    docs.find((d) => d.kind === kind)?.reviewStatus === KycDocumentReviewStatus.Approved;
+  // Required photos only: a rider may have sent extra ones.
+  const approved = required.filter(isApproved).length;
+  return {
+    required,
+    missing: required.filter((k) => !docs.some((d) => d.kind === k)),
+    approved,
+    rejected: docs.filter((d) => d.reviewStatus === KycDocumentReviewStatus.Rejected).length,
+    notApproved: required.length - approved,
+  };
+}
 
-/**
- * KYC review queue. One card per rider: who they are, a grid of their photos
- * (click one to open the full-screen viewer), progress, and the decision.
- * Reviews show at once (optimistic) and roll back with a message if the
- * server refuses.
- */
+const tierOf = (row: KycQueueRow) => tierLabel[row.vehicleTier] ?? `Tier ${row.vehicleTier}`;
+
+/** A pending rider who has waited more than a day is flagged so they're seen first. */
+function waitingLong(row: KycQueueRow): boolean {
+  return (
+    row.kycStatus === KycStatus.Pending &&
+    Date.now() - new Date(row.submittedAt ?? row.createdAt).getTime() > 86_400_000
+  );
+}
+
+/** KYC review queue: one row per rider; opening one shows everything they sent, and the decision. */
 export function KycQueueTable({
   rows,
   documentsByRider,
@@ -59,7 +109,7 @@ export function KycQueueTable({
   vehicleByRider: Map<string, RiderVehicleDetailsRow>;
   reuseByRider: Map<string, KycReuseFlag[]>;
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState("all");
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();
@@ -67,115 +117,195 @@ export function KycQueueTable({
     return map;
   }, [rows]);
 
-  if (rows.length === 0) {
-    return (
-      <EmptyState icon={ShieldCheck} title="The queue is clear">
-        Riders appear here after they submit their documents.
-      </EmptyState>
-    );
-  }
-
-  const visible = filter === "all" ? rows : rows.filter((row) => row.kycStatus === filter);
-  const filters: { id: Filter; label: string; count: number }[] = [
+  // The last rider with the filtered status may have just been decided: show everyone again.
+  const active = filter !== "all" && counts.has(filter) ? filter : "all";
+  const visible = active === "all" ? rows : rows.filter((row) => row.kycStatus === active);
+  const filters = [
     { id: "all", label: "All", count: rows.length },
     ...[...counts.entries()].map(([status, count]) => ({ id: status, label: status, count })),
   ];
 
   return (
-    <div className="mt-4">
-      {filters.length > 2 ? (
-        <div role="group" aria-label="Filter by status" className="mb-3 flex flex-wrap gap-2">
-          {filters.map((f) => (
-            <Button
-              key={f.id}
-              size="sm"
-              variant={filter === f.id ? "blue" : "outline"}
-              aria-pressed={filter === f.id}
-              onClick={() => setFilter(f.id)}
-              className="capitalize"
-            >
-              {f.label}
-              <span className={cn("rounded-full px-1.5 text-[10px] tabular-nums", filter === f.id ? "bg-white/20" : "bg-surface-muted")}>
-                {f.count}
-              </span>
-            </Button>
-          ))}
-        </div>
-      ) : null}
+    <TableCard
+      icon={ShieldCheck}
+      title="Riders awaiting review"
+      description="Open a rider to check their photos against what they typed. Approve every photo, then the rider. Rejected riders stay here so a mistake can be undone."
+      toolbar={
+        filters.length > 2 ? (
+          <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+            {filters.map((f) => (
+              <Button
+                key={f.id}
+                size="sm"
+                variant={active === f.id ? "blue" : "outline"}
+                aria-pressed={active === f.id}
+                onClick={() => setFilter(f.id)}
+                className="capitalize"
+              >
+                {f.label}
+                <span className={cn("rounded-full px-1.5 tabular-nums", active === f.id ? "bg-white/20" : "bg-surface-muted")}>
+                  {f.count}
+                </span>
+              </Button>
+            ))}
+          </div>
+        ) : null
+      }
+    >
+      {rows.length === 0 ? (
+        <EmptyState icon={ShieldCheck} title="The queue is clear">
+          Riders appear here after they submit their documents.
+        </EmptyState>
+      ) : (
+        <TableFrame minWidth={940} label="Riders awaiting review">
+          <thead className={tableHead}>
+            <tr>
+              <th>Rider</th>
+              <th>Vehicle</th>
+              <th>ID</th>
+              <th>Submitted</th>
+              <th>Photos approved</th>
+              <th>Status</th>
+              <th>
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className={tableBody}>
+            {visible.map((row) => (
+              <RiderRow
+                key={row.profileId}
+                row={row}
+                documents={documentsByRider.get(row.profileId) ?? []}
+                vehicle={vehicleByRider.get(row.profileId)}
+                reuse={reuseByRider.get(row.profileId) ?? []}
+              />
+            ))}
+          </tbody>
+        </TableFrame>
+      )}
+    </TableCard>
+  );
+}
 
-      <ul className="flex flex-col gap-3" aria-label="Riders awaiting review">
-        {visible.map((row, i) => (
-          <RiderReviewCard
-            key={row.profileId}
-            index={i}
-            row={row}
-            documents={documentsByRider.get(row.profileId) ?? []}
-            vehicle={vehicleByRider.get(row.profileId)}
-            reuse={reuseByRider.get(row.profileId) ?? []}
-          />
-        ))}
-      </ul>
-    </div>
+type RiderProps = {
+  row: KycQueueRow;
+  documents: KycDocumentLink[];
+  vehicle?: RiderVehicleDetailsRow;
+  reuse: KycReuseFlag[];
+};
+
+function StatusBadge({ row }: { row: KycQueueRow }) {
+  return (
+    <Badge tone={toneFor(kycStatusTone, row.kycStatus)} icon={statusIcon[row.kycStatus]} className="capitalize">
+      {row.kycStatus}
+    </Badge>
+  );
+}
+
+function RiderRow(props: RiderProps) {
+  const { row, documents, reuse } = props;
+  const [open, setOpen] = useState(false);
+  const { approved, required, missing } = progressOf(row, documents);
+  const submitted = row.submittedAt ?? row.createdAt;
+  const long = waitingLong(row);
+  return (
+    <tr>
+      <td>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+          className="block text-left after:absolute after:inset-0 after:content-['']"
+        >
+          <Person avatar name={row.displayName} phone={row.phone} />
+        </button>
+        {reuse.length > 0 ? (
+          <Badge tone="danger" icon={Copy} className="mt-1.5">
+            Possible duplicate
+          </Badge>
+        ) : null}
+      </td>
+      <td>
+        <Badge tone="info" icon={vehicleIcon[row.vehicleTier] ?? Bike}>
+          {tierOf(row)}
+        </Badge>
+      </td>
+      <td>
+        {row.identity ? (
+          <>
+            <span className="font-mono tabular-nums">{row.identity.idNumber}</span>
+            <span className="block text-xs text-ink-muted">{row.identity.idTypeLabel}</span>
+          </>
+        ) : (
+          <Badge tone="danger">No details</Badge>
+        )}
+      </td>
+      <td className="text-ink-muted" title={when(submitted)}>
+        <span suppressHydrationWarning>{timeAgo(submitted)}</span>
+        {long ? (
+          <Badge tone="warning" icon={Clock} className="mt-1 flex w-fit">
+            Over a day
+          </Badge>
+        ) : null}
+      </td>
+      <td>
+        <span className="tabular-nums">
+          {approved} of {required.length}
+        </span>
+        <Progress value={approved} total={required.length} className="mt-1.5 w-24" />
+        {missing.length > 0 ? (
+          <Badge tone="warning" icon={ImageOff} className="mt-1.5 flex w-fit">
+            {missing.length} missing
+          </Badge>
+        ) : null}
+      </td>
+      <td>
+        <StatusBadge row={row} />
+      </td>
+      <td className={rowActions}>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-haspopup="dialog"
+          aria-label={`Review ${row.displayName}`}
+          onClick={() => setOpen(true)}
+        >
+          <ScanEye aria-hidden />
+          Review
+        </Button>
+        {open ? <RiderSheet {...props} onClose={() => setOpen(false)} /> : null}
+      </td>
+    </tr>
   );
 }
 
 type DocUpdate = { kind: KycDocumentKind; status: KycDocumentReviewStatus; note: string | null };
-type RiderAction = "approve" | "reject" | "revert" | "release" | "send_back";
-/** Which rider decision the reason box is open for. */
-type ReasonFor = "reject" | "send_back";
+type Decision = "approve" | "reject" | "send_back" | "revert" | "release";
 
-function RiderReviewCard({
-  row,
-  index,
-  documents,
-  vehicle,
-  reuse,
-}: {
-  row: KycQueueRow;
-  index: number;
-  documents: KycDocumentLink[];
-  vehicle?: RiderVehicleDetailsRow;
-  reuse: KycReuseFlag[];
-}) {
-  const [pending, startTransition] = useTransition();
+/**
+ * Everything one rider sent, and the decision. Photo reviews show at once (optimistic) and roll back with a
+ * message if the server refuses; a decision about the rider is confirmed in its own dialog.
+ */
+function RiderSheet({ row, documents, vehicle, reuse, onClose }: RiderProps & { onClose: () => void }) {
+  const [, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [viewerKind, setViewerKind] = useState<KycDocumentKind | null>(null);
-  const [reasonFor, setReasonFor] = useState<ReasonFor | null>(null);
-  const [riderNote, setRiderNote] = useState("");
-  const [running, setRunning] = useState<RiderAction | null>(null);
+  const [decision, setDecision] = useState<Decision | null>(null);
 
   // Optimistic: a photo's new state shows at once; it settles when the server
   // answers and the page revalidates, or rolls back if the action fails.
   const [docs, applyDoc] = useOptimistic<ReviewDoc[], DocUpdate>(documents, (state, u) =>
     state.map((d) => (d.kind === u.kind ? { ...d, reviewStatus: u.status, reviewNote: u.note, saving: true } : d)),
   );
-  const [status, setOptimisticStatus] = useOptimistic(row.kycStatus);
 
-  const isRejected = status === KycStatus.Rejected;
-  const isApproved = status === KycStatus.Approved;
+  const isRejected = row.kycStatus === KycStatus.Rejected;
   // Only a pending application can be sent back (F1.10); `resubmit` is already with the rider.
-  const canSendBack = status === KycStatus.Pending;
-
-  const requiredKinds = submitKycKindsForTier(row.vehicleTier as VehicleTier);
-  const missing = requiredKinds.filter((k) => !docs.some((d) => d.kind === k));
-  const approvedCount = docs.filter((d) => d.reviewStatus === KycDocumentReviewStatus.Approved).length;
-  const rejectedCount = docs.filter((d) => d.reviewStatus === KycDocumentReviewStatus.Rejected).length;
-  const notApproved = requiredKinds.filter(
-    (k) => docs.find((d) => d.kind === k)?.reviewStatus !== KycDocumentReviewStatus.Approved,
-  ).length;
-  const firstPending = docs.find((d) => d.reviewStatus === KycDocumentReviewStatus.Pending) ?? docs[0];
+  const canSendBack = row.kycStatus === KycStatus.Pending;
+  const { required, missing, approved, rejected, notApproved } = progressOf(row, docs);
+  const saving = docs.some((d) => d.saving);
   const missingLabels = missing.map((k) => kycDocumentKindLabels[k]);
-
-  const openReason = (next: ReasonFor) => {
-    setError(null);
-    setReasonFor(next);
-    // A send back usually means "add what's missing", so start the reason there.
-    setRiderNote(
-      next === "send_back" && missingLabels.length > 0
-        ? `Please add your ${missingLabels.join(", ")} and submit again.`
-        : "",
-    );
-  };
+  const firstPending = docs.find((d) => d.reviewStatus === KycDocumentReviewStatus.Pending) ?? docs[0];
 
   const reviewDoc = (doc: ReviewDoc, approve: boolean, note?: string) => {
     setError(null);
@@ -196,133 +326,112 @@ function RiderReviewCard({
     });
   };
 
-  const run = (action: RiderAction) => {
-    setError(null);
-    setRunning(action);
-    startTransition(async () => {
-      if (action === "approve") setOptimisticStatus(KycStatus.Approved);
-      if (action === "reject") setOptimisticStatus(KycStatus.Rejected);
-      if (action === "revert") setOptimisticStatus(KycStatus.Pending);
-      if (action === "send_back") setOptimisticStatus(KycStatus.Resubmit);
-      const result =
-        action === "approve"
-          ? await approveRiderKyc(row.profileId, row.submittedAt)
-          : action === "send_back"
-            ? await sendBackRiderKyc(row.profileId, row.submittedAt, riderNote)
-          : action === "revert"
-            ? await revertRiderKyc(row.profileId, row.submittedAt)
-            : action === "release"
-              ? await releaseRiderClaimsAction(row.profileId)
-              : await rejectRiderKyc(row.profileId, row.submittedAt, riderNote);
-      setRunning(null);
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
-      setReasonFor(null);
-      setRiderNote("");
-    });
-  };
-
-  const submittedSource = row.submittedAt ?? row.createdAt;
-  // A pending rider who has waited more than a day is flagged so they're seen first.
-  const waitingLong = status === KycStatus.Pending && Date.now() - new Date(submittedSource).getTime() > 86_400_000;
-
   return (
-    <li
-      className={cn(
-        "grid animate-rise-in gap-4 rounded-2xl bg-surface-card p-4 shadow-rim transition-opacity duration-slow lg:grid-cols-[230px_minmax(0,1fr)_210px]",
-        `stagger-${Math.min(index, 6)}`,
-        isApproved && "opacity-60",
-      )}
-    >
-      {/* Who */}
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-base font-bold leading-tight text-ink">{row.displayName}</p>
-          <Badge tone={toneFor(kycStatusTone, status)} className="capitalize">
-            {isApproved && pending ? "Approving…" : status}
+    <Modal
+      side
+      size="xl"
+      icon={<Avatar name={row.displayName} className="h-full w-full rounded-2xl text-sm" />}
+      title={row.displayName}
+      description={
+        <span className="flex flex-wrap items-center gap-2">
+          <StatusBadge row={row} />
+          <Badge tone="info" icon={vehicleIcon[row.vehicleTier] ?? Bike}>
+            {tierOf(row)}
           </Badge>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <Badge tone="info" dot={false}>
-            <Bike aria-hidden className="h-3 w-3" />
-            {tierLabel[row.vehicleTier] ?? `Tier ${row.vehicleTier}`}
-          </Badge>
-        </div>
-        <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold tabular-nums text-ink">
-          <Phone aria-hidden className="h-3.5 w-3.5 text-ink-muted" />
-          {row.phone ? formatPhone(row.phone) : <span className="font-normal text-ink-subtle">No phone on profile</span>}
-        </p>
-        <p
-          className={cn(
-            "mt-1 flex items-center gap-1.5 text-xs",
-            waitingLong ? "font-semibold text-warning" : "text-ink-muted",
-          )}
-          title={formatDate(submittedSource)}
-          suppressHydrationWarning
-        >
-          <Clock aria-hidden className="h-3.5 w-3.5" />
-          Submitted {timeAgo(submittedSource)}
-          {waitingLong ? " · waiting over a day" : ""}
-        </p>
-
-        {row.identity ? (
-          <dl className="mt-3 grid gap-2 rounded-xl bg-surface-lavender px-3 py-2.5 text-xs shadow-rim">
-            <div>
-              <dt className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Legal name</dt>
-              <dd className="truncate text-sm font-semibold text-ink">{row.identity.legalName}</dd>
-            </div>
-            <div>
-              <dt className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Born</dt>
-              <dd className="font-semibold text-ink" suppressHydrationWarning>
-                {formatBirthdate(row.identity.birthdate)}
-                {ageFrom(row.identity.birthdate) !== null ? (
-                  <span className="ml-1.5 font-normal text-ink-muted">· {ageFrom(row.identity.birthdate)} yrs</span>
-                ) : null}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
-                {row.identity.idTypeLabel}
-              </dt>
-              <dd className="break-all font-mono text-sm font-bold tracking-wider text-ink">{row.identity.idNumber}</dd>
-            </div>
-          </dl>
+        </span>
+      }
+      onClose={onClose}
+      footer={
+        isRejected ? (
+          <>
+            <Button variant="outline" onClick={() => setDecision("release")}>
+              Release ID numbers
+            </Button>
+            <Button variant="outline" onClick={() => setDecision("revert")}>
+              <RotateCcw aria-hidden />
+              Undo reject
+            </Button>
+          </>
         ) : (
-          <p className="mt-3 text-xs text-danger">No personal details. Reject with a reason so the rider can add them.</p>
-        )}
-
-        {row.statusNote ? <p className="mt-2 text-xs text-danger">Reason: {row.statusNote}</p> : null}
-
-        {reuse.length > 0 ? (
-          <div className="mt-3 rounded-xl bg-danger-soft p-2.5 text-[11px] leading-4 text-danger shadow-rim">
-            <p className="flex items-center gap-1 font-semibold">
-              <AlertTriangle aria-hidden className="h-3.5 w-3.5" />
-              Possible duplicate account
+          <>
+            <p className="mr-auto text-xs text-ink-muted">
+              {missing.length > 0 && canSendBack
+                ? `Missing: ${missingLabels.join(", ")}. Send back so the rider can add ${missing.length === 1 ? "it" : "them"}.`
+                : notApproved > 0
+                  ? `Approve ${notApproved} more photo${notApproved === 1 ? "" : "s"} first.`
+                  : null}
             </p>
-            <ul className="mt-1 space-y-0.5">
-              {reuse.map((flag) => (
-                <li key={`${flag.field}-${flag.otherRiderId}`}>
-                  {flag.label} matches {flag.otherRiderName} ({flag.otherRiderStatus})
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </div>
+            <Button variant="dangerOutline" onClick={() => setDecision("reject")}>
+              <X aria-hidden />
+              Reject rider
+            </Button>
+            {canSendBack ? (
+              <Button variant="outline" onClick={() => setDecision("send_back")}>
+                <CornerUpLeft aria-hidden />
+                Send back
+              </Button>
+            ) : null}
+            {/* A photo still being saved may yet be refused. */}
+            <Button variant="accent" disabled={notApproved > 0 || saving} onClick={() => setDecision("approve")}>
+              <Check aria-hidden />
+              Approve rider
+            </Button>
+          </>
+        )
+      }
+    >
+      {error ? (
+        <Notice tone="danger" className="mb-5">
+          {error}
+        </Notice>
+      ) : null}
+      {reuse.length > 0 ? (
+        <Notice tone="danger" title="Possible duplicate account" className="mb-5">
+          <ul className="space-y-0.5">
+            {reuse.map((flag) => (
+              <li key={`${flag.field}-${flag.otherRiderId}`}>
+                {flag.label} matches {flag.otherRiderName} ({flag.otherRiderStatus})
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      ) : null}
+      {row.statusNote ? (
+        <Notice tone="warning" title="Reason the rider was given" className="mb-5">
+          {row.statusNote}
+        </Notice>
+      ) : null}
 
-      {/* Photos */}
-      <div className="min-w-0">
-        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p className="text-xs font-semibold text-ink">
-            Photos
-            <span className="ml-1.5 font-normal text-ink-muted">
-              {approvedCount}/{requiredKinds.length} approved
-              {rejectedCount > 0 ? ` · ${rejectedCount} rejected` : ""}
-            </span>
-          </p>
-          <Progress value={approvedCount} total={requiredKinds.length} className="w-24" />
+      <KeyFacts
+        className="mb-6"
+        items={[
+          {
+            icon: Images,
+            label: "Photos approved",
+            value: `${approved} of ${required.length}`,
+            note: <Progress value={approved} total={required.length} className="mt-2" />,
+            tone: notApproved === 0 ? "success" : "default",
+          },
+          {
+            icon: ImageOff,
+            label: "Missing or rejected",
+            value: missing.length + rejected,
+            note: missing.length + rejected === 0 ? "nothing to redo" : "the rider has to send these",
+            tone: missing.length + rejected > 0 ? "warning" : "default",
+          },
+          {
+            icon: Clock,
+            label: "Submitted",
+            value: <span suppressHydrationWarning>{timeAgo(row.submittedAt ?? row.createdAt)}</span>,
+            note: when(row.submittedAt ?? row.createdAt),
+            tone: waitingLong(row) ? "warning" : "default",
+          },
+        ]}
+      />
+
+      <SheetSection icon={Images} title="Photos">
+        <div className="-mt-1 mb-3 flex flex-wrap items-center gap-3">
+          <p className="text-sm text-ink-muted">Open a photo to compare it with what they typed.</p>
           {docs.length > 0 ? (
             <Button
               size="sm"
@@ -335,11 +444,10 @@ function RiderReviewCard({
             </Button>
           ) : null}
         </div>
-
         {docs.length === 0 ? (
-          <p className="rounded-xl bg-surface-muted px-3 py-6 text-center text-xs text-ink-subtle shadow-rim">No uploads yet</p>
+          <p className="rounded-xl bg-surface-muted px-3 py-6 text-center text-sm text-ink-muted">No uploads yet</p>
         ) : (
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {docs.map((doc) => (
               <li key={doc.kind}>
                 <DocTile
@@ -352,7 +460,7 @@ function RiderReviewCard({
             ))}
             {missing.map((kind) => (
               <li key={kind}>
-                <div className="flex aspect-[4/5] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line p-2 text-center text-[10px] leading-3 text-ink-subtle">
+                <div className="flex aspect-[4/5] flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line p-2 text-center text-xs text-ink-muted">
                   <ImagePlus aria-hidden className="h-4 w-4" />
                   {kycDocumentKindLabels[kind]}
                   <span className="font-semibold">Missing</span>
@@ -361,100 +469,27 @@ function RiderReviewCard({
             ))}
           </ul>
         )}
+      </SheetSection>
 
-        <UnitSummary vehicle={vehicle} />
-      </div>
-
-      {/* Decision */}
-      <div className="flex flex-col gap-2 lg:items-stretch">
-        {reasonFor && !isRejected ? (
-          <div className="animate-fade-in">
-            <ReasonField
-              value={riderNote}
-              onChange={setRiderNote}
-              label={reasonFor === "send_back" ? "What should the rider change?" : "Reason for rejecting this rider"}
-              placeholder={reasonFor === "send_back" ? "What to add or fix before submitting again" : "Why is this rider rejected?"}
-              minChars={KYC_REJECTION_NOTE_MIN_CHARS}
-              hint={
-                reasonFor === "send_back"
-                  ? "The rider sees this, can edit their application and submit again."
-                  : "The rider sees this."
-              }
-            />
-            <div className="mt-1.5 flex justify-end gap-1.5">
-              <Button size="sm" variant="quiet" disabled={pending} onClick={() => setReasonFor(null)}>
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                variant={reasonFor === "send_back" ? "blue" : "danger"}
-                disabled={pending || riderNote.trim().length < KYC_REJECTION_NOTE_MIN_CHARS}
-                loading={running === reasonFor}
-                onClick={() => run(reasonFor)}
-              >
-                {reasonFor === "send_back" ? "Send back" : "Reject rider"}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-
-        {isRejected ? (
-          <>
-            <Button size="sm" variant="outline" disabled={pending} loading={running === "revert"} onClick={() => run("revert")}>
-              <RotateCcw aria-hidden />
-              Undo reject
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={pending}
-              loading={running === "release"}
-              title="Frees this application's ID, license and plate numbers so their real owner can register."
-              onClick={() => run("release")}
-            >
-              Release ID numbers
-            </Button>
-          </>
-        ) : reasonFor ? null : (
-          <>
-            <Button
-              size="sm"
-              variant="accent"
-              disabled={pending || notApproved > 0 || isApproved}
-              loading={running === "approve"}
-              loadingLabel="Approving…"
-              onClick={() => run("approve")}
-            >
-              <Check aria-hidden />
-              Approve rider
-            </Button>
-            {missing.length > 0 && canSendBack ? (
-              <p className="text-center text-[11px] leading-snug text-warning">
-                Missing: {missingLabels.join(", ")}. Send back so the rider can add {missing.length === 1 ? "it" : "them"}.
-              </p>
-            ) : notApproved > 0 ? (
-              <p className="text-center text-[11px] leading-snug text-ink-muted">
-                Approve {notApproved} more photo{notApproved === 1 ? "" : "s"} first
-              </p>
-            ) : null}
-            {canSendBack ? (
-              <Button size="sm" variant="outline" disabled={pending} onClick={() => openReason("send_back")}>
-                <CornerUpLeft aria-hidden />
-                Send back
-              </Button>
-            ) : null}
-            <Button size="sm" variant="dangerOutline" disabled={pending || isApproved} onClick={() => openReason("reject")}>
-              <X aria-hidden />
-              Reject rider
-            </Button>
-          </>
-        )}
-
-        {error ? (
-          <p role="alert" className="animate-fade-in rounded-xl bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
-            {error}
-          </p>
-        ) : null}
+      <div className="grid gap-x-10 border-t border-line pt-5 sm:grid-cols-2">
+        <div>
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink">
+            <IdCard aria-hidden className="h-4 w-4 text-info" />
+            What they typed
+          </h3>
+          {row.identity ? (
+            <Details items={identityItems(row, row.identity)} />
+          ) : (
+            <p className="text-sm text-danger">No personal details. Reject with a reason so the rider can add them.</p>
+          )}
+        </div>
+        <div className="max-sm:mt-6">
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink">
+            <Bike aria-hidden className="h-4 w-4 text-info" />
+            Vehicle and license
+          </h3>
+          {vehicle ? <Details items={vehicleItems(vehicle)} /> : <p className="text-sm text-ink-muted">No unit details</p>}
+        </div>
       </div>
 
       {viewerKind ? (
@@ -469,11 +504,156 @@ function RiderReviewCard({
           onClose={() => setViewerKind(null)}
         />
       ) : null}
-    </li>
+      {decision ? (
+        <DecisionDialog
+          decision={decision}
+          row={row}
+          vehicle={vehicle}
+          duplicates={reuse.length}
+          missingLabels={missingLabels}
+          onClose={() => setDecision(null)}
+        />
+      ) : null}
+    </Modal>
   );
 }
 
-/** One photo in the card grid: opens the viewer; approve in one click on hover. */
+/** Confirms one decision about a rider, showing what it rests on. */
+function DecisionDialog({
+  decision,
+  row,
+  vehicle,
+  duplicates,
+  missingLabels,
+  onClose,
+}: {
+  decision: Decision;
+  row: KycQueueRow;
+  vehicle?: RiderVehicleDetailsRow;
+  duplicates: number;
+  missingLabels: string[];
+  onClose: () => void;
+}) {
+  // A send back usually means "add what's missing", so start the reason there.
+  const [note, setNote] = useState(
+    decision === "send_back" && missingLabels.length > 0
+      ? `Please add your ${missingLabels.join(", ")} and submit again.`
+      : "",
+  );
+  const name = row.displayName;
+
+  if (decision === "approve") {
+    return (
+      <FormDialog
+        icon={<ShieldCheck />}
+        title={`Approve ${name}?`}
+        description="They can go online and take errands right away. Check this one last time."
+        submitLabel="Approve rider"
+        tone="accent"
+        action={() => approveRiderKyc(row.profileId, row.submittedAt)}
+        success={`${name} is approved.`}
+        onClose={onClose}
+      >
+        {duplicates > 0 ? (
+          <Notice tone="danger" className="mb-4">
+            {duplicates} detail{duplicates === 1 ? "" : "s"} also on another rider&apos;s account.
+          </Notice>
+        ) : null}
+        <Details
+          items={[
+            ...(row.identity ? identityItems(row, row.identity) : []),
+            ["Vehicle", tierOf(row), vehicleIcon[row.vehicleTier] ?? Bike],
+            ["Plate", vehicle?.plateNumber ?? null, RectangleEllipsis],
+            ["License", vehicle?.licenseNumber ?? null, CreditCard],
+            ["License expires", vehicle?.licenseExpiry ?? null, CalendarClock],
+          ]}
+        />
+      </FormDialog>
+    );
+  }
+  if (decision === "revert") {
+    return (
+      <FormDialog
+        icon={<RotateCcw />}
+        title={`Undo the reject for ${name}?`}
+        description="Their application goes back to waiting for review."
+        submitLabel="Undo reject"
+        action={() => revertRiderKyc(row.profileId, row.submittedAt)}
+        success={`${name} is back in review.`}
+        onClose={onClose}
+      />
+    );
+  }
+  if (decision === "release") {
+    return (
+      <FormDialog
+        icon={<Unlock />}
+        title="Release these ID numbers?"
+        description={`Frees the ID, license and plate numbers on ${name}'s application so their real owner can register.`}
+        submitLabel="Release ID numbers"
+        action={() => releaseRiderClaimsAction(row.profileId)}
+        success="ID numbers released."
+        onClose={onClose}
+      />
+    );
+  }
+  const sendBack = decision === "send_back";
+  return (
+    <FormDialog
+      icon={sendBack ? <CornerUpLeft /> : <X />}
+      title={sendBack ? `Send back to ${name}?` : `Reject ${name}?`}
+      description={
+        sendBack
+          ? "They can edit their application and submit again."
+          : "They can't ride for Norte. You can undo this from the queue."
+      }
+      submitLabel={sendBack ? "Send back" : "Reject rider"}
+      tone={sendBack ? "primary" : "danger"}
+      canSubmit={note.trim().length >= KYC_REJECTION_NOTE_MIN_CHARS}
+      action={() =>
+        sendBack
+          ? sendBackRiderKyc(row.profileId, row.submittedAt, note)
+          : rejectRiderKyc(row.profileId, row.submittedAt, note)
+      }
+      success={sendBack ? `Sent back to ${name}.` : `${name} is rejected.`}
+      onClose={onClose}
+    >
+      <ReasonField
+        value={note}
+        onChange={setNote}
+        label={sendBack ? "What should the rider change?" : "Reason for rejecting this rider"}
+        placeholder={sendBack ? "What to add or fix before submitting again" : "Why is this rider rejected?"}
+        minChars={KYC_REJECTION_NOTE_MIN_CHARS}
+        hint="The rider sees this."
+      />
+    </FormDialog>
+  );
+}
+
+function identityItems(row: KycQueueRow, identity: KycIdentity): DetailItem[] {
+  const age = ageFrom(identity.birthdate);
+  return [
+    ["Legal name", identity.legalName, UserRound],
+    ["Born", `${formatBirthdate(identity.birthdate)}${age === null ? "" : ` · ${age} yrs`}`, Cake],
+    [identity.idTypeLabel, <span key="id" className="break-all font-mono">{identity.idNumber}</span>, IdCard],
+    ["Phone", row.phone ? formatPhone(row.phone) : "None on profile", Phone],
+  ];
+}
+
+function vehicleItems(vehicle: RiderVehicleDetailsRow): DetailItem[] {
+  return [
+    ["Plate", vehicle.plateNumber ?? "—", RectangleEllipsis],
+    ["OR", vehicle.orNumber ?? "—", ScrollText],
+    ["CR", vehicle.crNumber ?? "—", FileText],
+    ["License", vehicle.licenseNumber ?? "—", CreditCard],
+    ["License expires", vehicle.licenseExpiry ?? "—", CalendarClock],
+    ["Franchise", vehicle.franchiseNumber, Hash],
+    ["Engine", vehicle.engineNumber, Wrench],
+    ["Chassis", vehicle.chassisNumber, Hash],
+  ];
+}
+
+/** One photo in the grid: opens the viewer; approve in one click on hover. */
 function DocTile({
   doc,
   readOnly,
@@ -501,7 +681,7 @@ function DocTile({
         aria-label={`Open ${doc.label} (${doc.reviewStatus})`}
       >
         <Thumb doc={doc} className="transition-transform duration-base ease-out group-hover:scale-[1.04]" />
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-graphite/85 to-transparent px-1.5 pb-1.5 pt-5 text-left text-[10px] font-semibold leading-3 text-white">
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-graphite/85 to-transparent px-1.5 pb-1.5 pt-5 text-left text-xs font-semibold leading-tight text-white">
           {doc.label}
         </span>
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-graphite/0 opacity-0 transition duration-fast group-hover:bg-graphite/25 group-hover:opacity-100">
@@ -527,40 +707,6 @@ function DocTile({
   );
 }
 
-function UnitSummary({ vehicle }: { vehicle?: RiderVehicleDetailsRow }) {
-  if (!vehicle) {
-    return <p className="mt-3 text-xs text-ink-subtle">No unit details</p>;
-  }
-  const items: [string, string | null][] = [
-    ["Plate", vehicle.plateNumber],
-    ["OR", vehicle.orNumber],
-    ["CR", vehicle.crNumber],
-    ["License", vehicle.licenseNumber],
-    ["Expires", vehicle.licenseExpiry],
-    ["Franchise", vehicle.franchiseNumber],
-    ["Engine", vehicle.engineNumber],
-    ["Chassis", vehicle.chassisNumber],
-  ];
-  const shown = items.filter(([, value], i) => i < 5 || value);
-  return (
-    <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-surface-lavender px-3 py-2 text-xs shadow-rim">
-      {shown.map(([label, value]) => (
-        <div key={label} className="flex gap-1">
-          <dt className="text-ink-muted">{label}</dt>
-          <dd className={cn("font-semibold", value ? "text-ink" : "text-ink-subtle")}>{value ?? "—"}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/** 639627940674 → +63 962 794 0674; anything else is shown as stored. */
-function formatPhone(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  const m = /^63(\d{3})(\d{3})(\d{4})$/.exec(digits);
-  return m ? `+63 ${m[1]} ${m[2]} ${m[3]}` : phone;
-}
-
 /** 2003-09-28 → 28 Sep 2003 (read as a calendar date, not shifted by time zone). */
 function formatBirthdate(date: string) {
   const d = new Date(`${date}T00:00:00Z`);
@@ -581,10 +727,6 @@ function ageFrom(date: string): number | null {
   return age;
 }
 
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
-}
-
 function timeAgo(iso: string) {
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
   if (minutes < 1) return "just now";
@@ -593,5 +735,5 @@ function timeAgo(iso: string) {
   if (hours < 24) return `${hours} h ago`;
   const days = Math.round(hours / 24);
   if (days < 14) return `${days} day${days === 1 ? "" : "s"} ago`;
-  return formatDate(iso);
+  return when(iso);
 }

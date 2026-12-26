@@ -1,90 +1,69 @@
 "use client";
 
 import { CheckCircle2 } from "lucide-react";
-import { useId, useState, useTransition } from "react";
+import { useId, useState } from "react";
 
 import type { ErrandActionResult } from "@/app/(admin)/errands/actions";
 import { Button } from "@/components/ui/button";
+import { labelClass, textareaClass } from "@/components/ui/field";
+import { FormDialog } from "@/components/ui/modal";
 
 const NOTE_MAX = 500;
 
-const fieldClass =
-  "w-full rounded-xl border border-field bg-surface-card px-2.5 py-2 text-xs text-ink outline-none " +
-  "transition duration-fast placeholder:text-ink-subtle focus:border-info " +
-  "focus:ring-4 focus:ring-info/15";
-
-/** Close one report (a wrong pin, a chat message) with an optional note. */
-export function ReportReviewControl({
-  reportId,
-  action,
-  placeholder,
-}: {
+type Props = {
   reportId: string;
+  /** What is being closed, in words. */
+  summary: string;
   action: (reportId: string, note: string) => Promise<ErrandActionResult>;
   placeholder: string;
-}) {
-  const id = useId();
-  const [pending, startTransition] = useTransition();
+};
+
+/** Close one report (a wrong pin, a chat message) with an optional note. */
+export function ReportReviewControl(props: Props) {
   const [open, setOpen] = useState(false);
-  const [note, setNote] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  function close() {
-    setOpen(false);
-    setNote("");
-    setError(null);
-  }
-
-  function submit() {
-    setError(null);
-    startTransition(async () => {
-      const result = await action(reportId, note);
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
-      close();
-    });
-  }
-
-  if (!open) {
-    return (
+  return (
+    <>
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
         <CheckCircle2 aria-hidden />
         Mark reviewed
       </Button>
-    );
-  }
+      {open ? <ReviewDialog {...props} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
 
+function ReviewDialog({ reportId, summary, action, placeholder, onClose }: Props & { onClose: () => void }) {
+  const id = useId();
+  const [note, setNote] = useState("");
   return (
-    <div className="flex w-60 flex-col items-stretch gap-1.5 text-left">
-      <label htmlFor={`${id}-note`} className="text-xs font-semibold text-ink">
+    <FormDialog
+      icon={<CheckCircle2 />}
+      title="Mark as reviewed?"
+      description={
+        <>
+          <span className="font-semibold text-ink">{summary}</span>
+          <br />
+          It leaves this list. Do it once you&apos;ve followed up.
+        </>
+      }
+      submitLabel="Mark reviewed"
+      action={() => action(reportId, note)}
+      success="Marked as reviewed."
+      onClose={onClose}
+    >
+      <label htmlFor={id} className={labelClass}>
         What did you do? (optional)
       </label>
       <textarea
-        id={`${id}-note`}
-        autoFocus
-        rows={2}
+        id={id}
+        rows={3}
         value={note}
         maxLength={NOTE_MAX}
         onChange={(e) => setNote(e.target.value)}
         placeholder={placeholder}
-        className={`${fieldClass} resize-y`}
+        className={textareaClass}
       />
-      <p className="text-[11px] leading-snug text-ink-muted">Only admins see this note.</p>
-      <div className="flex justify-end gap-1.5">
-        <Button size="sm" variant="quiet" disabled={pending} onClick={close}>
-          Cancel
-        </Button>
-        <Button size="sm" loading={pending} onClick={submit}>
-          Save
-        </Button>
-      </div>
-      {error ? (
-        <p role="alert" className="text-right text-xs font-medium text-danger">
-          {error}
-        </p>
-      ) : null}
-    </div>
+      <p className="mt-1 text-xs text-ink-muted">Only admins see this note.</p>
+    </FormDialog>
   );
 }

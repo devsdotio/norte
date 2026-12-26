@@ -518,7 +518,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 **Status:** Accepted (2026-12-20, developer), migration `20251228090000` (on hosted 2026-12-20; ops amount blank until the app build ships). Spec: `docs/superpowers/specs/2026-12-19-pabili-flow-v3-design.md`, amended 2026-12-20.
 
 - Every errand gets a random 4-digit code at creation (`errand_handoff_codes`, readable by its customer only, never by the rider or in a push). It is **asked for only on a rider-fronted Pabili whose receipt goods reach `payment_settings.handoff_code_min_goods_centavos`**, an amount ops sets in Settings. Blank (the default) = never.
-- On such an order the rider types the code at the door; the server checks it (`rider_check_handoff_code`) and `rider_settle_errand` refuses without a checked code. 5 wrong tries lock it. After 5 minutes at the drop-off (or a locked code) the rider can use "Can't get the code?": left with someone (completes, ops reviews), customer not here or customer refused (ops reviews). Reviews show in web-admin Errands → Handoff review. A locked code still waits the 5 minutes, and on such an order a "Pin was wrong" report does not lift the 200 m arrival check, so neither is a shortcut past the code (rls-reviewer, 2026-12-20).
+- On such an order the rider types the code at the door; the server checks it (`rider_check_handoff_code`) and `rider_settle_errand` refuses without a checked code. 5 wrong tries lock it. After 5 minutes at the drop-off (or a locked code) the rider can use "Can't get the code?": left with someone (completes, ops reviews), customer not here or customer refused (ops reviews). Reviews show in web-admin Errands → Handoffs. A locked code still waits the 5 minutes, and on such an order a "Pin was wrong" report does not lift the 200 m arrival check, so neither is a shortcut past the code (rls-reviewer, 2026-12-20).
 - Every other drop-off is "I'm here" (ADR-051), the drop-off photo and a swipe, as before.
 - **Why:** the user wanted the drop-off as simple as Angkas or Maxim ("photo + GPS"), with the code kept where a dispute costs the most: the rider's own cash on a large receipt. Asking on every errand slowed every handoff for little risk.
 - **Rejected:** a code on every errand (2026-12-19 decision, replaced); an on/off switch for all orders; checking the code on the rider's phone (a 4-digit hash is cracked at once).
@@ -662,3 +662,14 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - `uiDepth` and `uiSheen` stay in `@norte/shared` for the mobile app. `apps/web-admin/tailwind.config.ts` no longer reads them.
 - **Why:** ops staff read dense tables all day; depth on every control made buttons, labels and panels look equally important.
 - **Rejected:** removing the depth tokens from `@norte/shared` (it would restyle the mobile app).
+
+## ADR-062 — Admin pages: tabs for lists, a sheet for details, a dialog for every change
+
+**Status:** Proposed (asked for by torresypther 2026-12-26; Rendyll to confirm). Web-admin only; still flat (ADR-061). No RPC, migration or permission changed.
+
+- **Sheet** (from the right): everything about one row. Clicking anywhere on the row opens it. It starts with two or three key facts in large type (`KeyFacts`), then icon-labelled lines. Colour marks only what needs a second look.
+- **Dialog:** every update, confirmation and review before a decision. It stays open with the reason when the server refuses, saves once on a double click, and closes with a short message when it worked. Nothing is typed inside a table row any more. Reinstating a customer or rider is now confirmed too.
+- **Tabs** (`?tab=`) split pages that had many lists: Errands, Top-ups, Promos. A tab with waiting rows shows the count.
+- **Icons and pills:** each status, vehicle, service and category has one icon (`components/ui/icons.ts`), so a pill never relies on colour alone.
+- Built on the browser's own `<dialog>` in `components/ui/modal.tsx`; no new dependency.
+- **Rejected:** a dialog or table library (the browser covers it); a page per record (loses the place in the list).

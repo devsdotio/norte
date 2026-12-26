@@ -11,6 +11,7 @@ export function SearchForm({
   label,
   placeholder,
   filtered = query !== "",
+  tab,
   children,
 }: {
   action: string;
@@ -20,11 +21,14 @@ export function SearchForm({
   placeholder: string;
   /** Shows Clear; pass it when `children` hold another filter. */
   filtered?: boolean;
+  /** The tab this search sits on, so its results open there. */
+  tab?: string;
   /** Extra filters, between the box and the button. */
   children?: React.ReactNode;
 }) {
   return (
-    <form method="get" action={action} role="search" className="mt-4 flex flex-wrap items-center gap-2">
+    <form method="get" action={action} role="search" className="flex flex-wrap items-center gap-2">
+      {tab ? <input type="hidden" name="tab" value={tab} /> : null}
       <div className="relative min-w-0 flex-1 basis-60 sm:max-w-sm">
         <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
         <input
@@ -43,7 +47,7 @@ export function SearchForm({
         Search
       </button>
       {filtered ? (
-        <Link href={action} className={buttonClass("quiet", "sm", "h-10")}>
+        <Link href={tab ? `${action}?tab=${tab}` : action} className={buttonClass("quiet", "sm", "h-10")}>
           Clear
         </Link>
       ) : null}

@@ -102,6 +102,21 @@ export type RulesForm = {
   riderDailyCountedLimit: string;
 };
 
+/** What each rule is called on the Promos page, in the order it is shown. */
+export const RULE_LABELS: [keyof RulesForm, string][] = [
+  ["welcomeFacePhp", "Welcome amount (₱)"],
+  ["welcomeCount", "Welcome vouchers"],
+  ["welcomeDays", "Welcome lasts (days)"],
+  ["comeBackFacePhp", "Come-back amount (₱)"],
+  ["comeBackDays", "Come-back lasts (days)"],
+  ["everyTenthCapPhp", "Every 10th: most off (₱)"],
+  ["everyTenthDays", "Every 10th lasts (days)"],
+  ["minGoodsPhp", "Smallest Pabili that counts (₱)"],
+  ["pairDailyLimit", "Counted per customer–rider pair a day"],
+  ["riderDailyCountedLimit", "Counted per rider a day"],
+  ["promoTriesPerHour", "Wrong codes per hour"],
+];
+
 /** Field → RPC key, label, peso or whole number, and range: the reward_rules checks (smallest Pabili capped at ₱100,000 here). */
 const RULE_FIELDS: [keyof RulesForm, string, string, "peso" | "int", number, number][] = [
   ["welcomeFacePhp", "welcome_face_centavos", "Welcome amount", "peso", 0, 1000],

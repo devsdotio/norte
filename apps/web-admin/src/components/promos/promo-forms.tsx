@@ -1,7 +1,7 @@
 "use client";
 
 import { centavosToPhp, PHASE1_BOGO, phpToCentavos } from "@norte/shared";
-import { Ban, Plus, Save } from "lucide-react";
+import { Ban, PartyPopper, Pencil, PiggyBank, Plus, Power, SlidersHorizontal, TicketPercent } from "lucide-react";
 import { useId, useState } from "react";
 
 import {
@@ -12,11 +12,18 @@ import {
   setRulesAction,
   voidVoucherAction,
 } from "@/app/(admin)/promos/actions";
-import { Feedback, inputClass, labelClass, useAction } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
+import { inputClass, labelClass } from "@/components/ui/field";
+import { FormDialog } from "@/components/ui/modal";
 import { ReasonField } from "@/components/ui/reason-field";
 import type { CampaignRow } from "@/lib/admin/promos";
-import { manilaDate, parseRulesForm, VOID_REASON_MIN_CHARS, type RulesForm as RulesFormValues } from "@/lib/admin/promo-rows";
+import {
+  manilaDate,
+  parseRulesForm,
+  RULE_LABELS,
+  VOID_REASON_MIN_CHARS,
+  type RulesForm as RulesFormValues,
+} from "@/lib/admin/promo-rows";
 
 const MAX_PERCENT = PHASE1_BOGO.rewards.maxPercentOff;
 
@@ -26,40 +33,61 @@ const pesoNumber = (text: string) => {
 };
 const wholeNumber = (text: string) => (/^\d+$/.test(text.trim()) ? Number.parseInt(text, 10) : null);
 
-/** The month's reward budget (₱). Below what is already promised + spent, the server refuses. */
-export function BudgetForm({ month, label, initialCentavos }: { month: string; label: string; initialCentavos: number }) {
+type BudgetProps = { month: string; monthName: string; initialCentavos: number };
+
+/** Change one month's reward budget. Below what is already promised + spent, the server refuses. */
+export function BudgetControl(props: BudgetProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button size="sm" variant="outline" aria-label={`Edit the budget for ${props.monthName}`} onClick={() => setOpen(true)}>
+        <Pencil aria-hidden />
+        Edit
+      </Button>
+      {open ? <BudgetDialog {...props} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function BudgetDialog({ month, monthName, initialCentavos, onClose }: BudgetProps & { onClose: () => void }) {
   const id = useId();
   const [text, setText] = useState(String(centavosToPhp(initialCentavos)));
-  const { pending, error, done, run } = useAction();
   const php = pesoNumber(text);
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (php != null) run(() => setBudgetAction(month, phpToCentavos(php)), () => "Saved.");
-      }}
+    <FormDialog
+      icon={<PiggyBank />}
+      title={`Budget for ${monthName}`}
+      description="It can't go below what is already promised and spent."
+      submitLabel="Save"
+      canSubmit={php != null}
+      action={async () => (php == null ? { error: "Enter the budget in pesos." } : setBudgetAction(month, phpToCentavos(php)))}
+      success={`Budget for ${monthName} saved.`}
+      onClose={onClose}
     >
-      <div className="max-w-xs">
-        <label htmlFor={`${id}-b`} className={labelClass}>
-          {label}
-        </label>
-        <input id={`${id}-b`} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)}
-          aria-invalid={php == null} className={inputClass} autoComplete="off" />
-      </div>
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <Feedback error={error} done={done} />
-        <Button type="submit" disabled={php == null} loading={pending}>
-          <Save aria-hidden />
-          Save
-        </Button>
-      </div>
-    </form>
+      <label htmlFor={`${id}-b`} className={labelClass}>
+        Budget (₱)
+      </label>
+      <input id={`${id}-b`} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)}
+        aria-invalid={php == null} className={inputClass} autoComplete="off" />
+    </FormDialog>
   );
 }
 
 /** A new promo code. The server makes the code; a percent needs a running holiday campaign (≤ 50%). */
-export function PromoCodeForm({ campaigns }: { campaigns: CampaignRow[] }) {
+export function NewCodeControl({ campaigns }: { campaigns: CampaignRow[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button size="sm" onClick={() => setOpen(true)}>
+        <Plus aria-hidden />
+        New code
+      </Button>
+      {open ? <CodeDialog campaigns={campaigns} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function CodeDialog({ campaigns, onClose }: { campaigns: CampaignRow[]; onClose: () => void }) {
   const id = useId();
   const [face, setFace] = useState("20");
   const [maxUses, setMaxUses] = useState("100");
@@ -68,7 +96,6 @@ export function PromoCodeForm({ campaigns }: { campaigns: CampaignRow[] }) {
   const [newOnly, setNewOnly] = useState(false);
   const [campaignId, setCampaignId] = useState("");
   const [percent, setPercent] = useState("");
-  const { pending, error, done, run } = useAction();
 
   const campaign = campaigns.find((c) => c.id === campaignId) ?? null;
   const facePhp = pesoNumber(face);
@@ -86,25 +113,28 @@ export function PromoCodeForm({ campaigns }: { campaigns: CampaignRow[] }) {
     voucherDays <= 90 && ends !== "" && ends >= manilaDate() && percentProblem == null && (percent.trim() === "" || pct != null);
 
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!valid || facePhp == null || uses == null || voucherDays == null) return;
-        run(
-          () =>
-            createPromoCodeAction({
-              faceCentavos: phpToCentavos(facePhp),
-              maxUses: uses,
-              newCustomersOnly: newOnly,
-              endsAt: new Date(`${ends}T23:59:59+08:00`).toISOString(),
-              voucherDays,
-              campaignId: campaign?.id ?? null,
-              percentOff: pct,
-            }),
-          (code) => `Created ${code}. Share it as written.`,
-        );
+    <FormDialog
+      size="lg"
+      icon={<TicketPercent />}
+      title="New promo code"
+      description="Norte makes the code. Each customer can use it once."
+      submitLabel="Create code"
+      canSubmit={valid}
+      problem={percentProblem}
+      action={async () => {
+        if (!valid || facePhp == null || uses == null || voucherDays == null) return { error: "Check the fields first." };
+        return createPromoCodeAction({
+          faceCentavos: phpToCentavos(facePhp),
+          maxUses: uses,
+          newCustomersOnly: newOnly,
+          endsAt: new Date(`${ends}T23:59:59+08:00`).toISOString(),
+          voucherDays,
+          campaignId: campaign?.id ?? null,
+          percentOff: pct,
+        });
       }}
+      success={(result) => `Created ${result.code}. Share it as written.`}
+      onClose={onClose}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
@@ -154,119 +184,130 @@ export function PromoCodeForm({ campaigns }: { campaigns: CampaignRow[] }) {
           </label>
           <input id={`${id}-p`} inputMode="numeric" value={percent} placeholder="Blank: a fixed amount"
             onChange={(e) => setPercent(e.target.value)} aria-invalid={percentProblem != null}
-            aria-describedby={percentProblem ? `${id}-pp` : undefined} className={inputClass}
-            autoComplete="off" />
+            className={inputClass} autoComplete="off" />
         </div>
       </div>
-      <label className="flex items-center gap-2 text-sm text-ink">
+      <label className="mt-4 flex items-center gap-2 text-sm text-ink">
         <input type="checkbox" checked={newOnly} onChange={(e) => setNewOnly(e.target.checked)} />
         New customers only (no delivered order yet; once per phone)
       </label>
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {percentProblem ? <p id={`${id}-pp`} className="text-xs text-ink-muted">{percentProblem}</p> : null}
-        <Feedback error={error} done={done} />
-        <Button type="submit" disabled={!valid} loading={pending}>
-          <Plus aria-hidden />
-          Create code
-        </Button>
-      </div>
-    </form>
+    </FormDialog>
   );
 }
 
 /** Turning a code off can't be undone, so it asks once. Vouchers already given from it still work. */
 export function DisableCodeButton({ id, code }: { id: string; code: string }) {
-  const [confirming, setConfirming] = useState(false);
-  const { pending, error, run } = useAction();
-  if (!confirming) {
-    return (
-      <Button size="sm" variant="dangerOutline" onClick={() => setConfirming(true)}>
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button size="sm" variant="dangerOutline" onClick={() => setOpen(true)}>
         <Ban aria-hidden />
         Turn off
       </Button>
-    );
-  }
-  return (
-    <div className="flex flex-col items-end gap-1.5">
-      <p className="max-w-56 text-right text-xs text-ink-muted">
-        Turn off {code} for good? Vouchers already given still work.
-      </p>
-      <div className="flex gap-2">
-        <Button size="sm" variant="quiet" onClick={() => setConfirming(false)} disabled={pending}>
-          Keep
-        </Button>
-        <Button size="sm" variant="danger" loading={pending} onClick={() => run(() => disablePromoCodeAction(id), () => "")}>
-          Turn off
-        </Button>
-      </div>
-      <Feedback error={error} done={null} />
-    </div>
+      {open ? (
+        <FormDialog
+          icon={<Power />}
+          title={`Turn off ${code} for good?`}
+          description="Nobody else can use it. Vouchers already given still work."
+          submitLabel="Turn off"
+          tone="danger"
+          action={() => disablePromoCodeAction(id)}
+          success={`${code} is off.`}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }
 
+type VoidProps = { id: string; summary: string };
+
 /** Void one unused voucher; the reason is stored with who did it. */
-export function VoidVoucherControl({ id }: { id: string }) {
+export function VoidVoucherControl(props: VoidProps) {
   const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState("");
-  const { pending, error, run } = useAction();
-  const ok = reason.trim().length >= VOID_REASON_MIN_CHARS;
-  if (!open) {
-    return (
+  return (
+    <>
       <Button size="sm" variant="dangerOutline" onClick={() => setOpen(true)}>
+        <Ban aria-hidden />
         Void
       </Button>
-    );
-  }
+      {open ? <VoidDialog {...props} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function VoidDialog({ id, summary, onClose }: VoidProps & { onClose: () => void }) {
+  const [reason, setReason] = useState("");
   return (
-    <div className="flex w-56 flex-col items-end gap-1.5">
+    <FormDialog
+      icon={<Ban />}
+      title="Void this voucher?"
+      description={
+        <>
+          <span className="font-semibold text-ink">{summary}</span>
+          <br />
+          The customer can&apos;t use it any more.
+        </>
+      }
+      submitLabel="Void voucher"
+      tone="danger"
+      canSubmit={reason.trim().length >= VOID_REASON_MIN_CHARS}
+      action={() => voidVoucherAction(id, reason.trim())}
+      success="Voucher voided."
+      onClose={onClose}
+    >
       <ReasonField value={reason} onChange={setReason} label="Reason for voiding this voucher"
-        placeholder="Why is it voided?" minChars={VOID_REASON_MIN_CHARS} rows={2} />
-      <div className="flex gap-2">
-        <Button size="sm" variant="quiet" onClick={() => setOpen(false)} disabled={pending}>
-          Keep
-        </Button>
-        <Button size="sm" variant="danger" disabled={!ok} loading={pending}
-          onClick={() => run(() => voidVoucherAction(id, reason.trim()), () => "")}>
-          Void voucher
-        </Button>
-      </div>
-      <Feedback error={error} done={null} />
-    </div>
+        placeholder="Why is it voided?" minChars={VOID_REASON_MIN_CHARS} />
+    </FormDialog>
   );
 }
 
 /** Holiday campaign dates and the most it may give off (≤ 50%). */
-export function CampaignForm() {
+export function NewCampaignControl() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+        <Plus aria-hidden />
+        New campaign
+      </Button>
+      {open ? <CampaignDialog onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function CampaignDialog({ onClose }: { onClose: () => void }) {
   const id = useId();
   const [name, setName] = useState("");
   const [starts, setStarts] = useState("");
   const [ends, setEnds] = useState("");
   const [pct, setPct] = useState("50");
-  const { pending, error, done, run } = useAction();
   const max = wholeNumber(pct);
   const valid = name.trim().length >= 2 && starts !== "" && ends !== "" && ends >= starts && max != null && max >= 1 &&
     max <= MAX_PERCENT;
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!valid || max == null) return;
-        run(
-          () =>
-            saveCampaignAction({
-              id: null,
-              name: name.trim(),
-              startsAt: new Date(`${starts}T00:00:00+08:00`).toISOString(),
-              endsAt: new Date(`${ends}T23:59:59+08:00`).toISOString(),
-              maxPercentOff: max,
-            }),
-          () => "Campaign saved.",
-        );
+    <FormDialog
+      icon={<PartyPopper />}
+      title="New holiday campaign"
+      description="While it runs, promo codes may give a percent off."
+      submitLabel="Save campaign"
+      canSubmit={valid}
+      problem={max != null && max > MAX_PERCENT ? `A holiday campaign can give at most ${MAX_PERCENT}% off.` : null}
+      action={async () => {
+        if (!valid || max == null) return { error: "Check the fields first." };
+        return saveCampaignAction({
+          id: null,
+          name: name.trim(),
+          startsAt: new Date(`${starts}T00:00:00+08:00`).toISOString(),
+          endsAt: new Date(`${ends}T23:59:59+08:00`).toISOString(),
+          maxPercentOff: max,
+        });
       }}
+      success="Campaign saved."
+      onClose={onClose}
     >
-      <div className="grid gap-3 sm:grid-cols-4">
-        <div className="sm:col-span-2">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="sm:col-span-3">
           <label htmlFor={`${id}-n`} className={labelClass}>Name</label>
           <input id={`${id}-n`} value={name} placeholder="Pasko 2026" onChange={(e) => setName(e.target.value)}
             className={inputClass} autoComplete="off" />
@@ -284,53 +325,48 @@ export function CampaignForm() {
           <label htmlFor={`${id}-p`} className={labelClass}>Most % off</label>
           <input id={`${id}-p`} inputMode="numeric" value={pct} onChange={(e) => setPct(e.target.value)}
             aria-invalid={max == null || max > MAX_PERCENT}
-            aria-describedby={max != null && max > MAX_PERCENT ? `${id}-pm` : undefined} className={inputClass} autoComplete="off" />
+            className={inputClass} autoComplete="off" />
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {max != null && max > MAX_PERCENT ? (
-          <p id={`${id}-pm`} className="text-xs text-ink-muted">A holiday campaign can give at most {MAX_PERCENT}% off.</p>
-        ) : null}
-        <Feedback error={error} done={done} />
-        <Button type="submit" disabled={!valid} loading={pending}>
-          <Save aria-hidden />
-          Save campaign
-        </Button>
-      </div>
-    </form>
+    </FormDialog>
   );
 }
 
-const RULE_INPUTS: [keyof RulesFormValues, string][] = [
-  ["welcomeFacePhp", "Welcome amount (₱)"],
-  ["welcomeCount", "Welcome vouchers"],
-  ["welcomeDays", "Welcome lasts (days)"],
-  ["comeBackFacePhp", "Come-back amount (₱)"],
-  ["comeBackDays", "Come-back lasts (days)"],
-  ["everyTenthCapPhp", "Every 10th: most off (₱)"],
-  ["everyTenthDays", "Every 10th lasts (days)"],
-  ["minGoodsPhp", "Smallest Pabili that counts (₱)"],
-  ["pairDailyLimit", "Counted per customer–rider pair a day"],
-  ["riderDailyCountedLimit", "Counted per rider a day"],
-  ["promoTriesPerHour", "Wrong codes per hour"],
-];
+type RulesProps = { zoneId: string; initial: RulesFormValues };
 
 /** The zone's voucher rules. A save adds a new rules row; vouchers already given keep their amounts. */
-export function RewardRulesForm({ zoneId, initial }: { zoneId: string; initial: RulesFormValues }) {
+export function RewardRulesControl(props: RulesProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button size="sm" variant="outline" aria-label="Edit the voucher rules" onClick={() => setOpen(true)}>
+        <Pencil aria-hidden />
+        Edit
+      </Button>
+      {open ? <RulesDialog {...props} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}
+
+function RulesDialog({ zoneId, initial, onClose }: RulesProps & { onClose: () => void }) {
   const id = useId();
   const [values, setValues] = useState(initial);
-  const { pending, error, done, run } = useAction();
   const parsed = parseRulesForm(values);
   return (
-    <form
-      className="grid gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (parsed.rules) run(() => setRulesAction(zoneId, values), () => "Rules saved. New vouchers use them.");
-      }}
+    <FormDialog
+      size="lg"
+      icon={<SlidersHorizontal />}
+      title="Voucher rules"
+      description="Changes apply to vouchers given from now on."
+      submitLabel="Save rules"
+      canSubmit={parsed.rules != null}
+      problem={parsed.error}
+      action={() => setRulesAction(zoneId, values)}
+      success="Rules saved. New vouchers use them."
+      onClose={onClose}
     >
-      <div className="grid gap-3 sm:grid-cols-3">
-        {RULE_INPUTS.map(([key, label]) => (
+      <div className="grid gap-3 sm:grid-cols-2">
+        {RULE_LABELS.map(([key, label]) => (
           <div key={key}>
             <label htmlFor={`${id}-${key}`} className={labelClass}>
               {label}
@@ -341,14 +377,6 @@ export function RewardRulesForm({ zoneId, initial }: { zoneId: string; initial: 
           </div>
         ))}
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {parsed.error ? <p role="status" className="text-xs text-ink-muted">{parsed.error}</p> : null}
-        <Feedback error={error} done={done} />
-        <Button type="submit" disabled={parsed.rules == null} loading={pending}>
-          <Save aria-hidden />
-          Save rules
-        </Button>
-      </div>
-    </form>
+    </FormDialog>
   );
 }
