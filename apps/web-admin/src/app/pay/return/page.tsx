@@ -8,7 +8,7 @@ import { appReturnUrl, toSearchParams } from "@/lib/pay-return";
  * decided by Norte with Xendit, never by this page.
  */
 export const metadata: Metadata = {
-  title: "Back to Norte",
+  title: { absolute: "Back to Norte" },
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
@@ -23,7 +23,7 @@ export default async function PayReturnPage({
   return (
     <main className="grid min-h-screen place-items-center bg-surface-muted p-6">
       <meta httpEquiv="refresh" content={`0;url=${target}`} />
-      <div className="w-full max-w-sm rounded-3xl bg-surface-card p-6 text-center shadow-card">
+      <div className="w-full max-w-sm rounded-3xl bg-surface-card p-6 text-center shadow-rim">
         <h1 className="text-section text-ink">Back to Norte</h1>
         <p className="mt-2 text-sm text-ink-muted">
           Your credit shows in the app once Norte confirms the payment. If the app doesn&apos;t open, tap the button.

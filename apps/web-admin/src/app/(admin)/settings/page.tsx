@@ -1,3 +1,5 @@
+import { Headset, KeyRound, ShieldAlert, Wallet, type LucideIcon } from "lucide-react";
+
 import { AdminHeader } from "@/components/admin/header";
 import { CustomerTrustForm } from "@/components/settings/customer-trust-form";
 import { PaymentSettingsForm } from "@/components/settings/payment-settings-form";
@@ -14,6 +16,31 @@ import {
 } from "@/lib/admin/credit";
 import { fetchHandoffCodeMin } from "@/lib/admin/handoff-reviews";
 import { friendlyAdminError } from "@/lib/friendly-error";
+
+/** One settings group: what it does on the left, its form on the right (stacked on narrow screens). */
+function SettingsSection({
+  icon,
+  title,
+  description,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Card className="grid gap-4 xl:grid-cols-[18rem_minmax(0,1fr)] xl:gap-8">
+      <div>
+        <CardTitle icon={icon}>{title}</CardTitle>
+        <p className="mt-1 text-xs text-ink-muted">{description}</p>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </Card>
+  );
+}
+
+export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   let settings: PaymentSettings | null = null;
@@ -53,60 +80,60 @@ export default async function SettingsPage() {
   return (
     <>
       <AdminHeader section="Admin" title="Settings" />
-      <Card>
-        <CardTitle className="mb-1">Rider top-ups</CardTitle>
-        <p className="mb-4 text-xs text-ink-muted">
-          Riders prepay commission credit with GCash, through Xendit or by sending it to Norte. Every change here
-          is saved with your name.
-        </p>
-        {loadError || !settings ? (
-          <Notice tone="danger" title="Couldn't load settings">
-            {loadError ?? "Refresh the page to try again."}
-          </Notice>
-        ) : (
-          <PaymentSettingsForm initial={settings} />
-        )}
-      </Card>
-      <Card className="mt-4">
-        <CardTitle className="mb-1">New customers</CardTitle>
-        <p className="mb-4 text-xs text-ink-muted">
-          Limits riders&apos; cash risk on customers they don&apos;t know yet. Changes apply to the next errand a
-          customer orders.
-        </p>
-        {trustError || !trust ? (
-          <Notice tone="danger" title="Couldn't load new-customer settings">
-            {trustError ?? "Refresh the page to try again."}
-          </Notice>
-        ) : (
-          <CustomerTrustForm initial={trust} />
-        )}
-      </Card>
-      <Card className="mt-4">
-        <CardTitle className="mb-1">Support contact</CardTitle>
-        <p className="mb-4 text-xs text-ink-muted">
-          How riders and customers reach Norte when the app tells them to contact support.
-        </p>
-        {supportError || !support ? (
-          <Notice tone="danger" title="Couldn't load the support contact">
-            {supportError ?? "Refresh the page to try again."}
-          </Notice>
-        ) : (
-          <SupportContactForm initial={support} />
-        )}
-      </Card>
-      <Card className="mt-4">
-        <CardTitle className="mb-1">Handoff code</CardTitle>
-        <p className="mb-4 text-xs text-ink-muted">
-          For high-value orders: the customer gets a 4-digit code and the rider types it at the door to complete.
-        </p>
-        {codeMin == null ? (
-          <Notice tone="danger" title="Couldn't load the handoff code setting">
-            Refresh the page to try again. If it keeps failing, the database may not have the handoff migration yet.
-          </Notice>
-        ) : (
-          <HandoffCodeMinForm initialCentavos={codeMin.centavos} />
-        )}
-      </Card>
+      <div className="grid gap-4">
+        <SettingsSection
+          icon={Wallet}
+          title="Rider top-ups"
+          description="Riders prepay commission credit with GCash, through Xendit or by sending it to Norte. Every change here is saved with your name."
+        >
+          {loadError || !settings ? (
+            <Notice tone="danger" title="Couldn't load settings">
+              {loadError ?? "Refresh the page to try again."}
+            </Notice>
+          ) : (
+            <PaymentSettingsForm initial={settings} />
+          )}
+        </SettingsSection>
+        <SettingsSection
+          icon={ShieldAlert}
+          title="New customers"
+          description="Limits riders' cash risk on customers they don't know yet. Changes apply to the next errand a customer orders."
+        >
+          {trustError || !trust ? (
+            <Notice tone="danger" title="Couldn't load new-customer settings">
+              {trustError ?? "Refresh the page to try again."}
+            </Notice>
+          ) : (
+            <CustomerTrustForm initial={trust} />
+          )}
+        </SettingsSection>
+        <SettingsSection
+          icon={Headset}
+          title="Support contact"
+          description="How riders and customers reach Norte when the app tells them to contact support."
+        >
+          {supportError || !support ? (
+            <Notice tone="danger" title="Couldn't load the support contact">
+              {supportError ?? "Refresh the page to try again."}
+            </Notice>
+          ) : (
+            <SupportContactForm initial={support} />
+          )}
+        </SettingsSection>
+        <SettingsSection
+          icon={KeyRound}
+          title="Handoff code"
+          description="For high-value orders: the customer gets a 4-digit code and the rider types it at the door to complete."
+        >
+          {codeMin == null ? (
+            <Notice tone="danger" title="Couldn't load the handoff code setting">
+              Refresh the page to try again. If it keeps failing, the database may not have the handoff migration yet.
+            </Notice>
+          ) : (
+            <HandoffCodeMinForm initialCentavos={codeMin.centavos} />
+          )}
+        </SettingsSection>
+      </div>
     </>
   );
 }

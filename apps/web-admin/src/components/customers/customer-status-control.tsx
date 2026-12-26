@@ -57,6 +57,7 @@ export function CustomerStatusControl({ customerId, status: current }: { custome
             onChange={setReason}
             label="Reason for suspending this customer"
             placeholder="Why is this customer suspended?"
+            prompts={["Repeated no-shows at the door.", "Fake or prank orders.", "Abusive messages to a rider."]}
             minChars={CUSTOMER_SUSPEND_REASON_MIN_CHARS}
             hint="The customer can't order until reinstated. Only admins see the reason."
           />

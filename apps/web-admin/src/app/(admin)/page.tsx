@@ -1,17 +1,27 @@
 import { PHASE1_BOGO } from "@norte/shared";
 import Link from "next/link";
-import { Bike, ChevronRight, ClipboardList, Hourglass, ShieldCheck, type LucideIcon } from "lucide-react";
+import {
+  Bike,
+  ChevronRight,
+  CircleCheck,
+  ClipboardList,
+  Hourglass,
+  ListChecks,
+  Percent,
+  ShieldCheck,
+  Truck,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
 
 import { AdminHeader } from "@/components/admin/header";
 import { peso, when } from "@/components/credit/money";
 import { ErrandsPerDayChart } from "@/components/dashboard/errands-per-day-chart";
-import { PilotCtaBanner } from "@/components/dashboard/pilot-cta-banner";
 import { StatusDistribution } from "@/components/dashboard/status-distribution";
 import { ErrandsTable } from "@/components/errands/errands-table";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import {
-  ACTIVE_ERRAND_STATUSES,
   fetchDashboardSummary,
   fetchTopupsDashboard,
   type DashboardSummary,
@@ -44,8 +54,8 @@ function QueueItem({
       >
         <span
           className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-chip",
-            hot ? "bg-accent bg-sheen-coral text-accent-fg" : "bg-surface-card bg-sheen-light text-info",
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+            hot ? "bg-accent text-accent-fg" : "bg-info-soft text-info-ink",
           )}
         >
           <Icon aria-hidden className="h-[18px] w-[18px]" />
@@ -62,10 +72,10 @@ function QueueItem({
 function TopupsTile({ data, error }: { data: TopupsDashboard | null; error: string | null }) {
   const run = data?.lastDailyRun ?? null;
   return (
-    <Card className="mt-4">
+    <Card>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <CardTitle>Top-ups today</CardTitle>
+          <CardTitle icon={Wallet}>Top-ups today</CardTitle>
           <p className="mt-0.5 text-xs text-ink-muted">Bogo time. Xendit&apos;s fees are Norte&apos;s cost.</p>
         </div>
         <Link href="/topups" className="text-sm font-semibold text-info-ink hover:underline">
@@ -77,16 +87,24 @@ function TopupsTile({ data, error }: { data: TopupsDashboard | null; error: stri
           {error ?? "Refresh the page to try again."}
         </Notice>
       ) : (
-        <div className="mt-3 grid gap-4 sm:grid-cols-2">
-          <p className="text-sm text-ink">
-            Top-ups today: <span className="font-semibold tabular-nums">{peso(data.today.xenditCentavos)}</span> Xendit
-            (fees <span className="tabular-nums">{peso(data.today.xenditFeesCentavos)}</span>, recorded next day by the
-            daily check),{" "}
-            <span className="font-semibold tabular-nums">{peso(data.today.manualCentavos)}</span> manual
-            <span className="block text-xs text-ink-muted">
-              {data.today.xenditCount} Xendit · {data.today.manualCount} manual
-            </span>
-          </p>
+        <div className="mt-4 grid gap-4">
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl bg-surface-lavender p-3">
+              <dt className="text-xs font-semibold text-ink">Manual GCash</dt>
+              <dd className="mt-1 text-title tabular-nums text-ink">{peso(data.today.manualCentavos)}</dd>
+              <dd className="text-xs text-ink-muted">
+                {data.today.manualCount} top-up{data.today.manualCount === 1 ? "" : "s"} approved
+              </dd>
+            </div>
+            <div className="rounded-xl bg-surface-lavender p-3">
+              <dt className="text-xs font-semibold text-ink">Xendit</dt>
+              <dd className="mt-1 text-title tabular-nums text-ink">{peso(data.today.xenditCentavos)}</dd>
+              <dd className="text-xs text-ink-muted">
+                {data.today.xenditCount} payment{data.today.xenditCount === 1 ? "" : "s"} · fees{" "}
+                {peso(data.today.xenditFeesCentavos)}, recorded the next day
+              </dd>
+            </div>
+          </dl>
           <div className="text-sm text-ink">
             <span className="font-semibold">Last daily check</span>
             {!run ? (
@@ -153,35 +171,26 @@ export default async function DashboardPage() {
         section="Dashboard"
         title="Operations overview"
         stats={[
-          { label: "Errands", value: String(summary.errandCount), note: windowLabel },
-          { label: "Delivered", value: String(summary.delivered), note: `${summary.cancelled} cancelled` },
+          { label: "Errands", icon: ClipboardList, value: String(summary.errandCount), note: windowLabel },
+          { label: "Delivered", icon: CircleCheck, value: String(summary.delivered), note: `${summary.cancelled} cancelled` },
           {
-            label: "Delivery fees",
+            label: "Delivery fees", icon: Truck,
             value: peso(summary.deliveryFeesCentavos),
             note: `collected on ${summary.settledCount} delivered errands`,
           },
           {
             label: `Commission (${Math.round(PHASE1_BOGO.commissionRateOnDelivery * 100)}%)`,
+            icon: Percent,
             value: peso(summary.commissionCentavos),
             note: `of delivery fees on settled errands (goods ${peso(summary.goodsCentavos)})`,
-            tone: "accent",
           },
         ]}
       />
 
       <div className="grid gap-4 xl:grid-cols-3">
         <ErrandsPerDayChart data={summary.perDay} className="animate-rise-in stagger-2 xl:col-span-2" />
-        <StatusDistribution
-          byStatus={summary.byStatus}
-          total={summary.errandCount}
-          windowDays={summary.windowDays}
-          className="animate-rise-in stagger-3"
-        />
-      </div>
-
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <Card className="animate-rise-in stagger-4">
-          <CardTitle>Fleet &amp; queue</CardTitle>
+        <Card className="animate-rise-in stagger-3">
+          <CardTitle icon={ListChecks}>Fleet &amp; queue</CardTitle>
           <p className="mt-0.5 text-xs text-ink-muted">Right now. Open one to act on it.</p>
           <ul className="-mx-2 mt-3 grid gap-0.5">
             <QueueItem href="/riders" icon={Bike} label="Online riders" value={summary.onlineRiders} />
@@ -201,20 +210,21 @@ export default async function DashboardPage() {
               hot={summary.pendingKyc > 0}
             />
           </ul>
-          <p className="mt-3 text-xs text-ink-subtle">
-            Active = {ACTIVE_ERRAND_STATUSES.join(", ")}.
+          <p className="mt-3 text-xs text-ink-muted">
+            Active counts every errand from the request until it&apos;s delivered or cancelled.
           </p>
         </Card>
-
-        <PilotCtaBanner className="animate-rise-in stagger-5 xl:col-span-2" />
       </div>
 
-      <TopupsTile data={topups} error={topupsError} />
+      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+        <StatusDistribution byStatus={summary.byStatus} total={summary.errandCount} windowDays={summary.windowDays} />
+        <TopupsTile data={topups} error={topupsError} />
+      </div>
 
       <Card className="mt-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <CardTitle>Latest errands</CardTitle>
+            <CardTitle icon={ClipboardList}>Latest errands</CardTitle>
             <p className="mt-0.5 text-xs text-ink-muted">The 10 most recent requests.</p>
           </div>
           <Link href="/errands" className="text-sm font-semibold text-info-ink hover:underline">

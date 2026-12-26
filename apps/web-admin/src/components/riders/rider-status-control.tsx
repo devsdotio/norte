@@ -57,6 +57,7 @@ export function RiderStatusControl({ riderId, kycStatus }: { riderId: string; ky
             onChange={setNote}
             label="Reason for suspending this rider"
             placeholder="Why is this rider suspended?"
+            prompts={["Stopped answering during errands.", "Asked a customer for more than the fee.", "Unsafe or abusive behaviour."]}
             minChars={KYC_REJECTION_NOTE_MIN_CHARS}
             hint="The rider goes offline and sees this."
           />

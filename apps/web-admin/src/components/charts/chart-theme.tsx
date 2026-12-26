@@ -34,7 +34,7 @@ export type TooltipRow = {
 /** Tooltip card — white soft-3D popover like the rest of the kit. */
 export function ChartTooltipCard({ title, rows }: { title?: string; rows: TooltipRow[] }) {
   return (
-    <div className="min-w-[9rem] animate-scale-in rounded-xl bg-surface-card bg-sheen-light px-3 py-2.5 text-xs shadow-float">
+    <div className="min-w-[9rem] animate-scale-in rounded-xl bg-surface-card px-3 py-2.5 text-xs shadow-rim">
       {title ? <p className="mb-1.5 font-semibold text-ink">{title}</p> : null}
       <ul className="space-y-1">
         {rows.map((row) => (

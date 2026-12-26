@@ -154,8 +154,8 @@ export function FareReviewStep({
           aria-describedby={`${confirmId}-hint`}
           aria-invalid={mismatch ? true : undefined}
           className={
-            "h-10 w-full rounded-xl border border-transparent bg-surface-muted px-3 text-sm text-ink shadow-well outline-none " +
-            "transition duration-fast focus:border-info focus:bg-surface-card focus:shadow-none focus:ring-4 focus:ring-info/15 " +
+            "h-10 w-full rounded-xl border border-field bg-surface-card px-3 text-sm text-ink outline-none " +
+            "transition duration-fast focus:border-info focus:ring-4 focus:ring-info/15 " +
             "aria-[invalid=true]:border-danger"
           }
         />

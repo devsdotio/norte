@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-import { HeaderGlow } from "@/components/admin/header";
+import { statGrid, titleBar } from "@/components/admin/header";
 
 import { Card } from "./card";
 import { tableHead } from "./table";
@@ -12,49 +12,41 @@ import { tableHead } from "./table";
  */
 export function Skeleton({
   className,
-  dark,
   style,
 }: {
   className?: string;
-  /** On the blue header. */
-  dark?: boolean;
   style?: React.CSSProperties;
 }) {
   return (
     <span
       aria-hidden
       style={style}
-      className={cn("relative block overflow-hidden rounded-lg", dark ? "bg-white/15" : "bg-surface-muted", className)}
+      className={cn("relative block overflow-hidden rounded-lg", "bg-surface-muted", className)}
     >
-      <span
-        className={cn(
-          "absolute inset-0 animate-shimmer bg-gradient-to-r from-transparent to-transparent",
-          dark ? "via-white/10" : "via-surface-card/70",
-        )}
-      />
+      <span className="absolute inset-0 animate-shimmer bg-gradient-to-r from-transparent via-surface-card/70 to-transparent" />
     </span>
   );
 }
 
-/** Mirrors AdminHeader (blue block + stat tiles) so nothing jumps when the page arrives. */
+/** Mirrors AdminHeader (title bar + stat tiles) so nothing jumps when the page arrives. */
 export function HeaderSkeleton({ section, title, stats = 0 }: { section: string; title: string; stats?: number }) {
   return (
-    <header className="relative mb-6 overflow-hidden rounded-b-4xl bg-info bg-sheen-blue px-5 pb-6 pt-5 text-white shadow-header-blue lg:px-7">
-      <HeaderGlow />
-      <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <p className="text-caption text-graphite-fg">{section}</p>
-        <div className="flex items-center gap-2">
-          <Skeleton dark className="h-10 w-64 max-w-full rounded-2xl" />
-          <Skeleton dark className="h-10 w-10 rounded-2xl" />
+    <header className="mb-4">
+      <div className={titleBar}>
+        <div>
+          <p className="text-caption">{section}</p>
+          <h1 className="mt-1 text-display text-white">{title}</h1>
         </div>
       </div>
-      <h1 className="relative mt-5 text-display text-white">{title}</h1>
       {stats > 0 ? (
-        <div className={cn("relative mt-5 grid gap-2.5 sm:grid-cols-2", stats >= 4 ? "xl:grid-cols-4" : stats === 3 ? "lg:grid-cols-3" : "")}>
+        <div className={statGrid(stats)}>
           {Array.from({ length: stats }, (_, i) => (
-            <div key={i} className="rounded-2xl bg-white/15 px-4 py-3.5">
-              <Skeleton dark className="h-3 w-20 bg-white/10" />
-              <Skeleton dark className="mt-2.5 h-6 w-24 bg-white/10" />
+            <div key={i} className="flex gap-3 rounded-2xl bg-surface-card p-4 shadow-rim">
+              <Skeleton className="h-10 w-10 rounded-xl" />
+              <div>
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="mt-2.5 h-6 w-24" />
+              </div>
             </div>
           ))}
         </div>
@@ -75,7 +67,7 @@ export function TableSkeleton({
   rowHeight?: string;
 }) {
   return (
-    <div className="mt-4 overflow-hidden rounded-2xl bg-surface-card shadow-well">
+    <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface-card">
       <table className="w-full text-left text-sm">
         <thead className={tableHead}>
           <tr>

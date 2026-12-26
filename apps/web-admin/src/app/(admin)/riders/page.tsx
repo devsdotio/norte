@@ -1,14 +1,19 @@
 import { PHASE1_BOGO } from "@norte/shared";
 
+import { BadgeCheck, Bike, Radio, WalletMinimal } from "lucide-react";
+
 import { AdminHeader } from "@/components/admin/header";
 import { RidersFilterForm, RidersPager } from "@/components/riders/riders-filter-form";
 import { RidersTable } from "@/components/riders/riders-table";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
+import { NoMatches } from "@/components/ui/search-form";
 import { fetchCreditBalances, fetchPaymentSettings, type CreditBalance } from "@/lib/admin/credit";
 import { fetchRiders, fetchRiderTotals, type RiderPage, type RiderTotals } from "@/lib/admin/riders";
 import { parseRidersFilter, RIDERS_PER_PAGE } from "@/lib/admin/riders-filter";
 import { friendlyAdminError } from "@/lib/friendly-error";
+
+export const metadata = { title: "Riders" };
 
 export default async function RidersPage({
   searchParams,
@@ -62,11 +67,12 @@ export default async function RidersPage({
           loadError || !totals
             ? undefined
             : [
-                { label: "Riders", value: String(totals.riders), note: "all profiles" },
-                { label: "Online now", value: String(totals.online), note: "location in the last 5 min" },
-                { label: "Approved", value: String(totals.approved), note: "KYC approved" },
+                { label: "Riders", icon: Bike, value: String(totals.riders), note: "all profiles" },
+                { label: "Online now", icon: Radio, value: String(totals.online), note: "location in the last 5 min" },
+                { label: "Approved", icon: BadgeCheck, value: String(totals.approved), note: "KYC approved" },
                 {
                   label: "Low credit",
+                  icon: WalletMinimal,
                   value: lowCredit == null ? "—" : String(lowCredit),
                   note: "on this page, below the minimum to go online",
                   tone: lowCredit ? "accent" : "default",
@@ -75,7 +81,7 @@ export default async function RidersPage({
         }
       />
       <Card>
-        <CardTitle className="mb-1">Riders &amp; float</CardTitle>
+        <CardTitle icon={Bike} className="mb-1">Riders &amp; float</CardTitle>
         <p className="mb-2 text-xs text-ink-muted">
           Newest first, {RIDERS_PER_PAGE} a page. &ldquo;Available&rdquo; is how much cash
           each rider can still spend on customers&apos; items, up to the limit for their vehicle tier. &ldquo;Credit&rdquo;
@@ -95,10 +101,8 @@ export default async function RidersPage({
               </Notice>
             ) : null}
             <RidersFilterForm filter={filter} />
-            {page && page.total === 0 ? (
-              <Notice tone="info" title="No riders found" className="mt-2">
-                {filter.q || filter.status ? "No rider matches this search." : "No riders have signed up yet."}
-              </Notice>
+            {page?.total === 0 && (filter.q || filter.status) ? (
+              <NoMatches action="/riders">No rider has that name, phone or status.</NoMatches>
             ) : (
               <RidersTable rows={rows} credit={credit} minOnlineCentavos={minOnlineCentavos} />
             )}

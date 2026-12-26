@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 const NOTE_MAX = 500;
 
 const fieldClass =
-  "w-full rounded-xl border border-transparent bg-surface-muted px-2.5 py-2 text-xs text-ink shadow-well outline-none " +
-  "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none " +
+  "w-full rounded-xl border border-field bg-surface-card px-2.5 py-2 text-xs text-ink outline-none " +
+  "transition duration-fast placeholder:text-ink-subtle focus:border-info " +
   "focus:ring-4 focus:ring-info/15";
 
 /** Close one report (a wrong pin, a chat message) with an optional note. */

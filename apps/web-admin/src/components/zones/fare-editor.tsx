@@ -30,8 +30,8 @@ import {
 import { cn } from "@/lib/utils";
 
 const inputClass =
-  "h-10 w-full rounded-xl border border-transparent bg-surface-muted px-3 text-sm text-ink shadow-well outline-none " +
-  "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none " +
+  "h-10 w-full rounded-xl border border-field bg-surface-card px-3 text-sm text-ink outline-none " +
+  "transition duration-fast placeholder:text-ink-subtle focus:border-info " +
   "focus:ring-4 focus:ring-info/15 aria-[invalid=true]:border-danger";
 
 /** Text the admin types, kept as text so a half-typed number is not lost. */
@@ -166,7 +166,7 @@ function Segmented<T extends string>({
             onClick={() => onChange(key)}
             className={cn(
               "h-9 rounded-xl px-3 text-xs font-semibold transition duration-fast",
-              value === key ? "bg-primary text-primary-fg shadow-button-primary" : "bg-surface-muted text-ink-muted shadow-well hover:text-ink",
+              value === key ? "bg-primary text-primary-fg" : "bg-surface-muted text-ink-muted shadow-rim hover:text-ink",
             )}
           >
             {options[key]}
@@ -184,7 +184,7 @@ function FeeGrid({ config, label }: { config: FareConfig; label: string }) {
       {FARE_REVIEW_KM.map((k) => {
         const fee = computeDeliveryFeeCentavos(config, k * 1000);
         return (
-          <div key={k} className="rounded-xl bg-surface-card px-2 py-1.5 text-center shadow-well">
+          <div key={k} className="rounded-xl bg-surface-card px-2 py-1.5 text-center shadow-rim">
             <dt className="text-[11px] text-ink-muted">{k} km</dt>
             <dd className="text-sm font-semibold text-ink">{fee == null ? "—" : peso(fee)}</dd>
           </div>
@@ -455,11 +455,11 @@ export function FareEditor({
         <summary className="cursor-pointer text-xs font-semibold text-ink">Limits and rounding</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <Field label="Minimum fee" unit="₱" value={draft.min} onChange={(v) => set("min", v)} error={errors.minFeeCentavos} placeholder="0" />
-          <Field label="Maximum fee" unit="₱" value={draft.max} onChange={(v) => set("max", v)} error={errors.maxFeeCentavos} hint="Empty = no cap" />
-          <Field label="Round up to" unit="₱" value={draft.rounding} onChange={(v) => set("rounding", v)} error={errors.roundingStepCentavos} hint="e.g. 5 = nearest ₱5" />
-          <Field label="Longest delivery" unit="km" value={draft.maxKm} onChange={(v) => set("maxKm", v)} error={errors.maxDistanceMeters} hint="No quote beyond this" />
-          <Field label="Pabili, any nearby store" unit="₱" value={draft.noStore} onChange={(v) => set("noStore", v)} error={errors.noStoreFeeCentavos} hint="When there is no store pin" />
-          <Field label="Road factor" value={draft.roadFactor} onChange={(v) => set("roadFactor", v)} error={errors.roadFactorPermille} hint="Straight line × this if Google can't answer" />
+          <Field label="Maximum fee" unit="₱" value={draft.max} onChange={(v) => set("max", v)} error={errors.maxFeeCentavos} placeholder="No cap" hint="Empty = no cap" />
+          <Field label="Round up to" unit="₱" value={draft.rounding} onChange={(v) => set("rounding", v)} error={errors.roundingStepCentavos} placeholder="e.g. 5" hint="e.g. 5 = nearest ₱5" />
+          <Field label="Longest delivery" unit="km" value={draft.maxKm} onChange={(v) => set("maxKm", v)} error={errors.maxDistanceMeters} placeholder="e.g. 15" hint="No quote beyond this" />
+          <Field label="Pabili, any nearby store" unit="₱" value={draft.noStore} onChange={(v) => set("noStore", v)} error={errors.noStoreFeeCentavos} placeholder="e.g. 55" hint="When there is no store pin" />
+          <Field label="Road factor" value={draft.roadFactor} onChange={(v) => set("roadFactor", v)} error={errors.roadFactorPermille} placeholder="e.g. 1.3" hint="Straight line × this if Google can't answer" />
         </div>
       </details>
 
@@ -537,8 +537,8 @@ export function FareEditor({
           aria-describedby={`${noteId}-count`}
           aria-invalid={reasonLength > FARE_REASON_MAX ? true : undefined}
           className={cn(
-            "w-full resize-y rounded-xl border border-transparent bg-surface-muted p-2.5 text-sm text-ink shadow-well outline-none",
-            "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none",
+            "w-full resize-y rounded-xl border border-field bg-surface-card p-2.5 text-sm text-ink outline-none",
+            "transition duration-fast placeholder:text-ink-subtle focus:border-info",
             "focus:ring-4 focus:ring-info/15 aria-[invalid=true]:border-danger",
           )}
         />
