@@ -18,6 +18,9 @@ grant select on expected_fn to public;
 insert into expected_fn (name, class) values
   -- service: web-admin calls these through createServiceClient()
   ('admin_adjust_rider_credit', 'service'),
+  ('admin_add_expense', 'service'),             -- F7.8
+  ('admin_void_expense', 'service'),            -- F7.8
+  ('admin_finance_months', 'service'),          -- F7.8
   ('admin_answer_budget', 'service'),           -- F6.5
   ('admin_cancel_errand', 'service'),
   ('admin_customers', 'service'),
