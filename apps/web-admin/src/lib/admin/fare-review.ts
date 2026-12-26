@@ -45,7 +45,7 @@ const RULES: Record<keyof FareConfig, [label: string, text: (c: FareConfig) => s
   maxDistanceMeters: ["Longest delivery", (c) => km(c.maxDistanceMeters)],
   distanceBasis: ["Distance measured from", (c) => distanceBasisLabels[c.distanceBasis]],
   roadFactorPermille: ["Road factor", (c) => String(c.roadFactorPermille / 1000)],
-  noStoreFeeCentavos: ["Pabili, any nearby store", (c) => peso(c.noStoreFeeCentavos)],
+  noStoreFeeCentavos: ["Shop, any nearby store", (c) => peso(c.noStoreFeeCentavos)],
   serviceFeeBands: [
     "Service fee bands",
     (c) => list(c.serviceFeeBands.map((b) => `over ${peso(b.overCentavos)}: ${peso(b.feeCentavos)}`)),

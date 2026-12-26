@@ -113,7 +113,7 @@ describe("fareChangeReview — one field at a time", () => {
     maxDistanceMeters: [{ maxDistanceMeters: 25_000 }, "Longest delivery"],
     distanceBasis: [{ distanceBasis: DistanceBasis.RiderStoreDropoff }, "Distance measured from"],
     roadFactorPermille: [{ roadFactorPermille: 1_400 }, "Road factor"],
-    noStoreFeeCentavos: [{ noStoreFeeCentavos: 3_000 }, "Pabili, any nearby store"],
+    noStoreFeeCentavos: [{ noStoreFeeCentavos: 3_000 }, "Shop, any nearby store"],
     serviceFeeBands: [{ serviceFeeBands: [{ overCentavos: 0, feeCentavos: 1_000 }] }, "Service fee bands"],
   };
 

@@ -45,7 +45,7 @@ type Draft = {
   maxKm: string;
   noStore: string;
   roadFactor: string;
-  /** Pabili service fee by item budget (ADR-029). */
+  /** Shop service fee by item budget (ADR-029). */
   serviceBands: { over: string; fee: string }[];
 };
 
@@ -396,13 +396,13 @@ export function FareEditor({
           <Field label="Maximum fee" unit="₱" value={draft.max} onChange={(v) => set("max", v)} error={errors.maxFeeCentavos} placeholder="No cap" hint="Empty = no cap" />
           <Field label="Round up to" unit="₱" value={draft.rounding} onChange={(v) => set("rounding", v)} error={errors.roundingStepCentavos} placeholder="e.g. 5" hint="e.g. 5 = nearest ₱5" />
           <Field label="Longest delivery" unit="km" value={draft.maxKm} onChange={(v) => set("maxKm", v)} error={errors.maxDistanceMeters} placeholder="e.g. 15" hint="No quote beyond this" />
-          <Field label="Pabili, any nearby store" unit="₱" value={draft.noStore} onChange={(v) => set("noStore", v)} error={errors.noStoreFeeCentavos} placeholder="e.g. 55" hint="When there is no store pin" />
+          <Field label="Shop, any nearby store" unit="₱" value={draft.noStore} onChange={(v) => set("noStore", v)} error={errors.noStoreFeeCentavos} placeholder="e.g. 55" hint="When there is no store pin" />
           <Field label="Road factor" value={draft.roadFactor} onChange={(v) => set("roadFactor", v)} error={errors.roadFactorPermille} placeholder="e.g. 1.3" hint="Straight line × this if Google can't answer" />
         </div>
       </details>
 
       <div>
-        <p className="text-xs font-semibold text-ink">Pabili service fee</p>
+        <p className="text-xs font-semibold text-ink">Shop service fee</p>
         <p className="mb-1 text-xs text-ink-muted">
           By the customer&apos;s item budget. All of it goes to the rider; no commission is taken from it. No bands = no
           service fee.

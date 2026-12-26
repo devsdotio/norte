@@ -9,6 +9,8 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-27 · `apps/web-admin/src/lib/admin/fare-review.test.ts` · "%s marks only its own rule as changed" (`noStoreFeeCentavos`) · expected label updated from `"Pabili, any nearby store"` to `"Shop, any nearby store"` to match the English service rename across mobile and web-admin. Assertion unchanged
+
 - 2026-12-26 · `apps/web-admin/e2e/admin.spec.ts` · "KYC queue shows the pending rider and approves a document" · the queue is now a table and the photos are in the rider's sheet (ADR-062): the test opens Review first. Same assertions
 
 - 2026-12-26 · `apps/web-admin/e2e/admin.spec.ts` · "Customers: suspend with a reason, then reinstate" · Reinstate now asks for confirmation (ADR-062): the test also presses Reinstate customer. Same assertions
@@ -19,6 +21,7 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 - 2026-12-26 · `apps/web-admin/e2e/admin.spec.ts` · "Finance: add an expense once, then void it" · the form is now in a dialog (ADR-062): Add expense opens it and Save expense is the double-clicked button. The Expenses tile is matched from its start, since "income minus expenses" matched too. Same assertions
 
+- 2026-12-26 · `supabase/tests/permission_matrix.test.sql` · expected functions list · three rows added for 20260109090000 (`admin_monitoring_snapshot` service, `monitoring_purge_cron_history` and `monitoring_clean_message` internal). No row or assertion changed
 - 2026-12-25 · `supabase/tests/permission_matrix.test.sql` · expected functions list · eight rows added for 20260108090000 (`kyc_purge_candidates`, `kyc_purge_begin`, `kyc_purge_finish` service; `kyc_purge_due`, `kyc_purge_in_progress`, `kyc_purge_dispatch` and the two guard triggers internal). No assertion changed
 
 - 2026-12-25 · `packages/shared/src/domain/kyc-events.test.ts` · "matches the rider_kyc_events check constraint" · `kyc_purged` added to the expected list: the constraint gained the event in 20260108090000 (F1.16). Deliberate; nothing removed

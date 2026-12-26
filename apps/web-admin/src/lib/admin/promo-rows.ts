@@ -111,13 +111,13 @@ export const RULE_LABELS: [keyof RulesForm, string][] = [
   ["comeBackDays", "Come-back lasts (days)"],
   ["everyTenthCapPhp", "Every 10th: most off (₱)"],
   ["everyTenthDays", "Every 10th lasts (days)"],
-  ["minGoodsPhp", "Smallest Pabili that counts (₱)"],
+  ["minGoodsPhp", "Smallest Shop order that counts (₱)"],
   ["pairDailyLimit", "Counted per customer–rider pair a day"],
   ["riderDailyCountedLimit", "Counted per rider a day"],
   ["promoTriesPerHour", "Wrong codes per hour"],
 ];
 
-/** Field → RPC key, label, peso or whole number, and range: the reward_rules checks (smallest Pabili capped at ₱100,000 here). */
+/** Field → RPC key, label, peso or whole number, and range: the reward_rules checks (smallest Shop order capped at ₱100,000 here). */
 const RULE_FIELDS: [keyof RulesForm, string, string, "peso" | "int", number, number][] = [
   ["welcomeFacePhp", "welcome_face_centavos", "Welcome amount", "peso", 0, 1000],
   ["welcomeCount", "welcome_count", "Welcome vouchers", "int", 0, 10],
@@ -126,7 +126,7 @@ const RULE_FIELDS: [keyof RulesForm, string, string, "peso" | "int", number, num
   ["comeBackDays", "come_back_days", "Come-back lasts (days)", "int", 1, 365],
   ["everyTenthCapPhp", "every_tenth_cap_centavos", "Every 10th: most off", "peso", 0, 1000],
   ["everyTenthDays", "every_tenth_days", "Every 10th lasts (days)", "int", 1, 365],
-  ["minGoodsPhp", "min_goods_centavos", "Smallest Pabili that counts", "peso", 0, 100000],
+  ["minGoodsPhp", "min_goods_centavos", "Smallest Shop order that counts", "peso", 0, 100000],
   ["pairDailyLimit", "pair_daily_limit", "Counted per customer–rider pair a day", "int", 1, 50],
   ["promoTriesPerHour", "promo_tries_per_hour", "Wrong codes per hour", "int", 1, 50],
   ["riderDailyCountedLimit", "rider_daily_counted_limit", "Counted per rider a day", "int", 1, 100],

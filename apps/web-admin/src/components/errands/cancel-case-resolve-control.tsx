@@ -35,7 +35,7 @@ type Props = {
 
 /**
  * Close one "to settle" case: what happened to the goods the rider paid for
- * (or, for a Padeliver parcel case, where the parcel ended up),
+ * (or, for a Delivery parcel case, where the parcel ended up),
  * the amount if Norte paid the rider back, whether it was the customer's fault
  * (required; F1.2 no-show count), and an optional note.
  */

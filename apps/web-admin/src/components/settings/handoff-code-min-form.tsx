@@ -62,7 +62,7 @@ function HandoffCodeMinDialog({ initialCentavos, onClose }: { initialCentavos: n
         </div>
         <p className="text-xs text-ink-muted">
           {"centavos" in parsed && parsed.centavos != null
-            ? "Rider-fronted Pabili orders from this amount complete only with the customer's code, or through \u201cCan't get the code?\u201d after 5 minutes at the door (Errands \u2192 Handoffs). Every other drop-off is \u201cI'm here\u201d, a photo and a swipe."
+            ? "Rider-fronted Shop orders from this amount complete only with the customer's code, or through \u201cCan't get the code?\u201d after 5 minutes at the door (Errands \u2192 Handoffs). Every other drop-off is \u201cI'm here\u201d, a photo and a swipe."
             : "No order asks for a code: every drop-off is \u201cI'm here\u201d, a photo and a swipe."}
         </p>
       </div>

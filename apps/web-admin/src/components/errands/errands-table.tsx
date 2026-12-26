@@ -111,10 +111,12 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+const KIND_LABEL: Record<string, string> = { pabili: "Shop", padeliver: "Delivery" };
+
 function KindBadge({ kind }: { kind: string }) {
   return (
     <Badge icon={errandKindIcon[kind]} className="capitalize">
-      {kind}
+      {KIND_LABEL[kind] ?? kind}
     </Badge>
   );
 }
@@ -175,7 +177,7 @@ export function ErrandsTable({
                       <span className="min-w-0">
                         <span className="block font-semibold">{row.dropoffLandmark}</span>
                         <span className="block text-xs text-ink-muted">
-                          <span className="capitalize">{row.kind}</span> · {when(row.createdAt)}
+                          <span className="capitalize">{KIND_LABEL[row.kind] ?? row.kind}</span> · {when(row.createdAt)}
                         </span>
                       </span>
                     </span>
