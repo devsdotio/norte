@@ -149,8 +149,26 @@ Ops switches Xendit and manual top-ups on or off in admin Settings. Setup: `READ
 
 ## Platform revenue
 
-- **12%** commission on **delivery fee only** at pilot (`PHASE1_BOGO.commissionRateOnDelivery`), to be taken from the rider's prepaid credit (above, not built; today recorded per settlement only).
+- **12%** commission on **delivery fee only** at pilot (`PHASE1_BOGO.commissionRateOnDelivery`), taken from the rider's prepaid credit on delivery (above; `rider_credit_ledger` entry `commission`).
 - The Pabili service fee is the rider's (and any change the customer tells them to keep).
+
+### Monthly finance (F7.8, ADR-060)
+
+The admin's Finance page is a management view, not official books. Months are Asia/Manila calendar months.
+
+| Number | Source |
+|---|---|
+| Income | Commission actually charged: `rider_credit_ledger` entry `commission`, sign flipped |
+| Vouchers | `rider_credit_ledger` entry `promo`, by the date Norte paid the rider |
+| Xendit fees | `rider_credit_topups.fee_centavos` on paid Xendit rows, by `paid_at`; paid rows with no fee are counted and shown |
+| Other expenses | `business_expenses` that are not voided, by `spent_on` |
+| Net | Income − vouchers − Xendit fees − other expenses (`financeTotals` in `@norte/shared`) |
+| Rider credit held | Every ledger entry except `hold`/`release`, up to the month's end. Riders' money, not income |
+| Rider credit corrections | `adjustment` entries; shown, not part of net |
+| New customers | Active customers whose first settlement is in the month; the other active ones are repeat |
+
+- The Overview's commission comes from `errand_settlements`, which also counts errands from before rider credit (2025-12-04) that were never charged, so older months can be lower here.
+- A Xendit payment that was never settled in Norte (no `paid_at`) but has a fee is not counted; reconciliation already reports it as `xendit_paid_not_credited`.
 
 ## Ledger (server)
 

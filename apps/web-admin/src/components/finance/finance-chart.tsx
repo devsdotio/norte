@@ -87,24 +87,26 @@ export function FinanceChart({ months }: { months: FinanceMonth[] }) {
         ) : null}
       </div>
 
-      {/* The same numbers for screen readers. */}
-      <table className="sr-only">
-        <caption>Income, expenses and net per month</caption>
-        <thead>
-          <tr>
-            <th scope="col">Month</th>
-            {SERIES.map((s) => <th key={s.key} scope="col">{s.label}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((d) => (
-            <tr key={d.month}>
-              <th scope="row">{monthLabel(d.month)}</th>
-              {SERIES.map((s) => <td key={s.key}>{signedPeso(d[s.key])}</td>)}
+      {/* The same numbers for screen readers. In a div: a table ignores sr-only's 1px width and widens a phone page. */}
+      <div className="sr-only">
+        <table>
+          <caption>Income, expenses and net per month</caption>
+          <thead>
+            <tr>
+              <th scope="col">Month</th>
+              {SERIES.map((s) => <th key={s.key} scope="col">{s.label}</th>)}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data.map((d) => (
+              <tr key={d.month}>
+                <th scope="row">{monthLabel(d.month)}</th>
+                {SERIES.map((s) => <td key={s.key}>{signedPeso(d[s.key])}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }

@@ -84,7 +84,7 @@ export default async function FinancePage({
             : undefined
         }
       />
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <p className="text-sm text-ink-muted">A management view, not official accounting books.</p>
 
         {monthsR.status === "rejected" ? (

@@ -635,3 +635,12 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - `uiDepth` and `uiSheen` stay in `@norte/shared` for the mobile app. `apps/web-admin/tailwind.config.ts` no longer reads them.
 - **Why:** ops staff read dense tables all day; depth on every control made buttons, labels and panels look equally important.
 - **Rejected:** removing the depth tokens from `@norte/shared` (it would restyle the mobile app).
+
+## ADR-060 — Admin finance is a monthly view worked out from the ledger, with void-only expenses
+
+**Status:** Proposed (approved by torresypther 2026-12-24; Rendyll to confirm). Feature F7.8, migration `20260109090000`.
+
+- Income, voucher cost and Xendit fees are worked out from existing records each time (`admin_finance_months`); nobody retypes them and no monthly totals are stored. What each number means: `docs/PAYMENTS.md` → Monthly finance.
+- Other costs are typed in by an admin (`business_expenses`). A mistake is voided with a reason and stays in the list; expenses are never edited or deleted.
+- Every admin sees and edits finances; each entry and void records the admin.
+- **Rejected:** a double-entry ledger (more than a pilot needs, and it duplicates `rider_credit_ledger`); adding rows up in the page (downloads six months of ledger on each visit).
