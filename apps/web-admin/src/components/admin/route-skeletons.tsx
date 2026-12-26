@@ -182,6 +182,18 @@ export function PromosSkeleton() {
   );
 }
 
+export function FinanceSkeleton() {
+  return (
+    <ListPageSkeleton
+      section="Money"
+      title="Finance"
+      stats={4}
+      columns={["Date", "Paid to", "Category", "Amount", "Added by", ""]}
+      rows={4}
+    />
+  );
+}
+
 const BY_ROUTE: Record<string, () => React.ReactElement> = {
   "/": DashboardSkeleton,
   "/kyc": KycSkeleton,
@@ -192,6 +204,7 @@ const BY_ROUTE: Record<string, () => React.ReactElement> = {
   "/topups": TopupsSkeleton,
   "/settings": SettingsSkeleton,
   "/promos": PromosSkeleton,
+  "/finance": FinanceSkeleton,
 };
 
 /** The skeleton for a sidebar destination, or null if there isn't one. */

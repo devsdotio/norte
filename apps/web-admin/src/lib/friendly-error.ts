@@ -47,6 +47,7 @@ const KNOWN: readonly [RegExp, string][] = [
     "This payment can't be credited as it is. Close it with a note, then adjust the rider's credit on the Riders page."],
   [/item was already resolved/i, "This finding was already resolved. Refresh the page to see the latest."],
   [/couldn't find that item/i, "We couldn't find that finding. Refresh the page to see the latest."],
+  [/expense not found/i, "We couldn't find that expense. Refresh the page to see the latest."],
   [/report not found/i, "We couldn't find that report. Refresh the page to see the latest."],
   [/rider not found/i, "We couldn't find that rider. Refresh the page to see the latest."],
   [/violates|value too long|invalid input syntax|duplicate key/i,

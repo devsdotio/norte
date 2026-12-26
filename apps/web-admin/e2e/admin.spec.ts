@@ -158,3 +158,26 @@ test("a page visited in the last minutes opens from memory; clicking the current
   await open("Customers");
   await expect.poll(() => reads.filter((p) => p === "/customers").length).toBe(2);
 });
+
+test("Finance: add an expense once, then void it", async ({ page }) => {
+  await page.goto("/finance");
+  const tile = page.getByRole("list", { name: "Key numbers" }).getByRole("listitem").filter({ hasText: "Expenses" });
+  const before = await tile.innerText();
+  const payee = `E2E payee ${Date.now()}`;
+
+  await page.getByLabel("Amount (₱)").fill("123.45");
+  await page.getByLabel("Category").selectOption("sms");
+  await page.getByLabel("Paid to").fill(payee);
+  await page.getByRole("button", { name: "Add expense" }).dblclick();
+  const row = page.getByRole("row").filter({ hasText: payee });
+  await expect(row).toHaveCount(1);
+  await page.reload();
+  await expect(row).toHaveCount(1);
+  expect(await tile.innerText()).not.toBe(before);
+
+  await row.getByRole("button", { name: "Void" }).click();
+  await row.getByLabel("Reason for voiding this expense").fill("E2E: entered by mistake");
+  await row.getByRole("button", { name: "Void expense" }).click();
+  await expect(row.getByText("Voided", { exact: true })).toBeVisible();
+  await expect.poll(() => tile.innerText()).toBe(before);
+});
