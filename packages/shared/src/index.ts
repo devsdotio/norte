@@ -38,6 +38,7 @@ export * from "./domain/nearby-preview";
 export * from "./domain/location-fix";
 export * from "./domain/account-deletion";
 export * from "./domain/push";
+export * from "./domain/finance";
 export * from "./domain/money";
 export * from "./domain/payments";
 export * from "./domain/places";
