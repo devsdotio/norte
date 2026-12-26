@@ -2,7 +2,7 @@
 
 import { centavosToPhp, PHASE1_BOGO, phpToCentavos } from "@norte/shared";
 import { Ban, Plus, Save } from "lucide-react";
-import { useId, useRef, useState, useTransition } from "react";
+import { useId, useState } from "react";
 
 import {
   createPromoCodeAction,
@@ -12,58 +12,13 @@ import {
   setRulesAction,
   voidVoucherAction,
 } from "@/app/(admin)/promos/actions";
+import { Feedback, inputClass, labelClass, useAction } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { ReasonField } from "@/components/ui/reason-field";
 import type { CampaignRow } from "@/lib/admin/promos";
 import { manilaDate, parseRulesForm, VOID_REASON_MIN_CHARS, type RulesForm as RulesFormValues } from "@/lib/admin/promo-rows";
 
-const inputClass =
-  "h-10 w-full rounded-xl border border-field bg-surface-card px-3 text-sm text-ink outline-none " +
-  "transition duration-fast placeholder:text-ink-subtle focus:border-info " +
-  "focus:ring-4 focus:ring-info/15 aria-[invalid=true]:border-danger";
-const labelClass = "mb-1 block text-xs font-semibold text-ink";
 const MAX_PERCENT = PHASE1_BOGO.rewards.maxPercentOff;
-
-function useAction() {
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
-  // `pending` lags a frame behind the click; the ref stops an Enter-key double submit (two codes, two voids).
-  const busy = useRef(false);
-  function run(action: () => Promise<{ error?: string; code?: string }>, ok: (code?: string) => string) {
-    if (busy.current) return;
-    busy.current = true;
-    setError(null);
-    setDone(null);
-    startTransition(async () => {
-      try {
-        const result = await action();
-        if (result.error) setError(result.error);
-        else setDone(ok(result.code));
-      } finally {
-        busy.current = false;
-      }
-    });
-  }
-  return { pending, error, done, run };
-}
-
-function Feedback({ error, done }: { error: string | null; done: string | null }) {
-  return (
-    <>
-      {done ? (
-        <p role="status" className="text-xs font-medium text-success">
-          {done}
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="text-xs font-medium text-danger">
-          {error}
-        </p>
-      ) : null}
-    </>
-  );
-}
 
 const pesoNumber = (text: string) => {
   const n = Number.parseFloat(text.replace(/,/g, ""));

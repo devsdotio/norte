@@ -34,6 +34,11 @@ export function DashboardSkeleton() {
           </div>
         </Card>
       </div>
+      <Card className="mt-4">
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="mt-2 h-3 w-56" />
+        <Skeleton className="mt-6 h-72 rounded-xl" />
+      </Card>
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         <Card>
           <Skeleton className="h-4 w-32" />
@@ -198,6 +203,18 @@ export function MonitoringSkeleton() {
   );
 }
 
+export function FinanceSkeleton() {
+  return (
+    <ListPageSkeleton
+      section="Money"
+      title="Finance"
+      stats={4}
+      columns={["Date", "Paid to", "Category", "Amount", "Added by", ""]}
+      rows={4}
+    />
+  );
+}
+
 const BY_ROUTE: Record<string, () => React.ReactElement> = {
   "/": DashboardSkeleton,
   "/kyc": KycSkeleton,
@@ -209,6 +226,7 @@ const BY_ROUTE: Record<string, () => React.ReactElement> = {
   "/settings": SettingsSkeleton,
   "/promos": PromosSkeleton,
   "/monitoring": MonitoringSkeleton,
+  "/finance": FinanceSkeleton,
 };
 
 /** The skeleton for a sidebar destination, or null if there isn't one. */

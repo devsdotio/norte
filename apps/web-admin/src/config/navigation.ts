@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Activity,
+  ChartColumn,
   ClipboardList,
   LayoutDashboard,
   MapPinned,
@@ -29,6 +30,7 @@ export const adminNav: NavItem[] = [
   { href: "/kyc", label: "KYC queue", icon: ShieldCheck, group: "Fleet" },
   { href: "/topups", label: "Top-ups", icon: Wallet, group: "Money" },
   { href: "/promos", label: "Promos", icon: Ticket, group: "Money" },
+  { href: "/finance", label: "Finance", icon: ChartColumn, group: "Money" },
   { href: "/zones", label: "Zones & fares", icon: MapPinned, group: "Setup" },
   { href: "/monitoring", label: "Monitoring", icon: Activity, group: "Setup" },
   { href: "/settings", label: "Settings", icon: Settings, group: "Setup" },
