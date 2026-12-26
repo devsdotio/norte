@@ -645,6 +645,23 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
   pay through the pilot.
 - **Not chosen:** Vercel Pro now (deferred to before the paid pilot), deploying from a local CLI (no automatic deploys).
 
+## ADR-060 — Admin Monitoring page reads its sources live
+
+**Status:** Accepted (Rendyll, 2026-12-26).
+
+- **What:** a web-admin **Monitoring** page (F7.8) for ops: app crashes and errors from Sentry, the database's
+  scheduled jobs, push notifications, the Xendit checks and the database's calls to Edge Functions, in plain sentences.
+- **Accuracy rule:** every number is read from its source on each visit (`force-dynamic`, `cache: "no-store"`), with
+  its time window and read time on the page. Nothing is copied or stored in between. A source that can't be read, or
+  sends data the page can't check, shows an error, never a 0 or a partial total. Sentry events are the sum of its hourly
+  24-hour stats; "people affected" is Sentry's all-time count and says so.
+- **Sources:** Sentry's organization issues API with a **read-only** token (`SENTRY_API_TOKEN`, server-only in Vercel;
+  the EAS upload token can't read). The database through one service-role RPC, `admin_monitoring_snapshot()`, after
+  `assertAdmin()`. No recipient ids, payloads, headers or bodies; messages keep their first line with tokens masked.
+- **Not included:** raw Edge Function logs (`send-sms`, `kyc-upload`, `delete-account`…). Reading them needs a Supabase
+  account-wide access token, too powerful for a website; the page links to each function's logs in Supabase instead.
+- **Housekeeping:** pg_cron keeps every run forever; `cron-history-purge` keeps 14 days.
+
 ## ADR-061 — The admin is flat; soft 3D stays in the mobile app
 
 **Status:** Proposed (asked for by torresypther 2026-12-24; Rendyll to confirm). Changes the web-admin part of the soft-3D look in `docs/PRODUCT.md` → Brand. The mobile app is unchanged.

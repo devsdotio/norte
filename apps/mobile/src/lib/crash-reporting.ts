@@ -23,6 +23,16 @@ export const TRACES_SAMPLE_RATE = 0.1;
 
 const nativeBuild = !isRunningInExpoGo();
 
+/**
+ * Screen-change tracing. Expo Router's own Sentry add-on reads an internal Expo Router file this version doesn't ship
+ * (`build/global-state/router-store`), which only warns and traces nothing; React Navigation's integration works on
+ * Expo Router's container, registered from the root layout (`useNavigationContainerRef`).
+ */
+export const navigationIntegration = Sentry.reactNavigationIntegration({
+  enableTimeToInitialDisplay: nativeBuild,
+  useDispatchedActionData: true,
+});
+
 Sentry.init({
   dsn: SENTRY_DSN,
   enabled: !PROTOTYPE_MODE,
@@ -33,7 +43,7 @@ Sentry.init({
   attachViewHierarchy: false,
   tracesSampleRate: TRACES_SAMPLE_RATE,
   enableNativeFramesTracking: nativeBuild,
-  integrations: [Sentry.expoRouterIntegration({ enableTimeToInitialDisplay: nativeBuild })],
+  integrations: [navigationIntegration],
   beforeSend: (event) => scrubEvent(event),
   beforeSendTransaction: (event) => scrubEvent(event),
   beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),

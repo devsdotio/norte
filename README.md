@@ -175,6 +175,20 @@ node scripts/test-db-hosted.mjs --with-migration supabase/migrations/<new>.sql
 Each test file runs in one transaction that is never committed — nothing is written
 ([`docs/TESTING.md`](./docs/TESTING.md#database-tests-without-docker)).
 
+#### Admin Monitoring page — F7.8, ADR-060
+
+Web-admin → **Monitoring** reads Sentry and the database live on every visit. The database part works once
+`20260109090000_admin_monitoring.sql` is on hosted. For the Sentry part:
+
+1. Sentry → Settings → Developer Settings → **Custom Integrations** → **Create New Integration** → **Internal
+   Integration**, name `norte-admin-monitoring`, permissions **Issue & Event: Read** and **Project: Read**, nothing else.
+   Save, then copy its token.
+2. Vercel → `norte-admin` → Settings → Environment Variables: `SENTRY_API_TOKEN` = the token, **Sensitive**,
+   Production and Preview. Redeploy. (Optional `SENTRY_API_URL`, default `https://us.sentry.io`.)
+3. For local admin dev, put the same line in `apps/web-admin/.env.local`.
+
+Without the token the page says Sentry isn't connected and still shows the database checks.
+
 #### Crash reporting (Sentry) — ADR-058
 
 Project `norte-wv/norte-mobile` on sentry.io. Reports are scrubbed on the phone (`apps/mobile/src/lib/crash-scrub.ts`):

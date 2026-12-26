@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Activity,
   ChartColumn,
   ClipboardList,
   LayoutDashboard,
@@ -31,6 +32,7 @@ export const adminNav: NavItem[] = [
   { href: "/promos", label: "Promos", icon: Ticket, group: "Money" },
   { href: "/finance", label: "Finance", icon: ChartColumn, group: "Money" },
   { href: "/zones", label: "Zones & fares", icon: MapPinned, group: "Setup" },
+  { href: "/monitoring", label: "Monitoring", icon: Activity, group: "Setup" },
   { href: "/settings", label: "Settings", icon: Settings, group: "Setup" },
 ];
 
