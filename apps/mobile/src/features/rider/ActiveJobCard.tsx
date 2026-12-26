@@ -203,7 +203,7 @@ export function ActiveJobCard({
           />
         </View>
         <Text style={styles.title} numberOfLines={3}>
-          {job.description ?? (isPabili ? "Pabili request" : "Padeliver request")}
+          {job.description ?? (isPabili ? "Shop request" : "Delivery request")}
         </Text>
         {/* F2.1 — the customer's photos, kept at hand while shopping. */}
         {isPabili ? <ErrandItemPhotos errandId={job.id} /> : null}

@@ -9,7 +9,7 @@ export function Card({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("scroll-mt-4 rounded-2xl bg-surface-card p-5 shadow-rim", className)} {...props}>
+    <div className={cn("scroll-mt-28 rounded-2xl bg-surface-card p-5 shadow-rim", className)} {...props}>
       {children}
     </div>
   );

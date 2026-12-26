@@ -28,14 +28,14 @@ type Service = {
 const SERVICES: Service[] = [
   {
     key: "pabili",
-    name: "Pabili",
+    name: "Shop",
     blurb: "We buy it for you",
     icon: "basket-outline",
     onPress: () => router.navigate("/"),
   },
   {
     key: "padeliver",
-    name: "Padeliver",
+    name: "Delivery",
     blurb: "Pick up & deliver",
     icon: "cube-outline",
     // F3.1 — the request form in Padeliver mode.

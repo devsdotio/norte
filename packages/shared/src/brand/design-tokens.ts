@@ -158,6 +158,10 @@ export const uiMotion = {
     in: [0.4, 0, 1, 1],
     /** Symmetric — loops and moves between two resting states. */
     inOut: [0.65, 0, 0.35, 1],
+    /** iOS-like glide: quick off the mark, long soft landing. Highlights and pages moving into place. */
+    glide: [0.32, 0.72, 0, 1],
+    /** Lands a touch past the mark and settles. Small things only (an icon). */
+    spring: [0.34, 1.56, 0.64, 1],
   },
   /** ms between staggered items; only the first `staggerMax` items stagger. */
   stagger: 40,

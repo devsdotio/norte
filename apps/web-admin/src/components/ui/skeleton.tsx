@@ -31,13 +31,13 @@ export function Skeleton({
 /** Mirrors AdminHeader (title bar + stat tiles) so nothing jumps when the page arrives. */
 export function HeaderSkeleton({ section, title, stats = 0 }: { section: string; title: string; stats?: number }) {
   return (
-    <header className="mb-4">
-      <div className={titleBar}>
+    <>
+      <header className={titleBar}>
         <div>
           <p className="text-caption">{section}</p>
           <h1 className="mt-1 text-display text-white">{title}</h1>
         </div>
-      </div>
+      </header>
       {stats > 0 ? (
         <div className={statGrid(stats)}>
           {Array.from({ length: stats }, (_, i) => (
@@ -51,7 +51,7 @@ export function HeaderSkeleton({ section, title, stats = 0 }: { section: string;
           ))}
         </div>
       ) : null}
-    </header>
+    </>
   );
 }
 

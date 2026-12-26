@@ -260,7 +260,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       header={
         <AppHeader
           tone="blue"
-          eyebrow={p.padeliver ? "Padeliver · Bogo City" : "Pabili · Bogo City"}
+          eyebrow={p.padeliver ? "Delivery · Bogo City" : "Shop · Bogo City"}
           title={
             opening
               ? "Your errand"

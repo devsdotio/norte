@@ -105,7 +105,7 @@ export default function CustomerHomeScreen() {
               <KitButton
                 variant="accent"
                 icon="basket"
-                label={`Pabili list · ${list.count} item${list.count === 1 ? "" : "s"}`}
+                label={`Shopping list · ${list.count} item${list.count === 1 ? "" : "s"}`}
                 trailing={`~${peso(list.approxTotalPhp)}`}
                 onPress={openRequest}
               />

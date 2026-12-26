@@ -47,7 +47,7 @@ function ListSlip() {
   return (
     <View style={[styles.slip, { transform: [{ rotate: "3deg" }] }]}>
       <View style={styles.slipTear} />
-      <Text style={styles.slipTitle}>Pabili list</Text>
+      <Text style={styles.slipTitle}>Shopping list</Text>
       {LIST.map((row) => (
         <View key={row.item} style={styles.slipRow}>
           <View style={[styles.box, row.done && styles.boxDone]}>

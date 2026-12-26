@@ -4,6 +4,7 @@ import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 
 import { mapFinanceMonth, type ExpenseInput, type ExpenseRow, type FinanceMonthDbRow } from "./finance-rows";
+import { buildDailyFinanceSeries, shiftDay, type FinanceDayPoint } from "./finance-series";
 import { allRows, type PageResult } from "./paged";
 
 /*
@@ -36,6 +37,61 @@ export async function fetchFinanceMonths(month: string, months = MONTHS_SHOWN): 
   });
   if (error) throw new Error(error.message);
   return (data as FinanceMonthDbRow[]).map(mapFinanceMonth);
+}
+
+type DailyLedgerDbRow = { created_at: string; entry: string; amount_centavos: number | string };
+type DailyTopupDbRow = { paid_at: string | null; fee_centavos: number | string | null };
+type DailyExpenseDbRow = { spent_on: string; amount_centavos: number | string };
+
+/**
+ * Daily income, expenses and net for `days` consecutive Asia/Manila days ending on `endDay`.
+ * Reuses the existing indexed tables so no new migration is needed.
+ */
+export async function fetchFinanceDays(endDay: string, days = 60): Promise<FinanceDayPoint[]> {
+  await assertAdmin();
+  const client = createServiceClient();
+  const firstDay = shiftDay(endDay, -(days - 1));
+  const fromIso = `${firstDay}T00:00:00+08:00`;
+  const toIso = `${shiftDay(endDay, 1)}T00:00:00+08:00`;
+
+  const [ledger, topups, expenses] = await Promise.all([
+    allRows<DailyLedgerDbRow>((from, to) =>
+      client
+        .from("rider_credit_ledger")
+        .select("created_at, entry, amount_centavos")
+        .in("entry", ["commission", "promo"])
+        .gte("created_at", fromIso)
+        .lt("created_at", toIso)
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ),
+    allRows<DailyTopupDbRow>((from, to) =>
+      client
+        .from("rider_credit_topups")
+        .select("paid_at, fee_centavos")
+        .eq("method", "xendit")
+        .gte("paid_at", fromIso)
+        .lt("paid_at", toIso)
+        .not("fee_centavos", "is", null)
+        .order("paid_at")
+        .order("id")
+        .range(from, to),
+    ),
+    allRows<DailyExpenseDbRow>((from, to) =>
+      client
+        .from("business_expenses")
+        .select("spent_on, amount_centavos")
+        .is("voided_at", null)
+        .gte("spent_on", firstDay)
+        .lte("spent_on", endDay)
+        .order("spent_on")
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
+
+  return buildDailyFinanceSeries(endDay, days, { ledger, topups, expenses });
 }
 
 /** The month's typed-in expenses, newest first, voided ones included. */

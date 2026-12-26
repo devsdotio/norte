@@ -25,8 +25,8 @@ import { formatDay, type ErrandsPerDay } from "@/lib/admin/dashboard-series";
  * below 3:1 on white, so the legend, tooltip and table carry the numbers).
  */
 const SERIES = [
-  { key: "pabili", label: "Pabili", color: uiColor.info },
-  { key: "padeliver", label: "Padeliver", color: uiColor.accent },
+  { key: "pabili", label: "Shop", color: uiColor.info },
+  { key: "padeliver", label: "Delivery", color: uiColor.accent },
 ] as const;
 
 function DayTooltip({ active, payload, label }: TooltipContentProps) {
@@ -44,7 +44,18 @@ function DayTooltip({ active, payload, label }: TooltipContentProps) {
   );
 }
 
-export function ErrandsPerDayChart({ data, className }: { data: ErrandsPerDay[]; className?: string }) {
+export function ErrandsPerDayChart({
+  data,
+  windowDays,
+  loading = false,
+  className,
+}: {
+  data: ErrandsPerDay[];
+  windowDays?: number;
+  loading?: boolean;
+  className?: string;
+}) {
+  const days = windowDays ?? (data.length || 7);
   const totals = SERIES.map((s) => data.reduce((sum, d) => sum + d[s.key], 0));
   const any = totals.some((t) => t > 0);
 
@@ -53,10 +64,14 @@ export function ErrandsPerDayChart({ data, className }: { data: ErrandsPerDay[];
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <CardTitle icon={ChartColumn}>Errands per day</CardTitle>
-          <p className="mt-0.5 text-xs text-ink-muted">New requests over the last {data.length} days, by service.</p>
+          <p className="mt-0.5 text-xs text-ink-muted">New requests over the last {days} days, by service.</p>
         </div>
         <ChartLegend
-          items={SERIES.map((s, i) => ({ label: s.label, value: String(totals[i]), color: s.color }))}
+          items={SERIES.map((s, i) => ({
+            label: s.label,
+            value: loading ? "—" : String(totals[i]),
+            color: s.color,
+          }))}
         />
       </div>
 
@@ -83,7 +98,7 @@ export function ErrandsPerDayChart({ data, className }: { data: ErrandsPerDay[];
             </BarStack>
           </BarChart>
         </ResponsiveContainer>
-        {!any ? (
+        {!loading && !any ? (
           <p className="absolute inset-0 flex items-center justify-center text-sm text-ink-muted">
             No errands in this window yet.
           </p>

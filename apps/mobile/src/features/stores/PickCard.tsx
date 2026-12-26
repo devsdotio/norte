@@ -32,7 +32,7 @@ export function PickCard({ pick, qty, onAdd, onRemove }: PickCardProps) {
       </Text>
       <View style={styles.footer}>
         {qty === 0 ? (
-          <AddButton label={`Add ${pick.name} to Pabili list`} onPress={onAdd} />
+          <AddButton label={`Add ${pick.name} to shopping list`} onPress={onAdd} />
         ) : (
           <View style={styles.stepper}>
             <RoundButton icon="remove" label={`Remove one ${pick.name}`} onPress={onRemove} />

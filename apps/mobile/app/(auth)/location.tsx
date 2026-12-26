@@ -156,7 +156,7 @@ export default function LocationScreen() {
       compact
       heroArt="place"
       heroBack={editing ? { label: "Home", onPress: () => void leave() } : undefined}
-      tag={editing ? "Riders use this for every errand." : "Pabili and Padeliver in Bogo City."}
+      tag={editing ? "Riders use this for every errand." : "Shop and Delivery in Bogo City."}
       headline={editing && place ? "Change your\nplace" : "Where do\nwe deliver?"}
       steps={editing ? undefined : authStepsFor("customer")}
       step={3}

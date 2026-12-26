@@ -67,10 +67,10 @@ function Services({ row }: { row: RiderListRow }) {
   return (
     <span className="flex flex-wrap gap-1.5">
       {row.pabiliEnabled ? (
-        <Badge icon={ShoppingBag}>Pabili</Badge>
+        <Badge icon={ShoppingBag}>Shop</Badge>
       ) : null}
       {row.padeliverEnabled ? (
-        <Badge icon={Package}>Padeliver</Badge>
+        <Badge icon={Package}>Delivery</Badge>
       ) : null}
     </span>
   );

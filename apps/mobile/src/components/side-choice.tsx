@@ -7,7 +7,7 @@ import { useReducedMotion } from "./kit/motion";
 import { depth, font, radius, space } from "./kit/theme";
 
 const CHOICES: readonly { side: AppSide; icon: IconName; label: string; detail: string }[] = [
-  { side: "customer", icon: "bag-handle", label: "Order something", detail: "Pabili and Padeliver in Bogo" },
+  { side: "customer", icon: "bag-handle", label: "Order something", detail: "Shop and Delivery in Bogo" },
   { side: "rider", icon: "bicycle", label: "Ride and earn", detail: "Run errands near you" },
 ];
 

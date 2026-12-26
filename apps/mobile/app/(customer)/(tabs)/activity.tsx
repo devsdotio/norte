@@ -100,7 +100,7 @@ export default function ActivityScreen() {
     <ListRow
       key={e.id}
       icon="bag-handle-outline"
-      label={e.description ?? "Pabili"}
+      label={e.description ?? (e.kind === RequestKind.Padeliver ? "Delivery" : "Shop")}
       detail={`${statusLabel(e.status)} · ${peso(centavosToPhp(e.deliveryFeeCentavos))} delivery · ${whenLabel(e.createdAt)}`}
       onPress={() => openErrand(e.id)}
       right={toRate.has(e.id) ? <StatusPill tone="coral" icon="star" label="Rate rider" /> : undefined}
@@ -125,7 +125,7 @@ export default function ActivityScreen() {
             title="No errands yet"
             body="Requests you make show up here with their status and receipt."
             action={
-              <KitButton icon="basket-outline" label="Start a Pabili request" onPress={() => router.navigate("/")} />
+              <KitButton icon="basket-outline" label="Start a shop request" onPress={() => router.navigate("/")} />
             }
           />
         </Card>
@@ -139,7 +139,7 @@ export default function ActivityScreen() {
                 key={`again-${e.id}`}
                 icon="refresh"
                 iconTone="coral"
-                label={e.description ?? "Pabili"}
+                label={e.description ?? "Shop"}
                 detail={`Budget ${peso(centavosToPhp(e.estimatedGoodsCentavos))}`}
                 onPress={() => orderAgain(e.id)}
                 accessibilityHint="Opens a new order with these items, ready to check"

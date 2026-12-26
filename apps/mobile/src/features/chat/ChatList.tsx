@@ -176,7 +176,7 @@ function when(iso: string): string {
 function ThreadRow({ thread, divider }: { thread: ChatThread; divider: boolean }) {
   const { side } = useChats();
   const name = thread.otherName ?? (side === "rider" ? "Customer" : "Your rider");
-  const errand = thread.description ?? (thread.errandKind === "padeliver" ? "Padeliver" : "Pabili");
+  const errand = thread.description ?? (thread.errandKind === "padeliver" ? "Delivery" : "Shop");
   const preview = chatPreview(thread.last);
   const unread = thread.unread > 0;
 
