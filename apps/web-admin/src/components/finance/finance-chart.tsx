@@ -160,15 +160,21 @@ function FinanceTooltip({
 export function FinanceChart({
   months,
   days,
+  loading = false,
+  className,
+  action,
 }: {
   months: FinanceMonth[];
   days?: FinanceDayPoint[] | null;
+  loading?: boolean;
+  className?: string;
+  action?: React.ReactNode;
 }) {
   const uid = useId().replace(/:/g, "");
   const hasDaily = Boolean(days && days.length > 0);
-  const ranges: FinanceRange[] = hasDaily ? ["12m", "6m", "30d", "7d"] : ["12m", "6m"];
+  const ranges: FinanceRange[] = hasDaily || loading ? ["12m", "6m", "30d", "7d"] : ["12m", "6m"];
 
-  const [range, setRange] = useState<FinanceRange>(hasDaily ? "30d" : "6m");
+  const [range, setRange] = useState<FinanceRange>(hasDaily || loading ? "30d" : "6m");
   const [lens, setLens] = useState<FinanceLens>("overview");
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 
@@ -212,7 +218,7 @@ export function FinanceChart({
   const prevDataKey = activeMeta ? getPrevDataKey(lens as SingleMetric) : null;
 
   return (
-    <Card className="overflow-hidden">
+    <Card className={cn("overflow-hidden", className)}>
       {/* Top bar: lens pills + hero KPI on the left, segmented range control on the right */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
@@ -241,7 +247,7 @@ export function FinanceChart({
 
           <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <p className="text-3xl font-extrabold tracking-tight tabular-nums text-ink">
-              {signedPeso(heroValue)}
+              {loading ? "—" : signedPeso(heroValue)}
             </p>
             <span className="text-xs font-medium text-ink-muted">
               {lens === "overview" ? "Net" : METRIC_META[lens].label} · {RANGE_LABELS[effectiveRange]}
@@ -249,7 +255,9 @@ export function FinanceChart({
           </div>
 
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
-            {delta != null ? (
+            {loading ? (
+              <span className="text-ink-muted">Updating…</span>
+            ) : delta != null ? (
               <span className="inline-flex items-center gap-1">
                 <span className={cn("inline-flex items-center gap-0.5 font-semibold tabular-nums", trendColorClass)}>
                   {delta > 0 ? (
@@ -278,7 +286,10 @@ export function FinanceChart({
                   className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-ink transition-colors duration-fast hover:bg-info-soft hover:text-info-ink"
                 >
                   <span aria-hidden className="h-2 w-2 rounded-full bg-info" />
-                  Income <span className="font-semibold tabular-nums">{signedPeso(series.totals.income)}</span>
+                  Income{" "}
+                  <span className="font-semibold tabular-nums">
+                    {loading ? "—" : signedPeso(series.totals.income)}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -286,38 +297,44 @@ export function FinanceChart({
                   className="inline-flex items-center gap-1.5 rounded-full bg-surface-muted px-2.5 py-0.5 font-medium text-ink transition-colors duration-fast hover:bg-accent-soft"
                 >
                   <span aria-hidden className="h-2 w-2 rounded-full bg-accent" />
-                  Expenses <span className="font-semibold tabular-nums">{signedPeso(series.totals.expenses)}</span>
+                  Expenses{" "}
+                  <span className="font-semibold tabular-nums">
+                    {loading ? "—" : signedPeso(series.totals.expenses)}
+                  </span>
                 </button>
               </div>
             ) : null}
           </div>
         </div>
 
-        {/* Segmented time-range switcher */}
-        <div
-          role="group"
-          aria-label="Chart time range"
-          className="inline-flex w-fit flex-wrap items-center rounded-xl border border-line bg-surface-muted p-1"
-        >
-          {ranges.map((r) => {
-            const active = effectiveRange === r;
-            return (
-              <button
-                key={r}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setRange(r)}
-                className={cn(
-                  "whitespace-nowrap rounded-lg px-3 py-1.5 text-xs transition-colors duration-fast",
-                  active
-                    ? "bg-surface-card font-semibold text-ink shadow-rim"
-                    : "font-medium text-ink-muted hover:text-ink",
-                )}
-              >
-                {RANGE_LABELS[r]}
-              </button>
-            );
-          })}
+        {/* Segmented time-range switcher (+ optional header action, e.g. Open Finance on Dashboard) */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            role="group"
+            aria-label="Chart time range"
+            className="inline-flex w-fit flex-wrap items-center rounded-xl border border-line bg-surface-muted p-1"
+          >
+            {ranges.map((r) => {
+              const active = effectiveRange === r;
+              return (
+                <button
+                  key={r}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setRange(r)}
+                  className={cn(
+                    "whitespace-nowrap rounded-lg px-3 py-1.5 text-xs transition-colors duration-fast",
+                    active
+                      ? "bg-surface-card font-semibold text-ink shadow-rim"
+                      : "font-medium text-ink-muted hover:text-ink",
+                  )}
+                >
+                  {RANGE_LABELS[r]}
+                </button>
+              );
+            })}
+          </div>
+          {action}
         </div>
       </div>
 
@@ -457,7 +474,7 @@ export function FinanceChart({
           </AreaChart>
         </ResponsiveContainer>
 
-        {!series.hasAnyActivity ? (
+        {!loading && !series.hasAnyActivity ? (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <p className="rounded-full border border-line bg-surface-card/95 px-3.5 py-1.5 text-xs font-medium text-ink-muted">
               No income or expenses recorded in this window yet.

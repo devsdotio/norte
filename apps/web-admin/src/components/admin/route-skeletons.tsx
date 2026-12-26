@@ -1,3 +1,4 @@
+import { DashboardPlaceholder } from "@/components/dashboard/dashboard-cards";
 import { Card } from "@/components/ui/card";
 import { HeaderSkeleton, ListPageSkeleton, Skeleton, TableCardSkeleton, TabsSkeleton } from "@/components/ui/skeleton";
 
@@ -7,57 +8,9 @@ import { HeaderSkeleton, ListPageSkeleton, Skeleton, TableCardSkeleton, TabsSkel
 
 const ERRAND_COLUMNS = ["Errand", "Status", "Customer", "Rider", "Goods budget", "Delivery fee"];
 
-/** Dashboard skeleton: header with four stat tiles, two chart cards, queue + banner, latest errands. */
+/** Dashboard initial view: renders the real Dashboard components instead of skeletons until data arrives. */
 export function DashboardSkeleton() {
-  return (
-    <div role="status" aria-live="polite">
-      <span className="sr-only">Loading the dashboard…</span>
-      <HeaderSkeleton section="Dashboard" title="Operations overview" stats={4} />
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <Skeleton className="h-4 w-32" />
-          <Skeleton className="mt-2 h-3 w-56" />
-          <div className="mt-6 flex h-56 items-end gap-[6%] px-6">
-            {[40, 65, 30, 80, 55, 70, 45].map((h, i) => (
-              <Skeleton key={i} className="w-full rounded-md" style={{ height: `${h}%` }} />
-            ))}
-          </div>
-        </Card>
-        <Card>
-          <Skeleton className="h-4 w-32" />
-          <div className="mt-4 grid gap-3">
-            {Array.from({ length: 4 }, (_, j) => (
-              <div key={j} className="flex items-center gap-3">
-                <Skeleton className="h-10 w-10 rounded-xl" />
-                <Skeleton className="h-3.5 flex-1" />
-                <Skeleton className="h-4 w-8" />
-              </div>
-            ))}
-          </div>
-        </Card>
-      </div>
-      <Card className="mt-4">
-        <Skeleton className="h-4 w-40" />
-        <Skeleton className="mt-2 h-3 w-56" />
-        <Skeleton className="mt-6 h-72 rounded-xl" />
-      </Card>
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <Card>
-          <Skeleton className="h-4 w-32" />
-          <div className="mt-6 grid gap-4">
-            {[85, 60, 40, 25, 10].map((w, i) => (
-              <div key={i} className="flex items-center gap-3">
-                <Skeleton className="h-3 w-16" />
-                <Skeleton className="h-4 rounded-md" style={{ width: `${w}%` }} />
-              </div>
-            ))}
-          </div>
-        </Card>
-        <Skeleton className="min-h-40 rounded-2xl" />
-      </div>
-      <TableCardSkeleton className="mt-4" columns={ERRAND_COLUMNS} rows={5} />
-    </div>
-  );
+  return <DashboardPlaceholder />;
 }
 
 export function KycSkeleton() {
