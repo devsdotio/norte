@@ -1,6 +1,6 @@
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { Card, Icon, TOUCH, color, depth, sheen, font, radius, space, type, usePressDepth } from "@/components/kit";
+import { Card, Icon, TOUCH, color, font, radius, space, type, usePressDepth } from "@/components/kit";
 import { peso } from "@/features/shared/money";
 
 import type { StorePick } from "./data";
@@ -48,7 +48,7 @@ export function PickCard({ pick, qty, onAdd, onRemove }: PickCardProps) {
 }
 
 function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const press = usePressDepth({ maxTilt: 0, sink: 0.96 });
+  const press = usePressDepth({ sink: 0.96 });
   return (
     <Pressable
       accessibilityRole="button"
@@ -56,7 +56,6 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      onLayout={press.onLayout}
       hitSlop={6}
     >
       <Animated.View style={[styles.add, press.style]}>
@@ -78,7 +77,7 @@ function RoundButton({
   onPress: () => void;
   accent?: boolean;
 }) {
-  const press = usePressDepth({ maxTilt: 0, sink: 0.85 });
+  const press = usePressDepth({ sink: 0.85 });
   return (
     <Pressable
       accessibilityRole="button"
@@ -86,7 +85,6 @@ function RoundButton({
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      onLayout={press.onLayout}
       hitSlop={6}
     >
       <Animated.View style={[styles.round, accent ? styles.roundAccent : styles.roundPlain, press.style]}>
@@ -109,8 +107,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: color.coralSoft,
     marginBottom: space.sm,
-    boxShadow: depth.chip,
-    backgroundImage: sheen.light,
   },
   name: {
     ...type.label,
@@ -141,8 +137,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: space.xs,
     backgroundColor: color.coralSoft,
-    boxShadow: depth.chip,
-    backgroundImage: sheen.light,
   },
   addLabel: {
     ...type.label,
@@ -169,12 +163,8 @@ const styles = StyleSheet.create({
   },
   roundAccent: {
     backgroundColor: color.coral,
-    boxShadow: depth.coralGlow,
-    backgroundImage: sheen.coral,
   },
   roundPlain: {
     backgroundColor: color.muted,
-    boxShadow: depth.chip,
-    backgroundImage: sheen.light,
   },
 });

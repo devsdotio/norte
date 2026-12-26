@@ -1,7 +1,7 @@
 import type React from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { Icon, color, sheen, type IconName } from "@/components/kit";
+import { Icon, color, type IconName } from "@/components/kit";
 
 import type { Store } from "./data";
 
@@ -45,7 +45,6 @@ const styles = StyleSheet.create({
   banner: {
     backgroundColor: color.blue,
     overflow: "hidden",
-    backgroundImage: sheen.blue,
   },
   rounded: {
     borderTopLeftRadius: 20,

@@ -12,7 +12,7 @@ import {
 
 import { Icon, type IconName } from "./Icon";
 import { useReducedMotion } from "./motion";
-import { color, depth, radius, space, type } from "./theme";
+import { color, radius, space, type } from "./theme";
 import { useAppLockStatus } from "@/lib/app-lock-context";
 
 type DialogProps = {
@@ -156,7 +156,6 @@ const styles = StyleSheet.create({
     padding: space.xl,
     borderRadius: radius.xl,
     backgroundColor: color.card,
-    boxShadow: depth.float,
   },
   scroll: {
     flexGrow: 0,

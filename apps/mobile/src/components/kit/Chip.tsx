@@ -2,7 +2,7 @@ import { Animated, Pressable, StyleSheet, Text } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
 import { usePressDepth } from "./motion";
-import { TOUCH, color, depth, sheen, radius, space, type } from "./theme";
+import { TOUCH, color, radius, space, type } from "./theme";
 
 type ChipProps = {
   label: string;
@@ -15,9 +15,9 @@ type ChipProps = {
   role?: "radio" | "checkbox";
 };
 
-/** Pill with an icon ("🥬 Vegan"). Selected = bevelled graphite. */
+/** Pill with an icon ("🥬 Vegan"). Selected = Electric Blue. */
 export function Chip({ label, icon, iconColor, selected, onPress, role = "radio" }: ChipProps) {
-  const press = usePressDepth({ maxTilt: 4, sink: 0.95 });
+  const press = usePressDepth({ sink: 0.95 });
 
   return (
     <Pressable
@@ -27,7 +27,6 @@ export function Chip({ label, icon, iconColor, selected, onPress, role = "radio"
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      onLayout={press.onLayout}
       disabled={!onPress}
     >
       <Animated.View style={[styles.chip, selected && styles.selected, press.style]}>
@@ -51,14 +50,10 @@ const styles = StyleSheet.create({
     backgroundColor: color.card,
     borderWidth: 1,
     borderColor: color.border,
-    boxShadow: depth.buttonOutline,
-    backgroundImage: sheen.light,
   },
   selected: {
     backgroundColor: color.blue,
     borderColor: color.blue,
-    boxShadow: depth.buttonBlue,
-    backgroundImage: sheen.blue,
   },
   label: {
     ...type.label,

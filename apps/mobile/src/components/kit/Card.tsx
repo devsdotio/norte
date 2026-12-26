@@ -1,9 +1,8 @@
 import type React from "react";
 import { Animated, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { flatSurface, useFlat } from "./flat";
 import { usePressDepth } from "./motion";
-import { color, depth, sheen, radius, space } from "./theme";
+import { color, edge, radius, space } from "./theme";
 
 type CardProps = {
   children: React.ReactNode;
@@ -21,14 +20,11 @@ type CardProps = {
 };
 
 export function Card({ children, tone = "light", flush, onPress, accessibilityLabel, style }: CardProps) {
-  const flat = useFlat();
-  const press = usePressDepth({ maxTilt: flat ? 0 : 3, sink: 0.985 });
+  const press = usePressDepth({ sink: 0.985 });
   const surface = [
     styles.card,
     tone === "dark" ? styles.dark : tone === "blue" ? styles.blue : styles.light,
     flush ? null : styles.padded,
-    flat && flatSurface,
-    flat && tone === "light" && styles.flatEdge,
     style,
   ];
 
@@ -43,7 +39,6 @@ export function Card({ children, tone = "light", flush, onPress, accessibilityLa
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      onLayout={press.onLayout}
     >
       <Animated.View style={[surface, press.style]}>{children}</Animated.View>
     </Pressable>
@@ -56,22 +51,13 @@ const styles = StyleSheet.create({
   },
   light: {
     backgroundColor: color.card,
-    boxShadow: depth.card,
-    backgroundImage: sheen.light,
+    boxShadow: edge,
   },
   dark: {
     backgroundColor: color.graphite,
-    boxShadow: depth.darkCard,
-    backgroundImage: sheen.dark,
   },
   blue: {
     backgroundColor: color.blue,
-    boxShadow: depth.buttonBlue,
-    backgroundImage: sheen.blue,
-  },
-  flatEdge: {
-    borderWidth: 1,
-    borderColor: color.border,
   },
   padded: {
     padding: space.lg,

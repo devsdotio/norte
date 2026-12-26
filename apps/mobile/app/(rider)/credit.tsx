@@ -8,7 +8,6 @@ import {
   AppScreen,
   Card,
   EmptyState,
-  Flat,
   KitButton,
   ListRow,
   Notice,
@@ -96,7 +95,7 @@ function watchFromNow(id: string): Watching {
  * Commission credit (ADR-028, F6.3 / F6.4): balance, top up with Pay with GCash (Xendit) or by sending GCash and
  * entering the reference (manual, no screenshot), the rider's top-ups and the credit history, one tab each; a row
  * opens its details in a sheet. Ops switches each way on or off (`rider_credit_summary.xendit_enabled` /
- * `manual_enabled`). Drawn flat (ADR-064).
+ * `manual_enabled`).
  */
 export default function RiderCreditScreen() {
   const { user } = useAuth();
@@ -368,7 +367,7 @@ export default function RiderCreditScreen() {
   const lowCredit = summary != null && needsCreditToGoOnline(summary);
 
   return (
-    <Flat>
+    <>
       <AppScreen
         pinHeader
         refreshing={refreshing}
@@ -606,7 +605,7 @@ export default function RiderCreditScreen() {
       />
       <CreditEntrySheet visible={sheet === "entry"} row={selectedEntry} onClose={() => setSheet(null)} />
       <Toast message={toast} onHide={hideToast} />
-    </Flat>
+    </>
   );
 }
 

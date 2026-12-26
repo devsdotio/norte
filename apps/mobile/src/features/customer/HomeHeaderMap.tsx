@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon, color, depth, font, radius, sheen, space, type, withAlpha } from "@/components/kit";
+import { Icon, color, edge, font, radius, space, type, withAlpha } from "@/components/kit";
 import { useScrollLock } from "@/components/kit/AppScreen";
 import { LOOP_NATIVE_DRIVER, useReducedMotion } from "@/components/kit/motion";
 import { NorteMap, type NorteMapHandle } from "@/features/map/NorteMap";
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: radius.pill,
     backgroundColor: color.white,
-    boxShadow: depth.card,
+    boxShadow: edge,
   },
   liveIcon: {
     width: 32,
@@ -443,13 +443,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.white,
-    boxShadow: depth.card,
+    boxShadow: edge,
   },
   ready: {
     gap: space.sm + 2,
     padding: space.sm + 2,
     backgroundColor: color.white,
-    boxShadow: depth.float,
+    boxShadow: edge,
   },
   readyClosed: {
     borderRadius: radius.pill,
@@ -495,15 +495,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     // Coral like the app's other main actions, graphite text (white on coral is below AA).
     backgroundColor: color.coral,
-    boxShadow: depth.buttonAccent,
-    backgroundImage: sheen.coral,
   },
   bookClose: {
     width: 44,
     paddingHorizontal: 0,
     backgroundColor: color.lavender,
-    boxShadow: "none",
-    backgroundImage: "none",
   },
   bookText: {
     ...type.label,

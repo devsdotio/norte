@@ -699,4 +699,13 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - The credit screen has three tabs (Add credit, Top-ups, History). A row opens its details in the kit's new bottom `Sheet`; success shows in the new `Toast`; failures stay beside the action.
 - **Why:** the same reasons as the admin; money, status and the one main button should stand out, not every surface.
 - **Rejected:** setting the depth tokens to "none" (restyles every mobile screen at once); a separate set of flat components (two kits to keep in step).
-- **Open:** whether the rest of the app follows. Until then riders see both looks.
+- **Then:** the rest of the app follows in ADR-065, which also removes the `<Flat>` wrapper.
+
+## ADR-065 — The mobile app is flat on both sides; only sign-in keeps soft 3D
+
+**Status:** Proposed (asked for by torresypther 2026-12-26; Rendyll to confirm). Replaces the "soft 3D stays in the mobile app" part of ADR-061 and widens ADR-064 to every customer and rider screen.
+
+- Surfaces are a solid colour. A white surface has one hairline: the kit's `edge` token, or its own border. No bevel, sheen, shadow or press tilt; a pressed control still sinks a little. Text boxes have a darker edge (about 3:1).
+- Flat is how the kit draws, not an option. The `<Flat>` wrapper of ADR-064 is gone.
+- The sign-in screens (`(auth)`: `auth-shell`, `ui.tsx`, `side-choice`, the dark `otp-field`) keep the soft look, and are the only users of `depth` and `sheen`. They were not part of the request.
+- **Rejected:** wrapping each screen in `<Flat>` (two looks to keep in step, and a new screen could forget it); setting the depth tokens to "none" in `@norte/shared` (changes sign-in too and leaves dead styles behind).
