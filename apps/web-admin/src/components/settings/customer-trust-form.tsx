@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import type { AdminCustomerTrustSettings } from "@/lib/admin/credit";
 
 const inputClass =
-  "h-10 w-full rounded-xl border border-transparent bg-surface-muted px-3 text-sm text-ink shadow-well outline-none " +
-  "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none " +
+  "h-10 w-full rounded-xl border border-field bg-surface-card px-3 text-sm text-ink outline-none " +
+  "transition duration-fast placeholder:text-ink-subtle focus:border-info " +
   "focus:ring-4 focus:ring-info/15 aria-[invalid=true]:border-danger";
 
 function pesos(centavos: number): string {
@@ -73,6 +73,7 @@ export function CustomerTrustForm({ initial }: { initial: AdminCustomerTrustSett
     value: string,
     set: (value: string) => void,
     inputMode: "decimal" | "numeric",
+    placeholder: string,
   ) {
     return (
       <div>
@@ -83,6 +84,7 @@ export function CustomerTrustForm({ initial }: { initial: AdminCustomerTrustSett
           id={`${id}-${key}`}
           value={value}
           inputMode={inputMode}
+          placeholder={placeholder}
           autoComplete="off"
           onChange={(e) => {
             set(e.target.value);
@@ -98,9 +100,9 @@ export function CustomerTrustForm({ initial }: { initial: AdminCustomerTrustSett
     <form onSubmit={submit} className="grid gap-4">
       <fieldset className="grid gap-3 sm:grid-cols-3">
         <legend className="sr-only">New-customer limits</legend>
-        {field("cap", "Cash-on-delivery item limit (₱)", cap, setCap, "decimal")}
-        {field("until", "Until this many delivered errands", until, setUntil, "numeric")}
-        {field("pins", "Wrong-pin reports before review", pins, setPins, "numeric")}
+        {field("cap", "Cash-on-delivery item limit (₱)", cap, setCap, "decimal", "e.g. 300")}
+        {field("until", "Until this many delivered errands", until, setUntil, "numeric", "e.g. 2")}
+        {field("pins", "Wrong-pin reports before review", pins, setPins, "numeric", "e.g. 2")}
         <p className="text-xs text-ink-muted sm:col-span-3">
           A new customer can order items up to the limit with cash on delivery until they have this many delivered
           errands; above it they pay the store themselves. Customers with this many wrong-pin reports are flagged for

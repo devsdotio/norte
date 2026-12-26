@@ -1,3 +1,4 @@
+import { CircleAlert, CreditCard, History, Hourglass, Inbox, ListChecks, Scale, SearchX, Wallet } from "lucide-react";
 import Link from "next/link";
 
 import { AdminHeader } from "@/components/admin/header";
@@ -26,6 +27,8 @@ import { XenditFilterForm } from "@/components/credit/xendit-filter-form";
 import { manilaDay } from "@/lib/admin/dashboard-series";
 import { parseXenditFilter } from "@/lib/admin/xendit-filter";
 import { friendlyAdminError } from "@/lib/friendly-error";
+
+export const metadata = { title: "Top-ups" };
 
 export default async function TopupsPage({
   searchParams,
@@ -75,18 +78,23 @@ export default async function TopupsPage({
             : [
                 {
                   label: "Waiting",
+                  icon: Hourglass,
+                  href: "#waiting",
                   value: String(pending.length),
                   note: `${peso(pending.reduce((sum, row) => sum + row.amountCentavos, 0))} to check`,
                   tone: pending.length > 0 ? "accent" : "default",
                 },
                 {
                   label: "Needs attention",
+                  icon: CircleAlert,
+                  href: xenditError ? undefined : "#attention",
                   value: xenditError ? "—" : String(attention),
                   note: "Xendit reviews and findings",
                   tone: attention > 0 ? "accent" : "default",
                 },
                 {
                   label: "Top-ups",
+                  icon: Wallet,
                   value: manualOpen || xenditOpen ? "Open" : "Closed",
                   note: `Xendit ${xenditOpen ? "on" : "off"} · manual GCash ${manualOpen ? "on" : "off"}`,
                 },
@@ -113,20 +121,36 @@ export default async function TopupsPage({
         </>
       )}
 
+      {loadError ? null : (
+        <Card id="waiting" className="mb-4">
+          <CardTitle icon={Hourglass} className="mb-1">Waiting for approval</CardTitle>
+          <p className="mb-2 text-xs text-ink-muted">
+            Riders send GCash to Norte, then enter the amount and the reference number from their GCash receipt.
+            Find the same reference and amount in Norte&apos;s GCash history before you approve. Approving adds
+            the credit at once.
+          </p>
+          {pending.length === 0 ? (
+            <EmptyState icon={Inbox} title="No top-ups waiting">New requests from riders show up here.</EmptyState>
+          ) : (
+            <PendingTopupsTable rows={pending} />
+          )}
+        </Card>
+      )}
+
       {xenditError ? (
         <Notice tone="danger" title="Couldn't load Xendit payments" className="mb-4">
           {xenditError}
         </Notice>
       ) : (
         <>
-          <Card className="mb-4">
-            <CardTitle className="mb-1">Needs attention</CardTitle>
+          <Card id="attention" className="mb-4">
+            <CardTitle icon={CircleAlert} className="mb-1">Needs attention</CardTitle>
             <p className="mb-2 text-xs text-ink-muted">
               Payments Xendit confirmed with a different amount, currency or reference are not credited until you
               decide. Credit adds the amount Xendit says was paid; Close adds nothing. Both keep your note.
             </p>
             {inReview.length === 0 ? (
-              <EmptyState title="No payments to review">Payments that didn&apos;t match show up here.</EmptyState>
+              <EmptyState icon={ListChecks} title="No payments to review">Payments that didn&apos;t match show up here.</EmptyState>
             ) : (
               <TopupsInReviewTable rows={inReview} />
             )}
@@ -136,14 +160,14 @@ export default async function TopupsPage({
               then resolve the finding with a note of what you did.
             </p>
             {findings.length === 0 ? (
-              <EmptyState title="Nothing to reconcile">Differences from the daily check show up here.</EmptyState>
+              <EmptyState icon={Scale} title="Nothing to reconcile">Differences from the daily check show up here.</EmptyState>
             ) : (
               <ReconciliationItemsTable rows={findings} />
             )}
           </Card>
 
           <Card className="mb-4">
-            <CardTitle className="mb-1">Xendit payments</CardTitle>
+            <CardTitle icon={CreditCard} className="mb-1">Xendit payments</CardTitle>
             <p className="mb-2 text-xs text-ink-muted">
               The latest 100{filtered ? " that match the filter" : ""}. Norte adds the credit once it confirms the
               payment with Xendit; there is nothing to approve. Xendit&apos;s fee is Norte&apos;s cost and is never
@@ -152,9 +176,9 @@ export default async function TopupsPage({
             <XenditFilterForm filter={filter} maxDay={manilaDay(now)} />
             {xendit.length === 0 ? (
               filtered ? (
-                <EmptyState title="No payments match">Change the status or day, or clear the filter.</EmptyState>
+                <EmptyState icon={SearchX} title="No payments match">Change the status or day, or clear the filter.</EmptyState>
               ) : (
-                <EmptyState title="No Xendit payments yet">Payments riders start in the app show up here.</EmptyState>
+                <EmptyState icon={CreditCard} title="No Xendit payments yet">Payments riders start in the app show up here.</EmptyState>
               )
             ) : (
               <XenditTopupsTable rows={xendit} />
@@ -164,30 +188,14 @@ export default async function TopupsPage({
       )}
 
       {loadError ? null : (
-        <>
-          <Card>
-            <CardTitle className="mb-1">Waiting for approval</CardTitle>
-            <p className="mb-2 text-xs text-ink-muted">
-              Riders send GCash to Norte, then enter the amount and the reference number from their GCash receipt.
-              Find the same reference and amount in Norte&apos;s GCash history before you approve. Approving adds
-              the credit at once.
-            </p>
-            {pending.length === 0 ? (
-              <EmptyState title="No top-ups waiting">New requests from riders show up here.</EmptyState>
-            ) : (
-              <PendingTopupsTable rows={pending} />
-            )}
-          </Card>
-
-          <Card className="mt-4">
-            <CardTitle className="mb-2">Recently reviewed</CardTitle>
-            {reviewed.length === 0 ? (
-              <EmptyState title="Nothing reviewed yet">Approved and rejected top-ups show up here.</EmptyState>
-            ) : (
-              <ReviewedTopupsTable rows={reviewed} />
-            )}
-          </Card>
-        </>
+        <Card>
+          <CardTitle icon={History} className="mb-2">Recently reviewed</CardTitle>
+          {reviewed.length === 0 ? (
+            <EmptyState icon={History} title="Nothing reviewed yet">Approved and rejected top-ups show up here.</EmptyState>
+          ) : (
+            <ReviewedTopupsTable rows={reviewed} />
+          )}
+        </Card>
       )}
     </>
   );

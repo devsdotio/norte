@@ -661,3 +661,12 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Not included:** raw Edge Function logs (`send-sms`, `kyc-upload`, `delete-account`…). Reading them needs a Supabase
   account-wide access token, too powerful for a website; the page links to each function's logs in Supabase instead.
 - **Housekeeping:** pg_cron keeps every run forever; `cron-history-purge` keeps 14 days.
+
+## ADR-061 — The admin is flat; soft 3D stays in the mobile app
+
+**Status:** Proposed (asked for by torresypther 2026-12-24; Rendyll to confirm). Changes the web-admin part of the soft-3D look in `docs/PRODUCT.md` → Brand. The mobile app is unchanged.
+
+- Web-admin uses no bevels, sheens, blur or drop shadows. Surfaces are a solid colour with one hairline edge (`shadow-rim`); text boxes have a darker edge (`border-field`, about 3:1).
+- `uiDepth` and `uiSheen` stay in `@norte/shared` for the mobile app. `apps/web-admin/tailwind.config.ts` no longer reads them.
+- **Why:** ops staff read dense tables all day; depth on every control made buttons, labels and panels look equally important.
+- **Rejected:** removing the depth tokens from `@norte/shared` (it would restyle the mobile app).

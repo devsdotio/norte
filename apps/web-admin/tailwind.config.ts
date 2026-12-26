@@ -7,10 +7,8 @@ import {
   cssEasing,
   toRgbChannels,
   uiColor,
-  uiDepth,
   uiMotion,
   uiRadius,
-  uiSheen,
   uiType,
 } from "../../packages/shared/src/brand/design-tokens";
 
@@ -59,6 +57,8 @@ const config: Config = {
           lavender: cssVar("lavenderSoft"),
         },
         line: cssVar("line"),
+        // Edge of a text box: 3:1 on white, so an empty field is visible without shading.
+        field: cssVar("inkSubtle"),
         primary: { DEFAULT: cssVar("primary"), fg: cssVar("onPrimary") },
         accent: { DEFAULT: cssVar("accent"), fg: cssVar("onAccent"), soft: cssVar("accentSoft") },
         info: { DEFAULT: cssVar("info"), fg: cssVar("onInfo"), ink: cssVar("infoInk"), soft: cssVar("infoSoft") },
@@ -84,14 +84,11 @@ const config: Config = {
         "3xl": px(uiRadius.lg),
         "4xl": px(uiRadius.xl),
       },
+      // The admin is flat (ADR-061): one hairline edge, no bevels, sheens or drop shadows.
+      // The soft-3D `uiDepth` / `uiSheen` tokens stay for the mobile app.
       boxShadow: {
-        ...Object.fromEntries(Object.entries(uiDepth).map(([k, v]) => [kebab(k), v])),
-        // Old names, now soft 3D.
-        soft: uiDepth.chip,
+        rim: "inset 0 0 0 1px rgb(var(--ui-line))",
       },
-      backgroundImage: Object.fromEntries(
-        Object.entries(uiSheen).map(([k, v]) => [`sheen-${k}`, v]),
-      ),
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         display: ["var(--font-sans)", "system-ui", "sans-serif"],
@@ -117,11 +114,12 @@ const config: Config = {
           from: { opacity: "0", transform: `translateY(${uiMotion.enterDistance}px)` },
           to: { opacity: "1", transform: "translateY(0)" },
         },
-        "float-slow": {
-          "0%, 100%": { transform: "translateY(0)" },
-          "50%": { transform: "translateY(-8px)" },
-        },
         "fade-in": { from: { opacity: "0" }, to: { opacity: "1" } },
+        // A page arriving. Ends on `none`: a leftover transform would trap fixed dialogs inside the page.
+        "page-in": {
+          from: { opacity: "0", transform: `translateY(${uiMotion.enterDistance}px)` },
+          to: { opacity: "1", transform: "none" },
+        },
         // Skeleton sweep: a light band crossing a placeholder.
         shimmer: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(100%)" } },
         // Dialogs and popovers arriving.
@@ -133,7 +131,7 @@ const config: Config = {
       animation: {
         "rise-in": `rise-in ${ms(uiMotion.duration.enter)} ${cssEasing(uiMotion.easing.out)} both`,
         "fade-in": `fade-in ${ms(uiMotion.duration.base)} ${cssEasing(uiMotion.easing.out)} both`,
-        "float-slow": `float-slow 6s ${cssEasing(uiMotion.easing.inOut)} infinite`,
+        "page-in": `page-in ${ms(uiMotion.duration.enter)} ${cssEasing(uiMotion.easing.out)} backwards`,
         shimmer: `shimmer 1.4s ${cssEasing(uiMotion.easing.inOut)} infinite`,
         "scale-in": `scale-in ${ms(uiMotion.duration.base)} ${cssEasing(uiMotion.easing.out)} both`,
       },

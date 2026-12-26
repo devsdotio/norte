@@ -1,9 +1,10 @@
-import { MessagesSquare } from "lucide-react";
+import { ArrowLeft, MessagesSquare } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AdminHeader } from "@/components/admin/header";
 import { Badge } from "@/components/ui/badge";
+import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, Notice } from "@/components/ui/notice";
 import { fetchErrandThread, type ThreadMessage } from "@/lib/admin/errand-chat";
@@ -13,6 +14,8 @@ import { cn } from "@/lib/utils";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** One errand's chat, read only (F5.5): for a report or a dispute. */
+export const metadata = { title: "Errand chat" };
+
 export default async function ErrandChatPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
@@ -28,7 +31,8 @@ export default async function ErrandChatPage({ params }: { params: Promise<{ id:
   return (
     <>
       <AdminHeader section="Operations" title="Errand chat" />
-      <Link href="/errands" className="mb-3 inline-block text-sm text-info-ink underline">
+      <Link href="/errands" className={buttonClass("outline", "sm", "mb-3")}>
+        <ArrowLeft aria-hidden />
         Back to errands
       </Link>
       <Card>

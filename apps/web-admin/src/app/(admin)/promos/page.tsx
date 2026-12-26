@@ -44,8 +44,8 @@ const KIND_LABEL: Record<string, string> = {
   promo_code: "Promo code",
 };
 const fieldClass =
-  "h-10 rounded-xl border border-transparent bg-surface-muted px-3 text-sm font-normal text-ink shadow-well outline-none " +
-  "transition duration-fast focus:border-info focus:bg-surface-card focus:shadow-none focus:ring-4 focus:ring-info/15";
+  "h-10 rounded-xl border border-field bg-surface-card px-3 text-sm font-normal text-ink outline-none " +
+  "transition duration-fast focus:border-info focus:ring-4 focus:ring-info/15";
 const peso = formatPeso;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" });
 
@@ -87,7 +87,7 @@ export default async function PromosPage({
   return (
     <>
       <AdminHeader
-        section="Operations"
+        section="Money"
         title="Promos"
         stats={
           loadError
@@ -199,11 +199,11 @@ export default async function PromosPage({
             <form className="mt-2 flex flex-wrap items-end gap-3" method="get">
               <label className="grid gap-1 text-xs font-semibold text-ink">
                 Phone, name, code or errand id
-                <input name="q" defaultValue={q ?? ""} autoComplete="off" className={`${fieldClass} w-72`} />
+                <input name="q" key={`q-${q}`} defaultValue={q ?? ""} autoComplete="off" className={`${fieldClass} w-72`} />
               </label>
               <label className="grid gap-1 text-xs font-semibold text-ink">
                 Status
-                <select name="status" defaultValue={status ?? ""} className={fieldClass}>
+                <select name="status" key={`status-${status}`} defaultValue={status ?? ""} className={fieldClass}>
                   <option value="">Any</option>
                   {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                 </select>

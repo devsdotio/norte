@@ -5,8 +5,8 @@ import { buttonClass } from "@/components/ui/button";
 import { ridersHref, type PageWindow, type RidersFilter } from "@/lib/admin/riders-filter";
 
 const fieldClass =
-  "h-9 rounded-xl border border-transparent bg-surface-muted px-2.5 text-xs text-ink shadow-well outline-none " +
-  "transition duration-fast focus:border-info focus:bg-surface-card focus:shadow-none focus:ring-4 focus:ring-info/15";
+  "h-9 rounded-xl border border-field bg-surface-card px-2.5 text-xs text-ink outline-none " +
+  "transition duration-fast focus:border-info focus:ring-4 focus:ring-info/15";
 
 /** A plain GET form: the search lives in the URL, so it works without client code and can be shared. */
 export function RidersFilterForm({ filter }: { filter: RidersFilter }) {
@@ -19,6 +19,7 @@ export function RidersFilterForm({ filter }: { filter: RidersFilter }) {
         </label>
         <input
           id="riders-q"
+          key={`q-${filter.q}`}
           name="q"
           type="search"
           maxLength={60}
@@ -31,7 +32,7 @@ export function RidersFilterForm({ filter }: { filter: RidersFilter }) {
         <label htmlFor="riders-status" className="text-xs font-semibold text-ink">
           KYC status
         </label>
-        <select id="riders-status" name="status" defaultValue={filter.status ?? ""} className={`${fieldClass} capitalize`}>
+        <select id="riders-status" key={`status-${filter.status}`} name="status" defaultValue={filter.status ?? ""} className={`${fieldClass} capitalize`}>
           <option value="">All</option>
           {Object.values(KycStatus).map((status) => (
             <option key={status} value={status}>

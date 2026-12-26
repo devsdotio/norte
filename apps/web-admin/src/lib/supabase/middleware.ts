@@ -16,8 +16,8 @@ const PUBLIC_PATHS = ["/login"];
 // Plain page: the app shell needs Supabase too, so this can't be a React route.
 const UNREACHABLE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Can't connect · Norte Admin</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:14px/1.5 system-ui,sans-serif;background:#f6f5fb;color:#1c1b29}
-main{max-width:26rem;padding:2rem;background:#fff;border-radius:1rem;box-shadow:0 1px 3px rgb(0 0 0/.08)}h1{font-size:1.15rem;margin:0 0 .5rem}p{margin:0 0 1rem;color:#5d5b72}
-button{font:inherit;font-weight:600;padding:.55rem 1.1rem;border:0;border-radius:999px;background:#2f6bff;color:#fff;cursor:pointer}</style></head>
+main{max-width:26rem;padding:2rem;background:#fff;border-radius:1rem;border:1px solid #e4e3f4}h1{font-size:1.15rem;margin:0 0 .5rem}p{margin:0 0 1rem;color:#5d5b72}
+button{font:inherit;font-weight:600;padding:.55rem 1.1rem;border:0;border-radius:999px;background:#3760f8;color:#fff;cursor:pointer}</style></head>
 <body><main><h1>We can't connect right now</h1><p>You're still signed in. Check your internet connection, then try again.</p>
 <button onclick="location.reload()">Try again</button></main></body></html>`;
 

@@ -13,8 +13,8 @@ import { peso, pesoInputToCentavos } from "./money";
 type Mode = "idle" | "approve" | "reject";
 
 const fieldClass =
-  "h-9 w-full rounded-xl border border-transparent bg-surface-muted px-2.5 text-xs text-ink shadow-well outline-none " +
-  "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none " +
+  "h-9 w-full rounded-xl border border-field bg-surface-card px-2.5 text-xs text-ink outline-none " +
+  "transition duration-fast placeholder:text-ink-subtle focus:border-info " +
   "focus:ring-4 focus:ring-info/15";
 
 /**
@@ -116,6 +116,7 @@ export function TopupReviewControl({
             onChange={setNote}
             label="Reason for rejecting this top-up"
             placeholder="e.g. No GCash payment with this reference"
+            prompts={["No GCash payment with this reference.", "The amount doesn't match the payment.", "This reference was already used."]}
             minChars={CREDIT_REASON_MIN_CHARS}
             hint="The rider sees this."
           />
