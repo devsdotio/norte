@@ -6,10 +6,10 @@ import {
   Figtree_800ExtraBold,
   useFonts,
 } from "@expo-google-fonts/figtree";
-import { Stack } from "expo-router";
+import { Stack, useNavigationContainerRef } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { View } from "react-native";
 
 import { HideWhileLocked, LockScreen } from "@/components/lock/LockScreen";
@@ -17,7 +17,7 @@ import { PushBridge } from "@/components/PushBridge";
 import { SplashOverlay } from "@/components/splash/SplashOverlay";
 import { AppLockProvider } from "@/lib/app-lock-context";
 import { AuthProvider } from "@/lib/auth-context";
-import { Sentry } from "@/lib/crash-reporting";
+import { navigationIntegration, Sentry } from "@/lib/crash-reporting";
 import { CustomerPlaceProvider } from "@/lib/customer-place-context";
 import { RiderEntryProvider } from "@/lib/rider-entry";
 import { SideProvider } from "@/lib/side-context";
@@ -27,6 +27,12 @@ import { brandColors } from "@norte/shared";
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function RootLayout() {
+  // Screen-change tracing for crash reports (ADR-058): Sentry follows Expo Router's navigation container.
+  const navigationRef = useNavigationContainerRef();
+  useEffect(() => {
+    if (navigationRef) navigationIntegration.registerNavigationContainer(navigationRef);
+  }, [navigationRef]);
+
   // Figtree is the brand typeface (see `font` in components/kit/theme). Keys must match `font`.
   const [fontsLoaded, fontError] = useFonts({
     Figtree_400Regular,

@@ -26,6 +26,19 @@ describe("crash reporting wiring (ADR-058)", () => {
     expect(src).not.toMatch(/mobileReplayIntegration|feedbackIntegration|profilesSampleRate/);
   });
 
+  it("traces screens through React Navigation, not the Expo Router add-on this Expo Router can't serve", () => {
+    const src = read("src/lib/crash-reporting.ts");
+    expect(src).toMatch(/integrations:\s*\[navigationIntegration\]/);
+    expect(src).not.toMatch(/expoRouterIntegration\(/);
+    expect(read("app/_layout.tsx")).toMatch(/navigationIntegration\.registerNavigationContainer\(navigationRef\)/);
+  });
+
+  it("resolves Sentry's stale Expo Router store import to an empty module, so bundling doesn't warn", () => {
+    const metro = read("metro.config.js");
+    expect(metro).toContain('"expo-router/build/global-state/router-store"');
+    expect(metro).toMatch(/type: "empty"/);
+  });
+
   it("never commits a Sentry auth token", () => {
     for (const f of ["app.config.ts", "eas.json", "src/lib/crash-reporting.ts"]) {
       expect(read(f), f).not.toMatch(/sntrys_|sntryu_/);
