@@ -1,4 +1,4 @@
-# Admin Finance (F7.7) Implementation Plan
+# Admin Finance (F7.8) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- **Prerequisite:** `xyp/customer-vouchers` is merged to `staging`, then `origin/staging` is merged into `xyp/admin-finance`. Don't start Task 1 before `supabase/migrations/20260101090000_customer_vouchers_schema.sql` is on the branch.
+- **Updated 2026-12-26:** vouchers are merged, F7.7 went to photo retention so this is F7.8, and the branch sits on `xyp/admin-ui-ux-audit` (flat admin, ADR-059). No `loading.tsx` for the page; `allRows` lives in `lib/admin/paged.ts`.
 - Branch `xyp/admin-finance`; PR with `--base staging`. No AI attribution lines in commits or the PR.
 - Money is `bigint` centavos. Months are Asia/Manila, keyed `YYYY-MM-01`.
 - Writes only through `SECURITY DEFINER` functions with `set search_path = ''`, granted to `service_role` only.
@@ -34,7 +34,7 @@
 ### Task 1: Expense records and monthly numbers (database)
 
 **Files:**
-- Create: `supabase/migrations/20260106090000_admin_finance.sql` (use a later timestamp if the head has moved)
+- Create: `supabase/migrations/20260109090000_admin_finance.sql` (use a later timestamp if the head has moved)
 - Create: `supabase/tests/admin_finance.test.sql`
 - Modify: `supabase/tests/permission_matrix.test.sql`, `supabase/tests/permission_actors.test.sql` (add rows only)
 
@@ -70,7 +70,7 @@
   - Comment held credit: `shortcut: sums the whole ledger, add monthly balances when this read passes 500 ms`.
 - [ ] **Step 5: Run** `pnpm test:db`. Expected: PASS, including both permission files. Without Docker, `pnpm test:db:hosted` applies and rolls back on the live project: ask the developer first.
 - [ ] **Step 6: Review** the migration with the `rls-reviewer` subagent; fix what it confirms.
-- [ ] **Step 7: Commit** `F7.7: expense records and monthly finance numbers`
+- [ ] **Step 7: Commit** `F7.8: expense records and monthly finance numbers`
 
 ### Task 2: Net formula and categories (shared)
 
@@ -113,13 +113,13 @@ it("compares months, and only against a positive one", () => {
 - [ ] **Step 2: Run** `pnpm --filter @norte/shared test`. Expected: FAIL, module not found.
 - [ ] **Step 3: Implement** `finance.ts` and export it from the index. Round net per delivery and percentages to whole numbers.
 - [ ] **Step 4: Run** the same command. Expected: PASS.
-- [ ] **Step 5: Commit** `F7.7: shared finance totals and expense categories`
+- [ ] **Step 5: Commit** `F7.8: shared finance totals and expense categories`
 
 ### Task 3: Admin data layer
 
 **Files:**
 - Create: `apps/web-admin/src/lib/admin/finance-rows.ts` (pure), `finance-rows.test.ts`, `finance.ts` (server reads and writes)
-- Modify: `apps/web-admin/src/lib/admin/dashboard.ts` (export `allRows`), `apps/web-admin/src/lib/friendly-error.ts`
+- Modify: `apps/web-admin/src/lib/friendly-error.ts`
 
 **Interfaces:**
 - Consumes: Task 1 functions; Task 2 types; `manilaMonth`, `manilaDate` from `promo-rows.ts`; `pesoInputToCentavos` from `components/credit/money`.
@@ -140,7 +140,7 @@ it("compares months, and only against a positive one", () => {
 - [ ] **Step 2: Run** `pnpm --filter @norte/web-admin test`. Expected: FAIL, module not found.
 - [ ] **Step 3: Implement.** Every function in `finance.ts` calls `assertAdmin()` first and uses `createServiceClient()`. `fetchExpenses` reads through `allRows`, ordered by `spent_on` descending then `id`, and gets the admin's name through the `created_by` relation. Add `Expense not found` to the friendly errors: "We couldn't find that expense. Refresh the page to see the latest."
 - [ ] **Step 4: Run** the tests and `pnpm typecheck`. Expected: PASS.
-- [ ] **Step 5: Commit** `F7.7: finance data layer`
+- [ ] **Step 5: Commit** `F7.8: finance data layer`
 
 ### Task 4: Finance page with totals and expenses
 
@@ -163,7 +163,7 @@ it("compares months, and only against a positive one", () => {
   - By the form: "Vouchers and Xendit fees are added automatically. Don't enter them here."
   - Actions validate again with `parseExpenseForm`, return errors rather than throwing, and revalidate `/finance`.
 - [ ] **Step 4: Run** the Playwright test on the local stack, then `pnpm typecheck && pnpm lint`. Expected: PASS.
-- [ ] **Step 5: Commit** `F7.7: finance page with expenses`
+- [ ] **Step 5: Commit** `F7.8: finance page with expenses`
 
 ### Task 5: Chart, growth and CSV
 
@@ -187,14 +187,14 @@ it("compares months, and only against a positive one", () => {
 - [ ] **Step 5: Build the growth card:** the six growth numbers from the spec, each with last month's value. Pass `percentChange` only when the chosen month is finished.
 - [ ] **Step 6: Verify the UI** with `ui-consistency:verifying`. Check in the browser: an empty month, a negative month, the current month and a 1024 px window.
 - [ ] **Step 7: Run** `pnpm verify`. Expected: PASS.
-- [ ] **Step 8: Commit** `F7.7: finance chart, growth and CSV`
+- [ ] **Step 8: Commit** `F7.8: finance chart, growth and CSV`
 
 ### Task 6: Docs and pull request
 
 **Files:**
 - Modify: `docs/FEATURES.md`, `docs/PHASE1_STATUS.md`, `docs/DATABASE.md`, `docs/PAYMENTS.md`, `docs/DECISIONS.md`, `AGENTS.md`, `docs/team/WORKBOARD.md`
 
-- [ ] **Step 1:** Add F7.7 to both trackers. Record the table, functions and indexes in `DATABASE.md`; update the migration head and count in `AGENTS.md` and `PHASE1_STATUS.md`.
+- [ ] **Step 1:** Add F7.8 to both trackers. Record the table, functions and indexes in `DATABASE.md`; update the migration head and count in `AGENTS.md` and `PHASE1_STATUS.md`.
 - [ ] **Step 2:** Add the spec's "What each number means" table to `PAYMENTS.md` under Platform revenue. Correct that section's stale claim that commission deduction is "not built".
 - [ ] **Step 3:** Add the next free ADR: finance is a monthly management view calculated from the ledger, plus void-only expenses; all admins have access.
 - [ ] **Step 4:** Run `/handoff`, commit, push, and open the PR with `--base staging`. State that the migration is not on hosted.

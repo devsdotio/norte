@@ -68,12 +68,34 @@ export const PHASE1_BOGO = {
   riderStaleOfflineMinutes: 30,
   /** Shopping, heading to a Padeliver pickup or delivering with no status change this long: flagged as stuck for ops (admin Errands page). */
   stuckJobAfterMinutes: 120,
-  /** KYC images kept after a rider is deactivated (docs/COMPLIANCE.md). */
+  /** KYC files and typed details kept after a rider is deactivated (ADR-055, `kyc_purge_due`). */
   kycRetentionMonthsAfterDeactivation: 12,
+  /** Order photos (receipts, proofs, item and chat photos) are removed this long after the errand ends (F7.7, `photo_purge_candidates`). */
+  orderPhotoRetentionDays: 90,
   /** Riders handle cash and goods on the road. Mirrored in `rider_save_identity`. */
   riderMinAgeYears: 18,
   /** App lock (F1.12, ADR-042): ask again after this long in the background; sign out after this many wrong PINs. */
   appLock: { relockAfterMinutes: 5, maxPinAttempts: 5, pinLength: 4 },
+  /** Customer vouchers (F9.1, ADR-039): defaults for `reward_rules`; ops can change them. Centavos. */
+  rewards: {
+    welcomeFaceCentavos: 2000,
+    welcomeCount: 2,
+    welcomeDays: 30,
+    comeBackFaceCentavos: 1000,
+    comeBackDays: 7,
+    everyTenthCapCentavos: 6000,
+    everyTenthDays: 30,
+    minGoodsCentavos: 5000,
+    pairDailyLimit: 2,
+    /** Counted deliveries per rider per day (default of `reward_rules.rider_daily_counted_limit`, ops can change it). */
+    riderDailyCountedLimit: 6,
+    /** Holiday campaign percent-off ceiling (ADR-039, 2026-12-21). Mirrored in SQL checks. */
+    maxPercentOff: 50,
+    /** Every other voucher (welcome, come back, every 10th, fixed codes) takes at most this share of the fee. Mirrored in `voucher_discount`. */
+    nonHolidayMaxPercentOff: 40,
+    /** Wrong promo codes per customer per hour before `customer_apply_promo_code` refuses. */
+    promoTriesPerHour: 5,
+  },
 } as const;
 
 export function tierCapForVehicle(tier: VehicleTier): number {

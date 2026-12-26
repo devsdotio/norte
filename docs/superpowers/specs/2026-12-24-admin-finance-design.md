@@ -1,4 +1,4 @@
-# Admin finance (F7.7): short design
+# Admin finance (F7.8): short design
 
 **Status:** approach and design approved 2026-12-24 · Torresypther
 
@@ -59,4 +59,4 @@ All months are Asia/Manila calendar months. Money is centavos.
 - Expenses change only through admin database functions; apps cannot read the table (ADR-016).
 
 ## Depends on
-F9.1 vouchers (`xyp/customer-vouchers`) merged to `staging`: it adds the `promo` ledger entry. F6.3 is already on `staging`; its fees stay at ₱0 until Xendit is on.
+F9.1 vouchers (merged to `staging`), which adds the `promo` ledger entry. F6.3 is already on `staging`; its fees stay at ₱0 until Xendit is on.

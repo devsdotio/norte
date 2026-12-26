@@ -3,7 +3,7 @@ import { PinKind } from "@norte/shared";
 import { readFileAsArrayBuffer, resolveKycMime } from "./kyc-upload";
 import { takeLeftovers, uploadOnce } from "./upload-once";
 import { supabase } from "./supabase";
-import { friendlyError } from "./friendly-errors";
+import { friendlyError, orderPhotoError } from "./friendly-errors";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
@@ -105,7 +105,7 @@ export async function proofSignedUrl(storagePath: string): Promise<{ url?: strin
   if (PROTOTYPE_MODE) return proto.proofSignedUrl();
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(storagePath, 60 * 60);
   if (error) {
-    return { error: friendlyError(error.message) };
+    return { error: orderPhotoError(error.message) };
   }
   return { url: data?.signedUrl };
 }

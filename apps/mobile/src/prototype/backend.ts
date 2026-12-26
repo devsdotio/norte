@@ -42,6 +42,10 @@ import {
   type RiderIdentityInput,
   SettlementMode,
   type VehicleTier,
+  discountCentavos,
+  normalizePromoCode,
+  pickBestVoucher,
+  type VoucherKind,
 } from "@norte/shared";
 
 import { pesoFromCentavos } from "../features/shared/money";
@@ -58,6 +62,8 @@ import type { RiderPresenceRow } from "@/lib/rider-presence";
 import type { RiderProfileRow } from "@/lib/rider-profile";
 import type { RiderKycEvent } from "@/lib/rider-events";
 import type { RiderVehicleDetails } from "@/lib/rider-vehicle";
+import type { DeleteAccountResult } from "@/lib/account-deletion";
+import type { MyVoucher } from "@/lib/vouchers";
 
 import { protoDelay } from "./mode";
 import { SAMPLE_RIDERS, sampleErrandCustomer, sampleIncomingJobs } from "./mocks";
@@ -658,6 +664,7 @@ export async function quoteDelivery(input: {
     distanceSource: pickup ? "estimate" : "none",
     fareBasis: pickup ? PROTO_FARE.distanceBasis : "store_to_dropoff",
     expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+    ...protoVoucherPreview(fee),
     kind: input.kind,
     pickup,
     dropoff: input.dropoff,
@@ -1542,4 +1549,71 @@ export function itemPhotoPlaceholder(label: string): string {
     `<text x="120" y="128" font-family="sans-serif" font-size="22" text-anchor="middle" fill="#4A5578">${label}</text></svg>`;
   // Base64: React Native Web encodes a percent-encoded data address a second time, which breaks it.
   return `data:image/svg+xml;base64,${btoa(svg)}`;
+}
+
+// --- Customer vouchers (F9.1) -------------------------------------------------------------------------------
+// shortcut: the prototype previews a voucher on the fee but never reserves or spends it; the real lifecycle is SQL.
+const protoVouchers: MyVoucher[] = [];
+let protoWelcomeClaimed = false;
+
+function protoVoucherPreview(feeCentavos: number): { discountCentavos: number; voucherKind: VoucherKind | null } {
+  const usable = protoVouchers
+    .filter((v) => v.status === "issued")
+    .map((v) => ({ id: v.id, kind: v.kind, faceCentavos: v.faceCentavos, percentOff: v.percentOff ?? undefined, expiresAt: v.expiresAt }));
+  const best = pickBestVoucher(usable, feeCentavos, new Date());
+  if (!best) return { discountCentavos: 0, voucherKind: null };
+  return { discountCentavos: discountCentavos(feeCentavos, best.faceCentavos, best.percentOff), voucherKind: best.kind };
+}
+
+function protoIssue(kind: VoucherKind, faceCentavos: number, days: number, percentOff: number | null = null, id = nextId("voucher")) {
+  protoVouchers.unshift({
+    id,
+    kind,
+    status: "issued",
+    faceCentavos,
+    percentOff,
+    appliedCentavos: null,
+    expiresAt: new Date(Date.now() + days * 86_400_000).toISOString(),
+    errandId: null,
+  });
+}
+
+export async function fetchMyVouchers(): Promise<{ vouchers?: MyVoucher[]; error?: string }> {
+  await protoDelay();
+  return { vouchers: protoVouchers.map((v) => ({ ...v })) };
+}
+
+export async function claimWelcome(): Promise<number> {
+  await protoDelay();
+  if (protoWelcomeClaimed) return 0;
+  protoWelcomeClaimed = true;
+  const r = PHASE1_BOGO.rewards;
+  for (let i = 0; i < r.welcomeCount; i++) protoIssue("welcome", r.welcomeFaceCentavos, r.welcomeDays);
+  return r.welcomeCount;
+}
+
+/** Prototype codes: PASKO50 (50% off, up to ₱60) and BOGO15 (₱15 off). */
+export async function applyPromoCode(code: string): Promise<{ error?: string }> {
+  await protoDelay();
+  const c = normalizePromoCode(code);
+  const codes: Record<string, { face: number; pct: number | null }> = {
+    PASKO50: { face: 6000, pct: 50 },
+    BOGO15: { face: 1500, pct: null },
+  };
+  const found = codes[c];
+  if (!found) return { error: "That code doesn't work" };
+  if (protoVouchers.some((v) => v.kind === "promo_code" && v.id.endsWith(`-${c}`))) {
+    return { error: "You already used this code" };
+  }
+  protoIssue("promo_code", found.face, 14, found.pct, `${nextId("voucher")}-${c}`);
+  return {};
+}
+
+/**
+ * Account deletion, faked (F1.15): nothing is stored, so it always succeeds; the app then signs out as it would.
+ * The real refusals (open order, job, case, credit, top-up) come from account_delete and are tested there.
+ */
+export async function deleteAccount(): Promise<DeleteAccountResult> {
+  await protoDelay();
+  return { status: "deleted" };
 }

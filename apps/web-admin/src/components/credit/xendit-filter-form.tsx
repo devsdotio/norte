@@ -5,8 +5,8 @@ import { buttonClass } from "@/components/ui/button";
 import type { XenditFilter } from "@/lib/admin/xendit-filter";
 
 const fieldClass =
-  "h-9 rounded-xl border border-transparent bg-surface-muted px-2.5 text-xs text-ink shadow-well outline-none " +
-  "transition duration-fast focus:border-info focus:bg-surface-card focus:shadow-none focus:ring-4 focus:ring-info/15";
+  "h-9 rounded-xl border border-field bg-surface-card px-2.5 text-xs text-ink outline-none " +
+  "transition duration-fast focus:border-info focus:ring-4 focus:ring-info/15";
 
 /** A plain GET form: the filter lives in the URL, so it works without client code and can be shared. */
 export function XenditFilterForm({ filter, maxDay }: { filter: XenditFilter; maxDay: string }) {
@@ -17,7 +17,7 @@ export function XenditFilterForm({ filter, maxDay }: { filter: XenditFilter; max
         <label htmlFor="xendit-status" className="text-xs font-semibold text-ink">
           Status
         </label>
-        <select id="xendit-status" name="status" defaultValue={filter.status ?? ""} className={fieldClass}>
+        <select id="xendit-status" key={`status-${filter.status}`} name="status" defaultValue={filter.status ?? ""} className={fieldClass}>
           <option value="">All</option>
           {Object.values(TopupStatus).map((status) => (
             <option key={status} value={status}>
@@ -30,7 +30,7 @@ export function XenditFilterForm({ filter, maxDay }: { filter: XenditFilter; max
         <label htmlFor="xendit-day" className="text-xs font-semibold text-ink">
           Started on (Manila)
         </label>
-        <input id="xendit-day" name="day" type="date" max={maxDay} defaultValue={filter.day ?? ""} className={fieldClass} />
+        <input id="xendit-day" key={`day-${filter.day}`} name="day" type="date" max={maxDay} defaultValue={filter.day ?? ""} className={fieldClass} />
       </div>
       <button type="submit" className={buttonClass("outline", "sm")}>
         Filter

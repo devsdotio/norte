@@ -8,6 +8,7 @@ import {
 
 import { supabase } from "./supabase";
 import { friendlyError } from "./friendly-errors";
+import { stopRiderBackgroundLocation } from "./rider-background-location";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
@@ -104,6 +105,9 @@ export async function setRiderOnline(input: {
   if (error) {
     return { error: friendlyError(error.message) };
   }
+  // Offline now (the toggle, switching side, signing out): the background service stops with it (F5.3). Only after
+  // the server agreed: a failed go-offline leaves the rider online, still sharing.
+  if (!input.online) await stopRiderBackgroundLocation();
   return { presence: mapPresence(data as PresenceRpcRow) };
 }
 

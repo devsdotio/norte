@@ -178,7 +178,7 @@ select throws_ok(
   $$select public.rider_save_vehicle('ZZT 1234', 'OR1', 'CR1', 'Honda', 'Click', 'Black', null, null, null, 'T77-23-456789', (current_date - 1))$$,
   'P0001', 'This driver''s license has expired. Renew it before applying.', 'expired license refused on save');
 select throws_ok(
-  $$select public.rider_save_vehicle('ZZT 1234', 'OR1', 'CR1', 'Honda', 'Click', 'Black', null, null, null, 'T77-23-456789', (current_date + 7306))$$,
+  $$select public.rider_save_vehicle('ZZT 1234', 'OR1', 'CR1', 'Honda', 'Click', 'Black', null, null, null, 'T77-23-456789', ((now() at time zone 'Asia/Manila')::date + 7306))$$,
   'P0001', 'Check the license expiry date.', 'implausible expiry refused on save');
 select throws_ok(
   $$select public.rider_save_vehicle('Z1', 'OR1', 'CR1', 'Honda', 'Click', 'Black', null, null, null, 'T77-23-456789', '2035-01-01')$$,

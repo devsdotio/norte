@@ -11,8 +11,8 @@ import type { PaymentSettings } from "@/lib/admin/credit";
 import { minutesInput, paymentSettingsProblem } from "./payment-settings";
 
 const inputClass =
-  "h-10 w-full rounded-xl border border-transparent bg-surface-muted px-3 text-sm text-ink shadow-well outline-none " +
-  "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none " +
+  "h-10 w-full rounded-xl border border-field bg-surface-card px-3 text-sm text-ink outline-none " +
+  "transition duration-fast placeholder:text-ink-subtle focus:border-info " +
   "focus:ring-4 focus:ring-info/15 aria-[invalid=true]:border-danger";
 
 function pesos(centavos: number): string {
@@ -128,9 +128,9 @@ export function PaymentSettingsForm({ initial }: { initial: PaymentSettings }) {
 
       <fieldset className="grid gap-3 sm:grid-cols-3">
         <legend className="mb-2 text-sm font-semibold text-ink">Credit limits (₱)</legend>
-        {field("min-online", "Needed to go online", minOnline, setMinOnline, { inputMode: "decimal" })}
-        {field("topup-min", "Smallest top-up", topupMin, setTopupMin, { inputMode: "decimal" })}
-        {field("topup-max", "Largest top-up", topupMax, setTopupMax, { inputMode: "decimal" })}
+        {field("min-online", "Needed to go online", minOnline, setMinOnline, { inputMode: "decimal", placeholder: "e.g. 200" })}
+        {field("topup-min", "Smallest top-up", topupMin, setTopupMin, { inputMode: "decimal", placeholder: "e.g. 100" })}
+        {field("topup-max", "Largest top-up", topupMax, setTopupMax, { inputMode: "decimal", placeholder: "e.g. 5000" })}
         <p className="text-xs text-ink-muted sm:col-span-3">
           Raising the minimum doesn&apos;t take riders offline; it applies the next time they go online.
         </p>
@@ -140,7 +140,7 @@ export function PaymentSettingsForm({ initial }: { initial: PaymentSettings }) {
         <legend className="mb-2 text-sm font-semibold text-ink">How riders top up</legend>
         {toggle("xendit", "Pay with GCash (Xendit)", "Credit is added once Norte confirms the payment.", xenditOn, setXenditOn)}
         {toggle("manual", "Manual GCash", "Riders send GCash and type the reference; you approve.", manualOn, setManualOn)}
-        {field("expiry", "Xendit payment expiry (minutes)", expiry, setExpiry, { inputMode: "numeric" })}
+        {field("expiry", "Xendit payment expiry (minutes)", expiry, setExpiry, { inputMode: "numeric", placeholder: "e.g. 30" })}
         <p className="text-xs text-ink-muted sm:col-span-3">
           Expiry is 10 to 1,440 minutes and applies to new payments.{" "}
           {!xenditOn && !manualOn ? "With both off, riders can't top up." : null}

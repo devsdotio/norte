@@ -231,7 +231,7 @@ function RiderReviewCard({
   return (
     <li
       className={cn(
-        "grid animate-rise-in gap-4 rounded-2xl bg-surface-card p-4 shadow-well transition-opacity duration-slow lg:grid-cols-[230px_minmax(0,1fr)_210px]",
+        "grid animate-rise-in gap-4 rounded-2xl bg-surface-card p-4 shadow-rim transition-opacity duration-slow lg:grid-cols-[230px_minmax(0,1fr)_210px]",
         `stagger-${Math.min(index, 6)}`,
         isApproved && "opacity-60",
       )}
@@ -268,7 +268,7 @@ function RiderReviewCard({
         </p>
 
         {row.identity ? (
-          <dl className="mt-3 grid gap-2 rounded-xl bg-surface-lavender px-3 py-2.5 text-xs shadow-well">
+          <dl className="mt-3 grid gap-2 rounded-xl bg-surface-lavender px-3 py-2.5 text-xs shadow-rim">
             <div>
               <dt className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">Legal name</dt>
               <dd className="truncate text-sm font-semibold text-ink">{row.identity.legalName}</dd>
@@ -296,7 +296,7 @@ function RiderReviewCard({
         {row.statusNote ? <p className="mt-2 text-xs text-danger">Reason: {row.statusNote}</p> : null}
 
         {reuse.length > 0 ? (
-          <div className="mt-3 rounded-xl bg-danger-soft p-2.5 text-[11px] leading-4 text-danger shadow-well">
+          <div className="mt-3 rounded-xl bg-danger-soft p-2.5 text-[11px] leading-4 text-danger shadow-rim">
             <p className="flex items-center gap-1 font-semibold">
               <AlertTriangle aria-hidden className="h-3.5 w-3.5" />
               Possible duplicate account
@@ -337,7 +337,7 @@ function RiderReviewCard({
         </div>
 
         {docs.length === 0 ? (
-          <p className="rounded-xl bg-surface-muted px-3 py-6 text-center text-xs text-ink-subtle shadow-well">No uploads yet</p>
+          <p className="rounded-xl bg-surface-muted px-3 py-6 text-center text-xs text-ink-subtle shadow-rim">No uploads yet</p>
         ) : (
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-7">
             {docs.map((doc) => (
@@ -493,7 +493,7 @@ function DocTile({
         : "ring-transparent";
 
   return (
-    <div className={cn("group relative aspect-[4/5] overflow-hidden rounded-xl bg-surface-muted shadow-chip ring-2 transition-shadow duration-fast", ring)}>
+    <div className={cn("group relative aspect-[4/5] overflow-hidden rounded-xl bg-surface-muted shadow-rim ring-2 transition-shadow duration-fast", ring)}>
       <button
         type="button"
         onClick={onOpen}
@@ -515,7 +515,7 @@ function DocTile({
           onClick={onApprove}
           title={`Approve ${doc.label}`}
           aria-label={`Approve ${doc.label}`}
-          className="absolute left-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-surface-card text-success opacity-0 shadow-chip transition duration-fast hover:bg-success hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
+          className="absolute left-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-surface-card text-success opacity-0 shadow-rim transition duration-fast hover:bg-success hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
         >
           <Check aria-hidden className="h-3.5 w-3.5" strokeWidth={3} />
         </button>
@@ -543,7 +543,7 @@ function UnitSummary({ vehicle }: { vehicle?: RiderVehicleDetailsRow }) {
   ];
   const shown = items.filter(([, value], i) => i < 5 || value);
   return (
-    <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-surface-lavender px-3 py-2 text-xs shadow-well">
+    <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-surface-lavender px-3 py-2 text-xs shadow-rim">
       {shown.map(([label, value]) => (
         <div key={label} className="flex gap-1">
           <dt className="text-ink-muted">{label}</dt>

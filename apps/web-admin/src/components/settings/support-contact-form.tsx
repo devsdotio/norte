@@ -8,8 +8,8 @@ import { saveSupportContactAction } from "@/app/(admin)/settings/actions";
 import { Button } from "@/components/ui/button";
 
 const inputClass =
-  "h-10 w-full rounded-xl border border-transparent bg-surface-muted px-3 text-sm text-ink shadow-well outline-none " +
-  "transition duration-fast placeholder:text-ink-subtle focus:border-info focus:bg-surface-card focus:shadow-none " +
+  "h-10 w-full rounded-xl border border-field bg-surface-card px-3 text-sm text-ink outline-none " +
+  "transition duration-fast placeholder:text-ink-subtle focus:border-info " +
   "focus:ring-4 focus:ring-info/15 aria-[invalid=true]:border-danger";
 
 /** F7.4 — the support phone and Facebook link the app shows as "Contact Norte" buttons. Blank clears a value. */

@@ -39,6 +39,7 @@ import {
 } from "@/lib/rider-presence";
 import { fetchOwnRiderProfile, setRiderServiceToggles, type RiderProfileRow } from "@/lib/rider-profile";
 import { useLiveErrands } from "@/lib/use-live-errands";
+import { useRiderBackgroundLocation } from "@/lib/rider-background-location";
 import { useRiderLocationSync } from "@/lib/use-rider-location-sync";
 
 import { DeclineJobDialog } from "./DeclineJobDialog";
@@ -77,6 +78,9 @@ export type RiderWork = {
   setJobError: (jobId: string, message: string | null) => void;
   /** Why the position isn't reaching customers, while online. */
   locationProblem: string | null;
+  /** Offer "stay online with Norte closed" (Android, online, background location not allowed yet). */
+  offerBackgroundLocation: boolean;
+  allowBackgroundLocation: () => Promise<void>;
   refresh: () => Promise<void>;
   /** Re-reads jobs, and the balances a job changes. */
   jobsChanged: () => Promise<void>;
@@ -244,7 +248,15 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
 
   const onSyncError = useCallback((message: string) => setLocationProblem(message), []);
   const onSynced = useCallback(() => setLocationProblem(null), []);
-  useRiderLocationSync(online === true && kycApproved, onSyncError, onSynced);
+  // F5.3: on Android with "Allow all the time", a background service sends the position; otherwise the foreground
+  // watcher does, while the app is open.
+  const background = useRiderBackgroundLocation({
+    online,
+    kycApproved: profile === undefined ? null : kycApproved,
+    onProblem: onSyncError,
+    onOk: onSynced,
+  });
+  useRiderLocationSync(online === true && kycApproved && !background.running, onSyncError, onSynced);
 
   const area: RiderArea | null =
     profile === undefined
@@ -461,6 +473,8 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
     jobErrors,
     setJobError,
     locationProblem: online ? locationProblem : null,
+    offerBackgroundLocation: background.canOffer,
+    allowBackgroundLocation: background.allow,
     refresh,
     jobsChanged,
     stop,

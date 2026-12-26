@@ -1,8 +1,10 @@
 import { doorGoodsCentavos } from "@norte/shared";
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Card, KitButton, Notice, StatusPill, color, space, type } from "@/components/kit";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
+import { fetchRiderErrandDiscount, riderSplitLabel } from "@/lib/vouchers";
 
 import { formatCountdown } from "./catalog";
 import { CustomerLine } from "./CustomerLine";
@@ -46,6 +48,19 @@ export function IncomingJobCard({
   onAccept,
   onDecline,
 }: IncomingJobCardProps) {
+  // F9.1 (ADR-039): with a customer voucher, how the pay splits, before the rider accepts. A failed read shows no split.
+  const [voucherCentavos, setVoucherCentavos] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    void fetchRiderErrandDiscount(job.id).then((d) => {
+      if (!cancelled) setVoucherCentavos(d === "error" ? 0 : d);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [job.id, job.deliveryFeeCentavos]);
+  const split = riderSplitLabel(job.deliveryFeeCentavos + job.serviceFeeCentavos, voucherCentavos);
+
   const expired = remaining === 0;
   // Last minute: the timer turns red so it's noticed at a glance.
   const urgent = !expired && remaining != null && remaining <= 60;
@@ -90,6 +105,9 @@ export function IncomingJobCard({
         <CustomerLine customer={customer} />
         {/* Money facts as pills: the budget, who pays the store, and the new-customer cap, read in one line. */}
         <View style={styles.facts}>
+          {split ? (
+            <StatusPill tone="success" icon="pricetag-outline" label={split} accessibilityLabel={`You get ${split}`} />
+          ) : null}
           {isPadeliver ? (
             <StatusPill tone="success" icon="cube-outline" label="No cash to front" />
           ) : (

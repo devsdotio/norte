@@ -34,7 +34,7 @@ export function Notice({
   return (
     <div
       role={tone === "danger" ? "alert" : "status"}
-      className={cn("flex gap-3 rounded-2xl px-4 py-3 text-sm shadow-well animate-fade-in", t.box, className)}
+      className={cn("flex gap-3 rounded-2xl px-4 py-3 text-sm animate-fade-in", t.box, className)}
     >
       <Icon aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="min-w-0 flex-1">
@@ -63,12 +63,12 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "mt-6 flex flex-col items-center rounded-2xl bg-surface-lavender px-6 py-10 text-center shadow-well",
+        "mt-4 flex flex-col items-center rounded-xl bg-surface-lavender px-6 py-6 text-center",
         className,
       )}
     >
       {Icon ? (
-        <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-card bg-sheen-light text-info shadow-chip">
+        <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-surface-card text-info">
           <Icon aria-hidden className="h-5 w-5" />
         </span>
       ) : null}

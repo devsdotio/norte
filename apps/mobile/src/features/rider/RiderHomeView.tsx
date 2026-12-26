@@ -56,6 +56,9 @@ export type RiderHomeViewProps = {
   onOpenPast: () => void;
   error: string | null;
   locationProblem: string | null;
+  /** Offer background location (F5.3): Android, online, "Allow all the time" not given yet. */
+  offerBackgroundLocation?: boolean;
+  onAllowBackgroundLocation?: () => void;
   /** Both services are off, so no job can reach this rider. */
   servicesOff: boolean;
   onOpenAccount: () => void;
@@ -111,6 +114,18 @@ export function RiderHomeView(p: RiderHomeViewProps) {
     >
       {p.error ? <Notice key="error">{p.error}</Notice> : null}
       {p.locationProblem ? <Notice key="location">{`Customers can't see where you are. ${p.locationProblem}`}</Notice> : null}
+      {p.offerBackgroundLocation ? (
+        // Google Play's prominent disclosure: say what is collected and when before asking for "all the time".
+        <Card key="background-location" flush>
+          <ListRow
+            icon="location-outline"
+            label="Stay online with Norte closed"
+            detail={`While you're online, Norte uses your location even when the app is closed or not in use, so customers near you can book you. Tap, then choose "Allow all the time". Without it, customers stop seeing you ${PHASE1_BOGO.riderLocationMaxAgeMinutes} minutes after you leave the app.`}
+            divider={false}
+            onPress={p.onAllowBackgroundLocation}
+          />
+        </Card>
+      ) : null}
       {p.servicesOff ? (
         <Card key="services" flush>
           <ListRow

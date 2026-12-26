@@ -55,10 +55,11 @@ export function mapBudgetRequest(row: BudgetRequestDbRow): BudgetRequest {
   };
 }
 
-/** About what the customer pays at the door if they approve (no tip). */
+/** About what the customer pays at the door if they approve (no tip). `discountCentavos`: their voucher on the errand (F9.1). */
 export function budgetDoorEstimateCentavos(
   errand: { kind: RequestKind; settlementMode: SettlementMode; deliveryFeeCentavos: number },
   request: BudgetRequest,
+  discountCentavos = 0,
 ): number {
   return doorSettlementDueCentavos({
     goodsCentavos: doorGoodsCentavos({
@@ -66,7 +67,7 @@ export function budgetDoorEstimateCentavos(
       settlementMode: errand.settlementMode,
       goodsCentavos: request.requestedCentavos,
     }),
-    deliveryFeeCentavos: errand.deliveryFeeCentavos,
+    deliveryFeeCentavos: Math.max(0, errand.deliveryFeeCentavos - discountCentavos),
     serviceFeeCentavos: request.serviceFeeCentavos,
   });
 }

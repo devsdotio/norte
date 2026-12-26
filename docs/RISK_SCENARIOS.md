@@ -35,9 +35,11 @@ feature adds a new way to fail, and update the status when a test lands.**
 | M11 | Receipt photo from another day or store | Inflated goods total | Camera-only receipt; ops sees photo; mismatch flow F6.5 | — | ⬜ |
 | M12 | Same GCash reference used for two top-ups | Credit for nothing | Reference claimable once; admin approves | SQL `rider_credit` | ✅ |
 | M13 | Top-up approved twice by a double click | Double credit | One ledger row | race `top-up approved twice` | ✅ |
-| M14 | Reward used on two errands (planned, ADR-039) | Budget leak | Reserve on create, spend on delivery, release on cancel | SQL + race (planned) | ⬜ |
-| M15 | Two errands claim the last of the reward budget | Overspend | Budget committed under a lock | race (planned) | ⬜ |
-| M16 | Discount leaves the rider short at the door | Rider earns less | Promo credit equals the discount; commission on the full fee | SQL (planned) | ⬜ |
+| M14 | Reward used on two errands (ADR-039) | Budget leak | Reserve on create (guarded update), spend on delivery, release on cancel | SQL `customer_vouchers`; race test planned (needs Docker) | ✅ |
+| M15 | Two errands claim the last of the reward budget | Overspend | Budget month locked `for update` on issue; every budget writer locks months before vouchers | SQL `customer_vouchers`; race test planned (needs Docker) | 🔶 |
+| M16 | Discount leaves the rider short at the door | Rider earns less | Promo credit equals the discount; commission on the full fee; one `promo` row per errand (unique index) | SQL `customer_vouchers` | ✅ |
+| M17 | One voucher used on two orders (double tap, two phones, replayed quote) | Norte pays twice | Reserve is a guarded `update … where status = 'issued'` + unique index per errand; refused with "Your promo changed" | SQL `customer_vouchers` (sequential; race test needs Docker) | 🔶 |
+| M18 | Promo code guessed or over-redeemed | Budget drained | Server-made 8-char codes, 5 wrong tries an hour, code row locked, one use per customer, `max_uses` | SQL `customer_vouchers` | ✅ |
 
 ## Permissions
 
@@ -87,7 +89,7 @@ feature adds a new way to fail, and update the status when a test lands.**
 | U4 | Wrong pin on purpose to lower the fee | Rider underpaid | 150 m rule, max distance, "Pin was wrong" report, flag after 2 (ADR-031) | SQL `fare_guards_service_fee`, `proof_of_delivery` | ✅ |
 | U5 | Rider claims "item not available" to drop a job (planned) | Customer left waiting | Customer must confirm cancel by agreement; recorded on the rider (ADR-038) | SQL (planned) | ⬜ |
 | U6 | Harassment in chat | Safety | Report → ops queue in admin with the chat; suspend the rider or customer | SQL `errand_chat`; the admin screen not yet clicked through | 🔶 |
-| U7 | One person, two customer accounts (new phone) | Starter cap and welcome promo twice | Phone OTP; referral needs a never-seen phone (hash kept on delete) | SQL (planned) | ⬜ |
+| U7 | One person, two customer accounts (new phone) | Starter cap and welcome promo twice | Phone OTP; welcome and new-customer codes once per peppered phone hash (`voucher_identity_claims`); ops report flags drop-off spots shared by 3+ welcome users (SIM farms) | SQL `customer_vouchers` | 🔶 |
 | U8 | Rider shares an account or KYC photos | Unverified rider | One account per person, duplicate flags (ADR-018) | SQL `rider_trust_lock`, `kyc_review` | ✅ |
 | U9 | Retaliation ratings (planned) | Unfair badges | Blind ratings; ops decides on low ratings (ADR-040) | SQL (planned) | ⬜ |
 

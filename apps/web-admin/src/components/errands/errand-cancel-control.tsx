@@ -55,6 +55,7 @@ export function ErrandCancelControl({ errandId }: { errandId: string }) {
         onChange={setNote}
         label="Reason for cancelling this errand"
         placeholder="e.g. Rider not answering for 40 min; customer refunded"
+        prompts={["The rider stopped answering.", "The customer asked Norte to cancel.", "The store is closed or out of stock."]}
         minChars={OPS_CANCEL_NOTE_MIN_CHARS}
         hint="The customer and rider can see this. If the rider already paid for goods, the errand moves to To settle."
       />
