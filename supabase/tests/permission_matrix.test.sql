@@ -172,6 +172,9 @@ insert into expected_fn (name, class) values
   ('rider_profiles_guard_kyc_purge', 'internal'), -- F1.16 trigger (20260108090000)
   ('rider_kyc_guard_purge', 'internal'),        -- F1.16 trigger (20260108090000)
   ('kyc_purge_dispatch', 'internal'),           -- F1.16 cron: pg_net call to purge-photos {job: kyc} (20260108090000)
+  ('admin_monitoring_snapshot', 'service'),     -- F7.8: admin Monitoring page snapshot (20260109090000)
+  ('monitoring_purge_cron_history', 'internal'), -- F7.8 cron: keeps 14 days of cron history (20260109090000)
+  ('monitoring_clean_message', 'internal'),     -- F7.8: first line, masked tokens (20260109090000)
   ('push_enqueue', 'internal'),
   ('push_on_errand_change', 'internal'),
   ('expire_stale_jobs', 'internal'),          -- F2.3: timeouts sweep, pg_cron (20251221090000)

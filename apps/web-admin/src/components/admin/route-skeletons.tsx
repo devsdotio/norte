@@ -184,6 +184,22 @@ export function PromosSkeleton() {
   );
 }
 
+export function MonitoringSkeleton() {
+  return (
+    <div role="status" aria-live="polite">
+      <span className="sr-only">Loading monitoring…</span>
+      <HeaderSkeleton section="Admin" title="Monitoring" stats={4} />
+      {[0, 1].map((i) => (
+        <Card key={i} className="mb-4">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="mt-3 h-3 w-96 max-w-full" />
+          <TableSkeleton columns={["Job", "Runs", "Last run", "Last 24 hours", "Status"]} rows={4} />
+        </Card>
+      ))}
+    </div>
+  );
+}
+
 const BY_ROUTE: Record<string, () => React.ReactElement> = {
   "/": DashboardSkeleton,
   "/kyc": KycSkeleton,
@@ -194,6 +210,7 @@ const BY_ROUTE: Record<string, () => React.ReactElement> = {
   "/topups": TopupsSkeleton,
   "/settings": SettingsSkeleton,
   "/promos": PromosSkeleton,
+  "/monitoring": MonitoringSkeleton,
 };
 
 /** The skeleton for a sidebar destination, or null if there isn't one. */

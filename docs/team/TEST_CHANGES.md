@@ -9,6 +9,7 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-26 · `supabase/tests/permission_matrix.test.sql` · expected functions list · three rows added for 20260109090000 (`admin_monitoring_snapshot` service, `monitoring_purge_cron_history` and `monitoring_clean_message` internal). No row or assertion changed
 - 2026-12-25 · `supabase/tests/permission_matrix.test.sql` · expected functions list · eight rows added for 20260108090000 (`kyc_purge_candidates`, `kyc_purge_begin`, `kyc_purge_finish` service; `kyc_purge_due`, `kyc_purge_in_progress`, `kyc_purge_dispatch` and the two guard triggers internal). No assertion changed
 
 - 2026-12-25 · `packages/shared/src/domain/kyc-events.test.ts` · "matches the rider_kyc_events check constraint" · `kyc_purged` added to the expected list: the constraint gained the event in 20260108090000 (F1.16). Deliberate; nothing removed
