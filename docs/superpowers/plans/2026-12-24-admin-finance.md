@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- **Updated 2026-12-26:** vouchers are merged, F7.7 went to photo retention so this is F7.8, and the branch sits on `xyp/admin-ui-ux-audit` (flat admin, ADR-059). No `loading.tsx` for the page; `allRows` lives in `lib/admin/paged.ts`.
+- **Updated 2026-12-26:** vouchers are merged, F7.7 went to photo retention so this is F7.8, and the branch sits on `xyp/admin-ui-ux-audit` (flat admin, ADR-061). No `loading.tsx` for the page; `allRows` lives in `lib/admin/paged.ts`.
 - Branch `xyp/admin-finance`; PR with `--base staging`. No AI attribution lines in commits or the PR.
 - Money is `bigint` centavos. Months are Asia/Manila, keyed `YYYY-MM-01`.
 - Writes only through `SECURITY DEFINER` functions with `set search_path = ''`, granted to `service_role` only.

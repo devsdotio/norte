@@ -4,7 +4,7 @@ import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Admin button: the mobile KitButton's variants, drawn flat (ADR-059).
+ * Admin button: the mobile KitButton's variants, drawn flat (ADR-061).
  *
  *   primary  graphite — the usual action
  *   accent   Sunset Coral with graphite text — the one call to action per page
