@@ -32,6 +32,9 @@ Changing only the search on a page through a link (Riders Previous / Next and Cl
 - Another admin's change doesn't clear this admin's kept pages.
 - React error #418 with 8 pages loading at once is rarer (1 of 32 loads, `staging` 9 of 64) but not gone.
 
+- Committed as `cbf20a5` and pushed on 2026-12-26.
+- Admin finance page: built the same day, see `2026-12-26-torresypther-admin-finance.md`.
+
 ## Verification
 - `pnpm typecheck`, lint (0 errors, the 2 known warnings), 129 admin unit tests and the production build pass.
 

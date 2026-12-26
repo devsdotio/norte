@@ -97,6 +97,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F7.6 | Rider top-up approval (GCash reference number) + credit adjustments with reason (ADR-028) | Admin | 1 | [x] |
 | F7.7 | Order photo retention: receipts, proofs, item and chat photos removed 90 days after the errand ends | Ops | 1 | [x] |
 | F7.8 | Admin Monitoring page: app problems (Sentry), background jobs, notifications, Xendit checks, backend calls, read live (ADR-060) | Admin | 1 | [~] |
+| F7.9 | Admin finance: monthly income, expenses, net and growth, hand-entered expenses, CSV (ADR-063). Built, migration not on hosted yet | Ops | 1 | [~] |
 
 ## 1.8 Merchant commerce (Phase 2 — from concept blueprint, ADR-019)
 
