@@ -1,3 +1,4 @@
+import { STORE_RULES, orderByPopularity } from "@norte/shared";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -46,8 +47,17 @@ export default function CustomerHomeScreen() {
 
   const directory = useStoreDirectory();
   const stores = useMemo(
-    () => (directory.stores ?? []).filter((s) => s.status === "listed" && (category == null || s.category === category)),
-    [directory.stores, category],
+    // Popular across Bogo first (F2.7), then by name.
+    () =>
+      orderByPopularity(
+        (directory.stores ?? []).filter((s) => s.status === "listed" && (category == null || s.category === category)),
+        directory.popularIds,
+      ),
+    [directory.stores, directory.popularIds, category],
+  );
+  const popularBadged = useMemo(
+    () => new Set(directory.popularIds.slice(0, STORE_RULES.popularBadged)),
+    [directory.popularIds],
   );
 
   const openRequest = () => router.push("/request" as Href);
@@ -161,7 +171,12 @@ export default function CustomerHomeScreen() {
             contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm }}
           >
             {stores.map((s) => (
-              <StoreCard key={s.id} store={s} onPress={() => router.push(`/store/${s.id}` as Href)} />
+              <StoreCard
+                key={s.id}
+                store={s}
+                popular={popularBadged.has(s.id)}
+                onPress={() => router.push(`/store/${s.id}` as Href)}
+              />
             ))}
           </ScrollView>
         )}

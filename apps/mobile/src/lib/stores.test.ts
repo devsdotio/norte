@@ -13,7 +13,7 @@ vi.mock("@/prototype/mode", () => ({
 }));
 vi.mock("@/prototype/backend", () => ({}));
 
-const { addStore, fetchRecentStoreIds, fetchStores, mapStore, setErrandStore } = await import("./stores");
+const { addStore, fetchPopularStoreIds, fetchRecentStoreIds, fetchStores, mapStore, setErrandStore } = await import("./stores");
 
 // EWKB hex for POINT(124 11.05) with SRID 4326, as PostgREST returns a geography column.
 const POINT = "0101000020E61000000000000000005F409A99999999192640";
@@ -73,15 +73,35 @@ describe("fetchStores", () => {
 });
 
 describe("recent stores", () => {
-  it("are empty when they can't be read (the search still works)", async () => {
+  it("are unknown when they can't be read (the search still works; a saved copy may stand in)", async () => {
     db.rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
-    expect(await fetchRecentStoreIds()).toEqual([]);
+    expect(await fetchRecentStoreIds()).toBeNull();
   });
 
   it("keep the server's order", async () => {
     db.rpc.mockResolvedValue({ data: [{ ...ROW, id: "b" }, { ...ROW, id: "a" }], error: null });
     expect(await fetchRecentStoreIds()).toEqual(["b", "a"]);
     expect(db.rpc).toHaveBeenCalledWith("customer_recent_stores");
+  });
+});
+
+describe("popular stores", () => {
+  it("ask for this zone and come back in rank order, ids only", async () => {
+    db.rpc.mockResolvedValue({
+      data: [
+        { store_id: "b", rank: 2 },
+        { store_id: "a", rank: 1 },
+        { store_id: null, rank: 3 },
+      ],
+      error: null,
+    });
+    expect(await fetchPopularStoreIds()).toEqual(["a", "b"]);
+    expect(db.rpc).toHaveBeenCalledWith("popular_stores", { p_zone_slug: "bogo-city" });
+  });
+
+  it("are unknown when they can't be read (Home shows stores by name)", async () => {
+    db.rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+    expect(await fetchPopularStoreIds()).toBeNull();
   });
 });
 

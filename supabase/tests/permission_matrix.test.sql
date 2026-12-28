@@ -210,6 +210,7 @@ insert into expected_fn (name, class) values
   ('admin_save_store', 'service'),            -- F2.7
   ('admin_review_store', 'service'),          -- F2.7
   ('stores_hide_deleted_customer', 'internal'),  -- F2.7: trigger, account deletion hides pending stores
+  ('popular_stores', 'client'),                -- F2.7 ranking: Home's popular stores (20260116090000)
   ('rider_flag_handoff_problem', 'client'),
   ('handoff_code_needed', 'client'),
   ('errand_needs_handoff_code', 'internal'),

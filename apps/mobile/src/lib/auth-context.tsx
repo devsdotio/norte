@@ -19,6 +19,7 @@ import { fetchOwnRiderPresence, setRiderOnline } from "./rider-presence";
 import { signOutSteps } from "./sign-out";
 import { clearPlaceSkipped } from "./customer-address";
 import { clearRecentOrders } from "./recent-orders";
+import { clearStoreCache } from "./store-cache";
 import { fetchOwnCustomerProfile, type CustomerProfile } from "./customer-profile";
 import { supabase, supabaseConfigured } from "./supabase";
 import { friendlyOtpVerifyError, friendlyPhoneAuthError, toE164Philippines } from "./phone";
@@ -195,6 +196,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (userId) await clearPlaceSkipped(userId);
       // Recent orders stay on the phone only while this account is signed in.
       if (userId) await clearRecentOrders(userId);
+      // So is the saved store directory (F2.7).
+      if (userId) await clearStoreCache(userId);
       if (PROTOTYPE_MODE) {
         setSession(null);
         return;
