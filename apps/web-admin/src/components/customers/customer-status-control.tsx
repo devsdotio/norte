@@ -49,7 +49,7 @@ function SuspendDialog({ customerId, name, onClose }: Props & { onClose: () => v
     <FormDialog
       icon={<Ban />}
       title={`Suspend ${name}?`}
-      description="They can't order until you reinstate them."
+      description="They can't order until you reinstate them. Their orders still waiting for a rider are cancelled; an order a rider already accepted carries on, so cancel it on Errands if needed."
       submitLabel="Suspend customer"
       tone="danger"
       canSubmit={reason.trim().length >= CUSTOMER_SUSPEND_REASON_MIN_CHARS}

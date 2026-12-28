@@ -131,6 +131,7 @@ insert into expected_fn (name, class) values
   ('profiles_guard_deletion', 'internal'),        -- F1.15 (20260106090000)
   ('rider_profiles_guard_deletion', 'internal'),  -- F1.15 (20260106090000)
   ('refuse_deleted_profile', 'internal'),         -- F1.15: no new business with a deleted account (20260106090000)
+  ('errands_guard_suspended_customer', 'internal'), -- F1.11: no rider for a suspended customer's order (20260118090000)
   ('profiles_lock_rider_name', 'internal'),
   ('profiles_prevent_self_role_change', 'internal'),
   ('rider_credit_ledger_append_only', 'internal'),
