@@ -28,7 +28,7 @@ type StorePickerProps = {
 };
 
 /**
- * "Saan bibili?" with a store in mind (F2.7): the customer's recent stores, then a search over the listed ones.
+ * "Saan bibili?" with a store in mind (F2.7): the customer's usual stores, then a search over the listed ones.
  * Picking one sets the store pin and name; "Not on the list?" falls back to pinning it by hand.
  */
 export function StorePicker({ directory, picked, onPick, onClear, onPinOwn }: StorePickerProps) {
@@ -90,14 +90,14 @@ export function StorePicker({ directory, picked, onPick, onClear, onPinOwn }: St
           </Text>
         ) : (
           <View>
-            {showingRecents ? <Text style={styles.heading}>Recent and listed stores</Text> : null}
+            {showingRecents ? <Text style={styles.heading}>Your usual stores first</Text> : null}
             {shown.map((store) => (
               <ListRow
                 key={store.id}
                 icon={storeLook(store.category).icon}
                 label={store.name}
                 detail={storeDetail(store)}
-                right={recentSet.has(store.id) ? <Text style={styles.badge}>Recent</Text> : undefined}
+                right={recentSet.has(store.id) ? <Text style={styles.badge}>Usual</Text> : undefined}
                 onPress={() => onPick(store)}
                 accessibilityHint="Buy from this store"
               />

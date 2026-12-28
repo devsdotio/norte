@@ -47,9 +47,34 @@ export const STORE_RULES = {
   customerAddsPerDay: 5,
   /** How far the errand's store pin may be from the store (`customer_set_errand_store`). */
   pinMatchMeters: 150,
-  /** Recent stores shown first in the search (`customer_recent_stores`). */
+  /**
+   * The customer's usual stores shown first in the search (`customer_recent_stores`): theirs only, the stores they
+   * ordered from most often, the latest first on a tie.
+   */
   recentShown: 5,
+  /** Popular in the zone (`popular_stores`): delivered errands of the last 30 days... */
+  popularWindowDays: 30,
+  /** ...from at least 2 different customers, so no store is "popular" because of one person. */
+  popularMinCustomers: 2,
+  /** How many stores on Home get the "Popular" badge. */
+  popularBadged: 3,
 } as const;
+
+/**
+ * Listed stores for Home: the popular ones first, in the server's order (`popular_stores`), then the rest by name.
+ * A popular id that isn't in `stores` (hidden since) is skipped.
+ */
+export function orderByPopularity<T extends { id: string; name: string }>(stores: T[], popularIds: string[]): T[] {
+  const rank = new Map(popularIds.map((id, i) => [id, i]));
+  return [...stores].sort((a, b) => {
+    const ra = rank.get(a.id);
+    const rb = rank.get(b.id);
+    if (ra != null && rb != null) return ra - rb;
+    if (ra != null) return -1;
+    if (rb != null) return 1;
+    return a.name.localeCompare(b.name);
+  });
+}
 
 export function isStoreCategory(value: unknown): value is StoreCategory {
   return typeof value === "string" && (STORE_CATEGORY_VALUES as readonly string[]).includes(value);

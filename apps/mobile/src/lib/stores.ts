@@ -1,4 +1,4 @@
-import { isStoreCategory, parseEwkbPoint, type LatLng, type StoreCategory, type StoreStatus } from "@norte/shared";
+import { PHASE1_BOGO, isStoreCategory, parseEwkbPoint, type LatLng, type StoreCategory, type StoreStatus } from "@norte/shared";
 
 import { friendlyError } from "./friendly-errors";
 import { supabase } from "./supabase";
@@ -68,12 +68,29 @@ export async function fetchStore(id: string): Promise<{ store?: DirectoryStore |
   return { store: data ? mapStore(data as StoreDbRow) : null };
 }
 
-/** The stores on the customer's latest delivered errands, newest first. Empty when they can't be read. */
-export async function fetchRecentStoreIds(): Promise<string[]> {
+/**
+ * The customer's usual stores (their own delivered errands only): the ones they ordered from most often first.
+ * null when they can't be read (the search still works; a saved copy may stand in).
+ */
+export async function fetchRecentStoreIds(): Promise<string[] | null> {
   if (PROTOTYPE_MODE) return proto.fetchRecentStoreIds();
   const { data, error } = await supabase.rpc("customer_recent_stores");
-  if (error) return [];
+  if (error) return null;
   return mapRows(data).map((s) => s.id);
+}
+
+/**
+ * Popular listed stores across Bogo, most ordered first (last 30 days, at least 2 customers; ids only).
+ * null when they can't be read: Home then shows the stores by name.
+ */
+export async function fetchPopularStoreIds(): Promise<string[] | null> {
+  if (PROTOTYPE_MODE) return proto.fetchPopularStoreIds();
+  const { data, error } = await supabase.rpc("popular_stores", { p_zone_slug: PHASE1_BOGO.zoneSlug });
+  if (error) return null;
+  return ((data ?? []) as { store_id: unknown; rank: unknown }[])
+    .filter((row) => typeof row.store_id === "string")
+    .sort((a, b) => Number(a.rank) - Number(b.rank))
+    .map((row) => row.store_id as string);
 }
 
 /** Adds a store the customer named and pinned. It is pending: theirs to use now, everyone's once ops list it. */

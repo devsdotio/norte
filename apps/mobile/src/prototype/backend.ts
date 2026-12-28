@@ -1717,6 +1717,11 @@ export async function fetchRecentStoreIds(): Promise<string[]> {
   return [...protoRecentStoreIds];
 }
 
+export async function fetchPopularStoreIds(): Promise<string[]> {
+  await protoDelay();
+  return ["ps-cogon-market", "ps-fresh-mart"];
+}
+
 export async function addStore(input: {
   name: string;
   category: ProtoStore["category"];
