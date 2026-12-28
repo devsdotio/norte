@@ -72,7 +72,7 @@ These have to be true first, or the run tests the wrong thing.
 | C9 | Writes to the rider once they accept, gets a push for the answer with Norte closed, and can report a message | 🧪 SQL `errand_chat` | SQL + Phone | F5.5 |
 | C10 | A new customer gets the welcome vouchers (gift box), one applies to the fee at the rider picker and the door | 🧪 SQL `customer_vouchers`; needs P7 | Phone | F9.1 |
 | C11 | Reports a problem within 48 hours of delivery (note, photos); sees the outcome and gets a push when ops close it | 🧪 SQL `problem_reports`; admin side needs P2 | Phone + Admin | F7.4 |
-| C12 | Deletes the account from Account; refused with an open order | 🧪 SQL `account_deletion`, `account_delete_reward_budget` | Phone | F1.15 |
+| C12 | Deletes the account from Account; refused with an open order, or while ops have the account on hold ("Contact Norte support") | 🧪 SQL `account_deletion`, `account_delete_reward_budget`, `account_delete_suspended` | Phone | F1.15 |
 
 ## Ops
 

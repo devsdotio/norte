@@ -26,6 +26,7 @@ export const BLOCK_CODES = [
   "credit_left",
   "credit_owed",
   "topup_pending",
+  "customer_on_hold",
 ] as const;
 
 export const ERRORS = {
@@ -33,6 +34,9 @@ export const ERRORS = {
   confirm: "Confirm that you want to delete your account.",
   admin: "Admin accounts are deleted by Norte, not from the app.",
   notFound: "We couldn't find your account. Contact Norte to delete it.",
+  // Sent with the customer_on_hold block too: app builds from before 20260119090000 don't know the code and show
+  // this instead. Same words as @norte/shared accountDeletionBlockMessage.customer_on_hold.
+  onHold: "Your account is on hold, so it can't be deleted yet. Contact Norte support to sort it out, then try again.",
   generic: "We couldn't delete your account. Check your connection and try again.",
 } as const;
 
@@ -140,6 +144,7 @@ export async function handleDelete(request: Request, deps: DeleteDeps): Promise<
   const code = rpc.ok && typeof rpc.body === "string" ? rpc.body : null;
   deps.log(`${TAG} ${userId} account_delete: ${rpc.status} ${code ?? "no code"}`);
 
+  if (code === "customer_on_hold") return json({ result: code, error: ERRORS.onHold }, 409);
   if (code && (BLOCK_CODES as readonly string[]).includes(code)) return json({ result: code }, 409);
   if (code === "admin_account") return json({ error: ERRORS.admin }, 403);
   if (code === "not_found") return json({ error: ERRORS.notFound }, 404);

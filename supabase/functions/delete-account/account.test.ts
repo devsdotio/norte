@@ -90,6 +90,14 @@ describe("delete-account", () => {
     assert.equal(seen.length, 2, "no auth delete");
   });
 
+  it("returns a customer on hold as a 409 block, so they are sent to support (20260119090000)", async () => {
+    const { deps, seen } = fakeSupabase({ rpc: [200, "customer_on_hold"] });
+    const res = await handleDelete(post(), deps);
+    assert.equal(res.status, 409);
+    assert.deepEqual(await res.json(), { result: "customer_on_hold", error: ERRORS.onHold });
+    assert.equal(seen.length, 2, "no auth delete");
+  });
+
   it("tries the login step a second time before giving up", async () => {
     let calls = 0;
     const { deps, seen } = fakeSupabase();

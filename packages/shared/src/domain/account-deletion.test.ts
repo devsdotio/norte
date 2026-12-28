@@ -11,7 +11,7 @@ import {
 } from "./account-deletion";
 
 const migration = readFileSync(
-  fileURLToPath(new URL("../../../../supabase/migrations/20260106090000_account_deletion.sql", import.meta.url)),
+  fileURLToPath(new URL("../../../../supabase/migrations/20260119090000_account_delete_refuses_on_hold.sql", import.meta.url)),
   "utf8",
 );
 const edgeFunction = readFileSync(
@@ -31,6 +31,14 @@ describe("account deletion blocks", () => {
     for (const code of ACCOUNT_DELETION_BLOCKS) {
       expect(accountDeletionBlockMessage[code]).toMatch(/try again/);
     }
+  });
+
+  it("sends a customer on hold to Norte support", () => {
+    expect(isAccountDeletionBlock("customer_on_hold")).toBe(true);
+    expect(accountDeletionBlockMessage.customer_on_hold).toMatch(/on hold/);
+    expect(accountDeletionBlockMessage.customer_on_hold).toMatch(/Norte support/);
+    // Older apps show the Edge Function's own copy of this sentence: keep the two the same.
+    expect(edgeFunction).toContain(JSON.stringify(accountDeletionBlockMessage.customer_on_hold));
   });
 
   it("recognises only known codes", () => {
