@@ -32,6 +32,8 @@ on conflict (month) do nothing;
 insert into public.customer_vouchers (id, customer_id, kind, face_centavos, budget_month, expires_at)
 values ('00000000-0000-4000-8000-000000011501', '00000000-0000-4000-8000-0000000115c1', 'welcome', 2000,
   public.reward_month(), now() + interval '30 days');
+-- Counted against the month as voucher_issue does (committed = open face value), so deleting can release it.
+update public.reward_budget_months set committed_centavos = committed_centavos + 2000 where month = public.reward_month();
 
 -- 1. Who may call it ----------------------------------------------------------------------------------------
 select ok(not has_function_privilege('anon', 'public.account_delete(uuid)', 'execute')
