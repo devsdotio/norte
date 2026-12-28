@@ -1,6 +1,6 @@
 /**
  * Account deletion (F1.15, ADR-054). The delete-account Edge Function answers with one of these codes; the
- * database function `account_delete` (20260106090000) decides them. Deletion is immediate and anonymises the
+ * database function `account_delete` (20260106090000, last redefined in 20260119090000) decides them. Deletion is immediate and anonymises the
  * account in place: orders, chat, earnings and payments stay as history without the name or phone.
  */
 
@@ -12,6 +12,7 @@ export const ACCOUNT_DELETION_BLOCKS = [
   "credit_left",
   "credit_owed",
   "topup_pending",
+  "customer_on_hold",
 ] as const;
 
 export type AccountDeletionBlock = (typeof ACCOUNT_DELETION_BLOCKS)[number];
@@ -30,6 +31,9 @@ export const accountDeletionBlockMessage: Record<AccountDeletionBlock, string> =
   credit_owed: "Your commission credit is below zero. Contact Norte to settle it, then try again.",
   topup_pending:
     "A top-up is still being checked, or a GCash payment ended less than a day ago. Wait a day, then try again.",
+  // 20260119090000: a customer ops put on hold (audit 2026-12-28 §2 #3).
+  customer_on_hold:
+    "Your account is on hold, so it can't be deleted yet. Contact Norte support to sort it out, then try again.",
 };
 
 /** The word typed to confirm, so the button can't be pressed by accident. */
