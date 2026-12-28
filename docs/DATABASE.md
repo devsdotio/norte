@@ -115,7 +115,7 @@ Names are normative for first migrations; extend via `docs/MODULES.md` checklist
 | `push_settings` | **Built**: one row, the `send-push` URL and the secret pg_net sends; no access for apps or the service key. Empty = push off |
 | `zone_service_fee_bands` | Versioned Pabili service-fee bands per zone (`up_to_goods_centavos`, `fee_centavos`), like `zone_fare_config` (ADR-029); quotes and errands gain `service_fee_centavos` |
 
-### 3c. Maps, stores, rewards (planned, ADR-035–040)
+### 3c. Maps, stores, rewards (ADR-035–040; stores built 2026-12-28, F2.7)
 
 | Table | Purpose |
 |-------|---------|

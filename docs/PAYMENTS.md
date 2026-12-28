@@ -4,7 +4,7 @@ Canonical rules for **how money moves** on Norte. Code must use `SettlementMode`
 
 ## Product loop (reminder)
 
-Customer creates an errand (fee quoted and locked) → **picks a rider** (or, planned, asks for the **fastest rider**, ADR-027) → rider **confirms** (float is reserved; commission credit held — planned, ADR-028) → rider fulfills (buy and/or pickup) → drop-off photo (planned, ADR-031) → customer pays per settlement mode below → commission is deducted from the rider's credit (planned; today it is only recorded).
+Customer creates an errand (fee quoted and locked) → **picks a rider** (or asks for the **fastest rider**, ADR-027, F2.8) → rider **confirms** (float is reserved; commission credit held, ADR-028) → rider fulfills (buy and/or pickup) → drop-off photo (planned, ADR-031) → customer pays per settlement mode below → commission is deducted from the rider's credit (planned; today it is only recorded).
 
 ## Three request kinds
 
@@ -26,7 +26,7 @@ Customer creates an errand (fee quoted and locked) → **picks a rider** (or, pl
 
 1. Rider carries physical cash (“cash on hand”).
 2. Rider pays the store.
-3. On delivery, customer pays **actual goods** (per receipt) + **delivery fee** (the quoted, distance-based fee locked on the errand — see "Delivery fee" below) + **service fee** (if the zone sets one, ADR-029), mostly in **cash**. Tips are not recorded (20251219090000): only the rider typed them and the customer never confirmed. Cash above the amount due is change, and the rider keeps what the customer tells them to keep. Norte's commission is not added to the customer's total; it will come out of the rider's prepaid credit (ADR-028, not built).
+3. On delivery, customer pays **actual goods** (per receipt) + **delivery fee** (the quoted, distance-based fee locked on the errand — see "Delivery fee" below) + **service fee** (if the zone sets one, ADR-029), mostly in **cash**. Tips are not recorded (20251219090000): only the rider typed them and the customer never confirmed. Cash above the amount due is change, and the rider keeps what the customer tells them to keep. Norte's commission is not added to the customer's total; it comes out of the rider's prepaid credit (ADR-028, F6.3).
 4. Rider uploads **receipt photo** before marking “purchased” (F2.5).
 
 **Limits:** Rider cannot accept the job if `available_float < reserved_amount` (see Float).
@@ -41,8 +41,8 @@ Customer creates an errand (fee quoted and locked) → **picks a rider** (or, pl
 
 **Flow options (implement both over time):**
 
-- **A — Prefund rider:** Customer pays rider via **GCash/Maya/QRPh (PayMongo, ADR-066)** for the agreed goods amount *before* rider purchases (F6.2).
-- **B — Pay store directly:** Customer pays seller (GCash, bank, in-store); rider only coordinates pickup proof; settlement at door may be **delivery fee only** (similar to Padeliver for goods leg).
+- **A — Prefund rider:** Customer pays rider via **GCash/Maya/QRPh (PayMongo, ADR-066)** for the agreed goods amount *before* rider purchases (F6.2). **Not built:** the server refuses this option today, and ADR-013 still describes a manual GCash-proof flow — the plan is not decided.
+- **B — Pay store directly** (built for Pabili, F2.4): Customer pays seller (GCash, bank, in-store); rider only coordinates pickup proof; settlement at door may be **delivery fee only** (similar to Padeliver for goods leg).
 
 App must show required mode **before** rider confirms (F2.4).
 
@@ -70,7 +70,7 @@ Separate from the **commission credit** (prepaid, ADR-028). Float is **working c
 | `reserved_float` | Sum locked for accepted-but-incomplete Pabili jobs. |
 | `available_float` | `effective_limit - reserved_float`. |
 
-**Pilot defaults** (tunable in admin, encoded as defaults in `@norte/shared`):
+**Pilot defaults** (fixed in SQL `tier_cap_centavos`, `20251127150000_rider_presence_f6_1.sql`; not editable in admin):
 
 | Tier | Default max cap (PHP) |
 |------|------------------------|
@@ -85,7 +85,7 @@ Separate from the **commission credit** (prepaid, ADR-028). Float is **working c
 2. **Receipt mandatory** for `rider_fronts_cod` before status “purchased”.
 3. **Over receipt vs estimate:** If actual > estimate beyond buffer, rider must **chat + customer approve** prefund top-up or meet at delivery with extra cash—never silently absorb.
 4. **Do not mix float with commission credit**—commission is deducted from the prepaid credit ledger (F6.3, ADR-028), not from declared cash float.
-5. **Show riders eligible for job:** the picker and Fastest-rider offers only include riders where `available_float >= estimated_goods` (*or* the job is already `customer_prefund_rider`) **and** (planned, ADR-028) available credit ≥ the job's commission.
+5. **Show riders eligible for job:** the picker and Fastest-rider offers only include riders where `available_float` covers the 110% reserve of `estimated_goods` (rule 1; *or* the job is already `customer_prefund_rider`) **and** available credit ≥ the job's commission (ADR-028).
 6. **MVP:** Cash at door for mode 1; PayMongo test mode for mode 2; Padeliver = delivery fee only.
 
 ## Delivery fee (ADR-026)
