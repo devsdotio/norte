@@ -1,5 +1,6 @@
 /**
- * Customer vouchers (F9.1, ADR-039). Mirrored in SQL (`voucher_discount`, `voucher_is_counted`);
+ * Customer vouchers (F9.1, ADR-039). Mirrored in SQL (`voucher_discount`; the counted-delivery check `isCountedErrand` lives in the
+ * `errands_voucher_lifecycle` trigger, `20260102090000`);
  * the server is the authority, the apps use this only to show numbers the server already chose.
  */
 

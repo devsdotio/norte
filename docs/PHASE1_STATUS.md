@@ -186,9 +186,8 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 
 - `supabase/functions/` holds `kyc-upload`, `send-sms` (F1.1) `send-push` (F5.6) `paymongo-topup` / `paymongo-webhook` / `paymongo-reconcile` (F6.3, ADR-066; deployed 2026-12-28; the Xendit functions were removed the same day), `delete-account` (F1.15) and `purge-photos` (F7.7/F1.16); all deployed on hosted. The web-admin is hosted on Vercel (https://norte-admin-weld.vercel.app, deploys from `main`, ADR-059) — no routing function yet
 - KYC photos are shrunk to 1280 px on the phone so `kyc-upload` fits hosted Edge Function limits (ADR-018); not yet tested on a device
-- Rider location is foreground-only; a rider whose phone locks drops out of matching after ~5 minutes (accepted for the pilot, ADR-032)
+- Rider location in the background is Android only and needs "Allow all the time" (ADR-056, F5.3); without it, or on iOS, a rider whose phone locks drops out of matching after ~5 minutes (ADR-032). Not yet tried on a phone
 - Fee distance is straight line × road factor (Google Routes later, ADR-030); fare guards built (zone, max distance, no-store fee, 150 m rule, ADR-031) and the old `create_errand` revoked from apps (`20251204180000`)
-- KYC retention has no deactivation flag or purge job — the 12-month policy is documented, not enforced
 - Camera-only capture blocks gallery reuse but is **not** liveness: a photo of a photo can still pass a manual check; face-match stays Phase 2
 - `supabase/seed.sql` is empty, so `db reset` yields no test customer/rider
 - `scripts/e2e/rider-flow.mjs` stops at "rider goes online"; whole errands (Pabili COD and pay-store, Padeliver, cancel to settle, over-cap receipt, suspend) are covered by `scripts/e2e/flows/` in CI, started by hand (ADR-047) (ADR-034)
