@@ -32,6 +32,15 @@ import { discountLabel } from "@/lib/voucher-labels";
 
 import { peso, statusLabel, trackStepFor, trackStepsFor } from "./catalog";
 import { HandoffCodeCard } from "./HandoffCodeCard";
+import { RiderLiveMap } from "./RiderLiveMap";
+
+/** F5.3: the errand map (store, drop-off and, once on the way, the rider) from a rider's yes until delivery. */
+const MAP_STATUSES: readonly ErrandStatus[] = [
+  ErrandStatus.Confirmed,
+  ErrandStatus.Purchasing,
+  ErrandStatus.PickingUp,
+  ErrandStatus.InTransit,
+];
 
 type ErrandTrackerProps = {
   errand: ErrandRow;
@@ -124,6 +133,10 @@ export function ErrandTracker({
           </View>
         )}
       </Card>
+
+      {MAP_STATUSES.includes(errand.status) && (errand.pickupPoint || errand.dropoffPoint) ? (
+        <RiderLiveMap errand={errand} />
+      ) : null}
 
       {afterStatus}
       {doorView === "code_row" ? codeCard : null}

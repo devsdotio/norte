@@ -84,3 +84,50 @@ export function fitFor(pins: readonly MapPin[], currentZoom: number): PinFit {
 
 /** Default room around fitted pins, matching the WebView's 48 px. */
 export const FIT_EDGE_PADDING = { top: 48, right: 48, bottom: 48, left: 48 } as const;
+
+/** The ids of a pin list, in a fixed order, to tell "the same pins moved" from "a pin came or went". */
+export function pinIdsKey(pins: readonly MapPin[]): string {
+  return pins
+    .map((p) => p.id)
+    .sort()
+    .join("|");
+}
+
+/** Whether a point is inside a region (its visible box). */
+export function regionContains(region: Region, point: MapPoint): boolean {
+  return (
+    Math.abs(point.lat - region.latitude) <= region.latitudeDelta / 2 &&
+    Math.abs(point.lng - region.longitude) <= region.longitudeDelta / 2
+  );
+}
+
+/**
+ * F5.3: after the first fit, refit only when a pin came or went, or one left the view. A live rider pin that
+ * moves every 15 s inside the view leaves the camera alone (same rule as the WebView page).
+ */
+export function needsRefit(opts: {
+  fittedOnce: boolean;
+  previousIds: string | null;
+  pins: readonly MapPin[];
+  /** The visible region; null while unknown (then refit). */
+  view: Region | null;
+}): boolean {
+  if (!opts.fittedOnce || opts.view == null) return true;
+  if (opts.previousIds !== pinIdsKey(opts.pins)) return true;
+  const view = opts.view;
+  return !opts.pins.every((p) => regionContains(view, p));
+}
+
+/** Glide time between two fixes of a live pin. */
+export const PIN_GLIDE_MS = 1000;
+/** Moves farther than this (degrees, ~2 km) jump instead of gliding across town. */
+export const PIN_GLIDE_MAX_DEG = 0.02;
+
+/** Where a gliding pin is `elapsedMs` into a glide from `from` to `to` (ease-out; lands exactly on `to`). */
+export function glidePoint(from: MapPoint, to: MapPoint, elapsedMs: number, durationMs = PIN_GLIDE_MS): MapPoint {
+  const far = Math.abs(to.lng - from.lng) > PIN_GLIDE_MAX_DEG || Math.abs(to.lat - from.lat) > PIN_GLIDE_MAX_DEG;
+  if (far || !(durationMs > 0) || !(elapsedMs < durationMs)) return { lng: to.lng, lat: to.lat };
+  const k = Math.max(0, elapsedMs) / durationMs;
+  const e = k * (2 - k);
+  return { lng: from.lng + (to.lng - from.lng) * e, lat: from.lat + (to.lat - from.lat) * e };
+}

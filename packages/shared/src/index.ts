@@ -36,6 +36,7 @@ export * from "./domain/app-lock";
 export * from "./domain/app-side";
 export * from "./domain/nearby-preview";
 export * from "./domain/location-fix";
+export * from "./domain/rider-tracking";
 export * from "./domain/account-deletion";
 export * from "./domain/push";
 export * from "./domain/finance";

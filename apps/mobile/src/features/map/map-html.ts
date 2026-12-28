@@ -286,8 +286,29 @@ export function buildMapHtml(opts: MapPageOptions): string {
     tapPin(e.target);
   }, true);
 
-  var markers = [];
+  // Markers by pin id, kept across setPins calls: a pin that comes back with the same id and look moves in place
+  // (a live rider pin glides to its new fix) instead of being drawn again.
+  var markers = {};
+  var fittedOnce = false;
+  var reduceMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   function ok(n) { return typeof n === "number" && isFinite(n); }
+  // Glide a marker to a new point over ~1 s. A jump of more than ~2 km (or reduced motion) just moves it.
+  function glide(entry, lng, lat) {
+    if (entry.anim) cancelAnimationFrame(entry.anim);
+    entry.anim = null;
+    var from = entry.marker.getLngLat();
+    var far = Math.abs(lng - from.lng) > 0.02 || Math.abs(lat - from.lat) > 0.02;
+    if (reduceMotion || far || !window.requestAnimationFrame) { entry.marker.setLngLat([lng, lat]); return; }
+    var t0 = 0;
+    function step(t) {
+      if (!t0) t0 = t;
+      var k = Math.min(1, (t - t0) / 1000);
+      var e = k * (2 - k);
+      entry.marker.setLngLat([from.lng + (lng - from.lng) * e, from.lat + (lat - from.lat) * e]);
+      entry.anim = k < 1 ? requestAnimationFrame(step) : null;
+    }
+    entry.anim = requestAnimationFrame(step);
+  }
   // Motorbike rider (static markup, no data in it).
   var RIDER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="${brandColors.white}" stroke-width="2" stroke-linecap="round" ' +
     'stroke-linejoin="round"><circle cx="5" cy="16.5" r="3"/><circle cx="19" cy="16.5" r="3"/>' +
@@ -316,26 +337,57 @@ export function buildMapHtml(opts: MapPageOptions): string {
     return el;
   }
   function setPins(pins, fit, padding) {
-    markers.forEach(function (m) { m.remove(); });
-    markers = [];
+    var before = Object.keys(markers).sort().join("|");
+    var next = {};
+    var points = [];
     var bounds = new maplibregl.LngLatBounds();
     pins.forEach(function (p) {
       if (!ok(p.lng) || !ok(p.lat) || !cfg.colors[p.kind]) return;
-      var marker = typeof p.label === "string"
-        ? new maplibregl.Marker({ element: badge(p), anchor: "bottom" })
-        : new maplibregl.Marker({ color: cfg.colors[p.kind] });
-      marker.setLngLat([p.lng, p.lat]).addTo(map);
-      var mel = marker.getElement();
-      if (mel) mel.dataset.pinId = String(p.id).slice(0, 64);
-      markers.push(marker);
+      var id = String(p.id).slice(0, 64);
+      // Two pins with one id both stay on the map (the second gets its own key).
+      var key = id;
+      for (var n = 2; next[key]; n++) key = id + "#" + n;
+      var label = typeof p.label === "string" ? p.label : null;
+      var entry = markers[key];
+      if (entry && entry.kind === p.kind && entry.label === label) {
+        var at = entry.marker.getLngLat();
+        if (at.lng !== p.lng || at.lat !== p.lat || entry.anim) glide(entry, p.lng, p.lat);
+        // A badge keeps its spot for "tap to zoom".
+        var bel = entry.marker.getElement();
+        if (bel && bel.dataset.lng !== undefined) { bel.dataset.lng = String(p.lng); bel.dataset.lat = String(p.lat); }
+      } else {
+        if (entry) { if (entry.anim) cancelAnimationFrame(entry.anim); entry.marker.remove(); }
+        var marker = label !== null
+          ? new maplibregl.Marker({ element: badge(p), anchor: "bottom" })
+          : new maplibregl.Marker({ color: cfg.colors[p.kind] });
+        marker.setLngLat([p.lng, p.lat]).addTo(map);
+        var mel = marker.getElement();
+        if (mel) mel.dataset.pinId = id;
+        entry = { marker: marker, kind: p.kind, label: label, anim: null };
+      }
+      next[key] = entry;
+      delete markers[key];
+      points.push([p.lng, p.lat]);
       bounds.extend([p.lng, p.lat]);
     });
+    Object.keys(markers).forEach(function (key) {
+      var gone = markers[key];
+      if (gone.anim) cancelAnimationFrame(gone.anim);
+      gone.marker.remove();
+    });
+    markers = next;
     // Tell the host once everything in view has drawn; the repaint makes sure "idle" fires even if nothing moved.
     map.once("idle", function () { send({ type: "drawn" }); });
     map.triggerRepaint();
-    if (!fit || markers.length === 0) return;
-    if (markers.length === 1) map.jumpTo({ center: bounds.getCenter(), zoom: Math.max(map.getZoom(), 15) });
-    else map.fitBounds(bounds, { padding: padding || 48, maxZoom: 16, duration: 0 });
+    if (!fit || points.length === 0) return;
+    // The same pins, all still in view (a live rider pin moved a little): leave the camera where it is.
+    var view = map.getBounds();
+    var same = before === Object.keys(markers).sort().join("|");
+    if (fittedOnce && same && points.every(function (pt) { return view.contains(pt); })) return;
+    var duration = fittedOnce && !reduceMotion ? 500 : 0;
+    fittedOnce = true;
+    if (points.length === 1) map.easeTo({ center: bounds.getCenter(), zoom: Math.max(map.getZoom(), 15), duration: duration });
+    else map.fitBounds(bounds, { padding: padding || 48, maxZoom: 16, duration: duration });
   }
   function run(c) {
     if (!c || c.source !== cfg.hostSource) return;

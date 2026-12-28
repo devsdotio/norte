@@ -79,6 +79,7 @@ insert into expected_fn (name, class) values
   ('errand_threads', 'client'),                -- F5.5: the Messages tab
   ('match_riders_nearby', 'internal'),         -- called by customer_match_riders and quote_rider_fees (20251219090000)
   ('mark_errand_messages_read', 'client'),
+  ('customer_rider_position', 'client'),     -- F5.3: the customer follows their rider (20260113090000)
   ('nearby_riders_preview', 'client'),         -- Home map rider cells (20251210090000)
   ('register_push_token', 'client'),          -- F5.6: the app registers its Expo push token
   ('unregister_push_token', 'client'),        -- F5.6: sign-out removes the token

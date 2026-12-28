@@ -69,7 +69,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 |----|---------|------|-------|--------|
 | F5.1 | Service toggles (Pabili, Padeliver, …) | Rider | 1 | [x] |
 | F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [~] |
-| F5.3 | Background GPS & live map — Android background location while online (ADR-056) | Rider / Customer | 1 | [~] |
+| F5.3 | Background GPS & live map — Android background location while online (ADR-056); customer follows their rider on the errand map | Rider / Customer | 1 | [~] |
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |
 | F5.5 | In-app chat per errand (text + photos, report), out-of-stock settled in chat, cancel by agreement (ADR-038) | Customer / Rider | 1 | [~] |
 | F5.6 | Push notifications (offers, status, top-ups, KYC) + live errand status, Activity history, customer cancel (ADR-032) | Customer / Rider | 1 | [~] |
