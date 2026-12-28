@@ -52,6 +52,7 @@ const KNOWN: readonly [RegExp, string][] = [
   [/couldn't find that item/i, "We couldn't find that finding. Refresh the page to see the latest."],
   [/expense not found/i, "We couldn't find that expense. Refresh the page to see the latest."],
   [/report not found/i, "We couldn't find that report. Refresh the page to see the latest."],
+  [/store not found/i, "We couldn't find that store. Refresh the page to see the latest."],
   [/rider not found/i, "We couldn't find that rider. Refresh the page to see the latest."],
   [/violates|value too long|invalid input syntax|duplicate key/i,
     "Some details don't look right. Check them and try again."],

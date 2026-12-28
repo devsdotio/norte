@@ -1694,3 +1694,45 @@ export async function fetchRiderPosition(
   const k = ((Date.now() / 1000) % 120) / 120;
   return { fix: { lng: from.lng + (to.lng - from.lng) * k, lat: from.lat + (to.lat - from.lat) * k, ageSeconds: 3 } };
 }
+
+// ── F2.7 store directory (prototype) ───────────────────────────────────────
+// Sample stores around Bogo City, in the live shape: no ratings, prices or menus (merchants are Phase 2).
+type ProtoStore = import("@/lib/stores").DirectoryStore;
+const protoStores: ProtoStore[] = [
+  { id: "ps-fresh-mart", name: "Bogo Fresh Mart", category: "grocery", location: { lng: 124.0061, lat: 11.0512 }, note: "Across the plaza", hours: "7 AM – 9 PM", status: "listed" },
+  { id: "ps-plaza-pharmacy", name: "Plaza Pharmacy", category: "pharmacy", location: { lng: 124.0049, lat: 11.0521 }, note: "Near Bogo Plaza", hours: "8 AM – 8 PM", status: "listed" },
+  { id: "ps-lola-lechon", name: "Lola Nena's Lechon House", category: "food", location: { lng: 124.0093, lat: 11.0478 }, note: "Brgy. Cogon, by the chapel", hours: "10 AM – 7 PM", status: "listed" },
+  { id: "ps-cogon-market", name: "Cogon Public Market", category: "palengke", location: { lng: 124.0081, lat: 11.0469 }, note: "Wet market, side entrance", hours: "5 AM – 6 PM", status: "listed" },
+  { id: "ps-hardware", name: "Bogo Hardware & Gen. Merchandise", category: "other", location: { lng: 124.0037, lat: 11.0533 }, note: null, hours: null, status: "listed" },
+];
+const protoRecentStoreIds: string[] = ["ps-fresh-mart"];
+
+export async function fetchStores(): Promise<ProtoStore[]> {
+  await protoDelay();
+  return [...protoStores].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function fetchRecentStoreIds(): Promise<string[]> {
+  await protoDelay();
+  return [...protoRecentStoreIds];
+}
+
+export async function addStore(input: {
+  name: string;
+  category: ProtoStore["category"];
+  pin: LatLng;
+  note: string | null;
+}): Promise<{ store?: ProtoStore; error?: string }> {
+  await protoDelay();
+  const added: ProtoStore = {
+    id: nextId("ps"),
+    name: input.name.trim(),
+    category: input.category,
+    location: input.pin,
+    note: input.note,
+    hours: null,
+    status: "pending",
+  };
+  protoStores.push(added);
+  return { store: added };
+}

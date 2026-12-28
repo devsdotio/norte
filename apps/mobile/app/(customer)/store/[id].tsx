@@ -1,16 +1,17 @@
+import { storeCategoryLabel } from "@norte/shared";
 import { router, useLocalSearchParams, type Href } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   AppScreen,
   BottomBar,
   Card,
-  Chip,
   EmptyState,
   Icon,
   KitButton,
+  ListRow,
   TOUCH,
   color,
   font,
@@ -19,25 +20,40 @@ import {
   usePressDepth,
   type IconName,
 } from "@/components/kit";
-import { peso } from "@/features/shared/money";
-import { findStore } from "@/features/stores/data";
-import { usePabiliList } from "@/features/stores/pabili-list";
-import { PickCard } from "@/features/stores/PickCard";
+import { NorteMap } from "@/features/map/NorteMap";
+import { storeLook } from "@/features/stores/categories";
 import { StoreBanner } from "@/features/stores/StoreBanner";
+import { fetchStore, type DirectoryStore } from "@/lib/stores";
 import { deliveryFromLabel, fetchDeliveryFromCentavos } from "@/lib/zone-fare";
 
 const BANNER = 200;
 const LOGO = 84;
 
-/** Store page: banner, logo, stats, how Pabili works here, and suggested picks. */
+/**
+ * Store page (F2.7): what ops listed about the store, where it is, and "Order from here", which opens the Pabili
+ * with this store picked. No menu or prices: the rider buys what the customer describes (merchants are Phase 2).
+ */
 export default function StoreScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const store = findStore(id);
-  const list = usePabiliList();
   const insets = useSafeAreaInsets();
-  const [section, setSection] = useState<string>("All");
-  const [saved, setSaved] = useState(false);
+  // undefined while loading, null when it isn't there (hidden, merged or never existed).
+  const [store, setStore] = useState<DirectoryStore | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
   const [fromCentavos, setFromCentavos] = useState<number | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    setError(null);
+    void fetchStore(id).then((result) => {
+      if (!live) return;
+      if (result.error) setError(result.error);
+      else setStore(result.store ?? null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id, tick]);
 
   useEffect(() => {
     let live = true;
@@ -49,11 +65,31 @@ export default function StoreScreen() {
     };
   }, []);
 
-  const sections = useMemo(
-    () => (store ? ["All", ...Array.from(new Set(store.picks.map((p) => p.section)))] : []),
-    [store],
-  );
+  const back = () => (router.canGoBack() ? router.back() : router.navigate("/"));
 
+  if (error && store === undefined) {
+    return (
+      <AppScreen>
+        <Card key="error">
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="This store didn't load"
+            body={error}
+            action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={() => setTick((t) => t + 1)} />}
+          />
+        </Card>
+      </AppScreen>
+    );
+  }
+  if (store === undefined) {
+    return (
+      <AppScreen>
+        <Card key="loading">
+          <EmptyState icon="storefront-outline" title="Loading the store…" body="One moment." />
+        </Card>
+      </AppScreen>
+    );
+  }
   if (!store) {
     return (
       <AppScreen>
@@ -69,24 +105,17 @@ export default function StoreScreen() {
     );
   }
 
-  const picks = section === "All" ? store.picks : store.picks.filter((p) => p.section === section);
-  const listHere = list.store?.id === store.id && list.count > 0;
-  const back = () => (router.canGoBack() ? router.back() : router.navigate("/"));
+  const look = storeLook(store.category);
   const fromLabel = deliveryFromLabel(fromCentavos);
+  const order = () => router.push(`/request?storeId=${encodeURIComponent(store.id)}` as Href);
 
   return (
     <AppScreen
       header={
         <View>
-          <StoreBanner tone={store.tone} icon={store.icon} height={BANNER + insets.top} />
+          <StoreBanner tone={look.tone} icon={look.icon} height={BANNER + insets.top} />
           <View style={[styles.topActions, { top: insets.top + space.md }]}>
             <GlassButton icon="arrow-back" label="Back" onPress={back} />
-            <GlassButton
-              icon={saved ? "heart" : "heart-outline"}
-              label={saved ? "Remove from saved" : "Save store"}
-              onPress={() => setSaved((v) => !v)}
-              active={saved}
-            />
           </View>
           <View style={styles.logoWrap}>
             <View style={styles.logo}>
@@ -96,43 +125,33 @@ export default function StoreScreen() {
         </View>
       }
       bottomBar={
-        listHere ? (
-          <BottomBar>
-            <KitButton
-              variant="accent"
-              icon="basket"
-              label={`Shopping list · ${list.count} item${list.count === 1 ? "" : "s"}`}
-              trailing={`~${peso(list.approxTotalPhp)}`}
-              onPress={() => router.push("/request" as Href)}
-            />
-          </BottomBar>
-        ) : undefined
+        <BottomBar>
+          <KitButton variant="accent" icon="basket-outline" label="Order from here" onPress={order} />
+        </BottomBar>
       }
     >
       <View key="identity" style={styles.identity}>
         <Text accessibilityRole="header" style={styles.name}>
           {store.name}
         </Text>
-        <Text style={styles.tagline}>{store.tagline}</Text>
-
-        <View style={styles.stats}>
-          <Stat value={store.rating.toFixed(1)} label="Rating" icon="star" />
-          <View style={styles.statDivider} />
-          <Stat value={String(store.picks.length)} label="Popular picks" />
-          <View style={styles.statDivider} />
-          <Stat value={`${store.etaMin[0]}–${store.etaMin[1]}`} label="Minutes" />
-        </View>
-
-        <View style={styles.actions}>
-          <KitButton
-            flex
-            variant="accent"
-            icon="basket-outline"
-            label="Shop here"
-            onPress={() => router.push(`/request?store=${encodeURIComponent(store.name)}` as Href)}
-          />
-        </View>
+        <Text style={styles.tagline}>{storeCategoryLabel(store.category)}</Text>
       </View>
+
+      <Card key="details" flush>
+        {store.note ? <ListRow icon="location-outline" label={store.note} detail="Landmark" /> : null}
+        {store.hours ? <ListRow icon="time-outline" label={store.hours} detail="Usually open" /> : null}
+        {store.status === "pending" ? (
+          <ListRow icon="hourglass-outline" label="Added by you" detail="Only you see it until Norte lists it" divider={false} />
+        ) : null}
+        <NorteMap
+          initialCenter={store.location}
+          initialZoom={16}
+          interactive={false}
+          pins={[{ id: "store", kind: "pickup", ...store.location }]}
+          style={styles.map}
+          accessibilityLabel={`Map of ${store.name}`}
+        />
+      </Card>
 
       <Card key="how" style={styles.how}>
         <View style={styles.howIcon}>
@@ -141,49 +160,11 @@ export default function StoreScreen() {
         <View style={{ flex: 1 }}>
           <Text style={styles.howTitle}>A rider buys it for you</Text>
           <Text style={styles.howBody}>
-            {`${fromLabel ? `${fromLabel}. ` : ""}Prices are approximate: you pay the receipt total at the door.`}
+            {`${fromLabel ? `${fromLabel}. ` : ""}Tell us what to buy; you pay the receipt total at the door.`}
           </Text>
         </View>
       </Card>
-
-      <View key="picks">
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.xl, paddingVertical: space.xs }}
-          style={{ marginHorizontal: -space.xl, marginBottom: space.md }}
-          accessibilityRole="radiogroup"
-        >
-          {sections.map((s) => (
-            <Chip key={s} label={s} selected={section === s} onPress={() => setSection(s)} />
-          ))}
-        </ScrollView>
-        <View style={styles.grid}>
-          {picks.map((p) => (
-            <View key={p.id} style={styles.cell}>
-              <PickCard
-                pick={p}
-                qty={list.store?.id === store.id ? list.qtyOf(p.id) : 0}
-                onAdd={() => list.add(store, p)}
-                onRemove={() => list.remove(p.id)}
-              />
-            </View>
-          ))}
-        </View>
-      </View>
     </AppScreen>
-  );
-}
-
-function Stat({ value, label, icon }: { value: string; label: string; icon?: IconName }) {
-  return (
-    <View style={styles.stat}>
-      <View style={styles.statValueRow}>
-        {icon ? <Icon name={icon} size={16} color={color.coral} /> : null}
-        <Text style={styles.statValue}>{value}</Text>
-      </View>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
   );
 }
 
@@ -268,40 +249,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: space.xs,
   },
-  stats: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "stretch",
-    marginTop: space.xl,
-  },
-  stat: {
-    flex: 1,
-    alignItems: "center",
-  },
-  statValueRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.xs,
-  },
-  statValue: {
-    ...type.title,
-    color: color.text,
-  },
-  statLabel: {
-    ...type.caption,
-    color: color.textMuted,
-    marginTop: 2,
-  },
-  statDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 32,
-    backgroundColor: color.border,
-  },
-  actions: {
-    flexDirection: "row",
-    alignSelf: "stretch",
-    gap: space.sm,
-    marginTop: space.xl,
+  map: {
+    height: 160,
   },
   how: {
     flexDirection: "row",
@@ -324,14 +273,5 @@ const styles = StyleSheet.create({
     ...type.caption,
     color: color.textMuted,
     marginTop: 2,
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    marginHorizontal: -space.xs - 2,
-  },
-  cell: {
-    width: "50%",
-    padding: space.xs + 2,
   },
 });

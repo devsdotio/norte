@@ -1,33 +1,30 @@
+import { storeCategoryLabel } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
-import { Card, Icon, color, font, space, type } from "@/components/kit";
+import { Card, font, space, type, color } from "@/components/kit";
+import type { DirectoryStore } from "@/lib/stores";
 
-import type { Store } from "./data";
+import { storeLook } from "./categories";
 import { StoreBanner } from "./StoreBanner";
 
-/** Width of a store card in the Home row ("Popular near you", scrolls sideways). */
+/** Width of a store card in the Home row (scrolls sideways). */
 export const STORE_CARD_WIDTH = 216;
 
-/** Store in the Home row ("Popular near you"). The whole card tilts on press. */
-export function StoreCard({ store, onPress }: { store: Store; onPress: () => void }) {
+/** A listed store in the Home row (F2.7): name, kind and landmark. No ratings or prices (merchants are Phase 2). */
+export function StoreCard({ store, onPress }: { store: DirectoryStore; onPress: () => void }) {
+  const look = storeLook(store.category);
+  const kind = storeCategoryLabel(store.category);
   return (
     <View style={styles.wrap}>
-      <Card flush onPress={onPress} accessibilityLabel={`${store.name}, ${store.tagline}, rated ${store.rating}`}>
-        <StoreBanner tone={store.tone} icon={store.icon} height={92} rounded />
+      <Card flush onPress={onPress} accessibilityLabel={`${store.name}, ${kind}${store.note ? `, ${store.note}` : ""}`}>
+        <StoreBanner tone={look.tone} icon={look.icon} height={92} rounded />
         <View style={styles.body}>
           <Text style={styles.name} numberOfLines={1}>
             {store.name}
           </Text>
-          <Text style={styles.tagline} numberOfLines={1}>
-            {store.tagline}
+          <Text style={styles.detail} numberOfLines={1}>
+            {store.note ? `${kind} · ${store.note}` : kind}
           </Text>
-          <View style={styles.meta}>
-            <Icon name="star" size={13} color={color.coral} />
-            <Text style={styles.metaStrong}>{store.rating.toFixed(1)}</Text>
-            <Text style={styles.dot}>•</Text>
-            <Icon name="time-outline" size={13} color={color.textMuted} />
-            <Text style={styles.metaText} numberOfLines={1}>{`${store.etaMin[0]}–${store.etaMin[1]} min`}</Text>
-          </View>
         </View>
       </Card>
     </View>
@@ -48,28 +45,8 @@ const styles = StyleSheet.create({
     fontFamily: font.bold,
     color: color.text,
   },
-  tagline: {
+  detail: {
     ...type.caption,
     color: color.textMuted,
-  },
-  meta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.xs,
-    marginTop: space.sm,
-  },
-  metaStrong: {
-    ...type.caption,
-    fontFamily: font.bold,
-    color: color.text,
-  },
-  metaText: {
-    ...type.caption,
-    color: color.textMuted,
-    flexShrink: 1,
-  },
-  dot: {
-    ...type.caption,
-    color: color.textSubtle,
   },
 });
