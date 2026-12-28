@@ -449,16 +449,17 @@ verify_jwt = false
 [functions.send-push]
 verify_jwt = false
 
-# Called by the rider's app with their JWT; the function starts the top-up as that rider (F6.3).
-[functions.xendit-topup]
+# Called by the rider's app with their JWT; the function starts the top-up as that rider (F6.3, ADR-066).
+[functions.paymongo-topup]
 verify_jwt = true
 
-# Called by Xendit with its callback token, not a user JWT; the function checks the token (F6.3).
-[functions.xendit-webhook]
+# Called by PayMongo with a Paymongo-Signature header, not a user JWT; the function checks the signature (F6.3).
+[functions.paymongo-webhook]
 verify_jwt = false
 
-# Called by Postgres (pg_cron + pg_net) with the xendit_settings secret, not a user JWT; the function checks it (F6.3).
-[functions.xendit-reconcile]
+# Called by Postgres (pg_cron + pg_net) with the payment_reconcile_settings secret, not a user JWT; the function
+# checks it (F6.3).
+[functions.paymongo-reconcile]
 verify_jwt = false
 
 # Called by the app with the user's JWT; the function reads the caller from Auth and deletes that account only (F1.15).

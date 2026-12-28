@@ -14,7 +14,7 @@ import { peso } from "./money";
 type Props = { topupId: string; riderName: string; paidAmountCentavos: number | null; canCredit: boolean };
 
 /**
- * F6.3 — a Xendit payment in review: credit the paid amount, or close it without credit. Both need a note
+ * F6.3 — a PayMongo payment in review: credit the paid amount, or close it without credit. Both need a note
  * (10+ characters) kept with the top-up. Only a PHP payment whose reference is this top-up's can be credited here;
  * anything else is closed and corrected with a credit adjustment on the Riders page. The server checks the same.
  */
@@ -54,7 +54,7 @@ function ResolveDialog({
         credit
           ? paidAmountCentavos === null
             ? undefined
-            : `Adds ${peso(paidAmountCentavos)}, the amount Xendit says was paid.`
+            : `Adds ${peso(paidAmountCentavos)}, the amount PayMongo says was paid.`
           : canCredit
             ? `${riderName} gets nothing from this payment.`
             : `This payment can't be credited as it is. Close it with a note, then adjust ${riderName}'s credit on the Riders page.`
@@ -70,7 +70,7 @@ function ResolveDialog({
         value={note}
         onChange={setNote}
         label={credit ? "Note for crediting this payment" : "Note for closing without credit"}
-        placeholder={credit ? "e.g. Checked in Xendit: rider paid ₱600" : "e.g. Paid in another currency, adjusted by hand"}
+        placeholder={credit ? "e.g. Checked in PayMongo: rider paid ₱600" : "e.g. Paid in another currency, adjusted by hand"}
         minChars={CREDIT_REASON_MIN_CHARS}
         hint="Kept with the top-up."
       />

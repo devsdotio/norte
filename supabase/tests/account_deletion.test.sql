@@ -78,12 +78,13 @@ select is(public.account_delete('00000000-0000-4000-8000-0000000115b2'), 'topup_
   'a rider with a top-up being checked is refused');
 delete from public.rider_credit_topups where rider_id = '00000000-0000-4000-8000-0000000115b2';
 
--- A Xendit link that ended recently can still be paid late, and xendit_settle_topup would credit it.
-insert into public.rider_credit_topups (rider_id, amount_centavos, method, status, xendit_reference_id)
-values ('00000000-0000-4000-8000-0000000115b2', 10000, 'xendit', 'expired', 'norte-topup-f115-test');
+-- A PayMongo checkout ended at Norte but not yet expired at PayMongo can still be paid, and payment_settle_topup
+-- would credit it (a PayMongo session never expires on its own; the sweep expires it).
+insert into public.rider_credit_topups (rider_id, amount_centavos, method, status, provider_reference_id, provider_payment_id)
+values ('00000000-0000-4000-8000-0000000115b2', 10000, 'paymongo', 'expired', 'norte-topup-f115-test', 'cs_f115_test');
 select is(public.account_delete('00000000-0000-4000-8000-0000000115b2'), 'topup_pending',
-  'a rider whose Xendit payment ended in the last 25 hours is refused');
-update public.rider_credit_topups set created_at = now() - interval '26 hours'
+  'a rider whose PayMongo checkout is not closed at PayMongo yet is refused');
+update public.rider_credit_topups set provider_closed_at = now()
 where rider_id = '00000000-0000-4000-8000-0000000115b2';
 
 -- Open fastest-rider offers to this rider are declined, so the customer's round moves on.

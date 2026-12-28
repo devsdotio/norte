@@ -18,38 +18,38 @@ import { PROTOTYPE_MODE } from "@/prototype/mode";
 /*
  * Rider commission credit (ADR-028, F6.3 / F6.4). The server owns every
  * number: balance = sum of the rider's ledger rows, top-ups are requests
- * Norte approves (manual GCash reference) or confirms with Xendit (Pay with
+ * Norte approves (manual GCash reference) or confirms with PayMongo (Pay
  * GCash). The app only reads and sends requests.
  */
 
-/** After opening a GCash checkout, how often the credit screen checks the top-up (F6.3). */
-export const XENDIT_TOPUP_POLL_MS = 3_000;
+/** After opening an online checkout, how often the credit screen checks the top-up (F6.3). */
+export const ONLINE_TOPUP_POLL_MS = 3_000;
 /** …and for how long at most, from when the checkout opened or the rider last came back to the app. */
-export const XENDIT_TOPUP_POLL_MAX_MS = 2 * 60_000;
+export const ONLINE_TOPUP_POLL_MAX_MS = 2 * 60_000;
 
 export type TopupPollStep = "keep_polling" | "done" | "give_up";
 
 /**
- * After one check of a watched Pay with GCash top-up: `done` once it has left `pending`; `give_up` when it is still
+ * After one check of a watched online top-up: `done` once it has left `pending`; `give_up` when it is still
  * pending (or couldn't be read) and the window has run out; otherwise `keep_polling`. The screen calls this only
  * after a fetch, so it always looks once before giving up, and restarts the window when the app comes back.
  */
 export function topupPollStep(status: TopupStatus | null, elapsedMs: number): TopupPollStep {
   if (status != null && status !== "pending") return "done";
-  return elapsedMs > XENDIT_TOPUP_POLL_MAX_MS ? "give_up" : "keep_polling";
+  return elapsedMs > ONLINE_TOPUP_POLL_MAX_MS ? "give_up" : "keep_polling";
 }
 
 export type CreditSummary = {
   availableCentavos: number;
   heldCentavos: number;
   minOnlineCentavos: number;
-  /** Manual GCash reference top-ups waiting for ops (Xendit payments aren't counted). */
+  /** Manual GCash reference top-ups waiting for ops (online payments aren't counted). */
   pendingTopupCentavos: number;
 };
 
-/** The summary plus the ops switches (payment_settings): Pay with GCash, and the GCash reference form (F6.3). */
+/** The summary plus the ops switches (payment_settings): Pay online, and the GCash reference form (F6.3). */
 export type CreditSummaryWithMethods = CreditSummary & {
-  xenditEnabled: boolean;
+  onlineEnabled: boolean;
   manualEnabled: boolean;
 };
 
@@ -69,7 +69,7 @@ export type TopupRequestRow = {
   gcashReference: string | null;
   status: TopupStatus;
   reviewNote: string | null;
-  /** Xendit only: the GCash checkout and when it stops working. */
+  /** Online only: the checkout page and when Norte stops offering it. */
   checkoutUrl: string | null;
   expiresAt: string | null;
   createdAt: string;
@@ -135,17 +135,17 @@ export async function fetchCreditSummary(): Promise<CreditSummaryWithMethods> {
         held_centavos: number;
         min_online_centavos: number;
         pending_topup_centavos: number;
-        xendit_enabled?: boolean | null;
+        online_enabled?: boolean | null;
         manual_enabled?: boolean | null;
       }
     | undefined;
-  // Before the F6.3 migrations the summary has neither switch: keep the manual form open, Pay with GCash shut.
+  // Before the F6.3 migrations the summary has neither switch: keep the manual form open, Pay online shut.
   return {
     availableCentavos: Number(row?.available_centavos ?? 0),
     heldCentavos: Number(row?.held_centavos ?? 0),
     minOnlineCentavos: Number(row?.min_online_centavos ?? 0),
     pendingTopupCentavos: Number(row?.pending_topup_centavos ?? 0),
-    xenditEnabled: row?.xendit_enabled === true,
+    onlineEnabled: row?.online_enabled === true,
     manualEnabled: row?.manual_enabled !== false,
   };
 }
@@ -176,7 +176,7 @@ export async function fetchOwnTopups(limit = 20): Promise<TopupRequestRow[]> {
   return ((data ?? []) as unknown as TopupDbRow[]).map(toTopupRow);
 }
 
-/** One of the rider's top-ups, for watching a Pay with GCash payment settle (F6.3). */
+/** One of the rider's top-ups, for watching an online payment settle (F6.3). */
 export async function fetchTopup(topupId: string): Promise<{ row?: TopupRequestRow; error?: string }> {
   if (PROTOTYPE_MODE) return proto.fetchTopup(topupId);
   const query = (columns: string) =>
@@ -232,7 +232,7 @@ const START_FALLBACK = "We couldn't start your GCash payment. Check your connect
 
 /**
  * A failed `functions.invoke`: supabase-js puts the Response on `error.context` for a non-2xx answer. The
- * xendit-topup function answers `{error}` with rider copy; read it, else use the library's message.
+ * paymongo-topup function answers `{error}` with rider copy; read it, else use the library's message.
  */
 async function functionErrorMessage(error: { message?: string; context?: unknown }): Promise<string | undefined> {
   const context = error.context as { json?: () => Promise<unknown> } | null | undefined;
@@ -248,14 +248,14 @@ async function functionErrorMessage(error: { message?: string; context?: unknown
 }
 
 /**
- * Pay with GCash (F6.3, ADR-053): asks the xendit-topup Edge Function for a GCash checkout. Credit is added
- * only after Norte confirms the payment with Xendit; watch it with `fetchTopup`.
+ * Pay online (F6.3, ADR-066): asks the paymongo-topup Edge Function for a PayMongo checkout (GCash, Maya or QR Ph).
+ * Credit is added only after Norte confirms the payment with PayMongo; watch it with `fetchTopup`.
  */
-export async function startXenditTopup(
+export async function startOnlineTopup(
   amountCentavos: number,
 ): Promise<{ topupId?: string; checkoutUrl?: string; error?: string }> {
-  if (PROTOTYPE_MODE) return proto.startXenditTopup(amountCentavos);
-  const { data, error } = await supabase.functions.invoke("xendit-topup", { body: { amountCentavos } });
+  if (PROTOTYPE_MODE) return proto.startOnlineTopup(amountCentavos);
+  const { data, error } = await supabase.functions.invoke("paymongo-topup", { body: { amountCentavos } });
   if (error) {
     const message = await functionErrorMessage(error as { message?: string; context?: unknown });
     return { error: friendlyError(message, START_FALLBACK) };
@@ -265,19 +265,19 @@ export async function startXenditTopup(
   return { topupId: body.topupId, checkoutUrl: body.checkoutUrl };
 }
 
-/** Closes an unpaid Pay with GCash payment. A paid or ended one is left as it is. */
-export async function cancelXenditTopup(topupId: string): Promise<{ error?: string }> {
-  if (PROTOTYPE_MODE) return proto.cancelXenditTopup(topupId);
-  const { error } = await supabase.rpc("rider_cancel_xendit_topup", { p_topup_id: topupId });
+/** Closes an unpaid online payment. A paid or ended one is left as it is. */
+export async function cancelOnlineTopup(topupId: string): Promise<{ error?: string }> {
+  if (PROTOTYPE_MODE) return proto.cancelOnlineTopup(topupId);
+  const { error } = await supabase.rpc("rider_cancel_online_topup", { p_topup_id: topupId });
   if (error) return { error: friendlyError(error.message, "We couldn't cancel that payment. Please try again.") };
   return {};
 }
 
 /**
- * Opens the GCash checkout in the phone's browser. The rider comes back by switching apps or through
+ * Opens the PayMongo checkout in the phone's browser. The rider comes back by switching apps or through
  * `norte://credit?topup=<id>` (the /pay/return bounce). In PROTOTYPE_MODE the checkout is fake: nothing opens.
  */
-export async function openXenditCheckout(checkoutUrl: string): Promise<{ error?: string }> {
+export async function openOnlineCheckout(checkoutUrl: string): Promise<{ error?: string }> {
   if (!/^https:\/\//.test(checkoutUrl)) return { error: "That payment link doesn't look right. Pull down to refresh." };
   if (PROTOTYPE_MODE) return {};
   try {

@@ -18,7 +18,7 @@ export function financeCsv(month: FinanceMonth, expenses: ExpenseRow[]): string 
     "Date,Type,Category,Paid to,Note,Amount (PHP),Status,Added by",
     auto("Income", "Commission", php(month.commissionCentavos)),
     auto("Expense", "Vouchers", spent(month.voucherCentavos)),
-    auto("Expense", "Xendit fees", spent(month.xenditFeeCentavos)),
+    auto("Expense", "Payment provider fees", spent(month.providerFeeCentavos)),
     ...expenses.map((e) =>
       [
         e.spentOn,

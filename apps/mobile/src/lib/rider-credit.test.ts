@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// F6.3 Pay with GCash: the app starts a Xendit payment through the xendit-topup Edge Function and only reads the
+// F6.3 Pay with GCash: the app starts a PayMongo payment through the paymongo-topup Edge Function and only reads the
 // result. The Edge Function's {error} copy must reach the rider.
 const db = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn(), from: vi.fn() }));
 vi.mock("./supabase", () => ({
@@ -13,15 +13,15 @@ vi.mock("@/prototype/mode", () => ({
   },
 }));
 const proto = vi.hoisted(() => ({
-  startXenditTopup: vi.fn(),
-  cancelXenditTopup: vi.fn(),
+  startOnlineTopup: vi.fn(),
+  cancelOnlineTopup: vi.fn(),
   fetchTopup: vi.fn(),
 }));
 vi.mock("@/prototype/backend", () => proto);
 const linking = vi.hoisted(() => ({ openURL: vi.fn() }));
 vi.mock("expo-linking", () => linking);
 
-const { cancelXenditTopup, fetchCreditSummary, fetchOwnTopups, fetchTopup, openXenditCheckout, startXenditTopup } =
+const { cancelOnlineTopup, fetchCreditSummary, fetchOwnTopups, fetchTopup, openOnlineCheckout, startOnlineTopup } =
   await import("./rider-credit");
 
 /** What supabase-js gives for a non-2xx Edge Function answer: the Response is on `context`. */
@@ -33,32 +33,32 @@ function httpError(status: number, body: unknown) {
   };
 }
 
-describe("startXenditTopup (F6.3)", () => {
+describe("startOnlineTopup (F6.3)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mode.proto = false;
   });
 
-  it("calls the xendit-topup function with the amount and returns the checkout", async () => {
+  it("calls the paymongo-topup function with the amount and returns the checkout", async () => {
     db.invoke.mockResolvedValue({
-      data: { topupId: "t-1", checkoutUrl: "https://checkout.xendit.co/abc" },
+      data: { topupId: "t-1", checkoutUrl: "https://checkout.paymongo.com/abc" },
       error: null,
     });
-    expect(await startXenditTopup(50_000)).toEqual({ topupId: "t-1", checkoutUrl: "https://checkout.xendit.co/abc" });
-    expect(db.invoke).toHaveBeenCalledWith("xendit-topup", { body: { amountCentavos: 50_000 } });
+    expect(await startOnlineTopup(50_000)).toEqual({ topupId: "t-1", checkoutUrl: "https://checkout.paymongo.com/abc" });
+    expect(db.invoke).toHaveBeenCalledWith("paymongo-topup", { body: { amountCentavos: 50_000 } });
   });
 
   it("shows the function's own rider copy from the error body", async () => {
     db.invoke.mockResolvedValue({
       data: null,
-      error: httpError(502, { error: "GCash isn't answering. Try again in a minute." }),
+      error: httpError(502, { error: "Online payment isn't answering. Try again in a minute." }),
     });
-    expect(await startXenditTopup(50_000)).toEqual({ error: "GCash isn't answering. Try again in a minute." });
+    expect(await startOnlineTopup(50_000)).toEqual({ error: "Online payment isn't answering. Try again in a minute." });
   });
 
   it("maps a technical error body through friendlyError", async () => {
     db.invoke.mockResolvedValue({ data: null, error: httpError(400, { error: "top-up not found" }) });
-    expect((await startXenditTopup(50_000)).error).toMatch(/couldn't find that top-up/i);
+    expect((await startOnlineTopup(50_000)).error).toMatch(/couldn't find that top-up/i);
   });
 
   it("falls back to plain copy when the body can't be read", async () => {
@@ -66,41 +66,41 @@ describe("startXenditTopup (F6.3)", () => {
       data: null,
       error: { name: "FunctionsHttpError", message: "Edge Function returned a non-2xx status code", context: {} },
     });
-    expect((await startXenditTopup(50_000)).error).toMatch(/GCash payment/);
+    expect((await startOnlineTopup(50_000)).error).toMatch(/GCash payment/);
   });
 
   it("refuses an answer without a checkout", async () => {
     db.invoke.mockResolvedValue({ data: { topupId: "t-1" }, error: null });
-    expect((await startXenditTopup(50_000)).error).toMatch(/GCash payment/);
+    expect((await startOnlineTopup(50_000)).error).toMatch(/GCash payment/);
   });
 
   it("uses the prototype backend in PROTOTYPE_MODE and never calls the function", async () => {
     mode.proto = true;
-    proto.startXenditTopup.mockResolvedValue({ topupId: "topup-1", checkoutUrl: "https://checkout.norte.test/topup-1" });
-    expect(await startXenditTopup(30_000)).toEqual({
+    proto.startOnlineTopup.mockResolvedValue({ topupId: "topup-1", checkoutUrl: "https://checkout.norte.test/topup-1" });
+    expect(await startOnlineTopup(30_000)).toEqual({
       topupId: "topup-1",
       checkoutUrl: "https://checkout.norte.test/topup-1",
     });
-    expect(proto.startXenditTopup).toHaveBeenCalledWith(30_000);
+    expect(proto.startOnlineTopup).toHaveBeenCalledWith(30_000);
     expect(db.invoke).not.toHaveBeenCalled();
   });
 });
 
-describe("cancelXenditTopup (F6.3)", () => {
+describe("cancelOnlineTopup (F6.3)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mode.proto = false;
   });
 
-  it("calls rider_cancel_xendit_topup with the id", async () => {
+  it("calls rider_cancel_online_topup with the id", async () => {
     db.rpc.mockResolvedValue({ data: { id: "t-1", status: "cancelled" }, error: null });
-    expect(await cancelXenditTopup("t-1")).toEqual({});
-    expect(db.rpc).toHaveBeenCalledWith("rider_cancel_xendit_topup", { p_topup_id: "t-1" });
+    expect(await cancelOnlineTopup("t-1")).toEqual({});
+    expect(db.rpc).toHaveBeenCalledWith("rider_cancel_online_topup", { p_topup_id: "t-1" });
   });
 
   it("maps a refusal", async () => {
     db.rpc.mockResolvedValue({ data: null, error: { message: "top-up not found" } });
-    expect((await cancelXenditTopup("t-1")).error).toMatch(/couldn't find that top-up/i);
+    expect((await cancelOnlineTopup("t-1")).error).toMatch(/couldn't find that top-up/i);
   });
 });
 
@@ -125,11 +125,11 @@ describe("fetchTopup (F6.3)", () => {
       data: {
         id: "t-1",
         amount_centavos: 50_000,
-        method: "xendit",
+        method: "paymongo",
         gcash_reference: null,
         status: "approved",
         review_note: null,
-        checkout_url: "https://checkout.xendit.co/abc",
+        checkout_url: "https://checkout.paymongo.com/abc",
         expires_at: "2026-12-23T10:00:00Z",
         created_at: "2026-12-23T09:00:00Z",
       },
@@ -139,11 +139,11 @@ describe("fetchTopup (F6.3)", () => {
       row: {
         id: "t-1",
         amountCentavos: 50_000,
-        method: "xendit",
+        method: "paymongo",
         gcashReference: null,
         status: "approved",
         reviewNote: null,
-        checkoutUrl: "https://checkout.xendit.co/abc",
+        checkoutUrl: "https://checkout.paymongo.com/abc",
         expiresAt: "2026-12-23T10:00:00Z",
         createdAt: "2026-12-23T09:00:00Z",
       },
@@ -266,7 +266,7 @@ describe("fetchCreditSummary switches (deploy order)", () => {
     });
     const summary = await fetchCreditSummary();
     expect(summary.manualEnabled).toBe(true);
-    expect(summary.xenditEnabled).toBe(false);
+    expect(summary.onlineEnabled).toBe(false);
   });
 
   it("follows the switches when the summary has them", async () => {
@@ -278,18 +278,18 @@ describe("fetchCreditSummary switches (deploy order)", () => {
           min_online_centavos: 50,
           pending_topup_centavos: 0,
           manual_enabled: false,
-          xendit_enabled: true,
+          online_enabled: true,
         },
       ],
       error: null,
     });
     const summary = await fetchCreditSummary();
     expect(summary.manualEnabled).toBe(false);
-    expect(summary.xenditEnabled).toBe(true);
+    expect(summary.onlineEnabled).toBe(true);
   });
 });
 
-describe("openXenditCheckout (F6.3)", () => {
+describe("openOnlineCheckout (F6.3)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mode.proto = false;
@@ -297,23 +297,23 @@ describe("openXenditCheckout (F6.3)", () => {
 
   it("opens the checkout URL", async () => {
     linking.openURL.mockResolvedValue(true);
-    expect(await openXenditCheckout("https://checkout.xendit.co/abc")).toEqual({});
-    expect(linking.openURL).toHaveBeenCalledWith("https://checkout.xendit.co/abc");
+    expect(await openOnlineCheckout("https://checkout.paymongo.com/abc")).toEqual({});
+    expect(linking.openURL).toHaveBeenCalledWith("https://checkout.paymongo.com/abc");
   });
 
   it("refuses anything but https", async () => {
-    expect((await openXenditCheckout("http://evil.example/abc")).error).toBeTruthy();
+    expect((await openOnlineCheckout("http://evil.example/abc")).error).toBeTruthy();
     expect(linking.openURL).not.toHaveBeenCalled();
   });
 
   it("says so when the phone can't open it", async () => {
     linking.openURL.mockRejectedValue(new Error("no browser"));
-    expect((await openXenditCheckout("https://checkout.xendit.co/abc")).error).toMatch(/couldn't open GCash/i);
+    expect((await openOnlineCheckout("https://checkout.paymongo.com/abc")).error).toMatch(/couldn't open GCash/i);
   });
 
   it("opens nothing in PROTOTYPE_MODE (the fake checkout isn't a real page)", async () => {
     mode.proto = true;
-    expect(await openXenditCheckout("https://checkout.norte.test/topup-1")).toEqual({});
+    expect(await openOnlineCheckout("https://checkout.norte.test/topup-1")).toEqual({});
     expect(linking.openURL).not.toHaveBeenCalled();
   });
 });

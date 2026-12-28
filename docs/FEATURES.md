@@ -80,8 +80,8 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
 | F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [x] |
-| F6.2 | Customer prefund (Xendit GCash/Maya/QRPh) | Customer | 1 | [ ] |
-| F6.3 | Rider commission credit: prepaid top-up, held per job, deducted on delivery; ₱200 to go online (ADR-028). Xendit GCash top-ups (ADR-053) built, off by default, migrations on hosted 2026-12-24, functions deployed 2026-12-26 (test mode), not tried on a phone, waiting for the Xendit business account | Rider | 1 | [x] |
+| F6.2 | Customer prefund (PayMongo GCash/Maya/QRPh, ADR-066) | Customer | 1 | [ ] |
+| F6.3 | Rider commission credit: prepaid top-up, held per job, deducted on delivery; ₱200 to go online (ADR-028). Online top-ups through **PayMongo** (GCash, Maya, QR Ph; ADR-066, replaces Xendit ADR-053) built, off by default, migration `20260111090000` not on hosted yet, waiting for the PayMongo account; not tried on a phone | Rider | 1 | [x] |
 | F6.4 | Credit ledger + rider earnings history (append-only, job_kind + job_id) | Rider / Admin | 1 | [~] |
 | F6.5 | Over-estimate / receipt mismatch approval flow | Customer / Rider | 1 | [~] |
 
@@ -96,7 +96,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F7.5 | Fare configuration per zone: flat / per-km / bands, distance basis, versioned (ADR-026; hosted Bogo ₱5 + ₱2/km, seed flat ₱55); a change takes a reason, a review and the typed zone name (on hosted 2026-12-24; admin redeploy pending, not tried in a browser) | Admin | 1 | [~] |
 | F7.6 | Rider top-up approval (GCash reference number) + credit adjustments with reason (ADR-028) | Admin | 1 | [x] |
 | F7.7 | Order photo retention: receipts, proofs, item and chat photos removed 90 days after the errand ends | Ops | 1 | [x] |
-| F7.8 | Admin Monitoring page: app problems (Sentry), background jobs, notifications, Xendit checks, backend calls, read live (ADR-060) | Admin | 1 | [~] |
+| F7.8 | Admin Monitoring page: app problems (Sentry), background jobs, notifications, online payment checks, backend calls, read live (ADR-060) | Admin | 1 | [~] |
 | F7.9 | Admin finance: monthly income, expenses, net and growth, hand-entered expenses, CSV (ADR-063). Migration on hosted 2026-12-26; live admin after the next `staging` → `main` | Ops | 1 | [~] |
 
 ## 1.8 Merchant commerce (Phase 2 — from concept blueprint, ADR-019)

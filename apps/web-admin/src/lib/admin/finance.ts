@@ -70,7 +70,7 @@ export async function fetchFinanceDays(endDay: string, days = 60): Promise<Finan
       client
         .from("rider_credit_topups")
         .select("paid_at, fee_centavos")
-        .eq("method", "xendit")
+        .neq("method", "gcash_manual")
         .gte("paid_at", fromIso)
         .lt("paid_at", toIso)
         .not("fee_centavos", "is", null)

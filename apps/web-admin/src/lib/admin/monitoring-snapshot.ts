@@ -1,4 +1,4 @@
-import type { HttpStats, JobRun, PushStats, ReconcileRun, XenditStats } from "./monitoring-format";
+import type { HttpStats, JobRun, PushStats, ReconcileRun, OnlineStats } from "./monitoring-format";
 
 /** F7.8: one live read of admin_monitoring_snapshot() (20260109090000). */
 export type MonitoringSnapshot = {
@@ -6,7 +6,7 @@ export type MonitoringSnapshot = {
   asOf: string;
   jobs: JobRun[];
   push: PushStats;
-  xendit: XenditStats;
+  payments: OnlineStats;
   /** Null when pg_net isn't installed. */
   http: HttpStats | null;
 };
@@ -91,14 +91,14 @@ export function parseMonitoringSnapshot(raw: unknown): MonitoringSnapshot {
     gaveUp24h: count(p.gave_up_24h, "push.gave_up_24h"),
   };
 
-  const x = obj(s.xendit, "xendit");
-  const hooks = obj(x.webhooks_24h, "xendit.webhooks_24h");
+  const x = obj(s.payments, "payments");
+  const hooks = obj(x.webhooks_24h, "payments.webhooks_24h");
   const webhooks24h: Record<string, number> = {};
-  for (const [outcome, n] of Object.entries(hooks)) webhooks24h[outcome] = count(n, `xendit.webhooks_24h.${outcome}`);
-  const xendit: XenditStats = {
-    lastSweep: run(x.last_sweep, "xendit.last_sweep"),
-    lastDaily: run(x.last_daily, "xendit.last_daily"),
-    openFindings: count(x.open_findings, "xendit.open_findings"),
+  for (const [outcome, n] of Object.entries(hooks)) webhooks24h[outcome] = count(n, `payments.webhooks_24h.${outcome}`);
+  const payments: OnlineStats = {
+    lastSweep: run(x.last_sweep, "payments.last_sweep"),
+    lastDaily: run(x.last_daily, "payments.last_daily"),
+    openFindings: count(x.open_findings, "payments.open_findings"),
     webhooks24h,
   };
 
@@ -124,14 +124,14 @@ export function parseMonitoringSnapshot(raw: unknown): MonitoringSnapshot {
     };
   }
 
-  return { asOf, jobs, push, xendit, http };
+  return { asOf, jobs, push, payments, http };
 }
 
 /** Supabase dashboard pages for function logs the snapshot can't show (they need an account-wide token). */
 export function supabaseLogLinks(): { name: string; href: string }[] {
   const ref = projectRef();
   if (!ref) return [];
-  return ["send-sms", "kyc-upload", "delete-account", "send-push", "purge-photos", "xendit-webhook", "xendit-topup", "xendit-reconcile"].map(
+  return ["send-sms", "kyc-upload", "delete-account", "send-push", "purge-photos", "paymongo-webhook", "paymongo-topup", "paymongo-reconcile"].map(
     (name) => ({ name, href: `https://supabase.com/dashboard/project/${ref}/functions/${name}/logs` }),
   );
 }

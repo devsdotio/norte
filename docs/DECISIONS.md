@@ -22,7 +22,7 @@ Feature code depends on `MapsProvider` in `@norte/shared`. Pick Google, Mapbox, 
 
 ## ADR-004 — Xendit for payments
 
-**Status:** Accepted
+**Status:** Superseded by ADR-066 (PayMongo), 2026-12-28. Kept for history.
 
 GCash, Maya, QRPh via Xendit for **customer prefund** and cashless delivery fees. Ledger + idempotent webhooks in Postgres.
 
@@ -544,7 +544,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 
 ## ADR-053 — Rider commission top-ups through Xendit
 
-**Status:** Accepted (decided by Rendyll 2026-12-23), migrations `20260104090000`–`20260104110000` (not on hosted yet). Spec: `docs/superpowers/specs/2026-12-23-xendit-topups-design.md`. Extends ADR-004 (Xendit) and ADR-028 (prepaid commission credit).
+**Status:** Provider superseded by ADR-066 (PayMongo), 2026-12-28; the rules below (server-confirmed credit, exactly once, fee absorbed, reconciliation) still apply. Accepted (decided by Rendyll 2026-12-23), migrations `20260104090000`–`20260104110000` (not on hosted yet). Spec: `docs/superpowers/specs/2026-12-23-xendit-topups-design.md`. Extends ADR-004 (Xendit) and ADR-028 (prepaid commission credit).
 
 - A rider can pay for commission credit with GCash through Xendit (Payments API v3). Credit is added **only after Norte's server has fetched the payment from Xendit** and checked status, amount, currency and our reference id; a notification's own values are never trusted. A mismatch goes to `review` for ops.
 - **Exactly once:** the existing unique index (one `topup` ledger row per top-up) plus a row lock in `xendit_settle_topup`. Duplicate, late or replayed notifications, and the webhook racing the sweep, credit once. A payment reported paid after Norte marked it expired or cancelled is still credited.
@@ -709,3 +709,17 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - Flat is how the kit draws, not an option. The `<Flat>` wrapper of ADR-064 is gone.
 - The sign-in screens (`(auth)`: `auth-shell`, `ui.tsx`, `side-choice`, the dark `otp-field`) keep the soft look, and are the only users of `depth` and `sheen`. They were not part of the request.
 - **Rejected:** wrapping each screen in `<Flat>` (two looks to keep in step, and a new screen could forget it); setting the depth tokens to "none" in `@norte/shared` (changes sign-in too and leaves dead styles behind).
+
+## ADR-066 — PayMongo replaces Xendit for online payments
+
+**Status:** Accepted (decided by Rendyll 2026-12-28). Migration `20260111090000_paymongo_topups.sql`. Supersedes ADR-004's choice of provider and ADR-053's Xendit parts.
+
+- **PayMongo Checkout Sessions** for rider commission top-ups (F6.3), and for customer prefunds (F6.2) when they are built. Riders pay with **GCash, Maya or QR Ph**; no cards, so no chargebacks weeks after the credit was used.
+- **Norte absorbs PayMongo's fee**, as with Xendit: the rider pays exactly the top-up and gets that much credit; the fee (amount − net amount) is recorded per payment (`fee_centavos`) and shows on the Finance page. No `pass_on_fees`.
+- **ADR-053's rules stay:** credit only after Norte's server fetched the checkout from PayMongo and its reference, PHP and amount match (`payment_settle_topup`, the only credit path); one ledger row per top-up; a webhook inbox deduplicated by PayMongo's event id; a 10-minute sweep and a 03:00 Manila daily check.
+- Three Edge Functions hold every PayMongo call and secret: `paymongo-topup` (as the rider), `paymongo-webhook` (`checkout_session.payment.paid`; `Paymongo-Signature` HMAC-SHA256 checked on the raw body in constant time, `te` in test mode and `li` in live mode, stale timestamps refused) and `paymongo-reconcile`. Secrets: `PAYMONGO_SECRET_KEY`, `PAYMONGO_MODE`, `PAYMONGO_WEBHOOK_SECRET`, plus the existing `TOPUP_RETURN_BASE_URL` and `RECONCILE_SECRET`.
+- **A PayMongo session never expires on its own.** Norte keeps its own expiry (`online_payment_expiry_minutes`); the sweep expires a session at PayMongo once that passes or the row is cancelled, and records `provider_closed_at` when PayMongo confirms it can take no more payment. Until then a payment is still credited, and account deletion waits.
+- **Provider-neutral names** in the database (`provider_payment_id`, `payment_settle_topup`, `payment_reconciliation_*`, `online_topups_enabled`, …) so another switch would not rename everything again. Xendit's functions, client and fixtures are deleted; its rows (test mode only) stay as history with `method = 'xendit'`.
+- Online top-ups are switched **off** by the migration until ops sets the PayMongo secrets and webhook.
+- **Never credit what PayMongo can't confirm:** a payment refunded before it was credited goes to review (flag `refunded`, close only); a session PayMongo answers 404 for is closed as expired with an `unknown_at_provider` finding, so the sweep and account deletion stop waiting; a session marked paid whose payment can't be read is reported (`paid_not_credited`), never credited; a payment still "in progress" a day after Norte's expiry is reported as a sweep error.
+- **Rejected:** keeping Xendit as a switchable backup (two providers to keep working and test, for no pilot need); PayMongo Payment Intents built by hand (Checkout gives the GCash, Maya and QR Ph pages for free); trusting the webhook's own copy of the payment (the session is always fetched).

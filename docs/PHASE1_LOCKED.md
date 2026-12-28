@@ -27,7 +27,7 @@
 | Handoff code (ADR-050) | 4 digits, only on a rider-fronted Pabili whose receipt reaches the ops amount (`payment_settings.handoff_code_min_goods_centavos`, Settings; **default blank = never**). **5** wrong tries lock it; "Can't get the code?" opens after **5 min** at the drop-off (`PHASE1_BOGO.handoffCodeMaxTries`, `handoffFallbackWaitMinutes`) |
 | Item photos (F2.1) | Up to **3** per Pabili (`PHASE1_BOGO.itemPhotosMax`, mirrored in `customer_attach_item_photos`); added only before a rider accepts; at most **10** uploads waiting to be attached per person |
 | Commission | **12%** of **delivery fee only**. Fixed, not an ops setting (decided 2026-12-16). Changing it means changing `commission_for_delivery_fee` (SQL), `PILOT_PLATFORM_COMMISSION_RATE` (shared) and `COMMISSION_RATE` (e2e) in one PR; `commission-rate.test.ts` fails until all three agree |
-| Rider commission credit (ADR-028) | Prepaid. Top-up: GCash to Norte + **reference number** (no screenshot), **admin approves**; ₱100–₱5,000 per request (`payment_settings`, ops-editable). Xendit GCash top-ups (ADR-053): built, **off by default**; Norte absorbs the Xendit fee (credit = amount paid for); checkout expiry **30 min** by default (ops-editable); manual GCash stays as a fallback, **on by default**. Commission **held at accept**, deducted at delivery, released on cancel. Never negative |
+| Rider commission credit (ADR-028) | Prepaid. Top-up: GCash to Norte + **reference number** (no screenshot), **admin approves**; ₱100–₱5,000 per request (`payment_settings`, ops-editable). Online top-ups through PayMongo (GCash, Maya, QR Ph; ADR-066, replaces Xendit ADR-053): built, **off by default**; Norte absorbs the PayMongo fee (credit = amount paid for); checkout expiry **30 min** by default (ops-editable); manual GCash stays as a fallback, **on by default**. Commission **held at accept**, deducted at delivery, released on cancel. Never negative |
 | Min credit to go online | **₱200** (`PHASE1_BOGO.commissionWalletMinBalancePhp`) |
 | Accept / be offered a job | Available credit ≥ that job's commission, **and** float covers the estimate |
 
@@ -90,7 +90,7 @@
 | Sprint | Behavior |
 |--------|----------|
 | Sprint 2–early Bogo | Manual **GCash payment screenshot** + admin approval for `customer_prefund_rider` |
-| Sprint 3+ | **Xendit** automated prefund (ADR-004); manual path retained as fallback |
+| Sprint 3+ | **PayMongo** automated prefund (ADR-066); manual path retained as fallback |
 
 ## Support (pilot)
 

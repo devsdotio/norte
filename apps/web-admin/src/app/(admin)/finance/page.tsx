@@ -56,7 +56,7 @@ export default async function FinancePage({
   const spent: BreakdownItem[] = current
     ? [
         { label: "Vouchers", centavos: current.voucherCentavos, automatic: true },
-        { label: "Xendit fees", centavos: current.xenditFeeCentavos, automatic: true },
+        { label: "Payment provider fees", centavos: current.providerFeeCentavos, automatic: true },
         ...EXPENSE_CATEGORIES.map((c): BreakdownItem => ({
           label: EXPENSE_CATEGORY_LABEL[c],
           centavos: current.expenses[c] ?? 0,
@@ -170,9 +170,9 @@ export default async function FinancePage({
                   </ul>
                 )}
 
-                {current.xenditFeesMissing > 0 ? (
+                {current.providerFeesMissing > 0 ? (
                   <Notice tone="warning" className="mt-4">
-                    {current.xenditFeesMissing} Xendit {current.xenditFeesMissing === 1 ? "payment has" : "payments have"} no
+                    {current.providerFeesMissing} online {current.providerFeesMissing === 1 ? "payment has" : "payments have"} no
                     fee recorded, so expenses may be higher.
                   </Notice>
                 ) : null}
@@ -191,7 +191,7 @@ export default async function FinancePage({
           <TableCard
             icon={ReceiptText}
             title={`Expenses in ${label}`}
-            description="Vouchers and Xendit fees are counted above on their own; they aren't in this list."
+            description="Vouchers and payment provider fees are counted above on their own; they aren't in this list."
             actions={
               <>
                 {countedExpenses.length > 0 ? (

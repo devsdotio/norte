@@ -30,7 +30,7 @@ type TopupSheetProps = {
   visible: boolean;
   /** Kept while the sheet slides out. */
   row: TopupRequestRow | null;
-  /** The GCash checkout still works. */
+  /** The online checkout still works. */
   canContinue: boolean;
   /** Which action is running. */
   busy: "continue" | "cancel" | null;
@@ -44,7 +44,7 @@ type TopupSheetProps = {
 export function TopupSheet({ visible, row, canContinue, busy, error, onContinue, onCancel, onClose }: TopupSheetProps) {
   if (!row) return null;
   const status = topupStatusForRider(row.status, row.method);
-  const unpaid = row.method === "xendit" && row.status === "pending";
+  const unpaid = row.method !== "gcash_manual" && row.status === "pending";
   return (
     <Sheet
       visible={visible}

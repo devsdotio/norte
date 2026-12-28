@@ -13,8 +13,8 @@ export type FinanceMonthDbRow = {
   month: string;
   commission_centavos: number | string;
   voucher_centavos: number | string;
-  xendit_fee_centavos: number | string;
-  xendit_fees_missing: number;
+  provider_fee_centavos: number | string;
+  provider_fees_missing: number;
   adjustment_centavos: number | string;
   rider_credit_held_centavos: number | string;
   expenses: Partial<Record<ExpenseCategory, number | string>>;
@@ -71,8 +71,8 @@ export function mapFinanceMonth(r: FinanceMonthDbRow): FinanceMonth {
     month: r.month,
     commissionCentavos: Number(r.commission_centavos),
     voucherCentavos: Number(r.voucher_centavos),
-    xenditFeeCentavos: Number(r.xendit_fee_centavos),
-    xenditFeesMissing: r.xendit_fees_missing,
+    providerFeeCentavos: Number(r.provider_fee_centavos),
+    providerFeesMissing: r.provider_fees_missing,
     adjustmentCentavos: Number(r.adjustment_centavos),
     riderCreditHeldCentavos: Number(r.rider_credit_held_centavos),
     expenses: Object.fromEntries(Object.entries(r.expenses).map(([key, value]) => [key, Number(value)])),

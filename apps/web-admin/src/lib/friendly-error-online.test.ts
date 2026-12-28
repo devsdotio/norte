@@ -4,7 +4,7 @@ import { friendlyAdminError } from "./friendly-error";
 
 const FALLBACK = "That didn't go through. Please try again.";
 
-describe("friendlyAdminError — Xendit reviews and reconciliation (F6.3, 20260104100000)", () => {
+describe("friendlyAdminError — PayMongo reviews and reconciliation (F6.3, 20260104100000)", () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 
   const cases: [string, RegExp | string][] = [

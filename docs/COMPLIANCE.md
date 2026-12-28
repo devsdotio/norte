@@ -17,7 +17,7 @@ Not legal advice—use with local counsel and LGU requirements.
 - [x] KYC images are decoded and re-encoded server-side (`kyc-upload`); EXIF/GPS and other capture metadata never reach storage
 - [~] **Account deletion (F1.15, ADR-054, built 2026-12-25, on hosted 2026-12-25; in the next app build):** in the app for customers and riders; anonymises in place (name, phone, places, push tokens removed; history kept without them), soft-deletes the login. KYC data and rider ID claims stay 12 months from `profiles.deleted_at` for fraud checks; chat and order photos are kept until a retention period is decided.
 - [~] Data retention policy for KYC and trip logs — **KYC images and typed details: 12 months after rider deactivation** (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`; deactivated = account deleted, or suspended/rejected 12 months with no change; ADR-055, F1.16 `20260108090000`, on hosted 2026-12-25 with cron `kyc-purge` 03:47 Manila; ID/plate claims stay), trip-log retention still open
-- [ ] **Xendit webhook payloads (F6.3, ADR-053):** `payment_webhook_events.payload` stores each Xendit notification as received, which may hold payer personal data (GCash account name, mobile number). Service-role only (no app or admin page reads it). **Retention period to decide**; no purge job yet
+- [ ] **Payment webhook payloads (F6.3, ADR-053/066):** `payment_webhook_events.payload` stores each PayMongo (earlier Xendit) notification as received, which may hold payer personal data (name, e-mail, mobile number). Service-role only (no app or admin page reads it). **Retention period to decide**; no purge job yet
 - [ ] **Crash reports (ADR-058):** the app sends crash reports and 10% performance traces to Sentry (US region), scrubbed on the phone of user, phone, email, location and tokens (`crash-scrub.ts`). The privacy notice (`CUSTOMER_PRIVACY_NOTICE` and the rider notice) must name it before the public launch; bump the consent versions when it does
 - [ ] **Public repository (ADR-059):** the code is public since 2026-12-26; no secrets in it. Vercel Hobby is non-commercial: move to Pro before paid pilot use
 - [ ] Breach response contact
@@ -37,7 +37,7 @@ Not legal advice—use with local counsel and LGU requirements.
 
 ## Financial
 
-- [ ] Xendit merchant KYC and webhook security — webhook security is built for rider top-ups (ADR-053: callback token compared in constant time, payment re-fetched from Xendit before any credit, daily reconciliation) but **not live or tried against Xendit**; merchant KYC (Norte's business account) is not done
+- [ ] PayMongo merchant KYC and webhook security — webhook security is built for rider top-ups (ADR-066: `Paymongo-Signature` HMAC checked in constant time with a replay window, checkout re-fetched from PayMongo before any credit, sweep and daily reconciliation) but **not live or tried against PayMongo**; merchant KYC (Norte's business account) is not done
 - [ ] Ledger audit trail for commissions and rider commission credit (F6.3–F6.4, ADR-028)
 - [ ] Rider **float / cash-on-hand** policy documented (`docs/PAYMENTS.md`) and rider agreement
 - [~] Receipt image retention & privacy (F2.5) — **order photos (receipts, proofs, item and chat photos) removed 90 days after the errand ends** (F7.7, `20260107090000`, on hosted 2026-12-25, daily 03:17 Manila); errands with an open case, review or report keep theirs

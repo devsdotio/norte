@@ -137,7 +137,7 @@ export type ReconciliationRunSummary = {
 
 export type TopupsDashboard = {
   today: TopupsToday;
-  /** The last daily Xendit reconciliation, or null if none has run. */
+  /** The last daily online-payment reconciliation, or null if none has run. */
   lastDailyRun: ReconciliationRunSummary | null;
 };
 
@@ -150,12 +150,12 @@ export async function fetchTopupsDashboard(): Promise<TopupsDashboard> {
   const now = new Date();
   const since = manilaDayStart(now, 0).toISOString();
 
-  const [xendit, manual, runResult] = await Promise.all([
+  const [online, manual, runResult] = await Promise.all([
     allRows<TopupTodayDbRow>((from, to) =>
       supabase
         .from("rider_credit_topups")
         .select(TOPUP_TODAY_SELECT)
-        .eq("method", "xendit")
+        .neq("method", "gcash_manual")
         .eq("status", "approved")
         .gte("paid_at", since)
         .order("paid_at")
@@ -174,7 +174,7 @@ export async function fetchTopupsDashboard(): Promise<TopupsDashboard> {
         .range(from, to),
     ),
     supabase
-      .from("xendit_reconciliation_runs")
+      .from("payment_reconciliation_runs")
       .select("started_at, finished_at, checked, mismatches, error")
       .eq("kind", "daily")
       .order("started_at", { ascending: false })
@@ -187,7 +187,7 @@ export async function fetchTopupsDashboard(): Promise<TopupsDashboard> {
   }
   const run = runResult.data;
   return {
-    today: topupsToday([...xendit, ...manual], now),
+    today: topupsToday([...online, ...manual], now),
     lastDailyRun: run
       ? {
           startedAt: run.started_at,

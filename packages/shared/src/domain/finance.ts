@@ -22,9 +22,9 @@ export type FinanceMonth = {
   month: string;
   commissionCentavos: number;
   voucherCentavos: number;
-  xenditFeeCentavos: number;
-  /** Paid Xendit top-ups whose fee isn't known yet. */
-  xenditFeesMissing: number;
+  providerFeeCentavos: number;
+  /** Paid online top-ups whose provider fee isn't known yet. */
+  providerFeesMissing: number;
   /** Rider credit corrections; can be negative. Not part of net. */
   adjustmentCentavos: number;
   /** Riders' money Norte holds at the month's end. Not income. */
@@ -45,7 +45,7 @@ export function financeTotals(m: FinanceMonth): {
   netPerDeliveryCentavos: number | null;
 } {
   const entered = Object.values(m.expenses).reduce((sum, centavos) => sum + centavos, 0);
-  const expenseCentavos = m.voucherCentavos + m.xenditFeeCentavos + entered;
+  const expenseCentavos = m.voucherCentavos + m.providerFeeCentavos + entered;
   const netCentavos = m.commissionCentavos - expenseCentavos;
   return {
     incomeCentavos: m.commissionCentavos,

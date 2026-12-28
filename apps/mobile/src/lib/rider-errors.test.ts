@@ -41,9 +41,9 @@ describe("friendlyRiderKycError", () => {
   });
 });
 
-describe("friendlyRiderKycError — Xendit top-ups (F6.3)", () => {
+describe("friendlyRiderKycError — PayMongo top-ups (F6.3)", () => {
   it("passes the Pay with GCash switch message through", () => {
-    const off = "Pay with GCash is off. Ask Norte or use a GCash reference.";
+    const off = "Paying online is off. Ask Norte, or send a GCash reference instead.";
     expect(friendlyRiderKycError(off)).toBe(off);
   });
 
@@ -59,7 +59,7 @@ describe("friendlyRiderKycError — Xendit top-ups (F6.3)", () => {
   it("maps a second open payment caught by the unique index", () => {
     expect(
       friendlyRiderKycError(
-        'duplicate key value violates unique constraint "rider_credit_topups_one_open_xendit"',
+        'duplicate key value violates unique constraint "rider_credit_topups_one_open_online"',
       ),
     ).toMatch(/payment open/i);
   });
@@ -88,11 +88,11 @@ describe("riderErrorKind over budget (F6.5)", () => {
 describe("friendlyRiderKycError — Pay with GCash messages (F6.3)", () => {
   const passThrough = [
     "Enter an amount.",
-    "Your GCash payment is still being set up. Try again in a few seconds.",
-    "That payment has ended. Tap Pay with GCash to start again.",
-    "GCash isn't answering. Try again in a minute.",
+    "Your payment is still being set up. Try again in a few seconds.",
+    "That payment has ended. Tap Pay online to start again.",
+    "Online payment isn't answering. Try again in a minute.",
     "Something went wrong starting your payment. Try again.",
-    "GCash reference top-ups are off. Use Pay with GCash.",
+    "GCash reference top-ups are off. Pay online instead.",
   ];
   for (const message of passThrough) {
     it(`passes "${message}" through`, () => {

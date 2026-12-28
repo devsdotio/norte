@@ -222,18 +222,18 @@ async function topupApprovedTwice() {
   ];
 }
 
-// F6.3: the webhook and the sweep settle the same paid Xendit payment at once. The row lock and the unique
-// rider_credit_ledger_topup_idx must give one credit. The unpaid Xendit row is written straight into the database
-// (no Xendit call and no change to payment_settings on this stack).
-async function xenditSettleTwice() {
+// F6.3: the webhook and the sweep settle the same paid PayMongo payment at once. The row lock and the unique
+// rider_credit_ledger_topup_idx must give one credit. The unpaid PayMongo row is written straight into the database
+// (no PayMongo call and no change to payment_settings on this stack).
+async function onlineSettleTwice() {
   const r = await makeReadyRider(phone());
   const amount = 50000;
   const id = psql(`select gen_random_uuid()`);
   const pr = `pr-race-${id}`;
-  psql(`insert into public.rider_credit_topups (id, rider_id, amount_centavos, method, xendit_reference_id, xendit_payment_request_id, checkout_url, expires_at) values ('${id}', '${r.id}', ${amount}, 'xendit', 'norte-topup-${id}', '${pr}', 'https://checkout.test/${id}', now() + interval '30 minutes')`);
+  psql(`insert into public.rider_credit_topups (id, rider_id, amount_centavos, method, provider_reference_id, provider_payment_id, checkout_url, expires_at) values ('${id}', '${r.id}', ${amount}, 'paymongo', 'norte-topup-${id}', '${pr}', 'https://checkout.test/${id}', now() + interval '30 minutes')`);
   const before = Number(sumCredit(r.id));
   const body = { p_payment_request_id: pr, p_status: "SUCCEEDED", p_amount_centavos: amount, p_currency: "PHP", p_reference_id: `norte-topup-${id}` };
-  const rs = await Promise.all([1, 2].map(() => srpc("xendit_settle_topup", body)));
+  const rs = await Promise.all([1, 2].map(() => srpc("payment_settle_topup", body)));
   const outcomes = rs.map((x) => x.j).sort();
   const rows = psql(`select count(*) from public.rider_credit_ledger where topup_id = '${id}' and entry = 'topup'`);
   const status = psql(`select status from public.rider_credit_topups where id = '${id}'`);
@@ -298,7 +298,7 @@ await race("expired quote refused", expiredQuoteRefused);
 await race("receipt submitted twice", receiptTwice);
 await race("cancel and settle at once", cancelAndSettle);
 await race("top-up approved twice", topupApprovedTwice);
-await race("xendit settle twice at once", xenditSettleTwice);
+await race("online settle twice at once", onlineSettleTwice);
 await race("fare changed twice at once", fareChangedTwice);
 
 const failed = failures();

@@ -48,7 +48,7 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 | Mode | Plain language |
 |------|----------------|
 | **Rider fronts (COD)** | Small Pabili: rider pays store, customer reimburses goods + the quoted delivery fee (distance-based per zone, ADR-026; pilot default ₱55 flat) + Pabili service fee if the zone sets one (ADR-029) (+ tip) at door |
-| **Payment-first** | Large/custom: prefund rider (GCash/Xendit) or pay store before rider buys |
+| **Payment-first** | Large/custom: prefund rider (GCash/PayMongo) or pay store before rider buys |
 | **Delivery only** | Padeliver: customer pays **delivery fee** on arrival |
 
 **Rider cash on hand:** Each rider declares float; tier **caps** limit exposure; jobs **reserve** float until done.

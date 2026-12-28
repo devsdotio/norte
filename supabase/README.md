@@ -44,7 +44,7 @@ npx supabase db diff    # optional — capture dashboard drift back to SQL
 - ✅ Distance-based fares per zone (`zone_fare_config`, `admin_set_zone_fare`) and server-priced delivery quotes (`quote_delivery`, `create_errand_v2`, `quote_rider_fees`, `customer_select_rider_v2`) — ADR-025/026
 - ✅ pg_cron: `expire-stale-rider-confirms`, `purge-delivery-quotes` (daily), `expire-customer-vouchers` (every 15 minutes)
 - ✅ Edge Function `kyc-upload` — magic-byte check, JPEG re-encode (EXIF/GPS stripped), server-written SHA-256 and review reset
-- ⬜ Edge Functions (`match-riders`, `reserve-float`, `xendit-webhook`) — the RPCs do this work today
+- ⬜ Edge Functions (`match-riders`, `reserve-float`, `paymongo-webhook`) — the RPCs do this work today
 
 Use **Supavisor pooler** for Edge Functions and web-admin server routes (`docs/DATABASE.md`).
 
