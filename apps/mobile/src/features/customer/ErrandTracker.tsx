@@ -32,6 +32,15 @@ import { discountLabel } from "@/lib/voucher-labels";
 
 import { peso, statusLabel, trackStepFor, trackStepsFor } from "./catalog";
 import { HandoffCodeCard } from "./HandoffCodeCard";
+import { RiderLiveMap } from "./RiderLiveMap";
+
+/** F5.3: the errand map (store, drop-off and, once on the way, the rider) from a rider's yes until delivery. */
+const MAP_STATUSES: readonly ErrandStatus[] = [
+  ErrandStatus.Confirmed,
+  ErrandStatus.Purchasing,
+  ErrandStatus.PickingUp,
+  ErrandStatus.InTransit,
+];
 
 type ErrandTrackerProps = {
   errand: ErrandRow;
@@ -47,6 +56,8 @@ type ErrandTrackerProps = {
   handoff?: { code: string | null; arrivedAt: string | null } | null;
   /** F9.1: the customer's voucher on this errand; Norte pays it, so it comes off the delivery fee at the door. */
   voucher?: { kind: VoucherKind; discountCentavos: number } | null;
+  /** F7.4: why it was cancelled (ops' reason, or the no-rider timeout); null when there is nothing to say. */
+  cancelReason?: string | null;
 };
 
 /**
@@ -63,6 +74,7 @@ export function ErrandTracker({
   afterStatus,
   handoff,
   voucher,
+  cancelReason,
 }: ErrandTrackerProps) {
   const discount = Math.min(voucher?.discountCentavos ?? 0, errand.deliveryFeeCentavos);
   const deliveryDue = errand.deliveryFeeCentavos - discount;
@@ -113,6 +125,11 @@ export function ErrandTracker({
             {errand.dropoffLandmark}
           </Text>
         </View>
+        {cancelled && cancelReason ? (
+          <Text style={[styles.metaText, { marginTop: space.md }]} accessibilityLiveRegion="polite">
+            {cancelReason}
+          </Text>
+        ) : null}
         {cancelled ? null : (
           <View style={{ marginTop: space.xl }}>
             <StepProgress
@@ -124,6 +141,10 @@ export function ErrandTracker({
           </View>
         )}
       </Card>
+
+      {MAP_STATUSES.includes(errand.status) && (errand.pickupPoint || errand.dropoffPoint) ? (
+        <RiderLiveMap errand={errand} />
+      ) : null}
 
       {afterStatus}
       {doorView === "code_row" ? codeCard : null}

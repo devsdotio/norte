@@ -27,7 +27,7 @@ export const BATCH = 500;
 export const MAX_ROUNDS = 20;
 const TAG = "[purge-photos]";
 
-export const BUCKETS = ["errand-receipts", "job-proofs", "errand-item-photos", "errand-chat"] as const;
+export const BUCKETS = ["errand-receipts", "job-proofs", "errand-item-photos", "errand-chat", "errand-problem-photos"] as const;
 
 export type PurgeResult = { ok: boolean; removed: number; rounds: number; done: boolean };
 
@@ -40,7 +40,7 @@ function readCandidates(body: unknown): Candidate[] | null {
     if (!row || typeof row !== "object") return null;
     const { bucket, path } = row as Record<string, unknown>;
     if (typeof bucket !== "string" || typeof path !== "string" || path.length === 0) return null;
-    // Only the four order-photo buckets: never KYC, whatever the database answers.
+    // Only the order-photo buckets: never KYC, whatever the database answers.
     if (!(BUCKETS as readonly string[]).includes(bucket)) return null;
     out.push({ bucket, path });
   }

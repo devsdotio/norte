@@ -79,6 +79,7 @@ insert into expected_fn (name, class) values
   ('errand_threads', 'client'),                -- F5.5: the Messages tab
   ('match_riders_nearby', 'internal'),         -- called by customer_match_riders and quote_rider_fees (20251219090000)
   ('mark_errand_messages_read', 'client'),
+  ('customer_rider_position', 'client'),     -- F5.3: the customer follows their rider (20260113090000)
   ('nearby_riders_preview', 'client'),         -- Home map rider cells (20251210090000)
   ('register_push_token', 'client'),          -- F5.6: the app registers its Expo push token
   ('unregister_push_token', 'client'),        -- F5.6: sign-out removes the token
@@ -200,6 +201,16 @@ insert into expected_fn (name, class) values
   ('customer_attach_item_photos', 'client'),
   ('item_photo_uploads_pending', 'client'),
   ('can_read_errand_item_photos', 'client'),  -- F2.8: item photo read rule incl. offered riders (20251230090000)
+  ('customer_report_problem', 'client'),        -- F7.4: post-delivery problem report (20260114090000)
+  ('problem_photo_uploads_pending', 'client'),  -- F7.4: upload cap in the storage policy (20260114090000)
+  ('admin_resolve_problem_report', 'service'),  -- F7.4 (20260114090000)
+  ('customer_add_store', 'client'),            -- F2.7 store directory (20260115090000)
+  ('customer_recent_stores', 'client'),        -- F2.7
+  ('customer_set_errand_store', 'client'),     -- F2.7
+  ('admin_save_store', 'service'),            -- F2.7
+  ('admin_review_store', 'service'),          -- F2.7
+  ('stores_hide_deleted_customer', 'internal'),  -- F2.7: trigger, account deletion hides pending stores
+  ('popular_stores', 'client'),                -- F2.7 ranking: Home's popular stores (20260116090000)
   ('rider_flag_handoff_problem', 'client'),
   ('handoff_code_needed', 'client'),
   ('errand_needs_handoff_code', 'internal'),

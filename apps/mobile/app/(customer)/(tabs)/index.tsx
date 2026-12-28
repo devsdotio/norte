@@ -1,3 +1,4 @@
+import { STORE_RULES, orderByPopularity } from "@norte/shared";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -5,7 +6,6 @@ import { ScrollView, View } from "react-native";
 import {
   AppHeader,
   AppScreen,
-  BottomBar,
   Card,
   EmptyState,
   KitButton,
@@ -14,7 +14,6 @@ import {
   color,
   space,
 } from "@/components/kit";
-import { peso } from "@/features/shared/money";
 import {
   HomeMapLayer,
   HomeMapLive,
@@ -28,27 +27,38 @@ import { OnHoldNotice } from "@/features/customer/OnHold";
 import { SukiStrip } from "@/features/customer/SukiStrip";
 import { categoryRequestPath } from "@/features/stores/category-link";
 import { CategoryCircles } from "@/features/stores/CategoryCircles";
-import { STORE_CATEGORIES, storesFor } from "@/features/stores/data";
-import { usePabiliList } from "@/features/stores/pabili-list";
+import { STORE_CATEGORIES } from "@/features/stores/categories";
+import { useStoreDirectory } from "@/features/stores/use-store-directory";
 import { STORE_CARD_WIDTH, StoreCard } from "@/features/stores/StoreCard";
 import { useAuth } from "@/lib/auth-context";
 import { useCustomerPlace } from "@/lib/customer-place-context";
 import type { PabiliCategory } from "@/lib/errands";
 import { useNearbyRiders } from "@/lib/nearby-riders";
 import { fetchMySukis, type Suki } from "@/lib/suki";
-import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 /**
- * Customer Home: live map of riders ready now (header) and categories. The sample stores are for prototype builds;
- * in a live build a category opens the request form (the real store list is F2.7).
+ * Customer Home: live map of riders ready now (header), categories, and the stores ops listed in the zone (F2.7).
+ * A category filters the stores; any errand can still be described from scratch.
  */
 export default function CustomerHomeScreen() {
-  const list = usePabiliList();
   const { place } = useCustomerPlace();
   const { profile } = useAuth();
   const [category, setCategory] = useState<string | null>(null);
 
-  const stores = useMemo(() => storesFor(category), [category]);
+  const directory = useStoreDirectory();
+  const stores = useMemo(
+    // Popular across Bogo first (F2.7), then by name.
+    () =>
+      orderByPopularity(
+        (directory.stores ?? []).filter((s) => s.status === "listed" && (category == null || s.category === category)),
+        directory.popularIds,
+      ),
+    [directory.stores, directory.popularIds, category],
+  );
+  const popularBadged = useMemo(
+    () => new Set(directory.popularIds.slice(0, STORE_RULES.popularBadged)),
+    [directory.popularIds],
+  );
 
   const openRequest = () => router.push("/request" as Href);
   // The customer's own position (or saved pin): the map centres on it and riders are counted around it.
@@ -97,25 +107,9 @@ export default function CustomerHomeScreen() {
           </HomeMapWindow>
         </AppHeader>
       }
-      // Always above the tab bar: riders are ready now, book one. A started Pabili list sits on top of it.
+      // Always above the tab bar: riders are ready now, book one.
       bottomBar={
-        <View style={{ gap: space.sm }}>
-          {list.count > 0 ? (
-            <BottomBar>
-              <KitButton
-                variant="accent"
-                icon="basket"
-                label={`Shopping list · ${list.count} item${list.count === 1 ? "" : "s"}`}
-                trailing={`~${peso(list.approxTotalPhp)}`}
-                onPress={openRequest}
-              />
-            </BottomBar>
-          ) : null}
-          <HomeMapReady
-            summary={nearby.summary}
-            onBook={(kind) => router.push(`/request?kind=${kind}` as Href)}
-          />
-        </View>
+        <HomeMapReady summary={nearby.summary} onBook={(kind) => router.push(`/request?kind=${kind}` as Href)} />
       }
     >
       {profile?.onHold ? <OnHoldNotice key="on-hold" /> : null}
@@ -130,63 +124,70 @@ export default function CustomerHomeScreen() {
       ) : null}
 
       <Section key="categories" title="Categories">
-        {PROTOTYPE_MODE ? (
-          <CategoryCircles categories={STORE_CATEGORIES} selected={category} onSelect={setCategory} />
+        <CategoryCircles categories={STORE_CATEGORIES} selected={category} onSelect={setCategory} />
+      </Section>
+      <Section key="stores" title="Stores in Bogo" hint="Swipe for more. A rider can also buy from anywhere else in Bogo.">
+        {directory.stores == null ? (
+          <Card>
+            <EmptyState icon="storefront-outline" title="Loading stores…" body="One moment." />
+          </Card>
+        ) : directory.error && stores.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon="cloud-offline-outline"
+              title="Stores didn't load"
+              body={directory.error}
+              action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={directory.reload} />}
+            />
+          </Card>
+        ) : stores.length === 0 ? (
+          <Card>
+            <EmptyState
+              icon="storefront-outline"
+              title={category ? "No stores listed in this category yet" : "No stores listed yet"}
+              body="Describe the errand and a rider will find it."
+              action={
+                <KitButton
+                  variant="outline"
+                  label="Describe the errand"
+                  onPress={() =>
+                    router.push(
+                      (category ? categoryRequestPath(category as PabiliCategory | "palengke") : "/request") as Href,
+                    )
+                  }
+                />
+              }
+            />
+          </Card>
         ) : (
-          <CategoryCircles
-            asLinks
-            categories={STORE_CATEGORIES}
-            selected={null}
-            onSelect={(value) => {
-              if (value) router.push(categoryRequestPath(value as PabiliCategory | "palengke") as Href);
-            }}
-          />
+          // One short row that scrolls sideways, edge to edge; cards snap into place.
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={STORE_CARD_WIDTH + space.md}
+            snapToAlignment="start"
+            style={{ marginHorizontal: -space.xl }}
+            contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm }}
+          >
+            {stores.map((s) => (
+              <StoreCard
+                key={s.id}
+                store={s}
+                popular={popularBadged.has(s.id)}
+                onPress={() => router.push(`/store/${s.id}` as Href)}
+              />
+            ))}
+          </ScrollView>
         )}
       </Section>
-
-      {PROTOTYPE_MODE ? (
-        <Section
-          key="stores"
-          title="Popular near you"
-          hint="Swipe for more. A rider can also buy from anywhere else in Bogo."
-        >
-          {stores.length === 0 ? (
-            <Card>
-              <EmptyState
-                icon="storefront-outline"
-                title="No stores in this category"
-                body="Try another category, or describe the errand and a rider will find it."
-              />
-            </Card>
-          ) : (
-            // One short row that scrolls sideways, edge to edge; cards snap into place.
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              decelerationRate="fast"
-              snapToInterval={STORE_CARD_WIDTH + space.md}
-              snapToAlignment="start"
-              style={{ marginHorizontal: -space.xl }}
-              contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm }}
-            >
-              {stores.map((s) => (
-                <StoreCard key={s.id} store={s} onPress={() => router.push(`/store/${s.id}` as Href)} />
-              ))}
-            </ScrollView>
-          )}
-        </Section>
-      ) : null}
 
       <Card key="any" flush>
         <ListRow
           icon="create-outline"
           iconTone="coral"
           label="Describe any errand"
-          detail={
-            PROTOTYPE_MODE
-              ? "Not listed? Tell us what you need and a rider buys it for you."
-              : "Tell us what you need and a rider buys it for you."
-          }
+          detail="Not listed? Tell us what you need and a rider buys it for you."
           divider={false}
           onPress={openRequest}
         />

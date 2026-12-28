@@ -38,6 +38,9 @@ import type { PabiliCategory } from "@/lib/errands";
 import { CATEGORIES, peso } from "../catalog";
 import { FeeLine, type DeliverySectionProps } from "../DeliverySection";
 import { PromoCodeField } from "../PromoCodeField";
+import { StorePicker } from "@/features/stores/StorePicker";
+import type { StoreDirectory } from "@/features/stores/use-store-directory";
+import type { DirectoryStore } from "@/lib/stores";
 import { discountLabel } from "@/lib/vouchers";
 import { parseBudgetPhp, type OrderStep } from "./order-steps";
 
@@ -295,6 +298,19 @@ export type StoreStepProps = {
   delivery: DeliverySectionProps;
   storeName: string;
   onStoreName: (v: string) => void;
+  /**
+   * F2.7 — pick from the store directory. `own`: the customer chose to pin a store that isn't listed.
+   * Absent: only the hand-dropped pin and name.
+   */
+  store?: {
+    directory: StoreDirectory;
+    picked: DirectoryStore | null;
+    own: boolean;
+    onPick: (store: DirectoryStore) => void;
+    onClear: () => void;
+    onPinOwn: () => void;
+    onBackToList: () => void;
+  } | null;
   payment: { choice: PabiliPaymentChoice; onChoice: (v: PabiliPaymentChoice) => void } | null;
 };
 
@@ -321,7 +337,16 @@ export function StoreStep(p: StoreStepProps) {
         </View>
       </Section>
 
-      {d.storeMode === "pin" ? (
+      {d.storeMode === "pin" && p.store && !p.store.own ? (
+        <StorePicker
+          key="store-list"
+          directory={p.store.directory}
+          picked={p.store.picked}
+          onPick={p.store.onPick}
+          onClear={p.store.onClear}
+          onPinOwn={p.store.onPinOwn}
+        />
+      ) : d.storeMode === "pin" ? (
         <Card key="store-pin">
           <View style={{ gap: space.md }}>
             <ListRow
@@ -337,7 +362,11 @@ export function StoreStep(p: StoreStepProps) {
               value={p.storeName}
               onChangeText={p.onStoreName}
               placeholder="e.g. Gaisano Bogo grocery"
+              hint={p.store ? "Named stores are added to your list for next time." : undefined}
             />
+            {p.store ? (
+              <KitButton variant="outline" icon="list" label="Pick from the store list" onPress={p.store.onBackToList} />
+            ) : null}
           </View>
         </Card>
       ) : null}

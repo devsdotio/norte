@@ -4,7 +4,6 @@ import { useAuth } from "@/lib/auth-context";
 
 import { color } from "@/components/kit";
 import { ChatProvider } from "@/features/chat/chat-context";
-import { PabiliListProvider } from "@/features/stores/pabili-list";
 
 export default function CustomerLayout() {
   const { session, loading } = useAuth();
@@ -14,7 +13,6 @@ export default function CustomerLayout() {
   }
 
   return (
-    <PabiliListProvider>
       <ChatProvider side="customer">
         <Stack
           screenOptions={{
@@ -34,6 +32,5 @@ export default function CustomerLayout() {
           <Stack.Screen name="chat" />
         </Stack>
       </ChatProvider>
-    </PabiliListProvider>
   );
 }

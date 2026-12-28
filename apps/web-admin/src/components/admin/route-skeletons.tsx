@@ -71,6 +71,18 @@ export function ZonesSkeleton() {
   );
 }
 
+export function StoresSkeleton() {
+  return (
+    <ListPageSkeleton
+      section="Setup"
+      title="Stores"
+      stats={3}
+      columns={["Store", "Kind", "Pin", "Hours", "Errands"]}
+      rows={4}
+    />
+  );
+}
+
 export function TopupsSkeleton() {
   return (
     <ListPageSkeleton
@@ -202,6 +214,7 @@ const BY_ROUTE: Record<string, () => React.ReactElement> = {
   "/errands": ErrandsSkeleton,
   "/customers": CustomersSkeleton,
   "/zones": ZonesSkeleton,
+  "/stores": StoresSkeleton,
   "/topups": TopupsSkeleton,
   "/settings": SettingsSkeleton,
   "/promos": PromosSkeleton,

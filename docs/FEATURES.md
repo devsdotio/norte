@@ -12,7 +12,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F1.1 | Phone OTP & social sign-in | All | 1 | [~] |
+| F1.1 | Phone OTP (social sign-in deferred, `PHASE1_LOCKED.md`) | All | 1 | [~] |
 | F1.2 | Unified role & profile (customer / rider); customer saved place, name and privacy consent at sign-up | All | 1 | [~] |
 | F1.3 | Vehicle tier registration (1–4) | Rider | 1 | [x] |
 | F1.4 | KYC & vehicle document upload | Rider | 1 | [x] |
@@ -39,7 +39,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F2.4 | Settlement mode selector & eligibility (`PAYMENTS.md`) — pay-the-store choice on Pabili built; over-float warning and prefund open | Customer / System | 1 | [~] |
 | F2.5 | Receipt capture & purchased status | Rider | 1 | [x] |
 | F2.6 | Door settlement (goods actual + delivery fee; COD) | Customer / Rider | 1 | [x] |
-| F2.7 | Store list + search: "anywhere" default, recent stores, ops-checked `stores`, Google search on tap, customer-added stores reviewed by ops (ADR-037; merchant seed) | Customer / Admin | 1 | [ ] |
+| F2.7 | Store list + search: "anywhere" default, recent stores, ops-checked `stores`, Google search on tap, customer-added stores reviewed by ops (ADR-037; merchant seed) — directory + usual/popular ranking built, on hosted 2026-12-28 (#151, #153); Google search not built | Customer / Admin | 1 | [~] |
 | F2.8 | "Fastest rider": offer to the closest eligible riders, first to accept wins (ADR-027) — built, migration `20251230090000` on hosted 2026-12-20 | Customer / Rider | 1 | [~] |
 | F2.9 | Pabili service fee by item-budget band, set per zone, 100% to rider (ADR-029) | Customer / Admin | 1 | [x] |
 
@@ -47,7 +47,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F3.1 | Map pin, landmarks, pickup & drop-off — built on OpenFreeMap (ADR-025, PR 18, P8); **moving to Google maps in the same WebView with cost limits and an OpenFreeMap fallback (ADR-035, planned)** | Customer | 1 | [~] |
+| F3.1 | Map pin, landmarks, pickup & drop-off — built on OpenFreeMap (ADR-025, PR 18, P8); **native map merged (PR #145): Google's Maps SDK on Android, Apple Maps on iOS, OpenFreeMap WebView as the fallback (ADR-035 amended 2026-12-28); needs a Google key + a new build** | Customer | 1 | [~] |
 | F3.2 | Cargo size presets → tier filter | Customer | 1 | [ ] |
 | F3.3 | Distance-based delivery fee quote, locked on the errand — Pabili and Padeliver (ADR-026); 150 m rule + `create_errand` revoked (ADR-031); Google road distance at Continue with limits and fallbacks planned (ADR-030/036) | Customer / System | 1 | [~] |
 | F3.4 | Seller paid proof (screenshot/notes) + proof-of-delivery photo + "Pin was wrong" report (ADR-031) | Customer / Rider | 1 | [~] |
@@ -68,8 +68,8 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
 | F5.1 | Service toggles (Pabili, Padeliver, …) | Rider | 1 | [x] |
-| F5.2 | PostGIS nearby riders + float/tier/cargo eligibility | System | 1 | [~] |
-| F5.3 | Background GPS & live map — Android background location while online (ADR-056) | Rider / Customer | 1 | [~] |
+| F5.2 | PostGIS nearby riders + float/tier eligibility (cargo filter not built, F3.2) | System | 1 | [~] |
+| F5.3 | Background GPS & live map — Android background location while online (ADR-056); customer follows their rider on the errand map | Rider / Customer | 1 | [~] |
 | F5.4 | Offline queue & SMS fallback | Rider / Customer | 1 | [ ] |
 | F5.5 | In-app chat per errand (text + photos, report), out-of-stock settled in chat, cancel by agreement (ADR-038) | Customer / Rider | 1 | [~] |
 | F5.6 | Push notifications (offers, status, top-ups, KYC) + live errand status, Activity history, customer cancel (ADR-032) | Customer / Rider | 1 | [~] |
@@ -80,7 +80,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
 | F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [x] |
-| F6.2 | Customer prefund (PayMongo GCash/Maya/QRPh, ADR-066) | Customer | 1 | [ ] |
+| F6.2 | Customer prefund (PayMongo GCash/Maya/QRPh per ADR-066; ADR-013 still says manual GCash proof — plan not decided) | Customer | 1 | [ ] |
 | F6.3 | Rider commission credit: prepaid top-up, held per job, deducted on delivery; ₱200 to go online (ADR-028). Online top-ups through **PayMongo** (GCash, Maya, QR Ph; ADR-066, replaces Xendit ADR-053) built, off by default, migration and functions on hosted 2026-12-28 (Xendit removed), waiting for the PayMongo account and secrets; not tried on a phone | Rider | 1 | [x] |
 | F6.4 | Credit ledger + rider earnings history (append-only, job_kind + job_id) | Rider / Admin | 1 | [~] |
 | F6.5 | Over-estimate / receipt mismatch approval flow | Customer / Rider | 1 | [~] |
@@ -92,12 +92,12 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F7.1 | Live trip share URL | Customer | 1 | [ ] |
 | F7.2 | Emergency SOS | Customer / Rider | 1 | [ ] |
 | F7.3 | Ratings (blind, both ways, "Top rider" badge, rider fault on cancel cases — ADR-040) & incident reports — part 1 (customer rates rider, server both ways) built, migration on hosted | Customer / Rider | 1 | [~] |
-| F7.4 | Web admin (KYC, riders, zones, settings; disputes not built) | Admin | 1 | [~] |
-| F7.5 | Fare configuration per zone: flat / per-km / bands, distance basis, versioned (ADR-026; hosted Bogo ₱5 + ₱2/km, seed flat ₱55); a change takes a reason, a review and the typed zone name (on hosted 2026-12-24; admin redeploy pending, not tried in a browser) | Admin | 1 | [~] |
+| F7.4 | Web admin (KYC, errands, riders, customers, zones, settings, top-ups, promos, stores, monitoring, finance; post-delivery problem reports on hosted, not tried on a phone) | Admin | 1 | [~] |
+| F7.5 | Fare configuration per zone: flat / per-km / bands, distance basis, versioned (ADR-026; hosted Bogo ₱5 + ₱2/km, seed flat ₱55); a change takes a reason, a review and the typed zone name (on hosted 2026-12-24, in `main`; not tried in a browser) | Admin | 1 | [~] |
 | F7.6 | Rider top-up approval (GCash reference number) + credit adjustments with reason (ADR-028) | Admin | 1 | [x] |
 | F7.7 | Order photo retention: receipts, proofs, item and chat photos removed 90 days after the errand ends | Ops | 1 | [x] |
 | F7.8 | Admin Monitoring page: app problems (Sentry), background jobs, notifications, online payment checks, backend calls, read live (ADR-060) | Admin | 1 | [~] |
-| F7.9 | Admin finance: monthly income, expenses, net and growth, hand-entered expenses, CSV (ADR-063). Migration on hosted 2026-12-26; live admin after the next `staging` → `main` | Ops | 1 | [~] |
+| F7.9 | Admin finance: monthly income, expenses, net and growth, hand-entered expenses, CSV (ADR-063). Migration on hosted 2026-12-26; merged (PR #132) and in `main` | Ops | 1 | [~] |
 
 ## 1.8 Merchant commerce (Phase 2 — from concept blueprint, ADR-019)
 

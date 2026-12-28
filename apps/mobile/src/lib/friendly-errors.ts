@@ -59,6 +59,8 @@ const KNOWN: readonly [RegExp, string][] = [
   [/unknown tag|at most 4 tags/i, "Some of those tags can't be used. Pick them again."],
   [/comment too long/i, "Keep the note under 280 characters."],
 
+  // Problem reports (F7.4, 20260114090000): the RPC's own sentences pass through.
+  [/photo path must live under your own folder/i, "A photo didn't upload. Please add it again."],
   // Suki riders (F9.5)
   [/suki needs 3 errands together/i, "You can save a rider as suki after 3 errands together."],
   [/suki list is full/i, "You already have 10 suki riders. Remove one to add another."],

@@ -3,17 +3,18 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { Icon, color, type IconName } from "@/components/kit";
 
-import type { Store } from "./data";
+/** The banner tint of a store category (`storeLook`). */
+export type StoreTone = "coral" | "blue" | "graphite";
 
 // Stamp tint on the Electric Blue banner (blue on blue would vanish).
-const GLOW: Record<Store["tone"], string> = {
+const GLOW: Record<StoreTone, string> = {
   coral: color.coral,
   blue: color.lavender,
   graphite: color.graphite,
 };
 
 type StoreBannerProps = {
-  tone: Store["tone"];
+  tone: StoreTone;
   icon: IconName;
   height: number;
   /** Rounded top corners (card) or square (page header). */
@@ -24,7 +25,7 @@ type StoreBannerProps = {
 
 /**
  * Electric Blue banner with the store's category drawn as a large, cropped stamp
- * in its tint. Stands in for store photos in the mock-up; deliberately plain
+ * in its tint. Stands in for store photos (merchants are Phase 2); deliberately plain
  * (no glow, rings or tilted tiles).
  */
 export function StoreBanner({ tone, icon, height, rounded, style, children }: StoreBannerProps) {

@@ -45,6 +45,8 @@ export const CUSTOMER_PUSH_KINDS = [
   "budget_request",
   /** ADR-051: the rider tapped "I'm here" at the drop-off. Never carries the handoff code. */
   "rider_arrived",
+  /** F7.4: ops closed the customer's problem report on a delivered errand. */
+  "problem_resolved",
 ] as const;
 
 /** Sent to either side; the push itself says which (`data.side`). */

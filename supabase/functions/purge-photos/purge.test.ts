@@ -1,8 +1,9 @@
 // Run: pnpm test:functions (node --test; Node 22.18+ strips the TypeScript).
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { BATCH, handlePurge, MAX_ROUNDS, type PurgeDeps } from "./purge.ts";
+import { BATCH, BUCKETS, handlePurge, MAX_ROUNDS, type PurgeDeps } from "./purge.ts";
 
 const SUPABASE_URL = "https://abcd.supabase.co";
 const SERVICE_KEY = "service-role-key";
@@ -60,6 +61,21 @@ function rows(n: number, bucket = "errand-receipts"): Row[] {
 }
 
 describe("purge-photos", () => {
+  it("removes from exactly the buckets the newest photo_purge_candidates lists", () => {
+    const dir = new URL("../../migrations/", import.meta.url);
+    const sql =
+      readdirSync(dir)
+        .filter((f) => f.endsWith(".sql"))
+        .sort()
+        .reverse()
+        .map((f) => readFileSync(new URL(f, dir), "utf8"))
+        .find((text) => text.includes("function public.photo_purge_candidates")) ?? "";
+    const list = /o\.bucket_id in \(([^)]*)\)\s*and o\.created_at/.exec(sql)?.[1] ?? "";
+    const buckets = [...list.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort();
+    assert.deepEqual(buckets, [...BUCKETS].sort());
+    assert.ok(!buckets.includes("kyc-documents"));
+  });
+
   it("refuses a wrong or missing secret before touching anything", async () => {
     const { deps, calls } = fakeProject(rows(3));
     assert.equal((await handlePurge(post("wrong-secret-0123456789"), deps)).status, 401);

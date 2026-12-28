@@ -205,7 +205,7 @@ The delivery fee is charged per delivery and depends on distance. **Ops sets the
 - **Default:** every zone is seeded as **flat ₱55, store → drop-off**, so nothing changes until ops edits the zone.
 - Tracked as **F3.3** (quotes, both services), **F3.1** (map pins) and **F7.5** (fare configuration).
 
-**Addendum 2026-12-23 (decided by Rendyll; `20260105090000`, not on hosted yet):** the Bogo fare is not final, so ops can still change it in web-admin, but not by accident. A change needs a reason, a side-by-side review and the typed zone name, and `admin_set_zone_fare` enforces the reason, the name, the reviewed version and a real change, so a direct call needs the same confirmation. **Confirmation only:** no waiting period and no second approver while there is one admin; the new fare applies to the next quote. Spec: `docs/superpowers/specs/2026-12-23-fare-change-confirmation-design.md`.
+**Addendum 2026-12-23 (decided by Rendyll; `20260105090000`, on hosted 2026-12-24):** the Bogo fare is not final, so ops can still change it in web-admin, but not by accident. A change needs a reason, a side-by-side review and the typed zone name, and `admin_set_zone_fare` enforces the reason, the name, the reviewed version and a real change, so a direct call needs the same confirmation. **Confirmation only:** no waiting period and no second approver while there is one admin; the new fare applies to the next quote. Spec: `docs/superpowers/specs/2026-12-23-fare-change-confirmation-design.md`.
 
 
 ## ADR-027 — Two ways to get a rider: "Pick my rider" or "Fastest rider"
@@ -229,7 +229,7 @@ Norte's selling point is that the customer chooses: a rider they know and trust 
 
 Riders collect cash at the door, so Norte's commission must come out of something Norte already holds. Riders **top up a prepaid credit balance**; commission is taken from it.
 
-- **Top-up (pilot):** the rider sends GCash to Norte's account and uploads the screenshot in the app; an admin approves or rejects it in web-admin (F7.6). Xendit top-ups later (ADR-013 pattern). Credit is not cash-out-able in Phase 1.
+- **Top-up (pilot):** the rider sends GCash to Norte's account and sends the amount and GCash reference number in the app (no screenshot); an admin approves or rejects it in web-admin (F7.6). Online top-ups go through PayMongo (ADR-066, which replaced Xendit, ADR-053). Credit is not cash-out-able in Phase 1.
 - **Per job:** when the rider accepts, that job's commission (12% of the locked delivery fee) is **held** from available credit; on delivery the hold becomes a **deduction**; on cancel it is **released**. Same lifecycle as the float reserve (ADR-009).
 - **Guards (server-side, ADR-016):** a rider cannot go online with less than the minimum credit (₱200); cannot accept (or be offered) a job whose commission is more than their available credit; available credit never goes negative.
 - **Ledger, not a balance column you edit:** append-only `rider_credit_ledger` rows (`topup`, `hold`, `release`, `commission`, `adjustment`), each with the job reference; balances are sums. Admin adjustments need a reason and are logged.
@@ -281,7 +281,7 @@ The customer places the pins, so the server must not trust them blindly.
 
 ## ADR-033 — Customer trust: light sign-up, starter cap, track record, suspend
 
-**Status:** Accepted (2026-12-05) — built on `feat/F1.2-customer-trust` (migrations `20251206090000`–`20251206120000`; SQL tests `customer_profile_trust`, `customer_starter_cap`, `customer_over_cap_receipts`, `customer_track_record`); **not on hosted yet**. Spec: `docs/superpowers/specs/2026-12-05-customer-registration-trust-design.md`.
+**Status:** Accepted (2026-12-05) — built and merged (PR #32; migrations `20251206090000`–`20251206120000`; SQL tests `customer_profile_trust`, `customer_starter_cap`, `customer_over_cap_receipts`, `customer_track_record`); **on hosted 2026-12-05**. Spec: `docs/superpowers/specs/2026-12-05-customer-registration-trust-design.md`.
 
 The loss to guard against is a fake **Pabili with `rider_fronts_cod`**: the rider spends their own cash and nobody is at the door (that cash counts as spent, `PAYMENTS.md`). We limit what a new customer can put at risk instead of verifying customers.
 
@@ -321,6 +321,14 @@ The developer wants the map Angkas and Move It use, and Google store search need
   - web-admin loads a map only when ops opens an errand or store.
 - **Monthly map-load limit** set by ops, counted by a small RPC. Past it the component falls back to OpenFreeMap and Google store search is switched off, so no Google content is ever shown on a non-Google map.
 - **Two keys:** a browser key restricted to Norte's app and admin origins (Maps JS, Places), and a server key held only by Edge Functions (Routes, Places).
+
+**Amendment 2026-12-28 (decided by Rendyll): the app uses the native map, not the WebView.** Background GPS (ADR-056) already needs a development build, so Expo Go is no longer a reason to stay in the WebView, and Google's mobile Maps SDK (without a map ID) is a no-cost SKU with no usage limit, while the JavaScript map is billed per load past a monthly allowance.
+- **Phones:** `react-native-maps` (`NorteMapNative.tsx`): Google's Maps SDK for Android, Apple Maps on iOS (free, no key). Same `NorteMap` props, so screens don't change. No map ID or cloud styling, so map loads stay no-cost.
+- **Live markers cost nothing:** a pin with the same id moves in place on the open map; only opening a map is a load. This is what makes per-errand rider tracking (F5.3) affordable.
+- **Fallback, not removed:** Expo Go, a build made without `GOOGLE_MAPS_ANDROID_API_KEY`, and the web build keep the OpenFreeMap WebView (ADR-025), chosen once per app start (`chooseMapEngine`).
+- **No monthly map-load limit or counter on phones** (nothing to bill). The limit and the browser key stay for web-admin, which keeps its own map until it moves to Google.
+- **Keys:** the Android key is restricted to package `com.norte` and the build's signing fingerprints, Maps SDK for Android only, and set as an EAS environment variable (README → Run the projects). The server key (Routes, Places) is unchanged.
+- **Google Places on the native map is allowed** (it is a Google map), so ADR-037's store search can show its results there.
 
 ## ADR-036 — Road distance: one Google Routes lookup at Continue, with limits and fallbacks
 
@@ -562,7 +570,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **Immediate**, no cooling-off period.
 - **Anonymised in place, never hard-deleted:** 31 foreign keys point at `profiles` with `on delete restrict`, and errands, chat, settlements and the credit ledger are Norte's records. The profile becomes "Deleted account" with no phone and `deleted_at` set; places, push tokens, unsent pushes and sukis are deleted; issued vouchers are voided. The auth user is soft-deleted (phone obfuscated, so the number can sign up again as a new account; every session ends).
 - **Refused while money or goods are open:** a customer with an order in progress; a rider with a job in progress, a top-up pending or in review (or a Xendit payment that ended in the last 25 hours, which could still be paid late), or credit other than zero; either side of an open to-settle case or handoff review (ops may need to reach them). Credit is never written off: ops refunds and zeroes it (Riders → Adjust) first.
-- **A rider's ID, licence and plate claims stay** (ADR-018), so deleting can't be used to escape a suspension; ops can release them. KYC rows stay for 12 months from `deleted_at` (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`); the purge job is still to build.
+- **A rider's ID, licence and plate claims stay** (ADR-018), so deleting can't be used to escape a suspension; ops can release them. KYC rows stay for 12 months from `deleted_at` (`PHASE1_BOGO.kycRetentionMonthsAfterDeactivation`); the purge job is built (F1.16, ADR-055, `20260108090000`).
 - A deleted account is suspended on both sides, can't be reinstated or renamed, and can't start new business: a trigger on new errands, rider assignment, top-ups, saved places and push tokens reads the profile `for share`, so a write racing the deletion either lands first (and the deletion refuses) or fails. An access token still valid for up to an hour can do nothing new.
 - **Rejected:** a 7-day grace period (a scheduled job and a pending state for little gain at pilot size); deleting the auth user outright (blocked by the restrict foreign keys, and it would free the rider's ID numbers); forfeiting leftover credit.
 

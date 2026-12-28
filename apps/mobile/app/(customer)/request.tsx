@@ -3,8 +3,12 @@ import {
   PHASE1_BOGO,
   RequestKind,
   canAddItemPhoto,
+  checkStoreInput,
+  errandCategoryForStore,
+  pinMatchesStore,
   centavosToPhp,
   itemPhotoPath,
+  problemPhotoPath,
   orderDescription,
   formatPlace,
   isErrandOpen,
@@ -14,6 +18,7 @@ import {
   quoteIsFresh,
   SettlementMode,
   type LatLng,
+  type ProblemReportInput,
   type RecentOrder,
 } from "@norte/shared";
 import * as Crypto from "expo-crypto";
@@ -40,7 +45,8 @@ import { OnHoldScreen, isOnHoldError } from "@/features/customer/OnHold";
 import type { StoreMode } from "@/features/customer/DeliverySection";
 import { PinPickerModal } from "@/features/map/PinPickerModal";
 import { parseCategoryParam } from "@/features/stores/category-link";
-import { usePabiliList } from "@/features/stores/pabili-list";
+import { useStoreDirectory } from "@/features/stores/use-store-directory";
+import { addStore, fetchStore, setErrandStore, type DirectoryStore } from "@/lib/stores";
 import { useAuth } from "@/lib/auth-context";
 import { confirmAction } from "@/lib/confirm";
 import { useCustomerPlace } from "@/lib/customer-place-context";
@@ -93,6 +99,9 @@ import {
   type PabiliCategory,
 } from "@/lib/errands";
 import { fetchErrandRatingState, fetchRiderRatingSummaries, rateErrand, type ErrandRatingState } from "@/lib/ratings";
+import { fetchCancelReason } from "@/lib/cancel-reason";
+import { fetchProblemReportState, reportProblem, uploadProblemPhoto, type ProblemReportState } from "@/lib/problem-reports";
+import type { ProblemPhotoDraft } from "@/features/customer/ProblemReportCard";
 import { fetchMySukis, fetchSukiStates, setSuki, type Suki, type SukiState } from "@/lib/suki";
 import { QUICK_ITEMS, addQuickItem, budgetPresetsPhp, guessCategory, hasQuickItem } from "@/lib/request-shortcuts";
 import { goBack } from "@/lib/go-back";
@@ -104,12 +113,13 @@ const QUOTE_DEBOUNCE_MS = 400;
 const FEE_CHANGED = "The delivery fee changed. Check the new total, then tap Place again.";
 
 export default function PabiliRequestScreen() {
-  const list = usePabiliList();
   // `errand`: open an existing errand (from Activity, or after creating one).
   // `suki`: book that suki rider directly (from Home's "Your suki" row, F9.5).
   // `category`: preselect a Pabili category (from Home's category circles in a live build).
   const params = useLocalSearchParams<{
     store?: string;
+    /** F2.7 — a store from Home's directory: picked on the store step. */
+    storeId?: string;
     errand?: string;
     kind?: string;
     suki?: string;
@@ -120,28 +130,24 @@ export default function PabiliRequestScreen() {
   // F3.1 — `kind=padeliver` opens the Padeliver form (from the Services tab).
   const padeliver = params.kind === RequestKind.Padeliver;
   const kind = padeliver ? RequestKind.Padeliver : RequestKind.Pabili;
-  // Prefill from the store page's Pabili list, when there is one.
-  const fromList = list.count > 0;
-  const [description, setDescription] = useState(() => (fromList ? list.describe() : ""));
+  const [description, setDescription] = useState("");
   // `category`: picked on Home.
   const linkedCategory = parseCategoryParam(params.category);
-  const [category, setCategory] = useState<PabiliCategory>(() => linkedCategory ?? list.store?.category ?? "grocery");
-  // The category follows what is typed until the customer picks one (here, on Home, or through a store's list).
-  const categoryPicked = useRef(linkedCategory != null || (fromList && list.store?.category != null));
+  const [category, setCategory] = useState<PabiliCategory>(() => linkedCategory ?? "grocery");
+  // The category follows what is typed until the customer picks one (here, on Home, or by picking a store).
+  const categoryPicked = useRef(linkedCategory != null);
   useEffect(() => {
     if (categoryPicked.current) return;
     const guess = guessCategory(description);
     if (guess) setCategory(guess);
   }, [description]);
-  const [budget, setBudget] = useState(() => (fromList ? String(list.approxTotalPhp) : ""));
+  const [budget, setBudget] = useState("");
   // F2.1 — photos of what to buy, uploaded in the background from step 1 and attached once the errand exists.
   const [photos, setPhotos] = useState<DraftItemPhoto[]>([]);
   const { place } = useCustomerPlace();
   const savedDropoff = place ? formatPlace(place) : "";
   const [dropoff, setDropoff] = useState(savedDropoff);
-  const [pickupHint, setPickupHint] = useState(() =>
-    fromList ? (list.store?.name ?? "") : (params.store ?? ""),
-  );
+  const [pickupHint, setPickupHint] = useState(() => params.store ?? "");
 
   // F3.3 — pins and the server's fee
   const [dropoffPin, setDropoffPin] = useState<LatLng | null>(place?.location ?? null);
@@ -151,6 +157,38 @@ export default function PabiliRequestScreen() {
   const [sellerShot, setSellerShot] = useState<{ uri: string; mimeType: string } | null>(null);
   const [sellerNote, setSellerNote] = useState("");
   const [storePin, setStorePin] = useState<LatLng | null>(null);
+  // F2.7 — a store picked from the directory (its pin and name fill the store step), or `storeOwn`: pinned by hand.
+  const directory = useStoreDirectory();
+  const [pickedStore, setPickedStore] = useState<DirectoryStore | null>(null);
+  const [storeOwn, setStoreOwn] = useState(false);
+  const pickStore = useCallback((store: DirectoryStore) => {
+    setPickedStore(store);
+    setStoreOwn(false);
+    setStoreMode("pin");
+    setStorePin(store.location);
+    setPickupHint(store.name);
+    if (!categoryPicked.current) {
+      categoryPicked.current = true;
+      setCategory(errandCategoryForStore(store.category));
+    }
+  }, []);
+  const clearStore = useCallback(() => {
+    setPickedStore(null);
+    setStorePin(null);
+    setPickupHint("");
+  }, []);
+  // Opened from a store on Home: pick it once it loads (a missing or hidden store just leaves the step empty).
+  useEffect(() => {
+    const id = params.storeId;
+    if (!id) return;
+    let live = true;
+    void fetchStore(id).then((result) => {
+      if (live && result.store) pickStore(result.store);
+    });
+    return () => {
+      live = false;
+    };
+  }, [params.storeId, pickStore]);
   const [picking, setPicking] = useState<"dropoff" | "pickup" | null>(null);
   const [quote, setQuote] = useState<DeliveryQuote | null>(null);
   const [quoting, setQuoting] = useState(false);
@@ -196,6 +234,8 @@ export default function PabiliRequestScreen() {
   const opening = params.errand != null && created?.id !== params.errand;
   // F7.3 — can this delivered errand still be rated, or what was given.
   const [ratingState, setRatingState] = useState<ErrandRatingState | null>(null);
+  const [problemState, setProblemState] = useState<ProblemReportState | null>(null);
+  const [cancelReason, setCancelReason] = useState<{ errandId: string; text: string | null } | null>(null);
   // F9.5 — the suki this request goes straight to, and the delivered errand's rider (make them your suki?).
   const [pinned, setPinned] = useState<Suki | null>(null);
   const [sukiState, setSukiState] = useState<SukiState | null>(null);
@@ -435,6 +475,9 @@ export default function PabiliRequestScreen() {
     }
     setStoreMode(errand.pickupPoint ? "pin" : "any");
     setStorePin(errand.pickupPoint);
+    // Order again: the old pin and name, as if pinned by hand.
+    setPickedStore(null);
+    setStoreOwn(errand.pickupPoint != null);
     setPickupHint(errand.pickupHint ?? "");
     if (
       errand.settlementMode === SettlementMode.RiderFrontsCod ||
@@ -766,6 +809,7 @@ export default function PabiliRequestScreen() {
     setErrandVoucher(null);
     setDropoffProof(null);
     setRatingState(null);
+    setProblemState(null);
     setSukiState(null);
     setFastest({ status: "idle", expiresAt: null, round: null });
     prefillFrom(from);
@@ -783,6 +827,61 @@ export default function PabiliRequestScreen() {
       live = false;
     };
   }, [deliveredId]);
+
+  // F7.4 — once cancelled: the reason ops gave, or the no-rider timeout.
+  const cancelledId = created?.status === ErrandStatus.Cancelled ? created.id : null;
+  useEffect(() => {
+    if (!cancelledId) return;
+    let live = true;
+    void fetchCancelReason(cancelledId, customerId).then((text) => {
+      if (live) setCancelReason({ errandId: cancelledId, text });
+    });
+    return () => {
+      live = false;
+    };
+  }, [cancelledId, customerId]);
+
+  // F7.4 — once delivered: the customer's problem report, or whether one can still be sent (the server checks again).
+  useEffect(() => {
+    if (!deliveredId) return;
+    let live = true;
+    void fetchProblemReportState(deliveredId, ErrandStatus.Delivered).then((state) => {
+      if (live) setProblemState(state);
+    });
+    return () => {
+      live = false;
+    };
+  }, [deliveredId]);
+
+  async function onSubmitProblem(input: ProblemReportInput & { photos: ProblemPhotoDraft[] }) {
+    if (!deliveredId || !customerId) return "This errand can't be reported.";
+    const paths: string[] = [];
+    for (const photo of input.photos) {
+      const uploaded = await uploadProblemPhoto(problemPhotoPath(customerId, photo.id), { uri: photo.uri, mimeType: "image/jpeg" });
+      if (uploaded.error || !uploaded.path) {
+        haptics.error();
+        return uploaded.error ?? "A photo didn't upload. Please add it again.";
+      }
+      paths.push(uploaded.path);
+    }
+    const result = await reportProblem({
+      errandId: deliveredId,
+      kind: input.kind,
+      note: input.note,
+      claimedCentavos: input.amountCentavos,
+      photoPaths: paths,
+    });
+    if (result.error || !result.report) {
+      haptics.error();
+      // Sent from another phone, or the window closed: show what the server says now.
+      void fetchProblemReportState(deliveredId, ErrandStatus.Delivered).then((state) => state && setProblemState(state));
+      return result.error ?? "We couldn't send your report. Try again.";
+    }
+    haptics.success();
+    const report = result.report;
+    setProblemState((s) => (s ? { ...s, report, canReport: false } : s));
+    return null;
+  }
 
   // F9.5 — the delivered errand's rider: their name, errands together, and whether they can be saved as suki.
   const deliveredRiderId = deliveredId ? (created?.riderId ?? null) : null;
@@ -1080,14 +1179,15 @@ export default function PabiliRequestScreen() {
         orderedAt: new Date().toISOString(),
       }).then(setRecent);
     }
+    // F2.7 — before any rider is asked (the server takes a store only until then). Never blocks the order.
+    await linkStore(result.errand.id);
     const placed = await sendToPinned(result.errand);
     setBusy(false);
     setFastest({ status: "idle", expiresAt: null, round: null });
     setCreated(placed);
     setPinned(null);
     // Keep the errand on screen if the app reloads; Activity links here the same way.
-    router.setParams({ errand: placed.id, suki: undefined });
-    list.clear();
+    router.setParams({ errand: placed.id, suki: undefined, storeId: undefined });
     // The next order starts again at step 1, from the saved place.
     setPhotos([]);
     if (photoMiss) setError(photoMiss);
@@ -1105,8 +1205,25 @@ export default function PabiliRequestScreen() {
     setDropoff(savedDropoff);
     setPickupHint("");
     setStorePin(null);
+    setPickedStore(null);
+    setStoreOwn(false);
     setStoreMode("any");
     setQuote(null);
+  }
+
+  /** The picked store goes on the errand; a store pinned and named by hand is added first (pending, F2.7). */
+  async function linkStore(errandId: string) {
+    if (storeMode !== "pin" || !storePin) return;
+    let storeId = pickedStore?.id ?? null;
+    if (!storeId && storeOwn) {
+      const checked = checkStoreInput({ name: pickupHint, category, note: null, hours: null });
+      if (!("store" in checked)) return;
+      const added = await addStore({ name: checked.store.name, category: checked.store.category, pin: storePin, note: null });
+      storeId = added.store?.id ?? null;
+    }
+    if (!storeId) return;
+    const linked = await setErrandStore(errandId, storeId);
+    if (linked.error) await setErrandStore(errandId, storeId);
   }
 
   async function onAnswerBudget(approve: boolean) {
@@ -1172,7 +1289,8 @@ export default function PabiliRequestScreen() {
           storePin,
           onStoreMode: (mode) => {
             setStoreMode(mode);
-            if (mode === "pin" && !storePin) setPicking("pickup");
+            // Padeliver (and a store pinned by hand) go straight to the map; a Pabili first shows the store list.
+            if (mode === "pin" && !storePin && (padeliver || storeOwn)) setPicking("pickup");
           },
           onPickDropoff: () => setPicking("dropoff"),
           onPickStore: () => setPicking("pickup"),
@@ -1245,6 +1363,8 @@ export default function PabiliRequestScreen() {
         }
         // A state left over from another errand is never shown.
         rating={{ state: ratingState?.errandId === deliveredId ? ratingState : null, onSubmit: onSubmitRating }}
+        cancelReason={cancelReason?.errandId === cancelledId ? cancelReason.text : null}
+        problem={{ state: problemState?.errandId === deliveredId ? problemState : null, onSubmit: onSubmitProblem }}
         suki={{
           state: sukiState?.riderId === deliveredRiderId ? sukiState : null,
           onAdd: onAddSuki,
@@ -1277,6 +1397,22 @@ export default function PabiliRequestScreen() {
                   locating,
                   onMap: () => setPicking("dropoff"),
                 },
+                store: {
+                  directory,
+                  picked: pickedStore,
+                  own: storeOwn,
+                  onPick: pickStore,
+                  onClear: clearStore,
+                  onPinOwn: () => {
+                    clearStore();
+                    setStoreOwn(true);
+                    setPicking("pickup");
+                  },
+                  onBackToList: () => {
+                    clearStore();
+                    setStoreOwn(false);
+                  },
+                },
               }
         }
         onOrderAgain={
@@ -1294,7 +1430,14 @@ export default function PabiliRequestScreen() {
         initial={picking === "pickup" ? (storePin ?? dropoffPin) : dropoffPin}
         onClose={() => setPicking(null)}
         onConfirm={(point) => {
-          if (picking === "pickup") setStorePin(point);
+          if (picking === "pickup") {
+            setStorePin(point);
+            // Moved away from the picked store: it is no longer that store.
+            if (pickedStore && !pinMatchesStore(point, pickedStore.location)) {
+              setPickedStore(null);
+              setStoreOwn(true);
+            }
+          }
           else {
             setDropoffPin(point);
             setDropoffSource("map");

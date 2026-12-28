@@ -1,5 +1,6 @@
 "use server";
 
+import type { ProblemOutcome } from "@norte/shared";
 import { revalidatePath } from "next/cache";
 
 import { answerBudgetRequest } from "@/lib/admin/budget-requests";
@@ -7,6 +8,7 @@ import { reviewMessageReport } from "@/lib/admin/errand-chat";
 import { cancelErrandAsAdmin, resolveCancelCase } from "@/lib/admin/errands";
 import { resolveHandoffReview } from "@/lib/admin/handoff-reviews";
 import { reviewPinReport } from "@/lib/admin/pin-reports";
+import { resolveProblemReport } from "@/lib/admin/problem-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 /** Returned, not thrown: production server actions hide thrown messages. */
@@ -52,6 +54,17 @@ export async function reviewPinReportAction(reportId: string, note: string): Pro
 /** Close a handoff review (spec 2026-12-19 §4.6). */
 export async function resolveHandoffReviewAction(reviewId: string, note: string): Promise<ErrandActionResult> {
   return run(() => resolveHandoffReview(reviewId, note));
+}
+
+/** Close a customer's problem report on a delivered errand (F7.4). No money moves. */
+export async function resolveProblemReportAction(input: {
+  reportId: string;
+  outcome: ProblemOutcome;
+  refundedCentavos: number | null;
+  riderAtFault: boolean;
+  note: string;
+}): Promise<ErrandActionResult> {
+  return run(() => resolveProblemReport(input));
 }
 
 /** Close a reported chat message (F5.5). */

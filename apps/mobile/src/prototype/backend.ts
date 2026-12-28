@@ -10,6 +10,7 @@
 import {
   CUSTOMER_PRIVACY_VERSION,
   ErrandStatus,
+  isRiderTrackable,
   KYC_CONSENT_VERSION,
   KycDocumentReviewStatus,
   KycEventType,
@@ -46,6 +47,9 @@ import {
   normalizePromoCode,
   pickBestVoucher,
   type VoucherKind,
+  canReportProblem,
+  problemReportDeadline,
+  type ProblemKind,
 } from "@norte/shared";
 
 import { pesoFromCentavos } from "../features/shared/money";
@@ -64,6 +68,7 @@ import type { RiderKycEvent } from "@/lib/rider-events";
 import type { RiderVehicleDetails } from "@/lib/rider-vehicle";
 import type { DeleteAccountResult } from "@/lib/account-deletion";
 import type { MyVoucher } from "@/lib/vouchers";
+import type { ProblemReport, ProblemReportState } from "@/lib/problem-reports";
 
 import { protoDelay } from "./mode";
 import { SAMPLE_RIDERS, sampleErrandCustomer, sampleIncomingJobs } from "./mocks";
@@ -1436,6 +1441,59 @@ export async function rateErrand(input: {
   return { stars: input.stars };
 }
 
+// F7.4 problem reports: kept in memory; "ops" never closes one in the prototype.
+const protoProblemReports = new Map<string, ProblemReport>();
+
+export async function fetchProblemReportState(errandId: string, status: string): Promise<ProblemReportState | null> {
+  await protoDelay(200);
+  if (!store.errands.has(errandId)) return null;
+  const delivered = protoDeliveredAt(errandId);
+  const deliveredAt = delivered == null ? null : new Date(delivered).toISOString();
+  const report = protoProblemReports.get(errandId) ?? null;
+  return {
+    errandId,
+    report,
+    reportBy: problemReportDeadline(deliveredAt)?.toISOString() ?? null,
+    canReport: canReportProblem({ status, deliveredAt, hasReport: report != null }),
+  };
+}
+
+export async function uploadProblemPhoto(path: string): Promise<{ path?: string; error?: string }> {
+  await protoDelay(300);
+  return { path };
+}
+
+export async function deleteProblemPhoto(_path: string): Promise<void> {
+  await protoDelay(100);
+}
+
+export async function reportProblem(input: {
+  errandId: string;
+  kind: ProblemKind;
+  note: string;
+  claimedCentavos: number | null;
+  photoPaths: string[];
+}): Promise<{ report?: ProblemReport; error?: string }> {
+  await protoDelay(500);
+  if (protoDeliveredAt(input.errandId) == null) return { error: "You can report a problem once your errand is delivered." };
+  const existing = protoProblemReports.get(input.errandId);
+  if (existing) return { error: "You already reported a problem with this errand." };
+  const report: ProblemReport = {
+    id: nextId("problem"),
+    kind: input.kind,
+    note: input.note,
+    claimedCentavos: input.claimedCentavos,
+    status: "open",
+    outcome: null,
+    refundedCentavos: null,
+    resolutionNote: null,
+    createdAt: nowIso(),
+    resolvedAt: null,
+  };
+  protoProblemReports.set(input.errandId, report);
+  return { report };
+}
+
 export async function fetchRiderRatingSummaries(
   riderIds: string[],
 ): Promise<{ summaries?: { riderId: string; average: number; count: number }[]; error?: string }> {
@@ -1616,4 +1674,70 @@ export async function applyPromoCode(code: string): Promise<{ error?: string }> 
 export async function deleteAccount(): Promise<DeleteAccountResult> {
   await protoDelay();
   return { status: "deleted" };
+}
+
+/**
+ * F5.3 — the customer's rider on the map: a made-up rider riding from near the store to the drop-off over two
+ * minutes, only in the steps the server would answer (`customer_rider_position`).
+ */
+export async function fetchRiderPosition(
+  errandId: string,
+): Promise<{ fix?: { lng: number; lat: number; ageSeconds: number } | null; error?: string }> {
+  await protoDelay(300);
+  const stored = store.errands.get(errandId);
+  if (!stored) return { fix: null };
+  const errand = tick(stored);
+  if (!isRiderTrackable(errand.kind, errand.status)) return { fix: null };
+  const to = errand.dropoffPoint;
+  if (!to) return { fix: null };
+  const from = errand.pickupPoint ?? { lng: to.lng - 0.006, lat: to.lat - 0.004 };
+  const k = ((Date.now() / 1000) % 120) / 120;
+  return { fix: { lng: from.lng + (to.lng - from.lng) * k, lat: from.lat + (to.lat - from.lat) * k, ageSeconds: 3 } };
+}
+
+// ── F2.7 store directory (prototype) ───────────────────────────────────────
+// Sample stores around Bogo City, in the live shape: no ratings, prices or menus (merchants are Phase 2).
+type ProtoStore = import("@/lib/stores").DirectoryStore;
+const protoStores: ProtoStore[] = [
+  { id: "ps-fresh-mart", name: "Bogo Fresh Mart", category: "grocery", location: { lng: 124.0061, lat: 11.0512 }, note: "Across the plaza", hours: "7 AM – 9 PM", status: "listed" },
+  { id: "ps-plaza-pharmacy", name: "Plaza Pharmacy", category: "pharmacy", location: { lng: 124.0049, lat: 11.0521 }, note: "Near Bogo Plaza", hours: "8 AM – 8 PM", status: "listed" },
+  { id: "ps-lola-lechon", name: "Lola Nena's Lechon House", category: "food", location: { lng: 124.0093, lat: 11.0478 }, note: "Brgy. Cogon, by the chapel", hours: "10 AM – 7 PM", status: "listed" },
+  { id: "ps-cogon-market", name: "Cogon Public Market", category: "palengke", location: { lng: 124.0081, lat: 11.0469 }, note: "Wet market, side entrance", hours: "5 AM – 6 PM", status: "listed" },
+  { id: "ps-hardware", name: "Bogo Hardware & Gen. Merchandise", category: "other", location: { lng: 124.0037, lat: 11.0533 }, note: null, hours: null, status: "listed" },
+];
+const protoRecentStoreIds: string[] = ["ps-fresh-mart"];
+
+export async function fetchStores(): Promise<ProtoStore[]> {
+  await protoDelay();
+  return [...protoStores].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function fetchRecentStoreIds(): Promise<string[]> {
+  await protoDelay();
+  return [...protoRecentStoreIds];
+}
+
+export async function fetchPopularStoreIds(): Promise<string[]> {
+  await protoDelay();
+  return ["ps-cogon-market", "ps-fresh-mart"];
+}
+
+export async function addStore(input: {
+  name: string;
+  category: ProtoStore["category"];
+  pin: LatLng;
+  note: string | null;
+}): Promise<{ store?: ProtoStore; error?: string }> {
+  await protoDelay();
+  const added: ProtoStore = {
+    id: nextId("ps"),
+    name: input.name.trim(),
+    category: input.category,
+    location: input.pin,
+    note: input.note,
+    hours: null,
+    status: "pending",
+  };
+  protoStores.push(added);
+  return { store: added };
 }

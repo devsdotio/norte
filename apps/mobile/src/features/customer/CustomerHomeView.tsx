@@ -7,6 +7,7 @@ import {
   doorGoodsCentavos,
   doorSettlementDueCentavos,
   phpToCentavos,
+  type ProblemReportInput,
   type RecentOrder,
   type VoucherKind,
 } from "@norte/shared";
@@ -40,6 +41,7 @@ import type { PabiliPaymentChoice } from "@/lib/customer-trust";
 import type { ErrandRow, NearbyRider, PabiliCategory } from "@/lib/errands";
 import type { MapPin } from "@/features/map/map-html";
 import type { ErrandRatingState } from "@/lib/ratings";
+import type { ProblemReportState } from "@/lib/problem-reports";
 import type { SukiState } from "@/lib/suki";
 
 import { CATEGORIES, peso } from "./catalog";
@@ -47,6 +49,7 @@ import { DeliverySection, type DeliverySectionProps } from "./DeliverySection";
 import { PromoCodeField } from "./PromoCodeField";
 import { BudgetRequestCard, type BudgetRequestCardProps } from "./BudgetRequestCard";
 import { ErrandTracker } from "./ErrandTracker";
+import { ProblemReportCard, type ProblemPhotoDraft } from "./ProblemReportCard";
 import { RateRiderCard } from "./RateRiderCard";
 import { RiderPicker, type FastestRiderProps } from "./RiderPicker";
 import { SukiCard } from "./SukiCard";
@@ -57,6 +60,7 @@ import {
   StoreStep,
   type DropoffStepProps,
   type ItemPhotosProps,
+  type StoreStepProps,
 } from "./order/OrderSteps";
 import { ORDER_STEPS, ORDER_STEP_TITLES, REVIEW_STEP, type OrderStep } from "./order/order-steps";
 
@@ -148,6 +152,13 @@ export type CustomerHomeViewProps = {
     state: ErrandRatingState | null;
     onSubmit: (rating: { stars: number; tags: string[]; comment: string | null }) => Promise<string | null>;
   };
+  /** F7.4 — why the errand was cancelled (ops' reason or the no-rider timeout). */
+  cancelReason?: string | null;
+  /** F7.4 — report a problem with a delivered errand (48 h), then see how ops closed it. Null until known. */
+  problem?: {
+    state: ProblemReportState | null;
+    onSubmit: (report: ProblemReportInput & { photos: ProblemPhotoDraft[] }) => Promise<string | null>;
+  };
   /** F9.5 — under a delivered errand: the rider's name and, after 3 errands together, "make them your suki". */
   suki?: {
     state: SukiState | null;
@@ -175,6 +186,8 @@ export type CustomerHomeViewProps = {
     photos: ItemPhotosProps;
     dropoff: Omit<DropoffStepProps, "dropoffPin" | "landmark" | "onLandmark">;
     categoryLabel: string;
+    /** F2.7 — the store directory on the store step. */
+    store?: StoreStepProps["store"];
   } | null;
 };
 
@@ -360,13 +373,15 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             onOpenDropoffPhoto={p.onOpenDropoffPhoto}
             handoff={p.handoff}
             voucher={p.errandVoucher}
+            cancelReason={p.cancelReason ?? null}
             afterStatus={
-              p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state) ? (
+              p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state || p.problem?.state) ? (
                 <View key={p.errand.id} style={{ gap: space.md }}>
                   {p.rating?.state ? <RateRiderCard state={p.rating.state} onSubmit={p.rating.onSubmit} /> : null}
                   {p.suki?.state ? (
                     <SukiCard state={p.suki.state} onAdd={p.suki.onAdd} onManage={p.suki.onManage} />
                   ) : null}
+                  {p.problem?.state ? <ProblemReportCard state={p.problem.state} onSubmit={p.problem.onSubmit} /> : null}
                 </View>
               ) : null
             }
@@ -452,6 +467,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           delivery={p.delivery}
           storeName={form.pickupHint}
           onStoreName={form.onPickupHint}
+          store={stepper.store ?? null}
           payment={p.payment ? { choice: p.payment.choice, onChoice: p.payment.onChoice } : null}
         />
       ) : null}

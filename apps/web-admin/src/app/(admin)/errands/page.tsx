@@ -9,6 +9,7 @@ import {
   MapPinOff,
   MessageSquareWarning,
   PackageOpen,
+  TriangleAlert,
 } from "lucide-react";
 
 import { AdminHeader } from "@/components/admin/header";
@@ -18,6 +19,7 @@ import { ErrandsTable } from "@/components/errands/errands-table";
 import { HandoffReviewsTable } from "@/components/errands/handoff-reviews-table";
 import { MessageReportsTable } from "@/components/errands/message-reports-table";
 import { PinReportsTable } from "@/components/errands/pin-reports-table";
+import { ProblemReportsTable } from "@/components/errands/problem-reports-table";
 import { filterSelectClass } from "@/components/ui/field";
 import { ListCard } from "@/components/ui/list-card";
 import { EmptyState, Notice } from "@/components/ui/notice";
@@ -31,6 +33,7 @@ import { fetchOpenCancelCases, fetchOpsErrands, fetchReceipts } from "@/lib/admi
 import { fetchOpenHandoffReviews } from "@/lib/admin/handoff-reviews";
 import { matchesQuery, queryParam } from "@/lib/admin/list-search";
 import { fetchDropoffPhotoUrls, fetchOpenPinReports } from "@/lib/admin/pin-reports";
+import { fetchOpenProblemReports } from "@/lib/admin/problem-reports";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 /** The status filter, in the order the select shows it. */
@@ -46,14 +49,24 @@ export default async function ErrandsPage({
   const params = await searchParams;
   const query = queryParam(params.q);
   const show = queryParam(params.show);
-  const [errands, cases, pins, reports, budgets, handoffs] = await Promise.allSettled([
+  const [errands, cases, pins, reports, budgets, handoffs, problems] = await Promise.allSettled([
     fetchOpsErrands(),
     fetchOpenCancelCases(),
     fetchOpenPinReports(),
     fetchOpenMessageReports(),
     fetchPendingBudgetRequests(),
     fetchOpenHandoffReviews(),
+    fetchOpenProblemReports(),
   ]);
+  const openProblems = problems.status === "fulfilled" ? problems.value : [];
+  const problemsError =
+    problems.status === "rejected"
+      ? friendlyAdminError(problems.reason, "We couldn't load the problem reports. Refresh the page to try again.")
+      : null;
+  // F7.4: the rider's drop-off photo for each reported errand.
+  const problemDropoffs = Object.fromEntries(
+    await fetchDropoffPhotoUrls([...new Set(openProblems.map((r) => r.errandId))]).catch(() => new Map<string, string>()),
+  );
   const openHandoffs = handoffs.status === "fulfilled" ? handoffs.value : [];
   const handoffsError =
     handoffs.status === "rejected"
@@ -98,13 +111,21 @@ export default async function ErrandsPage({
   );
 
   // Receipts for both tables. If they can't be read, say so: a missing receipt would look like none was sent.
-  const receiptIds = [...new Set([...rows.map((r) => r.id), ...openCases.map((c) => c.errandId)])];
+  const receiptIds = [
+    ...new Set([...rows.map((r) => r.id), ...openCases.map((c) => c.errandId), ...openProblems.map((r) => r.errandId)]),
+  ];
   const receiptMap = await fetchReceipts(receiptIds).catch(() => null);
   const receipts = Object.fromEntries(receiptMap ?? []);
 
-  const waiting = openCases.length + pendingBudgets.length + openHandoffs.length + openPins.length + openReports.length;
+  const waiting =
+    openCases.length +
+    pendingBudgets.length +
+    openHandoffs.length +
+    openPins.length +
+    openReports.length +
+    openProblems.length;
   // A list that couldn't be read looks empty on its tab, so say it above the tabs too.
-  const someError = casesError ?? budgetsError ?? handoffsError ?? pinsError ?? reportsError;
+  const someError = casesError ?? budgetsError ?? handoffsError ?? pinsError ?? reportsError ?? problemsError;
 
   const filtered = query !== "" || show in SHOW;
   const shown = rows.filter(
@@ -151,6 +172,7 @@ export default async function ErrandsPage({
             handoffsError && "Handoffs",
             pinsError && "Wrong pins",
             reportsError && "Reported messages",
+            problemsError && "Problems",
           ]
             .filter(Boolean)
             .join(", ")}
@@ -223,6 +245,27 @@ export default async function ErrandsPage({
                 empty={openCases.length === 0 ? <EmptyState icon={CheckCircle2} title="Nothing to settle" /> : null}
               >
                 <CancelCasesTable rows={openCases} receipts={receipts} />
+              </ListCard>
+            ),
+          },
+          {
+            id: "problems",
+            icon: <TriangleAlert />,
+            label: "Problems",
+            waiting: openProblems.length,
+            content: (
+              <ListCard
+                icon={TriangleAlert}
+                title="Problems after delivery"
+                description="The customer reported a missing or wrong item, damage or an overcharge within 48 hours. Check the receipt, the photos and the chat, call both, then close it with what happened. The customer sees your reason. Norte moves no money."
+                error={problemsError}
+                empty={openProblems.length === 0 ? <EmptyState icon={CheckCircle2} title="No problems reported" /> : null}
+              >
+                <ProblemReportsTable
+                  rows={openProblems}
+                  dropoffPhotos={problemDropoffs}
+                  receiptPhotos={Object.fromEntries(openProblems.map((r) => [r.errandId, receipts[r.errandId]?.url ?? null]))}
+                />
               </ListCard>
             ),
           },

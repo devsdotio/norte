@@ -40,9 +40,11 @@ There is **no** custom Kubernetes requirement for Phase 1–2 if the above rules
 | **List my errands** | p95 &lt; 150ms | Index `(customer_id, created_at DESC)`; paginate 20 |
 | **Open a chat / Messages (F5.5)** | p95 &lt; 150ms | 30 messages a page by id on `(errand_id, id)`; `errand_threads` returns the list, last message and unread count in one call over the latest 100 errands; 20 messages a minute per sender |
 | **Rider location on map** | Smooth UX, low DB load | Throttle updates; presence row only (see `DATABASE.md`) |
+| **Customer follows their rider (F5.3)** | p95 &lt; 50 ms; ≤ 4 calls a minute per customer with an errand under way | `customer_rider_position`: an `errands` primary-key lookup and a `rider_presence` primary-key join, no new index. Polled every 15 s (the rider's send pace) only while the customer's errand screen is focused, the app is in the foreground and the rider is on the way; never Realtime for positions. The pin moves in place on both maps (no map reload, no extra Google map load) |
 | **PayMongo webhook** | Idempotent, fast 200 | Unique idempotency key; async status reconcile |
 | **Fastest-rider offer (F2.8)** | Offers out p95 < 1 s | One RPC picks ≤ 5 riders from the nearby query and inserts `job_offers`; pushes sent after commit (queue / Edge Function), never inside the transaction; first accept wins under a row lock |
 | **Voucher on quote / order / delivery (F9.1)** | Adds < 10 ms to quote, create and settle | Triggers read the customer's usable vouchers by `(customer_id, status)`; the counted check counts the pair and the rider for today by rider index; the budget month row is the one lock every issue takes (one row per month, short hold) |
+| **Popular stores (F2.7)** | < 20 ms per Home open at Tier 0–1 | `popular_stores(zone)` groups the zone's delivered errands of the last 30 days: index-only range scan on `errands_store_delivered_idx (created_at) include (store_id, customer_id)`. Same answer for everyone, so the app keeps it on the phone and shows the saved copy first. At Tier 2+ read a summary table (`store_id, zone_id, rank`) refreshed by `pg_cron` instead |
 | **Credit check (F6.3)** | Adds < 20 ms to accept and to the rider list | Sum over each candidate rider's whole ledger (index-only scan on `(rider_id, created_at) include (amount)`); it grows with every job, so add a per-rider balance snapshot when it shows in `EXPLAIN` (Tier 2+) |
 
 ## Realtime strategy
@@ -65,7 +67,7 @@ Supabase Realtime is convenient but **not** infinite scale.
 | Data | Cache where | TTL | Invalidate |
 |------|-------------|-----|------------|
 | `service_zones` / fare config | Edge Function memory or CDN | 5–15 min | On admin zone update |
-| Map tiles | OpenFreeMap CDN + the device cache | Per tile headers | — |
+| Map tiles | Phones: Google Maps SDK / Apple Maps native cache (no-cost loads, ADR-035 amended); fallback and web: OpenFreeMap CDN + the device cache | Per tile headers | — |
 | Static reference (tier caps default) | App bundle via `@norte/shared` | App release | New release |
 | Nearby riders | **Do not** cache long in pilot | — | Stale float is a payment risk |
 | Session / JWT | Client secure storage | Supabase session | Logout |
