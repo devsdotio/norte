@@ -201,6 +201,9 @@ insert into expected_fn (name, class) values
   ('customer_attach_item_photos', 'client'),
   ('item_photo_uploads_pending', 'client'),
   ('can_read_errand_item_photos', 'client'),  -- F2.8: item photo read rule incl. offered riders (20251230090000)
+  ('customer_report_problem', 'client'),        -- F7.4: post-delivery problem report (20260114090000)
+  ('problem_photo_uploads_pending', 'client'),  -- F7.4: upload cap in the storage policy (20260114090000)
+  ('admin_resolve_problem_report', 'service'),  -- F7.4 (20260114090000)
   ('rider_flag_handoff_problem', 'client'),
   ('handoff_code_needed', 'client'),
   ('errand_needs_handoff_code', 'internal'),

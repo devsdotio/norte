@@ -74,6 +74,8 @@ export const PHASE1_BOGO = {
   orderPhotoRetentionDays: 90,
   /** Riders handle cash and goods on the road. Mirrored in `rider_save_identity`. */
   riderMinAgeYears: 18,
+  /** A customer can report a problem with a delivered errand this long after delivery (F7.4). Mirrored in `customer_report_problem`. */
+  problemReportWindowHours: 48,
   /** App lock (F1.12, ADR-042): ask again after this long in the background; sign out after this many wrong PINs. */
   appLock: { relockAfterMinutes: 5, maxPinAttempts: 5, pinLength: 4 },
   /** Customer vouchers (F9.1, ADR-039): defaults for `reward_rules`; ops can change them. Centavos. */

@@ -47,6 +47,9 @@ import {
   normalizePromoCode,
   pickBestVoucher,
   type VoucherKind,
+  canReportProblem,
+  problemReportDeadline,
+  type ProblemKind,
 } from "@norte/shared";
 
 import { pesoFromCentavos } from "../features/shared/money";
@@ -65,6 +68,7 @@ import type { RiderKycEvent } from "@/lib/rider-events";
 import type { RiderVehicleDetails } from "@/lib/rider-vehicle";
 import type { DeleteAccountResult } from "@/lib/account-deletion";
 import type { MyVoucher } from "@/lib/vouchers";
+import type { ProblemReport, ProblemReportState } from "@/lib/problem-reports";
 
 import { protoDelay } from "./mode";
 import { SAMPLE_RIDERS, sampleErrandCustomer, sampleIncomingJobs } from "./mocks";
@@ -1435,6 +1439,59 @@ export async function rateErrand(input: {
   if (store.ratings.has(input.errandId)) return { error: "already rated" };
   store.ratings.set(input.errandId, input.stars);
   return { stars: input.stars };
+}
+
+// F7.4 problem reports: kept in memory; "ops" never closes one in the prototype.
+const protoProblemReports = new Map<string, ProblemReport>();
+
+export async function fetchProblemReportState(errandId: string, status: string): Promise<ProblemReportState | null> {
+  await protoDelay(200);
+  if (!store.errands.has(errandId)) return null;
+  const delivered = protoDeliveredAt(errandId);
+  const deliveredAt = delivered == null ? null : new Date(delivered).toISOString();
+  const report = protoProblemReports.get(errandId) ?? null;
+  return {
+    errandId,
+    report,
+    reportBy: problemReportDeadline(deliveredAt)?.toISOString() ?? null,
+    canReport: canReportProblem({ status, deliveredAt, hasReport: report != null }),
+  };
+}
+
+export async function uploadProblemPhoto(path: string): Promise<{ path?: string; error?: string }> {
+  await protoDelay(300);
+  return { path };
+}
+
+export async function deleteProblemPhoto(_path: string): Promise<void> {
+  await protoDelay(100);
+}
+
+export async function reportProblem(input: {
+  errandId: string;
+  kind: ProblemKind;
+  note: string;
+  claimedCentavos: number | null;
+  photoPaths: string[];
+}): Promise<{ report?: ProblemReport; error?: string }> {
+  await protoDelay(500);
+  if (protoDeliveredAt(input.errandId) == null) return { error: "You can report a problem once your errand is delivered." };
+  const existing = protoProblemReports.get(input.errandId);
+  if (existing) return { error: "You already reported a problem with this errand." };
+  const report: ProblemReport = {
+    id: nextId("problem"),
+    kind: input.kind,
+    note: input.note,
+    claimedCentavos: input.claimedCentavos,
+    status: "open",
+    outcome: null,
+    refundedCentavos: null,
+    resolutionNote: null,
+    createdAt: nowIso(),
+    resolvedAt: null,
+  };
+  protoProblemReports.set(input.errandId, report);
+  return { report };
 }
 
 export async function fetchRiderRatingSummaries(
