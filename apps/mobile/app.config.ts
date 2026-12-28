@@ -13,6 +13,13 @@ const easProjectId = "448754fa-3529-4892-9efd-b5f04c617dc2";
  * service-account key is a secret and goes to EAS (`eas credentials`), never into the repo. Until the file is
  * added, builds are made without it and the app simply gets no push token.
  */
+/**
+ * Google Maps key for the native Android map (amended ADR-035). Restricted in Google Cloud to package `com.norte` and
+ * the build's signing fingerprint, Maps SDK for Android only. Set as an EAS environment variable, never committed.
+ * Without it the build keeps the OpenFreeMap WebView map, so a build with no key still has a working map.
+ */
+const googleMapsAndroidApiKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim() || undefined;
+
 const googleServicesFile = existsSync(join(__dirname, "google-services.json")) ? "./google-services.json" : undefined;
 
 /**
@@ -56,6 +63,8 @@ export default ({ config }: ConfigContext): ExpoConfig => withSentryUploads(with
   extra: {
     // Push tokens need the EAS project id (getExpoPushTokenAsync); none yet = push stays off in the app.
     ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
+    // Tells the app the build has a Google Maps key (src/features/map/NorteMap.tsx); the key itself is not exposed here.
+    googleMapsAndroid: googleMapsAndroidApiKey != null,
   },
   plugins: [
     "expo-router",
@@ -85,6 +94,8 @@ export default ({ config }: ConfigContext): ExpoConfig => withSentryUploads(with
     ["expo-local-authentication", { faceIDPermission: "Allow Norte to use Face ID to unlock the app." }],
     // Push (F5.6, ADR-032). Expo Go cannot receive remote push; a development build can.
     ["expo-notifications", { icon: "./assets/android-icon-monochrome.png", color: "#3760F8" }],
+    // Native map (amended ADR-035). iOS uses Apple Maps, so no iOS key.
+    ["react-native-maps", googleMapsAndroidApiKey ? { androidGoogleMapsApiKey: googleMapsAndroidApiKey } : {}],
   ],
   experiments: {
     typedRoutes: true,

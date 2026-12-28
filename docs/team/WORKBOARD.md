@@ -8,6 +8,7 @@
 ## Dev A — Rendyll · in progress
 
 <!-- Only Dev A edits this block. One line per item: ID · branch · state · note -->
+- F3.1 native Google map (ADR-035 amended 2026-12-28) · `feat/F3.1-native-google-map` · started 2026-12-28 · `react-native-maps` behind the same `NorteMap` props, OpenFreeMap WebView fallback · **Rendyll to do:** Google Cloud key (`GOOGLE_MAPS_ANDROID_API_KEY` on EAS) + new dev build · next: F5.3 per-errand rider tracking on its own branch
 - Launch setup (ADR-059) · `docs/hosting-2026-12-26` · 2026-12-26 · admin on Vercel (https://norte-admin-weld.vercel.app, from `main`), Xendit functions + `send-sms` deployed · **Rendyll to do:** `TOPUP_RETURN_BASE_URL`, `xendit_settings` row, Semaphore credits, phone test of the dev build; then `staging` → `main`
 - F6.3 PayMongo (ADR-066) · on `staging` (#141), migration + `paymongo-*` functions on hosted 2026-12-28, Xendit functions and secrets removed · online top-ups off · **Rendyll to do:** PayMongo account + test keys, set `PAYMONGO_SECRET_KEY` / `PAYMONGO_MODE` / `PAYMONGO_WEBHOOK_SECRET`, webhook `checkout_session.payment.paid`, update `.env.example`; then one test-mode payment · until the secrets are set `payment-sweep` shows failing on Monitoring
 - Release `staging` → `main` · #135 merged; PayMongo (#141) and later work need the next one

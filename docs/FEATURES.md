@@ -47,7 +47,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F3.1 | Map pin, landmarks, pickup & drop-off — built on OpenFreeMap (ADR-025, PR 18, P8); **moving to Google maps in the same WebView with cost limits and an OpenFreeMap fallback (ADR-035, planned)** | Customer | 1 | [~] |
+| F3.1 | Map pin, landmarks, pickup & drop-off — built on OpenFreeMap (ADR-025, PR 18, P8); **native map built on `feat/F3.1-native-google-map`: Google's Maps SDK on Android, Apple Maps on iOS, OpenFreeMap WebView as the fallback (ADR-035 amended 2026-12-28); needs a Google key + a new build** | Customer | 1 | [~] |
 | F3.2 | Cargo size presets → tier filter | Customer | 1 | [ ] |
 | F3.3 | Distance-based delivery fee quote, locked on the errand — Pabili and Padeliver (ADR-026); 150 m rule + `create_errand` revoked (ADR-031); Google road distance at Continue with limits and fallbacks planned (ADR-030/036) | Customer / System | 1 | [~] |
 | F3.4 | Seller paid proof (screenshot/notes) + proof-of-delivery photo + "Pin was wrong" report (ADR-031) | Customer / Rider | 1 | [~] |
