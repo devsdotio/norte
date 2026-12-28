@@ -1,13 +1,23 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE, type Region } from "react-native-maps";
 
 import { brandColors, onBrandColor } from "@norte/shared";
 
 import { MAP_DRAWN_TIMEOUT_MS, MapLoading } from "./MapFallback";
 import type { MapPin } from "./map-html";
-import { FIT_EDGE_PADDING, cleanPins, deltaToZoom, fitFor, regionAround } from "./native-map";
+import {
+  FIT_EDGE_PADDING,
+  cleanPins,
+  deltaToZoom,
+  fitFor,
+  glidePoint,
+  needsRefit,
+  pinIdsKey,
+  regionAround,
+  type Region as ViewRegion,
+} from "./native-map";
 import type { NorteMapProps } from "./NorteMap";
 import { PIN_COLORS } from "./pin-colors";
 
@@ -38,6 +48,9 @@ export function NativeNorteMap(props: NorteMapProps) {
   // False until the map has drawn: a cover hides the half-loaded map (lifted anyway after a timeout).
   const [drawn, setDrawn] = useState(false);
   const zoom = useRef(initialZoom ?? 15);
+  // F5.3: what the map shows now, and the pins it last fitted, so a live pin moving in view doesn't refit.
+  const view = useRef<ViewRegion | null>(null);
+  const fitted = useRef<string | null>(null);
   const onCenter = useRef(onCenterChange);
   const onPin = useRef(onPinPress);
   useEffect(() => {
@@ -57,10 +70,14 @@ export function NativeNorteMap(props: NorteMapProps) {
 
   useEffect(() => {
     if (!ready || !fitPins) return;
+    if (!needsRefit({ fittedOnce: fitted.current != null, previousIds: fitted.current, pins, view: view.current })) return;
+    // The first fit jumps (the map opens framed); later ones, when a pin leaves the view, move smoothly.
+    const animated = fitted.current != null;
+    fitted.current = pinIdsKey(pins);
     const fit = fitFor(pins, zoom.current);
-    if (fit.kind === "center") map.current?.animateToRegion(fit.region, 0);
+    if (fit.kind === "center") map.current?.animateToRegion(fit.region, animated ? 500 : 0);
     else if (fit.kind === "bounds") {
-      map.current?.fitToCoordinates(fit.coordinates, { edgePadding: fitPadding ?? FIT_EDGE_PADDING, animated: false });
+      map.current?.fitToCoordinates(fit.coordinates, { edgePadding: fitPadding ?? FIT_EDGE_PADDING, animated });
     }
   }, [ready, pins, fitPins, fitPadding]);
 
@@ -71,6 +88,7 @@ export function NativeNorteMap(props: NorteMapProps) {
   }, [drawn]);
 
   function onRegion(region: Region) {
+    view.current = region;
     zoom.current = deltaToZoom(region.longitudeDelta);
     onCenter.current?.({ lng: region.longitude, lat: region.latitude });
   }
@@ -115,12 +133,57 @@ export function NativeNorteMap(props: NorteMapProps) {
 }
 
 function PinMarker({ pin, onPress }: { pin: MapPin; onPress: (pin: MapPin) => void }) {
-  const coordinate = { latitude: pin.lat, longitude: pin.lng };
+  // A rider pin (F5.3 live tracking) glides to its next fix; store and drop-off pins never move.
+  const at = useGlide(pin, pin.kind === "rider" && !pin.label);
+  const coordinate = { latitude: at.lat, longitude: at.lng };
   const press = () => onPress(pin);
   if (!pin.label) {
     return <Marker coordinate={coordinate} pinColor={PIN_COLORS[pin.kind]} tracksViewChanges={false} onPress={press} />;
   }
   return <BadgeMarker coordinate={coordinate} color={PIN_COLORS[pin.kind]} label={pin.label} onPress={press} />;
+}
+
+/**
+ * The point to draw a pin at: when the pin moves, about 1 s (PIN_GLIDE_MS) of frames from where it was drawn to where it
+ * is now (ease-out). Off: the pin just moves. Reduce Motion, and moves across town, jump.
+ */
+function useGlide(target: { lng: number; lat: number }, enabled: boolean): { lng: number; lat: number } {
+  const [shown, setShown] = useState(() => ({ lng: target.lng, lat: target.lat }));
+  // Where the pin is drawn now (also mid-glide), the start of the next glide.
+  const drawn = useRef(shown);
+  const reduceMotion = useRef(false);
+  useEffect(() => {
+    let live = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((on) => {
+      if (live) reduceMotion.current = on;
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const { lng, lat } = target;
+  useEffect(() => {
+    const from = drawn.current;
+    if (from.lng === lng && from.lat === lat) return;
+    const show = (p: { lng: number; lat: number }) => {
+      drawn.current = p;
+      setShown(p);
+    };
+    if (!enabled || reduceMotion.current) {
+      show({ lng, lat });
+      return;
+    }
+    let frame = 0;
+    const t0 = Date.now();
+    const step = () => {
+      const next = glidePoint(from, { lng, lat }, Date.now() - t0);
+      show(next);
+      if (next.lng !== lng || next.lat !== lat) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [lng, lat, enabled]);
+  return shown;
 }
 
 /** Rider marker with how many riders are around (approximate area, no ids). */

@@ -10,6 +10,7 @@
 import {
   CUSTOMER_PRIVACY_VERSION,
   ErrandStatus,
+  isRiderTrackable,
   KYC_CONSENT_VERSION,
   KycDocumentReviewStatus,
   KycEventType,
@@ -1616,4 +1617,23 @@ export async function applyPromoCode(code: string): Promise<{ error?: string }> 
 export async function deleteAccount(): Promise<DeleteAccountResult> {
   await protoDelay();
   return { status: "deleted" };
+}
+
+/**
+ * F5.3 — the customer's rider on the map: a made-up rider riding from near the store to the drop-off over two
+ * minutes, only in the steps the server would answer (`customer_rider_position`).
+ */
+export async function fetchRiderPosition(
+  errandId: string,
+): Promise<{ fix?: { lng: number; lat: number; ageSeconds: number } | null; error?: string }> {
+  await protoDelay(300);
+  const stored = store.errands.get(errandId);
+  if (!stored) return { fix: null };
+  const errand = tick(stored);
+  if (!isRiderTrackable(errand.kind, errand.status)) return { fix: null };
+  const to = errand.dropoffPoint;
+  if (!to) return { fix: null };
+  const from = errand.pickupPoint ?? { lng: to.lng - 0.006, lat: to.lat - 0.004 };
+  const k = ((Date.now() / 1000) % 120) / 120;
+  return { fix: { lng: from.lng + (to.lng - from.lng) * k, lat: from.lat + (to.lat - from.lat) * k, ageSeconds: 3 } };
 }
