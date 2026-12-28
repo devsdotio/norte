@@ -2,7 +2,7 @@ import type React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { TOUCH, color, radius, space, type, depth, sheen } from "./theme";
+import { TOUCH, color, radius, space, type } from "./theme";
 
 type ListRowProps = {
   icon?: IconName;
@@ -10,6 +10,8 @@ type ListRowProps = {
   iconTone?: "plain" | "coral";
   label: string;
   detail?: string;
+  /** Under the detail, e.g. a <StatusPill> too long for the right side. */
+  below?: React.ReactNode;
   /** Right side: a value, a switch, a button. A chevron is shown when pressable and empty. */
   right?: React.ReactNode;
   onPress?: () => void;
@@ -19,6 +21,8 @@ type ListRowProps = {
   disabled?: boolean;
   /** What pressing the row does, when the label doesn't say (e.g. "Edit your name"). */
   accessibilityHint?: string;
+  /** Spoken instead of label + detail, when `right` or `below` says something too. */
+  accessibilityLabel?: string;
 };
 
 /** One line of a list card ("↻ Repeat last order"). */
@@ -27,12 +31,14 @@ export function ListRow({
   iconTone = "plain",
   label,
   detail,
+  below,
   right,
   onPress,
   divider = true,
   danger,
   disabled,
   accessibilityHint,
+  accessibilityLabel,
 }: ListRowProps) {
   const content = (
     <>
@@ -46,6 +52,7 @@ export function ListRow({
           {label}
         </Text>
         {detail ? <Text style={styles.detail}>{detail}</Text> : null}
+        {below ? <View style={styles.below}>{below}</View> : null}
       </View>
       {right ?? (onPress ? <Icon name="chevron-forward" size={18} color={color.textSubtle} /> : null)}
     </>
@@ -60,7 +67,7 @@ export function ListRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={detail ? `${label}, ${detail}` : label}
+      accessibilityLabel={accessibilityLabel ?? (detail ? `${label}, ${detail}` : label)}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled }}
       onPress={onPress}
@@ -98,8 +105,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     justifyContent: "center",
     backgroundColor: color.coralSoft,
-    boxShadow: depth.chip,
-    backgroundImage: sheen.light,
   },
   textCol: {
     flex: 1,
@@ -108,6 +113,9 @@ const styles = StyleSheet.create({
   label: {
     ...type.label,
     color: color.text,
+  },
+  below: {
+    marginTop: space.sm,
   },
   detail: {
     ...type.caption,

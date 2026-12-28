@@ -14,9 +14,9 @@ import { CancelCaseResolveControl } from "./cancel-case-resolve-control";
 import { CustomerLink, OverCapBadge, ReceiptPhotoLink } from "./errands-table";
 
 /**
- * "To settle": Pabili errands cancelled after the rider started shopping with
+ * "To settle": Shop errands cancelled after the rider started shopping with
  * their own cash (the amount was taken off the rider's declared cash), and
- * Padeliver errands cancelled after "Head to pickup" (parcel custody, no
+ * Delivery errands cancelled after "Head to pickup" (parcel custody, no
  * amounts). Ops records what happened.
  */
 export function CancelCasesTable({
@@ -63,7 +63,7 @@ export function CancelCasesTable({
             <td>
               {row.kind === CancelCaseKind.Parcel ? (
                 <>
-                  <Badge tone="warning" icon={Package}>Padeliver parcel</Badge>
+                  <Badge tone="warning" icon={Package}>Delivery parcel</Badge>
                   <span className="mt-1 block text-xs text-ink-muted">
                     {row.cancelledFrom === "picking_up"
                       ? "may be with the rider (was heading to the pickup)"

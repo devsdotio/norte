@@ -7,6 +7,7 @@ import { ChartBar } from "lucide-react";
 
 import { ChartTooltipCard, chartAxis, chartCursor } from "@/components/charts/chart-theme";
 import { Card, CardTitle } from "@/components/ui/card";
+import { Notice } from "@/components/ui/notice";
 import { statusMix, type StatusBucketKey, type StatusSlice } from "@/lib/admin/dashboard-series";
 
 /*
@@ -37,13 +38,29 @@ export function StatusDistribution({
   byStatus,
   total,
   windowDays = 7,
+  loading = false,
+  error,
   className,
 }: {
   byStatus: Record<string, number>;
   total: number;
   windowDays?: number;
+  loading?: boolean;
+  /** Shown instead of the numbers, so a failed read never looks like zero errands. */
+  error?: string | null;
   className?: string;
 }) {
+  if (error) {
+    return (
+      <Card className={className}>
+        <CardTitle icon={ChartBar}>Errand status mix</CardTitle>
+        <Notice tone="danger" title="Couldn't load the status mix" className="mt-3">
+          {error}
+        </Notice>
+      </Card>
+    );
+  }
+
   const slices = statusMix(byStatus, total);
 
   return (
@@ -54,36 +71,49 @@ export function StatusDistribution({
           <p className="mt-0.5 text-xs text-ink-muted">Where the last {windowDays} days&apos; errands stand now.</p>
         </div>
         <p className="text-right">
-          <span className="block text-title tabular-nums text-ink">{total}</span>
+          <span className="block text-title tabular-nums text-ink">{loading ? "—" : total}</span>
           <span className="text-caption text-ink-muted">errands</span>
         </p>
       </div>
 
-      {total === 0 ? (
+      {!loading && total === 0 ? (
         <p className="mt-10 text-center text-sm text-ink-muted">No errands yet.</p>
       ) : (
         <div className="mt-3 h-56" aria-hidden>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={slices} layout="vertical" margin={{ top: 0, right: 56, bottom: 0, left: 0 }} barCategoryGap="22%">
-              <XAxis type="number" hide domain={[0, "dataMax"]} />
+            <BarChart
+              data={slices}
+              layout="vertical"
+              margin={{ top: 0, right: 56, bottom: 0, left: 0 }}
+              barCategoryGap="22%"
+            >
+              <XAxis type="number" hide domain={[0, loading ? 1 : "dataMax"]} />
               <YAxis type="category" dataKey="label" {...chartAxis} width={84} />
-              <Tooltip content={SliceTooltip} cursor={chartCursor} isAnimationActive={false} />
-              <Bar dataKey="count" radius={[2, 6, 6, 2]} minPointSize={2} maxBarSize={22} animationDuration={500}>
+              {!loading ? <Tooltip content={SliceTooltip} cursor={chartCursor} isAnimationActive={false} /> : null}
+              <Bar
+                dataKey="count"
+                radius={[2, 6, 6, 2]}
+                minPointSize={loading ? 0 : 2}
+                maxBarSize={22}
+                animationDuration={500}
+              >
                 {slices.map((slice) => (
                   <Cell key={slice.key} fill={COLOR[slice.key]} />
                 ))}
-                <LabelList
-                  dataKey="count"
-                  position="right"
-                  offset={8}
-                  fill={uiColor.ink}
-                  fontSize={12}
-                  fontWeight={600}
-                  formatter={(value) => {
-                    const slice = slices.find((s) => s.count === Number(value));
-                    return slice ? `${value} · ${slice.pct}%` : String(value);
-                  }}
-                />
+                {!loading ? (
+                  <LabelList
+                    dataKey="count"
+                    position="right"
+                    offset={8}
+                    fill={uiColor.ink}
+                    fontSize={12}
+                    fontWeight={600}
+                    formatter={(value) => {
+                      const slice = slices.find((s) => s.count === Number(value));
+                      return slice ? `${value} · ${slice.pct}%` : String(value);
+                    }}
+                  />
+                ) : null}
               </Bar>
             </BarChart>
           </ResponsiveContainer>

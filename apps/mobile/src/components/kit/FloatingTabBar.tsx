@@ -4,7 +4,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
 import { SPRING, useReducedMotion, usePressDepth } from "./motion";
-import { color, depth, font, sheen, radius, space, type } from "./theme";
+import { color, edge, font, radius, space, type } from "./theme";
 
 export type TabItem = {
   label: string;
@@ -98,7 +98,7 @@ type TabProps = {
 const LABEL_LINE = 16;
 
 function Tab({ item, focused, onPress, count }: TabProps) {
-  const press = usePressDepth({ maxTilt: 0, sink: 0.88 });
+  const press = usePressDepth({ sink: 0.88 });
   const on = useFocusSpring(focused);
 
   return (
@@ -109,7 +109,6 @@ function Tab({ item, focused, onPress, count }: TabProps) {
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      onLayout={press.onLayout}
       style={styles.tab}
       hitSlop={4}
     >
@@ -165,7 +164,7 @@ function Tab({ item, focused, onPress, count }: TabProps) {
 }
 
 function CenterTab({ item, focused, onPress }: TabProps) {
-  const press = usePressDepth({ maxTilt: 0, sink: 0.9 });
+  const press = usePressDepth({ sink: 0.9 });
   const on = useFocusSpring(focused);
 
   return (
@@ -176,7 +175,6 @@ function CenterTab({ item, focused, onPress }: TabProps) {
       onPress={onPress}
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
-      onLayout={press.onLayout}
       style={styles.centerSlot}
     >
       <Animated.View
@@ -200,8 +198,7 @@ function CenterTab({ item, focused, onPress }: TabProps) {
 }
 
 const styles = StyleSheet.create({
-  // Docked to the bottom edge, top corners rounded; soft 3D from its edge
-  // (lit top lip, faint rim) and a top-lit sheen, with almost no shadow.
+  // Docked to the bottom edge, top corners rounded.
   bar: {
     flexDirection: "row",
     alignItems: "flex-end",
@@ -210,8 +207,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.card,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
-    boxShadow: depth.tabBar,
-    backgroundImage: sheen.light,
+    boxShadow: edge,
   },
   tab: {
     flex: 1,
@@ -271,7 +267,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.coral,
-    boxShadow: depth.buttonAccent,
-    backgroundImage: sheen.coral,
   },
 });

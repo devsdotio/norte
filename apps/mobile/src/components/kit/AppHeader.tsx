@@ -6,7 +6,7 @@ import { useSplashCatch } from "../splash/useSplashCatch";
 import { useHeaderCollapse, useHeaderPin } from "./AppScreen";
 import { Icon, type IconName } from "./Icon";
 import { LogoMark } from "./logo";
-import { TOUCH, color, depth, sheen, font, radius, space, type } from "./theme";
+import { TOUCH, color, edge, font, radius, space, type } from "./theme";
 
 type AppHeaderProps = {
   title: string;
@@ -314,13 +314,10 @@ const styles = StyleSheet.create({
     paddingBottom: space.xxl,
     borderBottomLeftRadius: radius.xl,
     borderBottomRightRadius: radius.xl,
-    boxShadow: depth.header,
-    backgroundImage: sheen.dark,
   },
   blockBlue: {
     backgroundColor: color.blue,
     // Soft blue lip instead of the graphite header's hard black one.
-    boxShadow: depth.headerBlue,
   },
   blockAttached: {
     paddingBottom: 0,
@@ -338,7 +335,6 @@ const styles = StyleSheet.create({
     paddingBottom: space.xl,
     borderBottomLeftRadius: radius.xl,
     borderBottomRightRadius: radius.xl,
-    boxShadow: depth.header,
   },
   place: {
     marginLeft: "auto",
@@ -352,8 +348,7 @@ const styles = StyleSheet.create({
     paddingRight: space.lg,
     borderRadius: radius.pill,
     backgroundColor: color.white,
-    boxShadow: depth.float,
-    backgroundImage: sheen.light,
+    boxShadow: edge,
   },
   placeIcon: {
     width: 32,
@@ -426,8 +421,6 @@ const styles = StyleSheet.create({
     marginBottom: space.lg,
     borderRadius: radius.sm,
     backgroundColor: color.graphiteRaised,
-    boxShadow: depth.tile,
-    backgroundImage: sheen.dark,
   },
   backCompact: {
     width: TOUCH,
@@ -436,8 +429,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.sm,
     backgroundColor: color.graphiteRaised,
-    boxShadow: depth.tile,
-    backgroundImage: sheen.dark,
   },
   backText: {
     ...type.label,
@@ -468,8 +459,6 @@ const styles = StyleSheet.create({
   // On blue the chevron is a small coral chip, like the coral header badge.
   titleChevronBlue: {
     backgroundColor: color.coral,
-    boxShadow: depth.coralGlow,
-    backgroundImage: sheen.coral,
   },
   titleLine: {
     flexDirection: "row",
@@ -483,8 +472,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.graphiteRaised,
-    boxShadow: depth.tile,
-    backgroundImage: sheen.dark,
   },
   title: {
     ...type.display,
@@ -505,8 +492,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     borderRadius: radius.sm,
     backgroundColor: color.coral,
-    boxShadow: depth.coralGlow,
-    backgroundImage: sheen.coral,
   },
   badgeText: {
     ...type.label,

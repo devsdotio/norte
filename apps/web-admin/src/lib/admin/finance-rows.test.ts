@@ -23,8 +23,8 @@ describe("finance rows (F7.9)", () => {
 
   it("turns bigint text into numbers", () => {
     const month = mapFinanceMonth({
-      month: "2026-12-01", commission_centavos: "66000", voucher_centavos: "0", xendit_fee_centavos: "230",
-      xendit_fees_missing: 1, adjustment_centavos: "-500", rider_credit_held_centavos: "10840",
+      month: "2026-12-01", commission_centavos: "66000", voucher_centavos: "0", provider_fee_centavos: "230",
+      provider_fees_missing: 1, adjustment_centavos: "-500", rider_credit_held_centavos: "10840",
       expenses: { sms: "15000" }, delivered: 2, active_customers: 1, new_customers: 1, active_riders: 1,
     });
     expect(month.commissionCentavos).toBe(66000);

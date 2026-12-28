@@ -36,7 +36,7 @@ Existing tests are the record of what already works. When you change anything:
 | Layer | Tool (target) | What |
 |-------|----------------|------|
 | Domain | **Vitest** (`packages/shared`) + **fast-check** property tests (`*.property.test.ts`, ADR-034) | `resolveSettlementMode`, float, Zod schemas, `PHASE1_BOGO`; fare, door total, cap and reward math over generated inputs, mirrored against SQL by a generated fixture |
-| Edge Functions | Vitest + Supabase local | float reserve/release, idempotent Xendit webhook, accept errand race |
+| Edge Functions | Vitest + Supabase local | float reserve/release, idempotent PayMongo webhook, accept errand race |
 | Database / RLS | Supabase local + SQL tests | customer/rider/admin row access; match RPC smoke. `permission_matrix.test.sql` (ADR-034): every `public` function/table grant has an expected answer per role (a new one without an entry fails), plus per-actor behaviour checks for trust/money and client-callable RPCs |
 | Races (ADR-034) | `scripts/e2e/races.mjs` (`pnpm test:e2e:races`), local stack, two calls at once, HTTP result + DB end state, a setup failure is retried once with new actors; a failed check never is | pick vs pick + accept, quote reuse, expired quote, double receipt, cancel vs settle, double top-up approval |
 | Mobile | Vitest for pure helpers in `src/lib`; RNTL for screens (not set up) | hooks, form validation wired to shared Zod, splash timing (`splash-timeline.test.ts`) |

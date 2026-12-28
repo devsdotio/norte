@@ -9,7 +9,7 @@ import { safeNextPath } from "@/lib/safe-redirect";
 /**
  * Pages for signed-out admins (`/login` and its sub-paths); a signed-in admin is sent on from them.
  * `/pay/return` (F6.3) is public too, but as an exact path that skips the session altogether (`isPayReturnPath`):
- * riders land there from Xendit, and it must neither redirect a signed-in admin nor read or refresh any cookie.
+ * riders land there from PayMongo, and it must neither redirect a signed-in admin nor read or refresh any cookie.
  */
 const PUBLIC_PATHS = ["/login"];
 

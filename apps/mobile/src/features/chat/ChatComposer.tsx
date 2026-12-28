@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon, TOUCH, color, depth, font, radius, space, type } from "@/components/kit";
+import { Icon, TOUCH, color, font, radius, space, type } from "@/components/kit";
 import { SPRING, useReducedMotion } from "@/components/kit/motion";
 import { captureCameraPhoto } from "@/lib/errand-receipts";
 
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: color.border,
+    borderColor: color.textSubtle,
     backgroundColor: color.background,
   },
   replyText: {
@@ -282,20 +282,17 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     borderRadius: TOUCH / 2,
     borderWidth: 1,
-    borderColor: color.border,
+    borderColor: color.textSubtle,
     backgroundColor: color.background,
     fontFamily: font.regular,
     fontSize: 16,
     color: color.text,
-    boxShadow: depth.well,
   },
   send: {
     backgroundColor: color.coral,
-    boxShadow: depth.coralGlow,
   },
   sendEmpty: {
     backgroundColor: color.muted,
-    boxShadow: "none",
   },
   pressed: {
     opacity: 0.7,

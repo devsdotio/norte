@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon, color, depth, font, radius, sheen, space, type, withAlpha, type IconName } from "@/components/kit";
+import { Icon, color, edge, font, radius, space, type, withAlpha, type IconName } from "@/components/kit";
 import { useHeaderCollapse } from "@/components/kit/AppScreen";
 import { LOOP_NATIVE_DRIVER, usePressDepth, useReducedMotion } from "@/components/kit/motion";
 import { NorteMap } from "@/features/map/NorteMap";
@@ -124,7 +124,7 @@ export function GoButton({
   busy?: boolean;
   onPress: () => void;
 }) {
-  const press = usePressDepth({ maxTilt: 0, sink: 0.94 });
+  const press = usePressDepth({ sink: 0.94 });
   return (
     <View style={styles.go}>
       <Animated.View style={press.style}>
@@ -136,7 +136,6 @@ export function GoButton({
           onPress={onPress}
           onPressIn={press.onPressIn}
           onPressOut={press.onPressOut}
-          onLayout={press.onLayout}
           style={styles.goRing}
         >
           <View style={styles.goDisc}>
@@ -305,8 +304,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     borderRadius: radius.pill,
     backgroundColor: color.card,
-    boxShadow: depth.float,
-    backgroundImage: sheen.light,
+    boxShadow: edge,
   },
   pillLabel: { ...type.caption, color: color.textMuted },
   pillValue: { ...type.label, fontFamily: font.extrabold, color: color.text },
@@ -338,8 +336,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.coral,
-    boxShadow: depth.buttonAccent,
-    backgroundImage: sheen.coral,
   },
   goText: {
     ...type.display,
@@ -378,8 +374,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.card,
-    boxShadow: depth.float,
-    backgroundImage: sheen.light,
+    boxShadow: edge,
   },
   rideRow: {
     flexDirection: "row",
@@ -398,7 +393,6 @@ const styles = StyleSheet.create({
   },
   waitDiscCoral: {
     backgroundColor: color.coral,
-    boxShadow: depth.buttonAccent,
-    backgroundImage: sheen.coral,
+    boxShadow: "none",
   },
 });

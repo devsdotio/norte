@@ -20,8 +20,8 @@ select ok(not has_function_privilege('service_role', 'public.monitoring_purge_cr
 
 create temp table before_snap as select public.admin_monitoring_snapshot() as s;
 
-select ok((select s ? 'as_of' and s ? 'jobs' and s ? 'push' and s ? 'xendit' and s ? 'http' from before_snap),
-  'snapshot has as_of, jobs, push, xendit and http');
+select ok((select s ? 'as_of' and s ? 'jobs' and s ? 'push' and s ? 'payments' and s ? 'http' from before_snap),
+  'snapshot has as_of, jobs, push, payments and http');
 select is((select (s ->> 'as_of')::timestamptz from before_snap), now(), 'as_of is the time of the read');
 
 -- Push outbox -------------------------------------------------------------------------------------------------
@@ -46,27 +46,27 @@ select is(pg_temp.pd('gave_up_24h'), 1::bigint, 'push: gave_up counts as given u
 select ok((select (s -> 'push' ->> 'oldest_waiting_at')::timestamptz <= now() - interval '2 hours' from after_snap),
   'push: oldest waiting is at least as old as the 2-hour-old row');
 
--- Xendit ------------------------------------------------------------------------------------------------------
+-- PayMongo ------------------------------------------------------------------------------------------------------
 drop table after_snap;
 insert into public.payment_webhook_events (provider, event, dedupe_key, payload, received_at, processed_at, outcome) values
-  ('xendit', 'payment.capture', 'mon-test-1', '{}', now() - interval '1 hour', now(), 'credited'),
-  ('xendit', 'payment.capture', 'mon-test-2', '{}', now() - interval '1 hour', now(), 'unknown'),
-  ('xendit', 'payment.capture', 'mon-test-3', '{}', now() - interval '1 hour', null, null),
-  ('xendit', 'payment.capture', 'mon-test-4', '{}', now() - interval '3 days', now(), 'credited');
-insert into public.xendit_reconciliation_runs (kind, checked, mismatches, started_at, finished_at)
+  ('paymongo', 'payment.capture', 'mon-test-1', '{}', now() - interval '1 hour', now(), 'credited'),
+  ('paymongo', 'payment.capture', 'mon-test-2', '{}', now() - interval '1 hour', now(), 'unknown'),
+  ('paymongo', 'payment.capture', 'mon-test-3', '{}', now() - interval '1 hour', null, null),
+  ('paymongo', 'payment.capture', 'mon-test-4', '{}', now() - interval '3 days', now(), 'credited');
+insert into public.payment_reconciliation_runs (kind, checked, mismatches, started_at, finished_at)
 values ('sweep', 7, 1, now() + interval '1 second', now() + interval '2 seconds');
 create temp table after_snap as select public.admin_monitoring_snapshot() as s;
 create function pg_temp.wd(k text) returns bigint language sql as $$
-  select coalesce((a.s -> 'xendit' -> 'webhooks_24h' ->> k)::bigint, 0)
-       - coalesce((b.s -> 'xendit' -> 'webhooks_24h' ->> k)::bigint, 0) from after_snap a, before_snap b $$;
+  select coalesce((a.s -> 'payments' -> 'webhooks_24h' ->> k)::bigint, 0)
+       - coalesce((b.s -> 'payments' -> 'webhooks_24h' ->> k)::bigint, 0) from after_snap a, before_snap b $$;
 
 select is(pg_temp.wd('credited'), 1::bigint, 'webhooks: only the credited event of the last 24 hours counts');
 select is(pg_temp.wd('unknown'), 1::bigint, 'webhooks: ignored (unknown) events are counted by outcome');
 select is(pg_temp.wd('not_processed'), 1::bigint, 'webhooks: an event with no outcome yet is not_processed');
-select is((select (s -> 'xendit' -> 'last_sweep' ->> 'checked')::int from after_snap), 7,
-  'xendit: last_sweep is the newest sweep run');
-select is((select (s -> 'xendit' -> 'last_sweep' ->> 'mismatches')::int from after_snap), 1,
-  'xendit: last_sweep carries its mismatches');
+select is((select (s -> 'payments' -> 'last_sweep' ->> 'checked')::int from after_snap), 7,
+  'payments: last_sweep is the newest sweep run');
+select is((select (s -> 'payments' -> 'last_sweep' ->> 'mismatches')::int from after_snap), 1,
+  'payments: last_sweep carries its mismatches');
 
 -- Cron jobs ---------------------------------------------------------------------------------------------------
 select is((select j ->> 'schedule' from after_snap, jsonb_array_elements(s -> 'jobs') as j

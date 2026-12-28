@@ -18,12 +18,12 @@ import {
   pushHealth,
   sortJobs,
   timeAgo,
-  xenditHealth,
+  paymentsHealth,
   type Health,
   type HttpStats,
   type JobRun,
   type PushStats,
-  type XenditStats,
+  type OnlineStats,
 } from "@/lib/admin/monitoring-format";
 import {
   PROBLEM_KIND_LABEL,
@@ -260,13 +260,13 @@ export function Notifications({ push, asOf }: { push: PushStats; asOf: string })
   );
 }
 
-/* ----------------------------------------------------------------- xendit */
+/* --------------------------------------------------------------- payments */
 
-export function Payments({ xendit, asOf }: { xendit: XenditStats; asOf: string }) {
+export function Payments({ stats, asOf }: { stats: OnlineStats; asOf: string }) {
   const now = new Date(asOf);
-  const health = xenditHealth(xendit, now);
-  const hooks = Object.entries(xendit.webhooks24h).sort((a, b) => b[1] - a[1]);
-  const run = (label: string, r: XenditStats["lastSweep"], cadence: string) => (
+  const health = paymentsHealth(stats, now);
+  const hooks = Object.entries(stats.webhooks24h).sort((a, b) => b[1] - a[1]);
+  const run = (label: string, r: OnlineStats["lastSweep"], cadence: string) => (
     <Fact
       label={label}
       value={r ? timeAgo(r.startedAt, now) : "Not run yet"}
@@ -281,15 +281,15 @@ export function Payments({ xendit, asOf }: { xendit: XenditStats; asOf: string }
   );
   return (
     <Card>
-      <SectionHead title="GCash payments (Xendit)" health={health} />
-      <p className="mb-3 text-xs text-ink-muted">The automatic checks on rider top-ups paid through Xendit.</p>
+      <SectionHead title="Online payments (PayMongo)" health={health} />
+      <p className="mb-3 text-xs text-ink-muted">The automatic checks on rider top-ups paid online through PayMongo.</p>
       {health.detail ? <p className="mb-3 text-sm text-ink">{health.detail}</p> : null}
       <div className="grid grid-cols-2 gap-3">
-        {run("Last check of waiting payments", xendit.lastSweep, "runs every 10 minutes")}
-        {run("Last daily check", xendit.lastDaily, "runs daily at 3:00 AM Manila")}
-        <Fact label="Differences to resolve" value={xendit.openFindings.toLocaleString("en-US")} hint="on the Top-ups page" />
+        {run("Last check of waiting payments", stats.lastSweep, "runs every 10 minutes")}
+        {run("Last daily check", stats.lastDaily, "runs daily at 3:00 AM Manila")}
+        <Fact label="Differences to resolve" value={stats.openFindings.toLocaleString("en-US")} hint="on the Top-ups page" />
       </div>
-      <h3 className="mb-1 mt-4 text-sm font-semibold text-ink">Payment messages from Xendit, last 24 hours</h3>
+      <h3 className="mb-1 mt-4 text-sm font-semibold text-ink">Payment messages from PayMongo, last 24 hours</h3>
       {hooks.length === 0 ? (
         <p className="text-sm text-ink-muted">None received.</p>
       ) : (

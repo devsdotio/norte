@@ -2,7 +2,7 @@ import { useState } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { color, font, radius, space, type, depth } from "./theme";
+import { color, font, radius, space, type } from "./theme";
 
 type TextFieldProps = TextInputProps & {
   label?: string;
@@ -95,13 +95,12 @@ const styles = StyleSheet.create({
   },
   boxLight: {
     backgroundColor: color.card,
-    borderColor: color.border,
-    boxShadow: depth.well,
+    // The edge alone shows the field: about 3:1 on white.
+    borderColor: color.textSubtle,
   },
   boxDark: {
     backgroundColor: color.graphiteRaised,
-    borderColor: color.graphiteRaised,
-    boxShadow: depth.wellDark,
+    borderColor: color.graphiteBorder,
   },
   boxMultiline: {
     alignItems: "flex-start",

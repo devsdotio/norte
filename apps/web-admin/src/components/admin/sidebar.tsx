@@ -48,23 +48,30 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge, deliveryF
     const nav = navRef.current;
     const pill = pillRef.current;
     if (!nav || !pill) return;
-    const place = () => {
+    const place = (slide: boolean) => {
       const link = nav.querySelector<HTMLElement>('[aria-current="page"]');
       if (!link) return nav.removeAttribute("data-pill");
+      pill.style.transition = slide ? "" : "none";
       pill.style.transform = `translateY(${link.offsetTop}px)`;
       pill.style.height = `${link.offsetHeight}px`;
       if (nav.dataset.pill) return;
       void pill.offsetHeight; // Land on the first link without sliding from the top.
       nav.dataset.pill = "on";
     };
-    place();
-    const resize = new ResizeObserver(place);
+    place(true);
+    // The rows change height with the window: the highlight sticks to its link instead of trailing behind.
+    let height = nav.offsetHeight;
+    const resize = new ResizeObserver(() => {
+      if (nav.offsetHeight === height) return; // The first call, on observe, must not cut the slide short.
+      height = nav.offsetHeight;
+      place(false);
+    });
     resize.observe(nav);
     return () => resize.disconnect();
   }, [current]);
 
   return (
-    <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col overflow-y-auto border-r [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-line bg-surface-card p-2 lg:w-56 lg:p-3">
+    <aside className="sticky top-0 flex h-screen w-16 shrink-0 flex-col border-r border-line bg-surface-card p-2 lg:w-56 lg:p-3">
       <div className="flex justify-center py-3 lg:hidden">
         <LogoMark className="h-7" />
       </div>
@@ -73,72 +80,87 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge, deliveryF
         <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-ink">Admin</span>
       </div>
 
-      <nav ref={navRef} aria-label="Main" className="group/nav relative flex flex-1 flex-col gap-1">
-        <span
-          ref={pillRef}
-          aria-hidden
-          className="absolute inset-x-0 top-0 rounded-xl bg-info opacity-0 group-data-[pill]/nav:opacity-100 group-data-[pill]/nav:transition-[transform,height] group-data-[pill]/nav:duration-slow group-data-[pill]/nav:ease-in-out"
-        />
-        {adminNav.map((item, i) => {
-          const active = isActive(current, item.href);
-          const Icon = item.icon;
-          const live = item.href === "/kyc" ? kycBadge : item.href === "/topups" ? topupBadge : undefined;
-          const badge = live != null && live > 0 ? live : item.badge;
-          return (
-            <Fragment key={item.href}>
-            {item.group !== adminNav[i - 1]?.group ? (
-              <p className="relative mt-3 px-2 pb-1 text-xs font-semibold text-ink-muted max-lg:sr-only">{item.group}</p>
-            ) : null}
-            <Link
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              title={item.label}
-              onClick={(event) => {
-                // New tab / window clicks keep the browser's own behaviour.
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-                event.preventDefault();
-                navigate(item.href);
-              }}
-              className={cn(
-                "group relative flex min-h-touch items-center gap-3 rounded-xl px-2 text-sm font-medium max-lg:justify-center",
-                "transition-colors duration-slow ease-in-out hover:duration-fast",
-                active
-                  ? "bg-info text-info-fg group-data-[pill]/nav:bg-transparent"
-                  : "text-ink-muted hover:bg-surface-muted hover:text-ink",
-              )}
-            >
-              <Icon aria-hidden className="h-[18px] w-[18px] shrink-0" strokeWidth={2} />
-              <span className="flex-1 max-lg:sr-only">{item.label}</span>
-              {badge != null && badge > 0 ? (
-                <>
-                  <CountBadge count={badge} className={cn("max-lg:absolute max-lg:right-0 max-lg:top-0", active && "lg:bg-white/25 lg:text-white")} />
-                  <span className="sr-only">({badge} waiting)</span>
-                </>
+      {/* Only this part scrolls, so who's signed in and Sign out stay at the bottom. The side bleed keeps focus rings whole. */}
+      <div className="-mx-2 flex min-h-0 flex-1 flex-col overflow-y-auto px-2 [scrollbar-width:none] lg:-mx-3 lg:px-3 [&::-webkit-scrollbar]:hidden">
+        <nav ref={navRef} aria-label="Main" className="group/nav relative flex flex-1 flex-col gap-1">
+          <span
+            ref={pillRef}
+            aria-hidden
+            className="absolute inset-x-0 top-0 rounded-xl bg-info opacity-0 group-data-[pill]/nav:opacity-100 will-change-transform group-data-[pill]/nav:transition-[transform,height] group-data-[pill]/nav:duration-slow group-data-[pill]/nav:ease-glide"
+          />
+          {adminNav.map((item, i) => {
+            const active = isActive(current, item.href);
+            const Icon = item.icon;
+            const live = item.href === "/kyc" ? kycBadge : item.href === "/topups" ? topupBadge : undefined;
+            const badge = live != null && live > 0 ? live : item.badge;
+            return (
+              <Fragment key={item.href}>
+              {item.group !== adminNav[i - 1]?.group ? (
+                <p className="relative mt-3 shrink-0 px-2 pb-1 text-xs font-semibold text-ink-muted max-lg:sr-only lg:mt-2">{item.group}</p>
               ) : null}
-            </Link>
-            </Fragment>
-          );
-        })}
-      </nav>
+              <Link
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                title={item.label}
+                onClick={(event) => {
+                  // New tab / window clicks keep the browser's own behaviour.
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                  event.preventDefault();
+                  navigate(item.href);
+                }}
+                className={cn(
+                  "group relative flex min-h-touch items-center gap-3 rounded-xl px-2 text-sm font-medium max-lg:justify-center",
+                  // Rows share the free height, 32 to 40 px, so the menu and the blue box fit most windows without scrolling.
+                  "lg:max-h-[40px] lg:min-h-[32px] lg:flex-1",
+                  "transition-colors duration-base ease-glide",
+                  active
+                    ? "bg-info text-info-fg group-data-[pill]/nav:bg-transparent"
+                    : "text-ink-muted hover:bg-surface-muted hover:text-ink",
+                )}
+              >
+                {/* Where you are: the icon springs right and grows a little, the label glides along. Pressing sinks the icon. */}
+                <Icon
+                  aria-hidden
+                  className={cn(
+                    "h-[18px] w-[18px] shrink-0 transition-transform duration-slow ease-spring group-active:scale-90",
+                    active && "scale-110 lg:translate-x-1.5",
+                  )}
+                  strokeWidth={2}
+                />
+                <span className={cn("flex-1 transition-transform duration-slow ease-glide max-lg:sr-only", active && "lg:translate-x-1.5")}>
+                  {item.label}
+                </span>
+                {badge != null && badge > 0 ? (
+                  <>
+                    <CountBadge count={badge} className={cn("max-lg:absolute max-lg:right-0 max-lg:top-0", active && "lg:bg-white/25 lg:text-white")} />
+                    <span className="sr-only">({badge} waiting)</span>
+                  </>
+                ) : null}
+              </Link>
+              </Fragment>
+            );
+          })}
+        </nav>
 
-      <dl className="mt-4 hidden space-y-1.5 border-t border-line px-2 pt-3 text-xs lg:block">
-        <div className="flex justify-between gap-2">
-          <dt className="text-ink-muted">Zone</dt>
-          <dd className="truncate font-semibold text-ink">{adminPilotTagline}</dd>
-        </div>
-        {deliveryFromCentavos != null ? (
+        <dl className="mb-3 mt-4 hidden space-y-1.5 rounded-xl bg-info p-3 text-xs text-info-fg lg:block">
           <div className="flex justify-between gap-2">
-            <dt className="text-ink-muted">Delivery base</dt>
-            <dd className="font-semibold tabular-nums text-ink">{peso(deliveryFromCentavos)}</dd>
+            <dt>Zone</dt>
+            <dd className="truncate font-semibold">{adminPilotTagline}</dd>
           </div>
-        ) : null}
-        <div className="flex justify-between gap-2">
-          <dt className="text-ink-muted">Commission</dt>
-          <dd className="font-semibold tabular-nums text-ink">{PHASE1_BOGO.commissionRateOnDelivery * 100}% of fee</dd>
-        </div>
-      </dl>
+          {deliveryFromCentavos != null ? (
+            <div className="flex justify-between gap-2">
+              <dt>Delivery base</dt>
+              <dd className="font-semibold tabular-nums">{peso(deliveryFromCentavos)}</dd>
+            </div>
+          ) : null}
+          <div className="flex justify-between gap-2">
+            <dt>Commission</dt>
+            <dd className="font-semibold tabular-nums">{PHASE1_BOGO.commissionRateOnDelivery * 100}% of fee</dd>
+          </div>
+        </dl>
+      </div>
 
-      <div className="mt-3 flex items-center gap-2.5 border-t border-line pt-3 max-lg:flex-col">
+      <div className="flex shrink-0 items-center gap-2.5 border-t border-line pt-3 max-lg:flex-col">
         <div
           aria-hidden
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-fg"

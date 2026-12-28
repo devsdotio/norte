@@ -96,7 +96,7 @@ export function IncomingJobCard({
       </View>
 
       <Text style={styles.title} numberOfLines={3}>
-        {job.description ?? (isPadeliver ? "Padeliver request" : "Pabili request")}
+        {job.description ?? (isPadeliver ? "Delivery request" : "Shop request")}
       </Text>
       {/* F2.1 — what the customer photographed (the item or their list), before the rider decides. */}
       {isPadeliver ? null : <ErrandItemPhotos errandId={job.id} />}

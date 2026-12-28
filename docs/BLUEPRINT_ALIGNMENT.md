@@ -53,7 +53,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 | # | Topic | PDF | Repo | Status |
 |---|-------|-----|------|--------|
 | B1 | Commission basis | 10–15% per delivery or completed transaction | **12% of delivery fee only** at pilot (PHASE1_LOCKED) | **DECIDED — repo** for pilot; 10–15% is the target range across zones |
-| B2 | Payment gateway | PayMongo **or** Xendit | Xendit (ADR-004); manual GCash proof first (ADR-013) | **DECIDED — repo**; PayMongo noted as fallback if Xendit onboarding stalls |
+| B2 | Payment gateway | PayMongo **or** Xendit | **PayMongo** (ADR-066, 2026-12-28; replaces Xendit ADR-004/053); manual GCash proof kept (ADR-013) | **DECIDED — PayMongo** |
 | B3 | Driver prepaid wallet | ₱200–₱500, auto-deduct per cash trip | Prepaid **commission credit**: GCash top-up (reference number) approved by admin, ₱200 to go online, commission held at accept and deducted at delivery (F6.3, F7.6) — **server built**, screens next; separate from float (ADR-009) | **DECIDED** (ADR-028, 2026-12-04), gap |
 | B4 | COD "abono" caps per tier | Yes | Tier float caps ₱500 / ₱1,500 / ₱2,500 / ₱5,000 + 110% reserve | ALIGNED (repo is the concrete version) |
 | B5 | Merchant SaaS: zero setup fee, paid home-feed placement, promos/vouchers | Phase 1 | Customer and rider **rewards and promo codes** now Phase 1 (ADR-039, F9); merchant paid placement and merchant promos stay Phase 2 (F8.5); the `stores` list (ADR-037) is the merchant seed | **DECIDED — repo**, updated 2026-12-07 |

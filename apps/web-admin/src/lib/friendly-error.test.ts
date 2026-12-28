@@ -52,11 +52,11 @@ describe("friendlyAdminError", () => {
     expect(friendlyAdminError(new Error("top-up not found"), FALLBACK)).toMatch(/couldn't find that top-up/);
   });
 
-  it("explains the manual verified amount and Xendit top-ups (F6.3)", () => {
+  it("explains the manual verified amount and PayMongo top-ups (F6.3)", () => {
     const mismatch = "That doesn't match the rider's amount. Reject it with a reason, or ask the rider.";
     expect(friendlyAdminError(new Error(mismatch), FALLBACK)).toBe(mismatch);
-    expect(friendlyAdminError(new Error("Xendit top-ups are added automatically."), FALLBACK)).toMatch(
-      /added automatically when Xendit confirms/,
+    expect(friendlyAdminError(new Error("Online top-ups are added automatically."), FALLBACK)).toMatch(
+      /added automatically when PayMongo confirms/,
     );
     expect(friendlyAdminError(new Error("Set the payment expiry between 10 and 1,440 minutes."), FALLBACK)).toBe(
       "Set the payment expiry between 10 and 1,440 minutes.",

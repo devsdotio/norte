@@ -32,7 +32,7 @@ Order and reasons in **`docs/plans/pilot-hardening.md`**; pass/fail in **`docs/P
 ## Sprint 3 — Padeliver & prefund
 
 - ⬜ F3.1–F3.4: Padeliver E2E, delivery-fee-only settlement
-- ⬜ F6.2 Xendit prefund path for over-float Pabili (manual GCash proof first, ADR-013)
+- ⬜ F6.2 PayMongo prefund path for over-float Pabili (manual GCash proof first, ADR-013)
 - ⬜ F6.3–F6.4 rider commission credit + ledger (`rider_credit_ledger`, ADR-028); prefund `payment_intents` later
 
 ## Sprint 4 — Safety & Bogo launch

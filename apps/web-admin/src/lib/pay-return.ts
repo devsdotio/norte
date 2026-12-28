@@ -1,5 +1,5 @@
 /**
- * F6.3 — Xendit sends a rider back to `/pay/return` after GCash checkout; this page sends them on into the app.
+ * F6.3 — PayMongo sends a rider back to `/pay/return` after GCash checkout; this page sends them on into the app.
  * The link it builds is a fixed `norte://credit`, plus the top-up id only when it is a canonical UUID. Anything else
  * in the query (other params, repeated `topup`, `javascript:`, encoded tricks) is dropped, so the page can't be used
  * to send someone to a link of an attacker's choosing.

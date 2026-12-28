@@ -1,45 +1,32 @@
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABEL, financeTotals } from "@norte/shared";
-import {
-  Ban,
-  Banknote,
-  CalendarDays,
-  CreditCard,
-  Download,
-  type LucideIcon,
-  PiggyBank,
-  Receipt,
-  ReceiptText,
-  Scale,
-  Shapes,
-  StickyNote,
-  Ticket,
-  UserRound,
-  Wallet,
-} from "lucide-react";
+import { Banknote, Download, PiggyBank, Receipt, ReceiptText, Scale, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 
 import { AdminHeader } from "@/components/admin/header";
-import { AddExpenseControl, VoidExpenseControl } from "@/components/finance/expense-forms";
+import { AddExpenseControl } from "@/components/finance/expense-forms";
+import { ExpensesTable } from "@/components/finance/expenses-table";
 import { FinanceChart } from "@/components/finance/finance-chart";
 import { GrowthCard } from "@/components/finance/growth-card";
+import { MonthPicker } from "@/components/finance/month-picker";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
-import { Details, KeyFacts, SheetSection, type DetailItem } from "@/components/ui/details";
-import { expenseIcon } from "@/components/ui/icons";
-import { DetailsSheet } from "@/components/ui/modal";
-import { EmptyState, Notice } from "@/components/ui/notice";
-import { TableCard, TableFrame, rowActions, tableBody, tableHead } from "@/components/ui/table";
-import { fetchExpenses, fetchFinanceMonths } from "@/lib/admin/finance";
+import { Notice } from "@/components/ui/notice";
+import { TableCard } from "@/components/ui/table";
+import { fetchExpenses, fetchFinanceDays, fetchFinanceMonths } from "@/lib/admin/finance";
 import { monthLabel, monthOptions, parseMonth, signedPeso } from "@/lib/admin/finance-rows";
+import { monthEndDate } from "@/lib/admin/finance-series";
 import { manilaDate, manilaMonth } from "@/lib/admin/promo-rows";
 import { friendlyAdminError } from "@/lib/friendly-error";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Finance" };
 
-const day = (date: string) =>
-  new Date(date).toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: "UTC" });
+type BreakdownItem = {
+  label: string;
+  centavos: number;
+  automatic: boolean;
+};
 
 export default async function FinancePage({
   searchParams,
@@ -47,50 +34,54 @@ export default async function FinancePage({
   searchParams: Promise<{ month?: string | string[] }>;
 }) {
   const params = await searchParams;
+  const options = monthOptions();
   const month = parseMonth(typeof params.month === "string" ? params.month : undefined);
   const isCurrent = month === manilaMonth();
   const label = monthLabel(month);
+  const endDay = isCurrent ? manilaDate() : monthEndDate(month);
 
-  // Each part loads on its own: a failed read shows its notice, never zeros.
-  const [monthsR, expensesR] = await Promise.allSettled([fetchFinanceMonths(month), fetchExpenses(month)]);
+  // Each part loads on its own: a failed read shows its notice or gracefully falls back, never zeros.
+  const [monthsR, daysR, expensesR] = await Promise.allSettled([
+    fetchFinanceMonths(month, 24),
+    fetchFinanceDays(endDay, 60),
+    fetchExpenses(month),
+  ]);
   const months = monthsR.status === "fulfilled" ? monthsR.value : null;
+  const days = daysR.status === "fulfilled" ? daysR.value : null;
   const current = months?.at(-1);
   const previous = months?.at(-2);
   const totals = current ? financeTotals(current) : null;
   const note = isCurrent ? `${label} so far` : label;
 
-  const spent: [string, number, LucideIcon][] = current
+  const spent: BreakdownItem[] = current
     ? [
-        ["Vouchers", current.voucherCentavos, Ticket] as [string, number, LucideIcon],
-        ["Xendit fees", current.xenditFeeCentavos, CreditCard] as [string, number, LucideIcon],
-        ...EXPENSE_CATEGORIES.map((c): [string, number, LucideIcon] => [
-          EXPENSE_CATEGORY_LABEL[c],
-          current.expenses[c] ?? 0,
-          expenseIcon[c],
-        ]),
-      ].filter(([, centavos]) => centavos !== 0)
+        { label: "Vouchers", centavos: current.voucherCentavos, automatic: true },
+        { label: "Payment provider fees", centavos: current.providerFeeCentavos, automatic: true },
+        ...EXPENSE_CATEGORIES.map((c): BreakdownItem => ({
+          label: EXPENSE_CATEGORY_LABEL[c],
+          centavos: current.expenses[c] ?? 0,
+          automatic: false,
+        })),
+      ]
+        .filter((item) => item.centavos !== 0)
+        .sort((a, b) => b.centavos - a.centavos)
     : [];
+
+  const expenseShareOfIncome =
+    totals && totals.incomeCentavos > 0
+      ? Math.round((totals.expenseCentavos / totals.incomeCentavos) * 100)
+      : null;
+
+  const expensesList = expensesR.status === "fulfilled" ? expensesR.value : null;
+  const countedExpenses = expensesList ? expensesList.filter((e) => !e.voidedAt) : [];
+  const countedSum = countedExpenses.reduce((sum, e) => sum + e.amountCentavos, 0);
 
   return (
     <>
       <AdminHeader
         section="Money"
         title="Finance"
-        actions={
-          <form method="get" className="flex items-center gap-2">
-            <label htmlFor="finance-month" className="sr-only">Month</label>
-            <select
-              id="finance-month"
-              name="month"
-              key={month}
-              defaultValue={month.slice(0, 7)}
-              className="h-11 rounded-2xl bg-surface-card px-3 text-sm font-semibold text-ink"
-            >
-              {monthOptions().map((m) => <option key={m} value={m.slice(0, 7)}>{monthLabel(m)}</option>)}
-            </select>
-            <button type="submit" className={buttonClass("primary", "md")}>Show</button>
-          </form>
-        }
+        actions={<MonthPicker month={month} options={options} />}
         stats={
           current && totals
             ? [
@@ -107,9 +98,8 @@ export default async function FinancePage({
             : undefined
         }
       />
-      <div className="grid grid-cols-1 gap-4">
-        <p className="text-sm text-ink-muted">A management view, not official accounting books.</p>
 
+      <div className="grid grid-cols-1 gap-4">
         {monthsR.status === "rejected" ? (
           <Notice tone="danger" title="Couldn't load the numbers">
             {friendlyAdminError(monthsR.reason, "We couldn't load the numbers. Refresh the page to try again.")}
@@ -118,44 +108,99 @@ export default async function FinancePage({
 
         {months && current && previous && totals ? (
           <>
-            <FinanceChart months={months} />
+            <FinanceChart months={months} days={days} />
+
             <div className="grid items-start gap-4 lg:grid-cols-2">
               <Card>
-                <CardTitle icon={PiggyBank}>Where the money went</CardTitle>
-                <p className="mt-0.5 text-xs text-ink-muted">{note}.</p>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <CardTitle icon={PiggyBank}>Where the money went</CardTitle>
+                    <p className="mt-0.5 text-xs text-ink-muted">{note}.</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-section tabular-nums text-ink">{signedPeso(totals.expenseCentavos)}</p>
+                    {expenseShareOfIncome != null ? (
+                      <Badge
+                        tone={expenseShareOfIncome > 100 ? "danger" : expenseShareOfIncome > 75 ? "warning" : "neutral"}
+                        className="mt-1"
+                      >
+                        {expenseShareOfIncome}% of income
+                      </Badge>
+                    ) : null}
+                  </div>
+                </div>
+
                 {spent.length === 0 ? (
-                  <p className="mt-3 text-sm text-ink-muted">No expenses recorded{isCurrent ? " yet" : ""}.</p>
+                  <div className="mt-4 rounded-xl border border-line bg-surface-lavender/50 px-4 py-6 text-center text-sm text-ink-muted">
+                    No expenses recorded{isCurrent ? " yet" : ""}.
+                  </div>
                 ) : (
-                  <Details
-                    className="mt-4 [&>div:last-child]:font-semibold"
-                    items={[
-                      ...spent.map(([name, centavos, icon]): DetailItem => [name, signedPeso(centavos), icon]),
-                      ["Total", signedPeso(totals.expenseCentavos), Scale],
-                    ]}
-                  />
+                  <ul className="mt-4 space-y-3">
+                    {spent.map((item) => {
+                      const pct =
+                        totals.expenseCentavos > 0
+                          ? Math.round((item.centavos / totals.expenseCentavos) * 100)
+                          : 0;
+                      const width = totals.expenseCentavos > 0 ? Math.max(4, Math.min(100, pct)) : 0;
+                      return (
+                        <li key={item.label}>
+                          <div className="flex items-baseline justify-between gap-3 text-sm">
+                            <span className="flex min-w-0 items-center gap-2 text-ink">
+                              <span className="truncate font-medium">{item.label}</span>
+                              {item.automatic ? (
+                                <span className="shrink-0 rounded-full bg-info-soft px-2 py-0.5 text-[11px] font-semibold text-info-ink">
+                                  Auto
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="flex shrink-0 items-baseline gap-2.5 tabular-nums">
+                              <span className="text-xs text-ink-muted">{pct}%</span>
+                              <span className="font-semibold text-ink">{signedPeso(item.centavos)}</span>
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-muted">
+                            <div
+                              className={cn("h-full rounded-full", item.automatic ? "bg-info" : "bg-accent")}
+                              style={{ width: `${width}%` }}
+                            />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
-                {current.xenditFeesMissing > 0 ? (
-                  <Notice tone="warning" className="mt-3">
-                    {current.xenditFeesMissing} Xendit {current.xenditFeesMissing === 1 ? "payment has" : "payments have"} no
+
+                {current.providerFeesMissing > 0 ? (
+                  <Notice tone="warning" className="mt-4">
+                    {current.providerFeesMissing} online {current.providerFeesMissing === 1 ? "payment has" : "payments have"} no
                     fee recorded, so expenses may be higher.
                   </Notice>
                 ) : null}
-                <p className="mt-3 text-xs text-ink-muted">
+
+                <p className="mt-4 border-t border-line pt-3 text-xs text-ink-muted">
                   Rider credit corrections: {signedPeso(current.adjustmentCentavos)}. Not part of net.
                 </p>
               </Card>
+
               <GrowthCard month={current} previous={previous} finished={!isCurrent} />
             </div>
           </>
         ) : null}
 
-        <div id="expenses" className="scroll-mt-4">
+        <div id="expenses" className="scroll-mt-28">
           <TableCard
             icon={ReceiptText}
             title={`Expenses in ${label}`}
-            description="Vouchers and Xendit fees are counted above on their own; they aren't in this list."
+            description="Vouchers and payment provider fees are counted above on their own; they aren't in this list."
             actions={
               <>
+                {countedExpenses.length > 0 ? (
+                  <Badge tone="neutral" className="py-1 text-xs">
+                    <span className="tabular-nums">
+                      {countedExpenses.length} counted · {signedPeso(countedSum)}
+                    </span>
+                  </Badge>
+                ) : null}
                 <a href={`/api/finance-export?month=${month.slice(0, 7)}`} download className={buttonClass("outline", "sm")}>
                   <Download aria-hidden />
                   Download CSV
@@ -169,87 +214,13 @@ export default async function FinancePage({
               <Notice tone="danger" title="Couldn't load the expenses" className="mx-5 mb-5">
                 {friendlyAdminError(expensesR.reason, "We couldn't load the expenses. Refresh the page to try again.")}
               </Notice>
-            ) : expensesR.value.length === 0 ? (
-              <EmptyState icon={ReceiptText} title={`No expenses entered for ${label}`}>
-                Add hosting, SMS, salaries and other costs to see the real net.
-              </EmptyState>
             ) : (
-              <TableFrame minWidth={720} label="Expenses">
-                <thead className={tableHead}>
-                  <tr>
-                    <th>Paid to</th><th>Date</th><th>Category</th><th>Added by</th><th className="text-right">Amount</th>
-                    <th><span className="sr-only">Actions</span></th>
-                  </tr>
-                </thead>
-                <tbody className={tableBody}>
-                  {expensesR.value.map((e) => {
-                    const CategoryIcon = expenseIcon[e.category];
-                    const amount = signedPeso(e.amountCentavos);
-                    const control = e.voidedAt ? null : (
-                      <VoidExpenseControl id={e.id} summary={`${amount} to ${e.payee} · ${day(e.spentOn)}`} />
-                    );
-                    return (
-                      <tr key={e.id}>
-                        <td className="max-w-xs">
-                          <DetailsSheet
-                            trigger={
-                              <span className="flex items-center gap-3">
-                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-info-soft text-info-ink">
-                                  <CategoryIcon aria-hidden className="h-4 w-4" />
-                                </span>
-                                <span className="min-w-0">
-                                  <span className="block break-words font-semibold">{e.payee}</span>
-                                  {e.note ? <span className="block max-w-64 truncate text-xs text-ink-muted">{e.note}</span> : null}
-                                </span>
-                              </span>
-                            }
-                            icon={<CategoryIcon />}
-                            title={`${amount} to ${e.payee}`}
-                            description={e.voidedAt ? <Badge icon={Ban}>Voided</Badge> : undefined}
-                            footer={control}
-                          >
-                            {e.voidedAt ? (
-                              <Notice tone="warning" title="Voided: it doesn't count" className="mb-5">
-                                {e.voidReason ?? "No reason given."}
-                              </Notice>
-                            ) : null}
-                            <SheetSection icon={ReceiptText} title="Expense">
-                              <KeyFacts
-                                items={[
-                                  { icon: Receipt, label: "Amount", value: amount, note: e.voidedAt ? "not counted" : `counted in ${label}` },
-                                  { icon: CalendarDays, label: "Date paid", value: day(e.spentOn) },
-                                ]}
-                              />
-                              <Details
-                                className="mt-4"
-                                items={[
-                                  [
-                                    "Category",
-                                    <Badge key="c" tone="info" icon={CategoryIcon}>{EXPENSE_CATEGORY_LABEL[e.category]}</Badge>,
-                                    Shapes,
-                                  ],
-                                  ["Added by", e.addedBy, UserRound],
-                                  ["Note", e.note, StickyNote],
-                                ]}
-                              />
-                            </SheetSection>
-                          </DetailsSheet>
-                        </td>
-                        <td className="whitespace-nowrap text-ink-muted">{day(e.spentOn)}</td>
-                        <td><Badge tone="info" icon={CategoryIcon}>{EXPENSE_CATEGORY_LABEL[e.category]}</Badge></td>
-                        <td className="text-ink-muted">{e.addedBy}</td>
-                        <td className={cn("text-right font-semibold tabular-nums", e.voidedAt && "font-normal text-ink-muted line-through")}>
-                          {amount}
-                        </td>
-                        <td className={rowActions}>{control ?? <Badge icon={Ban}>Voided</Badge>}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </TableFrame>
+              <ExpensesTable key={month} expenses={expensesR.value} monthLabel={label} />
             )}
           </TableCard>
         </div>
+
+        <p className="text-xs text-ink-muted">Management view — not official accounting books.</p>
       </div>
     </>
   );

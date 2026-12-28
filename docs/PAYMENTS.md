@@ -41,7 +41,7 @@ Customer creates an errand (fee quoted and locked) → **picks a rider** (or, pl
 
 **Flow options (implement both over time):**
 
-- **A — Prefund rider:** Customer pays rider via **GCash/Maya/QRPh (Xendit)** for the agreed goods amount *before* rider purchases (F6.2).
+- **A — Prefund rider:** Customer pays rider via **GCash/Maya/QRPh (PayMongo, ADR-066)** for the agreed goods amount *before* rider purchases (F6.2).
 - **B — Pay store directly:** Customer pays seller (GCash, bank, in-store); rider only coordinates pickup proof; settlement at door may be **delivery fee only** (similar to Padeliver for goods leg).
 
 App must show required mode **before** rider confirms (F2.4).
@@ -86,7 +86,7 @@ Separate from the **commission credit** (prepaid, ADR-028). Float is **working c
 3. **Over receipt vs estimate:** If actual > estimate beyond buffer, rider must **chat + customer approve** prefund top-up or meet at delivery with extra cash—never silently absorb.
 4. **Do not mix float with commission credit**—commission is deducted from the prepaid credit ledger (F6.3, ADR-028), not from declared cash float.
 5. **Show riders eligible for job:** the picker and Fastest-rider offers only include riders where `available_float >= estimated_goods` (*or* the job is already `customer_prefund_rider`) **and** (planned, ADR-028) available credit ≥ the job's commission.
-6. **MVP:** Cash at door for mode 1; Xendit sandbox for mode 2; Padeliver = delivery fee only.
+6. **MVP:** Cash at door for mode 1; PayMongo test mode for mode 2; Padeliver = delivery fee only.
 
 ## Delivery fee (ADR-026)
 
@@ -112,30 +112,30 @@ Riders collect cash at the door, so Norte takes its commission from **prepaid cr
 
 | Step | What happens | Ledger row |
 |------|--------------|------------|
-| Top up | Rider sends GCash to Norte's account and enters the amount + **GCash reference number** (no screenshot: rider photos are camera-only, and ops checks the number in Norte's GCash history). An admin types the amount seen there (it must equal the rider's) and approves, or rejects with a reason. **Or** the rider pays with GCash through Xendit (below), credited automatically. | `topup` |
+| Top up | Rider sends GCash to Norte's account and enters the amount + **GCash reference number** (no screenshot: rider photos are camera-only, and ops checks the number in Norte's GCash history). An admin types the amount seen there (it must equal the rider's) and approves, or rejects with a reason. **Or** the rider pays online through PayMongo (GCash, Maya or QR Ph; below), credited automatically. | `topup` |
 | Accept a job | The job's commission (12% of the locked delivery fee) is held from available credit. Refused if available credit is lower. | `hold` |
 | Delivered | The hold becomes the commission charge. | `release` + `commission` |
 | Cancelled | The hold is released. | `release` |
 | Ops correction | Admin adjusts with a reason; logged. | `adjustment` |
 
 - **Available credit = the sum of the ledger rows** (a hold is a negative row until its release). Never negative; there is no editable balance column.
-- Limits live in `payment_settings` (ops-editable): ₱200 to go online, top-ups ₱100–₱5,000, at most 3 manual top-ups waiting per rider (and one unpaid Xendit payment at a time); a GCash reference can be claimed once.
+- Limits live in `payment_settings` (ops-editable): ₱200 to go online, top-ups ₱100–₱5,000, at most 3 manual top-ups waiting per rider (and one unpaid online payment at a time); a GCash reference can be claimed once.
 - Errands a rider accepted before credit shipped (2026-12-04) have no hold and are not charged.
 - **Go online** needs available credit ≥ **₱200** (`PHASE1_BOGO.commissionWalletMinBalancePhp`).
 - Rows carry `job_kind` + `job_id`, so later modules (rides) charge commission the same way.
 - Credit is not withdrawable in Phase 1; refunds of unused credit are an ops decision.
 - **Planned (ADR-039):** new ledger entries `promo` (Norte pays the rider a customer's discount), `bonus` (weekly goal, rider referral) and `commission_waived` (milestone free jobs: the hold is ₱0 and the waived amount is recorded). Promo and bonus credit is counted apart from top-ups so it can be **cashed out later** once payouts exist; until then it is available credit like any other (it counts toward the ₱200 online minimum).
 
-### Xendit top-ups (ADR-053; built, off by default, not live)
+### Online top-ups through PayMongo (ADR-066, rules from ADR-053; built, off until PayMongo is set up)
 
-1. The rider picks an amount and pays on Xendit's GCash checkout (`xendit-topup`). Tapping Pay again with the same amount reopens an unpaid checkout; another amount cancels it first.
-2. Xendit notifies `xendit-webhook`, which **fetches the payment from Xendit** and settles it: status, amount, PHP and reference id must match. One `topup` ledger row per top-up, however often it is settled.
-3. A paid payment that doesn't match gets status `review` ("Being checked by Norte"): no credit until ops adds what was paid or closes it with a note.
-4. **Fee:** Norte's cost. Credit = the requested amount; `fee_centavos` is recorded by reconciliation.
-5. **Sweep** (every 10 minutes): unpaid payments older than 5 minutes are re-checked, so a missed notification is still credited.
-6. **Daily reconciliation** (03:00 Manila, the previous day): lists Xendit's transactions and records findings for ops (paid but not credited, credited but not paid, amount mismatch, reversed or refunded, still in review). Reversals are not automatic: ops corrects with `admin_adjust_rider_credit`.
+1. The rider picks an amount and pays on PayMongo's checkout page with **GCash, Maya or QR Ph** (`paymongo-topup`). Tapping Pay again with the same amount reopens an unpaid checkout; another amount cancels it first.
+2. PayMongo notifies `paymongo-webhook` (`checkout_session.payment.paid`, signature checked), which **fetches the checkout session from PayMongo** and settles it: amount, PHP and reference must match. One `topup` ledger row per top-up, however often it is settled.
+3. A paid payment that doesn't match gets status `review` ("Being checked by Norte"): no credit until ops adds what was paid or closes it with a note. A payment refunded at PayMongo before Norte credited it also goes to `review` (flag `refunded`) and can only be closed, never credited. A checkout PayMongo doesn't know (404: another account or mode) is closed as expired with an `unknown_at_provider` finding; one PayMongo calls paid whose payment can't be read is never credited and gets a `paid_not_credited` finding.
+4. **Fee:** Norte's cost. Credit = the requested amount; PayMongo's fee (amount − net amount) is recorded with the payment.
+5. **Sweep** (every 10 minutes): every checkout not yet closed at PayMongo is re-checked, so a missed notification is still credited. A PayMongo checkout never expires on its own: once Norte's expiry passes, or the rider cancels, the sweep expires it at PayMongo. A payment made before that is credited.
+6. **Daily reconciliation** (03:00 Manila, the previous day): every top-up credited that day is fetched again, with findings for ops (credited but not paid, amount mismatch, refunded, still in review). Reversals are not automatic: ops corrects with `admin_adjust_rider_credit`.
 
-Ops switches Xendit and manual top-ups on or off in admin Settings. Setup: `README.md` → Xendit top-ups.
+Ops switches online and manual top-ups on or off in admin Settings. Setup: `README.md` → Online top-ups through PayMongo. Old Xendit top-ups (test mode, ADR-053) stay as history.
 
 ## Rewards and discounts (ADR-039; customer vouchers F9.1 built, on hosted 2026-12-21)
 
@@ -160,21 +160,21 @@ The admin's Finance page is a management view, not official books. Months are As
 |---|---|
 | Income | Commission actually charged: `rider_credit_ledger` entry `commission`, sign flipped |
 | Vouchers | `rider_credit_ledger` entry `promo`, by the date Norte paid the rider |
-| Xendit fees | `rider_credit_topups.fee_centavos` on paid Xendit rows, by `paid_at`; paid rows with no fee are counted and shown |
+| Payment provider fees | `rider_credit_topups.fee_centavos` on paid online rows (PayMongo, and Xendit history), by `paid_at`; paid rows with no fee are counted and shown |
 | Other expenses | `business_expenses` that are not voided, by `spent_on` |
-| Net | Income − vouchers − Xendit fees − other expenses (`financeTotals` in `@norte/shared`) |
+| Net | Income − vouchers − payment provider fees − other expenses (`financeTotals` in `@norte/shared`) |
 | Rider credit held | Every ledger entry except `hold`/`release`, up to the month's end. Riders' money, not income |
 | Rider credit corrections | `adjustment` entries; shown, not part of net |
 | New customers | Active customers whose first settlement is in the month; the other active ones are repeat |
 
 - The Overview's commission comes from `errand_settlements`, which also counts errands from before rider credit (2025-12-04) that were never charged, so older months can be lower here.
-- A Xendit payment that was never settled in Norte (no `paid_at`) but has a fee is not counted; reconciliation already reports it as `xendit_paid_not_credited`.
+- An online payment that was never settled in Norte (no `paid_at`) is not counted; the sweep settles every paid checkout before PayMongo closes it.
 
 ## Ledger (server)
 
 All modes record in Postgres:
 
-- `settlement_mode`, estimated vs actual goods, delivery fee, commission, prefund payment IDs (Xendit).
+- `settlement_mode`, estimated vs actual goods, delivery fee, commission, prefund payment IDs (PayMongo).
 - Idempotent webhooks for prefund (ADR-004).
 
 ## Disputes

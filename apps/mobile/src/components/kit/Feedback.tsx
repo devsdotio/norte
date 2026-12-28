@@ -4,7 +4,7 @@ import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-nativ
 
 import { Icon, type IconName } from "./Icon";
 import { SPRING, useReducedMotion } from "./motion";
-import { color, depth, sheen, font, radius, space, type } from "./theme";
+import { color, font, radius, space, type } from "./theme";
 
 /* ---------- StatusPill ---------- */
 
@@ -364,7 +364,7 @@ export function EmptyState({
 /* ---------- StatTile ---------- */
 
 /**
- * Figure in a header block ("Available float  ₱1,200"). On a blue header (`tone="blue"`) it is a raised white tile
+ * Figure in a header block ("Available float  ₱1,200"). On a blue header (`tone="blue"`) it is a white tile
  * with graphite text; `accent` is then Electric Blue (coral on white is below AA for a figure).
  */
 export function StatTile({
@@ -494,7 +494,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
-    boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.25)",
   },
   stepNodeDone: {
     position: "absolute",
@@ -506,8 +505,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.coral,
-    backgroundImage: sheen.coral,
-    boxShadow: depth.coralGlow,
   },
   stepNum: {
     fontSize: 11,
@@ -519,12 +516,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
     borderRadius: 2,
     overflow: "hidden",
-    boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.2)",
   },
   stepLineFill: {
     borderRadius: 2,
     backgroundColor: color.coral,
-    backgroundImage: sheen.coral,
   },
   stepLabel: {
     ...type.caption,
@@ -563,7 +558,6 @@ const styles = StyleSheet.create({
     gap: space.sm,
     padding: space.md,
     borderRadius: radius.sm,
-    boxShadow: depth.chip,
   },
   noticeText: {
     ...type.caption,
@@ -582,8 +576,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: color.coralSoft,
     marginBottom: space.md,
-    boxShadow: depth.chip,
-    backgroundImage: sheen.light,
   },
   emptyTitle: {
     ...type.label,
@@ -602,13 +594,9 @@ const styles = StyleSheet.create({
     padding: space.md,
     borderRadius: radius.md,
     backgroundColor: color.graphiteRaised,
-    boxShadow: depth.tile,
-    backgroundImage: sheen.dark,
   },
   statOnBlue: {
     backgroundColor: color.card,
-    boxShadow: depth.chip,
-    backgroundImage: sheen.light,
   },
   statLabel: {
     ...type.caption,
@@ -638,8 +626,6 @@ const styles = StyleSheet.create({
   },
   statBadgeAccent: {
     backgroundColor: color.coral,
-    boxShadow: depth.buttonAccent,
-    backgroundImage: sheen.coral,
   },
   statLabelOnBlue: {
     color: color.textMuted,
@@ -655,7 +641,5 @@ const styles = StyleSheet.create({
   bottomBar: {
     borderRadius: radius.md + 2,
     backgroundColor: color.graphite,
-    boxShadow: depth.float,
-    backgroundImage: sheen.light,
   },
 });

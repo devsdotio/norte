@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import { EXPENSE_CATEGORIES, financeTotals, percentChange, type FinanceMonth } from "./finance";
 
 const base: FinanceMonth = {
-  month: "2026-12-01", commissionCentavos: 66_000, voucherCentavos: 20_000, xenditFeeCentavos: 1_000,
-  xenditFeesMissing: 0, adjustmentCentavos: -5_000, riderCreditHeldCentavos: 300_000,
+  month: "2026-12-01", commissionCentavos: 66_000, voucherCentavos: 20_000, providerFeeCentavos: 1_000,
+  providerFeesMissing: 0, adjustmentCentavos: -5_000, riderCreditHeldCentavos: 300_000,
   expenses: { hosting: 50_000, sms: 5_000 }, delivered: 100, activeCustomers: 40, newCustomers: 15, activeRiders: 8,
 };
 

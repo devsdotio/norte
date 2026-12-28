@@ -7,6 +7,7 @@ import {
   type TopupStatus,
 } from "@norte/shared";
 
+import type { IconName } from "../../components/kit/Icon";
 import { pesoFromCentavos } from "../shared/money";
 
 type Summary = {
@@ -60,6 +61,50 @@ export function topupStatusForRider(
     default:
       return { label, tone: "muted" };
   }
+}
+
+export const topupStatusIcon: Record<TopupStatus, IconName> = {
+  pending: "time-outline",
+  approved: "checkmark-circle",
+  rejected: "close-circle",
+  expired: "hourglass-outline",
+  failed: "alert-circle",
+  cancelled: "ban-outline",
+  review: "search-outline",
+};
+
+export const topupMethodLabel: Record<TopupMethod, string> = {
+  paymongo: "Paid online",
+  xendit: "Paid online",
+  gcash_manual: "GCash you sent",
+};
+
+export const creditEntryIcon: Record<CreditEntry, IconName> = {
+  topup: "add-circle-outline",
+  hold: "lock-closed-outline",
+  release: "lock-open-outline",
+  commission: "receipt-outline",
+  adjustment: "create-outline",
+  promo: "pricetag-outline",
+};
+
+/** What a credit change means (docs/PAYMENTS.md → Rider commission credit). */
+export const creditEntryExplained: Record<CreditEntry, string> = {
+  topup: "A top-up was added to your credit.",
+  hold: "Set aside when you accepted a job, to cover Norte's commission.",
+  release: "The amount held for a job came back to your credit. If you delivered it, the commission is taken separately.",
+  commission: "Norte's commission for a job you delivered.",
+  adjustment: "Norte changed your credit by hand.",
+  promo: "The customer used a voucher, so Norte paid you that part as credit.",
+};
+
+/** Top-ups the rider or Norte still has to finish: the count on the Top-ups tab. */
+export function openTopupCount(topups: readonly { status: TopupStatus }[]): number {
+  return topups.filter((t) => t.status === "pending" || t.status === "review").length;
+}
+
+export function creditShortDate(iso: string): string {
+  return new Date(iso).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 /** Pesos typed by the rider → centavos; NaN when it isn't an amount. */

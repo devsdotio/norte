@@ -14,7 +14,7 @@ type Row = { to: AppSide; icon: IconName; label: string; detail: string };
 function useSideSwitchRow(): Row | null {
   const { side, standing } = useSide();
   if (side === "rider") {
-    return { to: "customer", icon: "bag-handle-outline", label: "Switch to ordering", detail: "Order a pabili or padeliver." };
+    return { to: "customer", icon: "bag-handle-outline", label: "Switch to ordering", detail: "Book a shop or delivery." };
   }
   if (side !== "customer" || standing === "loading" || standing === "unknown") return null;
   return canRide(standing)

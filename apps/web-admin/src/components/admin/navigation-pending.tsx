@@ -107,7 +107,7 @@ export function PendingMain({ children }: { children: React.ReactNode }) {
       {/* Kept mounted (only hidden) so a cancelled navigation loses nothing. It fades back while the next page loads. */}
       <div
         hidden={showing}
-        className={cn("transition-opacity duration-base", pendingHref !== null && "opacity-50")}
+        className={cn("transition-opacity duration-slow ease-glide", pendingHref !== null && "opacity-50")}
       >
         {children}
       </div>

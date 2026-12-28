@@ -40,7 +40,7 @@ There is **no** custom Kubernetes requirement for Phase 1–2 if the above rules
 | **List my errands** | p95 &lt; 150ms | Index `(customer_id, created_at DESC)`; paginate 20 |
 | **Open a chat / Messages (F5.5)** | p95 &lt; 150ms | 30 messages a page by id on `(errand_id, id)`; `errand_threads` returns the list, last message and unread count in one call over the latest 100 errands; 20 messages a minute per sender |
 | **Rider location on map** | Smooth UX, low DB load | Throttle updates; presence row only (see `DATABASE.md`) |
-| **Xendit webhook** | Idempotent, fast 200 | Unique idempotency key; async status reconcile |
+| **PayMongo webhook** | Idempotent, fast 200 | Unique idempotency key; async status reconcile |
 | **Fastest-rider offer (F2.8)** | Offers out p95 < 1 s | One RPC picks ≤ 5 riders from the nearby query and inserts `job_offers`; pushes sent after commit (queue / Edge Function), never inside the transaction; first accept wins under a row lock |
 | **Voucher on quote / order / delivery (F9.1)** | Adds < 10 ms to quote, create and settle | Triggers read the customer's usable vouchers by `(customer_id, status)`; the counted check counts the pair and the rider for today by rider index; the budget month row is the one lock every issue takes (one row per month, short hold) |
 | **Credit check (F6.3)** | Adds < 20 ms to accept and to the rider list | Sum over each candidate rider's whole ledger (index-only scan on `(rider_id, created_at) include (amount)`); it grows with every job, so add a per-rider balance snapshot when it shows in `EXPLAIN` (Tier 2+) |
@@ -49,6 +49,7 @@ There is **no** custom Kubernetes requirement for Phase 1–2 if the above rules
 
 Supabase Realtime is convenient but **not** infinite scale.
 
+0. **One private Broadcast channel per signed-in user (ADR-067, `live-updates.ts`):** the database sends `errand` / `message` events with ids only to `user:<uid>` (triggers on `errands` and `errand_messages`, `20260112090000`); every screen shares that one channel, and a user is checked once, when they join. This replaced `postgres_changes`, which checks every subscriber against RLS on every change: in the 2026-12-28 load test (`scripts/loadtest/README.md`) only 93 of 300 customers could join it under load ("Too many database timeouts"). The Free plan also caps Realtime at 200 connections, Pro at 10,000.
 1. **Subscribe narrowly** (F5.6, `useLiveErrands`) — customer: one channel only while their errand screen or the Activity tab is on screen; online rider: **one** channel on their own errands (`rider_id`) while Norte is open, which is the pick alert until push ships and stays cheap after (one per online rider). Every event just triggers a normal select.
    **Chat** (F5.5, `useLiveMessages`): `errand_messages` is on Realtime too. One channel for the thread on screen, and one for the unread count (`recipient_id`) only while the person has an open chat, so an idle customer or rider holds none.
 2. **Do not** broadcast all rider locations to all customers.

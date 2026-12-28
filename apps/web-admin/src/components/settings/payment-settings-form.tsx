@@ -18,7 +18,7 @@ function pesos(centavos: number): string {
 
 /**
  * Norte's GCash account for rider top-ups, the credit limits (ADR-028), and how riders can top up (F6.3): Pay with
- * GCash through Xendit, manual GCash, and how long a Xendit checkout stays open.
+ * paying online through PayMongo, manual GCash, and how long an online checkout stays open.
  */
 export function PaymentSettingsControl({ initial }: { initial: PaymentSettings }) {
   const [open, setOpen] = useState(false);
@@ -40,9 +40,9 @@ function PaymentSettingsDialog({ initial, onClose }: { initial: PaymentSettings;
   const [minOnline, setMinOnline] = useState(pesos(initial.minOnlineCreditCentavos));
   const [topupMin, setTopupMin] = useState(pesos(initial.topupMinCentavos));
   const [topupMax, setTopupMax] = useState(pesos(initial.topupMaxCentavos));
-  const [xenditOn, setXenditOn] = useState(initial.xenditTopupsEnabled);
+  const [onlineOn, setOnlineOn] = useState(initial.onlineTopupsEnabled);
   const [manualOn, setManualOn] = useState(initial.manualTopupsEnabled);
-  const [expiry, setExpiry] = useState(String(initial.xenditPaymentExpiryMinutes));
+  const [expiry, setExpiry] = useState(String(initial.onlinePaymentExpiryMinutes));
 
   const input = {
     gcashAccountName: name,
@@ -50,9 +50,9 @@ function PaymentSettingsDialog({ initial, onClose }: { initial: PaymentSettings;
     minOnlineCreditCentavos: pesoInputToCentavos(minOnline),
     topupMinCentavos: pesoInputToCentavos(topupMin),
     topupMaxCentavos: pesoInputToCentavos(topupMax),
-    xenditTopupsEnabled: xenditOn,
+    onlineTopupsEnabled: onlineOn,
     manualTopupsEnabled: manualOn,
-    xenditPaymentExpiryMinutes: minutesInput(expiry),
+    onlinePaymentExpiryMinutes: minutesInput(expiry),
   };
   const problem = paymentSettingsProblem(input);
 
@@ -135,12 +135,12 @@ function PaymentSettingsDialog({ initial, onClose }: { initial: PaymentSettings;
 
         <fieldset className="grid gap-3 sm:grid-cols-3">
           <legend className="mb-2 text-sm font-semibold text-ink">How riders top up</legend>
-          {toggle("xendit", "Pay with GCash (Xendit)", "Credit is added once Norte confirms the payment.", xenditOn, setXenditOn)}
+          {toggle("online", "Pay online (PayMongo)", "GCash, Maya or QR Ph. Credit is added once Norte confirms the payment.", onlineOn, setOnlineOn)}
           {toggle("manual", "Manual GCash", "Riders send GCash and type the reference; you approve.", manualOn, setManualOn)}
-          {field("expiry", "Xendit payment expiry (minutes)", expiry, setExpiry, { inputMode: "numeric", placeholder: "e.g. 30" })}
+          {field("expiry", "Online checkout expiry (minutes)", expiry, setExpiry, { inputMode: "numeric", placeholder: "e.g. 30" })}
           <p className="text-xs text-ink-muted sm:col-span-3">
             Expiry is 10 to 1,440 minutes and applies to new payments.{" "}
-            {!xenditOn && !manualOn ? "With both off, riders can't top up." : null}
+            {!onlineOn && !manualOn ? "With both off, riders can't top up." : null}
           </p>
         </fieldset>
       </div>

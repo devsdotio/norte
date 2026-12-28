@@ -2,7 +2,7 @@ import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from "
 
 import { Icon, type IconName } from "./Icon";
 import { usePressDepth } from "./motion";
-import { color, depth, sheen, font, radius, space, type } from "./theme";
+import { color, font, radius, space, type } from "./theme";
 
 type Variant = "primary" | "accent" | "blue" | "danger" | "outline" | "quiet";
 
@@ -10,7 +10,7 @@ type KitButtonProps = {
   label: string;
   onPress: () => void;
   /**
-   * primary = bevelled graphite (the inspo's "Order"), accent = coral with
+   * primary = graphite (the inspo's "Order"), accent = coral with
    * graphite text and a warm glow, blue = Electric Blue with white text (choosing
    * one of several options, e.g. a rider), danger = red with white text (a removal
    * the user has already chosen to make), outline = white with border, quiet = text only.
@@ -45,7 +45,7 @@ export function KitButton({
   flex,
 }: KitButtonProps) {
   const inactive = !!(disabled || loading);
-  const press = usePressDepth({ maxTilt: 2, sink: 0.965 });
+  const press = usePressDepth({ sink: 0.965 });
 
   return (
     <Animated.View style={[flex && { flex: 1 }, !inactive && press.style]}>
@@ -54,9 +54,8 @@ export function KitButton({
         accessibilityLabel={trailing ? `${label}, ${trailing}` : label}
         accessibilityState={{ disabled: inactive, busy: !!loading }}
         onPress={onPress}
-        onPressIn={(e) => !inactive && press.onPressIn(e)}
+        onPressIn={() => !inactive && press.onPressIn()}
         onPressOut={press.onPressOut}
-        onLayout={press.onLayout}
         disabled={inactive}
         style={[styles.base, styles[variant], inactive && styles.inactive]}
       >
@@ -88,30 +87,20 @@ const styles = StyleSheet.create({
   },
   primary: {
     backgroundColor: color.graphite,
-    boxShadow: depth.buttonPrimary,
-    backgroundImage: sheen.dark,
   },
   accent: {
     backgroundColor: color.coral,
-    boxShadow: depth.buttonAccent,
-    backgroundImage: sheen.coral,
   },
   blue: {
     backgroundColor: color.blue,
-    boxShadow: depth.buttonBlue,
-    backgroundImage: sheen.blue,
   },
   danger: {
     backgroundColor: color.danger,
-    boxShadow: depth.buttonDanger,
-    backgroundImage: sheen.danger,
   },
   outline: {
     backgroundColor: color.card,
     borderWidth: 1,
     borderColor: color.border,
-    boxShadow: depth.buttonOutline,
-    backgroundImage: sheen.light,
   },
   quiet: {
     backgroundColor: "transparent",
@@ -119,7 +108,6 @@ const styles = StyleSheet.create({
   },
   inactive: {
     opacity: 0.4,
-    boxShadow: depth.none,
   },
   content: {
     flexDirection: "row",

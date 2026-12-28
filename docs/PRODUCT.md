@@ -48,7 +48,7 @@ Three **settlement modes** (detail in `PAYMENTS.md`):
 | Mode | Plain language |
 |------|----------------|
 | **Rider fronts (COD)** | Small Pabili: rider pays store, customer reimburses goods + the quoted delivery fee (distance-based per zone, ADR-026; pilot default ₱55 flat) + Pabili service fee if the zone sets one (ADR-029) (+ tip) at door |
-| **Payment-first** | Large/custom: prefund rider (GCash/Xendit) or pay store before rider buys |
+| **Payment-first** | Large/custom: prefund rider (GCash/PayMongo) or pay store before rider buys |
 | **Delivery only** | Padeliver: customer pays **delivery fee** on arrival |
 
 **Rider cash on hand:** Each rider declares float; tier **caps** limit exposure; jobs **reserve** float until done.
@@ -91,7 +91,7 @@ depth (`uiDepth`) and top-lit sheens (`uiSheen`). Mobile reads them in `apps/mob
 `apps/web-admin/tailwind.config.ts` (`text-ink-muted`, `bg-surface-card`, `shadow-rim`, `border-field`,
 `duration-fast`, `animate-rise-in`, …) with admin twins of the kit in `src/components/ui/` (Button, Badge, Notice,
 EmptyState, ReasonField, SearchForm, TableFrame). **The admin is flat (ADR-061):** no `uiDepth` or `uiSheen`, one
-hairline edge; the soft-3D look is the mobile app's only. Don't hard-code a hex, shadow, duration or easing in an app — add a token.
+hairline edge; **the mobile app is flat too (ADR-065)**: white surfaces use the kit's `edge`; only the sign-in screens still use `depth` and `sheen`. Don't hard-code a hex, shadow, duration or easing in an app — add a token.
 
 Motion: feedback ≤ 100 ms, transitions ≤ 320 ms, entrances ≤ 360 ms, travel ≤ 10 px; everything respects the OS
 reduced-motion setting.

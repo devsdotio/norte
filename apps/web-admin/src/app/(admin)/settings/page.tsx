@@ -120,7 +120,7 @@ export default async function SettingsPage() {
           icon={Wallet}
           edit={settings ? <PaymentSettingsControl initial={settings} /> : null}
           title="Rider top-ups"
-          description="Riders prepay commission credit with GCash, through Xendit or by sending it to Norte. Every change here is saved with your name."
+          description="Riders prepay commission credit with GCash, online through PayMongo or by sending GCash to Norte. Every change here is saved with your name."
         >
           {loadError || !settings ? (
             <Notice tone="danger" title="Couldn't load settings">
@@ -134,9 +134,9 @@ export default async function SettingsPage() {
                 ["Needed to go online", peso(settings.minOnlineCreditCentavos), Power],
                 ["Smallest top-up", peso(settings.topupMinCentavos), ArrowDownToLine],
                 ["Largest top-up", peso(settings.topupMaxCentavos), ArrowUpToLine],
-                ["Pay with GCash (Xendit)", <OnOff key="x" on={settings.xenditTopupsEnabled} />, CreditCard],
+                ["Pay online (PayMongo)", <OnOff key="x" on={settings.onlineTopupsEnabled} />, CreditCard],
                 ["Manual GCash", <OnOff key="m" on={settings.manualTopupsEnabled} />, HandCoins],
-                ["Xendit payment expiry", `${settings.xenditPaymentExpiryMinutes} minutes`, Clock],
+                ["Online checkout expiry", `${settings.onlinePaymentExpiryMinutes} minutes`, Clock],
               ]}
             />
           )}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/notice";
 
-/** Search above a list. A plain GET form like XenditFilterForm: the search lives in the URL. */
+/** Search above a list. A plain GET form like OnlineFilterForm: the search lives in the URL. */
 export function SearchForm({
   action,
   query,

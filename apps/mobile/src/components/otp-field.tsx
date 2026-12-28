@@ -119,6 +119,7 @@ function Cell({
         light ? styles.cellLight : null,
         char ? (light ? styles.cellFilledLight : styles.cellFilled) : null,
         active ? styles.cellActive : null,
+        active && light ? styles.cellActiveLight : null,
         error ? styles.cellError : null,
       ]}
     >
@@ -168,7 +169,8 @@ const styles = StyleSheet.create({
   cellLight: {
     borderColor: color.border,
     backgroundColor: color.muted,
-    boxShadow: "inset 0 1px 3px rgba(0, 0, 0, 0.08)",
+    // Flat: only sign-in keeps the recessed cells.
+    boxShadow: "none",
   },
   cellFilledLight: {
     borderColor: color.text,
@@ -176,6 +178,9 @@ const styles = StyleSheet.create({
   cellActive: {
     borderColor: brandColors.sunsetCoral,
     boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.35), 0 0 0 3px rgba(255, 122, 89, 0.18)",
+  },
+  cellActiveLight: {
+    boxShadow: "none",
   },
   cellError: {
     borderColor: graphiteColors.danger,

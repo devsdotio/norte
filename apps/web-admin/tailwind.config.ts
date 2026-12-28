@@ -108,6 +108,8 @@ const config: Config = {
         out: cssEasing(uiMotion.easing.out),
         in: cssEasing(uiMotion.easing.in),
         "in-out": cssEasing(uiMotion.easing.inOut),
+        glide: cssEasing(uiMotion.easing.glide),
+        spring: cssEasing(uiMotion.easing.spring),
       },
       keyframes: {
         "rise-in": {
@@ -133,7 +135,7 @@ const config: Config = {
       animation: {
         "rise-in": `rise-in ${ms(uiMotion.duration.enter)} ${cssEasing(uiMotion.easing.out)} both`,
         "fade-in": `fade-in ${ms(uiMotion.duration.base)} ${cssEasing(uiMotion.easing.out)} both`,
-        "page-in": `page-in ${ms(uiMotion.duration.enter)} ${cssEasing(uiMotion.easing.out)} backwards`,
+        "page-in": `page-in ${ms(uiMotion.duration.enter)} ${cssEasing(uiMotion.easing.glide)} backwards`,
         shimmer: `shimmer 1.4s ${cssEasing(uiMotion.easing.inOut)} infinite`,
         "slide-in": `slide-in ${ms(uiMotion.duration.slow)} ${cssEasing(uiMotion.easing.out)} both`,
         "scale-in": `scale-in ${ms(uiMotion.duration.base)} ${cssEasing(uiMotion.easing.out)} both`,

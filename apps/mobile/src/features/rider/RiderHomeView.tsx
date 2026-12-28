@@ -131,7 +131,7 @@ export function RiderHomeView(p: RiderHomeViewProps) {
           <ListRow
             icon="alert-circle-outline"
             label="Your services are off"
-            detail="Turn on Pabili or Padeliver to get jobs."
+            detail="Turn on Shop or Delivery to get jobs."
             divider={false}
             onPress={p.onOpenAccount}
           />
@@ -219,7 +219,7 @@ function nowSection(p: RiderHomeViewProps) {
           <Card style={{ gap: space.md }}>
             <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
             <Text style={styles.title} numberOfLines={2}>
-              {job.description ?? (job.kind === "padeliver" ? "Padeliver request" : "Pabili request")}
+              {job.description ?? (job.kind === "padeliver" ? "Delivery request" : "Shop request")}
             </Text>
             <View style={{ gap: space.sm }}>
               <CustomerLine customer={p.customerFor(job)} />

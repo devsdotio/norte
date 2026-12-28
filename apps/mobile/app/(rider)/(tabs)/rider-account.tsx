@@ -118,12 +118,12 @@ export default function RiderAccountScreen() {
           <Card flush>
             <ListRow
               icon="basket-outline"
-              label="Pabili"
+              label="Shop"
               detail="Buy items for customers"
               right={
                 <Switch
                   {...switchColors}
-                  accessibilityLabel="Pabili"
+                  accessibilityLabel="Shop"
                   value={profile.pabiliEnabled}
                   onValueChange={(v) => void onService("pabili", v)}
                   disabled={work.busy === "services"}
@@ -132,13 +132,13 @@ export default function RiderAccountScreen() {
             />
             <ListRow
               icon="cube-outline"
-              label="Padeliver"
+              label="Delivery"
               detail="Pick up and deliver"
               divider={false}
               right={
                 <Switch
                   {...switchColors}
-                  accessibilityLabel="Padeliver"
+                  accessibilityLabel="Delivery"
                   value={profile.padeliverEnabled}
                   onValueChange={(v) => void onService("padeliver", v)}
                   disabled={work.busy === "services"}

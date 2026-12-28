@@ -93,7 +93,7 @@ export default async function MonitoringPage({
           <BackgroundJobs jobs={snapshot.jobs} asOf={snapshot.asOf} />
           <div className="grid gap-4 xl:grid-cols-2">
             <Notifications push={snapshot.push} asOf={snapshot.asOf} />
-            <Payments xendit={snapshot.xendit} asOf={snapshot.asOf} />
+            <Payments stats={snapshot.payments} asOf={snapshot.asOf} />
           </div>
           <BackendCalls http={snapshot.http} asOf={snapshot.asOf} logLinks={supabaseLogLinks()} />
         </>

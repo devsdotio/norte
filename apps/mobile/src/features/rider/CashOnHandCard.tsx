@@ -60,7 +60,7 @@ export function CashOnHandCard({ brief = false }: { brief?: boolean }) {
   }
 
   return (
-    <Section title="Cash on hand" hint="What you're carrying now to front Pabili orders.">
+    <Section title="Cash on hand" hint="What you're carrying now to front Shop orders.">
       <Card style={{ gap: space.md }}>
         <TextField
           prefix="₱"

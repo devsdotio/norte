@@ -14,8 +14,6 @@ import {
   radius,
   space,
   type,
-  depth,
-  sheen,
 } from "@/components/kit";
 import { NorteMap } from "@/features/map/NorteMap";
 import type { MapPin } from "@/features/map/map-html";
@@ -262,8 +260,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
+    // Its own border, which turns blue when chosen, in place of the card's edge.
     borderWidth: 1.5,
-    borderColor: "transparent",
+    borderColor: color.border,
+    boxShadow: "none",
   },
   rowSelected: {
     borderColor: color.blue,
@@ -275,8 +275,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.coralSoft,
-    boxShadow: depth.chip,
-    backgroundImage: sheen.light,
   },
   info: {
     flex: 1,

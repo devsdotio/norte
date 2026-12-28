@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, PanResponder, Platform, StyleSheet, Text, 
 
 import { Icon } from "./Icon";
 import { useReducedMotion } from "./motion";
-import { color, depth, font, radius, sheen, space, type } from "./theme";
+import { color, font, radius, space, type } from "./theme";
 
 type SwipeButtonProps = {
   label: string;
@@ -129,17 +129,12 @@ const styles = StyleSheet.create({
   },
   coral: {
     backgroundColor: color.coral,
-    boxShadow: depth.buttonAccent,
-    backgroundImage: sheen.coral,
   },
   graphite: {
     backgroundColor: color.graphite,
-    boxShadow: depth.buttonPrimary,
-    backgroundImage: sheen.dark,
   },
   inactive: {
     opacity: 0.4,
-    boxShadow: depth.none,
   },
   center: {
     position: "absolute",
@@ -169,6 +164,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.white,
-    boxShadow: depth.buttonOutline,
   },
 });

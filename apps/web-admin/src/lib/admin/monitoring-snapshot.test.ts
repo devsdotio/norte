@@ -22,7 +22,7 @@ function raw() {
       },
     ],
     push: { waiting: 1, retrying: 0, oldest_waiting_at: "2026-12-26T12:58:00+00:00", sent_24h: 12, no_device_24h: 2, gave_up_24h: 0 },
-    xendit: {
+    payments: {
       last_sweep: { started_at: "2026-12-26T12:50:00+00:00", finished_at: "2026-12-26T12:50:01+00:00", checked: 0, mismatches: 0, error: null },
       last_daily: null,
       open_findings: 0,
@@ -50,8 +50,8 @@ describe("parseMonitoringSnapshot", () => {
       noDevice24h: 2,
       gaveUp24h: 0,
     });
-    expect(s.xendit.webhooks24h).toEqual({ credited: 1, unknown: 2 });
-    expect(s.xendit.lastDaily).toBeNull();
+    expect(s.payments.webhooks24h).toEqual({ credited: 1, unknown: 2 });
+    expect(s.payments.lastDaily).toBeNull();
     expect(s.http?.latestFailures[0]).toEqual({ at: "2026-12-26T12:00:00+00:00", statusCode: 500, timedOut: false, error: null });
   });
 

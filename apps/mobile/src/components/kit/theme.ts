@@ -53,7 +53,7 @@ export const color = {
 
 export const space = uiSpace;
 
-/** Generous, soft corners (soft 3D look); xl is for header and tab bar edges. */
+/** Generous, soft corners; xl is for header and tab bar edges. */
 export const radius = uiRadius;
 
 /**
@@ -108,7 +108,14 @@ export function withAlpha(hex: string, alpha: number): string {
 /** Minimum touch target (iOS HIG 44pt). */
 export const TOUCH = uiTouchTarget;
 
+/**
+ * The one edge of a white surface (card, floating pill, tab bar). The app is flat (ADR-065): solid fills, no bevel,
+ * sheen or shadow. Inset, so it never changes a layout. Surfaces with a colour or a border of their own need none.
+ */
+export const edge = `inset 0 0 0 1px ${color.border}`;
+
 /*
+ * SIGN-IN SCREENS ONLY (auth-shell, ui.tsx, otp-field and the like): they keep the soft-3D look.
  * Depth — soft 3D carried by the edges, not by shadows. The recipes live in
  * @norte/shared (`uiDepth`, `uiSheen`) so web admin draws the same bevels.
  */
@@ -169,9 +176,3 @@ export const depth: Depth =
  * from above. Use as `backgroundImage` next to the surface's backgroundColor.
  */
 export const sheen = uiSheen;
-
-/** @deprecated use `depth`; kept so older call sites keep a soft shadow. */
-export const shadow = {
-  card: { boxShadow: depth.card },
-  float: { boxShadow: depth.float },
-} as const;

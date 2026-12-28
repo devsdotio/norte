@@ -45,17 +45,18 @@ insert into expected_fn (name, class) values
   ('push_finish', 'service'),                 -- send-push Edge Function, service key (F5.6)
   ('purge_delivery_quotes', 'service'),        -- cron job
   ('set_profile_role', 'service'),             -- ops-only role change; refuses anyone but service_role/postgres
-  -- F6.3 Xendit top-ups (20260104100000): Edge Functions (service key) and web-admin
-  ('xendit_attach_payment_request', 'service'),   -- xendit-topup
-  ('xendit_mark_start_failed', 'service'),        -- xendit-topup
-  ('xendit_record_webhook', 'service'),           -- xendit-webhook: the inbox
-  ('xendit_finish_webhook', 'service'),           -- xendit-webhook
-  ('xendit_settle_topup', 'service'),             -- xendit-webhook and xendit-reconcile: the only credit path
-  ('xendit_record_fee', 'service'),               -- xendit-reconcile
-  ('xendit_open_reconciliation_run', 'service'),  -- xendit-reconcile
-  ('xendit_add_reconciliation_item', 'service'),  -- xendit-reconcile
-  ('xendit_close_reconciliation_run', 'service'), -- xendit-reconcile
-  ('xendit_pending_for_sweep', 'service'),        -- xendit-reconcile
+  -- F6.3 PayMongo top-ups (20260111090000): Edge Functions (service key) and web-admin
+  ('payment_attach_checkout', 'service'),   -- paymongo-topup
+  ('payment_mark_start_failed', 'service'),        -- paymongo-topup
+  ('payment_record_webhook', 'service'),           -- paymongo-webhook: the inbox
+  ('payment_finish_webhook', 'service'),           -- paymongo-webhook
+  ('payment_settle_topup', 'service'),             -- paymongo-webhook and paymongo-reconcile: the only credit path
+  ('payment_record_fee', 'service'),               -- paymongo-reconcile
+  ('payment_open_reconciliation_run', 'service'),  -- paymongo-reconcile
+  ('payment_add_reconciliation_item', 'service'),  -- paymongo-reconcile
+  ('payment_close_reconciliation_run', 'service'), -- paymongo-reconcile
+  ('payment_pending_for_sweep', 'service'),        -- paymongo-reconcile
+  ('payment_topups_for_daily', 'service'),       -- paymongo-reconcile: the daily check (20260111090000)
   ('admin_resolve_topup_review', 'service'),      -- web-admin: a paid payment in review
   ('admin_resolve_reconciliation_item', 'service'), -- web-admin: Needs attention
   -- client: the mobile app calls these with the signed-in user's JWT
@@ -94,7 +95,7 @@ insert into expected_fn (name, class) values
   ('rider_accept_errand', 'client'),
   ('rider_accept_kyc_consent', 'client'),
   ('rider_advance_errand', 'client'),
-  ('rider_credit_summary', 'client'),          -- F6.3: adds xendit_enabled, manual_enabled (20260104090000)
+  ('rider_credit_summary', 'client'),          -- F6.3: adds online_enabled, manual_enabled (20260104090000)
   ('rider_decline_errand', 'client'),
   ('rider_errand_customer', 'client'),
   ('support_contact', 'public'),            -- F7.4: support phone / Facebook link before sign-in (20251226090000)
@@ -107,8 +108,8 @@ insert into expected_fn (name, class) values
   ('rider_register', 'client'),
   ('rider_report_wrong_pin', 'client'),
   ('rider_request_topup', 'client'),
-  ('rider_start_xendit_topup', 'client'),       -- F6.3: via xendit-topup with the rider's JWT (20260104100000)
-  ('rider_cancel_xendit_topup', 'client'),      -- F6.3 (20260104100000)
+  ('rider_start_online_topup', 'client'),       -- F6.3: via paymongo-topup with the rider's JWT (20260111090000)
+  ('rider_cancel_online_topup', 'client'),      -- F6.3 (20260111090000)
   ('rider_save_identity', 'client'),
   ('rider_save_vehicle', 'client'),
   ('rider_set_online', 'client'),
@@ -164,7 +165,7 @@ insert into expected_fn (name, class) values
   ('release_errand_float', 'internal'),
   ('release_errand_float_on_cancel', 'internal'),
   ('push_dispatch', 'internal'),               -- trigger + cron: pg_net call to send-push
-  ('xendit_reconcile_dispatch', 'internal'),   -- F6.3 cron: pg_net call to xendit-reconcile (20260104110000)
+  ('payment_reconcile_dispatch', 'internal'),   -- F6.3 cron: pg_net call to paymongo-reconcile (20260111090000)
   ('photo_purge_candidates', 'service'),        -- F7.7: files the purge-photos function removes (20260107090000)
   ('photo_purge_dispatch', 'internal'),         -- F7.7 cron: pg_net call to purge-photos (20260107090000)
   ('kyc_purge_candidates', 'service'),          -- F1.16: riders whose KYC is due (20260108090000)
@@ -173,6 +174,9 @@ insert into expected_fn (name, class) values
   ('kyc_purge_due', 'internal'),                -- F1.16 (20260108090000)
   ('kyc_purge_in_progress', 'internal'),        -- F1.16 (20260108090000)
   ('rider_profiles_guard_kyc_purge', 'internal'), -- F1.16 trigger (20260108090000)
+  ('realtime_notify_users', 'internal'),          -- live updates: one private Broadcast per user (20260112090000)
+  ('errands_realtime_notify', 'internal'),        -- trigger (20260112090000)
+  ('errand_messages_realtime_notify', 'internal'), -- trigger (20260112090000)
   ('rider_kyc_guard_purge', 'internal'),        -- F1.16 trigger (20260108090000)
   ('kyc_purge_dispatch', 'internal'),           -- F1.16 cron: pg_net call to purge-photos {job: kyc} (20260108090000)
   ('admin_monitoring_snapshot', 'service'),     -- F7.8: admin Monitoring page snapshot (20260109090000)

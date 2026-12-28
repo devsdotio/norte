@@ -4,6 +4,7 @@ import {
   creditHistoryLine,
   creditSummaryDetail,
   needsCreditToGoOnline,
+  openTopupCount,
   topupAmountCentavos,
   topupStatusForRider,
 } from "./credit-catalog";
@@ -45,13 +46,28 @@ describe("rider credit wording", () => {
   });
 });
 
+describe("Top-ups tab count", () => {
+  it("counts only top-ups that are still open", () => {
+    expect(openTopupCount([])).toBe(0);
+    expect(
+      openTopupCount([
+        { status: "pending" },
+        { status: "review" },
+        { status: "approved" },
+        { status: "cancelled" },
+        { status: "expired" },
+      ]),
+    ).toBe(2);
+  });
+});
+
 describe("Pay with GCash status pills (F6.3)", () => {
   it("uses the shared words for each method", () => {
-    expect(topupStatusForRider("pending", "xendit")).toEqual({ label: "Waiting for payment", tone: "muted" });
+    expect(topupStatusForRider("pending", "paymongo")).toEqual({ label: "Waiting for payment", tone: "muted" });
     expect(topupStatusForRider("pending", "gcash_manual").label).toBe("Waiting for approval");
-    expect(topupStatusForRider("approved", "xendit")).toEqual({ label: "Added", tone: "blue" });
-    expect(topupStatusForRider("failed", "xendit").tone).toBe("danger");
-    expect(topupStatusForRider("expired", "xendit")).toEqual({ label: "Expired", tone: "muted" });
-    expect(topupStatusForRider("review", "xendit").label).toBe("Being checked by Norte");
+    expect(topupStatusForRider("approved", "paymongo")).toEqual({ label: "Added", tone: "blue" });
+    expect(topupStatusForRider("failed", "paymongo").tone).toBe("danger");
+    expect(topupStatusForRider("expired", "paymongo")).toEqual({ label: "Expired", tone: "muted" });
+    expect(topupStatusForRider("review", "paymongo").label).toBe("Being checked by Norte");
   });
 });

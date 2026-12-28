@@ -5,6 +5,9 @@ node_modules
 # Build
 dist
 .next
+.next-dev
+# Next rewrites it on every dev start and build.
+next-env.d.ts
 .expo
 android
 ios
