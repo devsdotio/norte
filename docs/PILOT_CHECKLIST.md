@@ -80,7 +80,7 @@ These have to be true first, or the run tests the wrong thing.
 |---|---|---|---|---|
 | O1 | Changes the zone fare (**Change fare** → reason → review old → new → type the zone name); new quotes use it, old errands keep theirs | ✅ 2026-12-24 in local admin against hosted (₱2 → ₱3 per km and back; both versions in History) | Admin + SQL `fares`, `fare_change_confirmation` | F7.5 |
 | O2 | Approves top-ups and adjusts credit with a reason; every change is logged | ⚠️ pages work (one top-up approved 2026-12-04); settings wrong until P4 | Admin + SQL | F7.6 |
-| O3 | Sees wrong-pin reports and proof photos for a disputed errand | 🧪 drop-off photo links seen 2026-12-10; the wrong-pin review action untried; **seller-paid proof not shown in admin** (F3.4 gap) | Admin | F3.4 |
+| O3 | Sees wrong-pin reports and proof photos for a disputed errand, including a Padeliver's seller-paid proof | 🧪 drop-off photo links seen 2026-12-10; the wrong-pin review action untried; seller-paid proof in the errand sheet ("Paid the shop") and Problems list, built 2026-12-28, live admin after the next release | Admin | F3.4 |
 | O4 | Cancels a stuck errand with a reason; the rider's float is released, the customer sees the reason | 🧪 SQL `admin_cancel_errand` | Admin + SQL | F7.4 |
 | O5 | A Pabili cancelled after the rider paid shows under **To settle**; ops records the outcome | 🧪 SQL `cancel_goods_cases` | Admin + SQL | F7.4 |
 | O6 | Sees a reported chat message, reads that errand's chat with its photos, marks the report reviewed | 🧪 SQL `errand_chat` | Admin + SQL | F5.5 |

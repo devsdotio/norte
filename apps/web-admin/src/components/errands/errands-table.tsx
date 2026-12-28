@@ -1,5 +1,6 @@
 import type { ErrandListRow } from "@/lib/admin/errands";
 import type { ReceiptView } from "@/lib/admin/receipt-row";
+import type { SellerProofView } from "@/lib/admin/seller-proof-row";
 import {
   errandStatusLabel,
   errandStatusTone,
@@ -23,6 +24,7 @@ import {
   TrendingUp,
   Truck,
   UserRound,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -121,16 +123,42 @@ function KindBadge({ kind }: { kind: string }) {
   );
 }
 
+/**
+ * The customer's proof that they paid the shop for a Padeliver (F3.4): what ops check when the shop says it
+ * wasn't paid. Shown in the errand sheet; the problem reports list links it too.
+ */
+export function SellerProofSection({ proof }: { proof: SellerProofView }) {
+  return (
+    <SheetSection icon={Wallet} title="Paid the shop">
+      {proof.url ? (
+        <div className="grid grid-cols-2 gap-3">
+          <PhotoLink url={proof.url} label="Customer's payment screenshot" />
+        </div>
+      ) : null}
+      {proof.note ? <p className="text-sm">&ldquo;{proof.note}&rdquo;</p> : null}
+      {proof.screenshotGone ? (
+        <p className="text-sm text-ink-muted">
+          The customer sent a payment screenshot, but it can&apos;t be opened now: it may be past the 90 days photos are
+          kept. Refresh the page to try again.
+        </p>
+      ) : null}
+    </SheetSection>
+  );
+}
+
 export function ErrandsTable({
   rows,
   photoUrls = {},
   receipts = {},
+  sellerProofs = {},
 }: {
   rows: ErrandListRow[];
   /** Signed drop-off photo links by errand id (ADR-031). */
   photoUrls?: Record<string, string>;
   /** Store receipts by errand id. */
   receipts?: Record<string, ReceiptView>;
+  /** Padeliver seller-paid proofs by errand id (F3.4). */
+  sellerProofs?: Record<string, SellerProofView>;
 }) {
   if (rows.length === 0) {
     return (
@@ -159,6 +187,7 @@ export function ErrandsTable({
         {rows.map((row) => {
           const receipt = receipts[row.id];
           const photo = photoUrls[row.id];
+          const sellerProof = sellerProofs[row.id];
           const KindIcon = errandKindIcon[row.kind] ?? ClipboardList;
           const over = receipt != null && receipt.overBudgetCentavos > 0;
           const chat = row.riderName !== null && hasChat(row.status);
@@ -235,6 +264,7 @@ export function ErrandsTable({
                       ]}
                     />
                   </SheetSection>
+                  {sellerProof ? <SellerProofSection proof={sellerProof} /> : null}
                   {receipt || photo ? (
                     <SheetSection icon={Images} title="Photos">
                       <div className="grid grid-cols-2 gap-3">
