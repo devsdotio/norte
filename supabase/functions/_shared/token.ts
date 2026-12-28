@@ -1,5 +1,5 @@
 /**
- * Constant-time secret comparison for the Edge Functions (xendit-webhook's callback token, xendit-reconcile's
+ * Constant-time secret comparison for the Edge Functions (paymongo-reconcile's and purge-photos'
  * bearer). No dependencies: tested with `pnpm test:functions`.
  */
 

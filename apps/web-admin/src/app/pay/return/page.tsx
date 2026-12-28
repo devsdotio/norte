@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { appReturnUrl, toSearchParams } from "@/lib/pay-return";
 
 /*
- * F6.3 — where Xendit sends a rider after GCash checkout. Public (no session, exact path in the middleware), reads no
+ * F6.3 — where PayMongo sends a rider after GCash checkout. Public (no session, exact path in the middleware), reads no
  * data and sets no cookies: it only sends the rider back into the Norte app. Whether the payment went through is
- * decided by Norte with Xendit, never by this page.
+ * decided by Norte with PayMongo, never by this page.
  */
 export const metadata: Metadata = {
   title: { absolute: "Back to Norte" },

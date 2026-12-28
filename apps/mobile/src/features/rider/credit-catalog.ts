@@ -74,7 +74,8 @@ export const topupStatusIcon: Record<TopupStatus, IconName> = {
 };
 
 export const topupMethodLabel: Record<TopupMethod, string> = {
-  xendit: "Pay with GCash",
+  paymongo: "Paid online",
+  xendit: "Paid online",
   gcash_manual: "GCash you sent",
 };
 

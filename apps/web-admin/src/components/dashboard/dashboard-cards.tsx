@@ -158,7 +158,7 @@ export function FleetQueueCard({
   );
 }
 
-/** F6.3 — credit bought today (Bogo day) and the last daily Xendit reconciliation. */
+/** F6.3 — credit bought today (Bogo day) and the last daily PayMongo reconciliation. */
 export function TopupsTile({
   data,
   error,
@@ -174,7 +174,7 @@ export function TopupsTile({
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <CardTitle icon={Wallet}>Top-ups today</CardTitle>
-          <p className="mt-0.5 text-xs text-ink-muted">Bogo time. Xendit&apos;s fees are Norte&apos;s cost.</p>
+          <p className="mt-0.5 text-xs text-ink-muted">Bogo time. PayMongo&apos;s fees are Norte&apos;s cost.</p>
         </div>
         <Link href="/topups" className="text-sm font-semibold text-info-ink hover:underline">
           Top-ups
@@ -199,14 +199,14 @@ export function TopupsTile({
               </dd>
             </div>
             <div className="rounded-xl bg-surface-lavender p-3">
-              <dt className="flex items-center gap-1.5 text-xs font-semibold text-ink"><CreditCard aria-hidden className="h-4 w-4 text-info" />Xendit</dt>
+              <dt className="flex items-center gap-1.5 text-xs font-semibold text-ink"><CreditCard aria-hidden className="h-4 w-4 text-info" />PayMongo</dt>
               <dd className="mt-1 text-title tabular-nums text-ink">
-                {loading || !data ? "—" : peso(data.today.xenditCentavos)}
+                {loading || !data ? "—" : peso(data.today.onlineCentavos)}
               </dd>
               <dd className="text-xs text-ink-muted">
                 {loading || !data
                   ? "payments · fees recorded next day"
-                  : `${data.today.xenditCount} payment${data.today.xenditCount === 1 ? "" : "s"} · fees ${peso(data.today.xenditFeesCentavos)}, recorded the next day`}
+                  : `${data.today.onlineCount} payment${data.today.onlineCount === 1 ? "" : "s"} · fees ${peso(data.today.onlineFeesCentavos)}, recorded the next day`}
               </dd>
             </div>
           </dl>

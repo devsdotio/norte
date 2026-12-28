@@ -5,8 +5,8 @@ import { financeCsv } from "./finance-csv";
 import type { ExpenseRow } from "./finance-rows";
 
 const month: FinanceMonth = {
-  month: "2026-12-01", commissionCentavos: 66_000, voucherCentavos: 20_000, xenditFeeCentavos: 1_050,
-  xenditFeesMissing: 0, adjustmentCentavos: -5_000, riderCreditHeldCentavos: 300_000,
+  month: "2026-12-01", commissionCentavos: 66_000, voucherCentavos: 20_000, providerFeeCentavos: 1_050,
+  providerFeesMissing: 0, adjustmentCentavos: -5_000, riderCreditHeldCentavos: 300_000,
   expenses: { hosting: 50_000, sms: 5_000 }, delivered: 10, activeCustomers: 4, newCustomers: 1, activeRiders: 2,
 };
 const row = (change: Partial<ExpenseRow>): ExpenseRow => ({
@@ -22,7 +22,7 @@ describe("finance CSV (F7.9)", () => {
       "Date,Type,Category,Paid to,Note,Amount (PHP),Status,Added by",
       "2026-12,Income,Commission,,,660.00,Counted,Automatic",
       "2026-12,Expense,Vouchers,,,-200.00,Counted,Automatic",
-      "2026-12,Expense,Xendit fees,,,-10.50,Counted,Automatic",
+      "2026-12,Expense,Payment provider fees,,,-10.50,Counted,Automatic",
     ]);
   });
 

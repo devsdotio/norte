@@ -10,16 +10,16 @@ const ok = {
   topupMaxCentavos: 500_000,
 };
 
-describe("payment settings form — Xendit expiry (F6.3)", () => {
+describe("payment settings form — PayMongo expiry (F6.3)", () => {
   it("accepts 10 to 1,440 whole minutes", () => {
     for (const minutes of [10, 30, 1440]) {
-      expect(paymentSettingsProblem({ ...ok, xenditPaymentExpiryMinutes: minutes })).toBeNull();
+      expect(paymentSettingsProblem({ ...ok, onlinePaymentExpiryMinutes: minutes })).toBeNull();
     }
   });
 
   it("refuses anything outside the range or not whole", () => {
     for (const minutes of [9, 1441, 0, 15.5, Number.NaN]) {
-      expect(paymentSettingsProblem({ ...ok, xenditPaymentExpiryMinutes: minutes })).toMatch(/10 and 1,440 minutes/);
+      expect(paymentSettingsProblem({ ...ok, onlinePaymentExpiryMinutes: minutes })).toMatch(/10 and 1,440 minutes/);
     }
   });
 

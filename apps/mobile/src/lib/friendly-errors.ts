@@ -38,11 +38,11 @@ const KNOWN: readonly [RegExp, string][] = [
   [/rider insufficient float|insufficient float to accept/i,
     "That rider can't cover the cost of your items right now. Please pick another one."],
   [/rider_credit_topups_reference_idx/i, "That GCash reference number was already sent."],
-  // F6.3 Pay with GCash (xendit-topup, 20260104100000). The function's and RPCs' own sentences pass through.
+  // F6.3 Pay online (paymongo-topup, 20260111090000). The function's and RPCs' own sentences pass through.
   [/top-up not found/i, "We couldn't find that top-up. Pull down to refresh."],
-  [/rider_credit_topups_one_open_xendit/i,
+  [/rider_credit_topups_one_open_online/i,
     "You already have a GCash payment open. Pull down to refresh, then try again."],
-  [/^not configured\.?$/i, "Pay with GCash isn't ready yet. Please try again later or contact Norte."],
+  [/^not configured\.?$/i, "Paying online isn't ready yet. Please try again later or contact Norte."],
   [/^unauthorized\.?$/i, "You've been signed out. Please sign in again."],
   [/rider insufficient credit/i, "That rider can't take this errand right now. Please pick another one."],
   [/errand not awaiting (rider|confirm)/i, "This errand has already moved on. Pull down to see the latest."],

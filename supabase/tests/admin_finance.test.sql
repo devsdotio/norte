@@ -106,11 +106,11 @@ from (values
 ) as x (k, c, at);
 
 insert into public.rider_credit_topups
-  (id, rider_id, amount_centavos, method, gcash_reference, status, xendit_reference_id, paid_at, paid_amount_centavos,
+  (id, rider_id, amount_centavos, method, gcash_reference, status, provider_reference_id, paid_at, paid_amount_centavos,
    paid_currency, fee_centavos, reviewed_by, reviewed_at)
 values
-  (pg_temp.u('d1'), pg_temp.u('b1'), 10000, 'xendit', null, 'approved', 'norte-f78-1', '2024-02-05 04:00:00+00', 10000, 'PHP', 230, null, '2024-02-05 04:00:00+00'),
-  (pg_temp.u('d2'), pg_temp.u('b1'), 10000, 'xendit', null, 'approved', 'norte-f78-2', '2024-02-06 04:00:00+00', 10000, 'PHP', null, null, '2024-02-06 04:00:00+00'),
+  (pg_temp.u('d1'), pg_temp.u('b1'), 10000, 'paymongo', null, 'approved', 'norte-f78-1', '2024-02-05 04:00:00+00', 10000, 'PHP', 230, null, '2024-02-05 04:00:00+00'),
+  (pg_temp.u('d2'), pg_temp.u('b1'), 10000, 'paymongo', null, 'approved', 'norte-f78-2', '2024-02-06 04:00:00+00', 10000, 'PHP', null, null, '2024-02-06 04:00:00+00'),
   (pg_temp.u('d3'), pg_temp.u('b1'), 10000, 'gcash_manual', '7800000000001', 'approved', null, null, null, null, null, pg_temp.u('a1'), '2024-02-07 04:00:00+00');
 
 insert into public.rider_credit_ledger (rider_id, entry, amount_centavos, job_kind, job_id, topup_id, actor_id, reason, created_at)
@@ -130,7 +130,7 @@ select results_eq($$select month from fin order by month$$,
   $$values ('2023-10-01'::date), ('2023-11-01'), ('2023-12-01'), ('2024-01-01'), ('2024-02-01'), ('2024-03-01')$$,
   'six months come back, ending at the month asked for');
 select results_eq(
-  $$select commission_centavos, voucher_centavos, xendit_fee_centavos, xendit_fees_missing, adjustment_centavos,
+  $$select commission_centavos, voucher_centavos, provider_fee_centavos, provider_fees_missing, adjustment_centavos,
       expenses, delivered, active_customers, new_customers, active_riders from fin where month = '2023-12-01'$$,
   $$values (0::bigint, 0::bigint, 0::bigint, 0, 0::bigint, '{}'::jsonb, 0, 0, 0, 0)$$, 'an empty month is all zeros');
 select results_eq($$select delivered, active_customers, new_customers, active_riders from fin where month = '2024-01-01'$$,
@@ -142,8 +142,8 @@ select is((select new_customers from public.admin_finance_months(pg_temp.u('a1')
 select results_eq(
   $$select commission_centavos, voucher_centavos, adjustment_centavos from fin where month = '2024-02-01'$$,
   $$values (660::bigint, 2000::bigint, -500::bigint)$$, 'commission, vouchers and corrections come from the ledger');
-select results_eq($$select xendit_fee_centavos, xendit_fees_missing from fin where month = '2024-02-01'$$,
-  $$values (230::bigint, 1)$$, 'Xendit fees are added up, a missing one is counted, manual top-ups are ignored');
+select results_eq($$select provider_fee_centavos, provider_fees_missing from fin where month = '2024-02-01'$$,
+  $$values (230::bigint, 1)$$, 'PayMongo fees are added up, a missing one is counted, manual top-ups are ignored');
 select is((select expenses from fin where month = '2024-01-01'), '{"sms": 15000}'::jsonb,
   'expenses are added up per category without the voided one');
 select results_eq(

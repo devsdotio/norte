@@ -52,7 +52,7 @@ in the PR of the feature that first needs it, not speculatively.
 - **Errand state machine** (`ErrandStatus` in `@norte/shared`, transitions in `errand-transitions.ts`): draft → awaiting_rider → awaiting_confirm → confirmed → purchasing | picking_up → in_transit → delivered; cancelled / disputed as exits
 - **Float reservation** on confirm; release on terminal states (`docs/PAYMENTS.md`)
 - **RLS** on every user-facing table; admin uses elevated roles via service layer in web-admin only
-- Edge Functions: rider eligibility, float reserve/release, Xendit webhooks, sensitive workflows
+- Edge Functions: rider eligibility, float reserve/release, PayMongo webhooks, sensitive workflows
 
 ## Integrations
 
@@ -60,7 +60,7 @@ in the PR of the feature that first needs it, not speculatively.
 |---------|--------|-------|
 | SMS OTP | Semaphore or Twilio | TBD in `OPEN_QUESTIONS.md` |
 | Push | Expo push via `expo-notifications` (ADR-032, F5.6, not built) | |
-| Payments | **Xendit** | Webhooks → ledger in Postgres |
+| Payments | **PayMongo** (ADR-066) | Webhooks → ledger in Postgres |
 | Maps/routing | **OpenFreeMap** tiles (no key); distance = PostGIS straight line × zone road factor in `quote_delivery`; planned: Google maps in the same web view + Google Routes road distance at Continue, OpenFreeMap as fallback (ADR-035/036); self-hosted OSRM optional | `MapsProvider` in shared package |
 | Monitoring | Sentry | Mobile + web |
 
@@ -96,7 +96,7 @@ Quick reference — detail in **`docs/SCALABILITY.md`**.
 | Env | Purpose |
 |-----|---------|
 | `local` | Supabase local / dev project |
-| `staging` | Full integration, test Xendit sandbox |
+| `staging` | Full integration, PayMongo test mode |
 | `production` | Bogo pilot |
 
 Use separate Supabase projects per env. No production keys in mobile beyond anon key.

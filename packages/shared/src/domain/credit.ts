@@ -34,7 +34,7 @@ export const creditEntryLabel: Record<CreditEntry, string> = {
 
 /**
  * Mirrors `rider_credit_topups.status` (20260104090000). A manual GCash reference top-up is only ever
- * pending / approved / rejected; a Xendit one can also end expired, failed, cancelled or in review.
+ * pending / approved / rejected; an online one (PayMongo) can also end expired, failed, cancelled or in review.
  * Rider-facing words: `topupStatusLabel(status, method)` in `topup-status.ts`.
  */
 export const TopupStatus = {

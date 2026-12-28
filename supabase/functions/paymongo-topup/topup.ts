@@ -1,24 +1,25 @@
 /**
- * xendit-topup (F6.3): starts a rider's GCash top-up through Xendit.
+ * paymongo-topup (F6.3, ADR-066): starts a rider's online top-up through a PayMongo Checkout Session
+ * (GCash, Maya or QR Ph).
  *
  *   POST {amountCentavos} with the rider's JWT → 200 {topupId, checkoutUrl} or 4xx/5xx {error}.
  *
- * 1. `rider_start_xendit_topup` runs **as the rider** (their Authorization header + the anon key): it checks the
+ * 1. `rider_start_online_topup` runs **as the rider** (their Authorization header + the anon key): it checks the
  *    rider, the switch and the limits, and returns the unpaid row (an existing one on a re-tap of the same amount).
- * 2. A row with a checkout already is returned as it is. Otherwise Xendit is asked for a GCash payment request,
- *    with `Idempotency-key` = the row's `xendit_reference_id`, so a second call for the same row gets the same
- *    request back.
- * 3. `xendit_attach_payment_request` (service key) stores the request id, checkout URL and expiry; the row is then
- *    re-read as the rider and its checkout returned only if it is still pending.
+ * 2. A row with a checkout already is returned as it is. Otherwise PayMongo is asked for a checkout session, with
+ *    `Idempotency-Key` = the row's `provider_reference_id`, so a second call for the same row gets the same session.
+ * 3. `payment_attach_checkout` (service key) stores the session id and checkout URL; the row is then re-read as the
+ *    rider and its checkout returned only if it is still pending. The session has no expiry of its own: the sweep
+ *    expires it at PayMongo once the row's expires_at passes.
  *
- * Xendit failing → `xendit_mark_start_failed` (a short generic reason: the rider can read it) and 502.
- * Another call already attaching the same row (a double tap: attach says `already attached`, or Xendit answers 409
- * for the shared Idempotency-key) → the row is re-read as the rider; it never ends `failed` from here.
+ * PayMongo failing → `payment_mark_start_failed` (a short generic reason: the rider can read it) and 502.
+ * Another call already attaching the same row (a double tap: attach says `already attached`, or PayMongo answers
+ * 409 for the shared Idempotency-Key) → the row is re-read as the rider; it never ends `failed` from here.
  *
  * Logs ids and statuses only. No dependencies, like send-push: tested with `pnpm test:functions`.
  */
 
-import { checkKey, createGcashPaymentRequest, XenditError, type XenditEnv } from "../_shared/xendit.ts";
+import { checkKey, createCheckoutSession, PaymongoError, type PaymongoEnv } from "../_shared/paymongo.ts";
 
 export const FETCH_TIMEOUT_MS = 10_000;
 export const DESCRIPTION = "Norte commission credit";
@@ -26,18 +27,18 @@ export const DESCRIPTION = "Norte commission credit";
 export const ERRORS = {
   amount: "Enter an amount.",
   unauthorized: "Unauthorized.",
-  xendit: "GCash isn't answering. Try again in a minute.",
-  settingUp: "Your GCash payment is still being set up. Try again in a few seconds.",
-  ended: "That payment has ended. Tap Pay with GCash to start again.",
+  provider: "Online payment isn't answering. Try again in a minute.",
+  settingUp: "Your payment is still being set up. Try again in a few seconds.",
+  ended: "That payment has ended. Tap Pay online to start again.",
   generic: "Something went wrong starting your payment. Try again.",
 } as const;
 
-export type TopupEnv = XenditEnv & {
+export type TopupEnv = PaymongoEnv & {
   supabaseUrl?: string;
   serviceRoleKey?: string;
   /** Sent as `apikey` with the rider's JWT, so PostgREST runs the call as the rider. */
   anonKey?: string;
-  /** Where Xendit sends the rider back: `${returnBaseUrl}/pay/return?topup=<id>&status=…`. */
+  /** Where PayMongo sends the rider back: `${returnBaseUrl}/pay/return?topup=<id>&status=…`. */
   returnBaseUrl?: string;
 };
 
@@ -50,8 +51,8 @@ export type TopupDeps = {
 type TopupRow = {
   id: string;
   status: string;
-  xendit_reference_id: string | null;
-  xendit_payment_request_id: string | null;
+  provider_reference_id: string | null;
+  provider_payment_id: string | null;
   checkout_url: string | null;
   expires_at: string | null;
   amount_centavos: number;
@@ -63,7 +64,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const TAG = "[xendit-topup]";
+const TAG = "[paymongo-topup]";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -139,7 +140,7 @@ async function reread(deps: TopupDeps, rider: { apikey: string; authorization: s
   return json({ error: ERRORS.settingUp }, 409);
 }
 
-function returnUrl(base: string, id: string, status: "success" | "failure"): string {
+function returnUrl(base: string, id: string, status: "success" | "cancel"): string {
   return `${base.replace(/\/+$/, "")}/pay/return?topup=${encodeURIComponent(id)}&status=${status}`;
 }
 
@@ -170,12 +171,12 @@ export async function handleTopup(request: Request, deps: TopupDeps): Promise<Re
   }
 
   // 1. As the rider: the RPC checks who they are, the switch and the limits.
-  const start = await rest(deps, "rpc/rider_start_xendit_topup", rider, {
+  const start = await rest(deps, "rpc/rider_start_online_topup", rider, {
     method: "POST",
     body: { p_amount_centavos: amount },
   });
   if (!start.ok) {
-    deps.log(`${TAG} rider_start_xendit_topup refused: ${start.status}`);
+    deps.log(`${TAG} rider_start_online_topup refused: ${start.status}`);
     if (start.status === 401) return json({ error: ERRORS.unauthorized }, 401);
     const message = errorMessage(start.body);
     if (start.status >= 400 && start.status < 500 && message) return json({ error: message }, 400);
@@ -183,7 +184,7 @@ export async function handleTopup(request: Request, deps: TopupDeps): Promise<Re
   }
   const row = asRow(start.body);
   if (!row) {
-    deps.log(`${TAG} rider_start_xendit_topup returned no row`);
+    deps.log(`${TAG} rider_start_online_topup returned no row`);
     return json({ error: ERRORS.generic }, 502);
   }
   const id = row.id;
@@ -196,50 +197,50 @@ export async function handleTopup(request: Request, deps: TopupDeps): Promise<Re
     deps.log(`${TAG} ${id} reused`);
     return json({ topupId: id, checkoutUrl: row.checkout_url });
   }
-  // Another call attached Xendit's request but the checkout isn't visible yet.
-  if (row.xendit_payment_request_id) return await reread(deps, rider, id);
-  if (!row.xendit_reference_id || !row.expires_at) {
+  // Another call attached the session but the checkout isn't visible yet.
+  if (row.provider_payment_id) return await reread(deps, rider, id);
+  if (!row.provider_reference_id || !row.expires_at) {
     deps.log(`${TAG} ${id} has no reference or expiry`);
     return json({ error: ERRORS.generic }, 502);
   }
 
-  // 2. Xendit. Same Idempotency-key for the same row, so a concurrent call gets the same request.
-  let payment;
+  // 2. PayMongo. Same Idempotency-Key for the same row, so a concurrent call gets the same session.
+  let session;
   try {
-    payment = await createGcashPaymentRequest(deps, {
-      referenceId: row.xendit_reference_id,
+    session = await createCheckoutSession(deps, {
+      referenceNumber: row.provider_reference_id,
+      topupId: id,
       amountCentavos: Number(row.amount_centavos),
       successUrl: returnUrl(env.returnBaseUrl, id, "success"),
-      failureUrl: returnUrl(env.returnBaseUrl, id, "failure"),
-      expiresAt: row.expires_at,
+      cancelUrl: returnUrl(env.returnBaseUrl, id, "cancel"),
       description: DESCRIPTION,
     });
   } catch (e) {
-    // 409: another call holds the same Idempotency-key (a double tap). Its row isn't ours to fail.
-    if (e instanceof XenditError && e.status === 409) {
+    // 409: another call holds the same Idempotency-Key (a double tap). Its row isn't ours to fail.
+    if (e instanceof PaymongoError && e.status === 409) {
       deps.log(`${TAG} ${id} create answered 409: another call is creating it`);
       return await reread(deps, rider, id);
     }
-    const reason = e instanceof XenditError ? `xendit ${e.status}` : "xendit error";
+    const reason = e instanceof PaymongoError ? `paymongo ${e.status}` : "paymongo error";
     deps.log(`${TAG} ${id} create failed: ${reason}`);
     await markStartFailed(deps, id, reason);
-    return json({ error: ERRORS.xendit }, 502);
+    return json({ error: ERRORS.provider }, 502);
   }
-  deps.log(`${TAG} ${id} payment request ${payment.id}: ${payment.status}`);
-  if (!payment.checkoutUrl || !payment.checkoutUrl.startsWith("https://")) {
-    deps.log(`${TAG} ${id} payment request ${payment.id} has no https checkout`);
-    await markStartFailed(deps, id, "xendit no checkout");
-    return json({ error: ERRORS.xendit }, 502);
+  deps.log(`${TAG} ${id} checkout session ${session.id}: ${session.status}`);
+  if (!session.checkoutUrl || !session.checkoutUrl.startsWith("https://")) {
+    deps.log(`${TAG} ${id} checkout session ${session.id} has no https checkout`);
+    await markStartFailed(deps, id, "paymongo no checkout");
+    return json({ error: ERRORS.provider }, 502);
   }
 
-  // 3. Service key: store what Xendit returned.
-  const attach = await rest(deps, "rpc/xendit_attach_payment_request", service(deps), {
+  // 3. Service key: store what PayMongo returned. The expiry stays Norte's (a session has none).
+  const attach = await rest(deps, "rpc/payment_attach_checkout", service(deps), {
     method: "POST",
     body: {
       p_topup_id: id,
-      p_payment_request_id: payment.id,
-      p_checkout_url: payment.checkoutUrl,
-      p_expires_at: payment.expiresAt ?? row.expires_at,
+      p_provider_payment_id: session.id,
+      p_checkout_url: session.checkoutUrl,
+      p_expires_at: row.expires_at,
     },
   });
   if (!attach.ok) {
@@ -247,7 +248,7 @@ export async function handleTopup(request: Request, deps: TopupDeps): Promise<Re
       deps.log(`${TAG} ${id} already attached by another call`);
       return await reread(deps, rider, id);
     }
-    // Left pending: a re-tap within 30 s gets the same Xendit request back; later, a new row replaces it.
+    // Left pending: a re-tap gets the same PayMongo session back (same Idempotency-Key); later, a new row replaces it.
     deps.log(`${TAG} ${id} attach failed: ${attach.status}`);
     return json({ error: ERRORS.generic }, 502);
   }
@@ -257,9 +258,9 @@ export async function handleTopup(request: Request, deps: TopupDeps): Promise<Re
 }
 
 async function markStartFailed(deps: TopupDeps, id: string, reason: string): Promise<void> {
-  const res = await rest(deps, "rpc/xendit_mark_start_failed", service(deps), {
+  const res = await rest(deps, "rpc/payment_mark_start_failed", service(deps), {
     method: "POST",
     body: { p_topup_id: id, p_error: reason },
   });
-  if (!res.ok) deps.log(`${TAG} ${id} xendit_mark_start_failed failed: ${res.status}`);
+  if (!res.ok) deps.log(`${TAG} ${id} payment_mark_start_failed failed: ${res.status}`);
 }

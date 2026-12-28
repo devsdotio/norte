@@ -6,8 +6,8 @@ import { PendingTopupsTable, ReviewedTopupsTable } from "@/components/credit/top
 import {
   ReconciliationItemsTable,
   TopupsInReviewTable,
-  XenditTopupsTable,
-} from "@/components/credit/xendit-topups-table";
+  OnlineTopupsTable,
+} from "@/components/credit/online-topups-table";
 import { ListCard } from "@/components/ui/list-card";
 import { EmptyState, Notice } from "@/components/ui/notice";
 import { Tabs } from "@/components/ui/tabs";
@@ -17,16 +17,16 @@ import {
   fetchPendingTopups,
   fetchReviewedTopups,
   fetchTopupsInReview,
-  fetchXenditTopups,
+  fetchOnlineTopups,
   type PaymentSettings,
   type ReconciliationItemRow,
   type TopupRow,
-  type XenditTopupRow,
+  type OnlineTopupRow,
 } from "@/lib/admin/credit";
 import { peso } from "@/components/credit/money";
-import { XenditFilterForm } from "@/components/credit/xendit-filter-form";
+import { OnlineFilterForm } from "@/components/credit/online-filter-form";
 import { manilaDay } from "@/lib/admin/dashboard-series";
-import { parseXenditFilter } from "@/lib/admin/xendit-filter";
+import { parseOnlineFilter } from "@/lib/admin/online-filter";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 export const metadata = { title: "Top-ups" };
@@ -37,35 +37,35 @@ export default async function TopupsPage({
   searchParams: Promise<{ status?: string | string[]; day?: string | string[] }>;
 }) {
   const now = new Date();
-  const filter = parseXenditFilter(await searchParams, now);
+  const filter = parseOnlineFilter(await searchParams, now);
   const filtered = filter.status !== null || filter.day !== null;
   let pending: TopupRow[] = [];
   let reviewed: TopupRow[] = [];
   let settings: PaymentSettings | null = null;
   let loadError: string | null = null;
-  let xendit: XenditTopupRow[] = [];
-  let inReview: XenditTopupRow[] = [];
+  let online: OnlineTopupRow[] = [];
+  let inReview: OnlineTopupRow[] = [];
   let findings: ReconciliationItemRow[] = [];
-  let xenditError: string | null = null;
+  let onlineError: string | null = null;
 
-  // Separate reads: the Xendit sections failing doesn't hide the manual queue.
-  const [manual, online] = await Promise.allSettled([
+  // Separate reads: the online sections failing doesn't hide the manual queue.
+  const [manual, onlineResult] = await Promise.allSettled([
     Promise.all([fetchPendingTopups(), fetchReviewedTopups(), fetchPaymentSettings()]),
-    Promise.all([fetchXenditTopups(filter), fetchTopupsInReview(), fetchOpenReconciliationItems()]),
+    Promise.all([fetchOnlineTopups(filter), fetchTopupsInReview(), fetchOpenReconciliationItems()]),
   ]);
   if (manual.status === "fulfilled") {
     [pending, reviewed, settings] = manual.value;
   } else {
     loadError = friendlyAdminError(manual.reason, "We couldn't load the top-ups. Refresh the page to try again.");
   }
-  if (online.status === "fulfilled") {
-    [xendit, inReview, findings] = online.value;
+  if (onlineResult.status === "fulfilled") {
+    [online, inReview, findings] = onlineResult.value;
   } else {
-    xenditError = friendlyAdminError(online.reason, "We couldn't load the Xendit payments. Refresh the page to try again.");
+    onlineError = friendlyAdminError(onlineResult.reason, "We couldn't load the online payments. Refresh the page to try again.");
   }
 
   const manualOpen = Boolean(settings?.gcashNumber) && settings?.manualTopupsEnabled !== false;
-  const xenditOpen = settings?.xenditTopupsEnabled === true;
+  const onlineOpen = settings?.onlineTopupsEnabled === true;
   const attention = inReview.length + findings.length;
 
   return (
@@ -87,23 +87,23 @@ export default async function TopupsPage({
                 {
                   label: "Needs attention",
                   icon: CircleAlert,
-                  value: xenditError ? "—" : String(attention),
-                  note: "Xendit reviews and findings",
+                  value: onlineError ? "—" : String(attention),
+                  note: "PayMongo reviews and findings",
                   tone: attention > 0 ? "accent" : "default",
                 },
                 {
                   label: "Top-ups",
                   icon: Wallet,
-                  value: manualOpen || xenditOpen ? "Open" : "Closed",
-                  note: `Xendit ${xenditOpen ? "on" : "off"} · manual GCash ${manualOpen ? "on" : "off"}`,
+                  value: manualOpen || onlineOpen ? "Open" : "Closed",
+                  note: `PayMongo ${onlineOpen ? "on" : "off"} · manual GCash ${manualOpen ? "on" : "off"}`,
                 },
               ]
         }
       />
 
-      {settings && !manualOpen && !xenditOpen ? (
+      {settings && !manualOpen && !onlineOpen ? (
         <Notice tone="warning" title="Top-ups are closed" className="mb-4">
-          Riders can&apos;t top up until Pay with GCash (Xendit) or manual GCash is switched on in{" "}
+          Riders can&apos;t top up until Pay online (PayMongo) or manual GCash is switched on in{" "}
           <Link href="/settings" className="font-semibold underline">
             Settings
           </Link>
@@ -111,9 +111,9 @@ export default async function TopupsPage({
           page.
         </Notice>
       ) : null}
-      {xenditError ? (
-        <Notice tone="danger" title="Couldn't load Xendit payments" className="mb-4">
-          {xenditError}
+      {onlineError ? (
+        <Notice tone="danger" title="Couldn't load PayMongo payments" className="mb-4">
+          {onlineError}
         </Notice>
       ) : null}
 
@@ -151,19 +151,19 @@ export default async function TopupsPage({
                 <ListCard
                   icon={CircleAlert}
                   title="Payments that didn't match"
-                  description="Xendit confirmed a different amount, currency or reference, so nothing is credited until you decide. Credit adds the amount Xendit says was paid; Close adds nothing."
-                  error={xenditError}
+                  description="PayMongo confirmed a different amount, currency or reference, so nothing is credited until you decide. Credit adds the amount PayMongo says was paid; Close adds nothing."
+                  error={onlineError}
                   empty={
                     inReview.length === 0 ? <EmptyState icon={ListChecks} title="No payments to review" /> : null
                   }
                 >
                   <TopupsInReviewTable rows={inReview} />
                 </ListCard>
-                {xenditError ? null : (
+                {onlineError ? null : (
                   <ListCard
                     icon={Scale}
                     title="Reconciliation findings"
-                    description="Differences the daily check found between Xendit and Norte. Fix the credit on the Riders page if needed, then resolve the finding with a note."
+                    description="Differences the daily check found between PayMongo and Norte. Fix the credit on the Riders page if needed, then resolve the finding with a note."
                     empty={findings.length === 0 ? <EmptyState icon={Scale} title="Nothing to reconcile" /> : null}
                   >
                     <ReconciliationItemsTable rows={findings} />
@@ -173,25 +173,25 @@ export default async function TopupsPage({
             ),
           },
           {
-            id: "xendit",
+            id: "online",
             icon: <CreditCard />,
-            label: "Xendit payments",
+            label: "PayMongo payments",
             content: (
               <ListCard
                 icon={CreditCard}
-                title="Xendit payments"
-                description={`The latest 100${filtered ? " that match the filter" : ""}. Norte adds the credit once Xendit confirms the payment; there is nothing to approve.`}
-                error={xenditError}
-                toolbar={<XenditFilterForm filter={filter} maxDay={manilaDay(now)} />}
+                title="PayMongo payments"
+                description={`The latest 100${filtered ? " that match the filter" : ""}. Norte adds the credit once PayMongo confirms the payment; there is nothing to approve.`}
+                error={onlineError}
+                toolbar={<OnlineFilterForm filter={filter} maxDay={manilaDay(now)} />}
                 empty={
-                  xendit.length > 0 ? null : filtered ? (
+                  online.length > 0 ? null : filtered ? (
                     <EmptyState icon={SearchX} title="No payments match">Change the status or day, or clear the filter.</EmptyState>
                   ) : (
-                    <EmptyState icon={CreditCard} title="No Xendit payments yet">Payments riders start in the app show up here.</EmptyState>
+                    <EmptyState icon={CreditCard} title="No PayMongo payments yet">Payments riders start in the app show up here.</EmptyState>
                   )
                 }
               >
-                <XenditTopupsTable rows={xendit} />
+                <OnlineTopupsTable rows={online} />
               </ListCard>
             ),
           },

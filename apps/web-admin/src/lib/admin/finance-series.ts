@@ -69,7 +69,7 @@ export function shiftDay(day: string, deltaDays: number): string {
 }
 
 /**
- * Buckets ledger entries, Xendit fees, and manual expenses into `days` consecutive
+ * Buckets ledger entries, PayMongo fees, and manual expenses into `days` consecutive
  * Asia/Manila calendar days ending at `endDay`, oldest first, zero-filled.
  * Matches the accounting rules in `admin_finance_months` (20260110090000).
  */

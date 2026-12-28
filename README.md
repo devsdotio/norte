@@ -121,50 +121,48 @@ In order:
    customer account on another phone; the push should arrive. Edge Functions → send-push → Logs shows each run; waiting or
    failed pushes are in `push_outbox` (`last_error`).
 
-#### Xendit top-ups (GCash through Xendit) — F6.3
+#### Online top-ups through PayMongo (GCash, Maya, QR Ph) — F6.3, ADR-066
 
-**Hosted state (2026-12-26):** migrations on hosted, the three functions deployed, secrets set (test mode),
-webhooks set in Xendit. **Still to do:** `TOPUP_RETURN_BASE_URL` = `https://norte-admin-weld.vercel.app`, the
-`xendit_settings` row (step 5), then switch on (step 6). In Xendit → Settings → Webhooks only **Payment Request
-Status** and **Payment Status** are needed; leave the others empty.
+Riders pay for commission credit on a PayMongo checkout page; Norte adds the credit once its server has fetched
+the checkout from PayMongo and it matches. Norte absorbs PayMongo's fee. Replaces Xendit (ADR-053, its functions are
+gone; old Xendit rows stay as history).
 
-Built but off until the functions, secrets and settings exist (`payment_settings.xendit_topups_enabled`
-stays false; riders use the manual GCash path). Start in Xendit's test mode; switch to live only with a
-live key. In order:
+**Hosted state (2026-12-28):** not deployed. Migration `20260111090000` switches online top-ups **off**; riders use
+the manual GCash path until steps 1–6 are done. Start in PayMongo's test mode; switch to live only with a live key.
 
-0. **Deploy order:** `db push` of the three migrations below **first**, then the web-admin deploy, then any app
-   build or OTA update. The admin reads the new columns and RPCs with no fallback, so an admin deployed before the
-   push breaks the Top-ups page and the manual review path. The app falls back to the old columns (every top-up
-   reads as manual, Pay with GCash stays hidden), but ship it after the push anyway.
-1. **Migrations:** `20260104090000`, `20260104100000`, `20260104110000` (`db push` after `test:db:hosted`).
-2. **Functions:** `npx supabase functions deploy xendit-topup`, then
-   `npx supabase functions deploy xendit-webhook --no-verify-jwt` and
-   `npx supabase functions deploy xendit-reconcile --no-verify-jwt`.
-3. **Secrets** (values from the Xendit dashboard; never commit them):
-   `npx supabase secrets set XENDIT_SECRET_KEY="…" XENDIT_MODE="test" XENDIT_WEBHOOK_TOKEN="…" RECONCILE_SECRET="…" TOPUP_RETURN_BASE_URL="https://<admin site>"`.
-   `TOPUP_RETURN_BASE_URL` is the deployed web-admin, which serves `/pay/return`.
-   `XENDIT_MODE` must match the key (`xnd_development_…` = `test`, `xnd_production_…` = `live`);
-   `RECONCILE_SECRET` is one you pick (16+ characters). `XENDIT_WEBHOOK_TOKEN` is the callback verification
-   token from Xendit → Settings → Webhooks.
-4. **Webhook URL:** in Xendit → Settings → Webhooks, set the payment and payment request notifications to
-   `https://<ref>.supabase.co/functions/v1/xendit-webhook`.
-5. **Cron target:** in the SQL editor (the sweep runs every 10 minutes, the daily check at 03:00 Manila):
-   ```sql
-   insert into public.xendit_settings (function_url, auth_secret)
-   values ('https://<ref>.supabase.co/functions/v1/xendit-reconcile', '<the same RECONCILE_SECRET>');
-   ```
-6. **Switch on:** `payment_settings.xendit_topups_enabled = true` (admin payment settings, which call
-   `admin_set_payment_settings`). Edge Functions →
-   xendit-reconcile → Logs shows each run; runs and findings are in `xendit_reconciliation_runs` / `_items`.
-7. **Re-running a daily check by hand** (a missed or failed 03:00 run, or after fixing a finding). `day` is a
-   finished Manila day; leave it out for yesterday. Items are idempotent, so a re-run doesn't duplicate findings:
+1. **Migration:** `20260111090000_paymongo_topups.sql` (`db push` after `test:db:hosted`). Deploy order: `db push`
+   **first**, then the web-admin deploy (it reads the renamed columns and RPCs), then the app build or OTA update.
+2. **Functions:** `npx supabase functions deploy paymongo-topup`, then
+   `npx supabase functions deploy paymongo-webhook --no-verify-jwt` and
+   `npx supabase functions deploy paymongo-reconcile --no-verify-jwt`.
+   Remove the old ones: `npx supabase functions delete xendit-topup` (and `xendit-webhook`, `xendit-reconcile`).
+3. **Webhook:** in the PayMongo dashboard → Developers → Webhooks, add
+   `https://<ref>.supabase.co/functions/v1/paymongo-webhook` for the event **`checkout_session.payment.paid`** only.
+   Copy its **secret key** (`whsk_…`): that is `PAYMONGO_WEBHOOK_SECRET`.
+4. **Secrets** (never commit them; `TOPUP_RETURN_BASE_URL` and `RECONCILE_SECRET` are already set):
+   `npx supabase secrets set PAYMONGO_SECRET_KEY="sk_test_…" PAYMONGO_MODE="test" PAYMONGO_WEBHOOK_SECRET="whsk_…"`.
+   `PAYMONGO_MODE` must match the key (`sk_test_…` = `test`, `sk_live_…` = `live`); it also picks which part of
+   PayMongo's signature is checked. Then unset the old ones:
+   `npx supabase secrets unset XENDIT_SECRET_KEY XENDIT_MODE XENDIT_WEBHOOK_TOKEN`.
+   `TOPUP_RETURN_BASE_URL` is the admin site (https://norte-express.vercel.app), which serves `/pay/return`.
+5. **Cron target:** the migration repoints `payment_reconcile_settings` (was `xendit_settings`) at
+   `paymongo-reconcile` with the same secret. Check: `select function_url from public.payment_reconcile_settings;`.
+   Jobs `payment-sweep` (every 10 minutes) and `payment-daily` (03:00 Manila) replace `xendit-sweep` / `xendit-daily`.
+6. **Switch on:** Admin → Settings → Payment → **Pay online (PayMongo)**. Edge Functions → paymongo-reconcile → Logs
+   shows each run; runs and findings are in `payment_reconciliation_runs` / `_items` and on the Monitoring page.
+7. **Re-running a daily check by hand** (a missed or failed 03:00 run). `day` is a finished Manila day; leave it
+   out for yesterday. Items are idempotent, so a re-run doesn't duplicate findings:
    ```bash
-   curl -X POST "https://<ref>.supabase.co/functions/v1/xendit-reconcile" \
+   curl -X POST "https://<ref>.supabase.co/functions/v1/paymongo-reconcile" \
      -H "Authorization: Bearer $RECONCILE_SECRET" -H "Content-Type: application/json" \
      -d '{"kind":"daily","day":"YYYY-MM-DD"}'
    ```
-   It answers `{runId, checked, mismatches, errors}`. Xendit's fees are recorded by this daily check, so the
-   dashboard's fee figure for today stays ₱0 until the next day's run.
+   It answers `{runId, checked, mismatches, errors}`.
+
+How it works: a PayMongo checkout session never expires on its own. Norte keeps its own expiry (Settings →
+Online checkout expiry); the sweep expires the session at PayMongo after that, or as soon as the rider cancels, and a
+payment made before then is still credited. Account deletion waits until PayMongo has closed every checkout of the rider.
+The fee is read from the payment (amount − net amount) when it is credited, so the dashboard shows it the same day.
 
 Before pushing a new migration, test it on hosted without applying it:
 
@@ -250,7 +248,7 @@ KYC retention (F1.16, ADR-055) uses the same function and secret: migration `202
 `kyc-purge` (03:47 Manila), which posts `{"job":"kyc"}`. After `db push`, redeploy `purge-photos`; nothing else to set.
 
 Then confirm the `kyc-documents` and `errand-receipts` buckets, the pg_cron jobs
-(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`, `expire-customer-vouchers`, `xendit-sweep`, `xendit-daily`, `photo-purge`, `kyc-purge`) and promote the first admin — see
+(`expire-stale-rider-confirms`, `purge-delivery-quotes`, `push-dispatch`, `push-purge`, `expire-customer-vouchers`, `payment-sweep`, `payment-daily`, `photo-purge`, `kyc-purge`) and promote the first admin — see
 [`supabase/README.md`](./supabase/README.md).
 
 Vouchers (F9.1) need one Vault secret before the welcome claim works — a long random string, never committed:
@@ -270,7 +268,7 @@ never commit them.
 |------|------|
 | `apps/mobile/.env` | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, optional `EXPO_PUBLIC_PROTOTYPE` |
 | `apps/web-admin/.env` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
-| root `.env` | service role, DB password, Xendit keys for scripts/hosted CLI |
+| root `.env` | service role, DB password for scripts/hosted CLI |
 | Edge Function secrets (planned, ADR-035/036) | **Google server key** (Routes, Places) for `road-quote` and `place-search`: set with `npx supabase secrets set`, never in an app file. The **Google browser key** for the map (restricted to Norte's app and admin origins) will go in `EXPO_PUBLIC_*` / `NEXT_PUBLIC_*` |
 
 Only the anon key belongs in `EXPO_PUBLIC_*` / `NEXT_PUBLIC_*`. The service role key is
@@ -286,7 +284,7 @@ pnpm --filter @norte/web-admin dev
 account norte.support), root `apps/web-admin`, functions in Tokyo (`hnd1`, next to Supabase `ap-northeast-1`).
 Every push to `main` deploys it; other branches get preview links. Environment variables live in Vercel → Project →
 Settings: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (public) and `SUPABASE_SERVICE_ROLE_KEY`
-(sensitive, Production + Preview; never in the repo). `/pay/return` (Xendit) must stay public: Vercel's deployment
+(sensitive, Production + Preview; never in the repo). `/pay/return` (PayMongo's return page) must stay public: Vercel's deployment
 protection covers previews only.
 
 Sign in at `/login` with a user whose `profiles.role = 'admin'`

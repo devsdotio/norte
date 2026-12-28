@@ -10,10 +10,10 @@ import {
   pushHealth,
   sortJobs,
   timeAgo,
-  xenditHealth,
+  paymentsHealth,
   type JobRun,
   type PushStats,
-  type XenditStats,
+  type OnlineStats,
 } from "./monitoring-format";
 
 const NOW = new Date("2026-12-26T13:00:00Z");
@@ -135,19 +135,19 @@ describe("pushHealth", () => {
   });
 });
 
-describe("xenditHealth", () => {
+describe("paymentsHealth", () => {
   const run = { startedAt: ago(4 * MIN), finishedAt: ago(4 * MIN), checked: 0, mismatches: 0, error: null };
-  const base: XenditStats = { lastSweep: run, lastDaily: null, openFindings: 0, webhooks24h: {} };
+  const base: OnlineStats = { lastSweep: run, lastDaily: null, openFindings: 0, webhooks24h: {} };
   it("is OK after a recent clean sweep", () => {
-    expect(xenditHealth(base, NOW).tone).toBe("success");
+    expect(paymentsHealth(base, NOW).tone).toBe("success");
   });
   it("says not started before the first sweep", () => {
-    expect(xenditHealth({ ...base, lastSweep: null }, NOW).label).toBe("Not started");
+    expect(paymentsHealth({ ...base, lastSweep: null }, NOW).label).toBe("Not started");
   });
   it("shows a failed check, a late sweep and open findings", () => {
-    expect(xenditHealth({ ...base, lastSweep: { ...run, error: "401" } }, NOW).tone).toBe("danger");
-    expect(xenditHealth({ ...base, lastSweep: { ...run, startedAt: ago(40 * MIN) } }, NOW).label).toBe("Late");
-    expect(xenditHealth({ ...base, openFindings: 2 }, NOW).detail).toBe("2 payment differences waiting on the Top-ups page.");
+    expect(paymentsHealth({ ...base, lastSweep: { ...run, error: "401" } }, NOW).tone).toBe("danger");
+    expect(paymentsHealth({ ...base, lastSweep: { ...run, startedAt: ago(40 * MIN) } }, NOW).label).toBe("Late");
+    expect(paymentsHealth({ ...base, openFindings: 2 }, NOW).detail).toBe("2 payment differences waiting on the Top-ups page.");
   });
 });
 

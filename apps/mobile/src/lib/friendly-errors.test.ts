@@ -140,12 +140,12 @@ describe("friendlyError", () => {
 describe("friendlyError — Pay with GCash (F6.3)", () => {
   const passThrough = [
     "Enter an amount.",
-    "Your GCash payment is still being set up. Try again in a few seconds.",
-    "That payment has ended. Tap Pay with GCash to start again.",
-    "GCash isn't answering. Try again in a minute.",
+    "Your payment is still being set up. Try again in a few seconds.",
+    "That payment has ended. Tap Pay online to start again.",
+    "Online payment isn't answering. Try again in a minute.",
     "Something went wrong starting your payment. Try again.",
-    "GCash reference top-ups are off. Use Pay with GCash.",
-    "Pay with GCash is off. Ask Norte or use a GCash reference.",
+    "GCash reference top-ups are off. Pay online instead.",
+    "Paying online is off. Ask Norte, or send a GCash reference instead.",
     "Top up at least ₱100.",
     "Top up at most ₱5,000 at a time.",
   ];
@@ -161,7 +161,7 @@ describe("friendlyError — Pay with GCash (F6.3)", () => {
 
   it("maps a second open payment before the generic database rule", () => {
     expect(
-      friendlyError('duplicate key value violates unique constraint "rider_credit_topups_one_open_xendit"'),
+      friendlyError('duplicate key value violates unique constraint "rider_credit_topups_one_open_online"'),
     ).toMatch(/GCash payment open/);
   });
 

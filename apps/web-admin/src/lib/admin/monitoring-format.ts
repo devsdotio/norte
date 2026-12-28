@@ -105,13 +105,13 @@ export const JOB_INFO: Record<string, { title: string; what: string }> = {
   "push-purge": { title: "Clean up sent notifications", what: "Deletes notification records finished more than 7 days ago." },
   "expire-customer-vouchers": { title: "Expire vouchers", what: "Marks customer vouchers past their end date as expired." },
   "purge-delivery-quotes": { title: "Clean up fare quotes", what: "Deletes old delivery fee quotes." },
-  "xendit-sweep": {
+  "payment-sweep": {
     title: "Check waiting GCash payments",
-    what: "Asks Xendit about top-ups still waiting, so a lost webhook can't leave a rider uncredited.",
+    what: "Asks PayMongo about checkouts not closed yet, so a lost webhook can't leave a rider uncredited, and closes ones that ended.",
   },
-  "xendit-daily": {
+  "payment-daily": {
     title: "Daily payment check",
-    what: "Compares Xendit's payments with Norte's ledger and lists any difference on the Top-ups page.",
+    what: "Checks yesterday's credited payments against PayMongo and lists any difference on the Top-ups page.",
   },
   "photo-purge": { title: "Remove old order photos", what: "Removes order and chat photos 90 days after the errand ended." },
   "kyc-purge": { title: "Remove old rider KYC", what: "Removes KYC files and details 12 months after a rider was deactivated." },
@@ -210,7 +210,7 @@ export function pushHealth(p: PushStats, now: Date): Health {
   return { tone: "success", label: "OK" };
 }
 
-/* ----------------------------------------------------------------- xendit */
+/* --------------------------------------------------------------- payments */
 
 export type ReconcileRun = {
   startedAt: string;
@@ -220,7 +220,7 @@ export type ReconcileRun = {
   error: string | null;
 };
 
-export type XenditStats = {
+export type OnlineStats = {
   lastSweep: ReconcileRun | null;
   lastDaily: ReconcileRun | null;
   openFindings: number;
@@ -231,7 +231,7 @@ export type XenditStats = {
 /** The sweep runs every 10 minutes; past this it has missed two. */
 const SWEEP_LATE_MS = 25 * MINUTE;
 
-export function xenditHealth(x: XenditStats, now: Date): Health {
+export function paymentsHealth(x: OnlineStats, now: Date): Health {
   if (!x.lastSweep) return { tone: "neutral", label: "Not started", detail: "No payment check has run yet." };
   if (x.lastSweep.error) return { tone: "danger", label: "Check failed", detail: x.lastSweep.error };
   if (x.lastDaily?.error) return { tone: "danger", label: "Daily check failed", detail: x.lastDaily.error };
@@ -249,7 +249,7 @@ export function xenditHealth(x: XenditStats, now: Date): Health {
 }
 
 /** Webhook outcomes in words; unlisted outcomes keep their code. */
-/** Outcomes recorded by xendit-webhook (webhook.ts) and xendit_settle_payment (20260104100000). */
+/** Outcomes recorded by paymongo-webhook (webhook.ts) and payment_settle_topup (20260111090000). */
 export const WEBHOOK_OUTCOME_LABEL: Record<string, string> = {
   credited: "Paid and credited to a rider",
   review: "Held for review (amount or reference didn't match)",
@@ -259,7 +259,7 @@ export const WEBHOOK_OUTCOME_LABEL: Record<string, string> = {
   unchanged: "Already handled before",
   unknown: "Not a Norte payment (ignored)",
   ignored: "Event type Norte doesn't use",
-  error: "Couldn't process; Xendit retries it",
+  error: "Couldn't process; PayMongo retries it",
   not_processed: "Not processed yet",
 };
 

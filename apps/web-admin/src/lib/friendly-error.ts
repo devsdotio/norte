@@ -33,13 +33,13 @@ const KNOWN: readonly [RegExp, string][] = [
   [/case not found/i, "We couldn't find that case. Refresh the page to see the latest."],
   [/errand not found/i, "We couldn't find that errand. Refresh the page to see the latest."],
   [/top-up not found/i, "We couldn't find that top-up. Refresh the page to see the latest."],
-  // F6.3 (20260104090000): the manual approve's verified amount, and Xendit rows.
+  // F6.3 (20260104090000): the manual approve's verified amount, and PayMongo rows.
   [/doesn't match the rider's amount/i,
     "That doesn't match the rider's amount. Reject it with a reason, or ask the rider."],
-  [/xendit top-ups are added automatically/i,
-    "Xendit top-ups are added automatically when Xendit confirms the payment. Nothing to approve here."],
+  [/online top-ups are added automatically/i,
+    "Online top-ups are added automatically when PayMongo confirms the payment. Nothing to approve here."],
   [/payment expiry between/i, "Set the payment expiry between 10 and 1,440 minutes."],
-  // F6.3 (20260104100000): resolving a Xendit top-up in review, and reconciliation findings.
+  // F6.3 (20260104100000): resolving a PayMongo top-up in review, and reconciliation findings.
   [/add the credit or close it without credit/i, "Choose to add the credit or close it without credit."],
   [/write a note of at least 10 characters/i, "Write a note of at least 10 characters."],
   [/keep the note under 500 characters/i, "Keep the note under 500 characters."],

@@ -1,6 +1,6 @@
 /*
- * The Top-ups page's Xendit list filter, read from the URL. Pure, so it is
- * unit-tested (xendit-filter.test.ts). Anything unexpected is dropped, never
+ * The Top-ups page's online-payments list filter, read from the URL. Pure, so it is
+ * unit-tested (online-filter.test.ts). Anything unexpected is dropped, never
  * passed to a query.
  */
 import { isTopupStatus, type TopupStatus } from "@norte/shared";
@@ -11,7 +11,7 @@ const MANILA_OFFSET = "+08:00";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export type XenditFilter = {
+export type OnlineFilter = {
   status: TopupStatus | null;
   /** A Manila calendar day, "2026-12-20". */
   day: string | null;
@@ -31,7 +31,7 @@ function validDay(value: string, now: Date): boolean {
   return value <= manilaDay(now);
 }
 
-export function parseXenditFilter(params: Params, now: Date): XenditFilter {
+export function parseOnlineFilter(params: Params, now: Date): OnlineFilter {
   const status = typeof params.status === "string" && isTopupStatus(params.status) ? params.status : null;
   const day = typeof params.day === "string" && validDay(params.day, now) ? params.day : null;
   if (day === null) {

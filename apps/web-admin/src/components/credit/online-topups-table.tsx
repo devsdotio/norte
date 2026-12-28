@@ -10,49 +10,49 @@ import { TableFrame, rowActions, tableBody, tableHead } from "@/components/ui/ta
 import {
   reconciliationItemLabel,
   type ReconciliationItemRow,
-  type XenditTopupRow,
+  type OnlineTopupRow,
 } from "@/lib/admin/credit";
 import { formatPhone } from "@/lib/utils";
 
 import { peso, when } from "./money";
 import { ReconciliationResolveControl } from "./reconciliation-resolve-control";
 import { TopupResolveControl } from "./topup-resolve-control";
-import { canCreditReview, topupStatusTone } from "./xendit-topup";
+import { canCreditReview, topupStatusTone } from "./online-topup";
 
 function optionalPeso(centavos: number | null): string {
   return centavos === null ? "—" : peso(centavos);
 }
 
-function paidAmount(row: XenditTopupRow): string {
+function paidAmount(row: OnlineTopupRow): string {
   if (row.paidAmountCentavos === null) return "—";
   return row.paidCurrency !== null && row.paidCurrency !== "PHP"
     ? `${centavosToPhp(row.paidAmountCentavos).toFixed(2)} ${row.paidCurrency}`
     : peso(row.paidAmountCentavos);
 }
 
-/** Xendit's paid amount differs from the request or wasn't in PHP. */
-function paidDiffers(row: XenditTopupRow): boolean {
+/** PayMongo's paid amount differs from the request or wasn't in PHP. */
+function paidDiffers(row: OnlineTopupRow): boolean {
   if (row.paidAmountCentavos === null) return false;
   const otherCurrency = row.paidCurrency !== null && row.paidCurrency !== "PHP";
   return row.paidAmountCentavos !== row.amountCentavos || otherCurrency;
 }
 
-function Paid({ row }: { row: XenditTopupRow }) {
+function Paid({ row }: { row: OnlineTopupRow }) {
   if (!paidDiffers(row)) return null;
   return <span className="block text-xs font-normal text-warning">paid {paidAmount(row)}</span>;
 }
 
-/** The latest Xendit payments, newest first (F6.3). Credited by Norte on Xendit's confirmation; nothing to approve. */
-export function XenditTopupsTable({ rows }: { rows: XenditTopupRow[] }) {
+/** The latest PayMongo payments, newest first (F6.3). Credited by Norte on PayMongo's confirmation; nothing to approve. */
+export function OnlineTopupsTable({ rows }: { rows: OnlineTopupRow[] }) {
   return (
-    <TableFrame minWidth={860} label="Xendit payments">
+    <TableFrame minWidth={860} label="PayMongo payments">
       <thead className={tableHead}>
         <tr>
           <th>Rider</th>
           <th>Started</th>
           <th>Status</th>
           <th className="text-right">Amount</th>
-          <th className="text-right">Xendit fee</th>
+          <th className="text-right">PayMongo fee</th>
         </tr>
       </thead>
       <tbody className={tableBody}>
@@ -83,7 +83,7 @@ export function XenditTopupsTable({ rows }: { rows: XenditTopupRow[] }) {
                           note: paidDiffers(row) ? "not the same amount" : row.paidAmountCentavos === null ? "not paid yet" : "matches",
                           tone: paidDiffers(row) ? "warning" : row.paidAmountCentavos === null ? "default" : "success",
                         },
-                        { icon: Percent, label: "Xendit fee", value: optionalPeso(row.feeCentavos), note: "Norte pays" },
+                        { icon: Percent, label: "PayMongo fee", value: optionalPeso(row.feeCentavos), note: "Norte pays" },
                       ]}
                     />
                     <Details
@@ -93,9 +93,9 @@ export function XenditTopupsTable({ rows }: { rows: XenditTopupRow[] }) {
                         ["Paid", row.paidAt ? when(row.paidAt) : "—", CalendarCheck],
                         ["Note", row.resolvedNote],
                         [
-                          "Xendit payment",
-                          row.paymentRequestId ? (
-                            <span key="id" className="break-all font-mono text-xs">{row.paymentRequestId}</span>
+                          "PayMongo payment",
+                          row.providerPaymentId ? (
+                            <span key="id" className="break-all font-mono text-xs">{row.providerPaymentId}</span>
                           ) : null,
                           Hash,
                         ],
@@ -130,10 +130,10 @@ export function XenditTopupsTable({ rows }: { rows: XenditTopupRow[] }) {
   );
 }
 
-/** Xendit payments in review: confirmed, but with something that didn't match. Not credited until ops decides. */
-export function TopupsInReviewTable({ rows }: { rows: XenditTopupRow[] }) {
+/** PayMongo payments in review: confirmed, but with something that didn't match. Not credited until ops decides. */
+export function TopupsInReviewTable({ rows }: { rows: OnlineTopupRow[] }) {
   return (
-    <TableFrame minWidth={860} label="Xendit payments to review">
+    <TableFrame minWidth={860} label="PayMongo payments to review">
       <thead className={tableHead}>
         <tr>
           <th>Started</th>
@@ -160,8 +160,8 @@ export function TopupsInReviewTable({ rows }: { rows: XenditTopupRow[] }) {
               <Badge tone="warning" className="whitespace-normal">
                 {row.flag ?? "Not said"}
               </Badge>
-              {row.paymentRequestId ? (
-                <span className="mt-0.5 block font-mono text-[11px] text-ink-muted">{row.paymentRequestId}</span>
+              {row.providerPaymentId ? (
+                <span className="mt-0.5 block font-mono text-[11px] text-ink-muted">{row.providerPaymentId}</span>
               ) : null}
             </td>
             <td className={rowActions}>
@@ -187,8 +187,8 @@ export function ReconciliationItemsTable({ rows }: { rows: ReconciliationItemRow
         <tr>
           <th>Found</th>
           <th>Finding</th>
-          <th>Xendit payment</th>
-          <th className="text-right">Xendit</th>
+          <th>PayMongo payment</th>
+          <th className="text-right">PayMongo</th>
           <th className="text-right">Norte</th>
           <th>
             <span className="sr-only">Actions</span>
@@ -202,8 +202,8 @@ export function ReconciliationItemsTable({ rows }: { rows: ReconciliationItemRow
             <td>
               <Badge tone="warning">{row.kind ? reconciliationItemLabel[row.kind] : row.rawKind}</Badge>
             </td>
-            <td className="font-mono text-[11px] text-ink-muted">{row.paymentRequestId ?? "—"}</td>
-            <td className="text-right font-semibold tabular-nums">{optionalPeso(row.xenditAmountCentavos)}</td>
+            <td className="font-mono text-[11px] text-ink-muted">{row.providerPaymentId ?? "—"}</td>
+            <td className="text-right font-semibold tabular-nums">{optionalPeso(row.providerAmountCentavos)}</td>
             <td className="text-right font-semibold tabular-nums">{optionalPeso(row.norteAmountCentavos)}</td>
             <td className={rowActions}>
               <ReconciliationResolveControl

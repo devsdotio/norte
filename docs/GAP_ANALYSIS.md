@@ -26,7 +26,7 @@ Snapshot after consolidating `details.md` / `features.md` / `suggestions.md`.
 | No DB optimization / scale playbook | High | **`docs/DATABASE.md`** + **`docs/SCALABILITY.md`** (ADR-014, ADR-015) |
 | Dispatch race conditions | High | Spec in `ARCHITECTURE.md`; implement in F5.2 |
 | Offline conflict resolution | Medium | F5.4 needs sync protocol ADR |
-| Financial idempotency | High | Xendit webhooks + ledger before F6.2 prod |
+| Financial idempotency | High | PayMongo webhooks + ledger before F6.2 prod |
 | Maps cost / provider TBD | Medium | ADR-003 interface only |
 | CI/CD | Low | **`.github/workflows/ci.yml`** — typecheck + `@norte/shared` tests; lint/E2E later |
 | Observability | Medium | Sentry not configured |

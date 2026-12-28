@@ -52,12 +52,12 @@ export async function adjustRiderCreditAction(
   return run(() => adjustRiderCredit(riderId, amountCentavos, reason), ["/riders"]);
 }
 
-/** Norte's GCash details, the credit limits, and the top-up switches and Xendit expiry (F6.3). */
+/** Norte's GCash details, the credit limits, and the top-up switches and PayMongo expiry (F6.3). */
 export async function savePaymentSettingsAction(input: PaymentSettingsInput): Promise<CreditActionResult> {
   return run(() => savePaymentSettings(input), ["/settings", "/topups"]);
 }
 
-/** F6.3 — credit a Xendit top-up in review (the paid amount), or close it without credit; a note either way. */
+/** F6.3 — credit a PayMongo top-up in review (the paid amount), or close it without credit; a note either way. */
 export async function resolveTopupReviewAction(
   topupId: string,
   credit: boolean,

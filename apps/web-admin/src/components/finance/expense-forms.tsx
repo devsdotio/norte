@@ -46,7 +46,7 @@ function AddDialog({ today, initialDate, onClose }: AddProps & { onClose: () => 
     <FormDialog
       icon={<ReceiptText />}
       title="Add an expense"
-      description="Vouchers and Xendit fees are added automatically. Don't enter them here."
+      description="Vouchers and payment provider fees are added automatically. Don't enter them here."
       submitLabel="Save expense"
       canSubmit={parsed.expense != null}
       problem={form.amountPhp.trim() !== "" ? parsed.error : null}

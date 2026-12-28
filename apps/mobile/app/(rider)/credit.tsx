@@ -38,16 +38,16 @@ import { pesoFromCentavos } from "@/features/shared/money";
 import { useAuth } from "@/lib/auth-context";
 import { haptics } from "@/lib/haptics";
 import {
-  XENDIT_TOPUP_POLL_MS,
-  cancelXenditTopup,
+  ONLINE_TOPUP_POLL_MS,
+  cancelOnlineTopup,
   fetchCreditHistory,
   fetchCreditSummary,
   fetchOwnTopups,
   fetchTopup,
   fetchTopupSettings,
-  openXenditCheckout,
+  openOnlineCheckout,
   requestTopup,
-  startXenditTopup,
+  startOnlineTopup,
   topupPollStep,
   type CreditLedgerRow,
   type CreditSummaryWithMethods,
@@ -61,10 +61,10 @@ import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 type Tab = "add" | "topups" | "history";
 
-/** An unpaid Pay with GCash payment whose checkout still works. */
+/** An unpaid online payment whose checkout still works. */
 function canContinueToGcash(row: TopupRequestRow, now: number): boolean {
   return (
-    row.method === "xendit" &&
+    row.method !== "gcash_manual" &&
     row.status === "pending" &&
     row.checkoutUrl != null &&
     (row.expiresAt == null || Date.parse(row.expiresAt) > now)
@@ -86,15 +86,15 @@ function amountProblem(input: string, settings: TopupSettings | null): string | 
 
 type Watching = { id: string; startedAt: number };
 
-/** Start watching a top-up now (the poll stops XENDIT_TOPUP_POLL_MAX_MS later). */
+/** Start watching a top-up now (the poll stops ONLINE_TOPUP_POLL_MAX_MS later). */
 function watchFromNow(id: string): Watching {
   return { id, startedAt: Date.now() };
 }
 
 /**
- * Commission credit (ADR-028, F6.3 / F6.4): balance, top up with Pay with GCash (Xendit) or by sending GCash and
+ * Commission credit (ADR-028, F6.3 / F6.4): balance, top up with Pay online (PayMongo: GCash, Maya or QR Ph) or by sending GCash and
  * entering the reference (manual, no screenshot), the rider's top-ups and the credit history, one tab each; a row
- * opens its details in a sheet. Ops switches each way on or off (`rider_credit_summary.xendit_enabled` /
+ * opens its details in a sheet. Ops switches each way on or off (`rider_credit_summary.online_enabled` /
  * `manual_enabled`).
  */
 export default function RiderCreditScreen() {
@@ -123,7 +123,7 @@ export default function RiderCreditScreen() {
   const [reference, setReference] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
-  // Pay with GCash
+  // Pay online
   const [payAmount, setPayAmount] = useState("");
   const [starting, setStarting] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
@@ -172,14 +172,14 @@ export default function RiderCreditScreen() {
   );
 
   // F6.3 — after opening a checkout, check the top-up every few seconds until it leaves `pending`, for at most
-  // XENDIT_TOPUP_POLL_MAX_MS. Only while this screen is focused and the app is in front; one request at a time
+  // ONLINE_TOPUP_POLL_MAX_MS. Only while this screen is focused and the app is in front; one request at a time
   // (same guard as the fastest-rider poll in (customer)/request.tsx).
   useFocusEffect(
     useCallback(() => {
       if (!watching) return;
       let live = true;
       let inFlight = false;
-      // The window restarts whenever the rider comes back to the app (e.g. after a long time in GCash), and is
+      // The window restarts whenever the rider comes back to the app (e.g. after a long time in the payment app), and is
       // only checked after a fetch, so the app always looks once before giving up.
       let windowStart = watching.startedAt;
       const poll = async () => {
@@ -213,7 +213,7 @@ export default function RiderCreditScreen() {
         void load();
       };
       void poll();
-      const timer = setInterval(() => void poll(), XENDIT_TOPUP_POLL_MS);
+      const timer = setInterval(() => void poll(), ONLINE_TOPUP_POLL_MS);
       const sub = AppState.addEventListener("change", (next) => {
         if (next !== "active") return;
         windowStart = Date.now();
@@ -233,28 +233,28 @@ export default function RiderCreditScreen() {
     setRefreshing(false);
   }
 
-  const xenditOn = summary?.xenditEnabled === true;
+  const onlineOn = summary?.onlineEnabled === true;
   const manualOn = summary?.manualEnabled === true;
-  const bothOff = summary != null && !xenditOn && !manualOn;
+  const bothOff = summary != null && !onlineOn && !manualOn;
 
-  // Pay with GCash
+  // Pay online
   const payCentavos = topupAmountCentavos(payAmount);
   const payAmountError = amountProblem(payAmount, settings);
-  const canPay = xenditOn && settings != null && payAmount.trim() !== "" && !payAmountError && !starting;
+  const canPay = onlineOn && settings != null && payAmount.trim() !== "" && !payAmountError && !starting;
 
   async function onPay() {
     if (!canPay) return;
     setStarting(true);
     setPayError(null);
     setPayNote(null);
-    const result = await startXenditTopup(payCentavos);
+    const result = await startOnlineTopup(payCentavos);
     if (result.error || !result.topupId || !result.checkoutUrl) {
       setStarting(false);
       haptics.error();
       setPayError(result.error ?? "We couldn't start your GCash payment. Please try again.");
       return;
     }
-    const opened = await openXenditCheckout(result.checkoutUrl);
+    const opened = await openOnlineCheckout(result.checkoutUrl);
     setStarting(false);
     setWatching(watchFromNow(result.topupId));
     if (opened.error) {
@@ -263,7 +263,7 @@ export default function RiderCreditScreen() {
       setPayNote(
         PROTOTYPE_MODE
           ? "Prototype: no GCash opens. The payment is marked paid in a few seconds."
-          : "Finish paying in GCash, then come back here. Your credit is added once GCash confirms.",
+          : "Finish paying, then come back here. Your credit is added once the payment is confirmed.",
       );
       setPayAmount("");
     }
@@ -284,7 +284,7 @@ export default function RiderCreditScreen() {
     if (!selectedTopup?.checkoutUrl || rowBusy) return;
     setRowBusy("continue");
     setTopupError(null);
-    const opened = await openXenditCheckout(selectedTopup.checkoutUrl);
+    const opened = await openOnlineCheckout(selectedTopup.checkoutUrl);
     setRowBusy(null);
     if (opened.error) {
       setTopupError(opened.error);
@@ -300,7 +300,7 @@ export default function RiderCreditScreen() {
     const { id, amountCentavos: amountToCancel } = selectedTopup;
     setRowBusy("cancel");
     setTopupError(null);
-    const result = await cancelXenditTopup(id);
+    const result = await cancelOnlineTopup(id);
     if (result.error) {
       setRowBusy(null);
       haptics.error();
@@ -435,8 +435,8 @@ export default function RiderCreditScreen() {
               </View>
             ) : null}
 
-            {xenditOn ? (
-              <Section title="Pay with GCash" hint="Your credit is added once GCash confirms.">
+            {onlineOn ? (
+              <Section title="Pay online" hint="GCash, Maya or QR Ph. Your credit is added once the payment is confirmed.">
                 <Card style={styles.stack}>
                   <TextField
                     label="Amount"
@@ -453,7 +453,7 @@ export default function RiderCreditScreen() {
                   />
                   <KitButton
                     variant="accent"
-                    label="Pay with GCash"
+                    label="Pay online"
                     icon="wallet-outline"
                     onPress={() => void onPay()}
                     loading={starting}
@@ -473,7 +473,7 @@ export default function RiderCreditScreen() {
 
             {manualOn && !(settings && !topupsOpen) ? (
               <Section
-                title={xenditOn ? "Or send GCash yourself" : "Send GCash to Norte"}
+                title={onlineOn ? "Or send GCash yourself" : "Send GCash to Norte"}
                 hint="Then tell us the amount and reference number."
               >
                 <Card style={styles.stack}>
@@ -506,7 +506,7 @@ export default function RiderCreditScreen() {
                     hint="Norte matches this number in its GCash history before adding your credit."
                   />
                   <KitButton
-                    variant={xenditOn ? "outline" : "accent"}
+                    variant={onlineOn ? "outline" : "accent"}
                     label="Send for approval"
                     icon="send"
                     onPress={() => void onSend()}
