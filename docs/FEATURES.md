@@ -39,7 +39,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F2.4 | Settlement mode selector & eligibility (`PAYMENTS.md`) — pay-the-store choice on Pabili built; over-float warning and prefund open | Customer / System | 1 | [~] |
 | F2.5 | Receipt capture & purchased status | Rider | 1 | [x] |
 | F2.6 | Door settlement (goods actual + delivery fee; COD) | Customer / Rider | 1 | [x] |
-| F2.7 | Store list + search: "anywhere" default, recent stores, ops-checked `stores`, Google search on tap, customer-added stores reviewed by ops (ADR-037; merchant seed) | Customer / Admin | 1 | [ ] |
+| F2.7 | Store list + search: "anywhere" default, recent stores, ops-checked `stores`, Google search on tap, customer-added stores reviewed by ops (ADR-037; merchant seed) | Customer / Admin | 1 | [~] |
 | F2.8 | "Fastest rider": offer to the closest eligible riders, first to accept wins (ADR-027) — built, migration `20251230090000` on hosted 2026-12-20 | Customer / Rider | 1 | [~] |
 | F2.9 | Pabili service fee by item-budget band, set per zone, 100% to rider (ADR-029) | Customer / Admin | 1 | [x] |
 

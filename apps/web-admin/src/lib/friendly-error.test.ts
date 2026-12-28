@@ -80,3 +80,17 @@ describe("friendlyAdminError", () => {
     expect(friendlyAdminError(new Error(""), FALLBACK)).toBe(FALLBACK);
   });
 });
+
+describe("friendlyAdminError for the store directory (F2.7)", () => {
+  it("explains a store that is gone and passes the RPCs' own sentences through", () => {
+    expect(friendlyAdminError(new Error("store not found"), FALLBACK)).toMatch(/couldn't find that store/);
+    for (const message of [
+      "That pin is outside every service zone.",
+      "This store was merged into another one. Edit that one instead.",
+      "Merge into a listed store.",
+      "Both stores must be in the same zone.",
+    ]) {
+      expect(friendlyAdminError(new Error(message), FALLBACK)).toBe(message);
+    }
+  });
+});

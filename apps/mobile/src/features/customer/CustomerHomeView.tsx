@@ -60,6 +60,7 @@ import {
   StoreStep,
   type DropoffStepProps,
   type ItemPhotosProps,
+  type StoreStepProps,
 } from "./order/OrderSteps";
 import { ORDER_STEPS, ORDER_STEP_TITLES, REVIEW_STEP, type OrderStep } from "./order/order-steps";
 
@@ -185,6 +186,8 @@ export type CustomerHomeViewProps = {
     photos: ItemPhotosProps;
     dropoff: Omit<DropoffStepProps, "dropoffPin" | "landmark" | "onLandmark">;
     categoryLabel: string;
+    /** F2.7 — the store directory on the store step. */
+    store?: StoreStepProps["store"];
   } | null;
 };
 
@@ -464,6 +467,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           delivery={p.delivery}
           storeName={form.pickupHint}
           onStoreName={form.onPickupHint}
+          store={stepper.store ?? null}
           payment={p.payment ? { choice: p.payment.choice, onChoice: p.payment.onChoice } : null}
         />
       ) : null}

@@ -51,6 +51,7 @@
 | Suki (ADR-045) | **Built, on hosted 2026-12-14.** The customer may save a rider as suki after **3** delivered errands together (counted errands once F9.4 exists); at most **10** per customer. The rider list stays nearest first. Numbers in `@norte/shared` `SUKI` |
 | Counted errand (ADR-039) | Drop-off photo, Pabili goods ≥ **₱50**, ≤ **2** a day per customer–rider pair, neither side suspended |
 | Problem reports (F7.4) | Customer only, within **48 hours** of delivery (`problemReportWindowHours`); one per errand; up to **3** photos; note 5–500 chars; ops reason 10–500 chars. The errand stays delivered; Norte moves no money (a refund is the rider paying back, recorded). |
+| Store directory (F2.7) | A customer adds at most **5** stores a day (`STORE_RULES.customerAddsPerDay`); a picked store's pin must be within **150 m** of the errand's store pin (`pinMatchesStore`); up to **5** recent stores. Name 2–80 chars, landmark ≤ 200, hours ≤ 80. Customer stores stay pending (only they see them) until ops list them. |
 | Ratings (ADR-040) | **Planned.** 1–5 both ways within **7 days** of delivery; averages shown after **5**; "Top rider" ≥ **4.7** over the last **30**, ≥ **20** ratings, no rider-at-fault cancel in **30 days**; ≤ **2** stars → ops list |
 
 ## Auth & trust (Phase 1)
