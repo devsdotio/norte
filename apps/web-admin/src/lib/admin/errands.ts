@@ -8,6 +8,7 @@ import {
 } from "@/lib/admin/errand-list";
 import { allRows } from "@/lib/admin/paged";
 import { receiptView, type ReceiptView } from "@/lib/admin/receipt-row";
+import { sellerProofView, type SellerProofView } from "@/lib/admin/seller-proof-row";
 import { assertAdmin } from "@/lib/admin/session";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -189,6 +190,40 @@ export async function fetchReceipts(errandIds: string[]): Promise<Map<string, Re
     );
   }
   return receipts;
+}
+
+/**
+ * Padeliver seller-paid proofs by errand id (F3.4): the customer's payment screenshot and/or note. Only errands
+ * that have one are in the map. Screenshot links last an hour; a refresh renews them.
+ */
+export async function fetchSellerProofs(errandIds: string[]): Promise<Map<string, SellerProofView>> {
+  await assertAdmin();
+  const proofs = new Map<string, SellerProofView>();
+  if (errandIds.length === 0) return proofs;
+  const supabase = createServiceClient();
+  const parts = await Promise.all(
+    chunks(errandIds, 100).map((ids) =>
+      supabase.from("errand_seller_proofs").select("errand_id, storage_path, note").in("errand_id", ids),
+    ),
+  );
+  const failed = parts.find((part) => part.error);
+  if (failed?.error) {
+    throw new Error(failed.error.message);
+  }
+  const data = parts.flatMap((part) => part.data ?? []);
+  if (data.length === 0) return proofs;
+
+  const paths = data.map((row) => row.storage_path as string | null).filter((p): p is string => p != null);
+  const signed = paths.length > 0 ? await supabase.storage.from("job-proofs").createSignedUrls(paths, 60 * 60) : null;
+  const byPath = new Map((signed?.data ?? []).map((s) => [s.path, s.signedUrl]));
+  for (const row of data) {
+    const path = (row.storage_path as string | null) ?? null;
+    proofs.set(
+      row.errand_id as string,
+      sellerProofView((row.note as string | null) ?? null, path, path ? byPath.get(path) || null : null),
+    );
+  }
+  return proofs;
 }
 
 /**

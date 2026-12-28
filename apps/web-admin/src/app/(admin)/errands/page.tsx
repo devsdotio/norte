@@ -29,11 +29,12 @@ import { Tabs } from "@/components/ui/tabs";
 import { fetchPendingBudgetRequests } from "@/lib/admin/budget-requests";
 import { isOpenErrandStatus, RECENT_ERRANDS_SHOWN } from "@/lib/admin/errand-list";
 import { fetchOpenMessageReports } from "@/lib/admin/errand-chat";
-import { fetchOpenCancelCases, fetchOpsErrands, fetchReceipts } from "@/lib/admin/errands";
+import { fetchOpenCancelCases, fetchOpsErrands, fetchReceipts, fetchSellerProofs } from "@/lib/admin/errands";
 import { fetchOpenHandoffReviews } from "@/lib/admin/handoff-reviews";
 import { matchesQuery, queryParam } from "@/lib/admin/list-search";
 import { fetchDropoffPhotoUrls, fetchOpenPinReports } from "@/lib/admin/pin-reports";
 import { fetchOpenProblemReports } from "@/lib/admin/problem-reports";
+import type { SellerProofView } from "@/lib/admin/seller-proof-row";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 /** The status filter, in the order the select shows it. */
@@ -116,6 +117,16 @@ export default async function ErrandsPage({
   ];
   const receiptMap = await fetchReceipts(receiptIds).catch(() => null);
   const receipts = Object.fromEntries(receiptMap ?? []);
+  // F3.4: Padeliver seller-paid proofs, for the errand sheet and the problem reports. Only Padelivers can have one.
+  const sellerProofIds = [
+    ...new Set([
+      ...rows.filter((r) => r.kind === "padeliver").map((r) => r.id),
+      ...openProblems.map((r) => r.errandId),
+    ]),
+  ];
+  const sellerProofs = Object.fromEntries(
+    await fetchSellerProofs(sellerProofIds).catch(() => new Map<string, SellerProofView>()),
+  );
 
   const waiting =
     openCases.length +
@@ -226,7 +237,7 @@ export default async function ErrandsPage({
                 {filtered && shown.length === 0 && rows.length > 0 ? (
                   <NoMatches action="/errands">Try another name or place, or show all statuses.</NoMatches>
                 ) : (
-                  <ErrandsTable rows={shown} photoUrls={photoUrls} receipts={receipts} />
+                  <ErrandsTable rows={shown} photoUrls={photoUrls} receipts={receipts} sellerProofs={sellerProofs} />
                 )}
               </TableCard>
             ),
@@ -264,6 +275,7 @@ export default async function ErrandsPage({
                 <ProblemReportsTable
                   rows={openProblems}
                   dropoffPhotos={problemDropoffs}
+                  sellerProofs={sellerProofs}
                   receiptPhotos={Object.fromEntries(openProblems.map((r) => [r.errandId, receipts[r.errandId]?.url ?? null]))}
                 />
               </ListCard>

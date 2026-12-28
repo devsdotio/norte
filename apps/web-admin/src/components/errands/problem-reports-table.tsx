@@ -1,9 +1,10 @@
 import { problemKindLabel } from "@norte/shared";
 
-import { ImageIcon, MessageSquare, Receipt } from "lucide-react";
+import { ImageIcon, MessageSquare, Receipt, Wallet } from "lucide-react";
 import Link from "next/link";
 
 import type { ProblemReportRow } from "@/lib/admin/problem-reports";
+import type { SellerProofView } from "@/lib/admin/seller-proof-row";
 import { peso, when } from "@/components/credit/money";
 import { Badge } from "@/components/ui/badge";
 import { Person, Phone, cellLink } from "@/components/ui/details";
@@ -20,10 +21,13 @@ export function ProblemReportsTable({
   rows,
   dropoffPhotos = {},
   receiptPhotos = {},
+  sellerProofs = {},
 }: {
   rows: ProblemReportRow[];
   dropoffPhotos?: Record<string, string>;
   receiptPhotos?: Record<string, string | null>;
+  /** Padeliver seller-paid proofs by errand id (F3.4). */
+  sellerProofs?: Record<string, SellerProofView>;
 }) {
   return (
     <TableFrame minWidth={1040} label="Problem reports">
@@ -73,6 +77,11 @@ export function ProblemReportsTable({
             <td className="max-w-[16rem] text-xs">
               {row.description ? <span className="block">{row.description}</span> : null}
               <span className="block text-ink-muted">{row.dropoffLandmark}</span>
+              {sellerProofs[row.errandId]?.note ? (
+                <span className="mt-1 block">Paid the shop: &ldquo;{sellerProofs[row.errandId]?.note}&rdquo;</span>
+              ) : sellerProofs[row.errandId]?.screenshotGone ? (
+                <span className="mt-1 block text-ink-muted">Paid-the-shop screenshot no longer available</span>
+              ) : null}
               {row.receiptGoodsCentavos != null ? (
                 <span className="mt-1 block">Receipt {peso(row.receiptGoodsCentavos)}</span>
               ) : null}
@@ -87,6 +96,12 @@ export function ProblemReportsTable({
                   <a className={cellLink} href={dropoffPhotos[row.errandId]} target="_blank" rel="noreferrer">
                     <ImageIcon aria-hidden />
                     Drop-off photo
+                  </a>
+                ) : null}
+                {sellerProofs[row.errandId]?.url ? (
+                  <a className={cellLink} href={sellerProofs[row.errandId]?.url ?? undefined} target="_blank" rel="noreferrer">
+                    <Wallet aria-hidden />
+                    Paid-the-shop screenshot
                   </a>
                 ) : null}
                 <Link className={cellLink} href={`/errands/${row.errandId}/chat`}>
