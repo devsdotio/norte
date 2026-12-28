@@ -81,7 +81,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 |----|---------|------|-------|--------|
 | F6.1 | Declare cash on hand, tier caps, reserve/release float | Rider / System | 1 | [x] |
 | F6.2 | Customer prefund (PayMongo GCash/Maya/QRPh, ADR-066) | Customer | 1 | [ ] |
-| F6.3 | Rider commission credit: prepaid top-up, held per job, deducted on delivery; ₱200 to go online (ADR-028). Online top-ups through **PayMongo** (GCash, Maya, QR Ph; ADR-066, replaces Xendit ADR-053) built, off by default, migration `20260111090000` not on hosted yet, waiting for the PayMongo account; not tried on a phone | Rider | 1 | [x] |
+| F6.3 | Rider commission credit: prepaid top-up, held per job, deducted on delivery; ₱200 to go online (ADR-028). Online top-ups through **PayMongo** (GCash, Maya, QR Ph; ADR-066, replaces Xendit ADR-053) built, off by default, migration and functions on hosted 2026-12-28 (Xendit removed), waiting for the PayMongo account and secrets; not tried on a phone | Rider | 1 | [x] |
 | F6.4 | Credit ledger + rider earnings history (append-only, job_kind + job_id) | Rider / Admin | 1 | [~] |
 | F6.5 | Over-estimate / receipt mismatch approval flow | Customer / Rider | 1 | [~] |
 

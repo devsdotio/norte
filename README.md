@@ -127,8 +127,9 @@ Riders pay for commission credit on a PayMongo checkout page; Norte adds the cre
 the checkout from PayMongo and it matches. Norte absorbs PayMongo's fee. Replaces Xendit (ADR-053, its functions are
 gone; old Xendit rows stay as history).
 
-**Hosted state (2026-12-28):** not deployed. Migration `20260111090000` switches online top-ups **off**; riders use
-the manual GCash path until steps 1–6 are done. Start in PayMongo's test mode; switch to live only with a live key.
+**Hosted state (2026-12-28):** migration `20260111090000` applied and the three `paymongo-*` functions deployed (Xendit functions
+and `XENDIT_*` secrets removed). Online top-ups are **off**; riders use the manual GCash path until steps 3–6 are done. Until the
+`PAYMONGO_*` secrets are set, `paymongo-reconcile` answers "not configured", so the `payment-sweep` job shows as failing on Monitoring. Start in PayMongo's test mode; switch to live only with a live key.
 
 1. **Migration:** `20260111090000_paymongo_topups.sql` (`db push` after `test:db:hosted`). Deploy order: `db push`
    **first**, then the web-admin deploy (it reads the renamed columns and RPCs), then the app build or OTA update.
