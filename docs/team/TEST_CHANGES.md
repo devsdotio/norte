@@ -9,6 +9,9 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-28 · `apps/mobile/src/lib/use-live-errands.test.ts` · "gives two subscriptions to the same rider different channel names" · per-screen channel names are gone: every screen now shares one private Broadcast channel per user (ADR-067); replaced by tests of the topic, the payload and which events each screen takes.
+- 2026-12-28 · `apps/mobile/src/lib/use-live-errands.test.ts` · "keeps the filter in the name" · same change (ADR-067): there is no per-filter channel name any more.
+- 2026-12-28 · `supabase/tests/permission_matrix.test.sql` · expected functions list · three internal functions added for live updates (20260112090000, ADR-067).
 - 2026-12-28 · `supabase/tests/permission_matrix.test.sql` · expected functions list · Xendit RPC rows renamed to the provider-neutral names of 20260111090000 (ADR-066) and `payment_topups_for_daily` (service) added. No row's grant changed
 - 2026-12-28 · `apps/mobile/src/features/rider/credit-catalog.test.ts` · "uses the shared words for each method" · renamed for PayMongo (ADR-066): Xendit names, the method value, file names and rider wording changed to the PayMongo or provider-neutral ones; same assertions
 - 2026-12-28 · `apps/mobile/src/lib/friendly-errors.test.ts` · "explains errand problems in terms of what to do next" · renamed for PayMongo (ADR-066): Xendit names, the method value, file names and rider wording changed to the PayMongo or provider-neutral ones; same assertions

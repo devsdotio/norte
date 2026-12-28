@@ -723,3 +723,15 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - Online top-ups are switched **off** by the migration until ops sets the PayMongo secrets and webhook.
 - **Never credit what PayMongo can't confirm:** a payment refunded before it was credited goes to review (flag `refunded`, close only); a session PayMongo answers 404 for is closed as expired with an `unknown_at_provider` finding, so the sweep and account deletion stop waiting; a session marked paid whose payment can't be read is reported (`paid_not_credited`), never credited; a payment still "in progress" a day after Norte's expiry is reported as a sweep error.
 - **Rejected:** keeping Xendit as a switchable backup (two providers to keep working and test, for no pilot need); PayMongo Payment Intents built by hand (Checkout gives the GCash, Maya and QR Ph pages for free); trusting the webhook's own copy of the payment (the session is always fetched).
+
+## ADR-067 — Live updates through private Broadcast, one channel per user
+
+**Status:** Accepted (Rendyll asked for the fix, 2026-12-28, after the load test). Migration `20260112090000_realtime_user_broadcast.sql`.
+
+- **Why:** the 2026-12-28 load test (`scripts/loadtest/README.md`) showed order updates through `postgres_changes` failing under load: only 93 of 300 customers could join, with "Too many database timeouts". `postgres_changes` checks every subscriber against RLS on every change; Supabase recommends Broadcast at scale.
+- **How:** triggers on `errands` and `errand_messages` call `realtime.send` on the private topic `user:<uid>` of each person concerned: the customer, the rider, and the rider an errand was taken from (which `postgres_changes` never told); the sender and recipient of a message. Events are `errand` and `message` and carry `{errand_id}` only, never row data: the app re-reads through its normal selects, so RLS stays the only gate.
+- **Who may join:** a policy on `realtime.messages` lets a signed-in user join only their own topic and see only its rows. Nobody can send (no insert policy).
+- **App:** one shared channel per signed-in user (`apps/mobile/src/lib/live-updates.ts`) instead of one per screen; `useLiveErrands` and `useLiveMessages` keep their signatures and filter events by errand id. They still reload on reconnect, on return to the foreground, and poll where they did.
+- **A live update never fails a write:** `realtime_notify_users` swallows Realtime errors with a warning.
+- **Transition:** `errands` and `errand_messages` stay in the `supabase_realtime` publication until every installed app uses Broadcast; a later migration removes them.
+- **Rejected:** keeping `postgres_changes` and only upgrading to Pro (raises the connection cap, not the per-change RLS cost); public Broadcast topics (anyone who guessed an id could listen).
