@@ -87,7 +87,7 @@ These have to be true first, or the run tests the wrong thing.
 | O7 | Sets the support contact; the app's **Call Norte** / **Message on Facebook** buttons work, also before sign-in | ⚠️ placeholder phone until P5 | Admin + Phone | F7.4 |
 | O8 | Closes a problem report on **Errands → Problems** (what happened, refund recorded, rider fault, reason the customer sees) | 🧪 SQL `problem_reports`; needs P2 | Admin | F7.4 |
 | O9 | Lists, merges or hides customer-added stores | 🧪 SQL `stores`; needs P2 | Admin | F2.7 |
-| O10 | Suspends and reinstates a customer; a suspended customer can't order, and their orders still waiting for a rider are cancelled | 🧪 SQL `customer_starter_cap`, `customer_suspend_waiting_orders` (`20260118090000`, needs `db push`); an order a rider already accepted carries on | Admin + Phone | F1.11 |
+| O10 | Suspends and reinstates a customer; a suspended customer can't order, and their orders still waiting for a rider are cancelled | 🧪 SQL `customer_starter_cap`, `customer_suspend_waiting_orders` (`20260118090000`, on hosted 2026-12-28); an order a rider already accepted carries on | Admin + Phone | F1.11 |
 | O11 | **Monitoring** shows background jobs, push, payment checks and app problems (Sentry) without errors | 🧪 SQL `admin_monitoring`; `SENTRY_API_TOKEN` in Vercel unconfirmed; `payment-sweep` shows failing until the PayMongo secrets are set | Admin | F7.8 |
 | O12 | Sets next month's reward budget in **Promos** before the month starts | ⚠️ January not set (P7) | Admin | F9.4 |
 
