@@ -50,6 +50,7 @@
 | Rewards (ADR-039) | **Planned.** Defaults, all ops-set and versioned: welcome **₱20** off × first **2** errands (30 days); come back **₱10** within **7 days**; every **10th** counted errand free delivery up to **₱60** (30 days); refer a friend **₱20** each (30 days); rider milestone every **20** counted jobs → next **3** commission-free (60 days); weekly goal **15** jobs → **₱50** credit; rider referral **₱20**, max **10**/month; monthly budget set by ops |
 | Suki (ADR-045) | **Built, on hosted 2026-12-14.** The customer may save a rider as suki after **3** delivered errands together (counted errands once F9.4 exists); at most **10** per customer. The rider list stays nearest first. Numbers in `@norte/shared` `SUKI` |
 | Counted errand (ADR-039) | Drop-off photo, Pabili goods ≥ **₱50**, ≤ **2** a day per customer–rider pair, neither side suspended |
+| Problem reports (F7.4) | Customer only, within **48 hours** of delivery (`problemReportWindowHours`); one per errand; up to **3** photos; note 5–500 chars; ops reason 10–500 chars. The errand stays delivered; Norte moves no money (a refund is the rider paying back, recorded). |
 | Ratings (ADR-040) | **Planned.** 1–5 both ways within **7 days** of delivery; averages shown after **5**; "Top rider" ≥ **4.7** over the last **30**, ≥ **20** ratings, no rider-at-fault cancel in **30 days**; ≤ **2** stars → ops list |
 
 ## Auth & trust (Phase 1)

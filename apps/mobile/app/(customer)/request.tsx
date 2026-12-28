@@ -5,6 +5,7 @@ import {
   canAddItemPhoto,
   centavosToPhp,
   itemPhotoPath,
+  problemPhotoPath,
   orderDescription,
   formatPlace,
   isErrandOpen,
@@ -14,6 +15,7 @@ import {
   quoteIsFresh,
   SettlementMode,
   type LatLng,
+  type ProblemReportInput,
   type RecentOrder,
 } from "@norte/shared";
 import * as Crypto from "expo-crypto";
@@ -93,6 +95,9 @@ import {
   type PabiliCategory,
 } from "@/lib/errands";
 import { fetchErrandRatingState, fetchRiderRatingSummaries, rateErrand, type ErrandRatingState } from "@/lib/ratings";
+import { fetchCancelReason } from "@/lib/cancel-reason";
+import { fetchProblemReportState, reportProblem, uploadProblemPhoto, type ProblemReportState } from "@/lib/problem-reports";
+import type { ProblemPhotoDraft } from "@/features/customer/ProblemReportCard";
 import { fetchMySukis, fetchSukiStates, setSuki, type Suki, type SukiState } from "@/lib/suki";
 import { QUICK_ITEMS, addQuickItem, budgetPresetsPhp, guessCategory, hasQuickItem } from "@/lib/request-shortcuts";
 import { goBack } from "@/lib/go-back";
@@ -196,6 +201,8 @@ export default function PabiliRequestScreen() {
   const opening = params.errand != null && created?.id !== params.errand;
   // F7.3 — can this delivered errand still be rated, or what was given.
   const [ratingState, setRatingState] = useState<ErrandRatingState | null>(null);
+  const [problemState, setProblemState] = useState<ProblemReportState | null>(null);
+  const [cancelReason, setCancelReason] = useState<{ errandId: string; text: string | null } | null>(null);
   // F9.5 — the suki this request goes straight to, and the delivered errand's rider (make them your suki?).
   const [pinned, setPinned] = useState<Suki | null>(null);
   const [sukiState, setSukiState] = useState<SukiState | null>(null);
@@ -766,6 +773,7 @@ export default function PabiliRequestScreen() {
     setErrandVoucher(null);
     setDropoffProof(null);
     setRatingState(null);
+    setProblemState(null);
     setSukiState(null);
     setFastest({ status: "idle", expiresAt: null, round: null });
     prefillFrom(from);
@@ -783,6 +791,61 @@ export default function PabiliRequestScreen() {
       live = false;
     };
   }, [deliveredId]);
+
+  // F7.4 — once cancelled: the reason ops gave, or the no-rider timeout.
+  const cancelledId = created?.status === ErrandStatus.Cancelled ? created.id : null;
+  useEffect(() => {
+    if (!cancelledId) return;
+    let live = true;
+    void fetchCancelReason(cancelledId, customerId).then((text) => {
+      if (live) setCancelReason({ errandId: cancelledId, text });
+    });
+    return () => {
+      live = false;
+    };
+  }, [cancelledId, customerId]);
+
+  // F7.4 — once delivered: the customer's problem report, or whether one can still be sent (the server checks again).
+  useEffect(() => {
+    if (!deliveredId) return;
+    let live = true;
+    void fetchProblemReportState(deliveredId, ErrandStatus.Delivered).then((state) => {
+      if (live) setProblemState(state);
+    });
+    return () => {
+      live = false;
+    };
+  }, [deliveredId]);
+
+  async function onSubmitProblem(input: ProblemReportInput & { photos: ProblemPhotoDraft[] }) {
+    if (!deliveredId || !customerId) return "This errand can't be reported.";
+    const paths: string[] = [];
+    for (const photo of input.photos) {
+      const uploaded = await uploadProblemPhoto(problemPhotoPath(customerId, photo.id), { uri: photo.uri, mimeType: "image/jpeg" });
+      if (uploaded.error || !uploaded.path) {
+        haptics.error();
+        return uploaded.error ?? "A photo didn't upload. Please add it again.";
+      }
+      paths.push(uploaded.path);
+    }
+    const result = await reportProblem({
+      errandId: deliveredId,
+      kind: input.kind,
+      note: input.note,
+      claimedCentavos: input.amountCentavos,
+      photoPaths: paths,
+    });
+    if (result.error || !result.report) {
+      haptics.error();
+      // Sent from another phone, or the window closed: show what the server says now.
+      void fetchProblemReportState(deliveredId, ErrandStatus.Delivered).then((state) => state && setProblemState(state));
+      return result.error ?? "We couldn't send your report. Try again.";
+    }
+    haptics.success();
+    const report = result.report;
+    setProblemState((s) => (s ? { ...s, report, canReport: false } : s));
+    return null;
+  }
 
   // F9.5 — the delivered errand's rider: their name, errands together, and whether they can be saved as suki.
   const deliveredRiderId = deliveredId ? (created?.riderId ?? null) : null;
@@ -1245,6 +1308,8 @@ export default function PabiliRequestScreen() {
         }
         // A state left over from another errand is never shown.
         rating={{ state: ratingState?.errandId === deliveredId ? ratingState : null, onSubmit: onSubmitRating }}
+        cancelReason={cancelReason?.errandId === cancelledId ? cancelReason.text : null}
+        problem={{ state: problemState?.errandId === deliveredId ? problemState : null, onSubmit: onSubmitProblem }}
         suki={{
           state: sukiState?.riderId === deliveredRiderId ? sukiState : null,
           onAdd: onAddSuki,

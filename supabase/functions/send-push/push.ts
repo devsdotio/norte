@@ -78,6 +78,8 @@ export const MESSAGES: Record<string, MessageText> = {
   budget_request: { title: "Your rider needs a bigger budget", body: "Open Norte to approve it or keep your budget." },
   // ADR-051. Never the handoff code: it shows on a locked screen.
   rider_arrived: { title: "Your rider is here", body: "Your rider is at your drop-off. Open Norte to see what to pay." },
+  // F7.4. Never the outcome or an amount: it shows on a locked screen.
+  problem_resolved: { title: "We looked into your report", body: "Open Norte to see what we found." },
   // Either side (F5.5). The message itself is never in the push: it shows on a locked screen.
   message: {
     title: "New message",

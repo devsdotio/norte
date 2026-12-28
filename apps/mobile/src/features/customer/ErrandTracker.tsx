@@ -56,6 +56,8 @@ type ErrandTrackerProps = {
   handoff?: { code: string | null; arrivedAt: string | null } | null;
   /** F9.1: the customer's voucher on this errand; Norte pays it, so it comes off the delivery fee at the door. */
   voucher?: { kind: VoucherKind; discountCentavos: number } | null;
+  /** F7.4: why it was cancelled (ops' reason, or the no-rider timeout); null when there is nothing to say. */
+  cancelReason?: string | null;
 };
 
 /**
@@ -72,6 +74,7 @@ export function ErrandTracker({
   afterStatus,
   handoff,
   voucher,
+  cancelReason,
 }: ErrandTrackerProps) {
   const discount = Math.min(voucher?.discountCentavos ?? 0, errand.deliveryFeeCentavos);
   const deliveryDue = errand.deliveryFeeCentavos - discount;
@@ -122,6 +125,11 @@ export function ErrandTracker({
             {errand.dropoffLandmark}
           </Text>
         </View>
+        {cancelled && cancelReason ? (
+          <Text style={[styles.metaText, { marginTop: space.md }]} accessibilityLiveRegion="polite">
+            {cancelReason}
+          </Text>
+        ) : null}
         {cancelled ? null : (
           <View style={{ marginTop: space.xl }}>
             <StepProgress
