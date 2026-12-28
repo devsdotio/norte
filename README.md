@@ -270,7 +270,8 @@ never commit them.
 | `apps/mobile/.env` | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, optional `EXPO_PUBLIC_PROTOTYPE` |
 | `apps/web-admin/.env` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` |
 | root `.env` | service role, DB password for scripts/hosted CLI |
-| Edge Function secrets (planned, ADR-035/036) | **Google server key** (Routes, Places) for `road-quote` and `place-search`: set with `npx supabase secrets set`, never in an app file. The **Google browser key** for the map (restricted to Norte's app and admin origins) will go in `EXPO_PUBLIC_*` / `NEXT_PUBLIC_*` |
+| EAS environment variable (ADR-035, amended) | `GOOGLE_MAPS_ANDROID_API_KEY`: Google Cloud key for the native Android map, restricted to Android app `com.norte` + the build's SHA-1 fingerprints (`eas credentials` shows them) and to **Maps SDK for Android** only. `eas env:create --name GOOGLE_MAPS_ANDROID_API_KEY --visibility sensitive` (environments `development`, `preview`, `production`); read at build time by `app.config.ts`, so a new build is needed. Without it the build keeps the OpenFreeMap map |
+| Edge Function secrets (planned, ADR-035/036) | **Google server key** (Routes, Places) for `road-quote` and `place-search`: set with `npx supabase secrets set`, never in an app file. A **Google browser key** (restricted to the admin origin) only if web-admin moves to Google maps |
 
 Only the anon key belongs in `EXPO_PUBLIC_*` / `NEXT_PUBLIC_*`. The service role key is
 server-only. No map key is needed (OpenFreeMap, ADR-025).

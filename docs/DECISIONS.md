@@ -322,6 +322,14 @@ The developer wants the map Angkas and Move It use, and Google store search need
 - **Monthly map-load limit** set by ops, counted by a small RPC. Past it the component falls back to OpenFreeMap and Google store search is switched off, so no Google content is ever shown on a non-Google map.
 - **Two keys:** a browser key restricted to Norte's app and admin origins (Maps JS, Places), and a server key held only by Edge Functions (Routes, Places).
 
+**Amendment 2026-12-28 (decided by Rendyll): the app uses the native map, not the WebView.** Background GPS (ADR-056) already needs a development build, so Expo Go is no longer a reason to stay in the WebView, and Google's mobile Maps SDK (without a map ID) is a no-cost SKU with no usage limit, while the JavaScript map is billed per load past a monthly allowance.
+- **Phones:** `react-native-maps` (`NorteMapNative.tsx`): Google's Maps SDK for Android, Apple Maps on iOS (free, no key). Same `NorteMap` props, so screens don't change. No map ID or cloud styling, so map loads stay no-cost.
+- **Live markers cost nothing:** a pin with the same id moves in place on the open map; only opening a map is a load. This is what makes per-errand rider tracking (F5.3) affordable.
+- **Fallback, not removed:** Expo Go, a build made without `GOOGLE_MAPS_ANDROID_API_KEY`, and the web build keep the OpenFreeMap WebView (ADR-025), chosen once per app start (`chooseMapEngine`).
+- **No monthly map-load limit or counter on phones** (nothing to bill). The limit and the browser key stay for web-admin, which keeps its own map until it moves to Google.
+- **Keys:** the Android key is restricted to package `com.norte` and the build's signing fingerprints, Maps SDK for Android only, and set as an EAS environment variable (README → Run the projects). The server key (Routes, Places) is unchanged.
+- **Google Places on the native map is allowed** (it is a Google map), so ADR-037's store search can show its results there.
+
 ## ADR-036 — Road distance: one Google Routes lookup at Continue, with limits and fallbacks
 
 **Status:** Accepted (2026-12-07) — not built. Details ADR-030. Spec: `docs/superpowers/specs/2026-12-07-pabili-ordering-v2-design.md`.

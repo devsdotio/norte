@@ -65,7 +65,7 @@ Supabase Realtime is convenient but **not** infinite scale.
 | Data | Cache where | TTL | Invalidate |
 |------|-------------|-----|------------|
 | `service_zones` / fare config | Edge Function memory or CDN | 5–15 min | On admin zone update |
-| Map tiles | OpenFreeMap CDN + the device cache | Per tile headers | — |
+| Map tiles | Phones: Google Maps SDK / Apple Maps native cache (no-cost loads, ADR-035 amended); fallback and web: OpenFreeMap CDN + the device cache | Per tile headers | — |
 | Static reference (tier caps default) | App bundle via `@norte/shared` | App release | New release |
 | Nearby riders | **Do not** cache long in pilot | — | Stale float is a payment risk |
 | Session / JWT | Client secure storage | Supabase session | Logout |
