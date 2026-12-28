@@ -136,15 +136,13 @@ and `XENDIT_*` secrets removed). Online top-ups are **off**; riders use the manu
 2. **Functions:** `npx supabase functions deploy paymongo-topup`, then
    `npx supabase functions deploy paymongo-webhook --no-verify-jwt` and
    `npx supabase functions deploy paymongo-reconcile --no-verify-jwt`.
-   Remove the old ones: `npx supabase functions delete xendit-topup` (and `xendit-webhook`, `xendit-reconcile`).
 3. **Webhook:** in the PayMongo dashboard → Developers → Webhooks, add
    `https://<ref>.supabase.co/functions/v1/paymongo-webhook` for the event **`checkout_session.payment.paid`** only.
    Copy its **secret key** (`whsk_…`): that is `PAYMONGO_WEBHOOK_SECRET`.
 4. **Secrets** (never commit them; `TOPUP_RETURN_BASE_URL` and `RECONCILE_SECRET` are already set):
    `npx supabase secrets set PAYMONGO_SECRET_KEY="sk_test_…" PAYMONGO_MODE="test" PAYMONGO_WEBHOOK_SECRET="whsk_…"`.
    `PAYMONGO_MODE` must match the key (`sk_test_…` = `test`, `sk_live_…` = `live`); it also picks which part of
-   PayMongo's signature is checked. Then unset the old ones:
-   `npx supabase secrets unset XENDIT_SECRET_KEY XENDIT_MODE XENDIT_WEBHOOK_TOKEN`.
+   PayMongo's signature is checked.
    `TOPUP_RETURN_BASE_URL` is the admin site (https://norte-express.vercel.app), which serves `/pay/return`.
 5. **Cron target:** the migration repoints `payment_reconcile_settings` (was `xendit_settings`) at
    `paymongo-reconcile` with the same secret. Check: `select function_url from public.payment_reconcile_settings;`.
