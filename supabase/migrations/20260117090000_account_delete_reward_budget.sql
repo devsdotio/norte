@@ -6,60 +6,18 @@
 -- good, shrinking what Norte could issue that month and breaking committed = open face value, which 20260102090000
 -- asserts. Found by the feature audit (docs/team/AUDIT-2026-12-28.md §2 #1).
 --
--- 1. Reconcile: set each month's committed_centavos back to the face value of its open (issued / reserved) vouchers.
---    Deletions can only have left committed too high; the notice reports corrections up and down separately (a month
---    below its open face value would point to another bug).
--- 2. account_delete: same function, except the voucher step locks the vouchers' budget months first (in month order,
+-- 1. account_delete: same function, except the voucher step locks the vouchers' budget months first (in month order,
 --    like expire_customer_vouchers) and releases each month's share in the same statement.
+-- 2. Reconcile, after (1): set each month's committed_centavos back to the face value of its open (issued / reserved)
+--    vouchers. Deletions can only have left committed too high; the notice reports corrections up and down separately
+--    (a month below its open face value would point to another bug).
+-- `supabase db push` runs each statement on its own (no transaction around the file), so the table locks live inside
+-- the reconcile's DO block, and (1) comes first: a delete that commits before the recount is counted by it, one that
+-- starts after it runs the new body.
 -- No shared domain change: the budget rules in packages/shared/src/domain/vouchers.ts are unchanged.
 
-set local lock_timeout = '5s';
-
 -- ---------------------------------------------------------------------------
--- 1. Reconcile existing drift
--- ---------------------------------------------------------------------------
-
--- Nothing may issue, reserve, spend or void a voucher while the months are recounted (the SHARE lock also stops a
--- delete still on the old account_delete body from voiding without releasing after the recount). Voucher writers do
--- not share one lock order (settling locks the voucher, then the month; issuing, expiry and voids lock the month
--- first), so a writer caught half-way can make this migration hit lock_timeout or a deadlock (40P01) and roll back.
--- Nothing is lost: push it in a quiet window and re-run it if that happens.
-lock table public.reward_budget_months in exclusive mode;
-lock table public.customer_vouchers in share mode;
-
-do $$
-declare
-  v_months int;
-  v_released bigint;
-  v_added bigint;
-begin
-  create temp table reward_budget_drift on commit drop as
-  select b.month, b.committed_centavos - o.face as drift, o.face
-  from public.reward_budget_months as b
-  cross join lateral (
-    select coalesce(sum(v.face_centavos), 0)::bigint as face
-    from public.customer_vouchers as v
-    where v.budget_month = b.month and v.status in ('issued', 'reserved')
-  ) as o
-  where b.committed_centavos <> o.face;
-
-  select count(*)::int,
-         coalesce(sum(d.drift) filter (where d.drift > 0), 0),
-         coalesce(-sum(d.drift) filter (where d.drift < 0), 0)
-  into v_months, v_released, v_added
-  from reward_budget_drift as d;
-
-  update public.reward_budget_months as b
-  set committed_centavos = d.face, updated_at = now()
-  from reward_budget_drift as d
-  where b.month = d.month;
-
-  raise notice 'reward budget reconcile: % month(s) corrected, % centavos released, % centavos added back', v_months, v_released, v_added;
-end;
-$$;
-
--- ---------------------------------------------------------------------------
--- 2. account_delete releases what it voids
+-- 1. account_delete releases what it voids
 -- ---------------------------------------------------------------------------
 
 create or replace function public.account_delete(p_user_id uuid)
@@ -216,3 +174,46 @@ comment on function public.account_delete(uuid) is
 
 revoke all on function public.account_delete(uuid) from public, anon, authenticated;
 grant execute on function public.account_delete(uuid) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- 2. Reconcile existing drift
+-- ---------------------------------------------------------------------------
+
+do $$
+declare
+  v_months int;
+  v_released bigint;
+  v_added bigint;
+begin
+  -- Nothing may issue, reserve, spend or void a voucher while the months are recounted; the locks last until this
+  -- block's transaction ends. Voucher writers do not share one lock order (settling locks the voucher, then the
+  -- month; issuing, expiry and voids lock the month first), so a writer caught half-way can make this block hit
+  -- lock_timeout or a deadlock (40P01) and roll back. Nothing is lost: re-run the push in a quiet window.
+  perform set_config('lock_timeout', '5s', true);
+  lock table public.reward_budget_months in exclusive mode;
+  lock table public.customer_vouchers in share mode;
+
+  create temp table reward_budget_drift on commit drop as
+  select b.month, b.committed_centavos - o.face as drift, o.face
+  from public.reward_budget_months as b
+  cross join lateral (
+    select coalesce(sum(v.face_centavos), 0)::bigint as face
+    from public.customer_vouchers as v
+    where v.budget_month = b.month and v.status in ('issued', 'reserved')
+  ) as o
+  where b.committed_centavos <> o.face;
+
+  select count(*)::int,
+         coalesce(sum(d.drift) filter (where d.drift > 0), 0),
+         coalesce(-sum(d.drift) filter (where d.drift < 0), 0)
+  into v_months, v_released, v_added
+  from reward_budget_drift as d;
+
+  update public.reward_budget_months as b
+  set committed_centavos = d.face, updated_at = now()
+  from reward_budget_drift as d
+  where b.month = d.month;
+
+  raise notice 'reward budget reconcile: % month(s) corrected, % centavos released, % centavos added back', v_months, v_released, v_added;
+end;
+$$;
