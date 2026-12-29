@@ -131,7 +131,7 @@ and minimum version come from **Vercel Global Config**, not Supabase, so they st
 **Signs.** The admin **Monitoring** page fails or shows errors; riders or customers report "can't connect";
 https://status.supabase.com shows an incident for the region (Tokyo). Check the status page before changing anything.
 
-**Turn the notice on.** Vercel dashboard → Storage → the `norte-app-status` Global Config store → Items → edit
+**Turn the notice on.** Vercel dashboard → team `norte-d6ad` → Storage → the `norte-app-status` Global Config store (linked to `norte-admin` as `EDGE_CONFIG`) → Items → edit
 `appStatus` (keep `minAppVersion` as it is). Phones see it within about a minute, the next time Norte is opened or
 brought back to the front. Ready-made value:
 

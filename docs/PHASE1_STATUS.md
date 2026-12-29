@@ -195,7 +195,7 @@ run on hosted), the web-admin UI itself, and any device or EAS build.
 - `eas.json` has development and preview builds (one app, F1.13) on the EAS project `@rrndxx/norte` (FCM key upload and first build pending); Sentry crash reports in the app (`@sentry/react-native`); the map has not been tried on a phone yet
 - Palette: Sunset Coral (ADR-024) with Figtree in tokens, web-admin and mobile; logo (winged-F, Electric Blue) and animated launch splash in place 2026-12-09 — native splash and new icons still to be checked on a device build
 
-- App status (ADR-068, 2026-12-29): minimum version + outage notice built; the Global Config store isn't created yet, so `/api/app-status` answers "nothing to show" until it is; reaches the live admin with the next `staging` → `main` release and phones with the next OTA update; not tried on a phone
+- App status (ADR-068, 2026-12-29): minimum version + outage notice built (#171); Global Config store `norte-app-status` created 2026-12-29 and linked to `norte-admin` as `EDGE_CONFIG` (all environments), item `appStatus` = no minimum, no notice; the route reads it from the next deploy; reaches the live admin with the next `staging` → `main` release and phones with the next OTA update; not tried on a phone
 
 **Ops / compliance**
 
