@@ -8,7 +8,7 @@ import { OtpField } from "@/components/otp-field";
 import { Button, ErrorText } from "@/components/ui";
 import { ContactNorte } from "@/features/shared/ContactNorte";
 import { useAuth } from "@/lib/auth-context";
-import { maskPhoneE164 } from "@/lib/phone";
+import { formatPhoneE164 } from "@/lib/phone";
 import { haptics } from "@/lib/haptics";
 import { useRiderEntryRetry } from "@/lib/rider-entry";
 import { useSide } from "@/lib/side-context";
@@ -66,7 +66,7 @@ export default function VerifyScreen() {
       return;
     }
     haptics.success();
-    // Location starts without a keyboard; close it while the step completes.
+    // The next step starts without a keyboard; close it while the step completes.
     Keyboard.dismiss();
     setCompleting(true);
     // Let the step's completion play, then move on as soon as the account has loaded (usually already).
@@ -118,12 +118,13 @@ export default function VerifyScreen() {
       steps={authStepsFor(side)}
       step={1}
       title="Enter the code"
-      subtitle={`We sent a ${CODE_LENGTH}-digit code to ${phone ? maskPhoneE164(phone) : "your phone"}. Tap the boxes to enter it.`}
+      subtitle={`We sent a ${CODE_LENGTH}-digit code to ${phone ? formatPhoneE164(phone) : "your phone"}.`}
     >
       <OtpField
         value={code}
         onChangeText={onChangeCode}
         length={CODE_LENGTH}
+        autoFocus
         error={!!error}
       />
       {error || stuck ? <ErrorText>{(error ?? stuck) as string}</ErrorText> : null}

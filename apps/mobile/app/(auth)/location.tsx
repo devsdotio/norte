@@ -21,6 +21,7 @@ import { useCustomerPlace } from "@/lib/customer-place-context";
 import { haptics } from "@/lib/haptics";
 import { readRiderGps } from "@/lib/rider-location";
 import { useSide } from "@/lib/side-context";
+import { useSignUpBack } from "@/lib/use-sign-up-back";
 
 const LABELS: Record<PlaceLabel, { text: string; icon: IconName }> = {
   home: { text: "Home", icon: "home-outline" },
@@ -48,6 +49,7 @@ export default function LocationScreen() {
   const { place, setPlace, skip } = useCustomerPlace();
   const { user } = useAuth();
   const { side } = useSide();
+  useSignUpBack(!editing);
 
   const initial = editing ? place : null;
   const [barangay, setBarangay] = useState<string | null>(initial?.barangay ?? null);
