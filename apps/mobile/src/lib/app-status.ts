@@ -67,3 +67,18 @@ export async function fetchAppStatus(
   });
   return inFlight;
 }
+
+export interface EdgeInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+/**
+ * The safe-area insets for the screens under a notice banner. The banner already pads for the status bar, so the
+ * screens below it (whose headers pad `insets.top` again) get `top: 0`; without a banner the insets are unchanged.
+ */
+export function insetsUnderBanner<T extends EdgeInsets>(insets: T, bannerShown: boolean): T {
+  return bannerShown ? { ...insets, top: 0 } : insets;
+}

@@ -157,7 +157,7 @@ and the daily `paymongo-reconcile` picks up anything missed.
 **Raising `minAppVersion`.** Only when a database change breaks older builds. Bump `version` in
 `apps/mobile/app.config.ts` (the runtime version follows it, so this needs a new store build), make the build, wait
 until it is live on the Play Store, then raise `minAppVersion` to that version. Phones below it see "Update Norte to
-keep using it" with a Play Store button. A version that isn't `x.y.z` is ignored, so a typo blocks nobody.
+keep using it" with a Play Store button. A value that isn't `x.y.z` is ignored, but a **valid-looking typo is not**: `1.0.0` for `0.1.0`, or `0.0.10` for `0.0.1`, sends every phone to the update screen with no build that satisfies it. Before saving, compare the new value with the version live on the Play Store; after saving, open `https://norte-admin-weld.vercel.app/api/app-status` and check it. A wrong minimum is undone the same way: set it back and phones resume where they were within about a minute of reopening Norte.
 
 **If the status check itself fails** (Vercel down, item missing, bad JSON), the app shows nothing and carries on.
 

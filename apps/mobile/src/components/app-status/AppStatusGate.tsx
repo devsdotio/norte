@@ -1,13 +1,14 @@
 import { appStatusVerdict, EMPTY_APP_STATUS, type AppStatus } from "@norte/shared";
 import Constants from "expo-constants";
+import { StatusBar } from "expo-status-bar";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { AppState, Linking, StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { KitButton } from "@/components/kit/KitButton";
 import { color, font, radius, space, type } from "@/components/kit/theme";
-import { fetchAppStatus } from "@/lib/app-status";
+import { fetchAppStatus, insetsUnderBanner } from "@/lib/app-status";
 import { useSide } from "@/lib/side-context";
 
 const PLAY_STORE_APP = "market://details?id=com.norte";
@@ -46,7 +47,12 @@ async function openPlayStore(): Promise<void> {
 function UpdateScreen() {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.update, { paddingTop: insets.top + space.xxxl, paddingBottom: insets.bottom + space.xxl }]}>
+    <View
+      style={[styles.update, { paddingTop: insets.top + space.xxxl, paddingBottom: insets.bottom + space.xxl }]}
+      accessibilityViewIsModal
+    >
+      {/* Dark status bar icons on the white screen (the root sets light ones for Graphite Navy). */}
+      <StatusBar style="dark" />
       <View style={styles.updateBody}>
         <Text style={styles.updateTitle} accessibilityRole="header">
           Update Norte to keep using it
@@ -73,26 +79,40 @@ function NoticeBanner({ level, message }: { level: "outage" | "info"; message: s
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
     >
+      {/* Dark status bar icons over the pale banner. */}
+      <StatusBar style="dark" />
       <Text style={[styles.bannerText, { color: outage ? color.danger : color.infoInk }]}>{message}</Text>
     </View>
   );
 }
 
 /**
- * Below the minimum app version: the update screen instead of the app. With a notice on: a banner above every
- * screen. The launch splash draws over this, so the update screen only shows once the splash has gone.
+ * With a notice on: a banner above every screen, and the screens below it lose the top inset the banner already
+ * covers. Below the minimum app version: the update screen over the app, like the lock screen, so the navigator and
+ * whatever was open stay mounted underneath (pushes can still navigate; lowering the minimum again resumes in place).
+ * The launch splash draws over this, so the update screen only shows once the splash has gone.
  */
 export function AppStatusGate({ children }: { children: React.ReactNode }) {
   const status = useAppStatus();
   const { side } = useSide();
+  const insets = useSafeAreaInsets();
   const appVersion = Constants.expoConfig?.version ?? null;
   const { mustUpdate, notice } = appStatusVerdict(status, appVersion, side);
+  const showBanner = notice !== null && !mustUpdate;
 
-  if (mustUpdate) return <UpdateScreen />;
   return (
     <View style={styles.fill}>
-      {notice ? <NoticeBanner level={notice.level} message={notice.message} /> : null}
-      <View style={styles.fill}>{children}</View>
+      {showBanner && notice ? <NoticeBanner level={notice.level} message={notice.message} /> : null}
+      <SafeAreaInsetsContext.Provider value={insetsUnderBanner(insets, showBanner)}>
+        <View style={styles.fill} importantForAccessibility={mustUpdate ? "no-hide-descendants" : "auto"}>
+          {children}
+        </View>
+      </SafeAreaInsetsContext.Provider>
+      {mustUpdate ? (
+        <View style={StyleSheet.absoluteFill}>
+          <UpdateScreen />
+        </View>
+      ) : null}
     </View>
   );
 }
