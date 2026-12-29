@@ -37,7 +37,7 @@
 
 **Files:**
 - Create (git-ignored): `.superpowers/sdd/2026-12-30-launch-requirements/research/<n>-<section>.md`, one per checklist section 1–8
-- Create (git-ignored): `.superpowers/sdd/2026-12-30-launch-requirements/private-patterns.txt`. One pattern per line: the owners' surnames, the home-address prefix used in the agreement, and the TIN/ID regex `[0-9]{3}-[0-9]{3}-[0-9]{3}`. Taken from the owners' agreement shared in the conversation; never committed.
+- Create (git-ignored): `.superpowers/sdd/2026-12-30-launch-requirements/private-patterns.txt`: one personal pattern per line, plus the TIN/ID regex `[0-9]{3}-[0-9]{3}-[0-9]{3}`. Never committed.
 
 **Interfaces:**
 - Produces: for each section, a notes file of claims written as `- <claim> — <URL> (checked 2026-12-30) — <confirmed|unconfirmed> — <blocks> — <confirm with> — <lead time or "unknown">`. Tasks 2 and 3 read only these files.
@@ -146,7 +146,7 @@ git commit -m "docs: launch requirements checklist (business, tax, consumer, pay
 **Content:**
 - **Title page:** "Not legal advice", the date, the business name, and the purpose.
 - **Then numbered questions, Q1 onwards, in seven groups:**
-  1. Ownership and the owners' agreement: signing and notarising, losses and liability, decisions and deadlock, leaving (death, incapacity, removal, valuing the software), the tax-reserve percentage, the arbitration-versus-courts clause, confidentiality, and the trigger for moving to an SEC corporation.
+  1. Ownership and the owners' agreement (details in the private memo only);
   2. Liability under a sole proprietorship, and insurance.
   3. Tax: when top-ups and commission count as income, invoices, and riders' own taxes and any withholding.
   4. Holding money: the e-money status of rider credit, and a business account versus a personal e-wallet.
