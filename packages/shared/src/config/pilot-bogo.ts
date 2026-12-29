@@ -70,6 +70,12 @@ export const PHASE1_BOGO = {
   stuckJobAfterMinutes: 120,
   /** KYC files and typed details kept after a rider is deactivated (ADR-055, `kyc_purge_due`). */
   kycRetentionMonthsAfterDeactivation: 12,
+  /** App status check (min version + outage notice, design 2026-12-29): at most one fetch per this many seconds. */
+  appStatusCheckSeconds: 60,
+  /** App status fetch gives up after this long and shows nothing. */
+  appStatusTimeoutMs: 5000,
+  /** Outage / info notice text is cut to this many characters. */
+  appStatusNoticeMaxChars: 280,
   /** Order photos (receipts, proofs, item and chat photos) are removed this long after the errand ends (F7.7, `photo_purge_candidates`). */
   orderPhotoRetentionDays: 90,
   /** Riders handle cash and goods on the road. Mirrored in `rider_save_identity`. */
