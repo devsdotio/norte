@@ -897,6 +897,24 @@ export default function PabiliRequestScreen() {
     return null;
   }
 
+  // ADR-045 — who is on the way: the rider's short name, given by the server only once they accepted.
+  const activeRiderId =
+    created && isErrandOpen(created.status) && created.status !== ErrandStatus.AwaitingRider && created.status !== ErrandStatus.AwaitingConfirm
+      ? (created.riderId ?? null)
+      : null;
+  const [activeRider, setActiveRider] = useState<{ riderId: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!activeRiderId) return;
+    let live = true;
+    void fetchSukiStates([activeRiderId]).then((states) => {
+      const name = states.get(activeRiderId)?.shortName;
+      if (live && name) setActiveRider({ riderId: activeRiderId, name });
+    });
+    return () => {
+      live = false;
+    };
+  }, [activeRiderId]);
+
   // F9.5 — the delivered errand's rider: their name, errands together, and whether they can be saved as suki.
   const deliveredRiderId = deliveredId ? (created?.riderId ?? null) : null;
   useEffect(() => {
@@ -1355,6 +1373,7 @@ export default function PabiliRequestScreen() {
         onOpenReceipt={() => void onOpenReceipt()}
         onOpenDropoffPhoto={dropoffProof ? () => void onOpenDropoffPhoto() : undefined}
         handoff={handoff && created && handoff.errandId === created.id ? handoff : null}
+        riderName={activeRiderId && activeRider?.riderId === activeRiderId ? activeRider.name : null}
         onSelectRider={(id) => void onSelectRider(id)}
         onReloadRiders={() => created && void loadRiders(created)}
         fastest={

@@ -39,7 +39,7 @@ name: Padeliver from order to delivered
 
 - runFlow:
     when:
-      notVisible: "Request placed"
+      notVisible: "Request placed|Your errand"
     commands:
       - tapOn: "Services"
       - extendedWaitUntil:

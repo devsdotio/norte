@@ -58,6 +58,8 @@ type ErrandTrackerProps = {
   handoff?: { code: string | null; arrivedAt: string | null } | null;
   /** F9.1: the customer's voucher on this errand; Norte pays it, so it comes off the delivery fee at the door. */
   voucher?: { kind: VoucherKind; discountCentavos: number } | null;
+  /** The rider's verified short name, once they accepted (ADR-045); null until known. */
+  riderName?: string | null;
   /** F7.4: why it was cancelled (ops' reason, or the no-rider timeout); null when there is nothing to say. */
   cancelReason?: string | null;
 };
@@ -77,6 +79,7 @@ export function ErrandTracker({
   handoff,
   voucher,
   cancelReason,
+  riderName,
 }: ErrandTrackerProps) {
   const discount = Math.min(voucher?.discountCentavos ?? 0, errand.deliveryFeeCentavos);
   const deliveryDue = errand.deliveryFeeCentavos - discount;
@@ -123,6 +126,14 @@ export function ErrandTracker({
         <Text accessibilityLiveRegion="polite" style={styles.status}>
           {doorView === "at_door" ? "At your door" : statusLabel(errand.status)}
         </Text>
+        {riderName ? (
+          <View style={styles.meta} accessible accessibilityLabel={`Your rider: ${riderName}`}>
+            <Icon name="bicycle" size={14} color={color.white} />
+            <Text style={styles.metaText} numberOfLines={1}>
+              {riderName}
+            </Text>
+          </View>
+        ) : null}
         <View style={styles.meta}>
           <Icon name="location-outline" size={14} color={color.white} />
           <Text style={styles.metaText} numberOfLines={1}>

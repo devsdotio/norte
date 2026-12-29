@@ -44,7 +44,7 @@ import type { ErrandRatingState } from "@/lib/ratings";
 import type { ProblemReportState } from "@/lib/problem-reports";
 import type { SukiState } from "@/lib/suki";
 
-import { CATEGORIES, peso, statusLabel } from "./catalog";
+import { CATEGORIES, peso } from "./catalog";
 import { DeliverySection, type DeliverySectionProps } from "./DeliverySection";
 import { PromoCodeField } from "./PromoCodeField";
 import { BudgetRequestCard, type BudgetRequestCardProps } from "./BudgetRequestCard";
@@ -138,6 +138,8 @@ export type CustomerHomeViewProps = {
   onOpenDropoffPhoto?: () => void;
   /** ADR-050/051: the handoff code and when the rider said "I'm here". */
   handoff?: { code: string | null; arrivedAt: string | null } | null;
+  /** The rider's short name while they do this errand (ADR-045). */
+  riderName?: string | null;
   /** F9.1: the voucher on the open errand. */
   errandVoucher?: { kind: VoucherKind; discountCentavos: number } | null;
   /** F9.1: the voucher's cut of a given rider fee, for the rider picker. */
@@ -254,6 +256,33 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
     });
     return () => sub.remove();
   }, [stepBack]);
+  const [showPromo, setShowPromo] = useState(false);
+  const tracker = p.errand ? (
+    <ErrandTracker
+      key="errand"
+      errand={p.errand}
+      receipt={p.receipt}
+      cancelling={p.cancelling}
+      onCancel={p.onCancelErrand}
+      onOpenReceipt={p.onOpenReceipt}
+      onOpenDropoffPhoto={p.onOpenDropoffPhoto}
+      handoff={p.handoff}
+      voucher={p.errandVoucher}
+      cancelReason={p.cancelReason ?? null}
+      riderName={p.riderName}
+      afterStatus={
+        p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state || p.problem?.state) ? (
+          <View key={p.errand.id} style={{ gap: space.md }}>
+            {p.rating?.state ? <RateRiderCard state={p.rating.state} onSubmit={p.rating.onSubmit} /> : null}
+            {p.suki?.state ? (
+              <SukiCard state={p.suki.state} onAdd={p.suki.onAdd} onManage={p.suki.onManage} />
+            ) : null}
+            {p.problem?.state ? <ProblemReportCard state={p.problem.state} onSubmit={p.problem.onSubmit} /> : null}
+          </View>
+        ) : null
+      }
+    />
+  ) : null;
   const paysStore = p.payment?.choice === SettlementMode.CustomerPaidSeller;
   const budgetHint =
     p.payment?.capHint ??
@@ -286,8 +315,8 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
                 ? ORDER_STEP_TITLES[step]
                 : showForm
                   ? (p.padeliver ? "What are we picking up?" : "What do you need?")
-                  : p.errand && !hasActive
-                    ? statusLabel(p.errand.status)
+                  : p.errand && p.errand.status !== ErrandStatus.AwaitingRider
+                    ? "Your errand"
                     : "Request placed"
           }
           onBack={stepBack ?? p.onBack}
@@ -304,7 +333,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           ) : null}
           {showForm && (step == null || step === 0) ? (
           <TextField
-            icon="search"
+            icon={p.padeliver ? "cube-outline" : "basket-outline"}
             value={form.description}
             onChangeText={form.onDescription}
             placeholder={p.padeliver ? "e.g. 1 small box of documents" : "e.g. 2 kg rice, 1 dozen eggs"}
@@ -396,32 +425,14 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </Section>
       ) : null}
 
-      {p.errand && !opening ? (
+      {/* Under the rider list it needs a heading; on its own the screen title already says "Your errand". */}
+      {opening ? null : p.errand?.status === ErrandStatus.AwaitingRider ? (
         <Section key="errand" title="Your errand">
-          <ErrandTracker
-            errand={p.errand}
-            receipt={p.receipt}
-            cancelling={p.cancelling}
-            onCancel={p.onCancelErrand}
-            onOpenReceipt={p.onOpenReceipt}
-            onOpenDropoffPhoto={p.onOpenDropoffPhoto}
-            handoff={p.handoff}
-            voucher={p.errandVoucher}
-            cancelReason={p.cancelReason ?? null}
-            afterStatus={
-              p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state || p.problem?.state) ? (
-                <View key={p.errand.id} style={{ gap: space.md }}>
-                  {p.rating?.state ? <RateRiderCard state={p.rating.state} onSubmit={p.rating.onSubmit} /> : null}
-                  {p.suki?.state ? (
-                    <SukiCard state={p.suki.state} onAdd={p.suki.onAdd} onManage={p.suki.onManage} />
-                  ) : null}
-                  {p.problem?.state ? <ProblemReportCard state={p.problem.state} onSubmit={p.problem.onSubmit} /> : null}
-                </View>
-              ) : null
-            }
-          />
+          {tracker}
         </Section>
-      ) : null}
+      ) : (
+        tracker
+      )}
 
       {!opening && p.errand && p.onOrderAgain ? (
         <KitButton
@@ -527,14 +538,6 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       ) : null}
 
       {longForm ? (
-        <Section key="promo" title="Have a promo code?">
-          <Card>
-            <PromoCodeField onApplied={p.delivery.onRetryQuote} />
-          </Card>
-        </Section>
-      ) : null}
-
-      {longForm ? (
       <Section key="details" title="Details">
         <Card>
           <View style={{ gap: space.lg }}>
@@ -562,16 +565,6 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
                 ))}
               </View>
             )}
-            <TextField
-              label="Drop-off landmark"
-              testID="request-dropoff-landmark"
-              icon="location-outline"
-              value={form.dropoff}
-              onChangeText={form.onDropoff}
-              placeholder="e.g. blue gate near Bogo Plaza"
-              hint="Helps your rider find the exact door."
-              {...fieldError("landmark")}
-            />
             {!p.padeliver && !showStore ? (
               <KitButton variant="quiet" icon="storefront-outline" label="Add a store name (optional)" onPress={() => setShowStore(true)} />
             ) : (
@@ -584,6 +577,16 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               hint={p.padeliver ? "Who to meet or where to ask, so your rider finds it." : undefined}
             />
             )}
+            <TextField
+              label="Drop-off landmark"
+              testID="request-dropoff-landmark"
+              icon="location-outline"
+              value={form.dropoff}
+              onChangeText={form.onDropoff}
+              placeholder="e.g. blue gate near Bogo Plaza"
+              hint="Helps your rider find the exact door."
+              {...fieldError("landmark")}
+            />
           </View>
         </Card>
       </Section>
@@ -653,6 +656,26 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </Section>
       ) : null}
 
+      {/* Optional, so it comes after everything the order needs. */}
+      {longForm && !showPromo ? (
+        <Card key="promo-closed" flush>
+          <ListRow
+            icon="pricetag-outline"
+            iconTone="coral"
+            label="Have a promo code?"
+            detail="Optional: it comes off your delivery fee."
+            divider={false}
+            onPress={() => setShowPromo(true)}
+          />
+        </Card>
+      ) : null}
+      {longForm && showPromo ? (
+        <Section key="promo" title="Have a promo code?">
+          <Card>
+            <PromoCodeField onApplied={p.delivery.onRetryQuote} />
+          </Card>
+        </Section>
+      ) : null}
     </AppScreen>
   );
 }

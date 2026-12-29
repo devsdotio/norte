@@ -7,7 +7,7 @@ import type { ErrandRow } from "@/lib/errands";
 import type { MapPin } from "@/features/map/map-html";
 import { directionsUrl } from "@/features/map/navigation";
 import { NorteMap } from "@/features/map/NorteMap";
-import { PIN_COLORS } from "@/features/map/pin-colors";
+import { PinKey } from "@/features/map/PinKey";
 
 type JobMapProps = {
   job: ErrandRow;
@@ -39,18 +39,9 @@ export function JobMap({ job, navigate = false, height = 150 }: JobMapProps) {
         style={[styles.map, { height }]}
         accessibilityLabel={pickup ? "Map of the store and drop-off" : "Map of the drop-off"}
       />
-      {/* Each pin named in words next to a pin of its colour, so colour is never the only cue. */}
       <View style={styles.legend}>
-        {pickup ? (
-          <View style={styles.key}>
-            <Icon name="location" size={16} color={PIN_COLORS.pickup} />
-            <Text style={styles.keyText}>Store</Text>
-          </View>
-        ) : null}
-        <View style={styles.key}>
-          <Icon name="location" size={16} color={PIN_COLORS.dropoff} />
-          <Text style={styles.keyText}>Drop-off</Text>
-        </View>
+        {pickup ? <PinKey kind="pickup" label="Store" /> : null}
+        <PinKey kind="dropoff" label="Drop-off" />
         {!pickup ? (
           <View style={styles.key}>
             <Icon name="storefront-outline" size={16} color={color.textMuted} />

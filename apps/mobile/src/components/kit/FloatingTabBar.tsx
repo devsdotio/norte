@@ -26,8 +26,8 @@ const CENTER_SIZE = 60;
 
 /**
  * White bottom bar with rounded top corners and a raised coral action in
- * the middle. Inactive tabs show only an outline icon; the active tab shows
- * its filled icon in blue with its label beneath. The middle can be a route (`center`).
+ * the middle. Every tab has its label beneath; the active tab is blue with a
+ * filled icon. The middle can be a route (`center`).
  * Use as `<Tabs tabBar={(props) => <FloatingTabBar {...props} items={…} center="…" />}>`.
  */
 export function FloatingTabBar({
@@ -94,12 +94,8 @@ type TabProps = {
   count?: { value: number; label: string };
 };
 
-/** Height of the label line; inactive icons drop by half of it to sit centred. */
-const LABEL_LINE = 16;
-
 function Tab({ item, focused, onPress, count }: TabProps) {
   const press = usePressDepth({ sink: 0.88 });
-  const on = useFocusSpring(focused);
 
   return (
     <Pressable
@@ -113,21 +109,7 @@ function Tab({ item, focused, onPress, count }: TabProps) {
       hitSlop={4}
     >
       <Animated.View style={[styles.tabInner, press.style]}>
-        <Animated.View
-          style={[
-            styles.iconSlot,
-            {
-              transform: [
-                {
-                  translateY: on.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [(LABEL_LINE + 2) / 2, 0],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
+        <View style={styles.iconSlot}>
           <Icon
             name={focused ? item.iconActive : item.icon}
             size={24}
@@ -140,26 +122,25 @@ function Tab({ item, focused, onPress, count }: TabProps) {
               </Text>
             </View>
           ) : null}
-        </Animated.View>
-        {/* Only the active tab is labelled; the label keeps its space so the
-            bar never changes height, and the tab's name is always read out. */}
-        <Animated.Text
-          style={[
-            styles.tabLabel,
-            {
-              opacity: on,
-              transform: [{ translateY: on.interpolate({ inputRange: [0, 1], outputRange: [-4, 0] }) }],
-            },
-          ]}
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.3}
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-        >
-          {item.label}
-        </Animated.Text>
+        </View>
+        <TabLabel label={item.label} focused={focused} />
       </Animated.View>
     </Pressable>
+  );
+}
+
+/** Hidden from screen readers: the tab itself carries the name. */
+function TabLabel({ label, focused }: { label: string; focused: boolean }) {
+  return (
+    <Text
+      style={[styles.tabLabel, focused && styles.tabLabelOn]}
+      numberOfLines={1}
+      maxFontSizeMultiplier={1.2}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      {label}
+    </Text>
   );
 }
 
@@ -193,6 +174,7 @@ function CenterTab({ item, focused, onPress }: TabProps) {
           <Icon name={focused ? item.iconActive : item.icon} size={26} color={color.graphite} />
         </View>
       </Animated.View>
+      <TabLabel label={item.label} focused={focused} />
     </Pressable>
   );
 }
@@ -226,8 +208,11 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     ...type.micro,
-    lineHeight: LABEL_LINE,
+    lineHeight: 16, // one fixed line, so the bar keeps its height
     fontFamily: font.bold,
+    color: color.textMuted,
+  },
+  tabLabelOn: {
     // Electric Blue on white is ~4.9:1, enough for an 11pt bold label.
     color: color.blue,
   },

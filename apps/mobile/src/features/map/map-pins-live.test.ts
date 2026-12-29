@@ -6,7 +6,7 @@ import { buildMapHtml, serializeMapCommand, type MapPin } from "./map-html";
  * Runs the map page's own script against a fake MapLibre, to check how pins behave across setPins calls
  * (F5.3: the customer's rider pin moves in place every 15 s, the map isn't redrawn and the camera stays put).
  */
-type FakeMarker = { lngLat: { lng: number; lat: number }; removed: boolean; el: { dataset: Record<string, string> } };
+type FakeMarker = { options: { element?: object; color?: string }; lngLat: { lng: number; lat: number }; removed: boolean; el: { dataset: Record<string, string> } };
 
 function loadPage(opts: { reduceMotion?: boolean } = {}) {
   const html = buildMapHtml({
@@ -25,8 +25,9 @@ function loadPage(opts: { reduceMotion?: boolean } = {}) {
   let view = { west: 123.9, east: 124.1, south: 10.9, north: 11.2 };
 
   class Marker {
-    m: FakeMarker = { lngLat: { lng: 0, lat: 0 }, removed: false, el: { dataset: {} } };
-    constructor() {
+    m: FakeMarker;
+    constructor(options: FakeMarker["options"]) {
+      this.m = { options, lngLat: { lng: 0, lat: 0 }, removed: false, el: { dataset: {} } };
       markers.push(this.m);
     }
     setLngLat([lng, lat]: [number, number]) {
@@ -200,5 +201,11 @@ describe("map pins across updates (F5.3 live rider)", () => {
       { id: "same", kind: "dropoff", lng: 124.01, lat: 11.01 },
     ]);
     expect(dup.markers.filter((m) => !m.removed)).toHaveLength(2);
+  });
+
+  it("draws a single rider as its own marker, not as a pin like the drop-off (both are coral)", () => {
+    const page = loadPage();
+    page.setPins([store, door, rider(124.002, 11.052)]);
+    expect(page.markers.map((m) => m.options.element != null)).toEqual([false, false, true]);
   });
 });
