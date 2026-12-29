@@ -147,7 +147,8 @@ React Native (mobile), `expo-constants` (already installed).
     - It returns the last answer, without a request, when called again within `appStatusCheckSeconds`.
   - `useAppStatus(): AppStatus`: fetches on mount and on each AppState change to `"active"`.
   - `AppStatusGate({ children })`:
-    - Renders the update screen instead of `children` when `mustUpdate`.
+    - Renders the update screen instead of `children` when `mustUpdate`, but only after the launch splash
+      (`SplashOverlay`) is gone, so the brand animation isn't cut off.
     - Otherwise renders the banner, when a notice is set, above `children`.
     - The banner sits under the status bar via `useSafeAreaInsets`. It uses `danger` tones for `outage` and `info`
       tones for `info`, taken from the shared design tokens.
