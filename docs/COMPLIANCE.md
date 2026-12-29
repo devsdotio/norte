@@ -2,6 +2,8 @@
 
 Not legal advice—use with local counsel and LGU requirements.
 
+Business permits, BIR, consumer rules, terms, payments, riders, pasahero and Google Play: [`LAUNCH_REQUIREMENTS.md`](LAUNCH_REQUIREMENTS.md).
+
 ## Data privacy (Philippines)
 
 - [ ] NPC registration / privacy policy (RA 10173)
