@@ -1,11 +1,10 @@
 import {
   ErrandStatus,
   centavosToPhp,
-  commissionOnDeliveryCentavos,
   isOverGoodsCap,
   nextRiderStatus,
   phpToCentavos,
-  riderEarnedCentavos,
+  riderJobPayCentavos,
   type PinKind,
   type RiderReleaseReason,
 } from "@norte/shared";
@@ -422,13 +421,7 @@ export default function RiderJobsScreen() {
   /** After a delivery: refresh the jobs and say what the rider earned. */
   async function afterDelivered(job: ErrandRow) {
     await work.jobsChanged();
-    const earned = riderEarnedCentavos({
-      deliveryFeeCentavos: job.deliveryFeeCentavos,
-      serviceFeeCentavos: job.serviceFeeCentavos,
-      tipCentavos: 0,
-      commissionCentavos: commissionOnDeliveryCentavos(job.deliveryFeeCentavos),
-    });
-    setDone({ text: `Delivered. You earned ${pesoFromCentavos(earned)}.` });
+    setDone({ text: `Delivered. You earned ${pesoFromCentavos(riderJobPayCentavos(job))}.` });
   }
 
   const door = useDoor({

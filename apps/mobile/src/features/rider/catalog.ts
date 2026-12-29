@@ -18,7 +18,7 @@ export function kycLabelFor(status: KycStatus | undefined): string {
 }
 
 export function formatLocationTime(iso: string | null): string {
-  if (!iso) return "Not sent yet — go online or tap Refresh";
+  if (!iso) return "Not sent yet. Go online or tap Send now.";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "Unknown";
   return d.toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });

@@ -87,6 +87,7 @@ export default function RiderPrototype() {
       onOpenPast={openJobs}
       error={null}
       locationProblem={null}
+      shopNeedsCash={false}
       servicesOff={false}
       onOpenAccount={() => undefined}
       refreshing={refreshing}

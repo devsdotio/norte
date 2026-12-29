@@ -66,7 +66,13 @@ export default function RiderDocumentsScreen() {
   const [uploaded, setUploaded] = useState<KycDocKind[]>([]);
   const [busyKind, setBusyKind] = useState<KycDocKind | null>(null);
   const [consent, setConsentState] = useState(draft.get().consent ?? false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorText] = useState<string | null>(null);
+  // A new object per error: the message is at the top, so the same one again is scrolled to as well.
+  const [errorToken, setErrorToken] = useState<object | null>(null);
+  const setError = useCallback((next: string | null) => {
+    setErrorText(next);
+    setErrorToken(next ? {} : null);
+  }, []);
   // The ID photo must be the card chosen on the details screen.
   const [idType, setIdType] = useState<GovernmentIdType | null>(null);
   // The photo list depends on the tier: show nothing until the profile is in.
@@ -106,7 +112,7 @@ export default function RiderDocumentsScreen() {
         );
       })
       .finally(() => setLoaded(true));
-  }, [refresh]);
+  }, [refresh, setError]);
 
   const tier = (profile?.vehicleTier ?? VehicleTier.MotoFleet) as VehicleTier;
   const required = requiredKycKindsForTier(tier);
@@ -174,6 +180,7 @@ export default function RiderDocumentsScreen() {
         title: "Verify it's you",
         onBack: () => nav.backFrom("Documents", tier),
       })}
+      scrollToTopOn={errorToken}
       bottomBar={
         <BottomBar>
           <KitButton

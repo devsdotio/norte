@@ -19,9 +19,10 @@ export function CashOnHandCard({ brief = false }: { brief?: boolean }) {
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const saved = presence?.declaredCashCentavos ?? 0;
   const tier = profile?.vehicleTier ?? null;
   const cap = tier != null ? tierCapForVehicle(tier) : null;
-  const input = draft ?? (presence ? String(centavosToPhp(presence.declaredCashCentavos)) : "");
+  const input = draft ?? (saved > 0 ? String(centavosToPhp(saved)) : "");
   const text = input.replace(/,/g, "").trim();
   const amount = Number(text);
   // Check the amount as it's typed, not after saving (error prevention).
@@ -32,7 +33,6 @@ export function CashOnHandCard({ brief = false }: { brief?: boolean }) {
         ? `Your tier caps cash on hand at ${peso(cap)}.`
         : null;
 
-  const saved = presence?.declaredCashCentavos ?? 0;
   if (brief && saved > 0) {
     return (
       <Card flush>
@@ -60,7 +60,11 @@ export function CashOnHandCard({ brief = false }: { brief?: boolean }) {
   }
 
   return (
-    <Section title="Cash on hand" hint="What you're carrying now to front Shop orders.">
+    <Section title="Cash on hand" hint={
+        presence && saved === 0
+          ? "Enter what you're carrying. With ₱0, you won't get Shop orders where you pay the store first."
+          : "What you're carrying now to front Shop orders."
+      }>
       <Card style={{ gap: space.md }}>
         <TextField
           prefix="₱"

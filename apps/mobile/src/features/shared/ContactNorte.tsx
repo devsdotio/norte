@@ -13,7 +13,7 @@ function Buttons({ actions, compact }: { actions: SupportAction[]; compact?: boo
           flex
           variant="outline"
           icon={action.kind === "call" ? "call-outline" : "chatbubbles-outline"}
-          label={action.kind === "call" ? "Call Norte" : "Message on Facebook"}
+          label={action.kind === "call" ? "Call Norte" : "Facebook"}
           onPress={() => void Linking.openURL(action.url)}
         />
       ))}
@@ -22,7 +22,7 @@ function Buttons({ actions, compact }: { actions: SupportAction[]; compact?: boo
 }
 
 /**
- * F7.4 — "Call Norte" and/or "Message on Facebook", from ops' support contact (admin Settings).
+ * F7.4 — "Call Norte" and/or "Facebook" (opens a message), from ops' support contact (admin Settings).
  * Shows nothing until a value is set, so a screen can always include it.
  */
 export function ContactNorte({ compact = false }: { compact?: boolean }) {

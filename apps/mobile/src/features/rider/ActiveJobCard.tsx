@@ -8,6 +8,7 @@ import {
   isChatOpen,
   nextRiderStatus,
   reportablePins,
+  riderJobPayCentavos,
   riderReleasable,
   type PinKind,
 } from "@norte/shared";
@@ -198,16 +199,13 @@ export function ActiveJobCard({
           <StatusPill
             size="lg"
             tone="success"
-            label={`+${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
-            accessibilityLabel={`You earn ${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+            label={`+${peso(riderJobPayCentavos(job))}`}
+            accessibilityLabel={`You earn ${peso(riderJobPayCentavos(job))} after Norte's commission`}
           />
         </View>
         <Text style={styles.title} numberOfLines={3}>
           {job.description ?? (isPabili ? "Shop request" : "Delivery request")}
         </Text>
-        {/* F2.1 — the customer's photos, kept at hand while shopping. */}
-        {isPabili ? <ErrandItemPhotos errandId={job.id} /> : null}
-        <CustomerLine customer={customer} />
         {/* Money to keep in mind on this job, as pills: what to collect at the door and the new-customer cap. */}
         {(job.status !== ErrandStatus.InTransit && estCollect != null) || job.goodsCapCentavos != null ? (
           <View style={styles.facts}>
@@ -231,19 +229,7 @@ export function ActiveJobCard({
         ) : null}
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
         {!isPabili && job.pickupHint ? <JobInfo icon="cube-outline">{job.pickupHint}</JobInfo> : null}
-        {sellerProof ? (
-          <JobInfo icon="receipt-outline">
-            {sellerProof.note ? `Seller paid: ${sellerProof.note}` : "The customer added the seller's payment screenshot."}
-          </JobInfo>
-        ) : null}
-        {sellerProof?.onOpenScreenshot ? (
-          <KitButton variant="quiet" icon="image-outline" label="View payment screenshot" onPress={sellerProof.onOpenScreenshot} />
-        ) : null}
       </View>
-
-      {isChatOpen(job.status) ? <MessageButton errandId={job.id} /> : null}
-
-      <JobMap job={job} navigate />
 
       <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />
 
@@ -394,6 +380,24 @@ export function ActiveJobCard({
         </>
       ) : null}
 
+      {/* Details after the stage: the next step is what the rider opens this card for. */}
+      <View style={styles.details}>
+        {/* F2.1 — the customer's photos, kept at hand while shopping. */}
+        {isPabili ? <ErrandItemPhotos errandId={job.id} /> : null}
+        <CustomerLine customer={customer} />
+        {sellerProof ? (
+          <JobInfo icon="receipt-outline">
+            {sellerProof.note ? `Seller paid: ${sellerProof.note}` : "The customer added the seller's payment screenshot."}
+          </JobInfo>
+        ) : null}
+        {sellerProof?.onOpenScreenshot ? (
+          <KitButton variant="quiet" icon="image-outline" label="View payment screenshot" onPress={sellerProof.onOpenScreenshot} />
+        ) : null}
+        {isChatOpen(job.status) ? <MessageButton errandId={job.id} /> : null}
+      </View>
+
+      <JobMap job={job} navigate />
+
       {/* The exits come after the stage's main action, so the one button the rider needs every time stays first. */}
       {canReportWrongPin(job.status) && pinsLeft.length > 0 ? (
         <KitButton
@@ -480,7 +484,7 @@ function CashAtDoor({
         <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
         {voucher > 0 ? (
           <Text style={styles.voucherNote}>
-            You still earn {peso(job.deliveryFeeCentavos)}: {peso(job.deliveryFeeCentavos - voucher)} cash +{" "}
+            You still get the full {peso(job.deliveryFeeCentavos)} delivery fee: {peso(job.deliveryFeeCentavos - voucher)} cash +{" "}
             {peso(voucher)} Norte credit.
           </Text>
         ) : null}
@@ -527,6 +531,12 @@ const styles = StyleSheet.create({
   },
   stage: {
     gap: space.md,
+    paddingTop: space.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.border,
+  },
+  details: {
+    gap: space.sm,
     paddingTop: space.lg,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: color.border,
