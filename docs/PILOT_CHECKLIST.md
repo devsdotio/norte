@@ -62,7 +62,7 @@ These have to be true first, or the run tests the wrong thing.
 | C1a | Is offered "Protect your account" once after sign-up; can skip, or set a PIN and turn it off later | 🧪 F1.12 | Phone | F1.12 |
 | C2 | Sets drop-off and store by map pin or saved place | 🧪 OpenFreeMap map in a WebView; the native Google map needs `GOOGLE_MAPS_ANDROID_API_KEY` + a new build (optional) | Phone | F3.1 |
 | C2a | Picks a store from the directory (usual stores first, Popular on Home) or adds one ops then reviews | 🧪 SQL `stores`, `store_ranking`; needs P6 | Phone + Admin | F2.7 |
-| C3 | Sees the delivery fee (and service fee) quoted by the server and locked before ordering; can't order without a quote | 🧪 SQL `delivery_quotes`, `fares`, `fare_guards_service_fee` | SQL + Phone | F3.3, F2.9 |
+| C3 | Sees the delivery fee (and service fee) quoted by the server and locked before ordering; can't order without a quote | 🧪 SQL `delivery_quotes`, `fares`, `fare_guards_service_fee`; on the phone, note whether moving the pin and editing the budget ever shows "Too many fee checks in the last hour" (30 quotes / hour / customer, SCALABILITY.md) | SQL + Phone | F3.3, F2.9 |
 | C4 | Chooses **Pick my rider** (list or map, each rider's fee) or **Fastest rider** | 🧪 SQL `fastest_rider`; Fastest rider built (#90) | SQL + Phone | F2.2, F2.8 |
 | C5 | Follows the errand live without refreshing, sees their rider on the map while on the way, and finds it later in Activity | 🧪 live updates on private Broadcast (ADR-067, SQL `realtime_broadcast`), SQL `customer_rider_position` | Phone | F5.6, F5.3 |
 | C6 | Cancels before shopping starts; the server refuses later | 🧪 SQL `errands_realtime` | SQL + Phone | F5.6 |

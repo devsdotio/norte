@@ -80,13 +80,13 @@ Implement progressively:
 
 | Endpoint / action | Pilot limit |
 |-------------------|-------------|
-| Create errand | e.g. 10 / hour / customer |
-| Delivery quote (`quote_delivery`) | 30 / hour / customer (cheap today: PostGIS only). With Google Routes (ADR-030): cache by rounded pins, fall back to the estimate on errors, Cloud budget alert at $1; 10,000 free calls/month |
+| Create errand | **Built, through the quote:** every order needs a fresh quote (`create_errand_v2` locks and uses it), so the quote limit below caps a customer at ~30 orders an hour. No separate order cap: add a daily one (e.g. 30 / 24 h) only if fake orders show up, since it also blocks real customers (decided 2026-12-29) |
+| Delivery quote (`quote_delivery`) | **Built:** 30 / hour / customer (`assert_quote_rate`, `20251204100000`; an advisory lock per customer so parallel calls can't slip past; rider quotes from matching don't count; "Too many fee checks in the last hour. Try again later."). The order screen asks again 0.4 s after the pin, store or budget changes, so watch for that message in the phone run (`PILOT_CHECKLIST.md` C3). Cheap today: PostGIS only. With Google Routes (ADR-030): cache by rounded pins, fall back to the estimate on errors, Cloud budget alert at $1; 10,000 free calls/month |
 | Fastest-rider request | One open offer round per errand; at most 2 rounds (widen once) |
 | Top-up request | e.g. 5 pending / rider; screenshot size capped |
 | Push sends | Batched via the Expo push API (≤ 100 per request); expired tokens deleted on `DeviceNotRegistered` |
 | OTP / sign-in | Supabase Auth defaults + provider limits |
-| Location update RPC | e.g. 4 / minute / rider min |
+| Location update RPC | **Built:** the app sends at most every 15 s (`LOCATION_PUSH_RULES`, `@norte/shared`) and `rider_update_location` stores at most one position every 5 s per rider; a call sooner is answered without a write or a lock (`20251220090000`) |
 | Admin export | Auth + audit log |
 
 Use Edge Function or Supabase **database** rate counters for critical paths; avoid trusting client only.
@@ -135,10 +135,10 @@ Before marketing push or new municipality:
 
 - [ ] `docs/DATABASE.md` indexes exist for hot paths
 - [ ] RLS integration tests for customer / rider / admin paths
-- [ ] Location throttle shipped in mobile
+- [x] Location throttle shipped in mobile (15 s, `LOCATION_PUSH_RULES`)
 - [ ] Pooler used from Edge and server routes
 - [ ] Sentry + slow-query monitoring on
-- [ ] Rate limits on errand create and location RPC
+- [x] Rate limits on errand create and location RPC (quote 30 / hour → orders; location 5 s on the server; checked 2026-12-29)
 - [ ] Runbook for payment/float incidents (`OPEN_QUESTIONS.md` on-call)
 
 ## Related docs
