@@ -9,7 +9,7 @@ cancelled. Nothing is accepted, so no rider money moves. Users are tagged: phone
 |------|------|
 | `seed.sql.mjs` | SQL that creates the users and makes riders ready (approved KYC with placeholder document rows, ₱1,000 credit, ₱1,500 declared cash, online in Bogo) through the same RPCs the app and admin call |
 | `run.mjs` | `signin` caches tokens (password grant, ~30 a minute per IP); `run "100:4,300:4,1000:6"` runs stages of users:minutes (15% riders) and prints p50/p95/p99 and errors per call |
-| `realtime.mjs` | Opens one order-updates channel (postgres_changes on `errands`, as `use-live-errands.ts`) per customer and counts joins and refusals |
+| `realtime.mjs` | Opens one live-updates channel per customer and counts joins, refusals and events that arrive. Default `LT_MODE=broadcast`: the private `user:<uid>` Broadcast the app uses (ADR-067, `live-updates.ts`); `LT_MODE=postgres_changes`: the old order-updates channel, for comparison |
 | `db-stats.sql` | Database-side time per hot call from `pg_stat_statements`; run before and after and compare |
 
 ```bash
@@ -18,8 +18,19 @@ LT_COMMIT=1 LT_PASSWORD=$(cat $S/password) node scripts/loadtest/seed.sql.mjs 15
 export LT_URL=https://<ref>.supabase.co LT_ANON=<publishable key> LT_DIR=$S
 LT_PASSWORD=$(cat $S/password) node scripts/loadtest/run.mjs signin 150 850   # ~35 min; tokens last 1 h
 node scripts/loadtest/run.mjs run "100:4,300:4,1000:6"
-node scripts/loadtest/realtime.mjs 300 120
+node scripts/loadtest/realtime.mjs 150 120   # Free: stay under 200 connections for the whole organisation
 ```
+
+**Clean up afterwards** (the users only exist for the test; a customer-only run leaves nothing else behind):
+
+```bash
+npx supabase db query --linked "delete from auth.users where phone like '6399977%'"
+npx supabase db query --linked "delete from realtime.messages where payload ? 'lt_sent_ms'"
+rm $S/tokens.json $S/password
+```
+
+A run with riders or orders (`run.mjs run`) also writes errands, quotes, KYC rows and credit ledger entries for the
+test users; the delete above does not cover those, so try the cleanup rolled back first.
 
 Riders go offline on their own once their location is stale (a few minutes), so set them online again (or seed)
 right before a run. Tokens expire an hour after sign-in; the run stops if a stage would outlast them.
@@ -56,3 +67,22 @@ covers those.
   updates to Realtime Broadcast from the database (a trigger sends to a private per-user channel), which
   Supabase recommends at scale; subscribe only while an order is open.
 - Next test: from a cloud machine (not one home connection), on the Pro production project, with Broadcast.
+
+## Results — 2026-12-29, live updates on Broadcast (ADR-067), NorteExpress (Supabase Free, Tokyo)
+
+Capped at 150 connections so Free's 200 (counted for the whole organisation) wasn't crossed again; the
+2026-12-28 run at 300 had put the organisation over quota. 150 customers only (no riders, no orders), same home PC,
+nothing else running. Each mode was run on its own, one after the other, with the same 150 users.
+
+| Channel | Joined | Refused | Join p50 / p95 | Held | Test event arrived |
+|---------|--------|---------|----------------|------|--------------------|
+| **Broadcast `user:<uid>`** (the app now) | **150 / 150** | 0 | 2.4 s / 3.9 s | 150 for 150 s, none dropped | **150 / 150** |
+| postgres_changes (before ADR-067) | 85 / 150 | 65, "Too many database timeouts" (from the 64th) | 4.3 s / 7.2 s | 150 sockets for 30 s | not sent |
+
+- **Broadcast fixed the bottleneck at this size.** The old channel already fails at 150; the new one takes all
+  150 and delivers to each of them. The event was written to `realtime.messages` from SQL, the way the database's
+  triggers write (`realtime_notify_users`).
+- Join time is mostly the round trip to Tokyo plus 20 joins a second from one PC; time from send to arrival isn't
+  reported because this PC's clock and the database's differ by a few hundred ms.
+- **Not shown:** anything past 200 connections (needs Pro), Broadcast while orders and riders are busy, or load
+  from more than one connection. Those are still the next test.
