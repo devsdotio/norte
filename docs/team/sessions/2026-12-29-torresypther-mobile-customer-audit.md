@@ -49,7 +49,7 @@ Nice to have
 - The pin set for a saved place is used for that order only, not saved to the place.
 
 ## Not done / loose ends
-- 9–17 not fixed. Not committed, no PR yet.
+- 9–17 not fixed. Committed (`ff926d5`, `4f148e7`) and pushed 2026-12-29; PR to `staging` not opened yet. `WORKBOARD.md` will conflict with `xyp/auth-ux-fixes`: keep both lines.
 - Fake backend only: the voucher discount disappears after ordering (it never reserves one), and Activity is always empty.
 
 ## Verification
