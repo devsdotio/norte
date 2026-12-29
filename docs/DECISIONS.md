@@ -743,3 +743,12 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - **A live update never fails a write:** `realtime_notify_users` swallows Realtime errors with a warning.
 - **Transition:** `errands` and `errand_messages` stay in the `supabase_realtime` publication until every installed app uses Broadcast; a later migration removes them.
 - **Rejected:** keeping `postgres_changes` and only upgrading to Pro (raises the connection cap, not the per-change RLS cost); public Broadcast topics (anyone who guessed an id could listen).
+
+## ADR-068 — App status (minimum version + outage notice) from Vercel Global Config
+
+**Status:** Accepted (Rendyll chose the Vercel dashboard, 2026-12-29). Design `docs/superpowers/specs/2026-12-29-app-status-design.md`.
+
+- **Why:** old builds could not be made to update when a database change breaks them, and during a Supabase outage the app only said "can't connect". Both need a source that still answers while Supabase is down.
+- **How:** one Global Config item `appStatus` (`minAppVersion`, optional `notice` with `level` outage/info, `message`, `riderMessage`), edited in the Vercel dashboard with no deploy. The admin route `GET /api/app-status` reads it, sanitises it with `parseAppStatus` (`@norte/shared`), and serves it CDN-cached for 30 s; it is public, uses no Supabase and is left out of `middleware.ts`. The app asks on open and on return to the foreground, at most once a minute, 5 s timeout (`PHASE1_BOGO.appStatus*`): below the minimum it shows "Update Norte to keep using it"; a notice shows as a banner on every screen.
+- **Never blocks by itself:** an unreachable route, a missing item, bad JSON or a version that isn't `x.y.z` all mean "nothing to show". An unknown app version never blocks.
+- **Rejected:** a JSON file in the repo (every change is a deploy to `main`, breaking the staging rule during an outage, ADR-052); the Expo update channel (a notice would be an app update, seen only after download); a table in Supabase (down exactly when it is needed).

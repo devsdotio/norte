@@ -53,4 +53,5 @@ Not legal advice—use with local counsel and LGU requirements.
 
 - [ ] Load test dispatch query with realistic driver density
 - [ ] Failover if Realtime degraded (polling fallback)
+- [~] Outage notice and minimum app version from Vercel Global Config, independent of Supabase (ADR-068, built 2026-12-29; store set-up and phone check pending); runbook in `SCALABILITY.md` → Outages and backups
 - [ ] Per-zone fare config review with local officials
