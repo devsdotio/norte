@@ -44,7 +44,7 @@ import type { ErrandRatingState } from "@/lib/ratings";
 import type { ProblemReportState } from "@/lib/problem-reports";
 import type { SukiState } from "@/lib/suki";
 
-import { CATEGORIES, peso } from "./catalog";
+import { CATEGORIES, peso, statusLabel } from "./catalog";
 import { DeliverySection, type DeliverySectionProps } from "./DeliverySection";
 import { PromoCodeField } from "./PromoCodeField";
 import { BudgetRequestCard, type BudgetRequestCardProps } from "./BudgetRequestCard";
@@ -62,7 +62,7 @@ import {
   type ItemPhotosProps,
   type StoreStepProps,
 } from "./order/OrderSteps";
-import { ORDER_STEPS, ORDER_STEP_TITLES, REVIEW_STEP, type OrderStep } from "./order/order-steps";
+import { ORDER_STEPS, ORDER_STEP_TITLES, REVIEW_STEP, type OrderField, type OrderStep } from "./order/order-steps";
 
 const ACTIVE_STATUSES: ErrandStatus[] = [
   ErrandStatus.AwaitingRider,
@@ -92,6 +92,8 @@ export type CustomerHomeViewProps = {
     onChoice: (v: PabiliPaymentChoice) => void;
     /** Shown under the budget while the new-customer limit applies. */
     capHint: string | null;
+    /** Over that limit and paying the store: why. */
+    payStoreNote?: string | null;
   };
   form: {
     description: string;
@@ -120,8 +122,10 @@ export type CustomerHomeViewProps = {
   busy: boolean;
   refreshing: boolean;
   error: string | null;
-  /** Changes with every new error; the screen scrolls up to show it. */
+  /** Changes with every new error; the screen scrolls to it. */
   errorToken?: number;
+  /** The field the error is about: shown under it. Null: at the top. */
+  errorField?: OrderField | null;
   riderError: string | null;
   /** F6.5 — the rider's request for a bigger budget, while it waits. */
   budgetRequest?: BudgetRequestCardProps | null;
@@ -184,7 +188,7 @@ export type CustomerHomeViewProps = {
     onRecent: (order: RecentOrder) => void;
     /** F2.1 — photos of what to buy. */
     photos: ItemPhotosProps;
-    dropoff: Omit<DropoffStepProps, "dropoffPin" | "landmark" | "onLandmark">;
+    dropoff: Omit<DropoffStepProps, "dropoffPin" | "landmark" | "onLandmark" | "landmarkError">;
     categoryLabel: string;
     /** F2.7 — the store directory on the store step. */
     store?: StoreStepProps["store"];
@@ -224,11 +228,12 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             )
           : `+ ${peso(feePhp)} delivery`;
   const hasActive = p.errand != null && ACTIVE_STATUSES.includes(p.errand.status);
-  // While an errand is under way the screen follows it: no order form and no
-  // Create button, so a second order isn't placed by accident. Once it is
-  // delivered or cancelled, the form comes back for the next one.
+  // An errand on screen, open or finished, is all the screen shows: no order form and no Create button, so a second
+  // order isn't placed by accident. The next one starts from Home, Services or "Order this again".
   const opening = p.opening != null;
-  const showForm = !hasActive && !opening;
+  const showForm = p.errand == null && !opening;
+  const fieldError = (field: OrderField) =>
+    p.error && p.errorField === field ? { error: p.error, revealOn: p.errorToken } : undefined;
   // Optional fields stay folded until wanted (or already filled), so the form asks less up front.
   const [showStore, setShowStore] = useState(() => form.pickupHint.trim() !== "");
   const [showProof, setShowProof] = useState(
@@ -268,7 +273,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       // Up to a new error, or to a new errand: the form above it collapses, so
       // the old scroll offset would leave the page part-way down.
       // A new step starts at its top, like a new screen.
-      scrollToTopOn={p.errorToken ?? (hasActive ? p.errand?.id : step != null ? `step-${step}` : undefined)}
+      scrollToTopOn={(p.errorField ? null : p.errorToken) ?? p.errand?.id ?? (step != null ? `step-${step}` : undefined)}
       onRefresh={p.errand ? p.onRefreshStatus : undefined}
       header={
         <AppHeader
@@ -281,7 +286,9 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
                 ? ORDER_STEP_TITLES[step]
                 : showForm
                   ? (p.padeliver ? "What are we picking up?" : "What do you need?")
-                  : "Request placed"
+                  : p.errand && !hasActive
+                    ? statusLabel(p.errand.status)
+                    : "Request placed"
           }
           onBack={stepBack ?? p.onBack}
           right={
@@ -340,7 +347,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         ) : undefined
       }
     >
-      {p.error ? <Notice key="error">{p.error}</Notice> : null}
+      {p.error && !p.errorField ? <Notice key="error">{p.error}</Notice> : null}
       {p.riderError ? <Notice key="rider-error">{p.riderError}</Notice> : null}
 
       {opening ? (
@@ -360,6 +367,33 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
 
       {p.budgetRequest && p.errand?.status === ErrandStatus.Purchasing && !opening ? (
         <BudgetRequestCard key="budget-request" {...p.budgetRequest} />
+      ) : null}
+
+      {/* The one thing to do now comes first; the errand itself follows. */}
+      {!opening && p.errand?.status === ErrandStatus.AwaitingRider ? (
+        <Section
+          key="riders"
+          title="Pick a rider"
+          hint={ridersFront ? "Online nearby, verified, and able to front your budget." : "Online nearby and verified."}
+        >
+          <RiderPicker
+            riders={p.riders}
+            matching={p.matching}
+            selectingId={p.selectingId}
+            onSelect={p.onSelectRider}
+            onRefresh={p.onReloadRiders}
+            fastest={p.fastest ?? null}
+            discountFor={p.riderDiscount}
+            mapPins={[
+              ...(p.errand.pickupPoint
+                ? [{ id: "pickup", kind: "pickup" as const, lng: p.errand.pickupPoint.lng, lat: p.errand.pickupPoint.lat }]
+                : []),
+              ...(p.errand.dropoffPoint
+                ? [{ id: "dropoff", kind: "dropoff" as const, lng: p.errand.dropoffPoint.lng, lat: p.errand.dropoffPoint.lat }]
+                : []),
+            ] satisfies MapPin[]}
+          />
+        </Section>
       ) : null}
 
       {p.errand && !opening ? (
@@ -399,32 +433,6 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         />
       ) : null}
 
-      {!opening && p.errand?.status === ErrandStatus.AwaitingRider ? (
-        <Section
-          key="riders"
-          title="Pick a rider"
-          hint={ridersFront ? "Online nearby, verified, and able to front your budget." : "Online nearby and verified."}
-        >
-          <RiderPicker
-            riders={p.riders}
-            matching={p.matching}
-            selectingId={p.selectingId}
-            onSelect={p.onSelectRider}
-            onRefresh={p.onReloadRiders}
-            fastest={p.fastest ?? null}
-            discountFor={p.riderDiscount}
-            mapPins={[
-              ...(p.errand.pickupPoint
-                ? [{ id: "pickup", kind: "pickup" as const, lng: p.errand.pickupPoint.lng, lat: p.errand.pickupPoint.lat }]
-                : []),
-              ...(p.errand.dropoffPoint
-                ? [{ id: "dropoff", kind: "dropoff" as const, lng: p.errand.dropoffPoint.lng, lat: p.errand.dropoffPoint.lat }]
-                : []),
-            ] satisfies MapPin[]}
-          />
-        </Section>
-      ) : null}
-
       {showForm && p.pinnedSuki && (step == null || step === 0 || step === REVIEW_STEP) ? (
         <Card key="suki-pinned" flush>
           <ListRow
@@ -450,6 +458,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           onBudget={form.onBudget}
           budgetPresets={form.budgetPresets ?? []}
           budgetHint={budgetHint}
+          budgetError={fieldError("budget")}
         />
       ) : null}
       {stepper && step === 1 ? (
@@ -459,6 +468,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           dropoffPin={p.delivery.dropoffPin}
           landmark={form.dropoff}
           onLandmark={form.onDropoff}
+          landmarkError={fieldError("landmark")}
         />
       ) : null}
       {stepper && step === 2 ? (
@@ -469,6 +479,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           onStoreName={form.onPickupHint}
           store={stepper.store ?? null}
           payment={p.payment ? { choice: p.payment.choice, onChoice: p.payment.onChoice } : null}
+          payStoreNote={p.payment?.payStoreNote ?? null}
         />
       ) : null}
       {stepper && step === REVIEW_STEP ? (
@@ -559,6 +570,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               onChangeText={form.onDropoff}
               placeholder="e.g. blue gate near Bogo Plaza"
               hint="Helps your rider find the exact door."
+              {...fieldError("landmark")}
             />
             {!p.padeliver && !showStore ? (
               <KitButton variant="quiet" icon="storefront-outline" label="Add a store name (optional)" onPress={() => setShowStore(true)} />
