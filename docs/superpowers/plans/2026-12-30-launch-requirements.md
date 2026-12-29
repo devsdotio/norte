@@ -37,7 +37,7 @@
 
 **Files:**
 - Create (git-ignored): `.superpowers/sdd/2026-12-30-launch-requirements/research/<n>-<section>.md`, one per checklist section 1–8
-- Create (git-ignored): `.superpowers/sdd/2026-12-30-launch-requirements/private-patterns.txt`. One pattern per line: the owners' surnames, the "Purok" home-address prefix, and the TIN/ID regex `[0-9]{3}-[0-9]{3}-[0-9]{3}`. Taken from the owners' agreement shared in the conversation; never committed.
+- Create (git-ignored): `.superpowers/sdd/2026-12-30-launch-requirements/private-patterns.txt`. One pattern per line: the owners' surnames, the home-address prefix used in the agreement, and the TIN/ID regex `[0-9]{3}-[0-9]{3}-[0-9]{3}`. Taken from the owners' agreement shared in the conversation; never committed.
 
 **Interfaces:**
 - Produces: for each section, a notes file of claims written as `- <claim> — <URL> (checked 2026-12-30) — <confirmed|unconfirmed> — <blocks> — <confirm with> — <lead time or "unknown">`. Tasks 2 and 3 read only these files.
