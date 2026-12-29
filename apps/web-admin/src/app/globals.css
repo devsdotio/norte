@@ -46,6 +46,11 @@
   }
 }
 
+/* Stop skeleton shimmer immediately when a navigation is marked stalled. */
+[data-stalled="true"] .animate-shimmer {
+  animation: none;
+}
+
 /* Reduced motion: drop movement, keep instant state changes. */
 @media (prefers-reduced-motion: reduce) {
   *,

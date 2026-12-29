@@ -28,6 +28,7 @@
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
 <!-- Only Dev B edits this block. -->
+- Admin pages load faster (F7.8, F7.9, navigation) · `xyp/admin-fast-loading` · **built 2026-12-29**, PR to `staging` · no migration · same lines of the Riders page as `xyp/admin-ratings-history` (F7.3) · log `sessions/2026-12-29-torresypther-admin-fast-loading.md`
 - Flat look (ADR-065), admin finance page, dashboard, sidebar and Shop / Delivery names · `xyp/flat-mobile` · **merged to `staging`** (#138, #139) 2026-12-27 · dashboard cards show an error instead of 0 on `xyp/dashboard-error-cards`, PR to `staging` not opened yet · Android dev build running on EAS · admin on Vercel loads no data until its `SUPABASE_SERVICE_ROLE_KEY` is set · not tried on a phone · log `sessions/2026-12-27-torresypther-dashboard-errors-dev-build.md`
 - F6.3 / F6.4 rider credit screen redesign, flat (ADR-064) · `xyp/rider-credit-flat` from `staging` · **built 2026-12-26**, merged to `staging` (#137) 2026-12-27 · app only, no migration · not tried on a phone · log `sessions/2026-12-26-torresypther-rider-credit-flat.md`
 - F7.9 admin finance (income, expenses, net, growth) · `xyp/admin-finance` · **built 2026-12-26**, pushed · on top of `xyp/admin-ui-ux-audit`, so its PR comes after that one · migration `20260110090000` **not on hosted** (needs Rendyll's OK) · dashboard income/expenses line chart built and pushed · log `sessions/2026-12-26-torresypther-admin-finance.md`
