@@ -1,4 +1,4 @@
-import { DistanceBasis, distanceFareCentavos, validateFareConfig, type DistanceFareShape } from "./fares";
+import { DistanceBasis, FARE_LIMITS, distanceFareCentavos, validateFareConfig, type DistanceFareShape } from "./fares";
 import { RideType } from "./rides";
 
 /**
@@ -52,8 +52,8 @@ export function validateRideFareConfig(type: RideType, c: RideFareConfig): strin
   } else {
     if (!c.perPassenger) errors.push("A tricycle fare is per passenger.");
     const special = c.specialTripFeeCentavos;
-    if (special !== null && (!Number.isInteger(special) || special < 0)) {
-      errors.push("Enter a special-trip fee of ₱0 or more, or leave it empty.");
+    if (special !== null && (!Number.isInteger(special) || special < 0 || special > FARE_LIMITS.maxFeeCentavos)) {
+      errors.push("Enter a special-trip fee from ₱0 to ₱10,000, or leave it empty.");
     }
   }
 

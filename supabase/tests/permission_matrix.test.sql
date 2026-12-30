@@ -262,7 +262,15 @@ insert into expected_fn (name, class) values
   ('admin_set_reward_rules', 'service'),
   ('admin_upsert_campaign', 'service'),
   ('admin_void_voucher', 'service'),
-  ('expire_customer_vouchers', 'internal');
+  ('expire_customer_vouchers', 'internal'),
+  -- F4.1 / F4.5 Pasakay ride settings and fares (20260120090000)
+  ('admin_set_ride_discount', 'service'),
+  ('admin_set_zone_ride_fare', 'service'),
+  ('admin_set_zone_ride_settings', 'service'),
+  ('ride_commission_for', 'internal'),
+  ('ride_fare_for', 'internal'),
+  ('zone_ride_fare_config_append_only', 'internal'),
+  ('zone_ride_types', 'client');
 
 -- One report row per function overload (by oid) in public, extension-owned functions excluded.
 -- ok = listed and its grants match the class rule. Both fn_grants_match and the probe use it.

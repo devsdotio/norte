@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { PHASE1_BOGO } from "../config/pilot-bogo";
+import { FARE_LIMITS } from "./fares";
 import {
   computeRideFare,
   rideCommissionCentavos,
@@ -86,6 +87,12 @@ describe("validateRideFareConfig", () => {
     expect(validateRideFareConfig("tricycle", { ...tricycle, baseFeeCentavos: -1 })).toHaveLength(1);
     expect(validateRideFareConfig("tricycle", { ...tricycle, pricingModel: "bands" })).toHaveLength(1);
     expect(validateRideFareConfig("tricycle", { ...tricycle, specialTripFeeCentavos: 1.5 })).toHaveLength(1);
+  });
+
+  it("caps the special-trip fee at the same ₱10,000 as the other fees", () => {
+    const max = FARE_LIMITS.maxFeeCentavos;
+    expect(validateRideFareConfig("tricycle", { ...tricycle, specialTripFeeCentavos: max })).toEqual([]);
+    expect(validateRideFareConfig("tricycle", { ...tricycle, specialTripFeeCentavos: max + 1 })).toHaveLength(1);
   });
 });
 
