@@ -25,6 +25,7 @@
 ## Dev B — _(set name + GitHub handle)_ · in progress
 
 <!-- Only Dev B edits this block. -->
+- Mobile UI/UX audit, part 1 (auth pages) + fixes · `xyp/auth-ux-fixes` from `staging` · **built 2026-12-29**, pushed, PR to `staging` not opened yet · 7 of 11 findings fixed (1–3, 5–8) · app only, no migration · not tried on a phone · log `sessions/2026-12-29-torresypther-mobile-auth-audit.md`
 - Flat look (ADR-065), admin finance page, dashboard, sidebar and Shop / Delivery names · `xyp/flat-mobile` · **merged to `staging`** (#138, #139) 2026-12-27 · dashboard cards show an error instead of 0 on `xyp/dashboard-error-cards`, PR to `staging` not opened yet · Android dev build running on EAS · admin on Vercel loads no data until its `SUPABASE_SERVICE_ROLE_KEY` is set · not tried on a phone · log `sessions/2026-12-27-torresypther-dashboard-errors-dev-build.md`
 - F6.3 / F6.4 rider credit screen redesign, flat (ADR-064) · `xyp/rider-credit-flat` from `staging` · **built 2026-12-26**, merged to `staging` (#137) 2026-12-27 · app only, no migration · not tried on a phone · log `sessions/2026-12-26-torresypther-rider-credit-flat.md`
 - F7.9 admin finance (income, expenses, net, growth) · `xyp/admin-finance` · **built 2026-12-26**, pushed · on top of `xyp/admin-ui-ux-audit`, so its PR comes after that one · migration `20260110090000` **not on hosted** (needs Rendyll's OK) · dashboard income/expenses line chart built and pushed · log `sessions/2026-12-26-torresypther-admin-finance.md`
