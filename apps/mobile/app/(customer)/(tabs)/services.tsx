@@ -1,7 +1,7 @@
 import { router, type Href } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
-import { NorteArt, type ArtName } from "@/components/art";
+import { HeaderPigeon, NorteArt, type ArtName } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -53,7 +53,11 @@ const SERVICES: Service[] = [
 /** Services hub (center tab): every Norte vertical, available or upcoming. */
 export default function ServicesScreen() {
   return (
-    <AppScreen stickyColor={color.blue} header={<AppHeader tone="blue" eyebrow="Norte · Bogo City" title="Services" />}>
+    <AppScreen
+      pinHeader
+      stickyColor={color.blue}
+      header={<AppHeader tone="blue" eyebrow="Norte · Bogo City" title="Services" right={<HeaderPigeon name="delivery" />} />}
+    >
       <Section key="all" title="What can we do for you?">
         <View style={styles.grid}>
           {SERVICES.map((s) => (

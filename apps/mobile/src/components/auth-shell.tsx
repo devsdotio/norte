@@ -100,7 +100,15 @@ type AuthShellProps = {
    * typed / digits needed. Fills the current step's line as they type.
    */
   progress?: number;
+  /**
+   * A sign-up form (name, place): the page scrolls. Every other step stays still: the hero gives up its drawing, then
+   * height, then its headline until the step fits the screen.
+   */
+  form?: boolean;
 };
+
+/** How much the hero has given up so a still step fits. */
+const FIT = { full: 0, noArt: 1, compact: 2, small: 3 } as const;
 
 /** Usable height (screen minus system bars) under which a form with a pinned action gets the small hero. */
 const SHORT_SCREEN = 740;
@@ -140,14 +148,31 @@ export function AuthShell({
   footer,
   completing,
   progress = 0,
+  form = false,
 }: AuthShellProps) {
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const keyboardOpen = useKeyboardOpen(reduce);
   const { height: windowHeight } = useWindowDimensions();
   // A pinned action covers the bottom of the form, so on a short screen the hero gives its height to the fields.
+  const [fit, setFit] = useState<number>(FIT.full);
+  const showsArt = !!heroArt && windowHeight >= 720;
+  const viewport = useRef(0);
+  const contentHeight = useRef(0);
+  const tighten = () => {
+    if (form || keyboardOpen || !viewport.current) return;
+    if (contentHeight.current <= viewport.current + 1) return;
+    setFit((f) => {
+      // Skip a step that would change nothing: no new height, so no new measurement to continue from.
+      if (f < FIT.noArt && showsArt) return FIT.noArt;
+      if (f < FIT.compact && !compact) return FIT.compact;
+      return FIT.small;
+    });
+  };
+  const shortHero = compact || fit >= FIT.compact;
   const smallHero =
     keyboardOpen ||
+    fit >= FIT.small ||
     (!!footer && !!children && windowHeight - insets.top - insets.bottom < SHORT_SCREEN);
   // Decided once, at mount: arriving from another sign-in step?
   const continuing = useRef(
@@ -290,15 +315,27 @@ export function AuthShell({
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         bounces={false}
+        overScrollMode="never"
+        onLayout={(e) => {
+          const height = e.nativeEvent.layout.height;
+          // More room again (keyboard closed, phone turned): start over from the full hero.
+          if (height > viewport.current + 1) setFit(FIT.full);
+          viewport.current = height;
+          tighten();
+        }}
+        onContentSizeChange={(_w, height) => {
+          contentHeight.current = height;
+          tighten();
+        }}
       >
         <View
           style={[
             styles.hero,
-            compact && styles.heroCompact,
+            shortHero && styles.heroCompact,
             smallHero && styles.heroKeyboard,
             {
               paddingTop: insets.top + (smallHero ? 12 : 20),
-              minHeight: insets.top + (smallHero ? 72 : compact ? 236 : 300),
+              minHeight: insets.top + (smallHero ? 72 : shortHero ? 236 : 300),
             },
           ]}
         >
@@ -364,7 +401,7 @@ export function AuthShell({
             )}
           </Animated.View>
           {/* The step's object sits in the hero's free space; dropped on short screens. */}
-          {heroArt && !smallHero && windowHeight >= 720 ? (
+          {heroArt && showsArt && fit < FIT.noArt && !smallHero ? (
             <Animated.View
               style={[styles.heroArtifact, rise(heroContentIn, 12)]}
             >

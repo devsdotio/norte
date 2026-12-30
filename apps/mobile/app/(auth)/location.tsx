@@ -152,6 +152,7 @@ export default function LocationScreen() {
 
   return (
     <AuthShell
+      form
       completing={completing}
       // Barangay is half, a usable landmark the other half; the pin is optional.
       progress={(barangay ? 0.5 : 0) + Math.min(cleanLandmark.length / 5, 1) * 0.5}

@@ -57,7 +57,7 @@ export default function DeleteAccountScreen() {
   }
 
   return (
-    <AppScreen header={<AppHeader tone="blue" eyebrow="Account" title="Delete your account" onBack={back} />}>
+    <AppScreen pinHeader header={<AppHeader tone="blue" eyebrow="Account" title="Delete your account" onBack={back} />}>
       <Section key="what" title="What happens">
         <Card>
           {lines.map((line, i) => (
