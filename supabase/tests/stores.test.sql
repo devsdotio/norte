@@ -57,8 +57,10 @@ create function pg_temp.errand_store(p_desc text) returns uuid language sql secu
   'select store_id from public.errands where description = p_desc';
 grant execute on function pg_temp.errand_store(text) to public;
 -- What the calling customer can read (RLS).
+-- Only stores this run created (created_at defaults to now(), the transaction start), so real stores on a hosted
+-- project don't change the expected lists.
 create function pg_temp.visible() returns text[] language sql as
-  $$select coalesce(array_agg(name order by name), '{}') from public.stores$$;
+  $$select coalesce(array_agg(name order by name), '{}') from public.stores where created_at >= now()$$;
 grant execute on function pg_temp.visible() to public;
 -- A Pabili from a quote: store pin at 124.0, 11.05 (inside Bogo), drop-off ~1 km north.
 create function pg_temp.order_(p_desc text, p_kind text default 'pabili') returns uuid language sql as $$
