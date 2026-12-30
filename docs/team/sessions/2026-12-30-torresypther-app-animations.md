@@ -16,8 +16,10 @@ Add the animated pigeon scenes and feature icons, and show them on the screens t
 - `packages/shared/src/brand/assets/animations/`: the same 15 animations as standalone SVGs for web, admin or slides.
 - Screens: Shop and Delivery form start (`CustomerHomeView.tsx`), errand status card (`ErrandTracker.tsx`, one drawing per status), pay at the door (`HandoffCodeCard.tsx`), rider approved (`onboarding/review.tsx`), "No errands yet" (`activity.tsx`), "No deliveries yet" (`PastJobsList.tsx`), "Finding riders near you…" (`RiderPicker.tsx`), Shop and Delivery tiles (`services.tsx`).
 - `EmptyState` (kit) takes an optional `art`, shown in place of the icon or spinner.
+- Admin: `src/components/ui/norte-art.tsx` shows the standalone SVGs (they animate themselves). `EmptyState` takes `art`; used on the empty lists of Errands, Riders, Customers, KYC, Top-ups, Promos, Stores, Finance, Monitoring and the errand chat, "No matches", sign-in and not-found.
 
 ## Decisions
+- Admin "No service zones" and "No scheduled jobs found" keep no drawing: both mean a setup problem.
 - The request form shows its pigeon only when no errand is on screen, so a delivered errand doesn't get two.
 - At the door only the pay card has a drawing; the status card drops its own.
 - The SVGs sit with the other brand SVGs, not in `apps/mobile/assets/`, because React Native can't play them.
@@ -25,7 +27,8 @@ Add the animated pigeon scenes and feature icons, and show them on the screens t
 ## Not done / loose ends
 - `iconTracking`, `iconPay`, `iconVerified` and `iconDelivered` are unused: the pigeon version is shown at those moments.
 - Not tried on a phone; check smoothness on a low-end Android.
-- PR to `staging` open (#181), not merged.
+- PR to `staging` open (#181), not merged. It has the app and admin parts.
+- Finance layout and zone fare (`zone-quote`) edits in the same working folder come from another session, not this one; keep them out of this branch's commits.
 - `staging` (up to #178) merged in; conflicts resolved in `ErrandTracker.tsx`, `services.tsx` and the WORKBOARD, both sides kept.
 - The status card's rider name and confirm countdown (from #176) were not seen beside an animation: the prototype data has neither.
 
@@ -33,6 +36,8 @@ Add the animated pigeon scenes and feature icons, and show them on the screens t
 - `pnpm test`: 1,659 pass after merging `staging` (up to #178) in (shared 794, admin 223, mobile 642).
 - `pnpm typecheck`: passes after `pnpm install`. Mobile lint: 0 errors, 243 warnings (limit 245).
 - Prototype in Chrome at 390×844: each screen above looked at with sample data.
+
+- Admin: typecheck, lint, 223 tests and the production build pass. Sign-in, not-found and the shared empty states viewed in Chrome; the signed-in pages themselves were not opened.
 
 ## For Rendyll
 - Nothing to apply: no migration, env var or dependency.

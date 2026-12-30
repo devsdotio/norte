@@ -153,7 +153,7 @@ export function KycQueueTable({
       }
     >
       {rows.length === 0 ? (
-        <EmptyState icon={ShieldCheck} title="The queue is clear">
+        <EmptyState art="verified" title="The queue is clear">
           Riders appear here after they submit their documents.
         </EmptyState>
       ) : (

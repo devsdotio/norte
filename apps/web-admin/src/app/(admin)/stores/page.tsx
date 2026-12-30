@@ -61,7 +61,7 @@ export default async function StoresPage() {
             description="Customers added these when theirs wasn't listed. Only that customer sees one until you list it. Merge a duplicate into the listed store."
           >
             {pending.length === 0 ? (
-              <EmptyState icon={Inbox} title="Nothing to review">
+              <EmptyState art="verified" title="Nothing to review">
                 Stores customers add show up here.
               </EmptyState>
             ) : (
@@ -76,7 +76,7 @@ export default async function StoresPage() {
             actions={<StoreFormControl />}
           >
             {listed.length === 0 ? (
-              <EmptyState icon={Store} title="No stores listed yet">
+              <EmptyState art="empty" title="No stores listed yet">
                 Add the stores customers ask for most. Customers can still order from anywhere.
               </EmptyState>
             ) : (

@@ -30,7 +30,7 @@ export function ExpensesTable({
 
   if (expenses.length === 0) {
     return (
-      <EmptyState icon={ReceiptText} title={`No expenses entered for ${monthLabel}`}>
+      <EmptyState art="empty" title={`No expenses entered for ${monthLabel}`}>
         Add hosting, SMS, salaries and other costs to see the real net.
       </EmptyState>
     );

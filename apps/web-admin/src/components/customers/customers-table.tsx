@@ -52,7 +52,7 @@ export function CustomersTable({
 }) {
   if (rows.length === 0) {
     return (
-      <EmptyState icon={UserRound} title="No customers yet">
+      <EmptyState art="empty" title="No customers yet">
         Customers appear here after they sign up in the app.
       </EmptyState>
     );

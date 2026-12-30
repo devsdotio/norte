@@ -1,4 +1,4 @@
-import { ArrowLeft, MessagesSquare } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -41,7 +41,7 @@ export default async function ErrandChatPage({ params }: { params: Promise<{ id:
             {error}
           </Notice>
         ) : messages.length === 0 ? (
-          <EmptyState icon={MessagesSquare} title="No messages">
+          <EmptyState art="empty" title="No messages">
             The customer and the rider haven&apos;t written to each other on this errand.
           </EmptyState>
         ) : (
