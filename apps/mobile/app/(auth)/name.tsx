@@ -128,6 +128,7 @@ export default function NameScreen() {
 
   return (
     <AuthShell
+      form
       completing={completing}
       progress={progress}
       heroBack={editing ? { label: "Account", onPress: leave } : undefined}

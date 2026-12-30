@@ -3,7 +3,7 @@ import { router, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { NorteArt } from "@/components/art";
+import { HeaderPigeon, NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -64,6 +64,7 @@ export default function SukisScreen() {
 
   return (
     <AppScreen
+      pinHeader
       stickyColor={color.blue}
       refreshing={refreshing}
       onRefresh={() => void load(false)}
@@ -72,6 +73,7 @@ export default function SukisScreen() {
           tone="blue"
           eyebrow={sukis ? `${sukis.length} of ${SUKI.maxPerCustomer}` : "Your riders"}
           title="Your suki"
+          right={<HeaderPigeon name="verified" />}
           onBack={() => goBack("/(customer)/(tabs)/account")}
         />
       }

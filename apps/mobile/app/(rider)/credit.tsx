@@ -3,6 +3,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { AppState, StyleSheet, Text, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -523,7 +524,7 @@ export default function RiderCreditScreen() {
         {summary && tab === "topups" ? (
           <View key="topups" style={styles.stack}>
             {topups.length === 0 ? (
-              <EmptyState icon="wallet-outline" title="No top-ups yet" body="Top-ups you send show here with their status." />
+              <EmptyState icon="wallet-outline" art={<NorteArt name="pay" size={160} label="" />} title="No top-ups yet" body="Top-ups you send show here with their status." />
             ) : (
               <Card flush style={styles.list}>
                 {topups.map((t, i) => {

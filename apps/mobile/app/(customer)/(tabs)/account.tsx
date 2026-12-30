@@ -1,6 +1,7 @@
 import { useRouter, type Href } from "expo-router";
 import { StyleSheet, Text } from "react-native";
 
+import { HeaderPigeon } from "@/components/art";
 import { AppHeader, AppScreen, Card, ListRow, Section, color, type } from "@/components/kit";
 import { OnHoldNotice } from "@/features/customer/OnHold";
 import { AccountCard } from "@/features/shared/AccountCard";
@@ -17,7 +18,11 @@ export default function AccountScreen() {
   const name = profile?.displayName.trim() ?? "";
 
   return (
-    <AppScreen stickyColor={color.blue} header={<AppHeader tone="blue" eyebrow="Norte customer" title="Account" />}>
+    <AppScreen
+      pinHeader
+      stickyColor={color.blue}
+      header={<AppHeader tone="blue" eyebrow="Norte customer" title="Account" right={<HeaderPigeon name="shop" />} />}
+    >
       {profile?.onHold ? <OnHoldNotice key="on-hold" /> : null}
       <Section key="profile" title="Your profile">
         <Card flush>

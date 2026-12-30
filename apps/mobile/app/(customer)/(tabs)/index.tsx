@@ -85,8 +85,8 @@ export default function CustomerHomeScreen() {
   return (
     <AppScreen
       stickyColor={color.blue}
-      // Logo row + a strip of the map stay pinned at the top while the page scrolls.
-      headerPinnedHeight={176}
+      // Only the logo row stays pinned while the page scrolls, as on rider Home.
+      headerPinnedHeight={72}
       header={
         <AppHeader
           tone="blue"

@@ -17,6 +17,7 @@ export default function PrivacyScreen() {
 
   return (
     <AppScreen
+      pinHeader
       header={<AppHeader tone="blue" eyebrow="Norte" title="Privacy notice" onBack={back} />}
     >
       <Card key="notice">

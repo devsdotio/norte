@@ -6,7 +6,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-nativ
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, color, edge, font, radius, space, type, withAlpha } from "@/components/kit";
-import { useScrollLock } from "@/components/kit/AppScreen";
+import { useHeaderCollapse, useScrollLock } from "@/components/kit/AppScreen";
 import { LOOP_NATIVE_DRIVER, useReducedMotion } from "@/components/kit/motion";
 import { NorteMap, type NorteMapHandle } from "@/features/map/NorteMap";
 import type { MapPin } from "@/features/map/map-html";
@@ -108,6 +108,12 @@ export function HomeMapLayer({
   const lockScroll = useScrollLock();
   useEffect(() => () => lockScroll(false), [lockScroll]);
 
+  // Scrolled: the map turns solid blue, so the pinned logo row is a clean bar and not a slice of map.
+  const collapse = useHeaderCollapse();
+  const cover = collapse
+    ? { opacity: collapse.interpolate({ inputRange: [140, 280], outputRange: [0, 1], extrapolate: "clamp" as const }) }
+    : styles.coverOpen;
+
   return (
     <View
       style={styles.layer}
@@ -131,6 +137,7 @@ export function HomeMapLayer({
       ) : null}
       <View pointerEvents="none" style={[styles.scrimTop, { height: insets.top + 100 }]} />
       <View pointerEvents="none" style={styles.scrimBottom} />
+      <Animated.View pointerEvents="none" style={[styles.cover, cover]} />
     </View>
   );
 }
@@ -191,13 +198,20 @@ export function HomeMapLive({ summary, error }: { summary: NearbyRiderSummary | 
   );
 }
 
-/** Clear band where the map shows through and can be moved; holds the live indicator at its bottom-left. */
+/**
+ * Clear band where the map shows through and can be moved; holds the live indicator at its bottom-left. Fades out
+ * before it reaches the pinned logo row, so nothing slides under it.
+ */
 export function HomeMapWindow({ children }: { children?: React.ReactNode }) {
+  const collapse = useHeaderCollapse();
+  const fade = collapse
+    ? { opacity: collapse.interpolate({ inputRange: [120, 220], outputRange: [1, 0], extrapolate: "clamp" as const }) }
+    : null;
   return (
     <View style={styles.window} pointerEvents="box-none">
-      <View style={styles.livePlace} pointerEvents="box-none">
+      <Animated.View style={[styles.livePlace, fade]} pointerEvents="box-none">
         {children}
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -344,6 +358,13 @@ const styles = StyleSheet.create({
   },
   fill: {
     ...fill,
+  },
+  cover: {
+    ...fill,
+    backgroundColor: color.blue,
+  },
+  coverOpen: {
+    opacity: 0,
   },
   scrimTop: {
     position: "absolute",

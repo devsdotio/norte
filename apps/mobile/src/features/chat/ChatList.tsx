@@ -51,8 +51,7 @@ export function ChatList() {
 
   return (
     <AppScreen
-      // Both sides' headers are Electric Blue; the rider's stays pinned like the other rider screens.
-      pinHeader={rider}
+      pinHeader
       stickyColor={color.blue}
       refreshing={refreshing}
       onRefresh={() => void refresh()}

@@ -1,0 +1,42 @@
+---
+date: 2026-12-30
+dev: torresypther
+agent: claude-code
+branch: xyp/mobile-workflow-ui
+features: [F1.1, F1.12]
+---
+
+# Mobile UI pass: scrolled headers, still sign-in steps, pigeon on more screens
+
+## Goal
+Fix the customer Home header when scrolled, stop sign-in steps from scrolling, check the main customer and rider
+screens, and show the pigeon on more of them.
+
+## Done
+- **Scrolled Home header** (customer `HomeHeaderMap.tsx`, rider `RiderHomeMap.tsx`): the map turns solid Electric Blue
+  as the page scrolls, and the customer's riders pill fades out. Customer Home now pins 72 pt like rider Home (was 176).
+- **Sign-in steps** (`auth-shell.tsx`): Welcome, Phone, Code, Protect and Set PIN stay still. The hero drops its
+  drawing, then height, then its headline until the step fits. Name and Location pass `form` and still scroll.
+- **Customer titles stay pinned** (`pinHeader`) on Services, Activity, Messages, Account, Suki, Vouchers, and on the
+  shared Privacy and Delete account. Content used to slide under the white status bar icons.
+- **Pigeon** (`HeaderPigeon` in `components/art`): Services, Account, Suki and Vouchers headers; rider Home while
+  waiting and on a job (replaces the bike with speed lines); empty top-ups; Protect your account.
+
+## Decisions
+- Fixed pigeon spots, not random ones, so a screen looks the same each visit. None on requests to accept, payment
+  forms or account deletion.
+- If a still step cannot fit even with the smallest hero (very large text, keyboard open), it can still scroll:
+  otherwise its button could be out of reach.
+
+## Not done / loose ends
+- Not tried on a phone. Protect and Set PIN do not open on the web, so those two were not seen.
+- The request form header (`request.tsx`) and store page still scroll away; not changed.
+- No task-by-task count of taps was done; the check was visual.
+
+## Verification
+- `apps/mobile`: typecheck clean, 643 tests pass, lint 0 errors / 243 warnings (limit 245). `pnpm check:tests` OK.
+- Chrome with prototype data at 390×844: customer and rider main screens, Home at several scroll positions.
+- Welcome, Phone and Code measured at 390×844, 412×732, 375×667, 360×640 and 320×568: none scroll.
+
+## For Rendyll
+- App only: no migration, no env change. New sign-up forms on `AuthShell` need the `form` prop to scroll.

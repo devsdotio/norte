@@ -93,7 +93,7 @@ export function RiderHomeView(p: RiderHomeViewProps) {
           brand
           tone="blue"
           titleInBrandRow
-          background={<RiderMapLayer {...me} />}
+          background={<RiderMapLayer {...me} compact={p.state.kind === "pick"} />}
           eyebrow={p.tier != null ? `Tier ${p.tier} rider` : "Rider"}
           eyebrowIcon={p.online ? "radio" : "power"}
           eyebrowIconTone={p.online ? "success" : "muted"}
@@ -163,7 +163,7 @@ function OnMap(p: RiderHomeViewProps) {
     case "loading":
       return <WaitingRing title="Checking for jobs…" />;
     case "waiting":
-      return <WaitingRing title="Waiting for a customer" body={
+      return <WaitingRing art="tracking" title="Waiting for a customer" body={
             p.shopNeedsCash ? "Set your cash below to get Shop orders." : "Your phone buzzes when someone picks you."
           } />;
     case "offline": {
@@ -179,7 +179,7 @@ function OnMap(p: RiderHomeViewProps) {
       // The request comes right under the map, which shrinks for it.
       return null;
     case "job":
-      return <WaitingRing icon="bicycle" tone="coral" title="You're on a job" />;
+      return <WaitingRing art="delivery" title="You're on a job" />;
   }
 }
 

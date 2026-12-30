@@ -112,6 +112,7 @@ export default function ActivityScreen() {
 
   return (
     <AppScreen
+      pinHeader
       stickyColor={color.blue}
       refreshing={refreshing}
       onRefresh={() => void load(false)}

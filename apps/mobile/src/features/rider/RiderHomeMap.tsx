@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { NorteArt, type ArtName } from "@/components/art";
 import { Icon, color, edge, font, radius, space, type, withAlpha, type IconName } from "@/components/kit";
 import { useHeaderCollapse } from "@/components/kit/AppScreen";
 import { LOOP_NATIVE_DRIVER, usePressDepth, useReducedMotion } from "@/components/kit/motion";
@@ -22,6 +23,8 @@ import { readGrantedPosition } from "@/lib/rider-location";
 const WINDOW_HEIGHT = 360;
 const MAP_ZOOM = 15;
 const GO_SIZE = 132;
+/** The pigeon in the waiting disc, just inside its edge. */
+const ART_SIZE = 104;
 /** The "GO" in the round button: a glyph sized to its 132 pt disc, above the type ramp's largest step (display 30). */
 const GO_TEXT = { fontSize: 40, lineHeight: 44 };
 
@@ -46,8 +49,27 @@ export function useRiderMapCenter(): { center: LatLng; known: boolean; ready: bo
 }
 
 /** The map behind the whole header: the rider's spot, blue scrims so the white header text stays readable. */
-export function RiderMapLayer({ center, known, ready }: ReturnType<typeof useRiderMapCenter>) {
+export function RiderMapLayer({
+  center,
+  known,
+  ready,
+  compact = false,
+}: ReturnType<typeof useRiderMapCenter> & {
+  /** Same as the window's `compact`: less height to scroll away, so the map turns blue sooner. */
+  compact?: boolean;
+}) {
   const insets = useSafeAreaInsets();
+  // Scrolled: solid blue behind the pinned logo row, not a slice of map (as on customer Home).
+  const collapse = useHeaderCollapse();
+  const cover = collapse
+    ? {
+        opacity: collapse.interpolate({
+          inputRange: compact ? [10, 70] : [140, 280],
+          outputRange: [0, 1],
+          extrapolate: "clamp" as const,
+        }),
+      }
+    : styles.coverOpen;
   const pins = useMemo<MapPin[]>(
     () => (known ? [{ id: "me", kind: "rider", lng: center.lng, lat: center.lat }] : []),
     [known, center.lng, center.lat],
@@ -67,6 +89,7 @@ export function RiderMapLayer({ center, known, ready }: ReturnType<typeof useRid
       ) : null}
       <View pointerEvents="none" style={[styles.scrimTop, { height: insets.top + 120 }]} />
       <View pointerEvents="none" style={styles.scrimBottom} />
+      <Animated.View pointerEvents="none" style={[styles.cover, cover]} />
     </View>
   );
 }
@@ -171,20 +194,18 @@ export function WaitingRing({
   title,
   body,
   icon = "radio-outline",
+  art,
   pulse: pulsing = true,
-  tone = "calm",
 }: {
   title: string;
   body?: string;
   icon?: IconName;
+  /** A pigeon drawing in the disc, in place of the icon. */
+  art?: ArtName;
   pulse?: boolean;
-  /** "coral" marks a job in hand, so it reads apart from the calm waiting disc. */
-  tone?: "calm" | "coral";
 }) {
   const reduce = useReducedMotion();
   const [pulse] = useState(() => new Animated.Value(0));
-  const [ride] = useState(() => new Animated.Value(0));
-  const onJob = tone === "coral";
   useEffect(() => {
     if (reduce || !pulsing) return;
     const loop = Animated.loop(
@@ -193,15 +214,6 @@ export function WaitingRing({
     loop.start();
     return () => loop.stop();
   }, [reduce, pulsing, pulse]);
-  // A job in hand: speed lines stream past the bike and it bumps over the road, so the disc reads as "moving".
-  useEffect(() => {
-    if (reduce || !onJob) return;
-    const loop = Animated.loop(
-      Animated.timing(ride, { toValue: 1, duration: SPEED_MS, easing: Easing.linear, useNativeDriver: LOOP_NATIVE_DRIVER }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [reduce, onJob, ride]);
   return (
     <View style={styles.go} accessible accessibilityLiveRegion="polite" accessibilityLabel={body ? `${title}. ${body}` : title}>
       <View style={styles.waitWrap}>
@@ -216,31 +228,9 @@ export function WaitingRing({
           ]}
         />
         ) : null}
-        <View style={[styles.waitDisc, onJob && styles.waitDiscCoral]}>
-          {onJob ? (
-            <View style={styles.rideRow}>
-              <View style={styles.speedLines}>
-                {SPEED_LINES.map((line) => (
-                  <Animated.View
-                    key={line.phase}
-                    style={[
-                      styles.speedLine,
-                      { width: line.width },
-                      reduce ? null : streak(ride, line.phase),
-                    ]}
-                  />
-                ))}
-              </View>
-              <Animated.View
-                style={{
-                  transform: [
-                    { translateY: ride.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -1.5, 0, -1, 0] }) },
-                  ],
-                }}
-              >
-                <Icon name={icon} size={40} color={color.graphite} />
-              </Animated.View>
-            </View>
+        <View style={styles.waitDisc}>
+          {art ? (
+            <NorteArt name={art} size={ART_SIZE} label="" />
           ) : (
             <Icon name={icon} size={40} color={color.blue} />
           )}
@@ -254,32 +244,13 @@ export function WaitingRing({
 
 const fill = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 } as const;
 
-/** One pass of the speed lines, in ms: quick enough to read as speed, slow enough not to flicker. */
-const SPEED_MS = 650;
-/** Three streaks behind the bike, each starting a third of a pass after the one before. */
-const SPEED_LINES = [
-  { phase: 0, width: 14 },
-  { phase: 1 / 3, width: 10 },
-  { phase: 2 / 3, width: 12 },
-] as const;
-/** A streak that slides back (right to left) and fades, offset by `phase` within one pass. */
-function streak(t: Animated.Value, phase: number) {
-  const cut = 1 - phase;
-  // Wraps the shared 0→1 clock so this streak's pass starts at `phase`.
-  const local: Animated.AnimatedInterpolation<number> = t.interpolate({
-    inputRange: phase === 0 ? [0, 1] : [0, cut, cut + 0.0001, 1],
-    outputRange: phase === 0 ? [0, 1] : [phase, 1, 0, phase],
-  });
-  return {
-    opacity: local.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [0, 1, 0.6, 0] }),
-    transform: [{ translateX: local.interpolate({ inputRange: [0, 1], outputRange: [6, -10] }) }],
-  };
-}
 const blue = (alpha: number) => withAlpha(color.blue, alpha);
 
 const styles = StyleSheet.create({
   layer: { ...fill, backgroundColor: color.lavender },
   fill: { ...fill },
+  cover: { ...fill, backgroundColor: color.blue },
+  coverOpen: { opacity: 0 },
   scrimTop: {
     position: "absolute",
     top: 0,
@@ -387,24 +358,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: color.card,
     boxShadow: edge,
-  },
-  rideRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  speedLines: {
-    width: 16,
-    marginRight: 2,
-    gap: 5,
-    alignItems: "flex-end",
-  },
-  speedLine: {
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: color.graphite,
-  },
-  waitDiscCoral: {
-    backgroundColor: color.coral,
-    boxShadow: "none",
   },
 });
