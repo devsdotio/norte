@@ -4,7 +4,7 @@
 
 **Done = pilot-usable** (mobile or web-admin), not RPC/migration-only. Detailed checklist: **`docs/PHASE1_STATUS.md`**.
 
-**Phase 1** = Pabili + Padeliver MVP · **Phase 2** = Sakay & Barkada + merchant menus and orders (the Phase 1 F2.7 store list is their seed)
+**Phase 1** = Pabili + Padeliver MVP · **Pasakay** (tricycle + motorcycle rides) is in Phase 1, switched off per zone until permits (ADR-069) · **Phase 2** = Barkada + merchant menus and orders (the Phase 1 F2.7 store list is their seed)
 
 Update status here when features ship. Reference IDs in branches and PRs. Payment rules: `docs/PAYMENTS.md`.
 
@@ -53,15 +53,16 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F3.4 | Seller paid proof (screenshot/notes) + proof-of-delivery photo + "Pin was wrong" report (ADR-031) | Customer / Rider | 1 | [~] |
 | F3.5 | Multi-stop Padeliver | Customer | 2 | [ ] |
 
-## 1.4 Sakay & Barkada (Phase 2)
+## 1.4 Pasakay rides (Phase 1, off until permits, ADR-069) & Barkada (Phase 2)
 
 | ID | Feature | Role | Phase | Status |
 |----|---------|------|-------|--------|
-| F4.1 | Sakay 1-pax booking | Customer / Rider | 2 | [ ] |
+| F4.1 | Pasakay (Sakay) booking: tricycle or motorcycle; ride permits — part 1 (switches, permits, admin review) built, no booking yet | Customer / Rider | 1 | [~] |
 | F4.2 | Barkada group rides | Customer / Rider | 2 | [ ] |
 | F4.3 | Pax & luggage filter | Customer | 2 | [ ] |
-| F4.4 | Arrival alert & boarding PIN | Customer / Rider | 2 | [ ] |
-| F4.5 | Fare matrix & peak rules | System | 2 | [ ] |
+| F4.4 | Arrival alert & boarding PIN — planned for Pasakay part 2, nothing built yet | Customer / Rider | 1 | [~] |
+| F4.5 | Fare matrix & peak rules — official ride fares, discount and commission settings built; no peak rules, no quote yet | System | 1 | [~] |
+| F4.6 | TODA terminal queue: next driver in the terminal's queue gets the booking (Pasakay part 3) | Rider / Admin | 1 | [ ] |
 
 ## 1.5 Matching, tracking & comms
 

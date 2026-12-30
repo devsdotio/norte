@@ -24,7 +24,7 @@ Norte must add **Sakay**, new settlement rules, zones, and partner APIs without 
 |--------|--------------------------|-------|----------------|
 | **pabili** | `pabili` | 1 | `RequestKind.Pabili`, settlement in `payments.ts` |
 | **padeliver** | `padeliver` | 1 | `RequestKind.Padeliver` |
-| **rides** | sakay, barkada | 2 | extend enums + new schemas folder |
+| **rides** (Pasakay) | `RideType` tricycle / motorcycle; barkada later | 1, off per zone (ADR-069, proposed) — **in progress:** part 1 foundations built, nothing bookable | `rides.ts`, `ride-fares.ts`, `PHASE1_BOGO.ride*`; app screens in `apps/mobile/src/modules/rides/` |
 | **zones** | config | 1 | `serviceZoneSchema`, `PHASE1_BOGO` → `zones/bogo.ts` later |
 | **stores** | `stores` table (planned, ADR-037) | 1 | Store list + search for Pabili. **Merchant seed:** a later merchant module adds an owner, menu and order queue to these rows instead of a new store table |
 | **rewards** | `reward_rules`, `customer_rewards`, credit ledger entries (planned, ADR-039) | 1 | Reward choice and math in `@norte/shared`; reserve/spend/release by `job_kind` + `job_id` so rides can earn rewards later |
@@ -32,7 +32,7 @@ Norte must add **Sakay**, new settlement rules, zones, and partner APIs without 
 ## Shared job services (ADR-027, 028, 031)
 
 Every service a rider performs is a **job**. These parts are written once and keyed by
-`job_kind` (`errand` today; `ride` in Phase 2) + `job_id`, never by `errand_id` alone:
+`job_kind` (`errand` today; `ride` is added by Pasakay part 2, not registered yet) + `job_id`, never by `errand_id` alone:
 
 | Service | Table / RPCs (planned unless noted) | What a new module gets for free |
 |---------|--------------------------------------|---------------------------------|

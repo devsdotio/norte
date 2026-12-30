@@ -65,7 +65,7 @@ for Phase 1 (F1.7, ADR-021). No rows are OPEN.
 |---|-------|-----|------|--------|
 | K1 | Tier 1 documents | Gov ID, **Barangay Clearance**, selfie liveness, **vehicle photo inspection** | Gov ID + selfie + unit photo (every tier, 2026-12-03) | **DECIDED — PDF**: unit photo built (ADR-021 update); Barangay Clearance not built |
 | K2 | Tier 2–4 documents | License, OR/CR, **NBI/Police Clearance** | License front/back, OR, CR, gov ID, selfie, unit details | **DECIDED — PDF**: add NBI/Police Clearance as F1.7 (ADR-021), not built |
-| K3 | Passenger permits (MC Taxi accreditation, dual helmets, TODA/Mayor's permit, passenger insurance, LTFRB TNVS PA/CPC) | Listed per tier | Deferred with F1.6 / Phase 2 | ALIGNED — Phase 2 gates in `COMPLIANCE.md` |
+| K3 | Passenger permits (MC Taxi accreditation, dual helmets, TODA/Mayor's permit, passenger insurance, LTFRB TNVS PA/CPC) | Listed per tier | Pasakay part 1: tricycle and motorcycle ride permits with expiry and ops review; TNVS cars not built. Legal gate: `LAUNCH_REQUIREMENTS.md` §7, `COMPLIANCE.md` | DECIDED — rides built in v1, switched off until permits (ADR-069). |
 | K4 | Selfie liveness | Automated liveness + **pre-shift** selfie before going online | In-app camera selfie, ops compares by eye; automated liveness and pre-shift recheck = Phase 2 | **DECIDED — repo** for pilot (ADR-017) |
 | K5 | Tier 1 Padala limits | < 5 km, < 10 kg | No distance/weight limit per tier; cargo-size column exists, no filter | gap — add to F3.2 when Padeliver is built |
 | K6 | Cargo presets | Backpack (T1–2), Backseat (T2–3), Multicab/Sedan (T3–4) | `cargo_size` in schema; matching doesn't filter it yet (F5.2 🔧) | ALIGNED, gap |
@@ -142,3 +142,4 @@ Status: **DECIDED — repo** order (ADR-019); Pabili is ~75% built.
 | 2026-12-03 | T5, B1 | OpenFreeMap maps, distance estimated in the database (ADR-025; Google dropped: billing prepayment); delivery fee distance-based and configured per zone (ADR-026) | Developer |
 | 2026-12-03 | K1, K2 | Unit photo for every tier on the Unit step; make/model/color no longer typed (ADR-021 update) | Developer |
 | 2026-12-07 | T5, B5 | Google maps in the app (ADR-035) and Google road distance (ADR-036); rewards and promo codes in Phase 1 (ADR-039); store list as the merchant seed (ADR-037); merchants still later | Developer |
+| 2026-12-30 | K3 | Pasakay (tricycle + motorcycle rides) built in v1, switched off per zone until permits; ADR-069 proposed, needs both developers | Developer |
