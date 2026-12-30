@@ -270,7 +270,14 @@ insert into expected_fn (name, class) values
   ('ride_commission_for', 'internal'),
   ('ride_fare_for', 'internal'),
   ('zone_ride_fare_config_append_only', 'internal'),
-  ('zone_ride_types', 'client');
+  ('zone_ride_types', 'client'),
+  -- F4.1 Pasakay part 1: ride profiles and permits (20260121090000)
+  ('rider_apply_ride_type', 'client'),
+  ('ride_permit_record_upload', 'service'),     -- the ride-permit-upload Edge Function
+  ('admin_review_ride_permit', 'service'),
+  ('rider_ride_eligible', 'internal'),          -- Part 2 matching
+  ('ride_permit_required_kinds', 'internal'),
+  ('ride_permit_needs_expiry', 'internal');
 
 -- One report row per function overload (by oid) in public, extension-owned functions excluded.
 -- ok = listed and its grants match the class rule. Both fn_grants_match and the probe use it.

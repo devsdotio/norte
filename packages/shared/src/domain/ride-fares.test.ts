@@ -51,6 +51,23 @@ describe("computeRideFare", () => {
     expect(() => computeRideFare(tricycle, input)).toThrow();
     expect(() => computeRideFare(tricycle, { ...input, meters: 1.5 })).toThrow();
   });
+
+  it("gives no fare for a discount outside 0 to 1000 permille, as SQL raises", () => {
+    const input: RideFareInput = {
+      type: "tricycle",
+      meters: 1000,
+      passengers: 1,
+      passengerLimit: 3,
+      trip: "regular",
+      discountedPassengers: 1,
+      discountPermille: 1001,
+    };
+    expect(computeRideFare(tricycle, input)).toBeNull();
+    expect(computeRideFare(tricycle, { ...input, discountPermille: -1 })).toBeNull();
+    expect(computeRideFare(tricycle, { ...input, discountPermille: 200.5 })).toBeNull();
+    expect(computeRideFare(tricycle, { ...input, discountPermille: 1000 })).not.toBeNull();
+    expect(computeRideFare(tricycle, { ...input, discountPermille: 0 })).not.toBeNull();
+  });
 });
 
 describe("rideCommissionCentavos", () => {

@@ -71,6 +71,8 @@ export function validateRideFareConfig(type: RideType, c: RideFareConfig): strin
  */
 export function computeRideFare(c: RideFareConfig, input: RideFareInput): RideFare | null {
   const { type, passengers, discountedPassengers, discountPermille } = input;
+  // ride_fare_for raises on a discount outside 0–1000 permille; here it is no fare.
+  if (!Number.isInteger(discountPermille) || discountPermille < 0 || discountPermille > 1000) return null;
   const unit = distanceFareCentavos(c, input.meters);
   if (unit === null) return null;
 
