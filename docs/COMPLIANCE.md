@@ -2,6 +2,8 @@
 
 Not legal advice—use with local counsel and LGU requirements.
 
+Business permits, BIR, consumer rules, terms, payments, riders, pasahero and Google Play: [`LAUNCH_REQUIREMENTS.md`](LAUNCH_REQUIREMENTS.md).
+
 ## Data privacy (Philippines)
 
 - [ ] NPC registration / privacy policy (RA 10173)
@@ -53,4 +55,5 @@ Not legal advice—use with local counsel and LGU requirements.
 
 - [ ] Load test dispatch query with realistic driver density
 - [ ] Failover if Realtime degraded (polling fallback)
+- [~] Outage notice and minimum app version from Vercel Global Config, independent of Supabase (ADR-068, built 2026-12-29, Global Config store `norte-app-status` created and linked the same day; phone check pending); runbook in `SCALABILITY.md` → Outages and backups
 - [ ] Per-zone fare config review with local officials

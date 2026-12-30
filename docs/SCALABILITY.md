@@ -51,7 +51,7 @@ There is **no** custom Kubernetes requirement for Phase 1–2 if the above rules
 
 Supabase Realtime is convenient but **not** infinite scale.
 
-0. **One private Broadcast channel per signed-in user (ADR-067, `live-updates.ts`):** the database sends `errand` / `message` events with ids only to `user:<uid>` (triggers on `errands` and `errand_messages`, `20260112090000`); every screen shares that one channel, and a user is checked once, when they join. This replaced `postgres_changes`, which checks every subscriber against RLS on every change: in the 2026-12-28 load test (`scripts/loadtest/README.md`) only 93 of 300 customers could join it under load ("Too many database timeouts"). The Free plan also caps Realtime at 200 connections, Pro at 10,000.
+0. **One private Broadcast channel per signed-in user (ADR-067, `live-updates.ts`):** the database sends `errand` / `message` events with ids only to `user:<uid>` (triggers on `errands` and `errand_messages`, `20260112090000`); every screen shares that one channel, and a user is checked once, when they join. This replaced `postgres_changes`, which checks every subscriber against RLS on every change: in the 2026-12-28 load test (`scripts/loadtest/README.md`) only 93 of 300 customers could join it under load ("Too many database timeouts"). Re-tested 2026-12-29 at 150 connections (Free's 200 is per organisation): Broadcast joined 150 of 150 and delivered a test event to each; postgres_changes joined 85 of 150. Past 200 still needs Pro to test. The Free plan also caps Realtime at 200 connections, Pro at 10,000.
 1. **Subscribe narrowly** (F5.6, `useLiveErrands`) — customer: one channel only while their errand screen or the Activity tab is on screen; online rider: **one** channel on their own errands (`rider_id`) while Norte is open, which is the pick alert until push ships and stays cheap after (one per online rider). Every event just triggers a normal select.
    **Chat** (F5.5, `useLiveMessages`): `errand_messages` is on Realtime too. One channel for the thread on screen, and one for the unread count (`recipient_id`) only while the person has an open chat, so an idle customer or rider holds none.
 2. **Do not** broadcast all rider locations to all customers.
@@ -122,6 +122,51 @@ Only after evidence from metrics — not speculative rewrite.
 
 Each break-glass item needs an **ADR** in `docs/DECISIONS.md`.
 
+## Outages and backups
+
+What to do when Supabase (database, login, live updates, storage) is down or misbehaving. The app's status notice
+and minimum version come from **Vercel Global Config**, not Supabase, so they still work during an outage
+(ADR-068, `docs/superpowers/specs/2026-12-29-app-status-design.md`).
+
+**Signs.** The admin **Monitoring** page fails or shows errors; riders or customers report "can't connect";
+https://status.supabase.com shows an incident for the region (Tokyo). Check the status page before changing anything.
+
+**Turn the notice on.** Vercel dashboard → team `norte-d6ad` → Storage → the `norte-app-status` Global Config store (linked to `norte-admin` as `EDGE_CONFIG`) → Items → edit
+`appStatus` (keep `minAppVersion` as it is). Phones see it within about a minute, the next time Norte is opened or
+brought back to the front. Ready-made value:
+
+```json
+{
+  "minAppVersion": "0.0.1",
+  "notice": {
+    "level": "outage",
+    "message": "Norte is having problems right now. We're working on it. Orders already under way continue.",
+    "riderMessage": "Norte is having problems. Hand over the goods and collect cash as usual; settle in the app once it's back."
+  }
+}
+```
+
+Use `"level": "info"` (blue) for planned maintenance or a heads-up. Messages are cut at 280 characters.
+**Turn it off** by setting `"notice": null` once the Monitoring page is healthy again.
+
+**Orders under way.** Riders finish the hand-over in person: goods for cash as usual. They settle in the app
+(`rider_settle_errand`, or `rider_settle_without_code` when the code can't be read) once the server is back; nothing
+is lost by settling late. New orders can't be placed until it's back. Top-ups wait too: PayMongo's webhook retries,
+and the daily `paymongo-reconcile` picks up anything missed.
+
+**Raising `minAppVersion`.** Only when a database change breaks older builds. Bump `version` in
+`apps/mobile/app.config.ts` (the runtime version follows it, so this needs a new store build), make the build, wait
+until it is live on the Play Store, then raise `minAppVersion` to that version. Phones below it see "Update Norte to
+keep using it" with a Play Store button. A value that isn't `x.y.z` is ignored, but a **valid-looking typo is not**: `1.0.0` for `0.1.0`, or `0.0.10` for `0.0.1`, sends every phone to the update screen with no build that satisfies it. Before saving, compare the new value with the version live on the Play Store; after saving, open `https://norte-admin-weld.vercel.app/api/app-status` and check it. A wrong minimum is undone the same way: set it back and phones resume where they were within about a minute of reopening Norte.
+
+**If the status check itself fails** (Vercel down, item missing, bad JSON), the app shows nothing and carries on.
+
+**Backups.** Supabase Pro takes a daily backup, kept 7 days; restoring to an exact moment (point-in-time recovery) is
+a paid add-on. Free has no downloadable backups, so move to Pro before real money moves. A restore is done by
+Rendyll from the Supabase dashboard → Database → Backups, and **loses everything written since that backup**
+(orders, settlements, top-ups): before restoring, export the admin Finance CSV and note the latest orders so ops can
+re-enter or reconcile them. Check Supabase's current backup terms before relying on these numbers.
+
 ## What we are not building early
 
 - Multi-region active-active Postgres
@@ -139,7 +184,7 @@ Before marketing push or new municipality:
 - [ ] Pooler used from Edge and server routes
 - [ ] Sentry + slow-query monitoring on
 - [x] Rate limits on errand create and location RPC (quote 30 / hour → orders; location 5 s on the server; checked 2026-12-29)
-- [ ] Runbook for payment/float incidents (`OPEN_QUESTIONS.md` on-call)
+- [x] Runbook for outages, payment and float incidents ("Outages and backups" above, 2026-12-29; on-call person still `OPEN_QUESTIONS.md`)
 
 ## Related docs
 
