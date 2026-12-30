@@ -31,8 +31,11 @@ screens, and show the pigeon on more of them.
   shadow and beside the wordmark; on short screens they are the first thing to go.
 - **Commit and PR message conventions** written down in `CONTRIBUTING.md`, with the PR template and `AGENTS.md` rule 12 to
   match. They describe what the history already does. Also fixed there: branch from `staging`, CI by hand only.
+- **Pigeon removed from the Shop and Delivery request forms** (`CustomerHomeView.tsx`): it only took space above the
+  photo and budget fields.
 
 ## Decisions
+- A pigeon must say something (empty, error, waiting, done). No filler in forms.
 - ADR-065 amended: sign-in no longer keeps the soft 3D look.
 - The pigeon was tried small in four customer headers (#183) and taken out again (#184): it looked forced. Use it as
   an illustration with room around it, not as a badge on a component.

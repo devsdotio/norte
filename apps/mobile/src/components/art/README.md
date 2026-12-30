@@ -26,10 +26,12 @@ import { NorteArt } from "@/components/art";
 
 ## Where each one could go
 
+Only where it says something: an empty list, an error, a wait, a finished step. Never as filler inside a form.
+
 | Name | Shows | Suggested place |
 | --- | --- | --- |
-| `shop` | Ticks a list as groceries drop into a basket | Start of a Shop request |
-| `delivery` | Rides the motorcycle | Start of a Delivery request |
+| `shop` | Ticks a list as groceries drop into a basket | Not used at the moment |
+| `delivery` | Rides the motorcycle | Rider Home while on a job |
 | `tracking` | Flies over a map as the route fills in | Errand on the way |
 | `pay` | Holds a receipt and tosses a peso coin | Pay at the door |
 | `verified` | Holds a check shield | Rider approved |
