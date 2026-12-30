@@ -12,6 +12,7 @@ import {
   Power,
   Radio,
   ShoppingBag,
+  Star,
   UserRound,
   Wallet,
   Wrench,
@@ -19,6 +20,7 @@ import {
 
 import { CreditAdjustControl } from "@/components/credit/credit-adjust-control";
 import { peso, when } from "@/components/credit/money";
+import { RatingCell, RatingHistorySection } from "@/components/ratings/rating-history";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, Details, KeyFacts, Person, SheetSection, Timeline } from "@/components/ui/details";
 import { statusIcon, vehicleIcon } from "@/components/ui/icons";
@@ -26,6 +28,7 @@ import { DetailsSheet } from "@/components/ui/modal";
 import { EmptyState, Notice } from "@/components/ui/notice";
 import { TableFrame, rowActions, tableBody, tableHead } from "@/components/ui/table";
 import type { CreditBalance } from "@/lib/admin/credit";
+import { EMPTY_RATING_SUMMARY, type RatingSummary } from "@/lib/admin/rating-history";
 import type { RiderListRow } from "@/lib/admin/riders";
 import { cn, formatPhone } from "@/lib/utils";
 
@@ -81,11 +84,13 @@ function RiderDetails({
   balance,
   low,
   minOnlineCentavos,
+  ratingSummary,
 }: {
   row: RiderListRow;
   balance: CreditBalance | undefined;
   low: boolean;
   minOnlineCentavos: number | null;
+  ratingSummary?: RatingSummary;
 }) {
   return (
     <>
@@ -144,6 +149,14 @@ function RiderDetails({
           </Notice>
         ) : null}
       </SheetSection>
+      <SheetSection icon={Star} title="Ratings & feedback">
+        <RatingHistorySection
+          summary={ratingSummary}
+          mode="rider_received"
+          emptyTitle="No ratings yet"
+          emptyHint="Ratings customers leave after delivered errands appear here. Notes are ops-only."
+        />
+      </SheetSection>
       <SheetSection icon={History} title="KYC history">
         <Timeline
           items={row.events.map((item) => ({
@@ -163,11 +176,14 @@ export function RidersTable({
   rows,
   credit,
   minOnlineCentavos = null,
+  ratings,
 }: {
   rows: RiderListRow[];
   /** Missing when credit couldn't be loaded; the column then shows a dash. */
   credit?: Map<string, CreditBalance>;
   minOnlineCentavos?: number | null;
+  /** Missing when ratings couldn't be loaded; the column then shows a dash. */
+  ratings?: Map<string, RatingSummary>;
 }) {
   if (rows.length === 0) {
     return (
@@ -185,6 +201,7 @@ export function RidersTable({
           <th>Vehicle</th>
           <th>KYC</th>
           <th>Status</th>
+          <th className="text-right">Rating</th>
           <th className="text-right">Cash available</th>
           <th className="text-right">Credit</th>
           <th>
@@ -219,7 +236,13 @@ export function RidersTable({
                   }
                   footer={controls}
                 >
-                  <RiderDetails row={row} balance={balance} low={low} minOnlineCentavos={minOnlineCentavos} />
+                  <RiderDetails
+                    row={row}
+                    balance={balance}
+                    low={low}
+                    minOnlineCentavos={minOnlineCentavos}
+                    ratingSummary={ratings ? (ratings.get(row.id) ?? EMPTY_RATING_SUMMARY) : undefined}
+                  />
                 </DetailsSheet>
               </td>
               <td className="whitespace-nowrap">
@@ -233,6 +256,9 @@ export function RidersTable({
               </td>
               <td>
                 <PresenceBadge presence={row.presence} />
+              </td>
+              <td className="text-right">
+                <RatingCell summary={ratings?.get(row.id)} />
               </td>
               <td className="text-right tabular-nums">
                 <span className="font-semibold">{peso(row.availableCentavos)}</span>

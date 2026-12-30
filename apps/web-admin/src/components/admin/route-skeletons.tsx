@@ -30,7 +30,8 @@ export function RidersSkeleton() {
       section="Fleet"
       title="Riders"
       stats={4}
-      columns={["Rider", "Vehicle", "KYC", "Status", "Cash available", "Credit"]}
+      tabs={2}
+      columns={["Rider", "Vehicle", "KYC", "Status", "Rating", "Cash available", "Credit"]}
     />
   );
 }
@@ -54,7 +55,8 @@ export function CustomersSkeleton() {
       section="Operations"
       title="Customers"
       stats={3}
-      columns={["Customer", "Joined", "Status", "Delivered", "No-shows", "Wrong pins"]}
+      tabs={2}
+      columns={["Customer", "Joined", "Status", "Delivered", "No-shows", "Wrong pins", "Rating"]}
     />
   );
 }
