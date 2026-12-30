@@ -32,13 +32,14 @@ Add the animated pigeon scenes and feature icons, and show them on the screens t
 - Not tried on a phone; check smoothness on a low-end Android.
 - PR to `staging` open (#181), not merged. It has the app and admin parts.
 - Finance layout and zone fare (`zone-quote`) edits in the same working folder come from another session, not this one; keep them out of this branch's commits.
-- `staging` (up to #178) merged in; conflicts resolved in `ErrandTracker.tsx`, `services.tsx` and the WORKBOARD, both sides kept.
+- `staging` (up to #180) merged in; conflicts resolved in `ErrandTracker.tsx`, `services.tsx` and the WORKBOARD, both sides kept.
 - The status card's rider name and confirm countdown (from #176) were not seen beside an animation: the prototype data has neither.
 - Left without a drawing on purpose: short loading states, small sections inside a page (rider credit lists, rider review), "Say hello" in chat, the on-hold and update screens, the admin's red "Couldn't load" notices, and the empty dashboard and finance charts.
 - Commit `70ace05` (finance card heights, zones redesign) is from another session but sits on this branch.
+- The admin ratings feature (#179) has two `EmptyState`s that still use plain icons; it was merged after the admin lists were done.
 
 ## Verification
-- `pnpm test`: 1,659 pass after merging `staging` (up to #178) in (shared 794, admin 223, mobile 642).
+- `pnpm test`: 1,672 pass after merging `staging` (up to #180) in (shared 794, admin 235, mobile 643); typecheck and lint pass; Vercel preview built.
 - `pnpm typecheck`: passes after `pnpm install`. Mobile lint: 0 errors, 243 warnings (limit 245).
 - Prototype in Chrome at 390×844: each screen above looked at with sample data.
 
