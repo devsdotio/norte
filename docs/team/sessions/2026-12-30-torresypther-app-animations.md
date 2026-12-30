@@ -30,13 +30,13 @@ Add the animated pigeon scenes and feature icons, and show them on the screens t
 ## Not done / loose ends
 - `iconTracking`, `iconPay`, `iconVerified` and `iconDelivered` are unused: the pigeon version is shown at those moments.
 - Not tried on a phone; check smoothness on a low-end Android.
-- PR to `staging` open (#181), not merged. It has the app and admin parts.
+- #181 (app and admin parts) merged to `staging` 2026-12-30. The ratings empty states came just after it, in their own PR from the same branch.
 - Finance layout and zone fare (`zone-quote`) edits in the same working folder come from another session, not this one; keep them out of this branch's commits.
 - `staging` (up to #180) merged in; conflicts resolved in `ErrandTracker.tsx`, `services.tsx` and the WORKBOARD, both sides kept.
 - The status card's rider name and confirm countdown (from #176) were not seen beside an animation: the prototype data has neither.
 - Left without a drawing on purpose: short loading states, small sections inside a page (rider credit lists, rider review), "Say hello" in chat, the on-hold and update screens, the admin's red "Couldn't load" notices, and the empty dashboard and finance charts.
 - Commit `70ace05` (finance card heights, zones redesign) is from another session but sits on this branch.
-- The admin ratings feature (#179) has two `EmptyState`s that still use plain icons; it was merged after the admin lists were done.
+- The admin ratings lists (#179) now use the drawings too: napping pigeon for no ratings yet, animated pin for no matches.
 
 ## Verification
 - `pnpm test`: 1,672 pass after merging `staging` (up to #180) in (shared 794, admin 235, mobile 643); typecheck and lint pass; Vercel preview built.

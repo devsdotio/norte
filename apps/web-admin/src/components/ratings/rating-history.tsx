@@ -374,7 +374,7 @@ export function RatingsFeedTable({
   if (entries.length === 0) {
     return (
       <EmptyState
-        icon={Star}
+        art="empty"
         title={subject === "rider" ? "No rider ratings yet" : "No customer ratings yet"}
       >
         {subject === "rider"
@@ -413,7 +413,7 @@ export function RatingsFeedTable({
 
       {filtered.length === 0 ? (
         <div className="px-5 pb-5">
-          <EmptyState icon={Search} title="No matching ratings">
+          <EmptyState art="iconFinding" title="No matching ratings">
             Try clearing the search or switching back to All.
           </EmptyState>
         </div>
