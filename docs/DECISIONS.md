@@ -716,7 +716,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 - Surfaces are a solid colour. A white surface has one hairline: the kit's `edge` token, or its own border. No bevel, sheen, shadow or press tilt; a pressed control still sinks a little. Text boxes have a darker edge (about 3:1).
 - Flat is how the kit draws, not an option. The `<Flat>` wrapper of ADR-064 is gone.
 - The sign-in screens (`(auth)`: `auth-shell`, `ui.tsx`, `side-choice`, the dark `otp-field`) keep the soft look, and are the only users of `depth` and `sheen`. They were not part of the request.
-- **Amended 2026-12-30** (asked for by torresypther): sign-in is flat too, with the Norte pigeon peeking over the form instead of the tilted paper cards. The app no longer uses `uiDepth` or `uiSheen`; the tokens stay in `@norte/shared` for the web admin.
+- **Amended 2026-12-30** (asked for by torresypther): sign-in is flat too, with the Norte pigeon peeking over the form. The tilted paper cards stay, without their shadow. The app no longer uses `uiDepth` or `uiSheen`; the tokens stay in `@norte/shared` for the web admin.
 - **Rejected:** wrapping each screen in `<Flat>` (two looks to keep in step, and a new screen could forget it); setting the depth tokens to "none" in `@norte/shared` (changes sign-in too and leaves dead styles behind).
 
 ## ADR-066 — PayMongo replaces Xendit for online payments

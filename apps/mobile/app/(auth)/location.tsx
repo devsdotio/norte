@@ -157,6 +157,7 @@ export default function LocationScreen() {
       // Barangay is half, a usable landmark the other half; the pin is optional.
       progress={(barangay ? 0.5 : 0) + Math.min(cleanLandmark.length / 5, 1) * 0.5}
       compact
+      heroArt="place"
       heroBack={editing ? { label: "Home", onPress: () => void leave() } : undefined}
       tag={editing ? "Riders use this for every errand." : "Shop and Delivery in Bogo City."}
       headline={editing && place ? "Change your\nplace" : "Where do\nwe deliver?"}

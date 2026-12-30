@@ -25,6 +25,7 @@ import {
 } from "@/lib/splash-handoff";
 
 import { PeekingPigeon } from "./art";
+import { HeroArtifact, type HeroArtifactKind } from "./hero-artifacts";
 import { Icon, type IconName } from "./kit/Icon";
 import { LogoMark } from "./kit/logo";
 import { useSplashHandoff } from "./splash/useSplashHandoff";
@@ -71,6 +72,8 @@ type AuthShellProps = {
   step?: number;
   /** Shorter hero, for long forms. */
   compact?: boolean;
+  /** The step's real object (shopping list, SMS, landmark note), in the hero's upper right when there is room. */
+  heroArt?: HeroArtifactKind;
   /**
    * Back button at the top left (iOS: pushed screens go back from the top
    * left), labelled with where it goes, e.g. "Home". Replaces the wordmark.
@@ -99,14 +102,14 @@ type AuthShellProps = {
    */
   progress?: number;
   /**
-   * A sign-up form (name, place): the page scrolls. Every other step stays still: the hero gives up height, then its
-   * headline until the step fits the screen.
+   * A sign-up form (name, place): the page scrolls. Every other step stays still: the hero gives up its object, then
+   * height, then its headline until the step fits the screen.
    */
   form?: boolean;
 };
 
 /** How much the hero has given up so a still step fits. */
-const FIT = { full: 0, compact: 1, small: 2 } as const;
+const FIT = { full: 0, noArt: 1, compact: 2, small: 3 } as const;
 
 /** Usable height (screen minus system bars) under which a form with a pinned action gets the small hero. */
 const SHORT_SCREEN = 740;
@@ -136,6 +139,7 @@ export function AuthShell({
   steps,
   step = 0,
   compact,
+  heroArt,
   heroBack,
   title,
   subtitle,
@@ -153,6 +157,7 @@ export function AuthShell({
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   // A pinned action covers the bottom of the form, so on a short screen the hero gives its height to the fields.
   const [fit, setFit] = useState<number>(FIT.full);
+  const showsArt = !!heroArt && windowHeight >= 720;
   const viewport = useRef(0);
   const contentHeight = useRef(0);
   const tighten = () => {
@@ -160,6 +165,7 @@ export function AuthShell({
     if (contentHeight.current <= viewport.current + 1) return;
     setFit((f) => {
       // Skip a step that would change nothing: no new height, so no new measurement to continue from.
+      if (f < FIT.noArt && showsArt) return FIT.noArt;
       if (f < FIT.compact && !compact) return FIT.compact;
       return FIT.small;
     });
@@ -397,6 +403,14 @@ export function AuthShell({
               </View>
             )}
           </Animated.View>
+          {heroArt && showsArt && fit < FIT.noArt && !smallHero ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.heroArtifact, heroArt === "welcome" && styles.heroArtifactWide, rise(heroContentIn, 12)]}
+            >
+              <HeroArtifact kind={heroArt} />
+            </Animated.View>
+          ) : null}
           {/* With the keyboard up or on a short form, the hero keeps only its top row so the form stays in view. */}
           {smallHero ? null : (
             <Animated.View style={[styles.heroBody, rise(heroContentIn, 14)]}>
@@ -784,6 +798,16 @@ const styles = StyleSheet.create({
   },
   heroText: {
     flex: 1,
+  },
+  heroArtifact: {
+    alignSelf: "flex-end",
+    // Beside the wordmark, in the upper right corner.
+    marginTop: -28,
+    marginRight: 4,
+  },
+  heroArtifactWide: {
+    // Two objects reach across to the wordmark, so they sit under it.
+    marginTop: 20,
   },
   heroTextBesidePigeon: {
     paddingRight: 72,

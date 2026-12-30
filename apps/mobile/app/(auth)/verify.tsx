@@ -114,6 +114,7 @@ export default function VerifyScreen() {
       progress={verified ? 1 : code.length / CODE_LENGTH}
       tag="Shop and Delivery in Bogo City."
       headline={"Check your\nmessages."}
+      heroArt="sms"
       steps={authStepsFor(side)}
       step={1}
       title="Enter the code"

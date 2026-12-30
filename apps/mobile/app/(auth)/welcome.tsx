@@ -20,6 +20,7 @@ export default function WelcomeScreen() {
 
   return (
     <AuthShell
+      heroArt="welcome"
       headline={"Every errand,\none local app."}
       tag="Shop and Delivery in Bogo City."
       title="What brings you here?"

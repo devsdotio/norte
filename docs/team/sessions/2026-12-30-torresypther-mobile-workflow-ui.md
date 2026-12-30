@@ -27,7 +27,8 @@ screens, and show the pigeon on more of them.
 - **Sign-in is flat** (also #184): no gradients, inner shadows or glows in `auth-shell`, `ui.tsx`, `otp-field`,
   `side-choice` and the Location form; the coral focus ring stays. `depth` and `sheen` are gone from the mobile kit.
 - **Peeking pigeon on every sign-in step** (`PeekingPigeon`, scene `peek`): it looks over the top edge of the dark sheet,
-  blinks and ducks. Replaces the tilted cards (`hero-artifacts.tsx` deleted, `heroArt` prop gone). Takes no height.
+  blinks and ducks. Takes no height. The tilted cards (`hero-artifacts.tsx`) stay in the upper right, now without a
+  shadow and beside the wordmark; on short screens they are the first thing to go.
 
 ## Decisions
 - ADR-065 amended: sign-in no longer keeps the soft 3D look.
@@ -43,10 +44,11 @@ screens, and show the pigeon on more of them.
 - No task-by-task count of taps was done; the check was visual.
 
 ## Verification
-- `apps/mobile`: typecheck clean, 643 tests pass, lint 0 errors / 243 warnings (limit 245). `pnpm check:tests` OK.
+- `apps/mobile`: typecheck clean, 644 tests pass, lint 0 errors / 243 warnings (limit 245). `pnpm check:tests` OK.
 - Chrome with prototype data at 390×844: customer and rider main screens, Home at several scroll positions.
 - Follow-up: request form and store page at 390×844 and 360×640, rider Jobs, Account and Credit at 390×844.
 - Welcome, Phone and Code measured at 390×844, 412×732, 375×667, 360×640 and 320×568: none scroll.
 
 ## For Rendyll
+- ADR-065 is amended (sign-in is flat too): please confirm, asked in PR #184.
 - App only: no migration, no env change. New sign-up forms on `AuthShell` need the `form` prop to scroll.

@@ -17,11 +17,13 @@ const COPY = {
   customer: {
     headline: "Every errand,\none local app.",
     tag: "Shop and Delivery in Bogo City.",
+    heroArt: "list",
     change: "Want to ride instead?",
   },
   rider: {
     headline: "Run errands,\nearn nearby.",
     tag: "Shop and Delivery jobs in Bogo.",
+    heroArt: "job",
     change: "Want to order instead?",
   },
 } as const;
@@ -80,6 +82,7 @@ export default function PhoneScreen() {
       progress={digits.length / needed}
       tag={copy.tag}
       headline={copy.headline}
+      heroArt={copy.heroArt}
       steps={authStepsFor(side)}
       step={0}
       title="Sign in"
