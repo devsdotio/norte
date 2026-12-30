@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Figtree } from "next/font/google";
+import { SplashProvider } from "@/components/splash/splash-screen";
 import "./globals.css";
 
 // Blueprint §8.5: Figtree everywhere — 400/500/600 for UI, 800 for display headings.
@@ -18,7 +19,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={figtree.variable}>
-      <body className="font-sans">{children}</body>
+      <body className="font-sans">
+        <SplashProvider>{children}</SplashProvider>
+      </body>
     </html>
   );
 }

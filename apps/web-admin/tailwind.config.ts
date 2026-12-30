@@ -131,6 +131,13 @@ const config: Config = {
         },
         // Detail sheets arriving from the right edge.
         "slide-in": { from: { transform: "translateX(100%)" }, to: { transform: "none" } },
+        // Splash after sign-in (components/splash): the outline draws, fills, then the screen zooms through.
+        "splash-draw": { from: { strokeDashoffset: "1" }, to: { strokeDashoffset: "0" } },
+        "splash-fill": { from: { fillOpacity: "0" }, to: { fillOpacity: "1" } },
+        "splash-mark": { from: { transform: `scale(${uiMotion.splash.mark.from})` }, to: { transform: "none" } },
+        "splash-breathe": { "50%": { transform: `scale(${uiMotion.splash.drift})` } },
+        "splash-zoom": { to: { transform: `scale(${uiMotion.splash.exit.scaleTo})` } },
+        "splash-out": { to: { opacity: "0" } },
       },
       animation: {
         "rise-in": `rise-in ${ms(uiMotion.duration.enter)} ${cssEasing(uiMotion.easing.out)} both`,
@@ -139,6 +146,10 @@ const config: Config = {
         shimmer: `shimmer 1.4s ${cssEasing(uiMotion.easing.inOut)} infinite`,
         "slide-in": `slide-in ${ms(uiMotion.duration.slow)} ${cssEasing(uiMotion.easing.out)} both`,
         "scale-in": `scale-in ${ms(uiMotion.duration.base)} ${cssEasing(uiMotion.easing.out)} both`,
+        "splash-draw": `splash-draw 800ms ${cssEasing(uiMotion.easing.inOut)} both, splash-fill 250ms ${cssEasing(uiMotion.easing.out)} both`,
+        "splash-mark": `splash-mark 800ms ${cssEasing(uiMotion.easing.out)} both, splash-breathe ${ms(uiMotion.pulse)} ease-in-out 1300ms infinite`,
+        "splash-zoom": `splash-zoom ${ms(uiMotion.splash.exit.duration)} ${cssEasing(uiMotion.splash.exit.curve)} both`,
+        "splash-out": `splash-out ${ms(uiMotion.splash.exit.duration)} ${cssEasing(uiMotion.splash.exit.curve)} both`,
       },
       minHeight: { touch: "44px" },
       minWidth: { touch: "44px" },

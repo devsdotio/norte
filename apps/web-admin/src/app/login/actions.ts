@@ -3,11 +3,12 @@
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { UserRole } from "@norte/shared";
-import { redirect } from "next/navigation";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 export type LoginState = {
   error?: string;
+  /** Signed in: where the form goes next, behind the splash. */
+  redirectTo?: string;
 };
 
 export async function signInWithEmail(
@@ -51,5 +52,5 @@ export async function signInWithEmail(
     };
   }
 
-  redirect(safeNextPath(nextPath));
+  return { redirectTo: safeNextPath(nextPath) };
 }
