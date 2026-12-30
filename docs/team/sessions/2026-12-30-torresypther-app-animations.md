@@ -36,7 +36,7 @@ Add the animated pigeon scenes and feature icons, and show them on the screens t
 - The status card's rider name and confirm countdown (from #176) were not seen beside an animation: the prototype data has neither.
 - Left without a drawing on purpose: short loading states, small sections inside a page (rider credit lists, rider review), "Say hello" in chat, the on-hold and update screens, the admin's red "Couldn't load" notices, and the empty dashboard and finance charts.
 - Commit `70ace05` (finance card heights, zones redesign) is from another session but sits on this branch.
-- The admin ratings feature (#179) has two `EmptyState`s that still use plain icons; it was merged after the admin lists were done.
+- The admin ratings lists (#179) now use the drawings too: napping pigeon for no ratings yet, animated pin for no matches.
 
 ## Verification
 - `pnpm test`: 1,672 pass after merging `staging` (up to #180) in (shared 794, admin 235, mobile 643); typecheck and lint pass; Vercel preview built.
