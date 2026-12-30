@@ -47,7 +47,10 @@ export function HandoffCodeCard({ view, code, payLabel, payDetail }: HandoffCode
           </Text>
         ) : null}
         <View style={styles.payRow}>
-          <Text style={styles.payLabel}>Pay</Text>
+          <View style={styles.payHead}>
+            <Icon name="cash-outline" size={20} color={color.white} />
+            <Text style={styles.payLabel}>Pay</Text>
+          </View>
           <Text style={styles.payValue}>{payLabel}</Text>
         </View>
         {payDetail ? <Text style={styles.doorHint}>{payDetail}</Text> : null}
@@ -113,8 +116,13 @@ const styles = StyleSheet.create({
   },
   payRow: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "center",
     justifyContent: "space-between",
+  },
+  payHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
   },
   payLabel: {
     ...type.label,

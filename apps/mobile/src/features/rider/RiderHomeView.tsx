@@ -7,6 +7,7 @@ import {
   AppScreen,
   Card,
   EmptyState,
+  IconTile,
   KitButton,
   ListRow,
   Notice,
@@ -15,6 +16,7 @@ import {
   color,
   space,
   type,
+  type IconName,
 } from "@/components/kit";
 import { pesoFromCentavos } from "@/features/shared/money";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
@@ -27,6 +29,7 @@ import type { HomeState } from "./home-state";
 import { IncomingJobCard } from "./IncomingJobCard";
 import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
+import { JobTitle } from "./JobTitle";
 import { onlineBlockCopy, type OnlineBlock } from "./online-block";
 
 export type RiderHomeViewProps = {
@@ -148,9 +151,9 @@ export function RiderHomeView(p: RiderHomeViewProps) {
 
       <Section key="week" title="This week" action={{ label: "Past jobs", onPress: p.onOpenPast }}>
         <Card style={styles.today}>
-          <Figure label="You earned" value={p.earnings ? pesoFromCentavos(p.earnings.week.earnedCentavos) : "—"} />
+          <Figure icon="wallet-outline" label="You earned" value={p.earnings ? pesoFromCentavos(p.earnings.week.earnedCentavos) : "—"} />
           <View style={styles.rule} />
-          <Figure label="Jobs done" value={p.earnings ? String(p.earnings.week.jobs) : "—"} />
+          <Figure icon="checkmark-done-outline" label="Jobs done" value={p.earnings ? String(p.earnings.week.jobs) : "—"} />
         </Card>
       </Section>
     </AppScreen>
@@ -224,9 +227,7 @@ function nowSection(p: RiderHomeViewProps) {
         <Section title="Your job">
           <Card style={{ gap: space.md }}>
             <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
-            <Text style={styles.title} numberOfLines={2}>
-              {job.description ?? (job.kind === "padeliver" ? "Delivery request" : "Shop request")}
-            </Text>
+            <JobTitle job={job} lines={2} />
             <View style={{ gap: space.sm }}>
               <CustomerLine customer={p.customerFor(job)} />
               <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
@@ -256,22 +257,21 @@ function nowSection(p: RiderHomeViewProps) {
   }
 }
 
-function Figure({ label, value }: { label: string; value: string }) {
+function Figure({ icon, label, value }: { icon: IconName; label: string; value: string }) {
   return (
     <View style={styles.figure} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Text style={styles.figureLabel}>{label}</Text>
-      <Text style={styles.figureValue} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
+      <IconTile icon={icon} />
+      <View style={styles.figureText}>
+        <Text style={styles.figureLabel}>{label}</Text>
+        <Text style={styles.figureValue} numberOfLines={1} adjustsFontSizeToFit>
+          {value}
+        </Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  title: {
-    ...type.section,
-    color: color.text,
-  },
   today: {
     flexDirection: "row",
     gap: space.lg,
@@ -281,6 +281,13 @@ const styles = StyleSheet.create({
     backgroundColor: color.border,
   },
   figure: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+  },
+  figureText: {
     flex: 1,
     minWidth: 0,
   },

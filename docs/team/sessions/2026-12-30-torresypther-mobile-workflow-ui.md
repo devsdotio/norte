@@ -31,8 +31,17 @@ screens, and show the pigeon on more of them.
   shadow and beside the wordmark; on short screens they are the first thing to go.
 - **Commit and PR message conventions** written down in `CONTRIBUTING.md`, with the PR template and `AGENTS.md` rule 12 to
   match. They describe what the history already does. Also fixed there: branch from `staging`, CI by hand only.
+- **Pigeon removed from the Shop and Delivery request forms** (`CustomerHomeView.tsx`, PR #186, open to `staging`): it only took space above the
+  photo and budget fields.
+- **Icons that help scanning, both sides** (also #186): new kit `IconTile` behind every `ListRow` icon, on job titles
+  (`JobTitle`: basket = Shop, box = Delivery), vouchers, the fee card and the rider's weekly figures. `SummaryRow` takes
+  `icon` and `saving` (green, for vouchers). Job stage titles have icons too.
+- **Store banners**: the category icon is light blue for every category (coral on blue was hard to see); `storeLook` lost
+  its `tone`.
+- **Promo code**: Apply sits beside the field (`TextField` `action`); the error clears when you type again.
 
 ## Decisions
+- A pigeon must say something (empty, error, waiting, done). No filler in forms.
 - ADR-065 amended: sign-in no longer keeps the soft 3D look.
 - The pigeon was tried small in four customer headers (#183) and taken out again (#184): it looked forced. Use it as
   an illustration with room around it, not as a badge on a component.
@@ -44,6 +53,9 @@ screens, and show the pigeon on more of them.
 ## Not done / loose ends
 - Not tried on a phone, including the request form with the keyboard open under the pinned title. Protect and Set PIN do not open on the web, so those two were not seen.
 - No task-by-task count of taps was done; the check was visual.
+- Real shop photos: not added. Wikimedia Commons has no photo tagged near Bogo that shows a shop, and its text search was
+  down. Stores have no photo column; it needs our own or the owner's photo plus a migration (merchants are Phase 2).
+- Not seen on screen: the rider's door stage (photo, code, cash) and the customer's "Pay" row with the new icons.
 
 ## Verification
 - `apps/mobile`: typecheck clean, 644 tests pass, lint 0 errors / 243 warnings (limit 245). `pnpm check:tests` OK.

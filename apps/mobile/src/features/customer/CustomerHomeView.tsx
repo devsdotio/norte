@@ -462,17 +462,6 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </Card>
       ) : null}
 
-      {/* Only at the start of a new request, not above the form that follows a finished errand. */}
-      {showForm && !p.errand && (step == null || step === 0) ? (
-        <NorteArt
-          key="art"
-          name={p.padeliver ? "delivery" : "shop"}
-          size={160}
-          label=""
-          style={{ alignSelf: "center" }}
-        />
-      ) : null}
-
       {stepper && step === 0 ? (
         <ItemsStep
           key="step-items"

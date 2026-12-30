@@ -557,21 +557,23 @@ function ReviewTotals({
   return (
     <View style={{ gap: space.xs }} accessibilityLiveRegion="polite">
       <SummaryRow
+        icon="basket-outline"
         label={paysStore ? "Items (you pay the store)" : "Items, up to"}
         value={paysStore ? "—" : peso(budgetPhp ?? 0)}
       />
       <SummaryRow
+        icon="bicycle-outline"
         label="Delivery"
         value={riderBasis ? `from ${peso(centavosToPhp(quote.feeCentavos))}` : peso(centavosToPhp(quote.feeCentavos))}
       />
       {quote.discountCentavos > 0 ? (
-        <SummaryRow label={discountLabel(quote.voucherKind)} value={`−${peso(centavosToPhp(quote.discountCentavos))}`} />
+        <SummaryRow icon="pricetag-outline" saving label={discountLabel(quote.voucherKind)} value={`−${peso(centavosToPhp(quote.discountCentavos))}`} />
       ) : null}
       {quote.serviceFeeCentavos > 0 ? (
-        <SummaryRow label="Service fee" value={peso(centavosToPhp(quote.serviceFeeCentavos))} />
+        <SummaryRow icon="add-circle-outline" label="Service fee" value={peso(centavosToPhp(quote.serviceFeeCentavos))} />
       ) : null}
       <View style={styles.rule} />
-      <SummaryRow strong label={riderBasis ? "Estimated total, from" : "Estimated total"} value={peso(centavosToPhp(total))} />
+      <SummaryRow icon="cash-outline" strong label={riderBasis ? "Estimated total, from" : "Estimated total"} value={peso(centavosToPhp(total))} />
       <Text style={styles.muted}>
         {riderBasis
           ? "Each rider's delivery fee shows before you pick one."
