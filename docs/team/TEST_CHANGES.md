@@ -9,6 +9,8 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-30 · `supabase/tests/stores.test.sql` · helper `pg_temp.visible()` only (no assertion changed) · it now counts only stores created in the test's own transaction (`created_at >= now()`): on hosted, real ops-listed stores made checks 20–21 ("the customer sees listed stores…", "another customer does not see that pending store") fail with extra names. Behaviour checked is unchanged.
+
 - 2026-12-29 · `apps/mobile/src/lib/phone.test.ts` · "hides the middle digits" · the Code step now shows the whole number so a typo is easy to spot (auth audit); `maskPhoneE164` is replaced by `formatPhoneE164`, tested by "shows the whole number in groups".
 
 - 2026-12-28 · `packages/shared/src/domain/account-deletion.test.ts` · "are the codes account_delete returns, and the Edge Function passes on" · reads the live `account_delete` in `20260119090000_account_delete_refuses_on_hold.sql` instead of the first one (`20260106090000`), which lacks the new `customer_on_hold` code; assertions unchanged
