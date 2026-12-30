@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { manilaDayStart, manilaWeekStart, riderEarnedCentavos, summarizeEarnings } from "./earnings";
+import { manilaDayStart, manilaWeekStart, riderEarnedCentavos, riderJobPayCentavos, summarizeEarnings } from "./earnings";
 
 const job = (createdAt: string, over: Partial<Parameters<typeof riderEarnedCentavos>[0]> = {}) => ({
   deliveryFeeCentavos: 5_500,
@@ -19,6 +19,12 @@ describe("riderEarnedCentavos (F6.4)", () => {
   it("never counts goods: that money only passes through the rider", () => {
     const withGoods = { ...job("2026-12-12T00:00:00Z"), goodsCentavos: 90_000 };
     expect(riderEarnedCentavos(withGoods)).toBe(5_840);
+  });
+});
+
+describe("riderJobPayCentavos", () => {
+  it("promises before the job what the rider is told they earned after it", () => {
+    expect(riderJobPayCentavos({ deliveryFeeCentavos: 5_500, serviceFeeCentavos: 1_000 })).toBe(5_840);
   });
 });
 

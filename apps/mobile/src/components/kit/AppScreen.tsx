@@ -5,7 +5,6 @@ import {
   Platform,
   RefreshControl,
   StyleSheet,
-  type TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -310,10 +309,10 @@ export function AppScreen({
   );
 }
 
-type FieldRef = React.ComponentRef<typeof TextInput>;
+type FieldRef = Pick<React.ComponentRef<typeof View>, "measureLayout">;
 const RevealFieldContext = createContext<((field: FieldRef) => void) | null>(null);
 
-/** Scrolls the screen to a field in its content (TextField `revealOn`). Null outside an AppScreen. */
+/** Scrolls the screen to a field in its content (TextField and DateField `revealOn`). Null outside an AppScreen. */
 export function useRevealField() {
   return useContext(RevealFieldContext);
 }
