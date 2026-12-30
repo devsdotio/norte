@@ -13,6 +13,7 @@ import {
 import type React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { NorteArt, type ArtName } from "@/components/art";
 import {
   Card,
   Icon,
@@ -41,6 +42,16 @@ const MAP_STATUSES: readonly ErrandStatus[] = [
   ErrandStatus.PickingUp,
   ErrandStatus.InTransit,
 ];
+
+/** The drawing beside each status; none while the rider list below has its own, or once cancelled. */
+const STATUS_ART: Partial<Record<ErrandStatus, ArtName>> = {
+  [ErrandStatus.AwaitingConfirm]: "iconFinding",
+  [ErrandStatus.Confirmed]: "iconRider",
+  [ErrandStatus.Purchasing]: "iconShop",
+  [ErrandStatus.PickingUp]: "iconDelivery",
+  [ErrandStatus.InTransit]: "tracking",
+  [ErrandStatus.Delivered]: "delivered",
+};
 
 type ErrandTrackerProps = {
   errand: ErrandRow;
@@ -94,6 +105,8 @@ export function ErrandTracker({
   // F7.4 — past the point the customer can cancel, a problem goes to Norte.
   const contactNorte = !canCancel && !cancelled && errand.status !== ErrandStatus.Delivered;
   const doorView = handoff ? customerDoorView(errand.status, handoff.arrivedAt, handoff.code != null) : "none";
+  // At the door the card above shows the paying pigeon instead.
+  const art = doorView === "at_door" ? undefined : STATUS_ART[errand.status];
   const doorGoods = doorGoodsCentavos({ kind: errand.kind, settlementMode: errand.settlementMode, goodsCentavos: goods });
   const payParts = [
     doorGoods > 0 ? `${peso(centavosToPhp(doorGoods))} items` : null,
@@ -115,15 +128,20 @@ export function ErrandTracker({
       {/* At the door, the code and the amount come first: it is the one thing the customer needs now. */}
       {doorView === "at_door" ? codeCard : null}
       <Card tone="blue" style={styles.tracker}>
-        <Text style={styles.kicker}>Errand status</Text>
-        <Text accessibilityLiveRegion="polite" style={styles.status}>
-          {doorView === "at_door" ? "At your door" : statusLabel(errand.status)}
-        </Text>
-        <View style={styles.meta}>
-          <Icon name="location-outline" size={14} color={color.white} />
-          <Text style={styles.metaText} numberOfLines={1}>
-            {errand.dropoffLandmark}
-          </Text>
+        <View style={styles.head}>
+          <View style={styles.headText}>
+            <Text style={styles.kicker}>Errand status</Text>
+            <Text accessibilityLiveRegion="polite" style={styles.status}>
+              {doorView === "at_door" ? "At your door" : statusLabel(errand.status)}
+            </Text>
+            <View style={styles.meta}>
+              <Icon name="location-outline" size={14} color={color.white} />
+              <Text style={styles.metaText} numberOfLines={1}>
+                {errand.dropoffLandmark}
+              </Text>
+            </View>
+          </View>
+          {art ? <NorteArt key={art} name={art} size={112} loop={art !== "delivered"} label="" /> : null}
         </View>
         {cancelled && cancelReason ? (
           <Text style={[styles.metaText, { marginTop: space.md }]} accessibilityLiveRegion="polite">
@@ -222,6 +240,15 @@ export function ErrandTracker({
 const styles = StyleSheet.create({
   tracker: {
     padding: space.xl,
+  },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+  },
+  headText: {
+    flex: 1,
+    minWidth: 0,
   },
   kicker: {
     ...type.caption,

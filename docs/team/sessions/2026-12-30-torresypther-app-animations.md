@@ -1,0 +1,36 @@
+---
+date: 2026-12-30
+dev: torresypther
+agent: claude-code
+branch: feat/app-animations
+features: []
+---
+
+# Norte app animations
+
+## Goal
+Add the animated pigeon scenes and feature icons, and show them on the screens their README suggests.
+
+## Done
+- `apps/mobile/src/components/art/`: `NorteArt` component, 7 pigeon scenes, 8 feature icons, tests and a README (props, suggested screens). Uses `react-native-svg` and `Animated`; no new dependency. Holds still under reduced motion.
+- `packages/shared/src/brand/assets/animations/`: the same 15 animations as standalone SVGs for web, admin or slides.
+- Screens: Shop and Delivery form start (`CustomerHomeView.tsx`), errand status card (`ErrandTracker.tsx`, one drawing per status), pay at the door (`HandoffCodeCard.tsx`), rider approved (`onboarding/review.tsx`), "No errands yet" (`activity.tsx`), "No deliveries yet" (`PastJobsList.tsx`), "Finding riders near you…" (`RiderPicker.tsx`), Shop and Delivery tiles (`services.tsx`).
+- `EmptyState` (kit) takes an optional `art`, shown in place of the icon or spinner.
+
+## Decisions
+- The request form shows its pigeon only when no errand is on screen, so a delivered errand doesn't get two.
+- At the door only the pay card has a drawing; the status card drops its own.
+- The SVGs sit with the other brand SVGs, not in `apps/mobile/assets/`, because React Native can't play them.
+
+## Not done / loose ends
+- `iconTracking`, `iconPay`, `iconVerified` and `iconDelivered` are unused: the pigeon version is shown at those moments.
+- Not tried on a phone; check smoothness on a low-end Android.
+- No PR opened.
+
+## Verification
+- `pnpm test`: 1,642 pass (shared 793, admin 218, mobile 631, of which 18 are new).
+- `pnpm typecheck`: passes after `pnpm install`. Mobile lint: 0 errors, 243 warnings (limit 245).
+- Prototype in Chrome at 390×844: each screen above looked at with sample data.
+
+## For Rendyll
+- Nothing to apply: no migration, env var or dependency.

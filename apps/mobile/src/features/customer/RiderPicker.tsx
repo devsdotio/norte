@@ -2,6 +2,7 @@ import { PHASE1_BOGO, centavosToPhp, formatRatingAverage } from "@norte/shared";
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import {
   Card,
   EmptyState,
@@ -91,7 +92,12 @@ export function RiderPicker({
   if (matching) {
     return (
       <Card>
-        <EmptyState icon="navigate-outline" loading title="Finding riders near you…" />
+        <EmptyState
+          icon="navigate-outline"
+          art={<NorteArt name="iconFinding" size={96} label="" />}
+          loading
+          title="Finding riders near you…"
+        />
       </Card>
     );
   }

@@ -2,6 +2,7 @@ import { handoffShareText, type CustomerDoorView } from "@norte/shared";
 import { useState } from "react";
 import { Share, StyleSheet, Text, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import { Card, Icon, KitButton, color, font, space, type } from "@/components/kit";
 
 type HandoffCodeCardProps = {
@@ -26,11 +27,14 @@ export function HandoffCodeCard({ view, code, payLabel, payDetail }: HandoffCode
   if (view === "at_door") {
     return (
       <Card tone="dark" style={styles.door}>
-        <View accessibilityLiveRegion="polite" style={{ gap: space.xs }}>
-          <Text style={styles.doorKicker}>Your rider is here</Text>
-          <Text style={styles.doorHint}>
-            {code ? "Give them this code when you get your items." : "Meet them at the door with the amount below."}
-          </Text>
+        <View style={styles.row}>
+          <View accessibilityLiveRegion="polite" style={{ flex: 1, gap: space.xs }}>
+            <Text style={styles.doorKicker}>Your rider is here</Text>
+            <Text style={styles.doorHint}>
+              {code ? "Give them this code when you get your items." : "Meet them at the door with the amount below."}
+            </Text>
+          </View>
+          <NorteArt name="pay" size={112} label="" />
         </View>
         {code ? (
           <Text

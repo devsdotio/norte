@@ -334,12 +334,15 @@ export function Notice({
 
 export function EmptyState({
   icon,
+  art,
   title,
   body,
   loading,
   action,
 }: {
   icon: IconName;
+  /** A `NorteArt` drawing, shown in place of the icon (and of the spinner when `loading`). */
+  art?: React.ReactNode;
   title: string;
   body?: string;
   loading?: boolean;
@@ -347,13 +350,17 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.empty}>
-      <View style={styles.emptyIcon}>
-        {loading ? (
-          <ActivityIndicator color={color.blue} />
-        ) : (
-          <Icon name={icon} size={24} color={color.coral} />
-        )}
-      </View>
+      {art ? (
+        <View style={styles.emptyArt}>{art}</View>
+      ) : (
+        <View style={styles.emptyIcon}>
+          {loading ? (
+            <ActivityIndicator color={color.blue} />
+          ) : (
+            <Icon name={icon} size={24} color={color.coral} />
+          )}
+        </View>
+      )}
       <Text style={styles.emptyTitle}>{title}</Text>
       {body ? <Text style={styles.emptyBody}>{body}</Text> : null}
       {action ? <View style={{ marginTop: space.lg, alignSelf: "stretch" }}>{action}</View> : null}
@@ -575,6 +582,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.coralSoft,
+    marginBottom: space.md,
+  },
+  emptyArt: {
     marginBottom: space.md,
   },
   emptyTitle: {

@@ -1,6 +1,7 @@
 import { riderEarnedCentavos, type EarningsSummary } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import { Card, EmptyState, KitButton, ListRow, Notice, Section, color, space, type } from "@/components/kit";
 import { pesoFromCentavos } from "@/features/shared/money";
 import type { PastJob } from "@/lib/rider-earnings";
@@ -68,6 +69,7 @@ export function PastJobsList({ earnings, past }: { earnings: EarningsSummary | n
           <Card>
             <EmptyState
               icon="receipt-outline"
+              art={<NorteArt name="empty" size={180} label="" />}
               title="No deliveries yet"
               body="Jobs you complete show here with what you earned."
             />
