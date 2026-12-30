@@ -19,20 +19,27 @@ screens, and show the pigeon on more of them.
   drawing, then height, then its headline until the step fits. Name and Location pass `form` and still scroll.
 - **Customer titles stay pinned** (`pinHeader`) on Services, Activity, Messages, Account, Suki, Vouchers, and on the
   shared Privacy and Delete account. Content used to slide under the white status bar icons.
-- **Pigeon** (`HeaderPigeon` in `components/art`): Services, Account, Suki and Vouchers headers; rider Home while
-  waiting and on a job (replaces the bike with speed lines); empty top-ups; Protect your account.
-- **Follow-up after #183:** the request form (Shop, Delivery and the errand on screen) and the store page keep a slim
+- **Pigeon** on more screens: rider Home while
+  waiting and on a job (replaces the bike with speed lines); empty top-ups.
+- **Follow-up after #183 (PR #184, open to `staging`):** the request form (Shop, Delivery and the errand on screen) and the store page keep a slim
   bar on scroll. The request form uses the one-row header, so its title is smaller. In every pinned header
   (`AppHeader.tsx`) the lower part now slides under a solid cover instead of fading out in the first 48 pt.
+- **Sign-in is flat** (also #184): no gradients, inner shadows or glows in `auth-shell`, `ui.tsx`, `otp-field`,
+  `side-choice` and the Location form; the coral focus ring stays. `depth` and `sheen` are gone from the mobile kit.
+- **Peeking pigeon on every sign-in step** (`PeekingPigeon`, scene `peek`): it looks over the top edge of the dark sheet,
+  blinks and ducks. Replaces the tilted cards (`hero-artifacts.tsx` deleted, `heroArt` prop gone). Takes no height.
 
 ## Decisions
+- ADR-065 amended: sign-in no longer keeps the soft 3D look.
+- The pigeon was tried small in four customer headers (#183) and taken out again (#184): it looked forced. Use it as
+  an illustration with room around it, not as a badge on a component.
 - Fixed pigeon spots, not random ones, so a screen looks the same each visit. None on requests to accept, payment
   forms or account deletion.
 - If a still step cannot fit even with the smallest hero (very large text, keyboard open), it can still scroll:
   otherwise its button could be out of reach.
 
 ## Not done / loose ends
-- Not tried on a phone. Protect and Set PIN do not open on the web, so those two were not seen.
+- Not tried on a phone, including the request form with the keyboard open under the pinned title. Protect and Set PIN do not open on the web, so those two were not seen.
 - No task-by-task count of taps was done; the check was visual.
 
 ## Verification

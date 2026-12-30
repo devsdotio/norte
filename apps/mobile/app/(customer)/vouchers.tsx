@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { HeaderPigeon, NorteArt } from "@/components/art";
+import { NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -71,7 +71,6 @@ export default function VouchersScreen() {
           tone="blue"
           eyebrow={vouchers ? `${ready} ready to use` : "Discounts"}
           title="Vouchers"
-          right={<HeaderPigeon name="pay" />}
           onBack={() => goBack("/(customer)/(tabs)/account")}
         />
       }

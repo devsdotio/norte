@@ -4,7 +4,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./kit/Icon";
 import { useReducedMotion } from "./kit/motion";
-import { depth, font, radius, space } from "./kit/theme";
+import { font, radius, space } from "./kit/theme";
 
 const CHOICES: readonly { side: AppSide; icon: IconName; label: string; detail: string }[] = [
   { side: "customer", icon: "bag-handle", label: "Order something", detail: "Shop and Delivery in Bogo" },
@@ -93,11 +93,9 @@ const styles = StyleSheet.create({
   },
   tileOrder: {
     backgroundColor: brandColors.sunsetCoral,
-    boxShadow: depth.buttonAccent,
   },
   tileRide: {
     backgroundColor: brandColors.electricBlue,
-    boxShadow: depth.buttonBlue,
   },
   text: {
     flex: 1,
