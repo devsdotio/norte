@@ -1,4 +1,15 @@
-/** Next remounts this on every page change, so each page eases in (also one opened from memory). */
+import { Suspense } from "react";
+
+import { RouteReadyObserver } from "@/components/admin/navigation-pending";
+
+/** Next remounts this on every page change; notify PendingMain at once so skeletons stop immediately. */
 export default function AdminPageTransition({ children }: { children: React.ReactNode }) {
-  return <div className="animate-page-in">{children}</div>;
+  return (
+    <>
+      <Suspense fallback={null}>
+        <RouteReadyObserver />
+      </Suspense>
+      {children}
+    </>
+  );
 }

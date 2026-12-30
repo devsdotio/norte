@@ -35,10 +35,23 @@ export default async function RidersPage({
   let ratingsFeed: { entries: RatingHistoryEntry[]; lowCount: number } | undefined;
   let ratingsError: string | null = null;
 
-  try {
-    [page, totals] = await Promise.all([fetchRiders(filter), fetchRiderTotals()]);
-  } catch (e) {
-    loadError = friendlyAdminError(e, "We couldn't load the riders. Refresh the page to try again.");
+  const [ridersRes, totalsRes, settingsRes] = await Promise.allSettled([
+    fetchRiders(filter),
+    fetchRiderTotals(),
+    fetchPaymentSettings(),
+  ]);
+
+  if (ridersRes.status === "fulfilled" && totalsRes.status === "fulfilled") {
+    page = ridersRes.value;
+    totals = totalsRes.value;
+  } else {
+    const reason =
+      ridersRes.status === "rejected"
+        ? ridersRes.reason
+        : totalsRes.status === "rejected"
+          ? totalsRes.reason
+          : null;
+    loadError = friendlyAdminError(reason, "We couldn't load the riders. Refresh the page to try again.");
   }
 
   const rows = page?.rows ?? [];

@@ -1,4 +1,4 @@
-import { doorGoodsCentavos } from "@norte/shared";
+import { commissionOnDeliveryCentavos, doorGoodsCentavos, riderJobPayCentavos } from "@norte/shared";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -90,8 +90,8 @@ export function IncomingJobCard({
         <StatusPill
           size="lg"
           tone="success"
-          label={`+${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
-          accessibilityLabel={`You earn ${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+          label={`+${peso(riderJobPayCentavos(job))}`}
+          accessibilityLabel={`You earn ${peso(riderJobPayCentavos(job))} after Norte's commission`}
         />
       </View>
 
@@ -133,13 +133,16 @@ export function IncomingJobCard({
             />
           ) : null}
         </View>
+        {split ? (
+          <JobInfo icon="wallet-outline">
+            {`Before Norte's ${peso(commissionOnDeliveryCentavos(job.deliveryFeeCentavos))} commission`}
+          </JobInfo>
+        ) : null}
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
         {job.pickupHint ? (
           <JobInfo icon={isPadeliver ? "cube-outline" : "storefront-outline"}>{job.pickupHint}</JobInfo>
         ) : null}
       </View>
-
-      <JobMap job={job} height={150} />
 
       {busy ? <Notice tone="info">Finish your current job before you accept another. You can decline this one.</Notice> : null}
       {error ? <Notice>{error}</Notice> : null}
@@ -161,6 +164,9 @@ export function IncomingJobCard({
           />
         </View>
       </View>
+
+      {/* After the buttons: the request has a timer, so Accept comes first. */}
+      <JobMap job={job} height={150} />
     </Card>
   );
 }

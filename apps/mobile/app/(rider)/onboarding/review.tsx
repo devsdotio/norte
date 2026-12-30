@@ -11,6 +11,7 @@ import {
   isAdverseKycEvent,
   kycEventTitle,
   missingVehicleFields,
+  requiredKycKindsForTier,
   type RiderIdentityInput,
 } from "@norte/shared";
 import { useRouter } from "expo-router";
@@ -64,6 +65,8 @@ const REVIEW_PILL: Record<
   [KycDocumentReviewStatus.Approved]: { label: "Approved", tone: "blue" },
   [KycDocumentReviewStatus.Rejected]: { label: "Needs a fix", tone: "danger" },
 };
+
+const DOC_ORDER = [...requiredKycKindsForTier(VehicleTier.MotoFleet), UNIT_PHOTO_KIND];
 
 const READY_PILL = { label: "Ready", tone: "muted" as const };
 
@@ -129,7 +132,8 @@ export default function RiderReviewScreen() {
         fetchRiderKycEvents(user.id).catch(() => [] as RiderKycEvent[]),
       ]);
     setProfile(nextProfile);
-    setDocs(nextDocs);
+    // The order they were asked for, not newest first.
+    setDocs([...nextDocs].sort((a, b) => DOC_ORDER.indexOf(a.kind) - DOC_ORDER.indexOf(b.kind)));
     setVehicle(nextVehicle);
     setIdentity(nextIdentity);
     setEvents(nextEvents);
@@ -381,7 +385,6 @@ export default function RiderReviewScreen() {
           ) : vehicle?.plateNumber ? (
             <>
               <Text style={styles.unitTitle}>{vehicle.plateNumber}</Text>
-              <SummaryRow label="Plate" value={vehicle.plateNumber} />
               <SummaryRow
                 label="OR / CR"
                 value={`${vehicle.orNumber ?? "—"} / ${vehicle.crNumber ?? "—"}`}
@@ -392,7 +395,7 @@ export default function RiderReviewScreen() {
               />
               <SummaryRow
                 label="Expires"
-                value={vehicle.licenseExpiry ?? "—"}
+                value={formatLongDate(vehicle.licenseExpiry ?? "") ?? "—"}
               />
             </>
           ) : (
@@ -440,10 +443,6 @@ export default function RiderReviewScreen() {
             })}
           </Card>
         </Section>
-      ) : null}
-
-      {approved ? (
-        <KitButton variant="quiet" icon="home-outline" label="Back to home" onPress={goHome} />
       ) : null}
 
       {PROTOTYPE_MODE && pending ? (

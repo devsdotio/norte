@@ -11,7 +11,7 @@ import {
 } from "@norte/shared";
 
 import { supabase } from "./supabase";
-import { friendlyError } from "./friendly-errors";
+import { friendlyError, riderAcceptError } from "./friendly-errors";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
@@ -363,7 +363,7 @@ export async function acceptErrand(
   });
 
   if (error) {
-    return { error: friendlyError(error.message) };
+    return { error: riderAcceptError(error.message) };
   }
   if (!data) {
     return { error: "We couldn't accept this errand. Please try again." };
@@ -421,7 +421,7 @@ export async function fetchOpenOffers(): Promise<{ errands?: ErrandRow[]; error?
 export async function acceptOffer(offerId: string): Promise<{ errand?: ErrandRow; error?: string }> {
   if (PROTOTYPE_MODE) return proto.acceptOffer(offerId);
   const { data, error } = await supabase.rpc("rider_accept_offer", { p_offer_id: offerId });
-  if (error) return { error: friendlyError(error.message) };
+  if (error) return { error: riderAcceptError(error.message) };
   if (!data) return { error: "That offer is no longer available." };
   return { errand: mapErrand(data as ErrandDbRow) };
 }

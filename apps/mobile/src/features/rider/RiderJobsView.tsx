@@ -177,7 +177,11 @@ function CurrentJobs(p: RiderJobsViewProps) {
         <EmptyState
           icon="flash-outline"
           title="No requests yet"
-          body="Stay online and customers nearby can pick you. Pull down to check again."
+          body={
+            p.online === false
+              ? "Go online on Home so customers nearby can pick you."
+              : "Stay online and customers nearby can pick you. Pull down to check again."
+          }
         />
       </Card>
     );

@@ -20,6 +20,7 @@ import {
   Icon,
   KitButton,
   ListRow,
+  Notice,
   OptionCard,
   Section,
   SummaryRow,
@@ -46,6 +47,9 @@ import { parseBudgetPhp, type OrderStep } from "./order-steps";
 
 /* Step bodies of the Pabili order stepper (spec 2026-12-19-pabili-flow-v3, §1). Layout only: the screen owns the data. */
 
+/** An error shown under its field, which scrolls into view (TextField). */
+export type FieldError = { error: string; revealOn: unknown };
+
 // ── Step 1: what to buy ──────────────────────────────────────────────────────
 
 /** A photo of what to buy on this order (F2.1), uploading in the background from the moment it is added. */
@@ -70,12 +74,13 @@ export type ItemsStepProps = {
   onBudget: (v: string) => void;
   budgetPresets: number[];
   budgetHint: string;
+  budgetError?: FieldError;
 };
 
 export function ItemsStep(p: ItemsStepProps) {
   const budgetPhp = parseBudgetPhp(p.budget);
   return (
-    <>
+    <View style={styles.step}>
       {p.recent.length > 0 ? (
         <Section key="recent" title="Order again" hint="Your recent orders on this phone. Tap one to fill it in.">
           <ScrollView
@@ -118,6 +123,7 @@ export function ItemsStep(p: ItemsStepProps) {
               onChangeText={p.onBudget}
               placeholder="850"
               hint={p.budgetHint}
+              {...p.budgetError}
             />
             {p.budgetPresets.length > 0 ? (
               <View style={styles.wrapRow} accessibilityLabel="Quick budget">
@@ -149,7 +155,7 @@ export function ItemsStep(p: ItemsStepProps) {
           ))}
         </ScrollView>
       </Section>
-    </>
+    </View>
   );
 }
 
@@ -215,8 +221,10 @@ function PhotoTile({
 export type DropoffSource = "saved" | "here" | "map";
 
 export type DropoffStepProps = {
-  /** The saved place's label ("Home · Brgy. Cogon"), or null when there is none with a pin. */
+  /** The saved place's label ("Home · Brgy. Cogon"), or null when there is none. */
   savedLabel: string | null;
+  /** The saved place has no pin yet: tapping it opens the map. */
+  savedNeedsPin: boolean;
   source: DropoffSource | null;
   dropoffPin: LatLng | null;
   onSaved: () => void;
@@ -225,6 +233,7 @@ export type DropoffStepProps = {
   onMap: () => void;
   landmark: string;
   onLandmark: (v: string) => void;
+  landmarkError?: FieldError;
 };
 
 export function DropoffStep(p: DropoffStepProps) {
@@ -233,14 +242,14 @@ export function DropoffStep(p: DropoffStepProps) {
     [p.dropoffPin],
   );
   return (
-    <>
+    <View style={styles.step}>
       <Section key="where" title="Bring it to">
         <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
           {p.savedLabel ? (
             <OptionCard
               icon="home-outline"
               title="My saved place"
-              detail={p.savedLabel}
+              detail={p.savedNeedsPin && p.source !== "saved" ? `${p.savedLabel}. Tap to pin it on the map` : p.savedLabel}
               selected={p.source === "saved"}
               onPress={p.onSaved}
             />
@@ -285,10 +294,11 @@ export function DropoffStep(p: DropoffStepProps) {
             onChangeText={p.onLandmark}
             placeholder="e.g. blue gate near Bogo Plaza"
             hint="Helps your rider find the exact door."
+            {...p.landmarkError}
           />
         </Card>
       </Section>
-    </>
+    </View>
   );
 }
 
@@ -312,12 +322,15 @@ export type StoreStepProps = {
     onBackToList: () => void;
   } | null;
   payment: { choice: PabiliPaymentChoice; onChoice: (v: PabiliPaymentChoice) => void } | null;
+  /** Why the customer pays the store here (over the new-customer limit), or null. */
+  payStoreNote: string | null;
 };
 
 export function StoreStep(p: StoreStepProps) {
   const d = p.delivery;
   return (
-    <>
+    <View style={styles.step}>
+      {p.payStoreNote ? <Notice key="pay-store" tone="info">{`${p.payStoreNote} Choose which store.`}</Notice> : null}
       <Section key="store" title="Store">
         <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
           <OptionCard
@@ -395,7 +408,7 @@ export function StoreStep(p: StoreStepProps) {
           </View>
         </Section>
       ) : null}
-    </>
+    </View>
   );
 }
 
@@ -421,7 +434,7 @@ export function ReviewStep(p: ReviewStepProps) {
   // The whole row is the button (a big target); "Edit" is a label on it, not a second button inside it.
   const editWord = <Text style={styles.editWord}>Edit</Text>;
   return (
-    <>
+    <View style={styles.step}>
       <Section key="order" title="Your order">
         <Card flush>
           <ListRow
@@ -493,7 +506,7 @@ export function ReviewStep(p: ReviewStepProps) {
           <PromoCodeField onApplied={p.delivery.onRetryQuote} />
         </Card>
       </Section>
-    </>
+    </View>
   );
 }
 
@@ -571,6 +584,8 @@ function ReviewTotals({
 }
 
 const styles = StyleSheet.create({
+  // The same gap AppScreen puts between its sections.
+  step: { gap: space.xxl },
   bleed: { marginHorizontal: -space.xl, paddingLeft: space.xl },
   chipRow: { gap: space.sm, paddingRight: space.xl, paddingVertical: space.xs },
   wrapRow: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },

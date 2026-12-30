@@ -107,9 +107,11 @@ export default function CustomerHomeScreen() {
           </HomeMapWindow>
         </AppHeader>
       }
-      // Always above the tab bar: riders are ready now, book one.
+      // Always above the tab bar: riders are ready, book one. Not on hold: the server refuses a new errand (F1.2).
       bottomBar={
-        <HomeMapReady summary={nearby.summary} onBook={(kind) => router.push(`/request?kind=${kind}` as Href)} />
+        profile?.onHold ? undefined : (
+          <HomeMapReady summary={nearby.summary} onBook={(kind) => router.push(`/request?kind=${kind}` as Href)} />
+        )
       }
     >
       {profile?.onHold ? <OnHoldNotice key="on-hold" /> : null}

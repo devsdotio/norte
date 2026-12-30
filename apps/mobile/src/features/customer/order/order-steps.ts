@@ -26,6 +26,8 @@ export type OrderDraft = {
   dropoffLandmark: string;
   storeMode: "any" | "pin";
   storePin: LatLng | null;
+  /** The customer pays the store: they must know which one. */
+  paysStore?: boolean;
   /** Item photos uploaded so far (F2.1): a photo can stand in for the typed list. */
   photoCount?: number;
   /** A photo still uploading, or one that failed: Find a rider waits until it is done or removed. */
@@ -50,10 +52,11 @@ function ownIssue(step: Exclude<OrderStep, 3>, d: OrderDraft): string | null {
       }
       return null;
     case 1:
-      if (!d.dropoffPin) return "Choose where we bring it: your saved place, where you are now, or a pin on the map.";
+      if (!d.dropoffPin) return "Choose where we bring it.";
       if (d.dropoffLandmark.trim() === "") return "Add a drop-off landmark so your rider can find the exact door.";
       return null;
     case 2:
+      if (d.paysStore && d.storeMode === "any") return "Choose the store you'll pay, so your rider knows where to pick up.";
       if (d.storeMode === "pin" && !d.storePin) return "Pin the store on the map, or choose \"Rider picks the store\".";
       return null;
   }
@@ -85,6 +88,15 @@ export function orderStepIssue(step: OrderStep, d: OrderDraft): { message: strin
   }
   const message = ownIssue(step, d);
   return message ? { message, step } : null;
+}
+
+/** The field a step's issue is about when it sits low on the page: the error shows there instead of at the top. */
+export type OrderField = "budget" | "landmark";
+
+export function orderStepField(step: OrderStep, d: OrderDraft): OrderField | null {
+  if (step === 0) return hasItemsToBuy(d.description, d.photoCount ?? 0) && parseBudgetPhp(d.budget) == null ? "budget" : null;
+  if (step === 1) return d.dropoffPin && d.dropoffLandmark.trim() === "" ? "landmark" : null;
+  return null;
 }
 
 /** Where Continue goes: the next step, or straight back to the review after an Edit from it. */

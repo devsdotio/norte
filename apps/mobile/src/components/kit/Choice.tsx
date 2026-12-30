@@ -28,12 +28,14 @@ type OptionCardProps = {
   detail?: string;
   /** Value on the right, e.g. a cap. */
   meta?: string;
+  /** Shorter row, for a list inside a dialog. */
+  compact?: boolean;
   selected: boolean;
   onPress: () => void;
 };
 
 /** One choice in a single-select list (radio). Selected = graphite border + filled dot. */
-export function OptionCard({ icon, title, detail, meta, selected, onPress }: OptionCardProps) {
+export function OptionCard({ icon, title, detail, meta, compact = false, selected, onPress }: OptionCardProps) {
   const press = usePressDepth({ sink: 0.98 });
   const lift = useSelectSpring(selected);
 
@@ -49,12 +51,14 @@ export function OptionCard({ icon, title, detail, meta, selected, onPress }: Opt
       <Animated.View
         style={[
           styles.option,
+          compact && styles.optionCompact,
           selected && styles.optionOn,
+          compact && selected && styles.optionCompactOn,
           press.style,
           { transform: [...press.style.transform, { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -3] }) }] },
         ]}
       >
-        <View style={[styles.optionIcon, selected && styles.optionIconOn]}>
+        <View style={[styles.optionIcon, compact && styles.optionIconCompact, selected && styles.optionIconOn]}>
           <Icon name={icon} size={22} color={color.graphite} />
         </View>
         <View style={styles.optionText}>
@@ -121,6 +125,18 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: color.blue,
     backgroundColor: color.lavenderSoft,
+  },
+  optionCompact: {
+    paddingVertical: space.sm + 1,
+    paddingHorizontal: space.md + 1,
+  },
+  optionCompactOn: {
+    paddingVertical: space.sm,
+    paddingHorizontal: space.md,
+  },
+  optionIconCompact: {
+    width: 36,
+    height: 36,
   },
   optionIconOn: {
     backgroundColor: color.coral,
