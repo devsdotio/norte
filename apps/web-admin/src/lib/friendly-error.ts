@@ -29,6 +29,11 @@ const KNOWN: readonly [RegExp, string][] = [
   [/fare changed since you opened it/i,
     "The fare changed since you opened it. Start again from the latest fare, then review the change."],
   [/same as the current fare/i, "This is the same as the current fare. Change at least one value, or cancel."],
+  // F4.5 (20260120090000): a ride fare number the form should have caught names its column.
+  [/must be a whole number from 0 to 1,000,000/i,
+    "Some fare values are out of range. Check them and try again."],
+  // F4.1 (20260121090000): the permit was purged or deleted while the queue was open.
+  [/permit not found/i, "We couldn't find that permit. Refresh the page to see the latest."],
   [/^zone not found/i, "That zone no longer exists. Refresh the page to see the latest."],
   [/case not found/i, "We couldn't find that case. Refresh the page to see the latest."],
   [/errand not found/i, "We couldn't find that errand. Refresh the page to see the latest."],

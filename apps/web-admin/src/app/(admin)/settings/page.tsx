@@ -1,6 +1,7 @@
 import {
   ArrowDownToLine,
   ArrowUpToLine,
+  BadgePercent,
   Clock,
   CreditCard,
   HandCoins,
@@ -23,6 +24,7 @@ import { AdminHeader } from "@/components/admin/header";
 import { CustomerTrustControl } from "@/components/settings/customer-trust-form";
 import { PaymentSettingsControl } from "@/components/settings/payment-settings-form";
 import { HandoffCodeMinControl } from "@/components/settings/handoff-code-min-form";
+import { RIDE_DISCOUNT_LAW_NOTE, RideDiscountControl } from "@/components/rides/ride-discount-form";
 import { SupportContactControl } from "@/components/settings/support-contact-form";
 import { peso } from "@/components/credit/money";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +39,8 @@ import {
   type PaymentSettings,
 } from "@/lib/admin/credit";
 import { fetchHandoffCodeMin } from "@/lib/admin/handoff-reviews";
+import { permilleToPercentText } from "@/lib/admin/ride-limits";
+import { fetchRideDiscount } from "@/lib/admin/rides";
 import { friendlyAdminError } from "@/lib/friendly-error";
 
 /** One settings group as it is now; Edit opens its form. */
@@ -86,13 +90,15 @@ export default async function SettingsPage() {
   let supportError: string | null = null;
 
   // Separate reads: one card failing doesn't hide the other.
-  const [payment, customer, contact, handoffCode] = await Promise.allSettled([
+  const [payment, customer, contact, handoffCode, discount] = await Promise.allSettled([
     fetchPaymentSettings(),
     fetchCustomerTrustSettings(),
     fetchSupportContact(),
     fetchHandoffCodeMin(),
+    fetchRideDiscount(),
   ]);
   const codeMin = handoffCode.status === "fulfilled" ? handoffCode.value : null;
+  const rideDiscount = discount.status === "fulfilled" ? discount.value : null;
   if (payment.status === "fulfilled") {
     settings = payment.value;
   } else {
@@ -197,6 +203,20 @@ export default async function SettingsPage() {
                   ["Asked when the receipt is at least", codeMin.centavos == null ? "Never" : peso(codeMin.centavos), ReceiptText],
                 ]}
               />
+            )}
+          </SettingsSection>
+          <SettingsSection
+            icon={BadgePercent}
+            edit={rideDiscount != null ? <RideDiscountControl initialPermille={rideDiscount} /> : null}
+            title="Passenger discount"
+            description={`${RIDE_DISCOUNT_LAW_NOTE} Applies to passenger rides in every zone once booking opens.`}
+          >
+            {rideDiscount == null ? (
+              <Notice tone="danger" title="Couldn't load the passenger discount">
+                Refresh the page to try again. If it keeps failing, the database may not have the passenger rides migration yet.
+              </Notice>
+            ) : (
+              <Details items={[["Discount on one passenger's fare", permilleToPercentText(rideDiscount), BadgePercent]]} />
             )}
           </SettingsSection>
         </div>

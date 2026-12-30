@@ -21,6 +21,8 @@ type SidebarProps = {
   kycBadge?: number;
   /** Rider top-ups waiting for approval (F7.6). */
   topupBadge?: number;
+  /** Ride permits waiting for review (F4.1). */
+  ridePermitBadge?: number;
   /** The zone's base delivery fee (F7.5); the row is hidden when unknown. */
   deliveryFromCentavos?: number | null;
 };
@@ -35,7 +37,7 @@ function isActive(pathname: string, href: string) {
  * the pilot's fixed numbers, then who's signed in. Below `lg` it narrows to
  * icons, so tables keep the width.
  */
-export function Sidebar({ displayName = "Admin", kycBadge, topupBadge, deliveryFromCentavos }: SidebarProps) {
+export function Sidebar({ displayName = "Admin", kycBadge, topupBadge, ridePermitBadge, deliveryFromCentavos }: SidebarProps) {
   const pathname = usePathname();
   const { pendingHref, navigate } = useNavPending();
   // The clicked link turns active at once, not when the page arrives.
@@ -91,7 +93,14 @@ export function Sidebar({ displayName = "Admin", kycBadge, topupBadge, deliveryF
           {adminNav.map((item, i) => {
             const active = isActive(current, item.href);
             const Icon = item.icon;
-            const live = item.href === "/kyc" ? kycBadge : item.href === "/topups" ? topupBadge : undefined;
+            const live =
+              item.href === "/kyc"
+                ? kycBadge
+                : item.href === "/topups"
+                  ? topupBadge
+                  : item.href === "/ride-permits"
+                    ? ridePermitBadge
+                    : undefined;
             const badge = live != null && live > 0 ? live : item.badge;
             return (
               <Fragment key={item.href}>
