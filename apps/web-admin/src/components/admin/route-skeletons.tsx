@@ -65,7 +65,7 @@ export function ZonesSkeleton() {
       section="Setup"
       title="Zones & fares"
       stats={3}
-      columns={["Zone", "Municipality", "Phase", "Enabled", "Fare"]}
+      columns={["Zone", "Area & phase", "Status", "Current fare", "Updated"]}
       rows={2}
     />
   );
@@ -175,7 +175,7 @@ export function FinanceSkeleton() {
             <Skeleton className="h-3.5 w-36" />
           </div>
         </Card>
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <Skeleton className="h-4 w-40" />
             <Skeleton className="mt-2 h-3 w-28" />

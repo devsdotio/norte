@@ -95,7 +95,7 @@ function FinanceOverviewFallback() {
           <Skeleton className="h-3.5 w-36" />
         </div>
       </Card>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <Skeleton className="h-4 w-40" />
           <Skeleton className="mt-2 h-3 w-28" />
@@ -172,8 +172,8 @@ async function FinanceOverview({
     <>
       <FinanceChart months={months} days={days} />
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="flex h-full flex-col">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <CardTitle icon={PiggyBank}>Where the money went</CardTitle>
@@ -239,9 +239,11 @@ async function FinanceOverview({
             </Notice>
           ) : null}
 
-          <p className="mt-4 border-t border-line pt-3 text-xs text-ink-muted">
-            Rider credit corrections: {signedPeso(current.adjustmentCentavos)}. Not part of net.
-          </p>
+          <div className="mt-auto pt-4">
+            <p className="border-t border-line pt-3 text-xs text-ink-muted">
+              Rider credit corrections: {signedPeso(current.adjustmentCentavos)}. Not part of net.
+            </p>
+          </div>
         </Card>
 
         <GrowthCard month={current} previous={previous} finished={!isCurrent} />
