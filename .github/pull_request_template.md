@@ -1,21 +1,27 @@
-## Feature
+<!-- Title: type(scope): what changed, e.g. feat(F6.3): online top-ups through PayMongo. See CONTRIBUTING.md. -->
 
-- Feature ID(s): F_
-- Phase: 1 | 2
+## What changes
 
-## Summary
+<!-- What a customer, rider or admin will notice, one bullet each. -->
+-
 
+Feature ID(s):
+Migrations, Edge Functions, env: none
 
-## Test plan
+## Checked
 
-- [ ] `pnpm verify` (CI no longer runs on PRs, ADR-047)
+- [ ] `pnpm verify` (CI does not run on PRs, ADR-047)
 - [ ] New behaviour has new tests; existing tests untouched, or logged in `docs/team/TEST_CHANGES.md`
 - [ ] `pnpm test:db:hosted` or `npx supabase test db` (if SQL or RPCs changed)
-- [ ] Manual steps:
+- [ ] Looked at:
+
+## Not checked
+
+<!-- What still needs a phone, hosted data or the other dev. Write "Nothing" if so. -->
+-
 
 ## Docs
 
-- [ ] Updated `docs/FEATURES.md` status if shipping a feature
-- [ ] Updated `docs/PHASE1_STATUS.md` alongside `FEATURES.md`
-- [ ] Updated `docs/DECISIONS.md` if architecture changed
-- [ ] Session log in `docs/team/sessions/` + WORKBOARD block updated (`/handoff`)
+- [ ] `docs/FEATURES.md` and `docs/PHASE1_STATUS.md` (if a feature changed state)
+- [ ] `docs/DECISIONS.md` (if a product or architecture decision changed)
+- [ ] Session log in `docs/team/sessions/` + WORKBOARD block (`/handoff`)

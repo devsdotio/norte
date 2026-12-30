@@ -21,7 +21,7 @@ screens, and show the pigeon on more of them.
   shared Privacy and Delete account. Content used to slide under the white status bar icons.
 - **Pigeon** on more screens: rider Home while
   waiting and on a job (replaces the bike with speed lines); empty top-ups.
-- **Follow-up after #183 (PR #184, open to `staging`):** the request form (Shop, Delivery and the errand on screen) and the store page keep a slim
+- **Follow-up after #183 (PR #184, merged to `staging`):** the request form (Shop, Delivery and the errand on screen) and the store page keep a slim
   bar on scroll. The request form uses the one-row header, so its title is smaller. In every pinned header
   (`AppHeader.tsx`) the lower part now slides under a solid cover instead of fading out in the first 48 pt.
 - **Sign-in is flat** (also #184): no gradients, inner shadows or glows in `auth-shell`, `ui.tsx`, `otp-field`,
@@ -29,6 +29,8 @@ screens, and show the pigeon on more of them.
 - **Peeking pigeon on every sign-in step** (`PeekingPigeon`, scene `peek`): it looks over the top edge of the dark sheet,
   blinks and ducks. Takes no height. The tilted cards (`hero-artifacts.tsx`) stay in the upper right, now without a
   shadow and beside the wordmark; on short screens they are the first thing to go.
+- **Commit and PR message conventions** written down in `CONTRIBUTING.md`, with the PR template and `AGENTS.md` rule 12 to
+  match. They describe what the history already does. Also fixed there: branch from `staging`, CI by hand only.
 
 ## Decisions
 - ADR-065 amended: sign-in no longer keeps the soft 3D look.
@@ -51,4 +53,5 @@ screens, and show the pigeon on more of them.
 
 ## For Rendyll
 - ADR-065 is amended (sign-in is flat too): please confirm, asked in PR #184.
+- Please review the commit and PR conventions in `CONTRIBUTING.md`; nothing enforces them automatically.
 - App only: no migration, no env change. New sign-up forms on `AuthShell` need the `form` prop to scroll.
