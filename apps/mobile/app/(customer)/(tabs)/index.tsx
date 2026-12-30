@@ -3,6 +3,7 @@ import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -137,6 +138,7 @@ export default function CustomerHomeScreen() {
           <Card>
             <EmptyState
               icon="cloud-offline-outline"
+              art={<NorteArt name="offline" size={160} label="" />}
               title="Stores didn't load"
               body={directory.error}
               action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={directory.reload} />}
@@ -146,6 +148,7 @@ export default function CustomerHomeScreen() {
           <Card>
             <EmptyState
               icon="storefront-outline"
+              art={<NorteArt name="empty" size={180} label="" />}
               title={category ? "No stores listed in this category yet" : "No stores listed yet"}
               body="Describe the errand and a rider will find it."
               action={

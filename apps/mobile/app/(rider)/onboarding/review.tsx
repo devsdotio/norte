@@ -18,6 +18,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import {
   AppScreen,
   BottomBar,
@@ -259,6 +260,7 @@ export default function RiderReviewScreen() {
       }
     >
       {error ? <Notice>{error}</Notice> : null}
+      {approved ? <NorteArt name="verified" size={180} label="" style={{ alignSelf: "center" }} /> : null}
       {status === KycStatus.Suspended || status === KycStatus.Rejected ? <ContactNorte /> : null}
       {editable && !hasConsent ? (
         <Notice>

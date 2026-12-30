@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { NorteArt } from "@/components/art";
 import {
   AppScreen,
   BottomBar,
@@ -73,6 +74,7 @@ export default function StoreScreen() {
         <Card key="error">
           <EmptyState
             icon="cloud-offline-outline"
+            art={<NorteArt name="offline" size={160} label="" />}
             title="This store didn't load"
             body={error}
             action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={() => setTick((t) => t + 1)} />}
@@ -96,6 +98,7 @@ export default function StoreScreen() {
         <Card key="missing">
           <EmptyState
             icon="storefront-outline"
+            art={<NorteArt name="empty" size={180} label="" />}
             title="Store not found"
             body="It may have been removed from the directory."
             action={<KitButton label="Back to Home" onPress={() => router.navigate("/")} />}

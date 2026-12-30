@@ -14,7 +14,6 @@ import {
   ShoppingBag,
   Star,
   UserRound,
-  Users,
   Wallet,
   Wrench,
 } from "lucide-react";
@@ -188,7 +187,7 @@ export function RidersTable({
 }) {
   if (rows.length === 0) {
     return (
-      <EmptyState icon={Users} title="No rider profiles yet">
+      <EmptyState art="empty" title="No rider profiles yet">
         Riders appear here after onboarding.
       </EmptyState>
     );

@@ -49,14 +49,14 @@ export function GrowthCard({
   ];
 
   return (
-    <Card>
+    <Card className="flex h-full flex-col">
       <CardTitle icon={TrendingUp}>Growth</CardTitle>
       <p className="mt-0.5 text-xs text-ink-muted">
         {monthLabel(month.month)}
         {finished ? "" : " so far"}, beside {monthLabel(previous.month)}.
       </p>
 
-      <dl className="mt-4 grid gap-2.5 sm:grid-cols-2">
+      <dl className="mt-4 grid flex-1 gap-2.5 sm:grid-cols-2">
         {metrics.map((metric) => {
           const Icon = metric.icon;
           const change =

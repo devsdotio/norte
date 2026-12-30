@@ -1,5 +1,6 @@
 import { Bike, FileCheck2, MapPinned, ShoppingBag } from "lucide-react";
 import { safeNextPath } from "@/lib/safe-redirect";
+import { NorteArt } from "@/components/ui/norte-art";
 import { Notice } from "@/components/ui/notice";
 import { Wordmark } from "@/components/ui/wordmark";
 import { LoginForm } from "./login-form";
@@ -56,6 +57,7 @@ function BrandPanel() {
     <aside className="hidden w-[46%] max-w-2xl flex-col justify-between bg-info p-12 text-white lg:flex">
       <Wordmark variant="onBlue" className="text-white" />
       <div>
+        <NorteArt name="delivery" className="mb-8 w-56 [@media(max-height:799px)]:hidden" />
         <p className="text-5xl font-extrabold leading-[1.04] tracking-tight xl:text-6xl">
           Every errand,
           <br />

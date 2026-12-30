@@ -1,6 +1,5 @@
 import {
   Banknote,
-  CheckCircle2,
   ClipboardList,
   HandCoins,
   Hourglass,
@@ -259,7 +258,7 @@ export default async function ErrandsPage({
                 title="Cancelled errands to settle"
                 description="The errand was cancelled after the rider paid for goods or went to get the parcel. Contact the rider, sort it out, then record what happened."
                 error={casesError}
-                empty={openCases.length === 0 ? <EmptyState icon={CheckCircle2} title="Nothing to settle" /> : null}
+                empty={openCases.length === 0 ? <EmptyState art="verified" title="Nothing to settle" /> : null}
               >
                 <CancelCasesTable rows={openCases} receipts={receipts} />
               </ListCard>
@@ -276,7 +275,7 @@ export default async function ErrandsPage({
                 title="Problems after delivery"
                 description="The customer reported a missing or wrong item, damage or an overcharge within 48 hours. Check the receipt, the photos and the chat, call both, then close it with what happened. The customer sees your reason. Norte moves no money."
                 error={problemsError}
-                empty={openProblems.length === 0 ? <EmptyState icon={CheckCircle2} title="No problems reported" /> : null}
+                empty={openProblems.length === 0 ? <EmptyState art="verified" title="No problems reported" /> : null}
               >
                 <ProblemReportsTable
                   rows={openProblems}
@@ -298,7 +297,7 @@ export default async function ErrandsPage({
                 title="Waiting for a bigger budget"
                 description="The rider is in the store and the items cost more than 110% of the budget. The customer answers in the app; if they call instead, answer for them here."
                 error={budgetsError}
-                empty={pendingBudgets.length === 0 ? <EmptyState icon={CheckCircle2} title="No budget requests waiting" /> : null}
+                empty={pendingBudgets.length === 0 ? <EmptyState art="verified" title="No budget requests waiting" /> : null}
               >
                 <BudgetRequestsTable rows={pendingBudgets} />
               </ListCard>
@@ -321,7 +320,7 @@ export default async function ErrandsPage({
                   </>
                 }
                 error={handoffsError}
-                empty={openHandoffs.length === 0 ? <EmptyState icon={CheckCircle2} title="No handoffs to review" /> : null}
+                empty={openHandoffs.length === 0 ? <EmptyState art="verified" title="No handoffs to review" /> : null}
               >
                 <HandoffReviewsTable rows={openHandoffs} photoUrls={handoffPhotos} />
               </ListCard>
@@ -338,7 +337,7 @@ export default async function ErrandsPage({
                 title="Wrong pins"
                 description="Compare the customer's pin with where the rider was, follow up, then mark it reviewed. The fee stayed as quoted. Customers with repeated reports are flagged."
                 error={pinsError}
-                empty={openPins.length === 0 ? <EmptyState icon={CheckCircle2} title="No wrong pins to review" /> : null}
+                empty={openPins.length === 0 ? <EmptyState art="verified" title="No wrong pins to review" /> : null}
               >
                 <PinReportsTable rows={openPins} />
               </ListCard>
@@ -355,7 +354,7 @@ export default async function ErrandsPage({
                 title="Reported messages"
                 description="Read the chat, follow up, then mark it reviewed. A rider can be suspended on the Riders page."
                 error={reportsError}
-                empty={openReports.length === 0 ? <EmptyState icon={CheckCircle2} title="No reported messages" /> : null}
+                empty={openReports.length === 0 ? <EmptyState art="verified" title="No reported messages" /> : null}
               >
                 <MessageReportsTable rows={openReports} />
               </ListCard>

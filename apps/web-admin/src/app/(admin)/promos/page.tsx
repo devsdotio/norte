@@ -234,7 +234,7 @@ export default async function PromosPage({
                   error={failed(codesR, "promo codes")}
                   empty={
                     codes.length === 0 ? (
-                      <EmptyState icon={TicketPercent} title="No promo codes yet">Make one and share it with customers.</EmptyState>
+                      <EmptyState art="empty" title="No promo codes yet">Make one and share it with customers.</EmptyState>
                     ) : null
                   }
                 >
@@ -272,7 +272,7 @@ export default async function PromosPage({
                   description="Only codes in a campaign may give a percent off, at most 50%."
                   actions={<NewCampaignControl />}
                   error={failed(campaignsR, "campaigns")}
-                  empty={campaigns.length === 0 ? <EmptyState icon={PartyPopper} title="No campaigns yet" /> : null}
+                  empty={campaigns.length === 0 ? <EmptyState art="empty" title="No campaigns yet" /> : null}
                 >
                   <TableFrame minWidth={520} label="Holiday campaigns">
                     <thead className={tableHead}>
@@ -324,7 +324,7 @@ export default async function PromosPage({
                 }
                 empty={
                   vouchers.length === 0 ? (
-                    <EmptyState icon={Ticket} title={q || status ? "No vouchers match" : "No vouchers yet"} />
+                    <EmptyState art={q || status ? "iconFinding" : "empty"} title={q || status ? "No vouchers match" : "No vouchers yet"} />
                   ) : null
                 }
               >

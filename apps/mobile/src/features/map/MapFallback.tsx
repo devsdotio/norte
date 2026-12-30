@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import { EmptyState, KitButton, color, space, type } from "@/components/kit";
 
 /** ms after the map page starts loading before the loading cover lifts anyway (a "drawn" that never comes). Same as the page's own load timeout. */
@@ -26,6 +27,7 @@ export function MapFallback({ style, onRetry }: { style?: StyleProp<ViewStyle>; 
     <View style={[styles.box, style]}>
       <EmptyState
         icon="map-outline"
+        art={<NorteArt name="offline" size={56} label="" />}
         title="Map didn't load"
         body="Check your connection and try again."
         action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={onRetry} />}

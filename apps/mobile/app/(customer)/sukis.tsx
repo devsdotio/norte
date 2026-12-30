@@ -3,6 +3,7 @@ import { router, type Href } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -79,6 +80,7 @@ export default function SukisScreen() {
         <Card key="error">
           <EmptyState
             icon="cloud-offline-outline"
+            art={<NorteArt name="offline" size={160} label="" />}
             title="Couldn't load your suki riders"
             body={loadError}
             action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={() => void load(false)} />}
@@ -92,6 +94,7 @@ export default function SukisScreen() {
         <Card key="empty">
           <EmptyState
             icon="heart-outline"
+            art={<NorteArt name="empty" size={180} label="" />}
             title="No suki yet"
             body={`After ${SUKI.minErrandsTogether} errands with the same rider, you can save them as your suki and book them again in one tap.`}
           />

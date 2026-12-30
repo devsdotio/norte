@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -384,6 +385,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           {p.opening?.error ? (
             <EmptyState
               icon="cloud-offline-outline"
+              art={<NorteArt name="offline" size={160} label="" />}
               title="Couldn't load your errand"
               body={p.opening.error}
               action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={p.opening.onRetry} />}
@@ -455,6 +457,17 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             right={<KitButton variant="quiet" label="Change" onPress={p.pinnedSuki.onClear} />}
           />
         </Card>
+      ) : null}
+
+      {/* Only at the start of a new request, not above the form that follows a finished errand. */}
+      {showForm && !p.errand && (step == null || step === 0) ? (
+        <NorteArt
+          key="art"
+          name={p.padeliver ? "delivery" : "shop"}
+          size={160}
+          label=""
+          style={{ alignSelf: "center" }}
+        />
       ) : null}
 
       {stepper && step === 0 ? (
