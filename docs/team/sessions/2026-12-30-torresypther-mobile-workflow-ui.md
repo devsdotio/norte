@@ -39,7 +39,7 @@ screens, and show the pigeon on more of them.
 - **Store banners**: the category icon is light blue for every category (coral on blue was hard to see); `storeLook` lost
   its `tone`.
 - **Promo code**: Apply sits beside the field (`TextField` `action`); the error clears when you type again.
-- **Spacing audit, both sides** (branch `xyp/mobile-workflow-ui`, after #186): one rhythm, now written in
+- **Spacing audit, both sides** (PR #187, merged to `staging`): one rhythm, now written in
   `.claude/rules/ui.md`. Rider job cards have groups instead of one tight column; section titles with a link sit as
   close to their content as plain ones; stacked option cards are 12 apart and a selected one no longer shifts up 3 pt;
   pills sit in the middle of their row (`ListRow`, vouchers); the "Riders ready" bar clears the round Services button;
