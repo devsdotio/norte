@@ -6,6 +6,7 @@ import {
   TRICYCLE_MAX_PASSENGERS,
   manilaToday,
   requiredRidePermitKinds,
+  rideApplicationNeedsReview,
   ridePermitKindHints,
   ridePermitKindLabels,
   ridePermitNeedsExpiry,
@@ -134,5 +135,26 @@ describe("manilaToday", () => {
 describe("TRICYCLE_MAX_PASSENGERS", () => {
   it("matches rider_apply_ride_type's 1 to 6 passengers", () => {
     expect(TRICYCLE_MAX_PASSENGERS).toBe(6);
+  });
+});
+
+describe("rideApplicationNeedsReview (mirrors rider_apply_ride_type's reset)", () => {
+  const trike = { isUnitOwner: true, franchiseZoneId: "zone-1", passengerLimit: 3 };
+  const moto = { isUnitOwner: true, franchiseZoneId: null, passengerLimit: 1 };
+
+  it("an identical application keeps the approvals", () => {
+    expect(rideApplicationNeedsReview(RideType.Tricycle, trike, { ...trike })).toBe(false);
+    expect(rideApplicationNeedsReview(RideType.Motorcycle, moto, { ...moto })).toBe(false);
+  });
+
+  it("a tricycle's ownership, town or passenger limit sends its permits back to review", () => {
+    expect(rideApplicationNeedsReview(RideType.Tricycle, trike, { ...trike, isUnitOwner: false })).toBe(true);
+    expect(rideApplicationNeedsReview(RideType.Tricycle, trike, { ...trike, franchiseZoneId: "zone-2" })).toBe(true);
+    expect(rideApplicationNeedsReview(RideType.Tricycle, trike, { ...trike, passengerLimit: 4 })).toBe(true);
+  });
+
+  it("a motorcycle ownership flip changes no motorcycle permit, so it keeps the approvals", () => {
+    expect(requiredRidePermitKinds(RideType.Motorcycle, true)).toEqual(requiredRidePermitKinds(RideType.Motorcycle, false));
+    expect(rideApplicationNeedsReview(RideType.Motorcycle, moto, { ...moto, isUnitOwner: false })).toBe(false);
   });
 });

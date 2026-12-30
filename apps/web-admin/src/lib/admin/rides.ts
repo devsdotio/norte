@@ -343,6 +343,8 @@ export async function fetchRidePermitQueue({ status }: { status: RidePermitStatu
       .in("rider_id", riderIds),
   ]);
   if (profiles.error) throw new Error(profiles.error.message);
+  // A failed signing must not show permits with no image that can still be approved.
+  if (signed.error) throw new Error(signed.error.message);
   const urlByPath = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]));
 
   const applications = new Map<string, RideApplication[]>();
@@ -405,7 +407,11 @@ export type ReviewRidePermitInput = {
   /** YYYY-MM-DD; on approve, corrects the date the rider typed. null keeps it. */
   expiresOn: string | null;
   note: string;
+  /** The permit's uploaded_at as the queue read it (kept as the database string, microseconds and all). */
+  expectedUploadedAt: string;
 };
+
+const PERMIT_CHANGED = "This permit changed since you opened it. Reload and check it again.";
 
 /** Approve (optionally correcting the expiry) or reject with a reason (`admin_review_ride_permit`). */
 export async function reviewRidePermit(input: ReviewRidePermitInput): Promise<void> {
@@ -421,6 +427,8 @@ export async function reviewRidePermit(input: ReviewRidePermitInput): Promise<vo
   if (expiresOn && !/^\d{4}-\d{2}-\d{2}$/.test(expiresOn)) {
     throw new Error("Enter the expiry date as a full date.");
   }
+  const expectedUploadedAt = input.expectedUploadedAt?.trim();
+  if (!expectedUploadedAt) throw new Error(PERMIT_CHANGED);
 
   const { error } = await createServiceClient().rpc("admin_review_ride_permit", {
     p_admin_id: admin.userId,
@@ -428,6 +436,8 @@ export async function reviewRidePermit(input: ReviewRidePermitInput): Promise<vo
     p_approve: input.approve,
     p_expires_on: expiresOn,
     p_note: note || null,
+    // Only the upload the admin looked at: a re-upload or a changed application since is refused.
+    p_expected_uploaded_at: expectedUploadedAt,
   });
   if (error) throw new Error(error.message);
 }

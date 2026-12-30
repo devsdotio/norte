@@ -15,7 +15,7 @@ import { FormDialog, Modal } from "@/components/ui/modal";
 import { EmptyState } from "@/components/ui/notice";
 import { ReasonField } from "@/components/ui/reason-field";
 import { TableCard, TableFrame, rowActions, tableBody, tableHead } from "@/components/ui/table";
-import { RIDE_PERMIT_NOTE_MAX, RIDE_PERMIT_REJECT_NOTE_MIN, rideTypeLabels } from "@/lib/admin/ride-limits";
+import { RIDE_PERMIT_NOTE_MAX, RIDE_PERMIT_REJECT_NOTE_MIN, ridePermitCanApprove, rideTypeLabels } from "@/lib/admin/ride-limits";
 import type { RideApplication, RidePermitQueueRider, RidePermitRow } from "@/lib/admin/rides";
 
 /** "2027-03-31" → "31 Mar 2027"; the date is a Manila calendar day, so it is shown as written. */
@@ -187,7 +187,13 @@ function RiderSheet({ rider, onClose }: { rider: RidePermitQueueRider; onClose: 
                       <X aria-hidden />
                       Reject
                     </Button>
-                    <Button size="sm" variant="accent" onClick={() => setDeciding({ permit, approve: true })}>
+                    <Button
+                      size="sm"
+                      variant="accent"
+                      disabled={!ridePermitCanApprove(permit)}
+                      title={ridePermitCanApprove(permit) ? undefined : "The image didn't load. Reload the page, or reject the permit."}
+                      onClick={() => setDeciding({ permit, approve: true })}
+                    >
                       <Check aria-hidden />
                       Approve
                     </Button>
@@ -235,6 +241,7 @@ function ApproveDialog({ permit, riderName, onClose }: { permit: RidePermitRow; 
           approve: true,
           expiresOn: permit.needsExpiry ? expiresOn : null,
           note: "",
+          expectedUploadedAt: permit.uploadedAt,
         })
       }
       success="Permit approved."
@@ -283,7 +290,9 @@ function RejectDialog({ permit, riderName, onClose }: { permit: RidePermitRow; r
       tone="danger"
       canSubmit={problem === null}
       problem={problem}
-      action={() => reviewRidePermitAction({ permitId: permit.id, approve: false, expiresOn: null, note })}
+      action={() =>
+        reviewRidePermitAction({ permitId: permit.id, approve: false, expiresOn: null, note, expectedUploadedAt: permit.uploadedAt })
+      }
       success="Permit rejected. The rider can upload a new one."
       onClose={onClose}
     >

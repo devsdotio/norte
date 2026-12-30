@@ -54,6 +54,7 @@ import {
   TRICYCLE_MAX_PASSENGERS,
   manilaToday,
   requiredRidePermitKinds,
+  rideApplicationNeedsReview,
   ridePermitNeedsExpiry,
 } from "@norte/shared";
 
@@ -1798,9 +1799,11 @@ export async function applyRideType(
     return { profile: { ...current } };
   }
   protoRideProfiles[i] = next;
-  // A changed application is reviewed again.
-  for (const p of protoRidePermits) {
-    if (p.rideType === input.rideType) Object.assign(p, { status: "pending", reviewNote: null });
+  // A changed application is reviewed again (a motorcycle ownership flip isn't), as rider_apply_ride_type does.
+  if (rideApplicationNeedsReview(input.rideType, current, next)) {
+    for (const p of protoRidePermits) {
+      if (p.rideType === input.rideType) Object.assign(p, { status: "pending", reviewNote: null, uploadedAt: now });
+    }
   }
   return { profile: { ...next } };
 }

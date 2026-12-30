@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const calls: string[] = [];
 const rpc = vi.fn();
 let tableRows: Record<string, unknown[]> = {};
+let signError: { message: string } | null = null;
 
 /** A query builder: every filter returns itself; awaiting it (or maybeSingle) gives the table's rows. */
 function query(table: string) {
@@ -35,6 +36,7 @@ const client = {
     from: () => ({
       createSignedUrls: async (paths: string[], seconds: number) => {
         calls.push(`sign:${seconds}`);
+        if (signError) return { data: null, error: signError };
         return { data: paths.map((path) => ({ path, signedUrl: `https://signed.test/${path}` })), error: null };
       },
     }),
@@ -79,6 +81,7 @@ beforeEach(() => {
   rpc.mockReset();
   rpc.mockResolvedValue({ data: null, error: null });
   tableRows = {};
+  signError = null;
 });
 
 /** assertAdmin was called, and before the first database call. */
@@ -140,7 +143,13 @@ describe("every function checks the admin before touching the database", () => {
   });
 
   it("reviewRidePermit", async () => {
-    await reviewRidePermit({ permitId: "permit-1", approve: true, expiresOn: "2027-06-30", note: "" });
+    await reviewRidePermit({
+      permitId: "permit-1",
+      approve: true,
+      expiresOn: "2027-06-30",
+      note: "",
+      expectedUploadedAt: "2026-12-29T01:00:00.123456+00:00",
+    });
     expectAdminFirst();
     expect(rpc).toHaveBeenCalledWith("admin_review_ride_permit", {
       p_admin_id: "admin-1",
@@ -148,6 +157,7 @@ describe("every function checks the admin before touching the database", () => {
       p_approve: true,
       p_expires_on: "2027-06-30",
       p_note: null,
+      p_expected_uploaded_at: "2026-12-29T01:00:00.123456+00:00",
     });
   });
 });
@@ -210,9 +220,27 @@ describe("setZoneRideFare", () => {
 
 describe("reviewRidePermit", () => {
   it("throws on a reject with an empty note, without calling the RPC", async () => {
-    await expect(reviewRidePermit({ permitId: "permit-1", approve: false, expiresOn: null, note: "   " })).rejects.toThrow(
-      /reason/i,
-    );
+    await expect(
+      reviewRidePermit({ permitId: "permit-1", approve: false, expiresOn: null, note: "   ", expectedUploadedAt: "2026-12-29T01:00:00Z" }),
+    ).rejects.toThrow(/reason/i);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("sends the upload the admin opened, so a re-upload or changed application is refused", async () => {
+    await reviewRidePermit({
+      permitId: "permit-1",
+      approve: false,
+      expiresOn: null,
+      note: "The photo is blurry.",
+      expectedUploadedAt: "2026-12-29T01:00:00.654321+00:00",
+    });
+    expect(rpc.mock.calls[0]![1]).toHaveProperty("p_expected_uploaded_at", "2026-12-29T01:00:00.654321+00:00");
+  });
+
+  it("refuses a review that names no upload, without calling the RPC", async () => {
+    await expect(
+      reviewRidePermit({ permitId: "permit-1", approve: true, expiresOn: null, note: "", expectedUploadedAt: "" }),
+    ).rejects.toThrow(/changed since you opened it/);
     expect(rpc).not.toHaveBeenCalled();
   });
 });
@@ -264,5 +292,49 @@ describe("fetchRidePermitQueue", () => {
       ["p1", "https://signed.test/r1/ride/tricycle/mtop/a.jpg", true],
       ["p2", "https://signed.test/r1/ride/tricycle/passenger_helmet/b.jpg", false],
     ]);
+  });
+
+  it("returns each permit's uploaded_at exactly as stored, for the review to send back", async () => {
+    tableRows = {
+      rider_ride_permits: [
+        {
+          id: "p1",
+          rider_id: "r1",
+          ride_type: "tricycle",
+          kind: "mtop",
+          storage_path: "r1/ride/tricycle/mtop/a.jpg",
+          mime_type: "image/jpeg",
+          expires_on: "2027-03-31",
+          status: "pending",
+          review_note: null,
+          uploaded_at: "2026-12-29T01:00:00.123456+00:00",
+          rider: { display_name: "Ana", phone: null },
+        },
+      ],
+    };
+    const queue = await fetchRidePermitQueue({ status: "pending" });
+    expect(queue[0]!.permits[0]!.uploadedAt).toBe("2026-12-29T01:00:00.123456+00:00");
+  });
+
+  it("throws when the images can't be signed, rather than showing permits with no image", async () => {
+    tableRows = {
+      rider_ride_permits: [
+        {
+          id: "p1",
+          rider_id: "r1",
+          ride_type: "tricycle",
+          kind: "mtop",
+          storage_path: "r1/ride/tricycle/mtop/a.jpg",
+          mime_type: "image/jpeg",
+          expires_on: "2027-03-31",
+          status: "pending",
+          review_note: null,
+          uploaded_at: "2026-12-29T01:00:00Z",
+          rider: { display_name: "Ana", phone: null },
+        },
+      ],
+    };
+    signError = { message: "Storage is unavailable" };
+    await expect(fetchRidePermitQueue({ status: "pending" })).rejects.toThrow(/Storage is unavailable/);
   });
 });

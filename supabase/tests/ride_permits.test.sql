@@ -37,9 +37,12 @@ returns uuid language sql as
   $$select public.ride_permit_record_upload(p_rider::uuid, p_type, p_kind,
       p_rider || '/ride/' || p_type || '/' || p_kind || '/' || gen_random_uuid() || '.jpg',
       'image/jpeg', repeat('a', 64), p_expires)$$;
-create function pg_temp.review(p_permit uuid, p_approve boolean, p_expires date default null, p_note text default null)
+-- Reviews a permit as the admin who opened it; p_seen is the uploaded_at they saw (default: the current one).
+create function pg_temp.review(p_permit uuid, p_approve boolean, p_expires date default null, p_note text default null,
+                               p_seen timestamptz default null)
 returns public.rider_ride_permits language sql as
-  $$select public.admin_review_ride_permit('00000000-0000-4000-8000-0000000043a1', p_permit, p_approve, p_expires, p_note)$$;
+  $$select public.admin_review_ride_permit('00000000-0000-4000-8000-0000000043a1', p_permit, p_approve, p_expires, p_note,
+      coalesce(p_seen, (select pm.uploaded_at from public.rider_ride_permits as pm where pm.id = p_permit)))$$;
 create function pg_temp.eligible(p_rider text, p_type text, p_zone uuid default null)
 returns boolean language sql as
   $$select public.rider_ride_eligible(p_rider::uuid, p_type, coalesce(p_zone, pg_temp.bogo()))$$;
@@ -90,14 +93,14 @@ select throws_ok(
       '00000000-0000-4000-8000-0000000043d1/ride/tricycle/mtop/x.jpg', 'image/jpeg', null, current_date + 30)$$,
   '42501', null, 'a rider cannot call ride_permit_record_upload directly');
 select throws_ok(
-  $$select public.admin_review_ride_permit('00000000-0000-4000-8000-0000000043d1', gen_random_uuid(), true, null, null)$$,
+  $$select public.admin_review_ride_permit('00000000-0000-4000-8000-0000000043d1', gen_random_uuid(), true, null, null, now())$$,
   '42501', null, 'a rider cannot call admin_review_ride_permit');
 select throws_ok(
   $$select public.rider_ride_eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle', pg_temp.bogo())$$,
   '42501', null, 'a rider cannot call rider_ride_eligible');
 select pg_temp.act_as('00000000-0000-4000-8000-0000000043c1');
 select throws_ok(
-  $$select public.admin_review_ride_permit('00000000-0000-4000-8000-0000000043c1', gen_random_uuid(), true, null, null)$$,
+  $$select public.admin_review_ride_permit('00000000-0000-4000-8000-0000000043c1', gen_random_uuid(), true, null, null, now())$$,
   '42501', null, 'a customer cannot call admin_review_ride_permit');
 select throws_ok(
   $$select public.ride_permit_record_upload('00000000-0000-4000-8000-0000000043c1', 'tricycle', 'mtop',
@@ -150,7 +153,7 @@ select throws_ok(
   'P0001', null, 'rejecting without a note is refused');
 select throws_ok(
   $$select public.admin_review_ride_permit('00000000-0000-4000-8000-0000000043c1',
-      pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'mtop'), true, null, null)$$,
+      pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'mtop'), true, null, null, now())$$,
   '42501', 'admin required', 'a non-admin id cannot review');
 select is(
   (pg_temp.review(pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'mtop'), true, pg_temp.today() + 100)).expires_on,
@@ -306,6 +309,74 @@ select is(pg_temp.trike_statuses(), array['pending'], '(b) every permit waits fo
 select pg_temp.approve_all();
 select ok(pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), '(b) eligible as an owner after re-review');
 
+-- 5c. The admin decides on the upload they opened, not whatever is pending now ---------------------
+create temp table seen (label text primary key, at timestamptz);
+create function pg_temp.seen_now(p_label text, p_permit uuid) returns void language sql as
+  $$insert into seen select p_label, pm.uploaded_at from public.rider_ride_permits as pm where pm.id = p_permit
+    on conflict (label) do update set at = excluded.at$$;
+create function pg_temp.seen_at(p_label text) returns timestamptz language sql as
+  $$select at from seen where label = p_label$$;
+
+-- (a) the rider re-uploads another image after the admin opened the queue
+select pg_temp.up('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or');
+select pg_temp.seen_now('first', pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or'));
+select pg_temp.up('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or');
+select ok(
+  (select uploaded_at from public.rider_ride_permits
+   where id = pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or')) > pg_temp.seen_at('first'),
+  'every re-upload moves uploaded_at on, even within one transaction');
+select throws_ok(
+  $$select pg_temp.review(pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or'), true,
+      null, null, pg_temp.seen_at('first'))$$,
+  'P0001', 'This permit changed since you opened it. Reload and check it again.',
+  'approving an upload replaced since the admin opened it is refused');
+select throws_ok(
+  $$select pg_temp.review(pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or'), false,
+      null, 'The receipt is blurry, please retake it.', pg_temp.seen_at('first'))$$,
+  'P0001', 'This permit changed since you opened it. Reload and check it again.',
+  'and so is rejecting it');
+select throws_ok(
+  $$select public.admin_review_ride_permit('00000000-0000-4000-8000-0000000043a1',
+      pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or'), true, null, null, null)$$,
+  'P0001', 'This permit changed since you opened it. Reload and check it again.',
+  'a review that names no upload is refused');
+select pg_temp.seen_now('second', pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or'));
+
+-- (b) the rider changes the application (here the passenger limit) while the admin has it open
+select pg_temp.apply(true, pg_temp.bogo(), 5);
+select throws_ok(
+  $$select pg_temp.review(pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or'), true,
+      null, null, pg_temp.seen_at('second'))$$,
+  'P0001', 'This permit changed since you opened it. Reload and check it again.',
+  'approving a pending permit after the application changed is refused');
+
+-- (c) the current upload is approved
+select pg_temp.seen_now('current', pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or'));
+select is(
+  (pg_temp.review(pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or'), true,
+     null, null, pg_temp.seen_at('current'))).status,
+  'approved', 'approving with the current uploaded_at works');
+select pg_temp.approve_all();
+select ok(pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), '5c: eligible again after re-review');
+
+-- 5d. Ownership matters only for a tricycle ---------------------------------------------------
+select pg_temp.review(pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'motorcycle', 'passenger_helmet'), true);
+select pg_temp.seen_now('helmet', pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'motorcycle', 'passenger_helmet'));
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-4000-8000-0000000043d1');
+select is((select is_unit_owner from public.rider_apply_ride_type('motorcycle', false, null, 1)), false,
+  'a motorcycle ownership change is stored');
+reset role;
+select is(
+  (select array[status, uploaded_at::text] from public.rider_ride_permits
+   where id = pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'motorcycle', 'passenger_helmet')),
+  array['approved', pg_temp.seen_at('helmet')::text],
+  'but keeps the motorcycle approvals: ownership changes no motorcycle requirement');
+select pg_temp.apply(false, pg_temp.bogo(), 5);
+select is(pg_temp.trike_statuses(), array['pending'], 'a tricycle ownership change still sends every permit back');
+select pg_temp.approve_all();
+select ok(pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), '5d: eligible again after re-review');
+
 -- 6. RLS: riders read only their own permits ---------------------------------------------------
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-4000-8000-0000000043d2');
@@ -325,8 +396,8 @@ select ok(has_function_privilege('authenticated', 'public.rider_apply_ride_type(
 select ok(has_function_privilege('service_role', 'public.ride_permit_record_upload(uuid, text, text, text, text, text, date)', 'execute')
           and not has_function_privilege('authenticated', 'public.ride_permit_record_upload(uuid, text, text, text, text, text, date)', 'execute'),
   'ride_permit_record_upload is for the Edge Function only');
-select ok(has_function_privilege('service_role', 'public.admin_review_ride_permit(uuid, uuid, boolean, date, text)', 'execute')
-          and not has_function_privilege('authenticated', 'public.admin_review_ride_permit(uuid, uuid, boolean, date, text)', 'execute'),
+select ok(has_function_privilege('service_role', 'public.admin_review_ride_permit(uuid, uuid, boolean, date, text, timestamptz)', 'execute')
+          and not has_function_privilege('authenticated', 'public.admin_review_ride_permit(uuid, uuid, boolean, date, text, timestamptz)', 'execute'),
   'admin_review_ride_permit is for the admin server only');
 select ok(not has_function_privilege('authenticated', 'public.rider_ride_eligible(uuid, text, uuid)', 'execute')
           and not has_function_privilege('service_role', 'public.rider_ride_eligible(uuid, text, uuid)', 'execute'),

@@ -57,6 +57,26 @@ export function requiredRidePermitKinds(type: RideType, isUnitOwner: boolean): R
   return ["ltfrb_registration", "professional_license", "vehicle_or", "vehicle_cr", "passenger_helmet", "ppai_insurance"];
 }
 
+/** The application facts a ride type's permits were reviewed against (rider_ride_profiles). */
+export type RideApplicationFacts = {
+  isUnitOwner: boolean;
+  franchiseZoneId: string | null;
+  passengerLimit: number;
+};
+
+/**
+ * Whether a changed application sends this ride type's permits back to review; mirrors `rider_apply_ride_type`.
+ * Another franchise town or passenger limit always does; ownership only for a tricycle, because it changes no
+ * motorcycle requirement (`requiredRidePermitKinds`).
+ */
+export function rideApplicationNeedsReview(type: RideType, current: RideApplicationFacts, next: RideApplicationFacts): boolean {
+  return (
+    current.franchiseZoneId !== next.franchiseZoneId ||
+    current.passengerLimit !== next.passengerLimit ||
+    (type === RideType.Tricycle && current.isUnitOwner !== next.isUnitOwner)
+  );
+}
+
 export function ridePermitNeedsExpiry(kind: RidePermitKind): boolean {
   return kind !== RidePermitKind.PassengerHelmet && kind !== RidePermitKind.OperatorAuthorization;
 }

@@ -23,6 +23,11 @@ export const RIDE_FARE_PREVIEW_METERS = 3_000;
 export const RIDE_PERMIT_REJECT_NOTE_MIN = 10;
 export const RIDE_PERMIT_NOTE_MAX = 500;
 
+/** A permit can be approved only once its image loaded; with no image link, ops can still reject it. */
+export function ridePermitCanApprove(permit: { imageUrl: string | null }): boolean {
+  return Boolean(permit.imageUrl);
+}
+
 /** Permille as the percent ops read: 120 → "12%", 125 → "12.5%". */
 export function permilleToPercentText(permille: number): string {
   return `${permille / 10}%`;

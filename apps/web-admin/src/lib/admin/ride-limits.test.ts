@@ -1,7 +1,15 @@
 import { PHASE1_BOGO } from "@norte/shared";
 import { describe, expect, it } from "vitest";
 
-import { RIDE_DISCOUNT_PERMILLE_MAX, parsePercentToPermille, permilleToPercentText } from "./ride-limits";
+import { RIDE_DISCOUNT_PERMILLE_MAX, parsePercentToPermille, permilleToPercentText, ridePermitCanApprove } from "./ride-limits";
+
+describe("ridePermitCanApprove", () => {
+  it("allows approval only when the permit image loaded", () => {
+    expect(ridePermitCanApprove({ imageUrl: "https://signed.test/a.jpg" })).toBe(true);
+    expect(ridePermitCanApprove({ imageUrl: null })).toBe(false);
+    expect(ridePermitCanApprove({ imageUrl: "" })).toBe(false);
+  });
+});
 
 describe("parsePercentToPermille (commission and discount fields)", () => {
   const max = PHASE1_BOGO.rideCommissionPermilleMax;

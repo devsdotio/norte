@@ -31,6 +31,10 @@ describe("friendlyAdminError — passenger rides (F4.1/F4.5, 20260120090000, 202
       "This permit changed since you opened it. Reload the queue.",
       "This permit changed since you opened it. Reload the queue.",
     ],
+    [
+      "This permit changed since you opened it. Reload and check it again.",
+      "This permit changed since you opened it. Reload and check it again.",
+    ],
     ["Enter the date this permit expires.", "Enter the date this permit expires."],
     [
       "This permit has already expired. Reject it and ask for a current one.",

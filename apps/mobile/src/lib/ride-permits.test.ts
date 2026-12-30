@@ -31,7 +31,7 @@ const proto = vi.hoisted(() => ({
 }));
 vi.mock("@/prototype/backend", () => proto);
 
-const { ridePermitChecklist, rideTypeStatus, uploadRidePermit, fetchMyRidePermits, applyRideType } = await import(
+const { ridePermitChecklist, rideTypeStatus, uploadRidePermit, fetchMyRidePermits, applyRideType, applicationChanges } = await import(
   "./ride-permits"
 );
 type RideProfile = import("./ride-permits").RideProfile;
@@ -93,6 +93,31 @@ describe("ridePermitChecklist", () => {
     expect(rows.find((r) => r.kind === "mtop")?.state).toBe("pending");
     expect(rows.find((r) => r.kind === "vehicle_or")).toMatchObject({ state: "rejected", reviewNote: "Blurry photo, retake it." });
     expect(rows.find((r) => r.kind === "vehicle_cr")?.state).toBe("missing");
+  });
+});
+
+describe("applicationChanges (the re-review warning)", () => {
+  const motorcycle = (isUnitOwner: boolean): RideProfile => ({
+    rideType: "motorcycle",
+    isUnitOwner,
+    franchiseZoneId: null,
+    passengerLimit: 1,
+    appliedAt: "2026-12-29T00:00:00Z",
+    updatedAt: "2026-12-29T00:00:00Z",
+  });
+
+  it("doesn't warn for a motorcycle ownership-only change: it changes no motorcycle permit", () => {
+    expect(
+      applicationChanges(motorcycle(true), { rideType: "motorcycle", isUnitOwner: false, franchiseZoneId: null, passengerLimit: 1 }),
+    ).toBe(false);
+  });
+
+  it("still warns for a tricycle ownership change, and for a town or passenger-limit change", () => {
+    const base = { rideType: "tricycle" as const, isUnitOwner: true, franchiseZoneId: "zone-1", passengerLimit: 3 };
+    expect(applicationChanges(tricycle(true), base)).toBe(false);
+    expect(applicationChanges(tricycle(true), { ...base, isUnitOwner: false })).toBe(true);
+    expect(applicationChanges(tricycle(true), { ...base, franchiseZoneId: "zone-2" })).toBe(true);
+    expect(applicationChanges(tricycle(true), { ...base, passengerLimit: 4 })).toBe(true);
   });
 });
 

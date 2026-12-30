@@ -6,6 +6,7 @@
 import {
   KycDocumentKind,
   RideType,
+  rideApplicationNeedsReview,
   rideEligibility,
   requiredRidePermitKinds,
   ridePermitKindHints,
@@ -167,15 +168,13 @@ export function rideTypeStatus(profile: RideProfile | null, rows: readonly RideP
   return { state: "approved", expiresOn: dates[0] ?? null };
 }
 
-/** Changing ownership, the franchise town or the passenger limit sends this type's permits back to review. */
+/**
+ * Changing the franchise town, the passenger limit or a tricycle's ownership sends this type's permits back to
+ * review (`rideApplicationNeedsReview`, mirrored in rider_apply_ride_type). A motorcycle ownership change doesn't.
+ */
 export function applicationChanges(profile: RideProfile | null, input: ApplyRideTypeInput): boolean {
   if (!profile) return false;
-  const next = normalise(input);
-  return (
-    profile.isUnitOwner !== next.isUnitOwner ||
-    profile.franchiseZoneId !== next.franchiseZoneId ||
-    profile.passengerLimit !== next.passengerLimit
-  );
+  return rideApplicationNeedsReview(profile.rideType, profile, normalise(input));
 }
 
 /** A motorcycle has no franchise town and always carries one passenger (rider_apply_ride_type). */

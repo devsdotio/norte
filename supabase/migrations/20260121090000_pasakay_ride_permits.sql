@@ -8,11 +8,12 @@
 --                             in for the tricycle's), with its expiry and review. Images live in the private
 --                             kyc-documents bucket at {rider_id}/ride/{ride_type}/{kind}/{uuid}.jpg (ride-permit-upload).
 --   - rider_apply_ride_type        the rider applies (KYC approved, account not deleted). Changing the franchise
---                                  town, ownership or passenger limit sends every permit of that type back to
---                                  pending; the same application again changes nothing.
+--                                  town, tricycle ownership or passenger limit sends every permit of that type back to
+--                                  pending (and moves uploaded_at on); the same application again changes nothing.
 --   - ride_permit_record_upload    the Edge Function records an upload (account re-checked under its lock); it
 --                                  goes back to pending (RF4).
---   - admin_review_ride_permit     ops approve (and may correct the expiry) or reject with a note.
+--   - admin_review_ride_permit     ops approve (and may correct the expiry) or reject with a note, only the
+--                                  upload they opened (p_expected_uploaded_at).
 --   - rider_ride_eligible          internal; mirrors rideEligibility (packages/shared/src/domain/rides.ts) for
 --                                  Part 2's matching. A permit expiring on D is valid through D in Asia/Manila.
 --   - F1.16 retention: ride permit images sit in the rider's KYC folder, so kyc_purge_begin already returns them;
@@ -226,13 +227,20 @@ begin
 
   -- A changed application (another franchise town, ownership, or passenger limit) is reviewed again: every
   -- permit of this ride type goes back to pending, as a re-upload does, so approvals for the old facts can't
-  -- carry over (an MTOP approved for one town, a raised passenger limit and so a higher fare).
-  update public.rider_ride_permits
-  set status = 'pending',
-      review_note = null,
-      reviewed_by = null,
-      reviewed_at = null
-  where rider_id = v_uid and ride_type = p_ride_type;
+  -- carry over (an MTOP approved for one town, a raised passenger limit and so a higher fare). Ownership changes
+  -- no motorcycle requirement, so a motorcycle owner flip is stored but keeps its approvals.
+  if (v_cur.franchise_zone_id, v_cur.passenger_limit::integer) is distinct from (v_zone, v_limit)
+     or (p_ride_type = 'tricycle' and v_cur.is_unit_owner is distinct from p_is_unit_owner) then
+    -- uploaded_at moves on too, so an admin who opened a permit before the change can't approve it
+    -- (admin_review_ride_permit's p_expected_uploaded_at). clock_timestamp(): never the same twice in one transaction.
+    update public.rider_ride_permits
+    set status = 'pending',
+        review_note = null,
+        reviewed_by = null,
+        reviewed_at = null,
+        uploaded_at = clock_timestamp()
+    where rider_id = v_uid and ride_type = p_ride_type;
+  end if;
 
   return v_row;
 end;
@@ -309,7 +317,7 @@ begin
   insert into public.rider_ride_permits as p (
     rider_id, ride_type, kind, storage_path, mime_type, sha256, expires_on, status, uploaded_at
   )
-  values (p_rider_id, p_ride_type, p_kind, p_storage_path, p_mime, p_sha256, p_expires_on, 'pending', now())
+  values (p_rider_id, p_ride_type, p_kind, p_storage_path, p_mime, p_sha256, p_expires_on, 'pending', clock_timestamp())
   on conflict (rider_id, ride_type, kind) do update
   set storage_path = excluded.storage_path,
       mime_type = excluded.mime_type,
@@ -334,7 +342,8 @@ create or replace function public.admin_review_ride_permit(
   p_permit_id uuid,
   p_approve boolean,
   p_expires_on date,
-  p_note text
+  p_note text,
+  p_expected_uploaded_at timestamptz
 )
 returns public.rider_ride_permits
 language plpgsql
@@ -366,6 +375,11 @@ begin
   -- Only the upload the admin was looking at: a decided permit waits for a new upload.
   if v_permit.status <> 'pending' then
     raise exception 'This permit changed since you opened it. Reload the queue.';
+  end if;
+  -- p_expected_uploaded_at is the uploaded_at the admin saw. A re-upload or a changed application moves it on
+  -- (ride_permit_record_upload, rider_apply_ride_type), so a decision on an older view is refused.
+  if p_expected_uploaded_at is null or v_permit.uploaded_at is distinct from p_expected_uploaded_at then
+    raise exception 'This permit changed since you opened it. Reload and check it again.';
   end if;
 
   if p_approve then
@@ -597,8 +611,8 @@ revoke all on function public.ride_fare_for(public.zone_ride_fare_config, text, 
 -- service: the ride-permit-upload Edge Function, the admin server, the purge (unchanged audiences)
 revoke all on function public.ride_permit_record_upload(uuid, text, text, text, text, text, date) from public, anon, authenticated;
 grant execute on function public.ride_permit_record_upload(uuid, text, text, text, text, text, date) to service_role;
-revoke all on function public.admin_review_ride_permit(uuid, uuid, boolean, date, text) from public, anon, authenticated;
-grant execute on function public.admin_review_ride_permit(uuid, uuid, boolean, date, text) to service_role;
+revoke all on function public.admin_review_ride_permit(uuid, uuid, boolean, date, text, timestamptz) from public, anon, authenticated;
+grant execute on function public.admin_review_ride_permit(uuid, uuid, boolean, date, text, timestamptz) to service_role;
 revoke all on function public.kyc_purge_candidates(integer) from public, anon, authenticated;
 grant execute on function public.kyc_purge_candidates(integer) to service_role;
 revoke all on function public.kyc_purge_finish(uuid) from public, anon, authenticated;

@@ -159,10 +159,10 @@ Cap row size; paginate by `(errand_id, id)` or `created_at`. Archive old trips t
 
 | RPC | Who | Does |
 |-----|-----|------|
-| `rider_apply_ride_type(ride_type, is_unit_owner, franchise_zone_id, passenger_limit)` | signed-in rider (KYC approved) | Creates or changes the application; a change sends that type's permits back to `pending` |
+| `rider_apply_ride_type(ride_type, is_unit_owner, franchise_zone_id, passenger_limit)` | signed-in rider (KYC approved) | Creates or changes the application; another franchise town, passenger limit or (tricycle only) ownership sends that type's permits back to `pending` and moves their `uploaded_at` on. A motorcycle ownership change is stored but keeps its approvals |
 | `zone_ride_types(zone_id)` | signed-in apps | The zone's enabled ride types |
-| `ride_permit_record_upload(rider, ride_type, kind, path, mime, sha256, expires_on)` | `service_role` (`ride-permit-upload`) | Records an upload as `pending` |
-| `admin_review_ride_permit(admin, permit, approve, expires_on, note)` | `service_role` | Approve (may correct the expiry) or reject with a reason of 10+ characters; `pending` only |
+| `ride_permit_record_upload(rider, ride_type, kind, path, mime, sha256, expires_on)` | `service_role` (`ride-permit-upload`) | Records an upload as `pending`, with a new `uploaded_at` (`clock_timestamp()`) every time |
+| `admin_review_ride_permit(admin, permit, approve, expires_on, note, expected_uploaded_at)` | `service_role` | Approve (may correct the expiry) or reject with a reason of 10+ characters; `pending` only, and only the upload the admin opened: `expected_uploaded_at` must equal the row's `uploaded_at`, so a re-upload or changed application since is refused ("This permit changed since you opened it. Reload and check it again.") |
 | `admin_set_zone_ride_fare(admin, zone, ride_type, config, note, expected_version_id, confirm_zone_name)` | `service_role` | New fare version; version-conflict check, reason and typed zone name |
 | `admin_set_zone_ride_settings(admin, zone, ride_type, enabled, platform_authorized, commission_permille, confirm_zone_name)` | `service_role` | Switch, authorisation and commission; enabling needs a fare row (and authorisation for motorcycle) |
 | `admin_set_ride_discount(admin, permille)` | `service_role` | The discount for every zone |
