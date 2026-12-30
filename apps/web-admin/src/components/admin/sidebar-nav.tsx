@@ -2,6 +2,7 @@ import { getAdminSession } from "@/lib/admin/session";
 import { countPendingTopups } from "@/lib/admin/credit";
 import { fetchDeliveryFromCentavos } from "@/lib/admin/fares";
 import { countPendingKyc } from "@/lib/admin/kyc";
+import { countPendingRidePermits } from "@/lib/admin/rides";
 import { Sidebar } from "./sidebar";
 
 /** A waiting-count badge, or nothing when there is none or it can't be read. */
@@ -25,10 +26,11 @@ async function deliveryFee(): Promise<number | null> {
 
 export async function SidebarNav() {
   const session = await getAdminSession();
-  const [kycBadge, topupBadge, deliveryFromCentavos] = await Promise.all([
+  const [kycBadge, topupBadge, deliveryFromCentavos, ridePermitBadge] = await Promise.all([
     badge(countPendingKyc),
     badge(countPendingTopups),
     deliveryFee(),
+    badge(countPendingRidePermits),
   ]);
 
   return (
@@ -36,6 +38,7 @@ export async function SidebarNav() {
       displayName={session?.displayName ?? "Admin"}
       kycBadge={kycBadge}
       topupBadge={topupBadge}
+      ridePermitBadge={ridePermitBadge}
       deliveryFromCentavos={deliveryFromCentavos}
     />
   );

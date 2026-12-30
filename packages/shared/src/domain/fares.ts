@@ -106,12 +106,17 @@ export function defaultFareConfig(baseFeePhp: number = PHASE1_BOGO.deliveryFeeBa
   };
 }
 
+/** The parts of a fare config that price a distance. Ride fares use the same shapes (`ride-fares.ts`). */
+export type DistanceFareShape = Pick<
+  FareConfig,
+  "pricingModel" | "baseFeeCentavos" | "includedMeters" | "perKmCentavos" | "bands" | "roundingStepCentavos" | "maxDistanceMeters"
+>;
+
 /**
- * The fee for a road distance, in centavos, or null when the distance is
- * beyond what this zone serves. Mirrors `public.fare_for_distance()`:
- * price by model → round up to the step → apply minimum → apply maximum.
+ * Price by model, rounded up to the step, before any minimum or maximum; null
+ * beyond the max distance or past the last band.
  */
-export function computeDeliveryFeeCentavos(config: FareConfig, meters: number): number | null {
+export function distanceFareCentavos(config: DistanceFareShape, meters: number): number | null {
   if (!Number.isInteger(meters) || meters < 0) {
     throw new Error("distance must be a whole number of metres, 0 or more");
   }
@@ -136,7 +141,17 @@ export function computeDeliveryFeeCentavos(config: FareConfig, meters: number): 
   }
 
   const step = config.roundingStepCentavos;
-  fee = Math.ceil(fee / step) * step;
+  return Math.ceil(fee / step) * step;
+}
+
+/**
+ * The fee for a road distance, in centavos, or null when the distance is
+ * beyond what this zone serves. Mirrors `public.fare_for_distance()`:
+ * price by model → round up to the step → apply minimum → apply maximum.
+ */
+export function computeDeliveryFeeCentavos(config: FareConfig, meters: number): number | null {
+  let fee = distanceFareCentavos(config, meters);
+  if (fee === null) return null;
   fee = Math.max(fee, config.minFeeCentavos);
   if (config.maxFeeCentavos != null) fee = Math.min(fee, config.maxFeeCentavos);
   return fee;

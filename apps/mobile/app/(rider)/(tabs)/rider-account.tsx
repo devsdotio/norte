@@ -1,3 +1,4 @@
+import { KycStatus } from "@norte/shared";
 import { router, type Href } from "expo-router";
 import { useState } from "react";
 import { Switch, Text, View } from "react-native";
@@ -151,6 +152,20 @@ export default function RiderAccountScreen() {
               <Notice>{serviceError ?? "Both services are off, so you won't be matched to any job."}</Notice>
             </View>
           ) : null}
+        </Section>
+      ) : null}
+
+      {approved && profile?.kycStatus === KycStatus.Approved ? (
+        <Section key="rides" title="Passenger rides" hint="Tricycle and motorcycle rides. Not open yet.">
+          <Card flush>
+            <ListRow
+              icon="car-outline"
+              label="Passenger rides"
+              detail="Apply and upload your permits"
+              divider={false}
+              onPress={() => router.push("/(rider)/ride-permits" as Href)}
+            />
+          </Card>
         </Section>
       ) : null}
 

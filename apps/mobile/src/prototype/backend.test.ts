@@ -164,3 +164,58 @@ describe("prototype backend: Pay with GCash (F6.3)", () => {
     expect((await proto.startOnlineTopup(10_000_000)).error).toMatch(/at most/);
   });
 });
+
+describe("prototype backend: passenger rides (F4.1)", () => {
+  it("applies for tricycle rides, then lists the profile and a pending permit after a fake upload", async () => {
+    if ((await proto.fetchOwnRiderProfile())?.kycStatus !== KycStatus.Approved) {
+      if (!(await proto.fetchOwnRiderProfile())) await submitTier1Application();
+      proto.simulateOpsApproval();
+    }
+    const [zone] = await proto.fetchFranchiseZones();
+    const applied = await proto.applyRideType({
+      rideType: "tricycle",
+      isUnitOwner: false,
+      franchiseZoneId: zone!.id,
+      passengerLimit: 4,
+    });
+    expect(applied.error).toBeUndefined();
+
+    const before = await proto.fetchMyRidePermits();
+    expect(before.profiles).toEqual([
+      expect.objectContaining({ rideType: "tricycle", isUnitOwner: false, franchiseZoneId: zone!.id, passengerLimit: 4 }),
+    ]);
+    expect(before.permits).toEqual([]);
+
+    expect(
+      await proto.uploadRidePermit({ rideType: "tricycle", kind: "mtop", expiresOn: "2099-01-31", uri: "prototype://photo.jpg" }),
+    ).toEqual({});
+    expect((await proto.uploadRidePermit({ rideType: "tricycle", kind: "mtop", expiresOn: null, uri: "x" })).error).toMatch(
+      /expires/,
+    );
+    expect(
+      (await proto.uploadRidePermit({ rideType: "motorcycle", kind: "passenger_helmet", expiresOn: null, uri: "x" })).error,
+    ).toMatch(/Apply for motorcycle/);
+    const after = await proto.fetchMyRidePermits();
+    expect(after.permits).toEqual([expect.objectContaining({ kind: "mtop", status: "pending", expiresOn: "2099-01-31" })]);
+  });
+
+  it("stores a motorcycle ownership-only change without sending its permits back to review", async () => {
+    if ((await proto.fetchOwnRiderProfile())?.kycStatus !== KycStatus.Approved) {
+      if (!(await proto.fetchOwnRiderProfile())) await submitTier1Application();
+      proto.simulateOpsApproval();
+    }
+    await proto.applyRideType({ rideType: "motorcycle", isUnitOwner: true, franchiseZoneId: null, passengerLimit: 1 });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-30T01:00:00Z"));
+    await proto.uploadRidePermit({ rideType: "motorcycle", kind: "passenger_helmet", expiresOn: null, uri: "x" });
+    const before = (await proto.fetchMyRidePermits()).permits.find((p) => p.rideType === "motorcycle")!;
+
+    vi.setSystemTime(new Date("2026-12-30T02:00:00Z"));
+    const changed = await proto.applyRideType({ rideType: "motorcycle", isUnitOwner: false, franchiseZoneId: null, passengerLimit: 1 });
+    expect(changed.profile?.isUnitOwner).toBe(false);
+    // The prototype has no admin review; a reset would move uploadedAt on, as rider_apply_ride_type does.
+    const after = (await proto.fetchMyRidePermits()).permits.find((p) => p.rideType === "motorcycle");
+    vi.useRealTimers();
+    expect(after).toEqual(before);
+  });
+});

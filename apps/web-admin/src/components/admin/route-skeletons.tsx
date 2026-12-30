@@ -212,6 +212,7 @@ export function FinanceSkeleton() {
 const BY_ROUTE: Record<string, () => React.ReactElement> = {
   "/": DashboardSkeleton,
   "/kyc": KycSkeleton,
+  "/ride-permits": KycSkeleton,
   "/riders": RidersSkeleton,
   "/errands": ErrandsSkeleton,
   "/customers": CustomersSkeleton,

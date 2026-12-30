@@ -35,6 +35,7 @@ export default function RiderLayout() {
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="credit" />
+        <Stack.Screen name="ride-permits" />
         <Stack.Screen name="job-chat" />
       </Stack>
     </ChatProvider>

@@ -8,6 +8,8 @@ export * from "./domain/kyc";
 export * from "./domain/photos";
 export * from "./domain/fares";
 export * from "./domain/service-fee";
+export * from "./domain/rides";
+export * from "./domain/ride-fares";
 export * from "./domain/proof";
 export * from "./domain/customer-trust";
 export * from "./domain/geo";

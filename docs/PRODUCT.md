@@ -20,7 +20,7 @@ Norte is a **provincial pasabuy and delivery** platform. Customers describe what
 **Target launch:** Bogo City, Cebu → **4th District, North Cebu** via `service_zones`.
 
 **Phase 1:** Norte **Pabili** + Norte **Padeliver** + rider onboarding + payments/float rules.  
-**Phase 2:** Norte **Sakay** & **Barkada** (transport compliance required).
+**Phase 2:** Norte **Sakay** & **Barkada** (transport compliance required). ADR-069 (**proposed**, needs both developers) would build Pasakay (tricycle + motorcycle rides) in v1, switched off per zone until permits.
 
 ## Core customer journey
 

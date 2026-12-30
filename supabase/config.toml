@@ -441,6 +441,10 @@ enabled = true
 [functions.kyc-upload]
 verify_jwt = true
 
+# Called by the rider's app with their JWT; the function stores a ride permit photo for that rider (F4.1).
+[functions.ride-permit-upload]
+verify_jwt = true
+
 # Called by Auth with a signed webhook, not a user JWT; the function checks the signature.
 [functions.send-sms]
 verify_jwt = false
