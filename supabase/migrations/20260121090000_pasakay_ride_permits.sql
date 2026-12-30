@@ -7,8 +7,11 @@
 --   - rider_ride_permits      one current upload per rider, ride type and permit kind (a motorcycle OR/CR never stands
 --                             in for the tricycle's), with its expiry and review. Images live in the private
 --                             kyc-documents bucket at {rider_id}/ride/{ride_type}/{kind}/{uuid}.jpg (ride-permit-upload).
---   - rider_apply_ride_type        the rider applies (KYC must be approved).
---   - ride_permit_record_upload    the Edge Function records an upload; it goes back to pending (RF4).
+--   - rider_apply_ride_type        the rider applies (KYC approved, account not deleted). Changing the franchise
+--                                  town, ownership or passenger limit sends every permit of that type back to
+--                                  pending; the same application again changes nothing.
+--   - ride_permit_record_upload    the Edge Function records an upload (account re-checked under its lock); it
+--                                  goes back to pending (RF4).
 --   - admin_review_ride_permit     ops approve (and may correct the expiry) or reject with a note.
 --   - rider_ride_eligible          internal; mirrors rideEligibility (packages/shared/src/domain/rides.ts) for
 --                                  Part 2's matching. A permit expiring on D is valid through D in Asia/Manila.
@@ -153,6 +156,7 @@ declare
   v_status text;
   v_zone uuid;
   v_limit integer;
+  v_cur public.rider_ride_profiles;
   v_row public.rider_ride_profiles;
 begin
   if v_uid is null then
@@ -161,8 +165,9 @@ begin
 
   select rp.kyc_status into v_status
   from public.rider_profiles as rp
-  where rp.profile_id = v_uid
-  for update;
+  join public.profiles as p on p.id = rp.profile_id
+  where rp.profile_id = v_uid and p.deleted_at is null
+  for update of rp;
   if v_status is distinct from 'approved' then
     raise exception 'Your rider account must be approved before you can apply for passenger rides.'
       using errcode = '42501';
@@ -191,16 +196,43 @@ begin
     v_limit := p_passenger_limit;
   end if;
 
-  insert into public.rider_ride_profiles as r (
-    rider_id, ride_type, is_unit_owner, franchise_zone_id, passenger_limit, applied_at, updated_at
-  )
-  values (v_uid, p_ride_type, p_is_unit_owner, v_zone, v_limit, now(), now())
-  on conflict (rider_id, ride_type) do update
-  set is_unit_owner = excluded.is_unit_owner,
-      franchise_zone_id = excluded.franchise_zone_id,
-      passenger_limit = excluded.passenger_limit,
-      updated_at = excluded.updated_at
+  select * into v_cur
+  from public.rider_ride_profiles as r
+  where r.rider_id = v_uid and r.ride_type = p_ride_type
+  for update;
+
+  if not found then
+    insert into public.rider_ride_profiles (
+      rider_id, ride_type, is_unit_owner, franchise_zone_id, passenger_limit, applied_at, updated_at
+    )
+    values (v_uid, p_ride_type, p_is_unit_owner, v_zone, v_limit, now(), now())
+    returning * into v_row;
+    return v_row;
+  end if;
+
+  -- The same application again changes nothing.
+  if (v_cur.is_unit_owner, v_cur.franchise_zone_id, v_cur.passenger_limit::integer)
+     is not distinct from (p_is_unit_owner, v_zone, v_limit) then
+    return v_cur;
+  end if;
+
+  update public.rider_ride_profiles
+  set is_unit_owner = p_is_unit_owner,
+      franchise_zone_id = v_zone,
+      passenger_limit = v_limit,
+      updated_at = now()
+  where rider_id = v_uid and ride_type = p_ride_type
   returning * into v_row;
+
+  -- A changed application (another franchise town, ownership, or passenger limit) is reviewed again: every
+  -- permit of this ride type goes back to pending, as a re-upload does, so approvals for the old facts can't
+  -- carry over (an MTOP approved for one town, a raised passenger limit and so a higher fare).
+  update public.rider_ride_permits
+  set status = 'pending',
+      review_note = null,
+      reviewed_by = null,
+      reviewed_at = null
+  where rider_id = v_uid and ride_type = p_ride_type;
 
   return v_row;
 end;
@@ -225,11 +257,24 @@ set search_path = ''
 as $$
 declare
   v_owner boolean;
+  v_status text;
   v_prefix text;
   v_id uuid;
 begin
   if p_rider_id is null or p_ride_type is null or p_ride_type not in ('tricycle', 'motorcycle') then
     raise exception 'Choose tricycle or motorcycle.';
+  end if;
+
+  -- The account is checked again under its lock (same order as rider_apply_ride_type): a rider suspended,
+  -- rejected or deleted since applying can't add permits.
+  select rp.kyc_status into v_status
+  from public.rider_profiles as rp
+  join public.profiles as p on p.id = rp.profile_id
+  where rp.profile_id = p_rider_id and p.deleted_at is null
+  for update of rp;
+  if v_status is distinct from 'approved' then
+    raise exception 'Your rider account must be approved before you can upload ride permits.'
+      using errcode = '42501';
   end if;
 
   -- One upload at a time per application; also holds off a change of ownership mid-upload.

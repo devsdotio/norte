@@ -127,8 +127,11 @@ select throws_ok(
       '00000000-0000-4000-8000-0000000043d2/ride/tricycle/mtop/x.jpg', 'image/jpeg', null, current_date + 30)$$,
   'P0001', null, 'a path outside the rider''s own ride folder is refused');
 select throws_ok(
-  $$select pg_temp.up('00000000-0000-4000-8000-0000000043d3', 'tricycle', 'mtop')$$,
+  $$select pg_temp.up('00000000-0000-4000-8000-0000000043d2', 'tricycle', 'mtop')$$,
   'P0001', null, 'a rider who hasn''t applied for the type cannot upload for it');
+select throws_ok(
+  $$select pg_temp.up('00000000-0000-4000-8000-0000000043d3', 'tricycle', 'mtop')$$,
+  '42501', null, 'a rider whose KYC isn''t approved cannot upload');
 select lives_ok(
   $$select pg_temp.up('00000000-0000-4000-8000-0000000043d1', 'motorcycle', 'passenger_helmet', null)$$,
   'a helmet photo needs no expiry');
@@ -197,6 +200,8 @@ update public.profiles set customer_status = 'suspended' where id = '00000000-00
 select ok(not pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), 'RF2: a suspended account is not eligible');
 update public.profiles set customer_status = 'active' where id = '00000000-0000-4000-8000-0000000043d1';
 select ok(pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), 'eligible again once reinstated');
+select ok(not public.rider_ride_eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle', null),
+  'a tricycle asked for no zone is not eligible');
 
 -- A non-owner also needs the operator's authorisation.
 set local role authenticated;
@@ -205,7 +210,10 @@ select public.rider_apply_ride_type('tricycle', false, pg_temp.bogo(), 3);
 reset role;
 select ok(not pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'),
   'a non-owner without operator authorisation is not eligible');
-select pg_temp.review(pg_temp.up('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'operator_authorization', null), true);
+select pg_temp.up('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'operator_authorization', null);
+-- The ownership change sent every permit back for review (section 5b covers it); approve them all again.
+select pg_temp.review(id, true) from public.rider_ride_permits
+where rider_id = '00000000-0000-4000-8000-0000000043d1' and ride_type = 'tricycle' and status = 'pending';
 select ok(pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'),
   'eligible once the operator authorisation (no expiry) is approved');
 
@@ -228,6 +236,75 @@ select is(
    where id = pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or')),
   array['rejected', 'The receipt is blurry, please retake it.'], 'rejection keeps the note for the rider');
 select ok(not pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), 'a rejected permit is not eligible');
+
+-- 5b. A changed application is reviewed again ------------------------------------------------
+-- Approves every pending tricycle permit of d1.
+create function pg_temp.approve_all() returns void language sql as
+  $$select null from (select pg_temp.review(id, true) from public.rider_ride_permits
+    where rider_id = '00000000-0000-4000-8000-0000000043d1' and ride_type = 'tricycle' and status = 'pending') as x$$;
+create function pg_temp.trike_statuses() returns text[] language sql as
+  $$select array_agg(distinct status order by status) from public.rider_ride_permits
+    where rider_id = '00000000-0000-4000-8000-0000000043d1' and ride_type = 'tricycle'$$;
+create function pg_temp.apply(p_owner boolean, p_zone uuid, p_limit integer) returns void language plpgsql as $$
+begin
+  set local role authenticated;
+  perform pg_temp.act_as('00000000-0000-4000-8000-0000000043d1');
+  perform public.rider_apply_ride_type('tricycle', p_owner, p_zone, p_limit);
+  reset role;
+end $$;
+create temp table other_zone as select gen_random_uuid() as id;
+insert into public.service_zones (id, slug, name, municipality_code, boundary)
+  select o.id, 'pasakay-permit-probe-' || left(o.id::text, 8), 'Permit probe', 'PROBE', z.boundary
+  from other_zone as o, public.service_zones as z where z.slug = 'bogo-city';
+
+select pg_temp.review(pg_temp.up('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'vehicle_or'), true);
+select ok(pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), 'eligible with every permit approved');
+
+-- (d) the same application again keeps the approvals
+select pg_temp.apply(false, pg_temp.bogo(), 3);
+select is(pg_temp.trike_statuses(), array['approved'], '(d) an identical re-apply keeps every approval');
+select ok(pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), '(d) and the rider stays eligible');
+
+-- (c) a higher passenger limit (and so a higher fare) is reviewed again
+select pg_temp.apply(false, pg_temp.bogo(), 4);
+select is(pg_temp.trike_statuses(), array['pending'], '(c) raising passenger_limit sends every permit back to pending');
+select is(
+  (select count(*)::int from public.rider_ride_permits
+   where rider_id = '00000000-0000-4000-8000-0000000043d1' and ride_type = 'tricycle'
+     and (reviewed_by is not null or reviewed_at is not null or review_note is not null)),
+  0, '(c) and clears the review fields');
+select ok(not pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), '(c) not eligible until re-reviewed');
+select is(
+  (select status from public.rider_ride_permits
+   where id = pg_temp.permit('00000000-0000-4000-8000-0000000043d1', 'motorcycle', 'passenger_helmet')),
+  'pending', 'the motorcycle permits are not touched by a tricycle change');
+select pg_temp.approve_all();
+select ok(pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), 'eligible again after re-review');
+
+-- (a) another franchise town: permits approved for Bogo don't count there, nor in Bogo any more
+select pg_temp.apply(false, (select id from other_zone), 4);
+select ok(not pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle', (select id from other_zone)),
+  '(a) a zone change is not eligible in the new zone until re-review');
+select ok(not pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'),
+  '(a) nor in the old zone');
+select pg_temp.approve_all();
+select ok(pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle', (select id from other_zone)),
+  '(a) eligible in the new zone after re-review');
+select ok(not pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), '(a) and still not in the old zone');
+
+-- (b) flipping to owner doesn't drop a rejected operator authorisation into eligibility
+select pg_temp.apply(false, pg_temp.bogo(), 4);
+select pg_temp.approve_all();
+select pg_temp.review(pg_temp.up('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'operator_authorization', null), false,
+  null, 'The operator did not sign this.');
+select ok(not pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'),
+  'a non-owner with a rejected operator authorisation is not eligible');
+select pg_temp.apply(true, pg_temp.bogo(), 4);
+select ok(not pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'),
+  '(b) flipping to owner does not restore eligibility');
+select is(pg_temp.trike_statuses(), array['pending'], '(b) every permit waits for review again');
+select pg_temp.approve_all();
+select ok(pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), '(b) eligible as an owner after re-review');
 
 -- 6. RLS: riders read only their own permits ---------------------------------------------------
 set local role authenticated;
@@ -293,6 +370,10 @@ select ok(
   'begin returns their ride permit images');
 select throws_ok(
   $$select pg_temp.up('00000000-0000-4000-8000-0000000043d2', 'motorcycle', 'vehicle_or')$$,
+  '42501', null, 'a suspended rider''s upload is refused');
+select throws_ok(
+  $$update public.rider_ride_permits set expires_on = current_date + 10
+    where rider_id = '00000000-0000-4000-8000-0000000043d2'$$,
   '55006', null, 'no permit row is saved during their purge');
 set local storage.allow_delete_query = 'true';
 delete from storage.objects where bucket_id = 'kyc-documents' and name like '00000000-0000-4000-8000-0000000043d2/%';
@@ -301,6 +382,14 @@ select is((select count(*)::int from public.rider_ride_permits where rider_id = 
   0, 'and removes their ride permit rows');
 select ok(exists (select 1 from public.rider_ride_permits where rider_id = '00000000-0000-4000-8000-0000000043d1'),
   'other riders keep theirs');
+
+-- 10. A deleted account (last: deletion can't be undone) -------------------------------------
+select ok(pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), 'eligible before the account is deleted');
+update public.profiles set deleted_at = now() where id = '00000000-0000-4000-8000-0000000043d1';
+select ok(not pg_temp.eligible('00000000-0000-4000-8000-0000000043d1', 'tricycle'), 'a deleted account is not eligible');
+select throws_ok(
+  $$select pg_temp.up('00000000-0000-4000-8000-0000000043d1', 'tricycle', 'mtop')$$,
+  '42501', null, 'a deleted account cannot upload');
 
 select * from finish();
 rollback;
