@@ -2,12 +2,13 @@ import type React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { TOUCH, color, radius, space, type } from "./theme";
+import { IconTile } from "./IconTile";
+import { TOUCH, color, space, type } from "./theme";
 
 type ListRowProps = {
   icon?: IconName;
-  /** Coral icon tile instead of a plain icon. */
-  iconTone?: "plain" | "coral";
+  /** Colour of the icon tile: coral for a store or an order to start, blue for the rest. */
+  iconTone?: "blue" | "coral";
   label: string;
   detail?: string;
   /** Under the detail, e.g. a <StatusPill> too long for the right side. */
@@ -28,7 +29,7 @@ type ListRowProps = {
 /** One line of a list card ("↻ Repeat last order"). */
 export function ListRow({
   icon,
-  iconTone = "plain",
+  iconTone = "blue",
   label,
   detail,
   below,
@@ -42,11 +43,7 @@ export function ListRow({
 }: ListRowProps) {
   const content = (
     <>
-      {icon ? (
-        <View style={[styles.iconWrap, iconTone === "coral" && styles.iconCoral]}>
-          <Icon name={icon} size={20} color={danger ? color.danger : color.text} />
-        </View>
-      ) : null}
+      {icon ? <IconTile icon={icon} tone={danger ? "danger" : iconTone} /> : null}
       <View style={styles.textCol}>
         <Text style={[styles.label, danger && { color: color.danger }]} numberOfLines={2}>
           {label}
@@ -54,7 +51,8 @@ export function ListRow({
         {detail ? <Text style={styles.detail}>{detail}</Text> : null}
         {below ? <View style={styles.below}>{below}</View> : null}
       </View>
-      {right ?? (onPress ? <Icon name="chevron-forward" size={18} color={color.textSubtle} /> : null)}
+      {/* In a view of its own, so a pill (which aligns itself to the top) sits in the middle of the row. */}
+      {right ? <View>{right}</View> : (onPress ? <Icon name="chevron-forward" size={18} color={color.textSubtle} /> : null)}
     </>
   );
 
@@ -94,17 +92,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     backgroundColor: color.muted,
-  },
-  iconWrap: {
-    width: 28,
-    alignItems: "center",
-  },
-  iconCoral: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.sm,
-    justifyContent: "center",
-    backgroundColor: color.coralSoft,
   },
   textCol: {
     flex: 1,

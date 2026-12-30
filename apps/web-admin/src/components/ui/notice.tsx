@@ -1,5 +1,6 @@
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, type LucideIcon } from "lucide-react";
 
+import { NorteArt, type NorteArtName } from "@/components/ui/norte-art";
 import { cn } from "@/lib/utils";
 
 type NoticeTone = "danger" | "warning" | "info" | "success";
@@ -49,12 +50,15 @@ export function Notice({
 /** Empty list / table state: what's missing and, ideally, what to do next. */
 export function EmptyState({
   icon: Icon,
+  art,
   title,
   children,
   action,
   className,
 }: {
   icon?: LucideIcon;
+  /** An animated drawing, shown in place of the icon. */
+  art?: NorteArtName;
   title: string;
   children?: React.ReactNode;
   action?: React.ReactNode;
@@ -67,7 +71,9 @@ export function EmptyState({
         className,
       )}
     >
-      {Icon ? (
+      {art ? (
+        <NorteArt name={art} className={cn("mb-3", art === "iconFinding" ? "w-20" : "w-36")} />
+      ) : Icon ? (
         <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-info-soft text-info-ink">
           <Icon aria-hidden className="h-5 w-5" />
         </span>

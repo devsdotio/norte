@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
@@ -120,6 +120,16 @@ export function AppScreen({
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     scrollY.setValue(0);
   }, [scrollToTopOn, scrollY]);
+
+  const bodyRef = useRef<React.ComponentRef<typeof View>>(null);
+  const bodyTop = useRef(0);
+  const revealField = useCallback((field: FieldRef) => {
+    if (!bodyRef.current) return;
+    // Placed high enough to clear the keyboard and the bottom bar.
+    field.measureLayout(bodyRef.current, (_x, y) => {
+      scrollRef.current?.scrollTo({ y: Math.max(0, bodyTop.current + y - FIELD_TOP), animated: false });
+    });
+  }, []);
 
   // Where the strip sits in the content; it pins once scrolled up to the
   // status bar: translateY = max(0, scrollY - pinAt), all on the native driver.
@@ -263,7 +273,8 @@ export function AppScreen({
             {stickyHeader}
           </Animated.View>
         ) : null}
-        <View style={styles.body}>
+        <RevealFieldContext.Provider value={revealField}>
+        <View ref={bodyRef} style={styles.body} onLayout={(e) => (bodyTop.current = e.nativeEvent.layout.y)}>
           {sections.map((child, i) =>
             i < ANIMATED_SECTIONS ? (
               <FadeIn
@@ -278,6 +289,7 @@ export function AppScreen({
             ),
           )}
         </View>
+        </RevealFieldContext.Provider>
       </Animated.ScrollView>
       {stickyHeader && pin ? (
         <Animated.View
@@ -296,6 +308,17 @@ export function AppScreen({
     </KeyboardAvoidingView>
   );
 }
+
+type FieldRef = Pick<React.ComponentRef<typeof View>, "measureLayout">;
+const RevealFieldContext = createContext<((field: FieldRef) => void) | null>(null);
+
+/** Scrolls the screen to a field in its content (TextField and DateField `revealOn`). Null outside an AppScreen. */
+export function useRevealField() {
+  return useContext(RevealFieldContext);
+}
+
+/** Space left above a field brought into view: its section title and label. */
+const FIELD_TOP = 140;
 
 const styles = StyleSheet.create({
   root: {
@@ -326,7 +349,7 @@ const styles = StyleSheet.create({
     position: "relative",
     zIndex: 1,
     paddingHorizontal: space.xl,
-    paddingTop: space.xl,
+    paddingTop: space.xxl,
     gap: space.xxl,
   },
   bottom: {

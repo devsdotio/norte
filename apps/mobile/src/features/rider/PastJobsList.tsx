@@ -1,6 +1,7 @@
 import { riderEarnedCentavos, type EarningsSummary } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import { Card, EmptyState, KitButton, ListRow, Notice, Section, color, space, type } from "@/components/kit";
 import { pesoFromCentavos } from "@/features/shared/money";
 import type { PastJob } from "@/lib/rider-earnings";
@@ -37,11 +38,13 @@ export function PastJobsList({ earnings, past }: { earnings: EarningsSummary | n
       <Section title="You earned" hint="Delivery fee, service fee and tips, less Norte's commission.">
         <Card flush>
           <ListRow
+            icon="today-outline"
             label="Today"
             detail={earnings ? jobCount(earnings.today.jobs) : undefined}
             right={<Text style={styles.total}>{earnings ? pesoFromCentavos(earnings.today.earnedCentavos) : "—"}</Text>}
           />
           <ListRow
+            icon="calendar-outline"
             label="This week"
             detail={earnings ? `${jobCount(earnings.week.jobs)} since Monday` : undefined}
             divider={false}
@@ -56,6 +59,7 @@ export function PastJobsList({ earnings, past }: { earnings: EarningsSummary | n
             {past.error ? (
               <EmptyState
                 icon="cloud-offline-outline"
+                art={<NorteArt name="offline" size={160} label="" />}
                 title="Couldn't load your past jobs"
                 body={past.error}
                 action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={past.onRetry} />}
@@ -68,6 +72,7 @@ export function PastJobsList({ earnings, past }: { earnings: EarningsSummary | n
           <Card>
             <EmptyState
               icon="receipt-outline"
+              art={<NorteArt name="empty" size={180} label="" />}
               title="No deliveries yet"
               body="Jobs you complete show here with what you earned."
             />

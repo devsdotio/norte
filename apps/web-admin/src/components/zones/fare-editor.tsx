@@ -12,7 +12,7 @@ import {
   type FareConfig,
   type FareConfigErrors,
 } from "@norte/shared";
-import { Pencil, Plus, ReceiptText, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Plus, ReceiptText, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 
 import { saveZoneFareAction } from "@/app/(admin)/zones/actions";
@@ -20,6 +20,7 @@ import { peso } from "@/components/credit/money";
 import { Button } from "@/components/ui/button";
 import { inputClass, labelClass, textareaClass } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
+import { Notice } from "@/components/ui/notice";
 import { toast } from "@/components/ui/toast";
 import { FareReviewStep } from "@/components/zones/fare-review-step";
 import {
@@ -29,6 +30,11 @@ import {
   fareChangeReview,
   fareReasonLength,
 } from "@/lib/admin/fare-review";
+import {
+  nextDistanceBandDefault,
+  nextServiceFeeBandDefault,
+  summarizeFareLimits,
+} from "@/lib/admin/zone-quote";
 import { cn } from "@/lib/utils";
 
 /** Text the admin types, kept as text so a half-typed number is not lost. */
@@ -152,7 +158,7 @@ function Segmented<T extends string>({
 }) {
   return (
     <fieldset>
-      <legend className="mb-1 text-xs font-semibold text-ink">{label}</legend>
+      <legend className="mb-1.5 text-xs font-semibold text-ink">{label}</legend>
       <div className="flex flex-wrap gap-1.5" role="radiogroup">
         {(Object.keys(options) as T[]).map((key) => (
           <button
@@ -163,7 +169,7 @@ function Segmented<T extends string>({
             onClick={() => onChange(key)}
             className={cn(
               "h-9 rounded-xl px-3 text-xs font-semibold transition duration-fast",
-              value === key ? "bg-primary text-primary-fg" : "bg-surface-muted text-ink-muted shadow-rim hover:text-ink",
+              value === key ? "bg-primary text-primary-fg" : "bg-surface-card text-ink-muted shadow-rim hover:text-ink",
             )}
           >
             {options[key]}
@@ -174,16 +180,53 @@ function Segmented<T extends string>({
   );
 }
 
-/** Fee at each review distance, as small tiles. */
-function FeeGrid({ config, label }: { config: FareConfig; label: string }) {
+function shortDelta(oldFee: number | null, newFee: number | null): { text: string; tone: "up" | "down" | "muted" } | null {
+  if (oldFee === newFee) return null;
+  if (oldFee == null && newFee != null) return { text: "New", tone: "up" };
+  if (oldFee != null && newFee == null) return { text: "Off", tone: "down" };
+  if (oldFee == null || newFee == null) return null;
+  const diff = newFee - oldFee;
+  const amount = Math.abs(diff) / 100;
+  const formatted = `₱${amount.toLocaleString("en-PH", { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`;
+  return diff > 0 ? { text: `+${formatted}`, tone: "up" } : { text: `−${formatted}`, tone: "down" };
+}
+
+/** Fee at each review distance, with optional live delta badges against `compareTo`. */
+export function FeeGrid({
+  config,
+  label,
+  compareTo,
+}: {
+  config: FareConfig;
+  label: string;
+  compareTo?: FareConfig;
+}) {
   return (
     <dl className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-8" aria-label={label}>
       {FARE_REVIEW_KM.map((k) => {
         const fee = computeDeliveryFeeCentavos(config, k * 1000);
+        const oldFee = compareTo ? computeDeliveryFeeCentavos(compareTo, k * 1000) : fee;
+        const delta = compareTo ? shortDelta(oldFee, fee) : null;
         return (
-          <div key={k} className="rounded-xl bg-surface-card px-2 py-1.5 text-center shadow-rim">
-            <dt className="text-xs text-ink-muted">{k} km</dt>
-            <dd className="text-sm font-semibold text-ink">{fee == null ? "—" : peso(fee)}</dd>
+          <div
+            key={k}
+            className={cn(
+              "rounded-xl px-2 py-2 text-center shadow-rim",
+              delta ? "bg-warning-soft" : "bg-surface-card",
+            )}
+          >
+            <dt className="text-[11px] text-ink-muted">{k} km</dt>
+            <dd className="text-sm font-semibold tabular-nums text-ink">{fee == null ? "—" : peso(fee)}</dd>
+            {delta ? (
+              <dd
+                className={cn(
+                  "mt-0.5 text-[10px] font-semibold tabular-nums",
+                  delta.tone === "up" ? "text-info-ink" : delta.tone === "down" ? "text-danger" : "text-ink-muted",
+                )}
+              >
+                {delta.text}
+              </dd>
+            ) : null}
           </div>
         );
       })}
@@ -191,34 +234,71 @@ function FeeGrid({ config, label }: { config: FareConfig; label: string }) {
   );
 }
 
-/** Where a fare change is: the read-only fare, then edit → review and confirm (F7.5). */
-type Step = "view" | "edit" | "review";
+function Stepper({ step }: { step: "edit" | "review" }) {
+  const isReview = step === "review";
+  const steps = [
+    { n: 1, label: "Edit rules", active: !isReview, done: isReview },
+    { n: 2, label: "Review impact", active: isReview, done: false },
+    { n: 3, label: "Confirm", active: isReview, done: false },
+  ];
+  return (
+    <ol aria-label="Steps" className="mb-5 flex flex-wrap items-center gap-2 text-xs">
+      {steps.map((item, idx) => (
+        <li key={item.n} className="flex items-center gap-2">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold",
+              item.done
+                ? "bg-success-soft text-success"
+                : item.active
+                  ? "bg-info-soft text-info-ink"
+                  : "bg-surface-muted text-ink-muted",
+            )}
+          >
+            {item.done ? (
+              <Check aria-hidden className="h-3 w-3" />
+            ) : (
+              <span className="tabular-nums">{item.n}.</span>
+            )}
+            {item.label}
+          </span>
+          {idx < steps.length - 1 ? <span aria-hidden className="text-ink-subtle">→</span> : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 /** The version a change starts from: its id goes to the server, which refuses the save if it is no longer current. */
 type Base = { versionId: string; config: FareConfig };
 
+export type FarePreset = { config: FareConfig; sourceLabel: string };
+
 /**
- * One zone's fare rules (F7.5, ADR-026), read-only until **Change fare** opens its dialog. A change needs a reason,
- * a review of old → new and the zone's name typed to confirm; `admin_set_zone_fare` enforces the
- * same. Every save appends a version; errands already priced keep their fee. Validation mirrors
- * the server's, and the preview uses the same pricing rule as quotes.
+ * Controlled dialog for changing a zone's fare (F7.5, ADR-026). Mount only while open so drafts start fresh.
+ * Every save appends a version; errands already priced keep their fee.
  */
-export function FareEditor({
+export function FareEditorDialog({
   zoneId,
   zoneName,
   versionId,
   initial,
+  preset,
+  onClose,
 }: {
   zoneId: string;
   zoneName: string;
   /** The current version's id (`zone_fare_config.id`). */
   versionId: string;
   initial: FareConfig;
+  /** Optional historical version loaded via "Restore in editor". */
+  preset?: FarePreset;
+  onClose: () => void;
 }) {
-  const [step, setStep] = useState<Step>("view");
+  const [step, setStep] = useState<"edit" | "review">("edit");
   const rootRef = useRef<HTMLDivElement>(null);
   const [base, setBase] = useState<Base>({ versionId, config: initial });
-  const [draft, setDraft] = useState<Draft>(() => toDraft(initial));
+  const [draft, setDraft] = useState<Draft>(() => toDraft(preset?.config ?? initial));
   const [note, setNote] = useState("");
   const [confirmText, setConfirmText] = useState("");
   const [serverError, setServerError] = useState<string | null>(null);
@@ -228,14 +308,14 @@ export function FareEditor({
   const config = useMemo(() => toConfig(draft), [draft]);
   const errors: FareConfigErrors = useMemo(() => validateFareConfig(config), [config]);
   const valid = Object.keys(errors).length === 0;
-  // Only a valid draft is reviewed: the review prices it.
   const review = useMemo(() => (valid ? fareChangeReview(base.config, config) : null), [valid, base, config]);
   const changed = review?.changed ?? false;
+  const changedCount = review ? review.rules.filter((r) => r.changed).length : 0;
   const reasonLength = fareReasonLength(note);
   const reasonOk = reasonLength >= FARE_REASON_MIN && reasonLength <= FARE_REASON_MAX;
+  const confirmMatches = confirmText.trim() === zoneName;
 
-  // The button that was pressed goes away between edit and review: move focus to the new step's heading so
-  // keyboard and screen-reader users keep their place. Closing gives focus back to Change fare.
+  // Move focus to the active step heading on edit <-> review switches.
   useEffect(() => {
     rootRef.current?.querySelector<HTMLElement>("[data-step-heading]")?.focus();
   }, [step]);
@@ -244,8 +324,7 @@ export function FareEditor({
     setDraft((d) => ({ ...d, [key]: value }));
   };
 
-  /** Start from the fare on screen now; the draft, reason and confirmation start empty. */
-  function startChange() {
+  function startAgain() {
     setBase({ versionId, config: initial });
     setDraft(toDraft(initial));
     setNote("");
@@ -254,303 +333,354 @@ export function FareEditor({
     setStep("edit");
   }
 
-  /** Cancel at any step: back to the read-only fare, draft discarded. */
-  function cancel() {
-    setDraft(toDraft(initial));
-    setNote("");
-    setConfirmText("");
-    setServerError(null);
-    setStep("view");
-  }
-
   function save() {
-    if (pending || !review || confirmText.trim() !== zoneName) return;
+    if (pending || !review || !confirmMatches) return;
     setServerError(null);
     startTransition(async () => {
       const result = await saveZoneFareAction(zoneId, config, note, base.versionId, confirmText.trim());
       if (result.error) {
-        // Stay on the review so the admin can read what was wrong.
         setServerError(result.error);
         return;
       }
-      setNote("");
-      setConfirmText("");
-      setStep("view");
       toast(`Saved. New quotes for ${zoneName} use this fare; errands already priced keep their fee.`);
+      onClose();
     });
   }
 
-  const editStep = (
-    <div className="space-y-5">
-      <h3 data-step-heading tabIndex={-1} className="text-sm font-semibold text-ink outline-none">
-        Step 1 of 3 · Edit the fare
-      </h3>
-      <Segmented
-        label="Pricing model"
-        value={draft.pricingModel}
-        options={pricingModelLabels}
-        onChange={(v) => {
-          set("pricingModel", v);
-          if (v === PricingModel.Bands && draft.bands.length === 0) {
-            set("bands", [{ upToKm: draft.maxKm, fee: draft.base }]);
-          }
-        }}
-      />
+  const editHint = !valid
+    ? "Fix the highlighted fields to continue."
+    : !changed
+      ? "No changes from the current fare yet."
+      : reasonLength < FARE_REASON_MIN
+        ? `Add ${FARE_REASON_MIN - reasonLength} more character${FARE_REASON_MIN - reasonLength === 1 ? "" : "s"} to the reason.`
+        : reasonLength > FARE_REASON_MAX
+          ? `Reason must be under ${FARE_REASON_MAX} characters.`
+          : `${changedCount} rule${changedCount === 1 ? "" : "s"} changed · ready to review.`;
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        {draft.pricingModel !== PricingModel.Bands ? (
-          <Field
-            label={draft.pricingModel === PricingModel.Flat ? "Fee per delivery" : "Base fee"}
-            unit="₱"
-            value={draft.base}
-            onChange={(v) => set("base", v)}
-            error={errors.baseFeeCentavos}
-          />
-        ) : null}
-        {draft.pricingModel === PricingModel.PerKm ? (
-          <>
-            <Field
-              label="Base fee covers"
-              unit="km"
-              value={draft.includedKm}
-              onChange={(v) => set("includedKm", v)}
-              error={errors.includedMeters}
-              hint="0 = charge every km"
-            />
-            <Field
-              label="Each extra km"
-              unit="₱"
-              value={draft.perKm}
-              onChange={(v) => set("perKm", v)}
-              error={errors.perKmCentavos}
-              hint="Charged per metre, pro rata"
-            />
-          </>
-        ) : null}
-      </div>
-
-      {draft.pricingModel === PricingModel.Bands ? (
-        <div>
-          <p className="mb-1 text-xs font-semibold text-ink">Bands</p>
-          <ul className="space-y-2">
-            {draft.bands.map((band, i) => (
-              <li key={i} className="flex items-end gap-2">
-                <div className="flex-1">
-                  <Field
-                    label={`Band ${i + 1}: up to`}
-                    unit="km"
-                    value={band.upToKm}
-                    onChange={(v) => set("bands", draft.bands.map((b, j) => (j === i ? { ...b, upToKm: v } : b)))}
-                  />
-                </div>
-                <div className="flex-1">
-                  <Field
-                    label="Fee"
-                    unit="₱"
-                    value={band.fee}
-                    onChange={(v) => set("bands", draft.bands.map((b, j) => (j === i ? { ...b, fee: v } : b)))}
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  aria-label={`Remove band ${i + 1}`}
-                  disabled={draft.bands.length === 1}
-                  onClick={() => set("bands", draft.bands.filter((_, j) => j !== i))}
-                >
-                  <Trash2 aria-hidden />
-                </Button>
-              </li>
-            ))}
-          </ul>
-          {errors.bands ? <p className="mt-1 text-xs text-danger">{errors.bands}</p> : null}
-          <Button
-            size="sm"
-            variant="outline"
-            className="mt-2"
-            disabled={draft.bands.length >= 10}
-            onClick={() => set("bands", [...draft.bands, { upToKm: "", fee: "" }])}
-          >
-            <Plus aria-hidden />
-            Add band
-          </Button>
-        </div>
-      ) : null}
-
-      <Segmented
-        label="Distance measured from"
-        value={draft.distanceBasis}
-        options={distanceBasisLabels}
-        onChange={(v) => set("distanceBasis", v)}
-      />
-      {draft.distanceBasis === DistanceBasis.RiderStoreDropoff ? (
-        <p className="-mt-2 text-xs text-ink-muted">
-          Each rider in the customer&apos;s list then shows their own fee; picking the rider locks it.
-        </p>
-      ) : null}
-
-      <details className="rounded-2xl bg-surface-muted/60 p-3">
-        <summary className="cursor-pointer text-xs font-semibold text-ink">Limits and rounding</summary>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          <Field label="Minimum fee" unit="₱" value={draft.min} onChange={(v) => set("min", v)} error={errors.minFeeCentavos} placeholder="0" />
-          <Field label="Maximum fee" unit="₱" value={draft.max} onChange={(v) => set("max", v)} error={errors.maxFeeCentavos} placeholder="No cap" hint="Empty = no cap" />
-          <Field label="Round up to" unit="₱" value={draft.rounding} onChange={(v) => set("rounding", v)} error={errors.roundingStepCentavos} placeholder="e.g. 5" hint="e.g. 5 = nearest ₱5" />
-          <Field label="Longest delivery" unit="km" value={draft.maxKm} onChange={(v) => set("maxKm", v)} error={errors.maxDistanceMeters} placeholder="e.g. 15" hint="No quote beyond this" />
-          <Field label="Shop, any nearby store" unit="₱" value={draft.noStore} onChange={(v) => set("noStore", v)} error={errors.noStoreFeeCentavos} placeholder="e.g. 55" hint="When there is no store pin" />
-          <Field label="Road factor" value={draft.roadFactor} onChange={(v) => set("roadFactor", v)} error={errors.roadFactorPermille} placeholder="e.g. 1.3" hint="Straight line × this if Google can't answer" />
-        </div>
-      </details>
-
-      <div>
-        <p className="text-xs font-semibold text-ink">Shop service fee</p>
-        <p className="mb-1 text-xs text-ink-muted">
-          By the customer&apos;s item budget. All of it goes to the rider; no commission is taken from it. No bands = no
-          service fee.
-        </p>
-        <ul className="space-y-2">
-          {draft.serviceBands.map((band, i) => (
-            <li key={i} className="flex items-end gap-2">
-              <div className="flex-1">
-                <Field
-                  label={`Budget over`}
-                  unit="₱"
-                  value={band.over}
-                  onChange={(v) =>
-                    set("serviceBands", draft.serviceBands.map((b, j) => (j === i ? { ...b, over: v } : b)))
-                  }
-                />
-              </div>
-              <div className="flex-1">
-                <Field
-                  label="Service fee"
-                  unit="₱"
-                  value={band.fee}
-                  onChange={(v) =>
-                    set("serviceBands", draft.serviceBands.map((b, j) => (j === i ? { ...b, fee: v } : b)))
-                  }
-                />
-              </div>
-              <Button
-                size="sm"
-                variant="quiet"
-                aria-label={`Remove service fee band ${i + 1}`}
-                onClick={() => set("serviceBands", draft.serviceBands.filter((_, j) => j !== i))}
-              >
-                <Trash2 aria-hidden />
-              </Button>
-            </li>
-          ))}
-        </ul>
-        {errors.serviceFeeBands ? <p className="mt-1 text-xs text-danger">{errors.serviceFeeBands}</p> : null}
-        <Button
-          size="sm"
-          variant="outline"
-          className="mt-2"
-          disabled={draft.serviceBands.length >= 10}
-          onClick={() => set("serviceBands", [...draft.serviceBands, { over: "", fee: "" }])}
-        >
-          <Plus aria-hidden />
-          Add service fee band
-        </Button>
-        {valid ? <p className="mt-1 text-xs text-ink-muted">{describeServiceFee(config.serviceFeeBands)}.</p> : null}
-      </div>
-
-      <div className="rounded-2xl bg-surface-muted/60 p-3">
-        <p className="text-xs font-semibold text-ink">Preview</p>
-        <p className="mt-0.5 text-xs text-ink-muted">{valid ? describeFare(config) : "Fix the highlighted fields to see fees."}</p>
-        {valid ? <FeeGrid config={config} label="Fee by distance after the change" /> : null}
-      </div>
-
-      <div>
-        <label htmlFor={noteId} className={labelClass}>
-          Why the change
-        </label>
-        <textarea
-          id={noteId}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          rows={3}
-          maxLength={FARE_REASON_MAX + 50}
-          placeholder="e.g. Pilot review: riders asked for ₱3 per km from January."
-          aria-describedby={`${noteId}-count`}
-          aria-invalid={reasonLength > FARE_REASON_MAX ? true : undefined}
-          className={textareaClass}
-        />
-        <p
-          id={`${noteId}-count`}
-          aria-live="polite"
-          className={cn("mt-1 text-xs leading-snug", reasonLength > FARE_REASON_MAX ? "text-danger" : "text-ink-muted")}
-        >
-          {reasonLength < FARE_REASON_MIN
-            ? `Required. ${FARE_REASON_MIN - reasonLength} more character${FARE_REASON_MIN - reasonLength === 1 ? "" : "s"} needed.`
-            : reasonLength > FARE_REASON_MAX
-              ? `Keep the reason under ${FARE_REASON_MAX} characters (${reasonLength} now).`
-              : `${reasonLength} / ${FARE_REASON_MAX} characters. Kept with this version.`}
-        </p>
-      </div>
-
-      {valid && !changed ? (
-        <p className="text-xs text-ink-muted">This is the same as the current fare. Change a value to review it.</p>
-      ) : null}
-
-      <div className="flex justify-end gap-2">
-        <Button variant="quiet" onClick={cancel}>
+  const footer =
+    step === "edit" ? (
+      <>
+        <p className="mr-auto text-xs text-ink-muted">{editHint}</p>
+        <Button variant="quiet" onClick={onClose}>
           Cancel
         </Button>
         <Button variant="accent" disabled={!valid || !changed || !reasonOk} onClick={() => setStep("review")}>
-          Review
+          Review changes
         </Button>
-      </div>
-    </div>
-  );
+      </>
+    ) : (
+      <>
+        <Button
+          variant="outline"
+          className="mr-auto"
+          disabled={pending}
+          onClick={() => {
+            setServerError(null);
+            setStep("edit");
+          }}
+        >
+          <ArrowLeft aria-hidden />
+          Back to edit
+        </Button>
+        <Button variant="quiet" disabled={pending} onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          variant="accent"
+          disabled={!confirmMatches || pending}
+          loading={pending}
+          loadingLabel="Saving…"
+          onClick={save}
+        >
+          Save new fare
+        </Button>
+      </>
+    );
 
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-ink">Fee by distance now</h3>
-        <Button size="sm" variant="outline" onClick={startChange}>
-          <Pencil aria-hidden />
-          Change fare
-        </Button>
-      </div>
-      <FeeGrid config={initial} label="Current fee by distance" />
-      <p className="mt-3 text-xs text-ink-muted">{describeServiceFee(initial.serviceFeeBands)}.</p>
-      {step === "view" ? null : (
-        <Modal
-          size="xl"
-          icon={<ReceiptText />}
-          title={`Change the fare for ${zoneName}`}
-          description="New quotes use it as soon as you save. Errands already priced keep their fee."
-          busy={pending}
-          onClose={cancel}
-        >
-          <div ref={rootRef}>
-            {step === "review" && review ? (
-              <FareReviewStep
-                zoneName={zoneName}
-                rules={review.rules}
-                rows={review.rows}
-                warnings={review.warnings}
-                reason={note}
-                confirmText={confirmText}
-                onConfirmTextChange={setConfirmText}
-                onBack={() => {
-                  setServerError(null);
-                  setStep("edit");
+    <Modal
+      size="xl"
+      icon={<ReceiptText />}
+      title={`Change the fare for ${zoneName}`}
+      description="New quotes use it as soon as you save. Errands already priced keep their fee."
+      busy={pending}
+      onClose={onClose}
+      footer={footer}
+    >
+      <div ref={rootRef}>
+        <Stepper step={step} />
+
+        {step === "review" && review ? (
+          <FareReviewStep
+            zoneName={zoneName}
+            rules={review.rules}
+            rows={review.rows}
+            warnings={review.warnings}
+            reason={note}
+            confirmText={confirmText}
+            onConfirmTextChange={setConfirmText}
+            saving={pending}
+            error={serverError}
+            onStartAgain={versionId !== base.versionId ? startAgain : undefined}
+          />
+        ) : (
+          <div className="space-y-4">
+            <h3 data-step-heading tabIndex={-1} className="sr-only outline-none">
+              Step 1 of 3 · Edit the fare
+            </h3>
+
+            {preset ? (
+              <Notice tone="info" title="Restoring a previous version">
+                Loaded rules from <span className="font-semibold">{preset.sourceLabel}</span>. Review or adjust values,
+                add a reason below, then continue.
+              </Notice>
+            ) : null}
+
+            {/* 1. Delivery pricing */}
+            <section className="space-y-4 rounded-2xl bg-surface p-4 shadow-rim">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-ink">Delivery pricing</h4>
+              </div>
+
+              <Segmented
+                label="Pricing model"
+                value={draft.pricingModel}
+                options={pricingModelLabels}
+                onChange={(v) => {
+                  set("pricingModel", v);
+                  if (v === PricingModel.Bands && draft.bands.length === 0) {
+                    set("bands", [nextDistanceBandDefault([], draft.maxKm, draft.base)]);
+                  }
                 }}
-                onCancel={cancel}
-                onSave={save}
-                saving={pending}
-                error={serverError}
-                // A refused save revalidates the page; a newer versionId means this review can never be saved.
-                onStartAgain={versionId !== base.versionId ? startChange : undefined}
               />
-            ) : (
-              editStep
-            )}
+
+              {draft.pricingModel !== PricingModel.Bands ? (
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Field
+                    label={draft.pricingModel === PricingModel.Flat ? "Fee per delivery" : "Base fee"}
+                    unit="₱"
+                    value={draft.base}
+                    onChange={(v) => set("base", v)}
+                    error={errors.baseFeeCentavos}
+                  />
+                  {draft.pricingModel === PricingModel.PerKm ? (
+                    <>
+                      <Field
+                        label="Base fee covers"
+                        unit="km"
+                        value={draft.includedKm}
+                        onChange={(v) => set("includedKm", v)}
+                        error={errors.includedMeters}
+                        hint="0 = charge every km"
+                      />
+                      <Field
+                        label="Each extra km"
+                        unit="₱"
+                        value={draft.perKm}
+                        onChange={(v) => set("perKm", v)}
+                        error={errors.perKmCentavos}
+                        hint="Charged per metre, pro rata"
+                      />
+                    </>
+                  ) : null}
+                </div>
+              ) : (
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-ink">Distance bands</p>
+                  <ul className="space-y-2">
+                    {draft.bands.map((band, i) => (
+                      <li key={i} className="flex items-end gap-2">
+                        <div className="flex-1">
+                          <Field
+                            label={`Band ${i + 1}: up to`}
+                            unit="km"
+                            value={band.upToKm}
+                            onChange={(v) =>
+                              set("bands", draft.bands.map((b, j) => (j === i ? { ...b, upToKm: v } : b)))
+                            }
+                          />
+                        </div>
+                        <div className="flex-1">
+                          <Field
+                            label="Fee"
+                            unit="₱"
+                            value={band.fee}
+                            onChange={(v) =>
+                              set("bands", draft.bands.map((b, j) => (j === i ? { ...b, fee: v } : b)))
+                            }
+                          />
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="quiet"
+                          aria-label={`Remove band ${i + 1}`}
+                          disabled={draft.bands.length === 1}
+                          onClick={() => set("bands", draft.bands.filter((_, j) => j !== i))}
+                        >
+                          <Trash2 aria-hidden />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                  {errors.bands ? <p className="mt-1 text-xs text-danger">{errors.bands}</p> : null}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-2"
+                    disabled={draft.bands.length >= 10}
+                    onClick={() =>
+                      set("bands", [...draft.bands, nextDistanceBandDefault(draft.bands, draft.maxKm, draft.base)])
+                    }
+                  >
+                    <Plus aria-hidden />
+                    Add band
+                  </Button>
+                </div>
+              )}
+
+              <Segmented
+                label="Distance measured from"
+                value={draft.distanceBasis}
+                options={distanceBasisLabels}
+                onChange={(v) => set("distanceBasis", v)}
+              />
+              {draft.distanceBasis === DistanceBasis.RiderStoreDropoff ? (
+                <p className="-mt-2 text-xs text-ink-muted">
+                  Each rider in the customer&apos;s list then shows their own fee; picking the rider locks it.
+                </p>
+              ) : null}
+            </section>
+
+            {/* 2. Shop service fee */}
+            <section className="space-y-3 rounded-2xl bg-surface p-4 shadow-rim">
+              <div>
+                <h4 className="text-sm font-semibold text-ink">Shop service fee</h4>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  By the customer&apos;s item budget. All of it goes to the rider; no commission is taken from it. No
+                  bands = no service fee.
+                </p>
+              </div>
+              {draft.serviceBands.length > 0 ? (
+                <ul className="space-y-2">
+                  {draft.serviceBands.map((band, i) => (
+                    <li key={i} className="flex items-end gap-2">
+                      <div className="flex-1">
+                        <Field
+                          label="Budget over"
+                          unit="₱"
+                          value={band.over}
+                          onChange={(v) =>
+                            set("serviceBands", draft.serviceBands.map((b, j) => (j === i ? { ...b, over: v } : b)))
+                          }
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <Field
+                          label="Service fee"
+                          unit="₱"
+                          value={band.fee}
+                          onChange={(v) =>
+                            set("serviceBands", draft.serviceBands.map((b, j) => (j === i ? { ...b, fee: v } : b)))
+                          }
+                        />
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        aria-label={`Remove service fee band ${i + 1}`}
+                        onClick={() => set("serviceBands", draft.serviceBands.filter((_, j) => j !== i))}
+                      >
+                        <Trash2 aria-hidden />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {errors.serviceFeeBands ? <p className="text-xs text-danger">{errors.serviceFeeBands}</p> : null}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={draft.serviceBands.length >= 10}
+                  onClick={() =>
+                    set("serviceBands", [...draft.serviceBands, nextServiceFeeBandDefault(draft.serviceBands)])
+                  }
+                >
+                  <Plus aria-hidden />
+                  Add service fee band
+                </Button>
+                {valid ? (
+                  <p className="text-xs text-ink-muted">{describeServiceFee(config.serviceFeeBands)}.</p>
+                ) : null}
+              </div>
+            </section>
+
+            {/* 3. Limits and rounding */}
+            <details className="rounded-2xl bg-surface p-4 shadow-rim">
+              <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 text-sm font-semibold text-ink">
+                <span className="inline-flex items-center gap-2">
+                  <SlidersHorizontal aria-hidden className="h-4 w-4 text-info" />
+                  Limits &amp; rounding
+                </span>
+                {valid ? (
+                  <span className="text-xs font-normal tabular-nums text-ink-muted">
+                    {summarizeFareLimits(config)}
+                  </span>
+                ) : null}
+              </summary>
+              <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
+                <Field label="Minimum fee" unit="₱" value={draft.min} onChange={(v) => set("min", v)} error={errors.minFeeCentavos} placeholder="0" />
+                <Field label="Maximum fee" unit="₱" value={draft.max} onChange={(v) => set("max", v)} error={errors.maxFeeCentavos} placeholder="No cap" hint="Empty = no cap" />
+                <Field label="Round up to" unit="₱" value={draft.rounding} onChange={(v) => set("rounding", v)} error={errors.roundingStepCentavos} placeholder="e.g. 5" hint="e.g. 5 = nearest ₱5" />
+                <Field label="Longest delivery" unit="km" value={draft.maxKm} onChange={(v) => set("maxKm", v)} error={errors.maxDistanceMeters} placeholder="e.g. 15" hint="No quote beyond this" />
+                <Field label="Shop, any nearby store" unit="₱" value={draft.noStore} onChange={(v) => set("noStore", v)} error={errors.noStoreFeeCentavos} placeholder="e.g. 55" hint="When there is no store pin" />
+                <Field label="Road factor" value={draft.roadFactor} onChange={(v) => set("roadFactor", v)} error={errors.roadFactorPermille} placeholder="e.g. 1.3" hint="Straight line × this if Google can't answer" />
+              </div>
+            </details>
+
+            {/* 4. Live preview */}
+            <section className="rounded-2xl bg-surface p-4 shadow-rim">
+              <p className="text-sm font-semibold text-ink">Live preview</p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {valid ? describeFare(config) : "Fix the highlighted fields to see fees."}
+              </p>
+              {valid ? <FeeGrid config={config} compareTo={base.config} label="Fee by distance after the change" /> : null}
+            </section>
+
+            {/* 5. Audit reason */}
+            <section className="rounded-2xl bg-surface p-4 shadow-rim">
+              <label htmlFor={noteId} className={labelClass}>
+                Why the change
+              </label>
+              <textarea
+                id={noteId}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                rows={3}
+                maxLength={FARE_REASON_MAX + 50}
+                placeholder="e.g. Pilot review: riders asked for ₱3 per km from January."
+                aria-describedby={`${noteId}-count`}
+                aria-invalid={reasonLength > FARE_REASON_MAX ? true : undefined}
+                className={textareaClass}
+              />
+              <p
+                id={`${noteId}-count`}
+                aria-live="polite"
+                className={cn(
+                  "mt-1 text-xs leading-snug",
+                  reasonLength > FARE_REASON_MAX ? "text-danger" : "text-ink-muted",
+                )}
+              >
+                {reasonLength < FARE_REASON_MIN
+                  ? `Required. ${FARE_REASON_MIN - reasonLength} more character${FARE_REASON_MIN - reasonLength === 1 ? "" : "s"} needed.`
+                  : reasonLength > FARE_REASON_MAX
+                    ? `Keep the reason under ${FARE_REASON_MAX} characters (${reasonLength} now).`
+                    : `${reasonLength} / ${FARE_REASON_MAX} characters. Kept with this version.`}
+              </p>
+            </section>
           </div>
-        </Modal>
-      )}
-    </>
+        )}
+      </div>
+    </Modal>
   );
 }

@@ -7,6 +7,7 @@ import {
   AppScreen,
   Card,
   EmptyState,
+  IconTile,
   KitButton,
   ListRow,
   Notice,
@@ -15,6 +16,7 @@ import {
   color,
   space,
   type,
+  type IconName,
 } from "@/components/kit";
 import { pesoFromCentavos } from "@/features/shared/money";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
@@ -27,6 +29,7 @@ import type { HomeState } from "./home-state";
 import { IncomingJobCard } from "./IncomingJobCard";
 import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
+import { JobTitle } from "./JobTitle";
 import { onlineBlockCopy, type OnlineBlock } from "./online-block";
 
 export type RiderHomeViewProps = {
@@ -61,6 +64,8 @@ export type RiderHomeViewProps = {
   onAllowBackgroundLocation?: () => void;
   /** Both services are off, so no job can reach this rider. */
   servicesOff: boolean;
+  /** Shop is on but cash on hand is ₱0: the server sends no orders the rider would have to front. */
+  shopNeedsCash: boolean;
   onOpenAccount: () => void;
   refreshing: boolean;
   onRefresh: () => void;
@@ -91,7 +96,7 @@ export function RiderHomeView(p: RiderHomeViewProps) {
           brand
           tone="blue"
           titleInBrandRow
-          background={<RiderMapLayer {...me} />}
+          background={<RiderMapLayer {...me} compact={p.state.kind === "pick"} />}
           eyebrow={p.tier != null ? `Tier ${p.tier} rider` : "Rider"}
           eyebrowIcon={p.online ? "radio" : "power"}
           eyebrowIconTone={p.online ? "success" : "muted"}
@@ -100,6 +105,7 @@ export function RiderHomeView(p: RiderHomeViewProps) {
           titleActionLabel="You're online. Go offline"
         >
           <RiderMapWindow
+            compact={p.state.kind === "pick"}
             pill={
               <TodayPill
                 earned={today ? pesoFromCentavos(today.earnedCentavos) : "—"}
@@ -140,13 +146,14 @@ export function RiderHomeView(p: RiderHomeViewProps) {
 
       {now ? <View key="now">{now}</View> : null}
 
-      {p.cash ? <View key="cash">{p.cash}</View> : null}
+      {/* With a request or a job, that is the thing to do; cash is changed in Account. */}
+      {p.cash && p.state.kind !== "pick" && p.state.kind !== "job" ? <View key="cash">{p.cash}</View> : null}
 
       <Section key="week" title="This week" action={{ label: "Past jobs", onPress: p.onOpenPast }}>
         <Card style={styles.today}>
-          <Figure label="You earned" value={p.earnings ? pesoFromCentavos(p.earnings.week.earnedCentavos) : "—"} />
+          <Figure icon="wallet-outline" label="You earned" value={p.earnings ? pesoFromCentavos(p.earnings.week.earnedCentavos) : "—"} />
           <View style={styles.rule} />
-          <Figure label="Jobs done" value={p.earnings ? String(p.earnings.week.jobs) : "—"} />
+          <Figure icon="checkmark-done-outline" label="Jobs done" value={p.earnings ? String(p.earnings.week.jobs) : "—"} />
         </Card>
       </Section>
     </AppScreen>
@@ -159,7 +166,9 @@ function OnMap(p: RiderHomeViewProps) {
     case "loading":
       return <WaitingRing title="Checking for jobs…" />;
     case "waiting":
-      return <WaitingRing title="Waiting for a customer" body="Your phone buzzes when someone picks you." />;
+      return <WaitingRing art="tracking" title="Waiting for a customer" body={
+            p.shopNeedsCash ? "Set your cash below to get Shop orders." : "Your phone buzzes when someone picks you."
+          } />;
     case "offline": {
       const stop = p.stop ? onlineBlockCopy(p.stop, p.credit) : null;
       const reason = p.stop;
@@ -170,9 +179,10 @@ function OnMap(p: RiderHomeViewProps) {
       );
     }
     case "pick":
-      return <WaitingRing title="New request below" />;
+      // The request comes right under the map, which shrinks for it.
+      return null;
     case "job":
-      return <WaitingRing icon="bicycle" tone="coral" title="You're on a job" />;
+      return <WaitingRing art="delivery" title="You're on a job" />;
   }
 }
 
@@ -185,7 +195,6 @@ function nowSection(p: RiderHomeViewProps) {
       return (
         <Section
           title="New request"
-          hint="A customer picked you. Accept before the time runs out."
           action={p.morePicks > 0 ? { label: `${p.morePicks} more`, onPress: p.onOpenJobs } : undefined}
         >
           <IncomingJobCard
@@ -216,12 +225,10 @@ function nowSection(p: RiderHomeViewProps) {
               : null;
       return (
         <Section title="Your job">
-          <Card style={{ gap: space.md }}>
+          <Card style={{ gap: space.lg }}>
             <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
-            <Text style={styles.title} numberOfLines={2}>
-              {job.description ?? (job.kind === "padeliver" ? "Delivery request" : "Shop request")}
-            </Text>
-            <View style={{ gap: space.sm }}>
+            <JobTitle job={job} lines={2} />
+            <View style={{ gap: space.md }}>
               <CustomerLine customer={p.customerFor(job)} />
               <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
               {step ? <JobInfo icon="arrow-forward-circle-outline">{`Next: ${step}`}</JobInfo> : null}
@@ -250,22 +257,21 @@ function nowSection(p: RiderHomeViewProps) {
   }
 }
 
-function Figure({ label, value }: { label: string; value: string }) {
+function Figure({ icon, label, value }: { icon: IconName; label: string; value: string }) {
   return (
     <View style={styles.figure} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Text style={styles.figureLabel}>{label}</Text>
-      <Text style={styles.figureValue} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
+      <IconTile icon={icon} />
+      <View style={styles.figureText}>
+        <Text style={styles.figureLabel}>{label}</Text>
+        <Text style={styles.figureValue} numberOfLines={1} adjustsFontSizeToFit>
+          {value}
+        </Text>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  title: {
-    ...type.section,
-    color: color.text,
-  },
   today: {
     flexDirection: "row",
     gap: space.lg,
@@ -275,6 +281,13 @@ const styles = StyleSheet.create({
     backgroundColor: color.border,
   },
   figure: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+  },
+  figureText: {
     flex: 1,
     minWidth: 0,
   },

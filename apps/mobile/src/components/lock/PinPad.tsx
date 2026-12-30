@@ -14,6 +14,7 @@ import {
   View,
 } from "react-native";
 
+import { focusInput } from "@/components/focus-input";
 import { useReducedMotion } from "@/components/kit/motion";
 import { font } from "@/components/kit/theme";
 
@@ -73,7 +74,7 @@ export function PinPad({
 
   return (
     <Pressable
-      onPress={() => inputRef.current?.focus()}
+      onPress={() => focusInput(inputRef.current)}
       accessibilityLabel={accessibilityLabel}
       style={styles.root}
     >

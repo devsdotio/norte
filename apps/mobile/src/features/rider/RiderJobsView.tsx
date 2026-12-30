@@ -1,6 +1,7 @@
 import { PHASE1_BOGO, type EarningsSummary, type PinKind, type RiderReleaseReason } from "@norte/shared";
 import { StyleSheet, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -160,6 +161,7 @@ function CurrentJobs(p: RiderJobsViewProps) {
         {p.error ? (
           <EmptyState
             icon="cloud-offline-outline"
+            art={<NorteArt name="offline" size={160} label="" />}
             title="Couldn't load your jobs"
             body="Check your connection, then try again."
             action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={p.onReload} />}
@@ -176,8 +178,13 @@ function CurrentJobs(p: RiderJobsViewProps) {
       <Card>
         <EmptyState
           icon="flash-outline"
+          art={<NorteArt name="empty" size={180} label="" />}
           title="No requests yet"
-          body="Stay online and customers nearby can pick you. Pull down to check again."
+          body={
+            p.online === false
+              ? "Go online on Home so customers nearby can pick you."
+              : "Stay online and customers nearby can pick you. Pull down to check again."
+          }
         />
       </Card>
     );

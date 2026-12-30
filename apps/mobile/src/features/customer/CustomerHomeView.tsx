@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -62,7 +63,7 @@ import {
   type ItemPhotosProps,
   type StoreStepProps,
 } from "./order/OrderSteps";
-import { ORDER_STEPS, ORDER_STEP_TITLES, REVIEW_STEP, type OrderStep } from "./order/order-steps";
+import { ORDER_STEPS, ORDER_STEP_TITLES, REVIEW_STEP, type OrderField, type OrderStep } from "./order/order-steps";
 
 const ACTIVE_STATUSES: ErrandStatus[] = [
   ErrandStatus.AwaitingRider,
@@ -92,6 +93,8 @@ export type CustomerHomeViewProps = {
     onChoice: (v: PabiliPaymentChoice) => void;
     /** Shown under the budget while the new-customer limit applies. */
     capHint: string | null;
+    /** Over that limit and paying the store: why. */
+    payStoreNote?: string | null;
   };
   form: {
     description: string;
@@ -120,8 +123,10 @@ export type CustomerHomeViewProps = {
   busy: boolean;
   refreshing: boolean;
   error: string | null;
-  /** Changes with every new error; the screen scrolls up to show it. */
+  /** Changes with every new error; the screen scrolls to it. */
   errorToken?: number;
+  /** The field the error is about: shown under it. Null: at the top. */
+  errorField?: OrderField | null;
   riderError: string | null;
   /** F6.5 — the rider's request for a bigger budget, while it waits. */
   budgetRequest?: BudgetRequestCardProps | null;
@@ -134,6 +139,8 @@ export type CustomerHomeViewProps = {
   onOpenDropoffPhoto?: () => void;
   /** ADR-050/051: the handoff code and when the rider said "I'm here". */
   handoff?: { code: string | null; arrivedAt: string | null } | null;
+  /** The rider's short name while they do this errand (ADR-045). */
+  riderName?: string | null;
   /** F9.1: the voucher on the open errand. */
   errandVoucher?: { kind: VoucherKind; discountCentavos: number } | null;
   /** F9.1: the voucher's cut of a given rider fee, for the rider picker. */
@@ -184,7 +191,7 @@ export type CustomerHomeViewProps = {
     onRecent: (order: RecentOrder) => void;
     /** F2.1 — photos of what to buy. */
     photos: ItemPhotosProps;
-    dropoff: Omit<DropoffStepProps, "dropoffPin" | "landmark" | "onLandmark">;
+    dropoff: Omit<DropoffStepProps, "dropoffPin" | "landmark" | "onLandmark" | "landmarkError">;
     categoryLabel: string;
     /** F2.7 — the store directory on the store step. */
     store?: StoreStepProps["store"];
@@ -224,11 +231,12 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             )
           : `+ ${peso(feePhp)} delivery`;
   const hasActive = p.errand != null && ACTIVE_STATUSES.includes(p.errand.status);
-  // While an errand is under way the screen follows it: no order form and no
-  // Create button, so a second order isn't placed by accident. Once it is
-  // delivered or cancelled, the form comes back for the next one.
+  // An errand on screen, open or finished, is all the screen shows: no order form and no Create button, so a second
+  // order isn't placed by accident. The next one starts from Home, Services or "Order this again".
   const opening = p.opening != null;
-  const showForm = !hasActive && !opening;
+  const showForm = p.errand == null && !opening;
+  const fieldError = (field: OrderField) =>
+    p.error && p.errorField === field ? { error: p.error, revealOn: p.errorToken } : undefined;
   // Optional fields stay folded until wanted (or already filled), so the form asks less up front.
   const [showStore, setShowStore] = useState(() => form.pickupHint.trim() !== "");
   const [showProof, setShowProof] = useState(
@@ -249,6 +257,33 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
     });
     return () => sub.remove();
   }, [stepBack]);
+  const [showPromo, setShowPromo] = useState(false);
+  const tracker = p.errand ? (
+    <ErrandTracker
+      key="errand"
+      errand={p.errand}
+      receipt={p.receipt}
+      cancelling={p.cancelling}
+      onCancel={p.onCancelErrand}
+      onOpenReceipt={p.onOpenReceipt}
+      onOpenDropoffPhoto={p.onOpenDropoffPhoto}
+      handoff={p.handoff}
+      voucher={p.errandVoucher}
+      cancelReason={p.cancelReason ?? null}
+      riderName={p.riderName}
+      afterStatus={
+        p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state || p.problem?.state) ? (
+          <View key={p.errand.id} style={{ gap: space.md }}>
+            {p.rating?.state ? <RateRiderCard state={p.rating.state} onSubmit={p.rating.onSubmit} /> : null}
+            {p.suki?.state ? (
+              <SukiCard state={p.suki.state} onAdd={p.suki.onAdd} onManage={p.suki.onManage} />
+            ) : null}
+            {p.problem?.state ? <ProblemReportCard state={p.problem.state} onSubmit={p.problem.onSubmit} /> : null}
+          </View>
+        ) : null
+      }
+    />
+  ) : null;
   const paysStore = p.payment?.choice === SettlementMode.CustomerPaidSeller;
   const budgetHint =
     p.payment?.capHint ??
@@ -263,16 +298,19 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
 
   return (
     <AppScreen
+      pinHeader
       stickyColor={color.blue}
       refreshing={p.refreshing}
       // Up to a new error, or to a new errand: the form above it collapses, so
       // the old scroll offset would leave the page part-way down.
       // A new step starts at its top, like a new screen.
-      scrollToTopOn={p.errorToken ?? (hasActive ? p.errand?.id : step != null ? `step-${step}` : undefined)}
+      scrollToTopOn={(p.errorField ? null : p.errorToken) ?? p.errand?.id ?? (step != null ? `step-${step}` : undefined)}
       onRefresh={p.errand ? p.onRefreshStatus : undefined}
       header={
         <AppHeader
           tone="blue"
+          // One row, so the pinned part leaves room for the form and the keyboard.
+          compact
           eyebrow={p.padeliver ? "Delivery · Bogo City" : "Shop · Bogo City"}
           title={
             opening
@@ -281,7 +319,9 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
                 ? ORDER_STEP_TITLES[step]
                 : showForm
                   ? (p.padeliver ? "What are we picking up?" : "What do you need?")
-                  : "Request placed"
+                  : p.errand && p.errand.status !== ErrandStatus.AwaitingRider
+                    ? "Your errand"
+                    : "Request placed"
           }
           onBack={stepBack ?? p.onBack}
           right={
@@ -291,13 +331,13 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           }
         >
           {step != null ? (
-            <View style={{ marginBottom: step === 0 ? space.md : 0 }}>
+            <View style={{ marginBottom: step === 0 ? space.xl : 0 }}>
               <StepProgress steps={ORDER_STEPS} current={step} tone="blue" />
             </View>
           ) : null}
           {showForm && (step == null || step === 0) ? (
           <TextField
-            icon="search"
+            icon={p.padeliver ? "cube-outline" : "basket-outline"}
             value={form.description}
             onChangeText={form.onDescription}
             placeholder={p.padeliver ? "e.g. 1 small box of documents" : "e.g. 2 kg rice, 1 dozen eggs"}
@@ -311,8 +351,8 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               horizontal
               showsHorizontalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
-              style={{ marginHorizontal: -space.xl, marginTop: space.sm }}
-              contentContainerStyle={{ gap: space.xs, paddingHorizontal: space.xl }}
+              style={{ marginHorizontal: -space.xl, marginTop: space.md }}
+              contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.xl }}
             >
               {form.quickItems.map(({ item, added }) => (
                 <QuickItem key={item} label={item} added={added} onPress={() => form.onQuickItem?.(item)} />
@@ -340,7 +380,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         ) : undefined
       }
     >
-      {p.error ? <Notice key="error">{p.error}</Notice> : null}
+      {p.error && !p.errorField ? <Notice key="error">{p.error}</Notice> : null}
       {p.riderError ? <Notice key="rider-error">{p.riderError}</Notice> : null}
 
       {opening ? (
@@ -348,6 +388,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           {p.opening?.error ? (
             <EmptyState
               icon="cloud-offline-outline"
+              art={<NorteArt name="offline" size={160} label="" />}
               title="Couldn't load your errand"
               body={p.opening.error}
               action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={p.opening.onRetry} />}
@@ -362,43 +403,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         <BudgetRequestCard key="budget-request" {...p.budgetRequest} />
       ) : null}
 
-      {p.errand && !opening ? (
-        <Section key="errand" title="Your errand">
-          <ErrandTracker
-            errand={p.errand}
-            receipt={p.receipt}
-            cancelling={p.cancelling}
-            onCancel={p.onCancelErrand}
-            onOpenReceipt={p.onOpenReceipt}
-            onOpenDropoffPhoto={p.onOpenDropoffPhoto}
-            handoff={p.handoff}
-            voucher={p.errandVoucher}
-            cancelReason={p.cancelReason ?? null}
-            afterStatus={
-              p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state || p.problem?.state) ? (
-                <View key={p.errand.id} style={{ gap: space.md }}>
-                  {p.rating?.state ? <RateRiderCard state={p.rating.state} onSubmit={p.rating.onSubmit} /> : null}
-                  {p.suki?.state ? (
-                    <SukiCard state={p.suki.state} onAdd={p.suki.onAdd} onManage={p.suki.onManage} />
-                  ) : null}
-                  {p.problem?.state ? <ProblemReportCard state={p.problem.state} onSubmit={p.problem.onSubmit} /> : null}
-                </View>
-              ) : null
-            }
-          />
-        </Section>
-      ) : null}
-
-      {!opening && p.errand && p.onOrderAgain ? (
-        <KitButton
-          key="order-again"
-          variant="outline"
-          icon="refresh"
-          label="Order this again"
-          onPress={p.onOrderAgain}
-        />
-      ) : null}
-
+      {/* The one thing to do now comes first; the errand itself follows. */}
       {!opening && p.errand?.status === ErrandStatus.AwaitingRider ? (
         <Section
           key="riders"
@@ -423,6 +428,25 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             ] satisfies MapPin[]}
           />
         </Section>
+      ) : null}
+
+      {/* Under the rider list it needs a heading; on its own the screen title already says "Your errand". */}
+      {opening ? null : p.errand?.status === ErrandStatus.AwaitingRider ? (
+        <Section key="errand" title="Your errand">
+          {tracker}
+        </Section>
+      ) : (
+        tracker
+      )}
+
+      {!opening && p.errand && p.onOrderAgain ? (
+        <KitButton
+          key="order-again"
+          variant="outline"
+          icon="refresh"
+          label="Order this again"
+          onPress={p.onOrderAgain}
+        />
       ) : null}
 
       {showForm && p.pinnedSuki && (step == null || step === 0 || step === REVIEW_STEP) ? (
@@ -450,6 +474,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           onBudget={form.onBudget}
           budgetPresets={form.budgetPresets ?? []}
           budgetHint={budgetHint}
+          budgetError={fieldError("budget")}
         />
       ) : null}
       {stepper && step === 1 ? (
@@ -459,6 +484,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           dropoffPin={p.delivery.dropoffPin}
           landmark={form.dropoff}
           onLandmark={form.onDropoff}
+          landmarkError={fieldError("landmark")}
         />
       ) : null}
       {stepper && step === 2 ? (
@@ -469,6 +495,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           onStoreName={form.onPickupHint}
           store={stepper.store ?? null}
           payment={p.payment ? { choice: p.payment.choice, onChoice: p.payment.onChoice } : null}
+          payStoreNote={p.payment?.payStoreNote ?? null}
         />
       ) : null}
       {stepper && step === REVIEW_STEP ? (
@@ -492,7 +519,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: space.sm, paddingRight: space.xl, paddingVertical: space.xs }}
+          contentContainerStyle={{ gap: space.sm, paddingRight: space.xl }}
           style={{ marginHorizontal: -space.xl, paddingLeft: space.xl }}
           accessibilityRole="radiogroup"
         >
@@ -516,14 +543,6 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       ) : null}
 
       {longForm ? (
-        <Section key="promo" title="Have a promo code?">
-          <Card>
-            <PromoCodeField onApplied={p.delivery.onRetryQuote} />
-          </Card>
-        </Section>
-      ) : null}
-
-      {longForm ? (
       <Section key="details" title="Details">
         <Card>
           <View style={{ gap: space.lg }}>
@@ -540,7 +559,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             />
             )}
             {p.padeliver || !form.budgetPresets?.length ? null : (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }} accessibilityLabel="Quick budget">
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }} accessibilityLabel="Quick budget">
                 {form.budgetPresets.map((php) => (
                   <Chip
                     key={php}
@@ -551,15 +570,6 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
                 ))}
               </View>
             )}
-            <TextField
-              label="Drop-off landmark"
-              testID="request-dropoff-landmark"
-              icon="location-outline"
-              value={form.dropoff}
-              onChangeText={form.onDropoff}
-              placeholder="e.g. blue gate near Bogo Plaza"
-              hint="Helps your rider find the exact door."
-            />
             {!p.padeliver && !showStore ? (
               <KitButton variant="quiet" icon="storefront-outline" label="Add a store name (optional)" onPress={() => setShowStore(true)} />
             ) : (
@@ -572,6 +582,16 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               hint={p.padeliver ? "Who to meet or where to ask, so your rider finds it." : undefined}
             />
             )}
+            <TextField
+              label="Drop-off landmark"
+              testID="request-dropoff-landmark"
+              icon="location-outline"
+              value={form.dropoff}
+              onChangeText={form.onDropoff}
+              placeholder="e.g. blue gate near Bogo Plaza"
+              hint="Helps your rider find the exact door."
+              {...fieldError("landmark")}
+            />
           </View>
         </Card>
       </Section>
@@ -579,7 +599,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
 
       {longForm && !p.padeliver && p.payment ? (
         <Section key="payment" title="Paying for the items">
-          <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
+          <View style={{ gap: space.md }} accessibilityRole="radiogroup">
             <OptionCard
               icon="cash-outline"
               title="Rider pays, I pay the rider"
@@ -641,6 +661,26 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         </Section>
       ) : null}
 
+      {/* Optional, so it comes after everything the order needs. */}
+      {longForm && !showPromo ? (
+        <Card key="promo-closed" flush>
+          <ListRow
+            icon="pricetag-outline"
+            iconTone="coral"
+            label="Have a promo code?"
+            detail="Optional: it comes off your delivery fee."
+            divider={false}
+            onPress={() => setShowPromo(true)}
+          />
+        </Card>
+      ) : null}
+      {longForm && showPromo ? (
+        <Section key="promo" title="Have a promo code?">
+          <Card>
+            <PromoCodeField onApplied={p.delivery.onRetryQuote} />
+          </Card>
+        </Section>
+      ) : null}
     </AppScreen>
   );
 }

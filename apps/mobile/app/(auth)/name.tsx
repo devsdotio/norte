@@ -15,6 +15,7 @@ import { useAuth } from "@/lib/auth-context";
 import { completeCustomerProfile, profileGate } from "@/lib/customer-profile";
 import { haptics } from "@/lib/haptics";
 import { useSide } from "@/lib/side-context";
+import { useSignUpBack } from "@/lib/use-sign-up-back";
 import { useAdvance } from "@/lib/use-advance";
 
 /**
@@ -30,6 +31,7 @@ export default function NameScreen() {
   const { profile, profileLoading, profileError, refreshProfile } = useAuth();
   const { advance, stuck } = useAdvance("/(auth)/name");
   const { side } = useSide();
+  useSignUpBack(!editing);
 
   const [name, setName] = useState(editing ? (profile?.displayName ?? "") : "");
   const [agreed, setAgreed] = useState(false);
@@ -65,7 +67,6 @@ export default function NameScreen() {
   const askName = editing || (step?.name ?? true);
   const askConsent = !editing;
   const checked = validateCustomerName(name);
-  const ready = (!askName || checked.ok) && (!askConsent || agreed);
   const nameError = askName && nameTouched && !checked.ok ? checked.error : null;
 
   async function onRetry() {
@@ -80,9 +81,12 @@ export default function NameScreen() {
   }
 
   async function onContinue() {
-    if (completing || saving || !ready) return;
-    if (askName && !checked.ok) {
-      setError(checked.error);
+    if (completing || saving) return;
+    // Say what's missing: the name under its field, the consent above the button.
+    setNameTouched(true);
+    const needsConsent = askConsent && !agreed;
+    if ((askName && !checked.ok) || needsConsent) {
+      setError(needsConsent ? "Tick the box to agree to the privacy notice." : null);
       return;
     }
     setError(null);
@@ -124,6 +128,7 @@ export default function NameScreen() {
 
   return (
     <AuthShell
+      form
       completing={completing}
       progress={progress}
       heroBack={editing ? { label: "Account", onPress: leave } : undefined}
@@ -145,7 +150,7 @@ export default function NameScreen() {
             icon={editing ? "checkmark" : "arrow-forward"}
             onPress={() => void onContinue()}
             loading={saving}
-            disabled={!ready || waiting}
+            disabled={waiting}
           />
         </>
       }
@@ -196,7 +201,13 @@ export default function NameScreen() {
 
           {askConsent ? (
             <View style={styles.consent}>
-              <ConsentBox checked={agreed} onChange={setAgreed} />
+              <ConsentBox
+                checked={agreed}
+                onChange={(next) => {
+                  setAgreed(next);
+                  if (error) setError(null);
+                }}
+              />
               <Pressable
                 accessibilityRole="link"
                 accessibilityHint="Opens the privacy notice."

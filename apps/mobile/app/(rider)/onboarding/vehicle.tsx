@@ -117,6 +117,8 @@ export default function RiderVehicleScreen() {
   );
   const [errors, setErrors] = useState<VehicleDetailErrors>({});
   const [error, setError] = useState<string | null>(null);
+  // A new object per failed check, so the same field is scrolled to again.
+  const [reveal, setReveal] = useState<{ field: VehicleDetailField } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   // ADR-021: every tier photographs its unit here; ops reads make, model and
@@ -235,6 +237,7 @@ export default function RiderVehicleScreen() {
       return;
     }
 
+    setReveal(null);
     if (!photoDone) {
       setError("Take a photo of your unit to continue.");
       return;
@@ -248,6 +251,8 @@ export default function RiderVehicleScreen() {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       setError("Check the highlighted fields.");
+      const first = [...requiredFields, ...OPTIONAL_VEHICLE_FIELDS].find((field) => nextErrors[field]);
+      setReveal(first ? { field: first } : null);
       return;
     }
 
@@ -320,6 +325,7 @@ export default function RiderVehicleScreen() {
           placeholder="Choose the expiry date"
           hint="As printed on your license."
           error={errors[field]}
+          revealOn={reveal?.field === field ? reveal : undefined}
         />
       );
     }
@@ -345,6 +351,7 @@ export default function RiderVehicleScreen() {
         spellCheck={false}
         maxLength={KYC_VEHICLE_TEXT_MAX_CHARS}
         error={errors[field]}
+        revealOn={reveal?.field === field ? reveal : undefined}
         returnKeyType={i === list.length - 1 ? "done" : "next"}
       />
     );
@@ -353,6 +360,7 @@ export default function RiderVehicleScreen() {
   return (
     <AppScreen
       {...header}
+      scrollToTopOn={reveal ? null : error}
       bottomBar={
         <BottomBar>
           <KitButton

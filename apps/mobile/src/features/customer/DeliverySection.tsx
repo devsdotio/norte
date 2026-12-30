@@ -2,7 +2,7 @@ import { PHASE1_BOGO, centavosToPhp, formatDistance, type LatLng } from "@norte/
 import { useMemo } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-import { Card, KitButton, ListRow, OptionCard, color, radius, space, type } from "@/components/kit";
+import { Card, Icon, IconTile, KitButton, ListRow, OptionCard, SummaryRow, color, radius, space, type } from "@/components/kit";
 import type { DeliveryQuote } from "@/lib/delivery-quote";
 import type { MapPin } from "@/features/map/map-html";
 import { NorteMap } from "@/features/map/NorteMap";
@@ -36,9 +36,23 @@ export function DeliverySection(p: DeliverySectionProps) {
     return list;
   }, [p.dropoffPin, p.storeMode, p.storePin]);
 
+  const pickupRow =
+    p.storeMode === "pin" ? (
+      <ListRow
+        icon={p.padeliver ? "cube" : "storefront"}
+        label={p.padeliver ? (p.storePin ? "Pickup pinned" : "Pin the pickup") : p.storePin ? "Store pinned" : "Pin the store"}
+        detail={
+          p.storePin ? "Tap to move the pin" : p.padeliver ? "Where your rider picks it up" : "Where your rider buys"
+        }
+        onPress={p.onPickStore}
+      />
+    ) : null;
+
   return (
     <Card>
       <View style={{ gap: space.md }}>
+        {/* Pickup before drop-off: the order the rider goes in. */}
+        {p.padeliver ? pickupRow : null}
         <ListRow
           icon="location"
           iconTone="coral"
@@ -66,16 +80,7 @@ export function DeliverySection(p: DeliverySectionProps) {
         </View>
         )}
 
-        {p.storeMode === "pin" ? (
-          <ListRow
-            icon={p.padeliver ? "cube" : "storefront"}
-            label={p.padeliver ? (p.storePin ? "Pickup pinned" : "Pin the pickup") : p.storePin ? "Store pinned" : "Pin the store"}
-            detail={
-              p.storePin ? "Tap to move the pin" : p.padeliver ? "Where your rider picks it up" : "Where your rider buys"
-            }
-            onPress={p.onPickStore}
-          />
-        ) : null}
+        {p.padeliver ? null : pickupRow}
 
         {pins.length > 0 ? (
           <NorteMap
@@ -127,30 +132,37 @@ export function FeeLine(p: DeliverySectionProps) {
   return (
     <View style={styles.feeBox} accessibilityLiveRegion="polite">
       <View style={styles.feeRow}>
-        <Text style={styles.feeLabel}>Delivery fee</Text>
+        <IconTile icon="bicycle" tone="white" />
+        <Text style={[styles.feeLabel, { flex: 1 }]}>Delivery fee</Text>
         <Text style={styles.feeValue}>
           {p.quote.fareBasis === "rider_store_dropoff" ? `from ${fee}` : fee}
         </Text>
       </View>
       {p.quote.discountCentavos > 0 ? (
-        <View style={styles.feeRow}>
-          <Text style={styles.feeLabel}>{discountLabel(p.quote.voucherKind)}</Text>
-          <Text style={styles.feeLabel}>−{peso(centavosToPhp(p.quote.discountCentavos))}</Text>
-        </View>
+        <SummaryRow
+          icon="pricetag-outline"
+          saving
+          label={discountLabel(p.quote.voucherKind)}
+          value={`−${peso(centavosToPhp(p.quote.discountCentavos))}`}
+        />
       ) : null}
       {p.quote.serviceFeeCentavos > 0 ? (
-        <View style={styles.feeRow}>
-          <Text style={styles.feeLabel}>Service fee</Text>
-          <Text style={styles.feeLabel}>{peso(centavosToPhp(p.quote.serviceFeeCentavos))}</Text>
-        </View>
+        <SummaryRow icon="add-circle-outline" label="Service fee" value={peso(centavosToPhp(p.quote.serviceFeeCentavos))} />
       ) : null}
-      <Text style={styles.muted}>
-        {p.quote.fareBasis === "rider_store_dropoff"
-          ? `${distance}plus each rider's distance to the ${p.padeliver ? "pickup" : "store"}. You'll see each rider's fee before you pick.`
-          : p.quote.distanceMeters != null
-            ? `${distance}${p.padeliver ? "pickup" : "store"} to your drop-off. Fixed once you order.`
-            : "Any nearby store. Fixed once you order."}
-      </Text>
+      <View style={styles.noteRow}>
+        <Icon
+          name={p.quote.fareBasis === "rider_store_dropoff" ? "information-circle-outline" : "lock-closed-outline"}
+          size={16}
+          color={color.textMuted}
+        />
+        <Text style={styles.muted}>
+          {p.quote.fareBasis === "rider_store_dropoff"
+            ? `${distance}plus each rider's distance to the ${p.padeliver ? "pickup" : "store"}. You'll see each rider's fee before you pick.`
+            : p.quote.distanceMeters != null
+              ? `${distance}${p.padeliver ? "pickup" : "store"} to your drop-off. Fixed once you order.`
+              : "Any nearby store. Fixed once you order."}
+        </Text>
+      </View>
       {p.quote.serviceFeeCentavos > 0 ? (
         <Text style={styles.muted}>The service fee is for your budget and goes to your rider.</Text>
       ) : null}
@@ -159,15 +171,16 @@ export function FeeLine(p: DeliverySectionProps) {
 }
 
 const styles = StyleSheet.create({
-  storeChoice: { gap: space.sm },
+  storeChoice: { gap: space.md },
   preview: { height: 160, borderRadius: radius.md },
   feeBox: {
-    gap: space.xs,
+    gap: space.sm,
     padding: space.md,
     borderRadius: radius.md,
     backgroundColor: color.lavenderSoft,
   },
-  feeRow: { flexDirection: "row", alignItems: "center", gap: space.sm, justifyContent: "space-between" },
+  feeRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+  noteRow: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
   loadingRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   feeLabel: { ...type.label, color: color.text },
   feeValue: { ...type.section, color: color.text },

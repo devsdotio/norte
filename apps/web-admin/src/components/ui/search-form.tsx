@@ -1,4 +1,4 @@
-import { Search, SearchX } from "lucide-react";
+import { Search } from "lucide-react";
 import Link from "next/link";
 
 import { buttonClass } from "@/components/ui/button";
@@ -59,7 +59,7 @@ export function SearchForm({
 export function NoMatches({ action, children }: { action: string; children: React.ReactNode }) {
   return (
     <EmptyState
-      icon={SearchX}
+      art="iconFinding"
       title="No matches"
       action={
         <Link href={action} className={buttonClass("outline", "sm")}>

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
+import { useRevealField } from "./AppScreen";
 import { Icon, type IconName } from "./Icon";
 import { color, font, radius, space, type } from "./theme";
 
@@ -14,6 +15,10 @@ type TextFieldProps = TextInputProps & {
   hint?: string;
   /** Validation message; replaces the hint and turns the border red. */
   error?: string;
+  /** A button beside the box, e.g. "Apply"; the label and message keep the full width. */
+  action?: React.ReactNode;
+  /** Each new value scrolls to this field and focuses it, e.g. when a form's error is about it. */
+  revealOn?: unknown;
 };
 
 export function TextField({
@@ -23,6 +28,8 @@ export function TextField({
   tone = "light",
   hint,
   error,
+  action,
+  revealOn,
   multiline,
   onFocus,
   onBlur,
@@ -31,40 +38,51 @@ export function TextField({
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const dark = tone === "dark";
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const reveal = useRevealField();
+  useEffect(() => {
+    if (!revealOn || !input.current) return;
+    reveal?.(input.current);
+    input.current.focus();
+  }, [revealOn, reveal]);
 
   return (
     <View>
       {label ? <Text style={styles.label}>{label}</Text> : null}
-      <View
-        style={[
-          styles.box,
-          dark ? styles.boxDark : styles.boxLight,
-          multiline && styles.boxMultiline,
-          focused && styles.boxFocused,
-          error ? styles.boxError : null,
-        ]}
-      >
-        {icon ? (
-          <Icon name={icon} size={18} color={dark ? color.onGraphiteMuted : color.textMuted} />
-        ) : null}
-        {prefix ? <Text style={[styles.prefix, dark && { color: color.white }]}>{prefix}</Text> : null}
-        <TextInput
-          placeholderTextColor={dark ? color.onGraphiteMuted : color.textSubtle}
-          selectionColor={color.coral}
-          accessibilityLabel={label ?? props.placeholder}
-          multiline={multiline}
-          textAlignVertical={multiline ? "top" : "center"}
-          {...props}
-          onFocus={(e) => {
-            setFocused(true);
-            onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            setFocused(false);
-            onBlur?.(e);
-          }}
-          style={[styles.input, dark && { color: color.white }, multiline && styles.inputMultiline, style]}
-        />
+      <View style={styles.row}>
+        <View
+          style={[
+            styles.box,
+            dark ? styles.boxDark : styles.boxLight,
+            multiline && styles.boxMultiline,
+            focused && styles.boxFocused,
+            error ? styles.boxError : null,
+          ]}
+        >
+          {icon ? (
+            <Icon name={icon} size={18} color={dark ? color.onGraphiteMuted : color.textMuted} />
+          ) : null}
+          {prefix ? <Text style={[styles.prefix, dark && { color: color.white }]}>{prefix}</Text> : null}
+          <TextInput
+            ref={input}
+            placeholderTextColor={dark ? color.onGraphiteMuted : color.textSubtle}
+            selectionColor={color.coral}
+            accessibilityLabel={label ?? props.placeholder}
+            multiline={multiline}
+            textAlignVertical={multiline ? "top" : "center"}
+            {...props}
+            onFocus={(e) => {
+              setFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              setFocused(false);
+              onBlur?.(e);
+            }}
+            style={[styles.input, dark && { color: color.white }, multiline && styles.inputMultiline, style]}
+          />
+        </View>
+        {action}
       </View>
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
@@ -84,7 +102,12 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     marginBottom: space.sm,
   },
+  row: {
+    flexDirection: "row",
+    gap: space.sm,
+  },
   box: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,

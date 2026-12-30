@@ -1,4 +1,4 @@
-import { CircleAlert, CreditCard, History, Hourglass, Inbox, ListChecks, Scale, SearchX, Wallet } from "lucide-react";
+import { CircleAlert, CreditCard, History, Hourglass, Scale, Wallet } from "lucide-react";
 import Link from "next/link";
 
 import { AdminHeader } from "@/components/admin/header";
@@ -133,7 +133,7 @@ export default async function TopupsPage({
                 error={loadError}
                 empty={
                   pending.length === 0 ? (
-                    <EmptyState icon={Inbox} title="No top-ups waiting">New requests from riders show up here.</EmptyState>
+                    <EmptyState art="pay" title="No top-ups waiting">New requests from riders show up here.</EmptyState>
                   ) : null
                 }
               >
@@ -154,7 +154,7 @@ export default async function TopupsPage({
                   description="PayMongo confirmed a different amount, currency or reference, so nothing is credited until you decide. Credit adds the amount PayMongo says was paid; Close adds nothing."
                   error={onlineError}
                   empty={
-                    inReview.length === 0 ? <EmptyState icon={ListChecks} title="No payments to review" /> : null
+                    inReview.length === 0 ? <EmptyState art="verified" title="No payments to review" /> : null
                   }
                 >
                   <TopupsInReviewTable rows={inReview} />
@@ -164,7 +164,7 @@ export default async function TopupsPage({
                     icon={Scale}
                     title="Reconciliation findings"
                     description="Differences the daily check found between PayMongo and Norte. Fix the credit on the Riders page if needed, then resolve the finding with a note."
-                    empty={findings.length === 0 ? <EmptyState icon={Scale} title="Nothing to reconcile" /> : null}
+                    empty={findings.length === 0 ? <EmptyState art="verified" title="Nothing to reconcile" /> : null}
                   >
                     <ReconciliationItemsTable rows={findings} />
                   </ListCard>
@@ -185,9 +185,9 @@ export default async function TopupsPage({
                 toolbar={<OnlineFilterForm filter={filter} maxDay={manilaDay(now)} />}
                 empty={
                   online.length > 0 ? null : filtered ? (
-                    <EmptyState icon={SearchX} title="No payments match">Change the status or day, or clear the filter.</EmptyState>
+                    <EmptyState art="iconFinding" title="No payments match">Change the status or day, or clear the filter.</EmptyState>
                   ) : (
-                    <EmptyState icon={CreditCard} title="No PayMongo payments yet">Payments riders start in the app show up here.</EmptyState>
+                    <EmptyState art="pay" title="No PayMongo payments yet">Payments riders start in the app show up here.</EmptyState>
                   )
                 }
               >
@@ -206,7 +206,7 @@ export default async function TopupsPage({
                 error={loadError}
                 empty={
                   reviewed.length === 0 ? (
-                    <EmptyState icon={History} title="Nothing reviewed yet">Approved and rejected top-ups show up here.</EmptyState>
+                    <EmptyState art="empty" title="Nothing reviewed yet">Approved and rejected top-ups show up here.</EmptyState>
                   ) : null
                 }
               >

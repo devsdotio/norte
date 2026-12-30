@@ -3,6 +3,7 @@ import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { ScrollView, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -84,8 +85,8 @@ export default function CustomerHomeScreen() {
   return (
     <AppScreen
       stickyColor={color.blue}
-      // Logo row + a strip of the map stay pinned at the top while the page scrolls.
-      headerPinnedHeight={176}
+      // Only the logo row stays pinned while the page scrolls, as on rider Home.
+      headerPinnedHeight={72}
       header={
         <AppHeader
           tone="blue"
@@ -107,9 +108,11 @@ export default function CustomerHomeScreen() {
           </HomeMapWindow>
         </AppHeader>
       }
-      // Always above the tab bar: riders are ready now, book one.
+      // Always above the tab bar: riders are ready, book one. Not on hold: the server refuses a new errand (F1.2).
       bottomBar={
-        <HomeMapReady summary={nearby.summary} onBook={(kind) => router.push(`/request?kind=${kind}` as Href)} />
+        profile?.onHold ? undefined : (
+          <HomeMapReady summary={nearby.summary} onBook={(kind) => router.push(`/request?kind=${kind}` as Href)} />
+        )
       }
     >
       {profile?.onHold ? <OnHoldNotice key="on-hold" /> : null}
@@ -135,6 +138,7 @@ export default function CustomerHomeScreen() {
           <Card>
             <EmptyState
               icon="cloud-offline-outline"
+              art={<NorteArt name="offline" size={160} label="" />}
               title="Stores didn't load"
               body={directory.error}
               action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={directory.reload} />}
@@ -144,6 +148,7 @@ export default function CustomerHomeScreen() {
           <Card>
             <EmptyState
               icon="storefront-outline"
+              art={<NorteArt name="empty" size={180} label="" />}
               title={category ? "No stores listed in this category yet" : "No stores listed yet"}
               body="Describe the errand and a rider will find it."
               action={
@@ -168,7 +173,7 @@ export default function CustomerHomeScreen() {
             snapToInterval={STORE_CARD_WIDTH + space.md}
             snapToAlignment="start"
             style={{ marginHorizontal: -space.xl }}
-            contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm }}
+            contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl }}
           >
             {stores.map((s) => (
               <StoreCard

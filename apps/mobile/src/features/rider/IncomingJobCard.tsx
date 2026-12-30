@@ -1,8 +1,8 @@
-import { doorGoodsCentavos } from "@norte/shared";
+import { commissionOnDeliveryCentavos, doorGoodsCentavos, riderJobPayCentavos } from "@norte/shared";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import { Card, KitButton, Notice, StatusPill, color, space, type } from "@/components/kit";
+import { Card, KitButton, Notice, StatusPill, space } from "@/components/kit";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 import { fetchRiderErrandDiscount, riderSplitLabel } from "@/lib/vouchers";
 
@@ -10,6 +10,7 @@ import { formatCountdown } from "./catalog";
 import { CustomerLine } from "./CustomerLine";
 import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
+import { JobTitle } from "./JobTitle";
 import { newCustomerSpendLine } from "./over-cap";
 
 import { ErrandItemPhotos } from "@/features/shared/ItemPhotos";
@@ -70,7 +71,7 @@ export function IncomingJobCard({
     doorGoodsCentavos({ kind: job.kind, settlementMode: job.settlementMode, goodsCentavos: job.estimatedGoodsCentavos }) > 0;
 
   return (
-    <Card style={{ gap: space.md }}>
+    <Card style={{ gap: space.lg }}>
       <View style={styles.top}>
         <StatusPill
           icon={expired ? "close-circle" : urgent ? "alarm-outline" : "timer-outline"}
@@ -90,18 +91,16 @@ export function IncomingJobCard({
         <StatusPill
           size="lg"
           tone="success"
-          label={`+${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
-          accessibilityLabel={`You earn ${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+          label={`+${peso(riderJobPayCentavos(job))}`}
+          accessibilityLabel={`You earn ${peso(riderJobPayCentavos(job))} after Norte's commission`}
         />
       </View>
 
-      <Text style={styles.title} numberOfLines={3}>
-        {job.description ?? (isPadeliver ? "Delivery request" : "Shop request")}
-      </Text>
+      <JobTitle job={job} />
       {/* F2.1 — what the customer photographed (the item or their list), before the rider decides. */}
       {isPadeliver ? null : <ErrandItemPhotos errandId={job.id} />}
 
-      <View style={{ gap: space.sm }}>
+      <View style={{ gap: space.md }}>
         <CustomerLine customer={customer} />
         {/* Money facts as pills: the budget, who pays the store, and the new-customer cap, read in one line. */}
         <View style={styles.facts}>
@@ -133,13 +132,16 @@ export function IncomingJobCard({
             />
           ) : null}
         </View>
+        {split ? (
+          <JobInfo icon="wallet-outline">
+            {`Before Norte's ${peso(commissionOnDeliveryCentavos(job.deliveryFeeCentavos))} commission`}
+          </JobInfo>
+        ) : null}
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
         {job.pickupHint ? (
           <JobInfo icon={isPadeliver ? "cube-outline" : "storefront-outline"}>{job.pickupHint}</JobInfo>
         ) : null}
       </View>
-
-      <JobMap job={job} height={150} />
 
       {busy ? <Notice tone="info">Finish your current job before you accept another. You can decline this one.</Notice> : null}
       {error ? <Notice>{error}</Notice> : null}
@@ -161,6 +163,9 @@ export function IncomingJobCard({
           />
         </View>
       </View>
+
+      {/* After the buttons: the request has a timer, so Accept comes first. */}
+      <JobMap job={job} height={150} />
     </Card>
   );
 }
@@ -175,10 +180,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: space.sm,
-  },
-  title: {
-    ...type.section,
-    color: color.text,
   },
   actions: {
     flexDirection: "row",

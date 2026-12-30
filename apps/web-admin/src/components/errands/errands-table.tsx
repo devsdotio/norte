@@ -162,7 +162,7 @@ export function ErrandsTable({
 }) {
   if (rows.length === 0) {
     return (
-      <EmptyState icon={ClipboardList} title="No errands yet">
+      <EmptyState art="empty" title="No errands yet">
         Customer requests from the mobile app appear here.
       </EmptyState>
     );

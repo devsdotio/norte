@@ -89,6 +89,8 @@ Both devs run the same local tools, so use them before opening or grepping files
 9. **Never break what works:** add tests for new behaviour; edit an existing test only when its behaviour was deliberately changed, and log it in `docs/team/TEST_CHANGES.md` (`docs/TESTING.md`).
 10. **Claim before you build:** put your feature ID on `docs/team/WORKBOARD.md` before starting, so the other dev doesn't duplicate it.
 11. **PRs go to `staging`:** branch from `origin/staging` and open every PR with `--base staging`. Only a `staging` → `main` PR merges into `main` (ADR-052).
+12. **Commit and PR messages** follow `CONTRIBUTING.md`: `type(scope): what changed`, and a PR says what changes, what was
+    checked and what was not.
 
 ## Commands
 

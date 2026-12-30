@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
   Card,
   EmptyState,
+  IconTile,
   KitButton,
   Section,
   StatusPill,
@@ -61,6 +63,7 @@ export default function VouchersScreen() {
 
   return (
     <AppScreen
+      pinHeader
       stickyColor={color.blue}
       refreshing={refreshing}
       onRefresh={() => void load(false)}
@@ -82,6 +85,7 @@ export default function VouchersScreen() {
         <Card key="error">
           <EmptyState
             icon="cloud-offline-outline"
+            art={<NorteArt name="offline" size={160} label="" />}
             title="Couldn't load your vouchers"
             body={loadError}
             action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={() => void load(false)} />}
@@ -95,6 +99,7 @@ export default function VouchersScreen() {
         <Card key="empty">
           <EmptyState
             icon="pricetag-outline"
+            art={<NorteArt name="empty" size={180} label="" />}
             title="No vouchers yet"
             body="Vouchers come off your delivery fee. You get them as a new customer, after a delivery, on every 10th order, and from Norte promo codes."
           />
@@ -128,14 +133,17 @@ function VoucherRow({ voucher: v }: { voucher: MyVoucher }) {
   return (
     <Card>
       <View style={styles.top}>
+        <IconTile icon="pricetag-outline" tone={usable ? "success" : "muted"} />
         <View style={styles.info}>
           <Text style={[styles.name, !usable && styles.faded]}>{voucherTitle(v)}</Text>
           {detail ? <Text style={styles.detail}>{detail}</Text> : null}
         </View>
-        <StatusPill
-          label={voucherStatusLabel(v.status, v.expiresAt)}
-          tone={v.status === "reserved" ? "info" : usable ? "success" : "muted"}
-        />
+        <View>
+          <StatusPill
+            label={voucherStatusLabel(v.status, v.expiresAt)}
+            tone={v.status === "reserved" ? "info" : usable ? "success" : "muted"}
+          />
+        </View>
       </View>
     </Card>
   );

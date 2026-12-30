@@ -87,11 +87,11 @@ Figtree from ADR-020 stays). Palette: `packages/shared/src/brand/tokens.ts`.
 colour by role (`uiColor`, AA-checked in tests), status tones (`uiTone`, `status-tones.ts`), spacing, radii,
 the Figtree ramp, motion (`uiMotion`: durations, easings, springs, stagger) and the soft-3D look — bevelled
 depth (`uiDepth`) and top-lit sheens (`uiSheen`). Mobile reads them in `apps/mobile/src/components/kit/theme.ts`
-(Android drops blurred layers for frame rate); web-admin turns them into Tailwind utilities in
+(all but depth and sheens); web-admin turns them into Tailwind utilities in
 `apps/web-admin/tailwind.config.ts` (`text-ink-muted`, `bg-surface-card`, `shadow-rim`, `border-field`,
 `duration-fast`, `animate-rise-in`, …) with admin twins of the kit in `src/components/ui/` (Button, Badge, Notice,
 EmptyState, ReasonField, SearchForm, TableFrame). **The admin is flat (ADR-061):** no `uiDepth` or `uiSheen`, one
-hairline edge; **the mobile app is flat too (ADR-065)**: white surfaces use the kit's `edge`; only the sign-in screens still use `depth` and `sheen`. Don't hard-code a hex, shadow, duration or easing in an app — add a token.
+hairline edge; **the mobile app is flat too (ADR-065)**: white surfaces use the kit's `edge`, sign-in included. Don't hard-code a hex, shadow, duration or easing in an app — add a token.
 
 Motion: feedback ≤ 100 ms, transitions ≤ 320 ms, entrances ≤ 360 ms, travel ≤ 10 px; everything respects the OS
 reduced-motion setting.

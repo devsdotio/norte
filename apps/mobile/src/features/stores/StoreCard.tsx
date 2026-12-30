@@ -29,7 +29,7 @@ export function StoreCard({
     <View style={styles.wrap}>
       <Card flush onPress={onPress} accessibilityLabel={`${store.name}, ${kind}${popular ? ", popular" : ""}${store.note ? `, ${store.note}` : ""}`}
       >
-        <StoreBanner tone={look.tone} icon={look.icon} height={92} rounded />
+        <StoreBanner icon={look.icon} height={92} rounded />
         <View style={styles.body}>
           <View style={styles.titleRow}>
             <Text style={styles.name} numberOfLines={1}>
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
   },
   body: {
     paddingHorizontal: space.md,
-    paddingVertical: space.md - 2,
+    paddingVertical: space.md,
     gap: 2,
   },
   titleRow: {

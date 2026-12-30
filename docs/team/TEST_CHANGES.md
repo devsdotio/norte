@@ -9,6 +9,8 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2026-12-29 · `apps/mobile/src/lib/phone.test.ts` · "hides the middle digits" · the Code step now shows the whole number so a typo is easy to spot (auth audit); `maskPhoneE164` is replaced by `formatPhoneE164`, tested by "shows the whole number in groups".
+
 - 2026-12-28 · `packages/shared/src/domain/account-deletion.test.ts` · "are the codes account_delete returns, and the Edge Function passes on" · reads the live `account_delete` in `20260119090000_account_delete_refuses_on_hold.sql` instead of the first one (`20260106090000`), which lacks the new `customer_on_hold` code; assertions unchanged
 - 2026-12-28 · `supabase/tests/account_deletion.test.sql` · setup only (no assertion changed) · the hand-inserted welcome voucher is now also counted in `reward_budget_months.committed_centavos`, as `voucher_issue` would: since `20260117090000` deleting the account releases it, which would go below 0 on a fresh database otherwise.
 

@@ -107,7 +107,7 @@ export function AppProblems({ result, env }: { result: SentryResult; env: Sentry
           <p className="text-sm font-semibold text-ink">{sentrySummary(result.problems, result.capped)}</p>
           <p className="text-xs text-ink-muted">Read from Sentry at {manilaClock(result.readAt)} Manila.</p>
           {result.problems.length === 0 ? (
-            <EmptyState title="Nothing to fix">New crashes and errors show up here within a minute or two.</EmptyState>
+            <EmptyState art="verified" title="Nothing to fix">New crashes and errors show up here within a minute or two.</EmptyState>
           ) : (
             <ul className="mt-3 divide-y divide-line">
               {result.problems.map((p) => (

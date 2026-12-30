@@ -25,10 +25,10 @@ export function SukiStrip({ sukis, onBook }: SukiStripProps) {
       horizontal
       showsHorizontalScrollIndicator={false}
       decelerationRate="fast"
-      snapToInterval={CARD_WIDTH + space.sm}
+      snapToInterval={CARD_WIDTH + space.md}
       snapToAlignment="start"
       style={{ marginHorizontal: -space.xl }}
-      contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.xl, paddingVertical: space.sm }}
+      contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl }}
     >
       {sortSukis(sukis).map((suki) => (
         <SukiTile key={suki.riderId} suki={suki} onBook={() => onBook(suki)} />
@@ -99,8 +99,8 @@ function SukiTile({ suki, onBook }: { suki: Suki; onBook: () => void }) {
 const styles = StyleSheet.create({
   card: {
     width: CARD_WIDTH,
-    gap: space.sm,
-    padding: space.md,
+    gap: space.md,
+    padding: space.lg,
     borderRadius: radius.lg,
     backgroundColor: color.card,
     boxShadow: edge,

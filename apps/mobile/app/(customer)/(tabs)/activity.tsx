@@ -2,6 +2,7 @@ import { ErrandStatus, RequestKind, centavosToPhp, isErrandOpen } from "@norte/s
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 
+import { NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -111,6 +112,7 @@ export default function ActivityScreen() {
 
   return (
     <AppScreen
+      pinHeader
       stickyColor={color.blue}
       refreshing={refreshing}
       onRefresh={() => void load(false)}
@@ -122,6 +124,7 @@ export default function ActivityScreen() {
         <Card key="empty">
           <EmptyState
             icon="receipt-outline"
+            art={<NorteArt name="empty" size={180} label="" />}
             title="No errands yet"
             body="Requests you make show up here with their status and receipt."
             action={

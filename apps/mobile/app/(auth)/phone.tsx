@@ -1,7 +1,7 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { brandColors } from "@norte/shared";
 import { useCallback, useState } from "react";
-import { Keyboard, Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, Text } from "react-native";
 
 import { AuthShell, STEP_COMPLETE_MS, authStepsFor } from "@/components/auth-shell";
 import { font } from "@/components/kit";
@@ -9,6 +9,7 @@ import { Button, ErrorText, Field } from "@/components/ui";
 import { consumeSignOutReason } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
 import { haptics } from "@/lib/haptics";
+import { phoneDigitsNeeded } from "@/lib/phone";
 import { useSide } from "@/lib/side-context";
 
 /** What the screen says for each side (F1.14); "order" until the person chose. */
@@ -21,7 +22,7 @@ const COPY = {
   },
   rider: {
     headline: "Run errands,\nearn nearby.",
-    tag: "Shop and Delivery jobs in Bogo City.",
+    tag: "Shop and Delivery jobs in Bogo.",
     heroArt: "job",
     change: "Want to order instead?",
   },
@@ -62,9 +63,7 @@ export default function PhoneScreen() {
       setError(result.error);
       return;
     }
-    // Close the keyboard while the step completes, so the next step opens
-    // without it (the code screen waits for a tap on the digit boxes).
-    Keyboard.dismiss();
+    // The keyboard stays up: the code screen focuses its boxes straight away.
     setCompleting(true);
     await new Promise((resolve) => setTimeout(resolve, STEP_COMPLETE_MS));
     router.push({
@@ -75,19 +74,19 @@ export default function PhoneScreen() {
 
   const missingConfig = params.config === "missing" || !supabaseConfigured;
   const digits = phone.replace(/\D/g, "");
+  const needed = phoneDigitsNeeded(digits);
 
   return (
     <AuthShell
       completing={completing}
-      // A PH mobile is 10 digits after +63 (11 when typed with a leading 0).
-      progress={digits.length / (digits.startsWith("0") ? 11 : 10)}
+      progress={digits.length / needed}
       tag={copy.tag}
       headline={copy.headline}
+      heroArt={copy.heroArt}
       steps={authStepsFor(side)}
       step={0}
       title="Sign in"
       subtitle="Enter your mobile number and we'll text you a code. New here? The same code creates your account."
-      heroArt={copy.heroArt}
       footnote="Your number is only used to sign you in and to reach you during an errand."
       footnoteIcon="lock-closed-outline"
     >
@@ -109,7 +108,7 @@ export default function PhoneScreen() {
         textContentType="telephoneNumber"
         autoComplete="tel"
         returnKeyType="send"
-        onSubmitEditing={() => digits.length >= 10 && !missingConfig && !loading && onSend()}
+        onSubmitEditing={() => digits.length >= needed && !missingConfig && !loading && onSend()}
         editable={!missingConfig}
       />
       {error ? <ErrorText>{error}</ErrorText> : null}
@@ -119,7 +118,7 @@ export default function PhoneScreen() {
         icon="arrow-forward"
         onPress={onSend}
         loading={loading}
-        disabled={missingConfig || digits.length < 10}
+        disabled={missingConfig || digits.length < needed}
       />
       <Pressable
         accessibilityRole="button"

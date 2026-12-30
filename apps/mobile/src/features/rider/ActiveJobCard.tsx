@@ -8,6 +8,7 @@ import {
   isChatOpen,
   nextRiderStatus,
   reportablePins,
+  riderJobPayCentavos,
   riderReleasable,
   type PinKind,
 } from "@norte/shared";
@@ -16,6 +17,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import {
   Card,
+  Icon,
   KitButton,
   Notice,
   StatusPill,
@@ -26,6 +28,7 @@ import {
   color,
   space,
   type,
+  type IconName,
 } from "@/components/kit";
 import { OtpField } from "@/components/otp-field";
 import { MessageButton } from "@/features/chat/MessageButton";
@@ -36,6 +39,7 @@ import { ADVANCE_LABEL, STATUS_LABEL, jobStepFor, jobSteps } from "./catalog";
 import { CustomerLine } from "./CustomerLine";
 import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
+import { JobTitle } from "./JobTitle";
 import { newCustomerSpendLine } from "./over-cap";
 import { ReceiptSheet } from "./ReceiptSheet";
 
@@ -191,23 +195,18 @@ export function ActiveJobCard({
 
   return (
     <Card style={{ gap: space.lg }}>
-      <View style={{ gap: space.sm }}>
+      <View style={{ gap: space.md }}>
         {/* Status, and what the rider earns in a price pill: the same top row as the incoming card. */}
         <View style={styles.top}>
           <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
           <StatusPill
             size="lg"
             tone="success"
-            label={`+${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
-            accessibilityLabel={`You earn ${peso(job.deliveryFeeCentavos + job.serviceFeeCentavos)}`}
+            label={`+${peso(riderJobPayCentavos(job))}`}
+            accessibilityLabel={`You earn ${peso(riderJobPayCentavos(job))} after Norte's commission`}
           />
         </View>
-        <Text style={styles.title} numberOfLines={3}>
-          {job.description ?? (isPabili ? "Shop request" : "Delivery request")}
-        </Text>
-        {/* F2.1 — the customer's photos, kept at hand while shopping. */}
-        {isPabili ? <ErrandItemPhotos errandId={job.id} /> : null}
-        <CustomerLine customer={customer} />
+        <JobTitle job={job} />
         {/* Money to keep in mind on this job, as pills: what to collect at the door and the new-customer cap. */}
         {(job.status !== ErrandStatus.InTransit && estCollect != null) || job.goodsCapCentavos != null ? (
           <View style={styles.facts}>
@@ -231,25 +230,13 @@ export function ActiveJobCard({
         ) : null}
         <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
         {!isPabili && job.pickupHint ? <JobInfo icon="cube-outline">{job.pickupHint}</JobInfo> : null}
-        {sellerProof ? (
-          <JobInfo icon="receipt-outline">
-            {sellerProof.note ? `Seller paid: ${sellerProof.note}` : "The customer added the seller's payment screenshot."}
-          </JobInfo>
-        ) : null}
-        {sellerProof?.onOpenScreenshot ? (
-          <KitButton variant="quiet" icon="image-outline" label="View payment screenshot" onPress={sellerProof.onOpenScreenshot} />
-        ) : null}
       </View>
-
-      {isChatOpen(job.status) ? <MessageButton errandId={job.id} /> : null}
-
-      <JobMap job={job} navigate />
 
       <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />
 
       {isPabili && job.status === ErrandStatus.Purchasing ? (
         <View style={styles.stage}>
-          <Text style={styles.stageTitle}>Shopping</Text>
+          <StageTitle icon="basket-outline">Shopping</StageTitle>
           <Text style={styles.stageHint}>
             {receipt.photoAttached
               ? "Receipt photo taken. Enter the total to head out."
@@ -270,7 +257,7 @@ export function ActiveJobCard({
       ) : job.status === ErrandStatus.InTransit && door.arrivedAt == null ? (
         // ADR-051: "I'm here" within 200 m of the pin tells the customer to get their code ready.
         <View style={styles.stage}>
-          <Text style={styles.stageTitle}>Delivering</Text>
+          <StageTitle icon="bicycle-outline">Delivering</StageTitle>
           <Text style={styles.stageHint}>
             At the customer&apos;s door? Tap I&apos;m here so they know you&apos;ve arrived.
           </Text>
@@ -290,12 +277,12 @@ export function ActiveJobCard({
           {/* High-value orders only (ADR-050, decided 2026-12-20): every other drop-off is photo + swipe. */}
           {!door.codeRequired ? null : door.codeState === "ok" ? (
             <>
-              <Text style={styles.stageTitle}>Handoff code</Text>
+              <StageTitle icon="key-outline">Handoff code</StageTitle>
               <JobInfo icon="checkmark-circle">Code checked. Hand over the items and collect.</JobInfo>
             </>
           ) : (
             <>
-              <Text style={styles.stageTitle}>Handoff code</Text>
+              <StageTitle icon="key-outline">Handoff code</StageTitle>
               <Text style={styles.stageHint}>Ask the customer for the 4-digit code in their Norte app.</Text>
               <OtpField
                 tone="light"
@@ -315,7 +302,7 @@ export function ActiveJobCard({
               Reported to Norte. Keep the items safe; Norte will contact you about what to do.
             </Notice>
           ) : null}
-          <Text style={styles.stageTitle}>Drop-off photo</Text>
+          <StageTitle icon="camera-outline" next>Drop-off photo</StageTitle>
           <Text style={styles.stageHint}>
             Photograph the items at the door, without faces. It&apos;s needed before you collect.
           </Text>
@@ -327,7 +314,7 @@ export function ActiveJobCard({
             loading={dropoff.busy}
             disabled={dropoff.busy || locked}
           />
-          <Text style={styles.stageTitle}>Cash at the door</Text>
+          <StageTitle icon="cash-outline" next>Cash at the door</StageTitle>
           {settle.dueCentavos == null ? (
             // A rider-fronted Pabili whose receipt total isn't read: fees alone would be too little to collect.
             <View style={{ gap: space.sm }}>
@@ -394,6 +381,24 @@ export function ActiveJobCard({
         </>
       ) : null}
 
+      {/* Details after the stage: the next step is what the rider opens this card for. */}
+      <View style={styles.details}>
+        {/* F2.1 — the customer's photos, kept at hand while shopping. */}
+        {isPabili ? <ErrandItemPhotos errandId={job.id} /> : null}
+        <CustomerLine customer={customer} />
+        {sellerProof ? (
+          <JobInfo icon="receipt-outline">
+            {sellerProof.note ? `Seller paid: ${sellerProof.note}` : "The customer added the seller's payment screenshot."}
+          </JobInfo>
+        ) : null}
+        {sellerProof?.onOpenScreenshot ? (
+          <KitButton variant="quiet" icon="image-outline" label="View payment screenshot" onPress={sellerProof.onOpenScreenshot} />
+        ) : null}
+        {isChatOpen(job.status) ? <MessageButton errandId={job.id} /> : null}
+      </View>
+
+      <JobMap job={job} navigate />
+
       {/* The exits come after the stage's main action, so the one button the rider needs every time stays first. */}
       {canReportWrongPin(job.status) && pinsLeft.length > 0 ? (
         <KitButton
@@ -423,6 +428,16 @@ export function ActiveJobCard({
         </View>
       ) : null}
     </Card>
+  );
+}
+
+/** What this stage asks for, with its icon. `next` sets it apart from the step above. */
+function StageTitle({ icon, next, children }: { icon: IconName; next?: boolean; children: string }) {
+  return (
+    <View style={[styles.stageHead, next && { marginTop: space.sm }]}>
+      <Icon name={icon} size={20} color={color.blue} />
+      <Text style={styles.stageTitle}>{children}</Text>
+    </View>
   );
 }
 
@@ -472,15 +487,15 @@ function CashAtDoor({
     <>
       <View>
         {isPabili && settle.receiptGoodsCentavos > 0 ? (
-          <SummaryRow label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} />
+          <SummaryRow icon="receipt-outline" label="Receipt goods" value={peso(settle.receiptGoodsCentavos)} />
         ) : null}
-        <SummaryRow label="Delivery" value={peso(job.deliveryFeeCentavos)} />
-        {voucher > 0 ? <SummaryRow label="Customer voucher" value={`−${peso(voucher)}`} /> : null}
-        {job.serviceFeeCentavos > 0 ? <SummaryRow label="Service fee" value={peso(job.serviceFeeCentavos)} /> : null}
-        <SummaryRow strong label="Collect" value={peso(settle.dueCentavos)} />
+        <SummaryRow icon="bicycle-outline" label="Delivery" value={peso(job.deliveryFeeCentavos)} />
+        {voucher > 0 ? <SummaryRow icon="pricetag-outline" label="Customer voucher" value={`−${peso(voucher)}`} /> : null}
+        {job.serviceFeeCentavos > 0 ? <SummaryRow icon="add-circle-outline" label="Service fee" value={peso(job.serviceFeeCentavos)} /> : null}
+        <SummaryRow icon="cash-outline" strong label="Collect" value={peso(settle.dueCentavos)} />
         {voucher > 0 ? (
           <Text style={styles.voucherNote}>
-            You still earn {peso(job.deliveryFeeCentavos)}: {peso(job.deliveryFeeCentavos - voucher)} cash +{" "}
+            You still get the full {peso(job.deliveryFeeCentavos)} delivery fee: {peso(job.deliveryFeeCentavos - voucher)} cash +{" "}
             {peso(voucher)} Norte credit.
           </Text>
         ) : null}
@@ -521,15 +536,22 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: space.sm,
   },
-  title: {
-    ...type.section,
-    color: color.text,
-  },
   stage: {
     gap: space.md,
     paddingTop: space.lg,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: color.border,
+  },
+  details: {
+    gap: space.md,
+    paddingTop: space.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.border,
+  },
+  stageHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
   },
   stageTitle: {
     ...type.label,

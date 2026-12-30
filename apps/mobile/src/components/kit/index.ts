@@ -20,6 +20,7 @@ export {
 } from "./Feedback";
 export { FloatingTabBar, type TabItem } from "./FloatingTabBar";
 export { Icon, type IconName } from "./Icon";
+export { IconTile } from "./IconTile";
 export { KitButton } from "./KitButton";
 export { ListRow } from "./ListRow";
 export { LogoMark } from "./logo";
@@ -30,4 +31,4 @@ export { SwipeButton } from "./SwipeButton";
 export { TextField } from "./TextField";
 export { Toast } from "./Toast";
 export { FadeIn, useReducedMotion, usePressDepth, usePulse } from "./motion";
-export { TOUCH, color, depth, edge, font, radius, sheen, space, type, withAlpha } from "./theme";
+export { TOUCH, color, edge, font, radius, space, type, withAlpha } from "./theme";

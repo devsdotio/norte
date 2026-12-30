@@ -11,6 +11,7 @@ import {
   problemPhotoPath,
   orderDescription,
   formatPlace,
+  haversineMeters,
   isErrandOpen,
   nextPaymentChoice,
   newCustomerGoodsLimit,
@@ -27,15 +28,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Linking } from "react-native";
 
 import { CATEGORIES } from "@/features/customer/catalog";
+import { riderLostMessage } from "@/features/customer/rider-lost";
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
 import type { DraftItemPhoto, DropoffSource } from "@/features/customer/order/OrderSteps";
 import {
   REVIEW_STEP,
   firstIncompleteStep,
+  orderStepField,
   orderStepIssue,
   stepAfter,
   stepBefore,
   type OrderDraft,
+  type OrderField,
   type OrderStep,
   placeNeedsReview,
 } from "@/features/customer/order/order-steps";
@@ -53,6 +57,7 @@ import { useCustomerPlace } from "@/lib/customer-place-context";
 import {
   fetchCustomerTrust,
   newCustomerCapHint,
+  newCustomerOverCapHint,
   type CustomerTrust,
   type PabiliPaymentChoice,
 } from "@/lib/customer-trust";
@@ -189,7 +194,7 @@ export default function PabiliRequestScreen() {
       live = false;
     };
   }, [params.storeId, pickStore]);
-  const [picking, setPicking] = useState<"dropoff" | "pickup" | null>(null);
+  const [picking, setPicking] = useState<"dropoff" | "saved" | "pickup" | null>(null);
   const [quote, setQuote] = useState<DeliveryQuote | null>(null);
   const [quoting, setQuoting] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -198,10 +203,11 @@ export default function PabiliRequestScreen() {
   const [busy, setBusy] = useState(false);
   // Each error gets a fresh token, so the screen scrolls up to it even when the
   // same message is shown again.
-  const [errorState, setErrorState] = useState<{ message: string; token: number } | null>(null);
+  const [errorState, setErrorState] = useState<{ message: string; token: number; field: OrderField | null } | null>(null);
   const error = errorState?.message ?? null;
   const setError = useCallback(
-    (message: string | null) => setErrorState(message ? { message, token: Date.now() } : null),
+    (message: string | null, field: OrderField | null = null) =>
+      setErrorState(message ? { message, token: Date.now(), field } : null),
     [],
   );
   // An error is about the form as it was when Create was tapped: once the
@@ -343,6 +349,7 @@ export default function PabiliRequestScreen() {
     dropoffLandmark: dropoff,
     storeMode,
     storePin,
+    paysStore: paymentChoice === SettlementMode.CustomerPaidSeller,
     photoCount: photos.length,
     photosPending: photos.some((ph) => ph.status === "uploading")
       ? "uploading"
@@ -396,13 +403,16 @@ export default function PabiliRequestScreen() {
     const issue = orderStepIssue(step, draft);
     if (issue) {
       haptics.error();
-      setError(issue.message);
+      setError(issue.message, orderStepField(step, draft));
       return;
     }
     haptics.tap();
     setError(null);
-    setStep(stepAfter(step, returnToReview));
-    setReturnToReview(false);
+    // An edit can open another question (a bigger budget now needs a store): answer it before the review.
+    const next = stepAfter(step, returnToReview);
+    const target = next === REVIEW_STEP ? firstIncompleteStep(draft) : next;
+    setStep(target);
+    setReturnToReview(next === REVIEW_STEP && target !== REVIEW_STEP);
   }
 
   function onStepBack() {
@@ -431,10 +441,14 @@ export default function PabiliRequestScreen() {
   }
 
   function onSavedDropoff() {
-    if (!place?.location) return;
+    if (!place) return;
+    setDropoff(savedDropoff);
+    if (!place.location) {
+      setPicking("saved");
+      return;
+    }
     setDropoffPin(place.location);
     setDropoffSource("saved");
-    setDropoff(savedDropoff);
   }
 
   async function onHereDropoff() {
@@ -454,8 +468,11 @@ export default function PabiliRequestScreen() {
     haptics.tap();
     setDropoffPin({ lat: fix.coords.lat, lng: fix.coords.lng });
     setDropoffSource("here");
-    // The saved place's landmark doesn't describe where the customer is now.
-    if (dropoff === savedDropoff) setDropoff("");
+    // The saved place's landmark describes where the customer is now only when they are there.
+    const atSaved =
+      place?.location != null &&
+      haversineMeters(place.location, { lat: fix.coords.lat, lng: fix.coords.lng }) <= PHASE1_BOGO.shortTripMeters;
+    if (dropoff === savedDropoff && !atSaved) setDropoff("");
   }
 
   /** "Order again": the same items, budget, drop-off, store and payment; the fee is quoted again. */
@@ -495,6 +512,7 @@ export default function PabiliRequestScreen() {
         dropoffLandmark: errand.dropoffLandmark,
         storeMode: errand.pickupPoint ? "pin" : "any",
         storePin: errand.pickupPoint,
+        paysStore: errand.settlementMode === SettlementMode.CustomerPaidSeller,
       }),
     );
   }
@@ -606,12 +624,8 @@ export default function PabiliRequestScreen() {
     const before = lastStatusRef.current;
     lastStatusRef.current = errand ? { id: errand.id, status: errand.status } : null;
     if (!errand || errand.status !== ErrandStatus.AwaitingRider) return;
-    if (
-      before?.id === errand.id &&
-      (before.status === ErrandStatus.Confirmed || before.status === ErrandStatus.PickingUp)
-    ) {
-      setHandedBack("Your rider can't do this errand. Pick another one.");
-    }
+    const lost = before?.id === errand.id ? riderLostMessage(before.status) : null;
+    if (lost) setHandedBack(lost);
     void loadRiders(errand);
   }, [created?.id, created?.status, loadRiders]);
 
@@ -883,6 +897,24 @@ export default function PabiliRequestScreen() {
     return null;
   }
 
+  // ADR-045 — who is on the way: the rider's short name, given by the server only once they accepted.
+  const activeRiderId =
+    created && isErrandOpen(created.status) && created.status !== ErrandStatus.AwaitingRider && created.status !== ErrandStatus.AwaitingConfirm
+      ? (created.riderId ?? null)
+      : null;
+  const [activeRider, setActiveRider] = useState<{ riderId: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!activeRiderId) return;
+    let live = true;
+    void fetchSukiStates([activeRiderId]).then((states) => {
+      const name = states.get(activeRiderId)?.shortName;
+      if (live && name) setActiveRider({ riderId: activeRiderId, name });
+    });
+    return () => {
+      live = false;
+    };
+  }, [activeRiderId]);
+
   // F9.5 — the delivered errand's rider: their name, errands together, and whether they can be saved as suki.
   const deliveredRiderId = deliveredId ? (created?.riderId ?? null) : null;
   useEffect(() => {
@@ -1025,7 +1057,7 @@ export default function PabiliRequestScreen() {
       return;
     }
     if (!landmark) {
-      setError("Add a drop-off landmark so your rider can find the exact door.");
+      setError("Add a drop-off landmark so your rider can find the exact door.", "landmark");
       return;
     }
 
@@ -1096,7 +1128,7 @@ export default function PabiliRequestScreen() {
       haptics.error();
       setReturnToReview(true);
       setStep(missing.step);
-      setError(missing.message);
+      setError(missing.message, orderStepField(missing.step, draft));
       return;
     }
 
@@ -1117,7 +1149,7 @@ export default function PabiliRequestScreen() {
       return;
     }
     if (!landmark) {
-      setError("Add a drop-off landmark so your rider can find the exact door.");
+      setError("Add a drop-off landmark so your rider can find the exact door.", "landmark");
       return;
     }
 
@@ -1263,7 +1295,11 @@ export default function PabiliRequestScreen() {
             setChoiceTouched(true);
             setPaymentChoice(choice);
           },
-          capHint: trust && goodsLimit !== null ? newCustomerCapHint(trust.settings) : null,
+          capHint: trust && goodsLimit !== null ? (overLimit ? newCustomerOverCapHint : newCustomerCapHint)(trust.settings) : null,
+          payStoreNote:
+            trust && overLimit && paymentChoice === SettlementMode.CustomerPaidSeller
+              ? newCustomerOverCapHint(trust.settings)
+              : null,
         }}
         form={{
           description,
@@ -1313,6 +1349,7 @@ export default function PabiliRequestScreen() {
         refreshing={refreshing}
         error={error}
         errorToken={errorState?.token}
+        errorField={errorState?.field}
         riderError={riderError ?? (created?.status === ErrandStatus.AwaitingRider ? (handedBack ?? sukiMiss) : null)}
         budgetRequest={
           budgetRequest && created
@@ -1336,6 +1373,7 @@ export default function PabiliRequestScreen() {
         onOpenReceipt={() => void onOpenReceipt()}
         onOpenDropoffPhoto={dropoffProof ? () => void onOpenDropoffPhoto() : undefined}
         handoff={handoff && created && handoff.errandId === created.id ? handoff : null}
+        riderName={activeRiderId && activeRider?.riderId === activeRiderId ? activeRider.name : null}
         onSelectRider={(id) => void onSelectRider(id)}
         onReloadRiders={() => created && void loadRiders(created)}
         fastest={
@@ -1390,7 +1428,8 @@ export default function PabiliRequestScreen() {
                 },
                 categoryLabel: CATEGORIES.find((c) => c.value === category)?.label ?? "Other",
                 dropoff: {
-                  savedLabel: place?.location ? savedDropoff : null,
+                  savedLabel: place ? savedDropoff : null,
+                  savedNeedsPin: place != null && !place.location,
                   source: dropoffSource,
                   onSaved: onSavedDropoff,
                   onHere: () => void onHereDropoff(),
@@ -1425,7 +1464,7 @@ export default function PabiliRequestScreen() {
       />
       <PinPickerModal
         visible={picking != null}
-        kind={picking ?? "dropoff"}
+        kind={picking === "pickup" ? "pickup" : "dropoff"}
         title={picking === "pickup" ? (padeliver ? "Pin the pickup" : "Pin the store") : "Pin your drop-off"}
         initial={picking === "pickup" ? (storePin ?? dropoffPin) : dropoffPin}
         onClose={() => setPicking(null)}
@@ -1440,7 +1479,7 @@ export default function PabiliRequestScreen() {
           }
           else {
             setDropoffPin(point);
-            setDropoffSource("map");
+            setDropoffSource(picking === "saved" ? "saved" : "map");
           }
           setPicking(null);
         }}

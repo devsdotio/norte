@@ -6,14 +6,13 @@ import { useSupportContact } from "@/lib/support-contact";
 
 function Buttons({ actions, compact }: { actions: SupportAction[]; compact?: boolean }) {
   return (
-    <View style={[styles.row, compact && styles.compact]}>
+    <View style={[styles.stack, compact && styles.compact]}>
       {actions.map((action) => (
         <KitButton
           key={action.kind}
-          flex
           variant="outline"
           icon={action.kind === "call" ? "call-outline" : "chatbubbles-outline"}
-          label={action.kind === "call" ? "Call Norte" : "Message on Facebook"}
+          label={action.kind === "call" ? "Call Norte" : "Facebook"}
           onPress={() => void Linking.openURL(action.url)}
         />
       ))}
@@ -22,7 +21,7 @@ function Buttons({ actions, compact }: { actions: SupportAction[]; compact?: boo
 }
 
 /**
- * F7.4 — "Call Norte" and/or "Message on Facebook", from ops' support contact (admin Settings).
+ * F7.4 — "Call Norte" and/or "Facebook" (opens a message), from ops' support contact (admin Settings).
  * Shows nothing until a value is set, so a screen can always include it.
  */
 export function ContactNorte({ compact = false }: { compact?: boolean }) {
@@ -46,7 +45,8 @@ export function HelpSection() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.md },
-  compact: { marginTop: space.sm },
+  // Stacked: side by side, "Message on Facebook" does not fit its button on a 360-wide phone.
+  stack: { gap: space.md, marginTop: space.lg },
+  compact: { marginTop: space.md },
   copy: { ...type.body, color: color.text },
 });

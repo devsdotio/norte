@@ -1,6 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { NorteArt } from "@/components/art";
 import { EmptyState, KitButton, color, space } from "@/components/kit";
 
 /**
@@ -23,6 +24,7 @@ export function ProfileRetry({
       <View style={styles.body} accessibilityLiveRegion="polite">
         <EmptyState
           icon="cloud-offline-outline"
+          art={<NorteArt name="offline" size={160} label="" />}
           title="We couldn't load your account"
           body={message ?? "Check your internet and try again."}
         />

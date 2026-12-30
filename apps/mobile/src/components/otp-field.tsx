@@ -2,6 +2,7 @@ import { brandColors, graphiteColors } from "@norte/shared";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, Pressable, StyleSheet, TextInput, View } from "react-native";
 
+import { focusInput } from "./focus-input";
 import { useReducedMotion } from "./kit/motion";
 import { color, font } from "./kit/theme";
 
@@ -50,7 +51,7 @@ export function OtpField({
 
   return (
     <Pressable
-      onPress={() => inputRef.current?.focus()}
+      onPress={() => focusInput(inputRef.current)}
       accessibilityLabel={`${label}, ${length} digits`}
       style={styles.root}
     >
@@ -160,8 +161,6 @@ const styles = StyleSheet.create({
     backgroundColor: graphiteColors.raised,
     alignItems: "center",
     justifyContent: "center",
-    // Recessed like the other fields on the sheet.
-    boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 -1px 0 rgba(255, 255, 255, 0.04)",
   },
   cellFilled: {
     borderColor: graphiteColors.textMuted,
@@ -169,15 +168,13 @@ const styles = StyleSheet.create({
   cellLight: {
     borderColor: color.border,
     backgroundColor: color.muted,
-    // Flat: only sign-in keeps the recessed cells.
-    boxShadow: "none",
   },
   cellFilledLight: {
     borderColor: color.text,
   },
   cellActive: {
     borderColor: brandColors.sunsetCoral,
-    boxShadow: "inset 0 2px 6px rgba(0, 0, 0, 0.35), 0 0 0 3px rgba(255, 122, 89, 0.18)",
+    boxShadow: "0 0 0 3px rgba(255, 122, 89, 0.18)",
   },
   cellActiveLight: {
     boxShadow: "none",

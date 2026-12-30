@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
 
-import { KitButton, TextField, space } from "@/components/kit";
+import { KitButton, TextField } from "@/components/kit";
 import { haptics } from "@/lib/haptics";
 import { applyPromoCode } from "@/lib/vouchers";
 
@@ -29,34 +28,30 @@ export function PromoCodeField({ onApplied }: { onApplied?: () => void }) {
   }
 
   return (
-    <View style={styles.box}>
-      <TextField
-        label="Promo code"
-        icon="pricetag-outline"
-        value={code}
-        onChangeText={(t) => {
-          setCode(t);
-          setDone(false);
-        }}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        maxLength={16}
-        error={error}
-        hint={done ? "Added. The best voucher comes off your delivery fee." : undefined}
-        returnKeyType="done"
-        onSubmitEditing={() => code.trim().length >= 4 && !busy && void apply()}
-      />
-      <KitButton
-        variant="outline"
-        label="Apply"
-        loading={busy}
-        disabled={busy || code.trim().length < 4}
-        onPress={() => void apply()}
-      />
-    </View>
+    <TextField
+      label="Promo code"
+      icon="pricetag-outline"
+      value={code}
+      onChangeText={(t) => {
+        setCode(t);
+        setDone(false);
+        setError(undefined);
+      }}
+      autoCapitalize="characters"
+      autoCorrect={false}
+      maxLength={16}
+      error={error}
+      hint={done ? "Added. The best voucher comes off your delivery fee." : undefined}
+      returnKeyType="done"
+      onSubmitEditing={() => code.trim().length >= 4 && !busy && void apply()}
+      action={
+        <KitButton
+          label="Apply"
+          loading={busy}
+          disabled={busy || code.trim().length < 4}
+          onPress={() => void apply()}
+        />
+      }
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  box: { gap: space.sm },
-});
