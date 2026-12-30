@@ -37,7 +37,6 @@ export function ReleaseJobDialog({ job, busy, onSubmit, onClose }: ReleaseJobDia
   return (
     <Dialog
       visible={job != null}
-      icon="return-up-back-outline"
       title="Give this job back?"
       body="The customer picks another rider. Your cash and credit for this job come back to you. Norte sees the reason you choose."
       onDismiss={busy ? undefined : onClose}
@@ -59,6 +58,7 @@ export function ReleaseJobDialog({ job, busy, onSubmit, onClose }: ReleaseJobDia
           {RIDER_RELEASE_REASONS.map((r) => (
             <OptionCard
               key={r}
+              compact
               icon={REASON_ICON[r]}
               title={RIDER_RELEASE_REASON_LABELS[r]}
               selected={reason === r}

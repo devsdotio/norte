@@ -13,6 +13,7 @@ import {
   KitButton,
   Notice,
   StatusPill,
+  TOUCH,
   color,
   font,
   radius,
@@ -25,15 +26,15 @@ import { fetchMySukis, setSuki, type Suki } from "@/lib/suki";
 import { goBack } from "@/lib/go-back";
 
 /**
- * F9.5 — the customer's suki riders (ADR-045): who's available now and book one directly. Removing is kept out
- * of the way: press and hold a card to show Remove. Riders get here only after 3 errands together, and only by
+ * F9.5 — the customer's suki riders (ADR-045): who's available now and book one directly. Each card
+ * has a small Remove button, which asks first. Riders get here only after 3 errands together, and only by
  * the customer's choice.
  */
 export default function SukisScreen() {
   const [sukis, setSukis] = useState<Suki[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  // The one card showing Remove (press and hold); another hold or Keep closes it.
+  // The one card asking "Remove?"; Keep closes it.
   const [removingId, setRemovingId] = useState<string | null>(null);
 
   const load = useCallback(async (quiet: boolean) => {
@@ -109,10 +110,6 @@ export default function SukisScreen() {
               }}
             />
           ))}
-          <View style={styles.tip}>
-            <Icon name="hand-left-outline" size={14} color={color.textMuted} />
-            <Text style={styles.tipText}>Press and hold a card to remove a suki.</Text>
-          </View>
         </View>
       )}
     </AppScreen>
@@ -152,82 +149,83 @@ function SukiRow({
   }
 
   return (
-    <Pressable
-      onLongPress={onToggleRemove}
-      delayLongPress={400}
-      accessibilityHint="Press and hold to remove from your suki"
-      accessibilityActions={[{ name: "longpress", label: showRemove ? "Hide remove" : "Remove from suki" }]}
-      onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === "longpress") onToggleRemove();
-      }}
-      style={({ pressed }) => [pressed && !showRemove && styles.holding]}
-    >
-      <Card style={showRemove ? styles.cardRemoving : undefined}>
-        <View style={styles.top}>
-          <View style={styles.avatar}>
-            <Icon name={tier.icon} size={22} color={color.graphite} />
-          </View>
-          <View style={styles.info}>
-            <Text style={styles.name} numberOfLines={1}>
-              {name}
-            </Text>
-            <Text style={styles.detail}>
-              {tier.label} · {errandsTogetherLabel(suki.errandsTogether)}
-            </Text>
-          </View>
-          <StatusPill
-            label={sukiAvailabilityLabel(suki.availability)}
-            tone={available ? "blue" : "muted"}
-            icon={available ? "ellipse" : undefined}
-          />
+    <Card style={showRemove ? styles.cardRemoving : undefined}>
+      <View style={styles.top}>
+        <View style={styles.avatar}>
+          <Icon name={tier.icon} size={22} color={color.graphite} />
         </View>
+        <View style={styles.info}>
+          <Text style={styles.name} numberOfLines={1}>
+            {name}
+          </Text>
+          <Text style={styles.detail}>
+            {tier.label} · {errandsTogetherLabel(suki.errandsTogether)}
+          </Text>
+        </View>
+        <StatusPill
+          label={sukiAvailabilityLabel(suki.availability)}
+          tone={available ? "blue" : "muted"}
+          icon={available ? "ellipse" : undefined}
+        />
+      </View>
 
-        {error ? <Notice>{error}</Notice> : null}
+      {error ? <Notice>{error}</Notice> : null}
 
-        {showRemove ? (
-          <FadeIn>
-            <View style={styles.removeBox}>
-              <Text style={styles.removeText}>
-                {`Remove ${name} from your suki? They won't be told. You can save them again from any errand they deliver to you.`}
-              </Text>
-              <View style={styles.removeActions}>
-                <KitButton
-                  variant="danger"
-                  icon="trash-outline"
-                  label={`Remove ${first}`}
-                  onPress={() => void remove()}
-                  loading={removing}
-                />
-                <KitButton variant="quiet" label="Keep" onPress={onToggleRemove} disabled={removing} />
-              </View>
-            </View>
-          </FadeIn>
-        ) : (
-          <View style={styles.book}>
-            {available ? (
+      {showRemove ? (
+        <FadeIn>
+          <View style={styles.removeBox}>
+            <Text style={styles.removeText}>
+              {`Remove ${name} from your suki? They won't be told. You can save them again from any errand they deliver to you.`}
+            </Text>
+            <View style={styles.removeActions}>
               <KitButton
-                variant="accent"
-                icon="heart"
-                label={`Book ${first}`}
-                onPress={() => router.push(`/request?suki=${suki.riderId}` as Href)}
+                variant="danger"
+                icon="trash-outline"
+                label={`Remove ${first}`}
+                onPress={() => void remove()}
+                loading={removing}
               />
-            ) : (
-              <Text style={styles.wait}>
-                {suki.availability === "busy"
-                  ? `${first} is on a job right now. You can book them once they're free.`
-                  : `${first} is offline right now. They show as available when they're back.`}
-              </Text>
-            )}
+              <KitButton variant="quiet" label="Keep" onPress={onToggleRemove} disabled={removing} />
+            </View>
           </View>
-        )}
-      </Card>
-    </Pressable>
+        </FadeIn>
+      ) : (
+        <View style={styles.book}>
+          {available ? (
+            <KitButton
+              variant="accent"
+              flex
+              icon="heart"
+              label={`Book ${first}`}
+              onPress={() => router.push(`/request?suki=${suki.riderId}` as Href)}
+            />
+          ) : (
+            <Text style={styles.wait}>
+              {suki.availability === "busy"
+                ? `${first} is on a job right now. You can book them once they're free.`
+                : `${first} is offline right now. They show as available when they're back.`}
+            </Text>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${name} from your suki`}
+            onPress={onToggleRemove}
+            style={({ pressed }) => [styles.remove, pressed && { opacity: 0.6 }]}
+          >
+            <Icon name="trash-outline" size={20} color={color.textMuted} />
+          </Pressable>
+        </View>
+      )}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  holding: {
-    transform: [{ scale: 0.99 }],
+  remove: {
+    width: TOUCH,
+    height: TOUCH,
+    alignItems: "center",
+    justifyContent: "center",
   },
   cardRemoving: {
     borderWidth: 1.5,
@@ -261,12 +259,15 @@ const styles = StyleSheet.create({
     color: color.textMuted,
   },
   book: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
     marginTop: space.md,
   },
   wait: {
     ...type.caption,
+    flex: 1,
     color: color.textMuted,
-    textAlign: "center",
     paddingVertical: space.sm,
   },
   removeBox: {
@@ -283,16 +284,5 @@ const styles = StyleSheet.create({
   // Like kit Dialog actions: the chosen action first, the way out below it.
   removeActions: {
     gap: space.sm,
-  },
-  tip: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingHorizontal: space.lg,
-  },
-  tipText: {
-    ...type.caption,
-    color: color.textMuted,
   },
 });

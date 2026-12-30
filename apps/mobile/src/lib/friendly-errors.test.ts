@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { friendlyError, orderPhotoError } from "./friendly-errors";
+import { friendlyError, orderPhotoError, riderAcceptError } from "./friendly-errors";
 
 describe("friendlyError", () => {
   it("turns connection and sign-in failures into plain words", () => {
@@ -180,5 +180,32 @@ describe("friendlyError — Pay with GCash (F6.3)", () => {
     expect(friendlyError("Object not found", "fallback")).toBe("This photo is no longer available.");
     expect(orderPhotoError("Object not found")).toMatch(/kept for 90 days/);
     expect(orderPhotoError("Not authenticated")).toBe(friendlyError("Not authenticated"));
+  });
+});
+
+describe("riderAcceptError", () => {
+  it("tells the rider what to do, never to pick another rider", () => {
+    for (const token of [
+      "insufficient float to accept",
+      "rider insufficient float for this job",
+      "rider insufficient credit for this job",
+      "rider not online",
+      "rider location is out of date",
+      "rider is outside this errand zone",
+      "rider does not accept pabili",
+      "rider already has an active errand",
+      "confirm window expired",
+      "errand not awaiting confirm",
+      "This rider gave this errand back.",
+    ]) {
+      expect(riderAcceptError(token)).toMatch(/\byou\b|\byour\b|\bthis request\b|go online/i);
+      expect(riderAcceptError(token)).not.toMatch(/pick another|that rider|this rider|send the request/i);
+    }
+    expect(riderAcceptError("insufficient float to accept")).toMatch(/cash on hand/i);
+  });
+
+  it("leaves everything else to friendlyError", () => {
+    expect(riderAcceptError("This errand was already taken.")).toBe("This errand was already taken.");
+    expect(riderAcceptError("Network request failed")).toBe(friendlyError("Network request failed"));
   });
 });

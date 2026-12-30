@@ -19,7 +19,7 @@ export default function AccountScreen() {
   return (
     <AppScreen stickyColor={color.blue} header={<AppHeader tone="blue" eyebrow="Norte customer" title="Account" />}>
       {profile?.onHold ? <OnHoldNotice key="on-hold" /> : null}
-      <Section key="profile" title="Your name">
+      <Section key="profile" title="Your profile">
         <Card flush>
           <ListRow
             icon="person-outline"
@@ -28,27 +28,15 @@ export default function AccountScreen() {
             right={<Text style={styles.edit}>Edit</Text>}
             accessibilityHint="Edit your name"
             onPress={() => router.push({ pathname: "/(auth)/name", params: { edit: "1" } })}
-            divider={false}
           />
-        </Card>
-      </Section>
-      <Section key="suki" title="Your suki">
-        <Card flush>
           <ListRow
             icon="heart-outline"
-            iconTone="coral"
             label="Suki riders"
             detail="Riders you saved to book directly."
             onPress={() => router.push("/sukis")}
-            divider={false}
           />
-        </Card>
-      </Section>
-      <Section key="vouchers" title="Vouchers">
-        <Card flush>
           <ListRow
             icon="pricetag-outline"
-            iconTone="coral"
             label="Your vouchers"
             detail="Discounts on your delivery fee, and promo codes."
             onPress={() => router.push("/vouchers" as Href)}

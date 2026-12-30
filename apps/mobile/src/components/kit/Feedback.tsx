@@ -175,8 +175,8 @@ function StepLabels({
             ? { left: -STEP_NODE / 2, textAlign: "left" as const }
             : i === lastIndex
               ? { right: -STEP_NODE / 2, textAlign: "right" as const }
-              : // Inner padding keeps a gap to the neighbours: a tight label wraps instead of touching.
-                { left: `${i * slot - slot / 2}%` as const, textAlign: "center" as const, paddingHorizontal: 8 };
+              : // Inner padding keeps a gap to the neighbours; small enough that "Documents" fits at 360 wide.
+                { left: `${i * slot - slot / 2}%` as const, textAlign: "center" as const, paddingHorizontal: 4 };
         return (
           <Text
             key={name}

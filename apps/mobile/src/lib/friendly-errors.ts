@@ -115,6 +115,26 @@ export function friendlyError(message: string | null | undefined, fallback: stri
   return IS_DEV ? raw : fallback;
 }
 
+/** Refusals of the rider's own Accept (F2.3, F2.8). The customer gets the same tokens when picking a rider, worded for them above. */
+const ACCEPT_REFUSALS: readonly [RegExp, string][] = [
+  [/insufficient float/i,
+    "You don't have enough cash on hand for this job. If you're carrying more, update it in Account."],
+  [/insufficient credit/i, "You don't have enough commission credit for this job. Top up, then accept."],
+  [/rider not online/i, "Go online first, then accept."],
+  [/rider location is out of date/i, "We can't see where you are. Turn on location, then try again."],
+  [/rider is outside/i, "You're outside this job's area, so you can't take it."],
+  [/rider does not accept/i, "You turned this service off. Turn it on in Account, then accept."],
+  [/already has an active errand/i, "Finish your current job first."],
+  [/confirm window expired/i, "Time ran out, so this request went back to the customer."],
+  [/errand not awaiting (rider|confirm)/i, "This request is no longer open."],
+  [/this rider gave this errand back/i, "You gave this job back, so you can't take it again."],
+];
+
+/** Why the rider couldn't accept a job, said to the rider. */
+export function riderAcceptError(message: string): string {
+  return ACCEPT_REFUSALS.find(([pattern]) => pattern.test(message))?.[1] ?? friendlyError(message);
+}
+
 /**
  * Why an order photo (receipt, proof, item or chat photo) can't be shown. A missing file is one removed after the
  * retention period (F7.7, 20260107090000), so the copy says how long photos are kept; anything else as usual.

@@ -36,9 +36,23 @@ export function DeliverySection(p: DeliverySectionProps) {
     return list;
   }, [p.dropoffPin, p.storeMode, p.storePin]);
 
+  const pickupRow =
+    p.storeMode === "pin" ? (
+      <ListRow
+        icon={p.padeliver ? "cube" : "storefront"}
+        label={p.padeliver ? (p.storePin ? "Pickup pinned" : "Pin the pickup") : p.storePin ? "Store pinned" : "Pin the store"}
+        detail={
+          p.storePin ? "Tap to move the pin" : p.padeliver ? "Where your rider picks it up" : "Where your rider buys"
+        }
+        onPress={p.onPickStore}
+      />
+    ) : null;
+
   return (
     <Card>
       <View style={{ gap: space.md }}>
+        {/* Pickup before drop-off: the order the rider goes in. */}
+        {p.padeliver ? pickupRow : null}
         <ListRow
           icon="location"
           iconTone="coral"
@@ -66,16 +80,7 @@ export function DeliverySection(p: DeliverySectionProps) {
         </View>
         )}
 
-        {p.storeMode === "pin" ? (
-          <ListRow
-            icon={p.padeliver ? "cube" : "storefront"}
-            label={p.padeliver ? (p.storePin ? "Pickup pinned" : "Pin the pickup") : p.storePin ? "Store pinned" : "Pin the store"}
-            detail={
-              p.storePin ? "Tap to move the pin" : p.padeliver ? "Where your rider picks it up" : "Where your rider buys"
-            }
-            onPress={p.onPickStore}
-          />
-        ) : null}
+        {p.padeliver ? null : pickupRow}
 
         {pins.length > 0 ? (
           <NorteMap

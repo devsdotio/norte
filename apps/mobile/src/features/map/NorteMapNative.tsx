@@ -137,7 +137,8 @@ function PinMarker({ pin, onPress }: { pin: MapPin; onPress: (pin: MapPin) => vo
   const at = useGlide(pin, pin.kind === "rider" && !pin.label);
   const coordinate = { latitude: at.lat, longitude: at.lng };
   const press = () => onPress(pin);
-  if (!pin.label) {
+  // A single rider (no count) is a motorbike too, so it never looks like the drop-off pin, which has the same coral.
+  if (!pin.label && pin.kind !== "rider") {
     return <Marker coordinate={coordinate} pinColor={PIN_COLORS[pin.kind]} tracksViewChanges={false} onPress={press} />;
   }
   return <BadgeMarker coordinate={coordinate} color={PIN_COLORS[pin.kind]} label={pin.label} onPress={press} />;
@@ -186,15 +187,15 @@ function useGlide(target: { lng: number; lat: number }, enabled: boolean): { lng
   return shown;
 }
 
-/** Rider marker with how many riders are around (approximate area, no ids). */
+/** Rider marker, with how many riders are around when it stands for an area (approximate, no ids). */
 function BadgeMarker(props: {
   coordinate: { latitude: number; longitude: number };
   color: string;
-  label: string;
+  label?: string;
   onPress: () => void;
 }) {
   // Track view changes only briefly after the label changes, then let the map keep a snapshot (performance).
-  const look = `${props.label}|${props.color}`;
+  const look = `${props.label ?? ""}|${props.color}`;
   const [snapshotOf, setSnapshotOf] = useState<string | null>(null);
   const tracking = snapshotOf !== look;
   useEffect(() => {
@@ -209,7 +210,7 @@ function BadgeMarker(props: {
         <View style={[styles.disc, { backgroundColor: props.color }]}>
           <MaterialCommunityIcons name="motorbike" size={22} color={brandColors.white} />
         </View>
-        <Text style={styles.count}>{props.label}</Text>
+        {props.label ? <Text style={styles.count}>{props.label}</Text> : null}
       </View>
     </Marker>
   );

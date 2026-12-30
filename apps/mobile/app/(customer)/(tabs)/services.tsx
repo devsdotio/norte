@@ -35,7 +35,7 @@ const SERVICES: Service[] = [
     blurb: "We buy it for you",
     icon: "basket-outline",
     art: "iconShop",
-    onPress: () => router.navigate("/"),
+    onPress: () => router.push("/request?kind=pabili" as Href),
   },
   {
     key: "padeliver",
@@ -46,8 +46,8 @@ const SERVICES: Service[] = [
     // F3.1 — the request form in Padeliver mode.
     onPress: () => router.push({ pathname: "/request", params: { kind: "padeliver" } } as unknown as Href),
   },
-  { key: "sakay", name: "Sakay", blurb: "Motorcycle ride", icon: "bicycle", badge: "Phase 2" },
-  { key: "barkada", name: "Barkada", blurb: "Group ride", icon: "people-outline", badge: "Phase 2" },
+  { key: "sakay", name: "Sakay", blurb: "Motorcycle ride", icon: "bicycle", badge: "Soon" },
+  { key: "barkada", name: "Barkada", blurb: "Group ride", icon: "people-outline", badge: "Soon" },
 ];
 
 /** Services hub (center tab): every Norte vertical, available or upcoming. */

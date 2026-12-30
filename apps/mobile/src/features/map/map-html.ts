@@ -8,7 +8,7 @@
 import { brandColors, lightColors, onBrandColor } from "@norte/shared";
 
 export type MapPinKind = "dropoff" | "pickup" | "rider";
-/** `label`: a short count drawn in a round badge instead of a pin (riders on the Home map). */
+/** `label`: a short count on a rider marker (riders around on the Home map); a rider without one is a single rider. */
 export type MapPin = { id: string; kind: MapPinKind; lng: number; lat: number; label?: string };
 /** Room to keep clear at each edge when fitting pins, e.g. under overlays drawn on the map. */
 export type MapPadding = { top: number; right: number; bottom: number; left: number };
@@ -313,7 +313,8 @@ export function buildMapHtml(opts: MapPageOptions): string {
   var RIDER_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="${brandColors.white}" stroke-width="2" stroke-linecap="round" ' +
     'stroke-linejoin="round"><circle cx="5" cy="16.5" r="3"/><circle cx="19" cy="16.5" r="3"/>' +
     '<path d="M5 16.5h4.5l3.5-5h3.5"/><path d="M14.5 6.5h2l2.5 10"/><path d="M8 11.5h4.5"/></svg>';
-  // A rider marker pointing at the spot, with how many riders are around it (approximate area, no ids).
+  // A rider marker pointing at the spot; with a label, how many riders are around it (approximate area, no ids).
+  // A single rider has no count and no "tap to zoom", so no spot in its dataset.
   function badge(p) {
     var el = document.createElement("div");
     el.className = "norte-rider";
@@ -325,15 +326,17 @@ export function buildMapHtml(opts: MapPageOptions): string {
     var tip = document.createElement("div");
     tip.className = "tip";
     tip.style.background = bg;
-    var count = document.createElement("div");
-    count.className = "count";
-    count.textContent = p.label;
     el.appendChild(tip);
     el.appendChild(disc);
-    el.appendChild(count);
     el.style.setProperty("--ring", bg);
-    el.dataset.lng = String(p.lng);
-    el.dataset.lat = String(p.lat);
+    if (typeof p.label === "string") {
+      var count = document.createElement("div");
+      count.className = "count";
+      count.textContent = p.label;
+      el.appendChild(count);
+      el.dataset.lng = String(p.lng);
+      el.dataset.lat = String(p.lat);
+    }
     return el;
   }
   function setPins(pins, fit, padding) {
@@ -357,7 +360,7 @@ export function buildMapHtml(opts: MapPageOptions): string {
         if (bel && bel.dataset.lng !== undefined) { bel.dataset.lng = String(p.lng); bel.dataset.lat = String(p.lat); }
       } else {
         if (entry) { if (entry.anim) cancelAnimationFrame(entry.anim); entry.marker.remove(); }
-        var marker = label !== null
+        var marker = label !== null || p.kind === "rider"
           ? new maplibregl.Marker({ element: badge(p), anchor: "bottom" })
           : new maplibregl.Marker({ color: cfg.colors[p.kind] });
         marker.setLngLat([p.lng, p.lat]).addTo(map);
