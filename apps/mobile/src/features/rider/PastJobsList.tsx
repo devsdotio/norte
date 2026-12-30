@@ -57,6 +57,7 @@ export function PastJobsList({ earnings, past }: { earnings: EarningsSummary | n
             {past.error ? (
               <EmptyState
                 icon="cloud-offline-outline"
+                art={<NorteArt name="offline" size={160} label="" />}
                 title="Couldn't load your past jobs"
                 body={past.error}
                 action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={past.onRetry} />}

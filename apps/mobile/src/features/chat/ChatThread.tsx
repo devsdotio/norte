@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Animated, FlatList, KeyboardAvoidingView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { NorteArt } from "@/components/art";
 import { AppHeader, EmptyState, FadeIn, KitButton, Notice, color, font, radius, space, type } from "@/components/kit";
 
 import { MessageBubble, OutgoingBubble } from "./ChatBubble";
@@ -98,6 +99,7 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
         <View style={styles.middle}>
           <EmptyState
             icon="cloud-offline-outline"
+            art={<NorteArt name="offline" size={160} label="" />}
             title="Couldn't load this chat"
             body={chat.error ?? undefined}
             action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={() => void chat.load()} />}
@@ -106,7 +108,7 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
       ) : items.length === 0 ? (
         <View style={styles.middle}>
           {gone ? (
-            <EmptyState icon="chatbubbles-outline" title="No chat here" body="This errand has no messages to show." />
+            <EmptyState icon="chatbubbles-outline" art={<NorteArt name="empty" size={180} label="" />} title="No chat here" body="This errand has no messages to show." />
           ) : (
             <FadeIn>
               <EmptyState

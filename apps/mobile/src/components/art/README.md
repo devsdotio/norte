@@ -1,6 +1,6 @@
 # Norte app animations
 
-Seven pigeon scenes and eight feature icons.
+Eight pigeon scenes and eight feature icons.
 
 - This folder: the app component. It uses only `react-native-svg` and React Native's `Animated`.
 - `packages/shared/src/brand/assets/animations/`: the same animations as standalone files for the website, admin panel or slides. Open them in a browser. React Native can't play these; use the component there.
@@ -35,6 +35,7 @@ import { NorteArt } from "@/components/art";
 | `verified` | Holds a check shield | Rider approved |
 | `empty` | Naps | "No errands yet", "No deliveries yet" |
 | `delivered` | Hops with a full bag and confetti | Errand complete (`loop={false}`) |
+| `offline` | Looks up at a crossed-out signal icon | "Couldn't load…" errors with a retry |
 | `iconShop`, `iconDelivery`, `iconRider`, `iconFinding`, `iconTracking`, `iconPay`, `iconVerified`, `iconDelivered` | Small versions without the pigeon | Service tiles, status rows, "Finding riders near you…" |
 
 Every animation holds still when the phone's reduced-motion setting is on.

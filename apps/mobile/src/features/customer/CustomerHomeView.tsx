@@ -385,6 +385,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           {p.opening?.error ? (
             <EmptyState
               icon="cloud-offline-outline"
+              art={<NorteArt name="offline" size={160} label="" />}
               title="Couldn't load your errand"
               body={p.opening.error}
               action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={p.opening.onRetry} />}

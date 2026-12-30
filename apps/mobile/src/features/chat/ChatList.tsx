@@ -3,6 +3,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -69,6 +70,7 @@ export function ChatList() {
         <Card key="failed">
           <EmptyState
             icon="cloud-offline-outline"
+            art={<NorteArt name="offline" size={160} label="" />}
             title="Couldn't load your messages"
             body={error}
             action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={() => void refresh()} />}
@@ -78,6 +80,7 @@ export function ChatList() {
         <Card key="empty">
           <EmptyState
             icon="chatbubbles-outline"
+            art={<NorteArt name="empty" size={180} label="" />}
             title="No messages yet"
             body={
               rider
@@ -113,6 +116,7 @@ export function ChatList() {
             <Card>
               <EmptyState
                 icon={tab === "current" ? "chatbubbles-outline" : "archive-outline"}
+                art={<NorteArt name="empty" size={180} label="" />}
                 title={tab === "current" ? "No open chats" : "No past chats"}
                 body={
                   tab === "current"

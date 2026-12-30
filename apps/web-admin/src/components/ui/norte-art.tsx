@@ -3,11 +3,12 @@ import { cn } from "@/lib/utils";
 import delivery from "../../../../../packages/shared/src/brand/assets/animations/norte-delivery.svg";
 import empty from "../../../../../packages/shared/src/brand/assets/animations/norte-empty.svg";
 import iconFinding from "../../../../../packages/shared/src/brand/assets/animations/norte-icon-finding.svg";
+import offline from "../../../../../packages/shared/src/brand/assets/animations/norte-offline.svg";
 import pay from "../../../../../packages/shared/src/brand/assets/animations/norte-pay.svg";
 import tracking from "../../../../../packages/shared/src/brand/assets/animations/norte-tracking.svg";
 import verified from "../../../../../packages/shared/src/brand/assets/animations/norte-verified.svg";
 
-const ART = { delivery, empty, iconFinding, pay, tracking, verified };
+const ART = { delivery, empty, iconFinding, offline, pay, tracking, verified };
 
 export type NorteArtName = keyof typeof ART;
 

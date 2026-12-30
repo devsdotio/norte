@@ -108,6 +108,7 @@ export function RiderPicker({
       <Card>
         <EmptyState
           icon="cloud-offline-outline"
+          art={<NorteArt name="offline" size={160} label="" />}
           title="Couldn't load nearby riders"
           body="Check your location and connection, then try again."
           action={<KitButton variant="outline" icon="refresh" label="Try again" onPress={onRefresh} />}
@@ -121,6 +122,7 @@ export function RiderPicker({
       <Card>
         <EmptyState
           icon="moon-outline"
+          art={<NorteArt name="empty" size={180} label="" />}
           title="No riders available right now"
           body="Riders appear here when they're online nearby with enough cash for your budget. Try again in a minute."
           action={<KitButton variant="outline" icon="refresh" label="Check again" onPress={onRefresh} />}
