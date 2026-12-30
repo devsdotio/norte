@@ -28,25 +28,38 @@ export default async function RidersPage({
   let minOnlineCentavos: number | null = null;
   let creditError: string | null = null;
 
-  try {
-    [page, totals] = await Promise.all([fetchRiders(filter), fetchRiderTotals()]);
-  } catch (e) {
-    loadError = friendlyAdminError(e, "We couldn't load the riders. Refresh the page to try again.");
+  const [ridersRes, totalsRes, settingsRes] = await Promise.allSettled([
+    fetchRiders(filter),
+    fetchRiderTotals(),
+    fetchPaymentSettings(),
+  ]);
+
+  if (ridersRes.status === "fulfilled" && totalsRes.status === "fulfilled") {
+    page = ridersRes.value;
+    totals = totalsRes.value;
+  } else {
+    const reason =
+      ridersRes.status === "rejected"
+        ? ridersRes.reason
+        : totalsRes.status === "rejected"
+          ? totalsRes.reason
+          : null;
+    loadError = friendlyAdminError(reason, "We couldn't load the riders. Refresh the page to try again.");
   }
 
   const rows = page?.rows ?? [];
 
   // Credit is its own read: if it fails, the rest of the page still works.
   if (!loadError) {
-    try {
-      const [balances, settings] = await Promise.all([
-        fetchCreditBalances(rows.map((row) => row.id)),
-        fetchPaymentSettings(),
-      ]);
-      credit = balances;
-      minOnlineCentavos = settings.minOnlineCreditCentavos;
-    } catch (e) {
-      creditError = friendlyAdminError(e, "We couldn't load riders' credit. Refresh the page to try again.");
+    if (settingsRes.status === "rejected") {
+      creditError = friendlyAdminError(settingsRes.reason, "We couldn't load riders' credit. Refresh the page to try again.");
+    } else {
+      try {
+        credit = await fetchCreditBalances(rows.map((row) => row.id));
+        minOnlineCentavos = settingsRes.value.minOnlineCreditCentavos;
+      } catch (e) {
+        creditError = friendlyAdminError(e, "We couldn't load riders' credit. Refresh the page to try again.");
+      }
     }
   }
 

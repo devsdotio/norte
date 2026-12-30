@@ -170,40 +170,36 @@ export async function fetchRiders(filter: RidersFilter): Promise<RiderPage> {
   const eventsById = new Map<string, RiderEventRow[]>();
 
   if (rows.length > 0) {
-    const { data: presence, error: presenceError } = await supabase
-      .from("rider_presence")
-      .select(
-        "rider_id, online, declared_cash_centavos, reserved_float_centavos, last_location_at",
-      )
-      .in(
-        "rider_id",
-        rows.map((row) => row.profile_id),
-      );
+    const riderIds = rows.map((row) => row.profile_id);
+    // One parallel wave for presence and recent history (F1.8 remark log).
+    const [presenceResult, eventsResult] = await Promise.all([
+      supabase
+        .from("rider_presence")
+        .select(
+          "rider_id, online, declared_cash_centavos, reserved_float_centavos, last_location_at",
+        )
+        .in("rider_id", riderIds),
+      supabase
+        .from("rider_kyc_events")
+        .select("id, rider_id, event, document_kind, note, created_at")
+        .in("rider_id", riderIds)
+        .order("created_at", { ascending: false })
+        .limit(rows.length * EVENTS_PER_RIDER * 2),
+    ]);
 
-    if (presenceError) {
-      throw new Error(presenceError.message);
+    if (presenceResult.error) {
+      throw new Error(presenceResult.error.message);
     }
 
-    for (const row of (presence ?? []) as PresenceDbRow[]) {
+    for (const row of (presenceResult.data ?? []) as PresenceDbRow[]) {
       presenceById.set(row.rider_id, row);
     }
 
-    // One query for every listed rider's recent history (F1.8 remark log).
-    const { data: events, error: eventsError } = await supabase
-      .from("rider_kyc_events")
-      .select("id, rider_id, event, document_kind, note, created_at")
-      .in(
-        "rider_id",
-        rows.map((row) => row.profile_id),
-      )
-      .order("created_at", { ascending: false })
-      .limit(rows.length * EVENTS_PER_RIDER * 2);
-
-    if (eventsError) {
-      throw new Error(eventsError.message);
+    if (eventsResult.error) {
+      throw new Error(eventsResult.error.message);
     }
 
-    for (const row of (events ?? []) as EventDbRow[]) {
+    for (const row of (eventsResult.data ?? []) as EventDbRow[]) {
       if (!isKycEventType(row.event)) continue;
       const list = eventsById.get(row.rider_id) ?? [];
       if (list.length >= EVENTS_PER_RIDER) continue;

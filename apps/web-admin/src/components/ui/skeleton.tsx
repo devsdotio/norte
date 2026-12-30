@@ -28,6 +28,23 @@ export function Skeleton({
   );
 }
 
+/** Placeholder stat tiles beneath the page header (without aria-label="Key numbers"). */
+export function HeaderStatsSkeleton({ count }: { count: number }) {
+  return (
+    <div className={statGrid(count)}>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="flex gap-3 rounded-2xl bg-surface-card p-4 shadow-rim">
+          <Skeleton className="h-10 w-10 rounded-xl" />
+          <div>
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="mt-2.5 h-6 w-24" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Mirrors AdminHeader (title bar + stat tiles) so nothing jumps when the page arrives. */
 export function HeaderSkeleton({ section, title, stats = 0 }: { section: string; title: string; stats?: number }) {
   return (
@@ -38,19 +55,7 @@ export function HeaderSkeleton({ section, title, stats = 0 }: { section: string;
           <h1 className="mt-1 text-display text-white">{title}</h1>
         </div>
       </header>
-      {stats > 0 ? (
-        <div className={statGrid(stats)}>
-          {Array.from({ length: stats }, (_, i) => (
-            <div key={i} className="flex gap-3 rounded-2xl bg-surface-card p-4 shadow-rim">
-              <Skeleton className="h-10 w-10 rounded-xl" />
-              <div>
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="mt-2.5 h-6 w-24" />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      {stats > 0 ? <HeaderStatsSkeleton count={stats} /> : null}
     </>
   );
 }
@@ -78,7 +83,7 @@ export function TableSkeleton({
         </thead>
         <tbody className="divide-y divide-line [&_td]:px-4 [&_td]:py-3 [&_td:first-child]:pl-5">
           {Array.from({ length: rows }, (_, r) => (
-            <tr key={r} className={cn("animate-fade-in", `stagger-${Math.min(r, 6)}`)}>
+            <tr key={r}>
               {columns.map((column, c) => (
                 <td key={column}>
                   <Skeleton className={cn(rowHeight, c === 0 ? "w-32" : c % 2 ? "w-20" : "w-24")} />

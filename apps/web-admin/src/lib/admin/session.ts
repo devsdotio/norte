@@ -1,3 +1,5 @@
+import { cache } from "react";
+
 import { createClient } from "@/lib/supabase/server";
 import { UserRole } from "@norte/shared";
 
@@ -7,7 +9,7 @@ export type AdminSession = {
   displayName: string;
 };
 
-export async function getAdminSession(): Promise<AdminSession | null> {
+export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -33,7 +35,7 @@ export async function getAdminSession(): Promise<AdminSession | null> {
     email: user.email ?? null,
     displayName: profile.display_name?.trim() || "Admin",
   };
-}
+});
 
 /** Call before any service-role admin operation (KYC, exports). */
 export async function assertAdmin(): Promise<AdminSession> {
