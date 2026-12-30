@@ -70,7 +70,6 @@ const styles = StyleSheet.create({
   row: {
     gap: space.md,
     paddingHorizontal: space.xl,
-    paddingVertical: space.xs,
   },
   item: {
     alignItems: "center",

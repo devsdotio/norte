@@ -225,10 +225,10 @@ function nowSection(p: RiderHomeViewProps) {
               : null;
       return (
         <Section title="Your job">
-          <Card style={{ gap: space.md }}>
+          <Card style={{ gap: space.lg }}>
             <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
             <JobTitle job={job} lines={2} />
-            <View style={{ gap: space.sm }}>
+            <View style={{ gap: space.md }}>
               <CustomerLine customer={p.customerFor(job)} />
               <JobInfo icon="location-outline">{job.dropoffLandmark}</JobInfo>
               {step ? <JobInfo icon="arrow-forward-circle-outline">{`Next: ${step}`}</JobInfo> : null}

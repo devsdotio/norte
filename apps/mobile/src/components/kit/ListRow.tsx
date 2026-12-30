@@ -51,7 +51,8 @@ export function ListRow({
         {detail ? <Text style={styles.detail}>{detail}</Text> : null}
         {below ? <View style={styles.below}>{below}</View> : null}
       </View>
-      {right ?? (onPress ? <Icon name="chevron-forward" size={18} color={color.textSubtle} /> : null)}
+      {/* In a view of its own, so a pill (which aligns itself to the top) sits in the middle of the row. */}
+      {right ? <View>{right}</View> : (onPress ? <Icon name="chevron-forward" size={18} color={color.textSubtle} /> : null)}
     </>
   );
 

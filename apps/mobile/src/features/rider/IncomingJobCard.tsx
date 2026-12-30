@@ -71,7 +71,7 @@ export function IncomingJobCard({
     doorGoodsCentavos({ kind: job.kind, settlementMode: job.settlementMode, goodsCentavos: job.estimatedGoodsCentavos }) > 0;
 
   return (
-    <Card style={{ gap: space.md }}>
+    <Card style={{ gap: space.lg }}>
       <View style={styles.top}>
         <StatusPill
           icon={expired ? "close-circle" : urgent ? "alarm-outline" : "timer-outline"}
@@ -100,7 +100,7 @@ export function IncomingJobCard({
       {/* F2.1 — what the customer photographed (the item or their list), before the rider decides. */}
       {isPadeliver ? null : <ErrandItemPhotos errandId={job.id} />}
 
-      <View style={{ gap: space.sm }}>
+      <View style={{ gap: space.md }}>
         <CustomerLine customer={customer} />
         {/* Money facts as pills: the budget, who pays the store, and the new-customer cap, read in one line. */}
         <View style={styles.facts}>

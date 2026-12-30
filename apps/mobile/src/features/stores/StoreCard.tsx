@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
   },
   body: {
     paddingHorizontal: space.md,
-    paddingVertical: space.md - 2,
+    paddingVertical: space.md,
     gap: 2,
   },
   titleRow: {

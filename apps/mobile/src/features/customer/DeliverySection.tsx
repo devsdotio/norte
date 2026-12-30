@@ -171,10 +171,10 @@ export function FeeLine(p: DeliverySectionProps) {
 }
 
 const styles = StyleSheet.create({
-  storeChoice: { gap: space.sm },
+  storeChoice: { gap: space.md },
   preview: { height: 160, borderRadius: radius.md },
   feeBox: {
-    gap: space.xs,
+    gap: space.sm,
     padding: space.md,
     borderRadius: radius.md,
     backgroundColor: color.lavenderSoft,

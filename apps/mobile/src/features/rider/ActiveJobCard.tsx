@@ -195,7 +195,7 @@ export function ActiveJobCard({
 
   return (
     <Card style={{ gap: space.lg }}>
-      <View style={{ gap: space.sm }}>
+      <View style={{ gap: space.md }}>
         {/* Status, and what the rider earns in a price pill: the same top row as the incoming card. */}
         <View style={styles.top}>
           <StatusPill tone="graphite" label={STATUS_LABEL[job.status] ?? job.status} />
@@ -302,7 +302,7 @@ export function ActiveJobCard({
               Reported to Norte. Keep the items safe; Norte will contact you about what to do.
             </Notice>
           ) : null}
-          <StageTitle icon="camera-outline">Drop-off photo</StageTitle>
+          <StageTitle icon="camera-outline" next>Drop-off photo</StageTitle>
           <Text style={styles.stageHint}>
             Photograph the items at the door, without faces. It&apos;s needed before you collect.
           </Text>
@@ -314,7 +314,7 @@ export function ActiveJobCard({
             loading={dropoff.busy}
             disabled={dropoff.busy || locked}
           />
-          <StageTitle icon="cash-outline">Cash at the door</StageTitle>
+          <StageTitle icon="cash-outline" next>Cash at the door</StageTitle>
           {settle.dueCentavos == null ? (
             // A rider-fronted Pabili whose receipt total isn't read: fees alone would be too little to collect.
             <View style={{ gap: space.sm }}>
@@ -431,10 +431,10 @@ export function ActiveJobCard({
   );
 }
 
-/** What this stage asks for, with its icon. */
-function StageTitle({ icon, children }: { icon: IconName; children: string }) {
+/** What this stage asks for, with its icon. `next` sets it apart from the step above. */
+function StageTitle({ icon, next, children }: { icon: IconName; next?: boolean; children: string }) {
   return (
-    <View style={styles.stageHead}>
+    <View style={[styles.stageHead, next && { marginTop: space.sm }]}>
       <Icon name={icon} size={20} color={color.blue} />
       <Text style={styles.stageTitle}>{children}</Text>
     </View>
@@ -543,7 +543,7 @@ const styles = StyleSheet.create({
     borderTopColor: color.border,
   },
   details: {
-    gap: space.sm,
+    gap: space.md,
     paddingTop: space.lg,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: color.border,

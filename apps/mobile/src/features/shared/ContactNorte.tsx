@@ -46,7 +46,7 @@ export function HelpSection() {
 
 const styles = StyleSheet.create({
   // Stacked: side by side, "Message on Facebook" does not fit its button on a 360-wide phone.
-  stack: { gap: space.sm, marginTop: space.md },
-  compact: { marginTop: space.sm },
+  stack: { gap: space.md, marginTop: space.lg },
+  compact: { marginTop: space.md },
   copy: { ...type.body, color: color.text },
 });

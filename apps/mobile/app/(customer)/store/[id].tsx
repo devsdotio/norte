@@ -136,7 +136,7 @@ export default function StoreScreen() {
         <Text style={styles.tagline}>{storeCategoryLabel(store.category)}</Text>
       </View>
 
-      <Card key="details" flush>
+      <Card key="details" flush style={{ overflow: "hidden" }}>
         {store.note ? <ListRow icon="location-outline" label={store.note} detail="Landmark" /> : null}
         {store.hours ? <ListRow icon="time-outline" label={store.hours} detail="Usually open" /> : null}
         {store.status === "pending" ? (
