@@ -173,7 +173,7 @@ export default function CustomerHomeScreen() {
             snapToInterval={STORE_CARD_WIDTH + space.md}
             snapToAlignment="start"
             style={{ marginHorizontal: -space.xl }}
-            contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl, paddingVertical: space.sm }}
+            contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl }}
           >
             {stores.map((s) => (
               <StoreCard

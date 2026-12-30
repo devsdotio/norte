@@ -195,7 +195,7 @@ export function RiderPicker({
   return (
     <View style={{ gap: space.md }}>
       {fastest?.enabled && fastest.status === "idle" ? (
-        <View style={{ gap: space.sm }}>
+        <View style={{ gap: space.sm, marginBottom: space.sm }}>
           <KitButton
             variant="blue"
             icon="flash"

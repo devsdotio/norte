@@ -6,7 +6,7 @@ import { Icon, type IconName } from "./Icon";
 import { SPRING, useReducedMotion, usePressDepth } from "./motion";
 import { TOUCH, color, font, radius, space, type } from "./theme";
 
-/** 0 → 1 spring that follows `on`; used for lift and pop-in. */
+/** 0 → 1 spring that follows `on`; used for the pop-in. */
 function useSelectSpring(on: boolean) {
   const reduce = useReducedMotion();
   const value = useRef(new Animated.Value(on ? 1 : 0)).current;
@@ -55,7 +55,6 @@ export function OptionCard({ icon, title, detail, meta, compact = false, selecte
           selected && styles.optionOn,
           compact && selected && styles.optionCompactOn,
           press.style,
-          { transform: [...press.style.transform, { translateY: lift.interpolate({ inputRange: [0, 1], outputRange: [0, -3] }) }] },
         ]}
       >
         <View style={[styles.optionIcon, compact && styles.optionIconCompact, selected && styles.optionIconOn]}>

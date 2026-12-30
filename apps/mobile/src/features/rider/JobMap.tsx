@@ -83,5 +83,5 @@ const styles = StyleSheet.create({
   legend: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.md, rowGap: space.xs },
   key: { flexDirection: "row", alignItems: "center", gap: space.xs },
   keyText: { ...type.caption, color: color.textMuted },
-  buttons: { flexDirection: "row", gap: space.sm },
+  buttons: { flexDirection: "row", gap: space.sm, marginTop: space.xs },
 });

@@ -217,7 +217,7 @@ export function ErrandTracker({
         />
 
         {isChatOpen(errand.status) ? (
-          <View style={{ marginTop: space.md }}>
+          <View style={{ marginTop: space.lg }}>
             <MessageButton errandId={errand.id} />
           </View>
         ) : null}
@@ -323,6 +323,6 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: "row",
     gap: space.sm,
-    marginTop: space.md,
+    marginTop: space.lg,
   },
 });

@@ -485,7 +485,7 @@ export default function RiderCreditScreen() {
                     </Text>
                     <Text style={styles.accountName}>{settings?.gcashAccountName ?? ""}</Text>
                   </View>
-                  <Text style={styles.step}>2. Then enter what you sent</Text>
+                  <Text style={[styles.step, { marginTop: space.md }]}>2. Then enter what you sent</Text>
                   <TextField
                     label="Amount sent"
                     prefix="₱"

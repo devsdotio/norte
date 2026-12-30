@@ -66,6 +66,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.xs,
     minHeight: TOUCH,
+    // The touch area runs past the title line, so a linked title sits as close to its content as a plain one.
+    marginVertical: (type.section.lineHeight - TOUCH) / 2,
   },
   actionText: {
     ...type.caption,

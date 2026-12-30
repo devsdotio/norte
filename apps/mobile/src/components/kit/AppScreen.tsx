@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
     position: "relative",
     zIndex: 1,
     paddingHorizontal: space.xl,
-    paddingTop: space.xl,
+    paddingTop: space.xxl,
     gap: space.xxl,
   },
   bottom: {

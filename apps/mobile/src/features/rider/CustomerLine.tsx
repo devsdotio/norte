@@ -12,7 +12,7 @@ export function CustomerLine({ customer }: { customer: ErrandCustomer | null | u
   if (!customer) return null;
   const label = trackRecordLabel(customer.record);
   return (
-    <View style={{ gap: space.xs }}>
+    <View style={{ gap: space.sm }}>
       <View style={styles.row}>
         <Icon name="person-outline" size={18} color={color.textMuted} />
         <Text style={styles.text} numberOfLines={2}>

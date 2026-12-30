@@ -467,8 +467,10 @@ const styles = StyleSheet.create({
     boxShadow: edge,
   },
   ready: {
-    gap: space.sm + 2,
-    padding: space.sm + 2,
+    gap: space.md,
+    padding: space.md,
+    // Clear of the round Services button that rises out of the tab bar.
+    marginBottom: space.xl,
     backgroundColor: color.white,
     boxShadow: edge,
   },

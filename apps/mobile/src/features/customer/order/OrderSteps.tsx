@@ -244,7 +244,7 @@ export function DropoffStep(p: DropoffStepProps) {
   return (
     <View style={styles.step}>
       <Section key="where" title="Bring it to">
-        <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
+        <View style={{ gap: space.md }} accessibilityRole="radiogroup">
           {p.savedLabel ? (
             <OptionCard
               icon="home-outline"
@@ -332,7 +332,7 @@ export function StoreStep(p: StoreStepProps) {
     <View style={styles.step}>
       {p.payStoreNote ? <Notice key="pay-store" tone="info">{`${p.payStoreNote} Choose which store.`}</Notice> : null}
       <Section key="store" title="Store">
-        <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
+        <View style={{ gap: space.md }} accessibilityRole="radiogroup">
           <OptionCard
             icon="storefront-outline"
             title="Rider picks the store"
@@ -390,7 +390,7 @@ export function StoreStep(p: StoreStepProps) {
 
       {p.payment ? (
         <Section key="payment" title="Paying for the items">
-          <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
+          <View style={{ gap: space.md }} accessibilityRole="radiogroup">
             <OptionCard
               icon="cash-outline"
               title="Rider pays, I pay the rider"
@@ -555,7 +555,7 @@ function ReviewTotals({
     serviceFeeCentavos: quote.serviceFeeCentavos,
   });
   return (
-    <View style={{ gap: space.xs }} accessibilityLiveRegion="polite">
+    <View accessibilityLiveRegion="polite">
       <SummaryRow
         icon="basket-outline"
         label={paysStore ? "Items (you pay the store)" : "Items, up to"}
@@ -589,11 +589,11 @@ const styles = StyleSheet.create({
   // The same gap AppScreen puts between its sections.
   step: { gap: space.xxl },
   bleed: { marginHorizontal: -space.xl, paddingLeft: space.xl },
-  chipRow: { gap: space.sm, paddingRight: space.xl, paddingVertical: space.xs },
-  wrapRow: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
+  chipRow: { gap: space.sm, paddingRight: space.xl },
+  wrapRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   preview: { height: 160, borderRadius: radius.md },
   loadingRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.border, marginVertical: space.xs },
+  rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.border, marginVertical: space.sm },
   muted: { ...type.caption, color: color.textMuted, flexShrink: 1 },
   error: { ...type.caption, color: color.danger },
   editWord: { ...type.label, color: color.blue },

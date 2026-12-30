@@ -138,10 +138,12 @@ function VoucherRow({ voucher: v }: { voucher: MyVoucher }) {
           <Text style={[styles.name, !usable && styles.faded]}>{voucherTitle(v)}</Text>
           {detail ? <Text style={styles.detail}>{detail}</Text> : null}
         </View>
-        <StatusPill
-          label={voucherStatusLabel(v.status, v.expiresAt)}
-          tone={v.status === "reserved" ? "info" : usable ? "success" : "muted"}
-        />
+        <View>
+          <StatusPill
+            label={voucherStatusLabel(v.status, v.expiresAt)}
+            tone={v.status === "reserved" ? "info" : usable ? "success" : "muted"}
+          />
+        </View>
       </View>
     </Card>
   );

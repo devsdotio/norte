@@ -331,7 +331,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
           }
         >
           {step != null ? (
-            <View style={{ marginBottom: step === 0 ? space.md : 0 }}>
+            <View style={{ marginBottom: step === 0 ? space.xl : 0 }}>
               <StepProgress steps={ORDER_STEPS} current={step} tone="blue" />
             </View>
           ) : null}
@@ -351,8 +351,8 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
               horizontal
               showsHorizontalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
-              style={{ marginHorizontal: -space.xl, marginTop: space.sm }}
-              contentContainerStyle={{ gap: space.xs, paddingHorizontal: space.xl }}
+              style={{ marginHorizontal: -space.xl, marginTop: space.md }}
+              contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.xl }}
             >
               {form.quickItems.map(({ item, added }) => (
                 <QuickItem key={item} label={item} added={added} onPress={() => form.onQuickItem?.(item)} />
@@ -519,7 +519,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: space.sm, paddingRight: space.xl, paddingVertical: space.xs }}
+          contentContainerStyle={{ gap: space.sm, paddingRight: space.xl }}
           style={{ marginHorizontal: -space.xl, paddingLeft: space.xl }}
           accessibilityRole="radiogroup"
         >
@@ -559,7 +559,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
             />
             )}
             {p.padeliver || !form.budgetPresets?.length ? null : (
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xs }} accessibilityLabel="Quick budget">
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }} accessibilityLabel="Quick budget">
                 {form.budgetPresets.map((php) => (
                   <Chip
                     key={php}
@@ -599,7 +599,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
 
       {longForm && !p.padeliver && p.payment ? (
         <Section key="payment" title="Paying for the items">
-          <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
+          <View style={{ gap: space.md }} accessibilityRole="radiogroup">
             <OptionCard
               icon="cash-outline"
               title="Rider pays, I pay the rider"
