@@ -43,6 +43,7 @@ export * from "./domain/account-deletion";
 export * from "./domain/push";
 export * from "./domain/finance";
 export * from "./domain/money";
+export * from "./domain/app-status";
 export * from "./domain/payments";
 export * from "./domain/places";
 export * from "./domain/schemas";

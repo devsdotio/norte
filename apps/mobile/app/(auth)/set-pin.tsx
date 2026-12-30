@@ -10,6 +10,8 @@ import { appLockSupported, useAppLock } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
 import { biometricsAvailable } from "@/lib/biometrics";
 import { haptics } from "@/lib/haptics";
+import { useSide } from "@/lib/side-context";
+import { useSignUpBack } from "@/lib/use-sign-up-back";
 
 type Mode = "required" | "offer" | "change";
 type Stage = "current" | "choose" | "confirm" | "biometrics";
@@ -28,7 +30,8 @@ const TITLES: Record<Stage, string> = {
  */
 export default function SetPinScreen() {
   const router = useRouter();
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
+  const { riderStart, setSide } = useSide();
   const { setupPin, unlockWithPin, setBiometricsEnabled } = useAppLock();
   const params = useLocalSearchParams<{ mode?: string; back?: string }>();
   const mode: Mode =
@@ -44,8 +47,10 @@ export default function SetPinScreen() {
   const [busy, setBusy] = useState(false);
   const first = useRef<string | null>(null);
 
-  if (!appLockSupported) return <Redirect href="/" />;
-  if (!session) return <Redirect href="/(auth)/phone" />;
+  // Back leaves when the PIN is saved or optional, and returns a customer who tapped "Become a rider" to ordering.
+  // Anyone else must set a PIN, so Back offers to sign out.
+  const leavable = stage === "biometrics" || mode === "offer";
+  const backToOrdering = riderStart && !!profile?.displayName;
 
   function finish() {
     Keyboard.dismiss();
@@ -53,6 +58,21 @@ export default function SetPinScreen() {
     if (fromAccount && router.canGoBack()) router.back();
     else router.replace("/");
   }
+
+  async function onBack() {
+    if (busy) return;
+    if (!leavable) await setSide("customer");
+    finish();
+  }
+
+  useSignUpBack(
+    appLockSupported && !fromAccount,
+    leavable || backToOrdering ? () => void onBack() : undefined,
+  );
+
+  if (!appLockSupported) return <Redirect href="/" />;
+  // During sign-up, useSignUpBack returns to the phone step.
+  if (!session) return fromAccount ? <Redirect href="/(auth)/phone" /> : null;
 
   async function onPin(pin: string) {
     try {

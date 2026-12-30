@@ -17,6 +17,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 ## Before the phone run
 
 These have to be true first, or the run tests the wrong thing.
+What must be filed or written before paid orders and the public launch (permits, BIR by 2027-01-20, terms, Play Store): [`LAUNCH_REQUIREMENTS.md`](LAUNCH_REQUIREMENTS.md).
 
 | # | Ready when… | State (hosted, 2026-12-28) |
 |---|---|---|

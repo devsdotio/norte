@@ -7,6 +7,7 @@ import { font } from "@/components/kit";
 import { Button } from "@/components/ui";
 import { appLockSupported, markAppLockOffered } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
+import { useSignUpBack } from "@/lib/use-sign-up-back";
 import { brandColors } from "@norte/shared";
 
 /** Customers, once after sign-up (F1.12): offer a PIN or fingerprint, or skip. Never shown again. */
@@ -14,6 +15,10 @@ export default function ProtectScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
+  // Sign-up is done here: Back is the same as Skip.
+  useSignUpBack(appLockSupported && !!user, () => {
+    if (!busy) void answer(false);
+  });
 
   if (!appLockSupported || !user) return <Redirect href="/" />;
   const userId = user.id;

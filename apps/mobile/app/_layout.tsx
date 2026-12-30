@@ -12,6 +12,7 @@ import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect } from "react";
 import { View } from "react-native";
 
+import { AppStatusGate } from "@/components/app-status/AppStatusGate";
 import { HideWhileLocked, LockScreen } from "@/components/lock/LockScreen";
 import { PushBridge } from "@/components/PushBridge";
 import { SplashOverlay } from "@/components/splash/SplashOverlay";
@@ -64,6 +65,8 @@ function RootLayout() {
             <SideProvider>
               <CustomerPlaceProvider>
                 <StatusBar style="light" />
+                {/* App status (design 2026-12-29): update screen below the minimum version, outage / info banner. */}
+                <AppStatusGate>
                 <HideWhileLocked>
                   <Stack
                     screenOptions={{
@@ -110,6 +113,7 @@ function RootLayout() {
                     />
                   </Stack>
                 </HideWhileLocked>
+                </AppStatusGate>
                 {/* Push (F5.6): registers this phone and opens tapped pushes; renders nothing. */}
                 <PushBridge />
                 {/* App lock (F1.12): over the screens, which keep running underneath. */}

@@ -122,6 +122,51 @@ Only after evidence from metrics — not speculative rewrite.
 
 Each break-glass item needs an **ADR** in `docs/DECISIONS.md`.
 
+## Outages and backups
+
+What to do when Supabase (database, login, live updates, storage) is down or misbehaving. The app's status notice
+and minimum version come from **Vercel Global Config**, not Supabase, so they still work during an outage
+(ADR-068, `docs/superpowers/specs/2026-12-29-app-status-design.md`).
+
+**Signs.** The admin **Monitoring** page fails or shows errors; riders or customers report "can't connect";
+https://status.supabase.com shows an incident for the region (Tokyo). Check the status page before changing anything.
+
+**Turn the notice on.** Vercel dashboard → team `norte-d6ad` → Storage → the `norte-app-status` Global Config store (linked to `norte-admin` as `EDGE_CONFIG`) → Items → edit
+`appStatus` (keep `minAppVersion` as it is). Phones see it within about a minute, the next time Norte is opened or
+brought back to the front. Ready-made value:
+
+```json
+{
+  "minAppVersion": "0.0.1",
+  "notice": {
+    "level": "outage",
+    "message": "Norte is having problems right now. We're working on it. Orders already under way continue.",
+    "riderMessage": "Norte is having problems. Hand over the goods and collect cash as usual; settle in the app once it's back."
+  }
+}
+```
+
+Use `"level": "info"` (blue) for planned maintenance or a heads-up. Messages are cut at 280 characters.
+**Turn it off** by setting `"notice": null` once the Monitoring page is healthy again.
+
+**Orders under way.** Riders finish the hand-over in person: goods for cash as usual. They settle in the app
+(`rider_settle_errand`, or `rider_settle_without_code` when the code can't be read) once the server is back; nothing
+is lost by settling late. New orders can't be placed until it's back. Top-ups wait too: PayMongo's webhook retries,
+and the daily `paymongo-reconcile` picks up anything missed.
+
+**Raising `minAppVersion`.** Only when a database change breaks older builds. Bump `version` in
+`apps/mobile/app.config.ts` (the runtime version follows it, so this needs a new store build), make the build, wait
+until it is live on the Play Store, then raise `minAppVersion` to that version. Phones below it see "Update Norte to
+keep using it" with a Play Store button. A value that isn't `x.y.z` is ignored, but a **valid-looking typo is not**: `1.0.0` for `0.1.0`, or `0.0.10` for `0.0.1`, sends every phone to the update screen with no build that satisfies it. Before saving, compare the new value with the version live on the Play Store; after saving, open `https://norte-admin-weld.vercel.app/api/app-status` and check it. A wrong minimum is undone the same way: set it back and phones resume where they were within about a minute of reopening Norte.
+
+**If the status check itself fails** (Vercel down, item missing, bad JSON), the app shows nothing and carries on.
+
+**Backups.** Supabase Pro takes a daily backup, kept 7 days; restoring to an exact moment (point-in-time recovery) is
+a paid add-on. Free has no downloadable backups, so move to Pro before real money moves. A restore is done by
+Rendyll from the Supabase dashboard → Database → Backups, and **loses everything written since that backup**
+(orders, settlements, top-ups): before restoring, export the admin Finance CSV and note the latest orders so ops can
+re-enter or reconcile them. Check Supabase's current backup terms before relying on these numbers.
+
 ## What we are not building early
 
 - Multi-region active-active Postgres
@@ -139,7 +184,7 @@ Before marketing push or new municipality:
 - [ ] Pooler used from Edge and server routes
 - [ ] Sentry + slow-query monitoring on
 - [x] Rate limits on errand create and location RPC (quote 30 / hour → orders; location 5 s on the server; checked 2026-12-29)
-- [ ] Runbook for payment/float incidents (`OPEN_QUESTIONS.md` on-call)
+- [x] Runbook for outages, payment and float incidents ("Outages and backups" above, 2026-12-29; on-call person still `OPEN_QUESTIONS.md`)
 
 ## Related docs
 
