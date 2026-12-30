@@ -26,6 +26,8 @@ Add the animated pigeon scenes and feature icons, and show them on the screens t
 - `iconTracking`, `iconPay`, `iconVerified` and `iconDelivered` are unused: the pigeon version is shown at those moments.
 - Not tried on a phone; check smoothness on a low-end Android.
 - PR to `staging` open (#181), not merged.
+- `staging` (up to #178) merged in; conflicts resolved in `ErrandTracker.tsx`, `services.tsx` and the WORKBOARD, both sides kept.
+- The status card's rider name and confirm countdown (from #176) were not seen beside an animation: the prototype data has neither.
 
 ## Verification
 - `pnpm test`: 1,659 pass after merging `staging` (up to #178) in (shared 794, admin 223, mobile 642).
