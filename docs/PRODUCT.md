@@ -161,3 +161,6 @@ It plays **once per cold start** and holds its last frame until sign-in is ready
 later waits (e.g. the rider gate) show the still frame (`LaunchLoading`). Reduce motion → the still frame at once.
 Spring values: `uiMotion.splash` (`packages/shared/src/brand/design-tokens.ts`); timing:
 `apps/mobile/src/lib/splash-timeline.ts`; components: `apps/mobile/src/components/splash/`.
+
+**Admin splash:** the same blue screen and drawn emblem, shown after sign-in until the first admin page has loaded
+(`apps/web-admin/src/components/splash/`). Not shown on reload.

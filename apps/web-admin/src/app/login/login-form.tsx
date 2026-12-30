@@ -1,8 +1,9 @@
 "use client";
 
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { type LoginState, signInWithEmail } from "./actions";
+import { useSplashTo } from "@/components/splash/splash-screen";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 
@@ -22,6 +23,12 @@ export function LoginForm({ nextPath }: LoginFormProps) {
     {},
   );
   const [showPassword, setShowPassword] = useState(false);
+  const splashTo = useSplashTo();
+  const { redirectTo } = state;
+
+  useEffect(() => {
+    if (redirectTo) splashTo(redirectTo);
+  }, [redirectTo, splashTo]);
 
   return (
     <form action={formAction} className="space-y-5" aria-busy={pending}>
@@ -87,7 +94,7 @@ export function LoginForm({ nextPath }: LoginFormProps) {
         type="submit"
         variant="accent"
         size="lg"
-        loading={pending}
+        loading={pending || redirectTo !== undefined}
         loadingLabel="Signing in…"
         className="group w-full"
       >

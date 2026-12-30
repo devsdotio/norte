@@ -147,6 +147,12 @@ async function DashboardLatestErrands({ promise }: { promise: Promise<Settled<Er
   return <LatestErrandsCard rows={result.value} />;
 }
 
+/** Holds the splash after sign-in until every read is back; the cards' own loading state shows no skeleton to look for. */
+async function AllLoaded({ reads }: { reads: Promise<unknown>[] }) {
+  await Promise.all(reads);
+  return null;
+}
+
 export default function DashboardPage() {
   // Start every read immediately; each section renders its real component at once and updates when its read finishes.
   const summaryP = settle(fetchDashboardSummary());
@@ -158,6 +164,9 @@ export default function DashboardPage() {
   return (
     <>
       <AdminHeader section="Dashboard" title="Operations overview" />
+      <Suspense fallback={<span hidden data-page-loading />}>
+        <AllLoaded reads={[summaryP, recentP, creditP, moneyP, moneyDaysP]} />
+      </Suspense>
 
       <Suspense fallback={<AdminHeaderStats stats={DASHBOARD_INITIAL_STATS} />}>
         <DashboardStats promise={summaryP} />
