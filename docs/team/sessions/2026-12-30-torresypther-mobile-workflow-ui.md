@@ -21,6 +21,9 @@ screens, and show the pigeon on more of them.
   shared Privacy and Delete account. Content used to slide under the white status bar icons.
 - **Pigeon** (`HeaderPigeon` in `components/art`): Services, Account, Suki and Vouchers headers; rider Home while
   waiting and on a job (replaces the bike with speed lines); empty top-ups; Protect your account.
+- **Follow-up after #183:** the request form (Shop, Delivery and the errand on screen) and the store page keep a slim
+  bar on scroll. The request form uses the one-row header, so its title is smaller. In every pinned header
+  (`AppHeader.tsx`) the lower part now slides under a solid cover instead of fading out in the first 48 pt.
 
 ## Decisions
 - Fixed pigeon spots, not random ones, so a screen looks the same each visit. None on requests to accept, payment
@@ -30,12 +33,12 @@ screens, and show the pigeon on more of them.
 
 ## Not done / loose ends
 - Not tried on a phone. Protect and Set PIN do not open on the web, so those two were not seen.
-- The request form header (`request.tsx`) and store page still scroll away; not changed.
 - No task-by-task count of taps was done; the check was visual.
 
 ## Verification
 - `apps/mobile`: typecheck clean, 643 tests pass, lint 0 errors / 243 warnings (limit 245). `pnpm check:tests` OK.
 - Chrome with prototype data at 390×844: customer and rider main screens, Home at several scroll positions.
+- Follow-up: request form and store page at 390×844 and 360×640, rider Jobs, Account and Credit at 390×844.
 - Welcome, Phone and Code measured at 390×844, 412×732, 375×667, 360×640 and 320×568: none scroll.
 
 ## For Rendyll

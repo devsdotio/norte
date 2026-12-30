@@ -298,6 +298,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
 
   return (
     <AppScreen
+      pinHeader
       stickyColor={color.blue}
       refreshing={p.refreshing}
       // Up to a new error, or to a new errand: the form above it collapses, so
@@ -308,6 +309,8 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       header={
         <AppHeader
           tone="blue"
+          // One row, so the pinned part leaves room for the form and the keyboard.
+          compact
           eyebrow={p.padeliver ? "Delivery · Bogo City" : "Shop · Bogo City"}
           title={
             opening

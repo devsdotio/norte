@@ -16,11 +16,13 @@ import {
   TOUCH,
   color,
   font,
+  radius,
   space,
   type,
   usePressDepth,
   type IconName,
 } from "@/components/kit";
+import { useHeaderCollapse } from "@/components/kit/AppScreen";
 import { NorteMap } from "@/features/map/NorteMap";
 import { storeLook } from "@/features/stores/categories";
 import { StoreBanner } from "@/features/stores/StoreBanner";
@@ -29,6 +31,10 @@ import { deliveryFromLabel, fetchDeliveryFromCentavos } from "@/lib/zone-fare";
 
 const BANNER = 200;
 const LOGO = 84;
+/** The bar left at the top on scroll (below the status bar): the Back button and its margins. */
+const PINNED = TOUCH + space.md * 2;
+/** How far the header scrolls before only the bar is left. */
+const COLLAPSE = BANNER + LOGO / 2 - PINNED;
 
 /**
  * Store page (F2.7): what ops listed about the store, where it is, and "Order from here", which opens the Pabili
@@ -36,7 +42,6 @@ const LOGO = 84;
  */
 export default function StoreScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const insets = useSafeAreaInsets();
   // undefined while loading, null when it isn't there (hidden, merged or never existed).
   const [store, setStore] = useState<DirectoryStore | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -115,18 +120,9 @@ export default function StoreScreen() {
   return (
     <AppScreen
       header={
-        <View>
-          <StoreBanner tone={look.tone} icon={look.icon} height={BANNER + insets.top} />
-          <View style={[styles.topActions, { top: insets.top + space.md }]}>
-            <GlassButton icon="arrow-back" label="Back" onPress={back} />
-          </View>
-          <View style={styles.logoWrap}>
-            <View style={styles.logo}>
-              <Text style={styles.logoText}>{store.name.charAt(0)}</Text>
-            </View>
-          </View>
-        </View>
+        <StoreHeader name={store.name} tone={look.tone} icon={look.icon} onBack={back} />
       }
+      headerPinnedHeight={PINNED}
       bottomBar={
         <BottomBar>
           <KitButton variant="accent" icon="basket-outline" label="Order from here" onPress={order} />
@@ -171,6 +167,50 @@ export default function StoreScreen() {
   );
 }
 
+/** Banner and logo; on scroll it shrinks to a blue bar with Back and the store's name. */
+function StoreHeader({
+  name,
+  tone,
+  icon,
+  onBack,
+}: {
+  name: string;
+  tone: ReturnType<typeof storeLook>["tone"];
+  icon: IconName;
+  onBack: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const collapse = useHeaderCollapse();
+  const stay = collapse ? { transform: [{ translateY: collapse }] } : null;
+  const barIn = collapse
+    ? { opacity: collapse.interpolate({ inputRange: [COLLAPSE - 70, COLLAPSE - 10], outputRange: [0, 1], extrapolate: "clamp" as const }) }
+    : styles.barHidden;
+  return (
+    <View>
+      <StoreBanner tone={tone} icon={icon} height={BANNER + insets.top} />
+      <View style={styles.logoWrap}>
+        <View style={styles.logo}>
+          <Text style={styles.logoText}>{name.charAt(0)}</Text>
+        </View>
+      </View>
+      {/* The page's own heading already says the name. */}
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.bar, { height: PINNED + insets.top, paddingTop: insets.top }, stay, barIn]}
+      >
+        <Text style={styles.barTitle} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+          {name}
+        </Text>
+      </Animated.View>
+      <Animated.View style={[styles.topActions, { top: insets.top + space.md }, stay]}>
+        <GlassButton icon="arrow-back" label="Back" onPress={onBack} />
+      </Animated.View>
+    </View>
+  );
+}
+
 function GlassButton({
   icon,
   label,
@@ -200,8 +240,29 @@ function GlassButton({
 }
 
 const styles = StyleSheet.create({
+  bar: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 3,
+    justifyContent: "center",
+    paddingLeft: space.xl + TOUCH + space.md,
+    paddingRight: space.xl,
+    backgroundColor: color.blue,
+    borderBottomLeftRadius: radius.xl,
+    borderBottomRightRadius: radius.xl,
+  },
+  barHidden: {
+    opacity: 0,
+  },
+  barTitle: {
+    ...type.title,
+    color: color.white,
+  },
   topActions: {
     position: "absolute",
+    zIndex: 4,
     left: space.xl,
     right: space.xl,
     flexDirection: "row",
