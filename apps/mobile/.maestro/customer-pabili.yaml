@@ -26,7 +26,7 @@ name: Customer Pabili to waiting for rider
 # No errand in progress yet: place it.
 - runFlow:
     when:
-      notVisible: "Request placed"
+      notVisible: "Request placed|Your errand"
     commands:
       # Home → "Describe any errand" opens the Pabili form (app/(customer)/request.tsx).
       - tapOn: "Home"

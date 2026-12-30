@@ -28,9 +28,11 @@ import { ContactNorte } from "@/features/shared/ContactNorte";
 import { ErrandItemPhotos } from "@/features/shared/ItemPhotos";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow } from "@/lib/errands";
+import { useNow } from "@/lib/use-now";
 import { discountLabel } from "@/lib/voucher-labels";
 
 import { peso, statusLabel, trackStepFor, trackStepsFor } from "./catalog";
+import { clock } from "./RiderPicker";
 import { HandoffCodeCard } from "./HandoffCodeCard";
 import { RiderLiveMap } from "./RiderLiveMap";
 
@@ -56,6 +58,8 @@ type ErrandTrackerProps = {
   handoff?: { code: string | null; arrivedAt: string | null } | null;
   /** F9.1: the customer's voucher on this errand; Norte pays it, so it comes off the delivery fee at the door. */
   voucher?: { kind: VoucherKind; discountCentavos: number } | null;
+  /** The rider's verified short name, once they accepted (ADR-045); null until known. */
+  riderName?: string | null;
   /** F7.4: why it was cancelled (ops' reason, or the no-rider timeout); null when there is nothing to say. */
   cancelReason?: string | null;
 };
@@ -75,6 +79,7 @@ export function ErrandTracker({
   handoff,
   voucher,
   cancelReason,
+  riderName,
 }: ErrandTrackerProps) {
   const discount = Math.min(voucher?.discountCentavos ?? 0, errand.deliveryFeeCentavos);
   const deliveryDue = errand.deliveryFeeCentavos - discount;
@@ -91,6 +96,8 @@ export function ErrandTracker({
   // F2.4 — the customer paid the store; the rider only collects the fees.
   const paysStore = errand.kind === RequestKind.Pabili && errand.settlementMode === SettlementMode.CustomerPaidSeller;
   const cancelled = errand.status === ErrandStatus.Cancelled;
+  const delivered = errand.status === ErrandStatus.Delivered;
+  const confirmBy = errand.status === ErrandStatus.AwaitingConfirm ? errand.confirmExpiresAt : null;
   // F7.4 — past the point the customer can cancel, a problem goes to Norte.
   const contactNorte = !canCancel && !cancelled && errand.status !== ErrandStatus.Delivered;
   const doorView = handoff ? customerDoorView(errand.status, handoff.arrivedAt, handoff.code != null) : "none";
@@ -119,12 +126,21 @@ export function ErrandTracker({
         <Text accessibilityLiveRegion="polite" style={styles.status}>
           {doorView === "at_door" ? "At your door" : statusLabel(errand.status)}
         </Text>
+        {riderName ? (
+          <View style={styles.meta} accessible accessibilityLabel={`Your rider: ${riderName}`}>
+            <Icon name="bicycle" size={14} color={color.white} />
+            <Text style={styles.metaText} numberOfLines={1}>
+              {riderName}
+            </Text>
+          </View>
+        ) : null}
         <View style={styles.meta}>
           <Icon name="location-outline" size={14} color={color.white} />
           <Text style={styles.metaText} numberOfLines={1}>
             {errand.dropoffLandmark}
           </Text>
         </View>
+        {confirmBy ? <ConfirmCountdown expiresAt={confirmBy} /> : null}
         {cancelled && cancelReason ? (
           <Text style={[styles.metaText, { marginTop: space.md }]} accessibilityLiveRegion="polite">
             {cancelReason}
@@ -172,7 +188,7 @@ export function ErrandTracker({
         ) : null}
         <SummaryRow
           strong
-          label={receipt || paysStore ? "Pay at the door" : "Estimated total"}
+          label={delivered ? "Paid at the door" : !cancelled && (receipt || paysStore) ? "Pay at the door" : "Estimated total"}
           value={peso(centavosToPhp(dueAtDoor))}
         />
 
@@ -216,6 +232,18 @@ export function ErrandTracker({
         {contactNorte ? <ContactNorte /> : null}
       </Card>
     </View>
+  );
+}
+
+/** How long the picked rider still has to accept. After it runs out the errand comes back to "Pick a rider". */
+function ConfirmCountdown({ expiresAt }: { expiresAt: string }) {
+  const left = Math.max(0, Math.ceil((Date.parse(expiresAt) - useNow(true)) / 1000));
+  return (
+    <Text style={[styles.metaText, { marginTop: space.md }]}>
+      {left > 0
+        ? `They have ${clock(left)} left to accept. If they can't, you pick another rider.`
+        : "Time's up. You can pick another rider in a moment."}
+    </Text>
   );
 }
 

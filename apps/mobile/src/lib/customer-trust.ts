@@ -46,6 +46,12 @@ export async function fetchCustomerTrust(customerId: string): Promise<CustomerTr
   };
 }
 
+/** Over the limit: the customer pays the store. Said under the budget and again where they choose the store. */
+export function newCustomerOverCapHint(s: CustomerTrustSettings): string {
+  const errands = s.untilDelivered === 1 ? "errand" : `${s.untilDelivered} errands`;
+  return `Over ${pesoFromCentavos(s.goodsCapCentavos)}, you pay the store yourself for your first ${errands}.`;
+}
+
 /** Shown under the budget while the limit applies; worded like the server's refusal. */
 export function newCustomerCapHint(s: CustomerTrustSettings): string {
   const errands = s.untilDelivered === 1 ? "errand" : `${s.untilDelivered} errands`;
