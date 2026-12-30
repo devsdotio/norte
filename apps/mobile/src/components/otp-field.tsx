@@ -2,6 +2,7 @@ import { brandColors, graphiteColors } from "@norte/shared";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, Pressable, StyleSheet, TextInput, View } from "react-native";
 
+import { focusInput } from "./focus-input";
 import { useReducedMotion } from "./kit/motion";
 import { color, font } from "./kit/theme";
 
@@ -50,7 +51,7 @@ export function OtpField({
 
   return (
     <Pressable
-      onPress={() => inputRef.current?.focus()}
+      onPress={() => focusInput(inputRef.current)}
       accessibilityLabel={`${label}, ${length} digits`}
       style={styles.root}
     >

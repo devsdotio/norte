@@ -4,6 +4,7 @@ import {
   ORDER_STEPS,
   REVIEW_STEP,
   firstIncompleteStep,
+  orderStepField,
   orderStepIssue,
   parseBudgetPhp,
   stepAfter,
@@ -140,5 +141,29 @@ describe("placeNeedsReview (F9.1: never place on a fee the customer hasn't seen)
   it("stops when the fee or service fee moved", () => {
     expect(placeNeedsReview(q, { ...q, feeCentavos: 6200 })).toBe(true);
     expect(placeNeedsReview(q, { ...q, serviceFeeCentavos: 500 })).toBe(true);
+  });
+});
+
+describe("paying the store yourself", () => {
+  it("needs a store: the customer can't pay one the rider picks", () => {
+    const pays: OrderDraft = { ...complete, paysStore: true };
+    expect(orderStepIssue(2, pays)?.message).toMatch(/store you'll pay/);
+    expect(firstIncompleteStep(pays)).toBe(2);
+    expect(orderStepIssue(2, { ...pays, storeMode: "pin", storePin: pin })).toBeNull();
+  });
+});
+
+describe("orderStepField (where the error shows)", () => {
+  it("names the budget only once the items are there", () => {
+    expect(orderStepField(0, { ...complete, budget: "" })).toBe("budget");
+    expect(orderStepField(0, { ...complete, description: "", budget: "" })).toBeNull();
+  });
+  it("names the landmark only once there is a pin", () => {
+    expect(orderStepField(1, { ...complete, dropoffLandmark: "" })).toBe("landmark");
+    expect(orderStepField(1, { ...complete, dropoffPin: null, dropoffLandmark: "" })).toBeNull();
+  });
+  it("is null when nothing is missing", () => {
+    expect(orderStepField(0, complete)).toBeNull();
+    expect(orderStepField(1, complete)).toBeNull();
   });
 });

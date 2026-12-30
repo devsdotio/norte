@@ -1,6 +1,9 @@
+import { Suspense } from "react";
+
 import { Toaster } from "@/components/ui/toast";
 
 import { NavPendingProvider, PendingMain } from "./navigation-pending";
+import { Sidebar } from "./sidebar";
 import { SidebarNav } from "./sidebar-nav";
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -13,7 +16,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         >
           Skip to content
         </a>
-        <SidebarNav />
+        <Suspense fallback={<Sidebar />}>
+          <SidebarNav />
+        </Suspense>
         <PendingMain>{children}</PendingMain>
         <Toaster />
       </div>

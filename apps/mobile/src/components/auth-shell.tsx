@@ -102,6 +102,9 @@ type AuthShellProps = {
   progress?: number;
 };
 
+/** Usable height (screen minus system bars) under which a form with a pinned action gets the small hero. */
+const SHORT_SCREEN = 740;
+
 /** Pause long enough for the completion animation before navigating. */
 export const STEP_COMPLETE_MS = 600;
 
@@ -142,6 +145,10 @@ export function AuthShell({
   const reduce = useReducedMotion();
   const keyboardOpen = useKeyboardOpen(reduce);
   const { height: windowHeight } = useWindowDimensions();
+  // A pinned action covers the bottom of the form, so on a short screen the hero gives its height to the fields.
+  const smallHero =
+    keyboardOpen ||
+    (!!footer && !!children && windowHeight - insets.top - insets.bottom < SHORT_SCREEN);
   // Decided once, at mount: arriving from another sign-in step?
   const continuing = useRef(
     mountedShells > 0 || Date.now() - lastShellUnmount < CONTINUE_WINDOW_MS,
@@ -288,10 +295,10 @@ export function AuthShell({
           style={[
             styles.hero,
             compact && styles.heroCompact,
-            keyboardOpen && styles.heroKeyboard,
+            smallHero && styles.heroKeyboard,
             {
-              paddingTop: insets.top + (keyboardOpen ? 12 : 20),
-              minHeight: insets.top + (keyboardOpen ? 72 : compact ? 236 : 300),
+              paddingTop: insets.top + (smallHero ? 12 : 20),
+              minHeight: insets.top + (smallHero ? 72 : compact ? 236 : 300),
             },
           ]}
         >
@@ -357,15 +364,15 @@ export function AuthShell({
             )}
           </Animated.View>
           {/* The step's object sits in the hero's free space; dropped on short screens. */}
-          {heroArt && !keyboardOpen && windowHeight >= 720 ? (
+          {heroArt && !smallHero && windowHeight >= 720 ? (
             <Animated.View
               style={[styles.heroArtifact, rise(heroContentIn, 12)]}
             >
               <HeroArtifact kind={heroArt} />
             </Animated.View>
           ) : null}
-          {/* With the keyboard up, the hero keeps only its top row so the form stays in view. */}
-          {keyboardOpen ? null : (
+          {/* With the keyboard up or on a short form, the hero keeps only its top row so the form stays in view. */}
+          {smallHero ? null : (
             <Animated.View style={[styles.heroBody, rise(heroContentIn, 14)]}>
               <View style={styles.heroText}>
                 <Text

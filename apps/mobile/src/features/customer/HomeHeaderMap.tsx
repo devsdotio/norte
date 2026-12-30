@@ -234,7 +234,7 @@ const HOME_SERVICES: HomeService[] = [
 ];
 
 /**
- * "Riders are ready now · Book", floating above the tab bar. Book opens the service choice in place (Pabili,
+ * "Riders ready now · Book", floating above the tab bar. Book opens the service choice in place (Pabili,
  * Padeliver, Ride soon); one more tap opens Request on that service.
  */
 export function HomeMapReady({
@@ -249,10 +249,10 @@ export function HomeMapReady({
   const title = choosing
     ? "What do you need?"
     : live
-      ? "Riders are ready now"
+      ? "Riders ready now"
       : summary
-        ? "Riders are offline right now"
-        : "Checking riders near you";
+        ? "Riders are offline"
+        : "Checking riders";
   const hint = choosing
     ? "Pick a service to start."
     : live
@@ -304,7 +304,7 @@ export function HomeMapReady({
           <Icon name="flash" size={18} color={color.white} />
         </View>
         <View style={styles.readyText}>
-          <Text style={styles.readyTitle} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+          <Text style={styles.readyTitle} numberOfLines={2} maxFontSizeMultiplier={1.2}>
             {title}
           </Text>
           <Text style={styles.readyHint} numberOfLines={2} maxFontSizeMultiplier={1.2}>

@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useRevealField } from "./AppScreen";
 import { Icon, type IconName } from "./Icon";
 import { DURATION, EASE_IN, useReducedMotion } from "./motion";
 import { TOUCH, color, font, radius, space, type } from "./theme";
@@ -47,6 +48,8 @@ type DateFieldProps = {
   placeholder?: string;
   hint?: string;
   error?: string;
+  /** Each new value scrolls to this field, e.g. when a form's error is about it. */
+  revealOn?: unknown;
   icon?: IconName;
 };
 
@@ -81,13 +84,19 @@ export function DateField({
   placeholder = "Choose a date",
   hint,
   error,
+  revealOn,
   icon = "calendar-outline",
 }: DateFieldProps) {
   const [open, setOpen] = useState(false);
   const shown = formatLongDate(value);
+  const root = useRef<React.ComponentRef<typeof View>>(null);
+  const reveal = useRevealField();
+  useEffect(() => {
+    if (revealOn && root.current) reveal?.(root.current);
+  }, [revealOn, reveal]);
 
   return (
-    <View>
+    <View ref={root}>
       <Text style={styles.label}>{label}</Text>
       <Pressable
         accessibilityRole="button"

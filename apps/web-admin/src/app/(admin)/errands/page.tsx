@@ -42,6 +42,15 @@ const SHOW = { open: "Open", delivered: "Delivered", cancelled: "Cancelled" } as
 
 export const metadata = { title: "Errands" };
 
+function pickRecord(map: Map<string, string>, ids: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const id of ids) {
+    const url = map.get(id);
+    if (url !== undefined) out[id] = url;
+  }
+  return out;
+}
+
 export default async function ErrandsPage({
   searchParams,
 }: {
@@ -64,19 +73,11 @@ export default async function ErrandsPage({
     problems.status === "rejected"
       ? friendlyAdminError(problems.reason, "We couldn't load the problem reports. Refresh the page to try again.")
       : null;
-  // F7.4: the rider's drop-off photo for each reported errand.
-  const problemDropoffs = Object.fromEntries(
-    await fetchDropoffPhotoUrls([...new Set(openProblems.map((r) => r.errandId))]).catch(() => new Map<string, string>()),
-  );
   const openHandoffs = handoffs.status === "fulfilled" ? handoffs.value : [];
   const handoffsError =
     handoffs.status === "rejected"
       ? friendlyAdminError(handoffs.reason, "We couldn't load the handoff reviews. Refresh the page to try again.")
       : null;
-  // The rider's photo at the door, for each handoff under review (the "not here" ones are not delivered yet).
-  const handoffPhotos = Object.fromEntries(
-    await fetchDropoffPhotoUrls([...new Set(openHandoffs.map((h) => h.errandId))]).catch(() => new Map<string, string>()),
-  );
   const pendingBudgets = budgets.status === "fulfilled" ? budgets.value : [];
   const budgetsError =
     budgets.status === "rejected"
@@ -104,19 +105,15 @@ export default async function ErrandsPage({
     reports.status === "rejected"
       ? friendlyAdminError(reports.reason, "We couldn't load the reported messages. Refresh the page to try again.")
       : null;
-  // ADR-031: drop-off photos for delivered errands (links last an hour; a refresh renews them).
-  const photoUrls = Object.fromEntries(
-    await fetchDropoffPhotoUrls(rows.filter((r) => r.status === "delivered").map((r) => r.id)).catch(
-      () => new Map<string, string>(),
-    ),
-  );
 
+  const problemErrandIds = [...new Set(openProblems.map((r) => r.errandId))];
+  const handoffErrandIds = [...new Set(openHandoffs.map((h) => h.errandId))];
+  const deliveredErrandIds = rows.filter((r) => r.status === "delivered").map((r) => r.id);
+  const allDropoffPhotoIds = [...new Set([...problemErrandIds, ...handoffErrandIds, ...deliveredErrandIds])];
   // Receipts for both tables. If they can't be read, say so: a missing receipt would look like none was sent.
   const receiptIds = [
     ...new Set([...rows.map((r) => r.id), ...openCases.map((c) => c.errandId), ...openProblems.map((r) => r.errandId)]),
   ];
-  const receiptMap = await fetchReceipts(receiptIds).catch(() => null);
-  const receipts = Object.fromEntries(receiptMap ?? []);
   // F3.4: Padeliver seller-paid proofs, for the errand sheet and the problem reports. Only Padelivers can have one.
   const sellerProofIds = [
     ...new Set([
@@ -124,9 +121,18 @@ export default async function ErrandsPage({
       ...openProblems.map((r) => r.errandId),
     ]),
   ];
-  const sellerProofs = Object.fromEntries(
-    await fetchSellerProofs(sellerProofIds).catch(() => new Map<string, SellerProofView>()),
-  );
+
+  // Fetch all drop-off photos, receipts and seller proofs in one parallel wave (ADR-031, F3.4, F7.4).
+  const [dropoffPhotoMap, receiptMap, sellerProofMap] = await Promise.all([
+    fetchDropoffPhotoUrls(allDropoffPhotoIds).catch(() => new Map<string, string>()),
+    fetchReceipts(receiptIds).catch(() => null),
+    fetchSellerProofs(sellerProofIds).catch(() => new Map<string, SellerProofView>()),
+  ]);
+  const problemDropoffs = pickRecord(dropoffPhotoMap, problemErrandIds);
+  const handoffPhotos = pickRecord(dropoffPhotoMap, handoffErrandIds);
+  const photoUrls = pickRecord(dropoffPhotoMap, deliveredErrandIds);
+  const receipts = Object.fromEntries(receiptMap ?? []);
+  const sellerProofs = Object.fromEntries(sellerProofMap);
 
   const waiting =
     openCases.length +

@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Card, Icon, color, radius, space, type } from "@/components/kit";
 import { NorteMap } from "@/features/map/NorteMap";
 import type { MapPin } from "@/features/map/map-html";
+import { PinKey } from "@/features/map/PinKey";
 import type { ErrandRow } from "@/lib/errands";
 import { trackingCaption } from "@/lib/rider-tracking-core";
 import { useRiderPosition } from "@/lib/rider-tracking";
@@ -66,6 +67,11 @@ export function RiderLiveMap({ errand }: { errand: ErrandRow }) {
           live ? "Map of your errand with your rider's location" : "Map of your errand: the store and your drop-off"
         }
       />
+      <View style={styles.legend}>
+        {pickupPoint ? <PinKey kind="pickup" label={errand.kind === RequestKind.Padeliver ? "Pickup" : "Store"} /> : null}
+        {dropoffPoint ? <PinKey kind="dropoff" label="Your drop-off" /> : null}
+        {live ? <PinKey kind="rider" label="Your rider" /> : null}
+      </View>
       <View style={styles.caption} accessibilityLiveRegion="polite">
         {caption.tone === "live" ? (
           <View style={styles.liveDot} />
@@ -93,6 +99,14 @@ const styles = StyleSheet.create({
   },
   map: {
     height: 220,
+  },
+  legend: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: space.md,
+    rowGap: space.xs,
+    paddingHorizontal: space.md,
+    paddingTop: space.sm,
   },
   caption: {
     flexDirection: "row",

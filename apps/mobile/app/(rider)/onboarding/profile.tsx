@@ -50,6 +50,10 @@ const ID_OPTIONS = Object.values(GovernmentIdType).map((value) => ({
   label: governmentIdTypeLabels[value],
 }));
 
+/** Top to bottom on the screen: the first one with an error is scrolled to. The ID type sits right above its number. */
+const FIELD_ORDER = ["firstName", "middleName", "lastName", "birthdate", "governmentIdType", "governmentIdNumber"] as const;
+type RevealField = Exclude<(typeof FIELD_ORDER)[number], "governmentIdType">;
+
 const EMPTY: RiderIdentityInput = {
   firstName: "",
   middleName: "",
@@ -83,6 +87,8 @@ export default function RiderProfileScreen() {
   const [values, setValues] = useState<RiderIdentityInput>(typed ?? EMPTY);
   const [errors, setErrors] = useState<RiderIdentityErrors>({});
   const [error, setError] = useState<string | null>(null);
+  // A new object per failed check, so the same field is scrolled to again.
+  const [reveal, setReveal] = useState<{ field: RevealField } | null>(null);
   const [tier, setTier] = useState<VehicleTier | null>(
     chosenTier ?? draft.get().tier ?? null,
   );
@@ -158,10 +164,13 @@ export default function RiderProfileScreen() {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       setError("Check the highlighted fields.");
+      const first = FIELD_ORDER.find((field) => nextErrors[field]);
+      setReveal(first ? { field: first === "governmentIdType" ? "governmentIdNumber" : first } : null);
       return;
     }
 
     setError(null);
+    setReveal(null);
     setSaving(true);
     // No tier in the route means the rider came back to edit an existing draft.
     const registered = chosenTier ? await registerRider(chosenTier) : {};
@@ -203,10 +212,12 @@ export default function RiderProfileScreen() {
     ? governmentIdNumberFormats[idType].digitsOnly
     : false;
   const tierInfo = tier ? TIER[tier] : null;
+  const revealOn = (field: RevealField) => (reveal?.field === field ? reveal : undefined);
 
   return (
     <AppScreen
       {...header}
+      scrollToTopOn={reveal ? null : error}
       bottomBar={
         <BottomBar>
           <KitButton
@@ -236,6 +247,7 @@ export default function RiderProfileScreen() {
               autoComplete="given-name"
               textContentType="givenName"
               error={errors.firstName}
+              revealOn={revealOn("firstName")}
             />
             <TextField
               label="Middle name (optional)"
@@ -246,6 +258,7 @@ export default function RiderProfileScreen() {
               autoCapitalize="words"
               textContentType="middleName"
               error={errors.middleName}
+              revealOn={revealOn("middleName")}
             />
             <TextField
               label="Last name"
@@ -256,6 +269,7 @@ export default function RiderProfileScreen() {
               autoComplete="family-name"
               textContentType="familyName"
               error={errors.lastName}
+              revealOn={revealOn("lastName")}
             />
             <DateField
               label="Birthdate"
@@ -267,6 +281,7 @@ export default function RiderProfileScreen() {
               placeholder="Choose your birthday"
               hint={`As on your ID. Riders must be ${PHASE1_BOGO.riderMinAgeYears} or older.`}
               error={errors.birthdate}
+              revealOn={revealOn("birthdate")}
             />
           </View>
         </Card>
@@ -316,6 +331,7 @@ export default function RiderProfileScreen() {
             // would count stripped characters (a typed "No.") on web.
             maxLength={GOVERNMENT_ID_NUMBER_MAX_CHARS}
             error={errors.governmentIdNumber}
+            revealOn={revealOn("governmentIdNumber")}
             hint={idHint?.where}
           />
         </View>
