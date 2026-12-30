@@ -25,7 +25,7 @@ Add the animated pigeon scenes and feature icons, and show them on the screens t
 ## Not done / loose ends
 - `iconTracking`, `iconPay`, `iconVerified` and `iconDelivered` are unused: the pigeon version is shown at those moments.
 - Not tried on a phone; check smoothness on a low-end Android.
-- No PR opened.
+- PR to `staging` open, not merged.
 
 ## Verification
 - `pnpm test`: 1,642 pass (shared 793, admin 218, mobile 631, of which 18 are new).
