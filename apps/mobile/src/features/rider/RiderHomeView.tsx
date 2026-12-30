@@ -61,6 +61,8 @@ export type RiderHomeViewProps = {
   onAllowBackgroundLocation?: () => void;
   /** Both services are off, so no job can reach this rider. */
   servicesOff: boolean;
+  /** Shop is on but cash on hand is ₱0: the server sends no orders the rider would have to front. */
+  shopNeedsCash: boolean;
   onOpenAccount: () => void;
   refreshing: boolean;
   onRefresh: () => void;
@@ -100,6 +102,7 @@ export function RiderHomeView(p: RiderHomeViewProps) {
           titleActionLabel="You're online. Go offline"
         >
           <RiderMapWindow
+            compact={p.state.kind === "pick"}
             pill={
               <TodayPill
                 earned={today ? pesoFromCentavos(today.earnedCentavos) : "—"}
@@ -140,7 +143,8 @@ export function RiderHomeView(p: RiderHomeViewProps) {
 
       {now ? <View key="now">{now}</View> : null}
 
-      {p.cash ? <View key="cash">{p.cash}</View> : null}
+      {/* With a request or a job, that is the thing to do; cash is changed in Account. */}
+      {p.cash && p.state.kind !== "pick" && p.state.kind !== "job" ? <View key="cash">{p.cash}</View> : null}
 
       <Section key="week" title="This week" action={{ label: "Past jobs", onPress: p.onOpenPast }}>
         <Card style={styles.today}>
@@ -159,7 +163,9 @@ function OnMap(p: RiderHomeViewProps) {
     case "loading":
       return <WaitingRing title="Checking for jobs…" />;
     case "waiting":
-      return <WaitingRing title="Waiting for a customer" body="Your phone buzzes when someone picks you." />;
+      return <WaitingRing title="Waiting for a customer" body={
+            p.shopNeedsCash ? "Set your cash below to get Shop orders." : "Your phone buzzes when someone picks you."
+          } />;
     case "offline": {
       const stop = p.stop ? onlineBlockCopy(p.stop, p.credit) : null;
       const reason = p.stop;
@@ -170,7 +176,8 @@ function OnMap(p: RiderHomeViewProps) {
       );
     }
     case "pick":
-      return <WaitingRing title="New request below" />;
+      // The request comes right under the map, which shrinks for it.
+      return null;
     case "job":
       return <WaitingRing icon="bicycle" tone="coral" title="You're on a job" />;
   }
@@ -185,7 +192,6 @@ function nowSection(p: RiderHomeViewProps) {
       return (
         <Section
           title="New request"
-          hint="A customer picked you. Accept before the time runs out."
           action={p.morePicks > 0 ? { label: `${p.morePicks} more`, onPress: p.onOpenJobs } : undefined}
         >
           <IncomingJobCard

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
+import { useRevealField } from "./AppScreen";
 import { Icon, type IconName } from "./Icon";
 import { color, font, radius, space, type } from "./theme";
 
@@ -14,6 +15,8 @@ type TextFieldProps = TextInputProps & {
   hint?: string;
   /** Validation message; replaces the hint and turns the border red. */
   error?: string;
+  /** Each new value scrolls to this field and focuses it, e.g. when a form's error is about it. */
+  revealOn?: unknown;
 };
 
 export function TextField({
@@ -23,6 +26,7 @@ export function TextField({
   tone = "light",
   hint,
   error,
+  revealOn,
   multiline,
   onFocus,
   onBlur,
@@ -31,6 +35,13 @@ export function TextField({
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const dark = tone === "dark";
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const reveal = useRevealField();
+  useEffect(() => {
+    if (!revealOn || !input.current) return;
+    reveal?.(input.current);
+    input.current.focus();
+  }, [revealOn, reveal]);
 
   return (
     <View>
@@ -49,6 +60,7 @@ export function TextField({
         ) : null}
         {prefix ? <Text style={[styles.prefix, dark && { color: color.white }]}>{prefix}</Text> : null}
         <TextInput
+          ref={input}
           placeholderTextColor={dark ? color.onGraphiteMuted : color.textSubtle}
           selectionColor={color.coral}
           accessibilityLabel={label ?? props.placeholder}

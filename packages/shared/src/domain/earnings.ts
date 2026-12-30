@@ -3,6 +3,8 @@
  * rider. The Philippines is UTC+8 all year (no daylight saving), so a fixed offset is exact.
  */
 
+import { commissionOnDeliveryCentavos } from "./payments";
+
 export type SettlementAmounts = {
   deliveryFeeCentavos: number;
   serviceFeeCentavos: number;
@@ -19,6 +21,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Delivery fee + service fee + tip − Norte's commission. */
 export function riderEarnedCentavos(row: SettlementAmounts): number {
   return row.deliveryFeeCentavos + row.serviceFeeCentavos + row.tipCentavos - row.commissionCentavos;
+}
+
+/** What a job will pay the rider: its fees less Norte's commission, before any tip. */
+export function riderJobPayCentavos(job: { deliveryFeeCentavos: number; serviceFeeCentavos: number }): number {
+  return riderEarnedCentavos({
+    deliveryFeeCentavos: job.deliveryFeeCentavos,
+    serviceFeeCentavos: job.serviceFeeCentavos,
+    tipCentavos: 0,
+    commissionCentavos: commissionOnDeliveryCentavos(job.deliveryFeeCentavos),
+  });
 }
 
 /** Midnight in Manila at the start of the day `now` falls in. */

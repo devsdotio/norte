@@ -342,6 +342,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.sm,
     maxWidth: 220,
+    // Gives way on narrow phones (360), so the button after it stays on screen.
+    flexShrink: 1,
     minHeight: 48,
     paddingVertical: space.xs + 2,
     paddingLeft: space.xs + 2,

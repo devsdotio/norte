@@ -17,6 +17,7 @@ what "pass" means, how it is checked, and which feature delivers it. Feature sta
 ## Before the phone run
 
 These have to be true first, or the run tests the wrong thing.
+What must be filed or written before paid orders and the public launch (permits, BIR by 2027-01-20, terms, Play Store): [`LAUNCH_REQUIREMENTS.md`](LAUNCH_REQUIREMENTS.md).
 
 | # | Ready when… | State (hosted, 2026-12-28) |
 |---|---|---|
@@ -84,7 +85,7 @@ These have to be true first, or the run tests the wrong thing.
 | O4 | Cancels a stuck errand with a reason; the rider's float is released, the customer sees the reason | 🧪 SQL `admin_cancel_errand` | Admin + SQL | F7.4 |
 | O5 | A Pabili cancelled after the rider paid shows under **To settle**; ops records the outcome | 🧪 SQL `cancel_goods_cases` | Admin + SQL | F7.4 |
 | O6 | Sees a reported chat message, reads that errand's chat with its photos, marks the report reviewed | 🧪 SQL `errand_chat` | Admin + SQL | F5.5 |
-| O7 | Sets the support contact; the app's **Call Norte** / **Message on Facebook** buttons work, also before sign-in | ⚠️ placeholder phone until P5 | Admin + Phone | F7.4 |
+| O7 | Sets the support contact; the app's **Call Norte** / **Facebook** buttons work, also before sign-in | ⚠️ placeholder phone until P5 | Admin + Phone | F7.4 |
 | O8 | Closes a problem report on **Errands → Problems** (what happened, refund recorded, rider fault, reason the customer sees) | 🧪 SQL `problem_reports`; needs P2 | Admin | F7.4 |
 | O9 | Lists, merges or hides customer-added stores | 🧪 SQL `stores`; needs P2 | Admin | F2.7 |
 | O10 | Suspends and reinstates a customer; a suspended customer can't order, and their orders still waiting for a rider are cancelled | 🧪 SQL `customer_starter_cap`, `customer_suspend_waiting_orders` (`20260118090000`, on hosted 2026-12-28); an order a rider already accepted carries on | Admin + Phone | F1.11 |

@@ -147,7 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const sendPhoneOtp = useCallback(async (localPhone: string) => {
     const e164 = toE164Philippines(localPhone);
     if (!e164) {
-      return { e164: "", error: "Enter a valid Philippine mobile number." };
+      return { e164: "", error: "Check the number. It should start with 9 and have 10 digits, like 917 123 4567." };
     }
     if (PROTOTYPE_MODE) {
       // No SMS is sent; the number still has to be a valid PH mobile.

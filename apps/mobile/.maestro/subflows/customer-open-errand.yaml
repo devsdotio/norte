@@ -1,6 +1,6 @@
 # Customer app on Home: if Activity lists an errand in progress with this description (env
 # DESCRIPTION), open it, so a retry continues that errand instead of placing a second one.
-# Ends on the errand ("Request placed") or on Activity when there is none in progress.
+# Ends on the errand (titled "Request placed", then "Your errand" once a rider is picked) or on Activity when there is none in progress.
 appId: com.norte
 ---
 - tapOn: "Activity"
@@ -17,5 +17,5 @@ appId: com.norte
           commands:
             - tapOn: ${DESCRIPTION}
             - extendedWaitUntil:
-                visible: "Request placed"
+                visible: "Request placed|Your errand"
                 timeout: 30000

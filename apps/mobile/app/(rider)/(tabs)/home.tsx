@@ -52,6 +52,7 @@ export default function RiderHomeScreen() {
       offerBackgroundLocation={work.offerBackgroundLocation}
       onAllowBackgroundLocation={() => void work.allowBackgroundLocation()}
       servicesOff={work.profile != null && !work.profile.pabiliEnabled && !work.profile.padeliverEnabled}
+      shopNeedsCash={work.profile?.pabiliEnabled === true && work.presence?.declaredCashCentavos === 0}
       onOpenAccount={() => router.navigate("/(rider)/(tabs)/rider-account")}
       refreshing={work.refreshing}
       onRefresh={() => void work.refresh()}

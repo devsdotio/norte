@@ -18,6 +18,12 @@ export function toE164Philippines(input: string): string | null {
   return null;
 }
 
+/** Digits a full PH mobile number has, given how the person started it: 09…, 639… or 9…. */
+export function phoneDigitsNeeded(digits: string): number {
+  if (digits.startsWith("0")) return 11;
+  return digits.startsWith("63") ? 12 : 10;
+}
+
 /** React Native sets __DEV__; under Node (Vitest) fall back to NODE_ENV. */
 const IS_DEV =
   typeof __DEV__ !== "undefined" ? __DEV__ : process.env.NODE_ENV !== "production";
@@ -40,10 +46,11 @@ export function friendlyPhoneAuthError(message: string): string {
   return message;
 }
 
-export function maskPhoneE164(e164: string): string {
-  if (e164.length < 8) return e164;
-  return `${e164.slice(0, 4)} ••• ••${e164.slice(-2)}`;
+/** "+63 917 123 4567": the person's own number, in full, so a typo is easy to spot. Its spaces never break a line. */
+export function formatPhoneE164(e164: string): string {
+  return e164.replace(/^\+63(\d{3})(\d{3})(\d{4})$/, "+63\u00a0$1\u00a0$2\u00a0$3");
 }
+
 /** Maps Supabase Auth verify-code errors to plain text (F1.1). */
 export function friendlyOtpVerifyError(message: string): string {
   if (RATE_LIMITED.test(message)) return RATE_LIMITED_TEXT;

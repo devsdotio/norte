@@ -75,13 +75,22 @@ export function RiderMapLayer({ center, known, ready }: ReturnType<typeof useRid
  * Clear band over the map: the pill at the top, the round button in the middle, centred across the width. Fades out
  * as the header collapses on scroll, so nothing slides under the pinned logo row.
  */
-export function RiderMapWindow({ pill, children }: { pill?: React.ReactNode; children?: React.ReactNode }) {
+export function RiderMapWindow({
+  pill,
+  compact = false,
+  children,
+}: {
+  pill?: React.ReactNode;
+  /** Only as tall as the pill, so what is under the map needs less scrolling. */
+  compact?: boolean;
+  children?: React.ReactNode;
+}) {
   const collapse = useHeaderCollapse();
   const fade = collapse
     ? { opacity: collapse.interpolate({ inputRange: [0, 80], outputRange: [1, 0], extrapolate: "clamp" as const }) }
     : null;
   return (
-    <Animated.View style={[styles.window, fade]} pointerEvents="box-none">
+    <Animated.View style={[styles.window, compact && styles.windowCompact, fade]} pointerEvents="box-none">
       <View style={styles.pillRow} pointerEvents="box-none">
         {pill}
       </View>
@@ -289,6 +298,9 @@ const styles = StyleSheet.create({
   window: {
     height: WINDOW_HEIGHT,
     justifyContent: "space-between",
+  },
+  windowCompact: {
+    height: "auto",
   },
   pillRow: {
     alignItems: "center",

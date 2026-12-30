@@ -53,7 +53,7 @@ function distance(m: number) {
   return m < 1000 ? `${Math.round(m)} m away` : `${(m / 1000).toFixed(1)} km away`;
 }
 
-function clock(seconds: number) {
+export function clock(seconds: number) {
   const m = Math.floor(seconds / 60);
   const s = Math.max(0, seconds % 60);
   return `${m}:${String(s).padStart(2, "0")}`;

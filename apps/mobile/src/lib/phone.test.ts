@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatPhoneE164,
   friendlyOtpVerifyError,
   friendlyPhoneAuthError,
-  maskPhoneE164,
+  phoneDigitsNeeded,
   toE164Philippines,
 } from "./phone";
 
@@ -27,11 +28,24 @@ describe("toE164Philippines", () => {
   );
 });
 
-describe("maskPhoneE164", () => {
-  it("hides the middle digits", () => {
-    const masked = maskPhoneE164("+639171234567");
-    expect(masked).not.toContain("1712345");
-    expect(masked.endsWith("67")).toBe(true);
+describe("formatPhoneE164", () => {
+  it("shows the whole number in groups", () => {
+    expect(formatPhoneE164("+639171234567")).toBe("+63\u00a0917\u00a0123\u00a04567");
+  });
+
+  it("leaves anything else as it is", () => {
+    expect(formatPhoneE164("+6391")).toBe("+6391");
+  });
+});
+
+describe("phoneDigitsNeeded", () => {
+  it.each([
+    ["", 10],
+    ["917", 10],
+    ["0917123456", 11],
+    ["63917", 12],
+  ])("for %j is %i", (digits, needed) => {
+    expect(phoneDigitsNeeded(digits)).toBe(needed);
   });
 });
 

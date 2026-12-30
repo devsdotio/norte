@@ -2,14 +2,14 @@ import { RIDER_DECLINE_REASON_MAX, RIDER_DECLINE_SUGGESTIONS, riderDeclineReason
 import { useState } from "react";
 import { View } from "react-native";
 
-import { Chip, Dialog, KitButton, TextField, space } from "@/components/kit";
+import { Chip, Dialog, KitButton, Notice, TextField, space } from "@/components/kit";
 import type { ErrandRow } from "@/lib/errands";
 
 type DeclineJobDialogProps = {
   /** The request being declined; null hides the dialog. */
   job: ErrandRow | null;
   busy: boolean;
-  /** Why it failed on the server, shown under the field. */
+  /** Why it failed on the server, shown above the button so it is seen without scrolling. */
   error?: string | null;
   onSubmit: (reason: string) => void;
   onClose: () => void;
@@ -21,38 +21,32 @@ type DeclineJobDialogProps = {
  */
 export function DeclineJobDialog({ job, busy, error, onSubmit, onClose }: DeclineJobDialogProps) {
   const [text, setText] = useState("");
-  const [tried, setTried] = useState(false);
 
   // A fresh, empty reason for each request.
   const [seenJob, setSeenJob] = useState(job?.id);
   if (job?.id !== seenJob) {
     setSeenJob(job?.id);
     setText("");
-    setTried(false);
   }
 
   const check = riderDeclineReason(text);
-  const fieldError = error ?? (tried && !check.ok ? check.error : undefined);
 
   return (
     <Dialog
       visible={job != null}
-      icon="close-circle-outline"
       title="Decline this request?"
       body="It goes back to the customer to pick another rider. Tell Norte why; the customer won't see it."
       onDismiss={busy ? undefined : onClose}
       actions={
         <>
+          {error ? <Notice>{error}</Notice> : null}
           <KitButton
             variant="danger"
             label="Decline request"
             icon="close"
-            onPress={() => {
-              setTried(true);
-              if (check.ok) onSubmit(check.reason);
-            }}
+            onPress={() => check.ok && onSubmit(check.reason)}
             loading={busy}
-            disabled={busy}
+            disabled={busy || !check.ok}
           />
           <KitButton variant="quiet" label="Keep the request" onPress={onClose} disabled={busy} />
         </>
@@ -74,7 +68,6 @@ export function DeclineJobDialog({ job, busy, error, onSubmit, onClose }: Declin
             placeholder="Or type your own"
             maxLength={RIDER_DECLINE_REASON_MAX}
             multiline
-            error={fieldError}
             editable={!busy}
           />
         </View>
