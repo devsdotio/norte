@@ -7,6 +7,7 @@ import {
   AppScreen,
   Card,
   EmptyState,
+  IconTile,
   KitButton,
   Section,
   StatusPill,
@@ -132,6 +133,7 @@ function VoucherRow({ voucher: v }: { voucher: MyVoucher }) {
   return (
     <Card>
       <View style={styles.top}>
+        <IconTile icon="pricetag-outline" tone={usable ? "success" : "muted"} />
         <View style={styles.info}>
           <Text style={[styles.name, !usable && styles.faded]}>{voucherTitle(v)}</Text>
           {detail ? <Text style={styles.detail}>{detail}</Text> : null}

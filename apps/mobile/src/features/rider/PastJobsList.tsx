@@ -38,11 +38,13 @@ export function PastJobsList({ earnings, past }: { earnings: EarningsSummary | n
       <Section title="You earned" hint="Delivery fee, service fee and tips, less Norte's commission.">
         <Card flush>
           <ListRow
+            icon="today-outline"
             label="Today"
             detail={earnings ? jobCount(earnings.today.jobs) : undefined}
             right={<Text style={styles.total}>{earnings ? pesoFromCentavos(earnings.today.earnedCentavos) : "—"}</Text>}
           />
           <ListRow
+            icon="calendar-outline"
             label="This week"
             detail={earnings ? `${jobCount(earnings.week.jobs)} since Monday` : undefined}
             divider={false}

@@ -1,8 +1,8 @@
 import { commissionOnDeliveryCentavos, doorGoodsCentavos, riderJobPayCentavos } from "@norte/shared";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import { Card, KitButton, Notice, StatusPill, color, space, type } from "@/components/kit";
+import { Card, KitButton, Notice, StatusPill, space } from "@/components/kit";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 import { fetchRiderErrandDiscount, riderSplitLabel } from "@/lib/vouchers";
 
@@ -10,6 +10,7 @@ import { formatCountdown } from "./catalog";
 import { CustomerLine } from "./CustomerLine";
 import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
+import { JobTitle } from "./JobTitle";
 import { newCustomerSpendLine } from "./over-cap";
 
 import { ErrandItemPhotos } from "@/features/shared/ItemPhotos";
@@ -95,9 +96,7 @@ export function IncomingJobCard({
         />
       </View>
 
-      <Text style={styles.title} numberOfLines={3}>
-        {job.description ?? (isPadeliver ? "Delivery request" : "Shop request")}
-      </Text>
+      <JobTitle job={job} />
       {/* F2.1 — what the customer photographed (the item or their list), before the rider decides. */}
       {isPadeliver ? null : <ErrandItemPhotos errandId={job.id} />}
 
@@ -181,10 +180,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: space.sm,
-  },
-  title: {
-    ...type.section,
-    color: color.text,
   },
   actions: {
     flexDirection: "row",

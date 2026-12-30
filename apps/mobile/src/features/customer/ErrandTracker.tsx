@@ -17,6 +17,7 @@ import { NorteArt, type ArtName } from "@/components/art";
 import {
   Card,
   Icon,
+  IconTile,
   KitButton,
   StepProgress,
   SummaryRow,
@@ -184,27 +185,32 @@ export function ErrandTracker({
       {doorView === "code_row" ? codeCard : null}
 
       <Card>
-        <Text style={styles.item} numberOfLines={2}>
-          {errand.description ?? (isPadeliver ? "Delivery" : "Shop")}
-        </Text>
+        <View style={styles.itemRow}>
+          <IconTile icon={isPadeliver ? "cube-outline" : "basket-outline"} />
+          <Text style={styles.item} numberOfLines={2}>
+            {errand.description ?? (isPadeliver ? "Delivery" : "Shop")}
+          </Text>
+        </View>
         {isPadeliver ? null : <ErrandItemPhotos errandId={errand.id} title="Your photos" />}
         <View style={styles.divider} />
         {isPadeliver ? null : paysStore ? (
-          <SummaryRow label="Items" value="You pay the store" />
+          <SummaryRow icon="basket-outline" label="Items" value="You pay the store" />
         ) : (
           <SummaryRow
+            icon="basket-outline"
             label={receipt ? "Goods (receipt)" : "Estimated goods"}
             value={peso(centavosToPhp(goods))}
           />
         )}
-        <SummaryRow label="Delivery" value={peso(centavosToPhp(errand.deliveryFeeCentavos))} />
+        <SummaryRow icon="bicycle-outline" label="Delivery" value={peso(centavosToPhp(errand.deliveryFeeCentavos))} />
         {discount > 0 ? (
-          <SummaryRow label={discountLabel(voucher?.kind ?? null)} value={`−${peso(centavosToPhp(discount))}`} />
+          <SummaryRow icon="pricetag-outline" saving label={discountLabel(voucher?.kind ?? null)} value={`−${peso(centavosToPhp(discount))}`} />
         ) : null}
         {errand.serviceFeeCentavos > 0 ? (
-          <SummaryRow label="Service fee" value={peso(centavosToPhp(errand.serviceFeeCentavos))} />
+          <SummaryRow icon="add-circle-outline" label="Service fee" value={peso(centavosToPhp(errand.serviceFeeCentavos))} />
         ) : null}
         <SummaryRow
+          icon="cash-outline"
           strong
           label={delivered ? "Paid at the door" : !cancelled && (receipt || paysStore) ? "Pay at the door" : "Estimated total"}
           value={peso(centavosToPhp(dueAtDoor))}
@@ -299,8 +305,14 @@ const styles = StyleSheet.create({
     color: color.white,
     flex: 1,
   },
+  itemRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+  },
   item: {
     ...type.label,
+    flex: 1,
     color: color.text,
   },
   divider: {

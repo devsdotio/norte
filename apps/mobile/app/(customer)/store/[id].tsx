@@ -120,7 +120,7 @@ export default function StoreScreen() {
   return (
     <AppScreen
       header={
-        <StoreHeader name={store.name} tone={look.tone} icon={look.icon} onBack={back} />
+        <StoreHeader name={store.name} icon={look.icon} onBack={back} />
       }
       headerPinnedHeight={PINNED}
       bottomBar={
@@ -170,12 +170,10 @@ export default function StoreScreen() {
 /** Banner and logo; on scroll it shrinks to a blue bar with Back and the store's name. */
 function StoreHeader({
   name,
-  tone,
   icon,
   onBack,
 }: {
   name: string;
-  tone: ReturnType<typeof storeLook>["tone"];
   icon: IconName;
   onBack: () => void;
 }) {
@@ -187,7 +185,7 @@ function StoreHeader({
     : styles.barHidden;
   return (
     <View>
-      <StoreBanner tone={tone} icon={icon} height={BANNER + insets.top} />
+      <StoreBanner icon={icon} height={BANNER + insets.top} />
       <View style={styles.logoWrap}>
         <View style={styles.logo}>
           <Text style={styles.logoText}>{name.charAt(0)}</Text>

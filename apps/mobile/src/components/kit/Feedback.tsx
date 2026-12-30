@@ -262,20 +262,34 @@ function StepNode({ index, state, tone }: { index: number; state: StepState; ton
 export function SummaryRow({
   label,
   value,
+  icon,
+  saving,
   strong,
   tone = "light",
 }: {
   label: string;
   value: string;
+  icon?: IconName;
+  /** Money off (a voucher): green. */
+  saving?: boolean;
   strong?: boolean;
   tone?: "light" | "dark";
 }) {
   const dark = tone === "dark";
+  const green = saving ? { color: color.success } : null;
   return (
-    <View style={styles.summary}>
+    <View style={[styles.summary, icon && { alignItems: "center" }]}>
+      {icon ? (
+        <Icon
+          name={icon}
+          size={18}
+          color={saving ? color.success : dark ? color.white : strong ? color.text : color.textMuted}
+        />
+      ) : null}
       <Text
         style={[
           strong ? styles.summaryStrong : styles.summaryLabel,
+          icon && { flex: 1 },
           {
             color: strong
               ? dark
@@ -285,6 +299,7 @@ export function SummaryRow({
                 ? color.onGraphiteMuted
                 : color.textMuted,
           },
+          green,
         ]}
       >
         {label}
@@ -293,6 +308,7 @@ export function SummaryRow({
         style={[
           strong ? styles.summaryStrong : styles.summaryValue,
           { color: dark ? color.white : color.text },
+          green,
         ]}
       >
         {value}
