@@ -60,7 +60,7 @@ Update status here when features ship. Reference IDs in branches and PRs. Paymen
 | F4.1 | Pasakay (Sakay) booking: tricycle or motorcycle; ride permits — part 1 (switches, permits, admin review) built, no booking yet | Customer / Rider | 1 | [~] |
 | F4.2 | Barkada group rides | Customer / Rider | 2 | [ ] |
 | F4.3 | Pax & luggage filter | Customer | 2 | [ ] |
-| F4.4 | Arrival alert & boarding PIN — planned for Pasakay part 2, nothing built yet | Customer / Rider | 1 | [~] |
+| F4.4 | Arrival alert & boarding PIN — planned for Pasakay part 2, nothing built yet | Customer / Rider | 1 | [ ] |
 | F4.5 | Fare matrix & peak rules — official ride fares, discount and commission settings built; no peak rules, no quote yet | System | 1 | [~] |
 | F4.6 | TODA terminal queue: next driver in the terminal's queue gets the booking (Pasakay part 3) | Rider / Admin | 1 | [ ] |
 

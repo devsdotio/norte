@@ -8,7 +8,7 @@
 |------|--------|
 | Service zone | **Bogo City** only (`bogo-city`) |
 | Cross-municipality | **Off** until Phase 1 metrics met (`docs/PILOT.md`) |
-| Phase 1 services | **Pabili** + **Padeliver** only |
+| Phase 1 services | **Pabili** + **Padeliver** only. ADR-069 (**proposed**, needs both developers) would add Pasakay: built in v1, switched off per zone until permits |
 
 ## Rider float & settlement
 

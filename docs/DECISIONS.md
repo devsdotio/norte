@@ -757,7 +757,7 @@ Norte earns 12% of the delivery fee (about ₱6.60 on ₱55), so rewards are sma
 
 ## ADR-069 — Pasakay (tricycle + motorcycle rides) in v1, switched off per zone until permits
 
-**Status:** Proposed — needs both developers. Design `docs/superpowers/specs/2026-12-30-pasakay-design.md`. Would change `AGENTS.md` rule 6 and `BLUEPRINT_ALIGNMENT.md` K3 (both edited on the same branch, so they take effect only if this merges).
+**Status:** Proposed — needs both developers. Design `docs/superpowers/specs/2026-12-30-pasakay-design.md`. Would change `AGENTS.md` rule 6, `BLUEPRINT_ALIGNMENT.md` K3, `PHASE1_LOCKED.md` (Phase 1 services) and `PRODUCT.md` (Phase 2 line) (all edited or noted on the same branch, so they take effect only if this merges).
 
 - **Why:** Norte can carry passengers as well as run errands: drivers get bookings and fewer empty return trips, and Norte takes commission from the same prepaid rider credit. Rides have to be legal before they are live, so the code ships switched off.
 - **Approach (A):** rides are their own job type, a `rides` table plugged into the shared offers, proofs and credit ledger as `job_kind = 'ride'` (`MODULES.md`). **Rejected:** rides as a third errand kind (every float, receipt, budget and seller-proof rule would need a "not for rides" exception); a separate module with its own offers and credit (duplicates what exists).
