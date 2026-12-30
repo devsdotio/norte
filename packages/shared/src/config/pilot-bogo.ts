@@ -38,6 +38,11 @@ export const PHASE1_BOGO = {
   tierCashCapPhp: { ...DEFAULT_TIER_CASH_CAP_PHP },
   /** Platform commission on delivery fee only during pilot. Pinned to `commission_for_delivery_fee` in SQL (commission-rate.test.ts). */
   commissionRateOnDelivery: PILOT_PLATFORM_COMMISSION_RATE,
+  /** Pasakay: commission on the discounted ride fare, in permille (120 = 12%). Ops set it per ride type, from 0 to the max. */
+  rideCommissionPermilleDefault: 120,
+  rideCommissionPermilleMax: 300,
+  /** Pasakay: the senior / PWD / student discount, in permille (200 = 20%, RA 9994, RA 10754, RA 11314). */
+  rideDiscountPermilleDefault: 200,
   /** Commission credit needed to go online (ADR-028). Default for `payment_settings`; ops can change it. */
   commissionWalletMinBalancePhp: 200,
   /** Smallest and largest single GCash top-up request (defaults for `payment_settings`). */
