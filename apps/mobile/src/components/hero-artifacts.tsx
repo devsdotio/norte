@@ -2,7 +2,7 @@ import { brandColors, graphiteColors } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Icon } from "./kit/Icon";
-import { depth, font } from "./kit/theme";
+import { font } from "./kit/theme";
 
 export type HeroArtifactKind = "welcome" | "list" | "job" | "sms" | "place";
 
@@ -135,7 +135,6 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     borderRadius: 6,
     backgroundColor: PAPER,
-    boxShadow: depth.object,
   },
   slipTear: {
     position: "absolute",
@@ -208,7 +207,6 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 16,
     backgroundColor: brandColors.white,
-    boxShadow: depth.object,
   },
   ticketHead: {
     alignSelf: "flex-start",
@@ -266,7 +264,6 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderBottomLeftRadius: 6,
     backgroundColor: brandColors.white,
-    boxShadow: depth.object,
   },
   smsText: {
     fontFamily: font.medium,
@@ -294,7 +291,6 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 16,
     backgroundColor: brandColors.white,
-    boxShadow: depth.object,
   },
   notePin: {
     width: 26,

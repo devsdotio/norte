@@ -1,7 +1,7 @@
 import { router, type Href } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 
-import { HeaderPigeon, NorteArt, type ArtName } from "@/components/art";
+import { NorteArt, type ArtName } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
@@ -56,7 +56,7 @@ export default function ServicesScreen() {
     <AppScreen
       pinHeader
       stickyColor={color.blue}
-      header={<AppHeader tone="blue" eyebrow="Norte · Bogo City" title="Services" right={<HeaderPigeon name="delivery" />} />}
+      header={<AppHeader tone="blue" eyebrow="Norte · Bogo City" title="Services" />}
     >
       <Section key="all" title="What can we do for you?">
         <View style={styles.grid}>

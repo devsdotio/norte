@@ -2,7 +2,6 @@ import { Redirect, useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 
-import { NorteArt } from "@/components/art";
 import { AuthShell } from "@/components/auth-shell";
 import { font } from "@/components/kit";
 import { Button } from "@/components/ui";
@@ -60,7 +59,7 @@ export default function ProtectScreen() {
         </>
       }
     >
-      <NorteArt name="verified" size={150} label="" style={{ alignSelf: "center" }} />
+      {null}
     </AuthShell>
   );
 }

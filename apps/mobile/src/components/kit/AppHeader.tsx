@@ -1,4 +1,5 @@
 import type React from "react";
+import { useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -92,12 +93,10 @@ export function AppHeader({
   const collapse = useHeaderCollapse();
   const reportPin = useHeaderPin();
   // A pinned header (AppScreen `pinHeader`): Back and the title row stay where they are while the block scrolls up
-  // under them, and the lower part fades as it slides away. Home's map header (title in the brand row) keeps its own.
+  // under them, and the lower part slides away beneath a cover in the header's colour. Home's map header (title in the brand row) keeps its own.
   const keepTop = collapse != null && !titleInBrandRow && !background;
   const stay = keepTop ? [styles.onTop, { transform: [{ translateY: collapse }] }] : null;
-  const fade = keepTop
-    ? { opacity: collapse.interpolate({ inputRange: [0, 48], outputRange: [1, 0], extrapolate: "clamp" as const }) }
-    : null;
+  const [pinnedHeight, setPinnedHeight] = useState(0);
 
   return (
     <View
@@ -115,6 +114,15 @@ export function AppHeader({
         <Animated.View style={[styles.background, collapse ? { transform: [{ translateY: collapse }] } : null]}>
           {background}
         </Animated.View>
+      ) : null}
+      {keepTop && children ? (
+        <Animated.View
+          style={[
+            styles.pinCover,
+            blue && styles.blockBlue,
+            { height: pinnedHeight, transform: [{ translateY: collapse }] },
+          ]}
+        />
       ) : null}
       {onBack && !compact ? (
         <Animated.View style={stay}>
@@ -163,7 +171,11 @@ export function AppHeader({
         style={[styles.titleRow, stay]}
         onLayout={
           reportPin
-            ? (e) => reportPin(e.nativeEvent.layout.y + e.nativeEvent.layout.height - insets.top + space.md)
+            ? (e) => {
+                const bottom = e.nativeEvent.layout.y + e.nativeEvent.layout.height + space.md;
+                setPinnedHeight(bottom);
+                reportPin(bottom - insets.top);
+              }
             : undefined
         }
       >
@@ -212,9 +224,9 @@ export function AppHeader({
 
       {children ? (
         // Over a background (the Home map) empty space lets touches through to it.
-        <Animated.View style={[styles.children, fade]} pointerEvents={background ? "box-none" : "auto"}>
+        <View style={styles.children} pointerEvents={background ? "box-none" : "auto"}>
           {children}
-        </Animated.View>
+        </View>
       ) : null}
     </View>
   );
@@ -358,6 +370,17 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
+  },
+  pinCover: {
+    // Over the lower part of the header, under Back and the title (`onTop`).
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 1,
+    backgroundColor: color.graphite,
+    borderBottomLeftRadius: radius.xl,
+    borderBottomRightRadius: radius.xl,
   },
   onTop: {
     // Back and the title stay over the lower part of the header, which slides up under them.

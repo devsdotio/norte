@@ -1,13 +1,9 @@
-import { Platform } from "react-native";
-
 import {
   brandColors,
   graphiteColors,
   lightColors,
   uiColor,
-  uiDepth,
   uiRadius,
-  uiSheen,
   uiSpace,
   uiTouchTarget,
   uiType,
@@ -113,66 +109,3 @@ export const TOUCH = uiTouchTarget;
  * sheen or shadow. Inset, so it never changes a layout. Surfaces with a colour or a border of their own need none.
  */
 export const edge = `inset 0 0 0 1px ${color.border}`;
-
-/*
- * SIGN-IN SCREENS ONLY (auth-shell, ui.tsx, otp-field and the like): they keep the soft-3D look.
- * Depth — soft 3D carried by the edges, not by shadows. The recipes live in
- * @norte/shared (`uiDepth`, `uiSheen`) so web admin draws the same bevels.
- */
-const fullDepth = uiDepth;
-
-/** Split a box-shadow list on the commas between layers (not inside rgba()). */
-function shadowLayers(value: string): string[] {
-  const layers: string[] = [];
-  let level = 0;
-  let start = 0;
-  for (let i = 0; i < value.length; i++) {
-    const ch = value[i];
-    if (ch === "(") level++;
-    else if (ch === ")") level--;
-    else if (ch === "," && level === 0) {
-      layers.push(value.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  layers.push(value.slice(start).trim());
-  return layers.filter(Boolean);
-}
-
-/**
- * Android draws every blurred shadow layer with a blur effect, and dozens of
- * them on one screen cost frames while scrolling and when the keyboard
- * resizes the page. There the depth keeps its crisp edges (the rim and lit or
- * shaded lips, which carry the soft-3D look) and at most one soft outer
- * shadow, and drops the blurred inner shading.
- */
-function liteShadow(value: string): string {
-  if (value === "none") return value;
-  const kept: string[] = [];
-  let outerBlur: string | null = null;
-  for (const layer of shadowLayers(value)) {
-    const inset = layer.startsWith("inset");
-    // "inset? x y blur spread color": the lengths come before the colour.
-    const lengths = (layer.replace(/^inset\s+/, "").split(/\s+(?=rgba?\(|#)/)[0] ?? "").split(/\s+/);
-    const blur = lengths[2] ? parseFloat(lengths[2]) : 0;
-    if (blur === 0) kept.push(layer);
-    else if (!inset) outerBlur = layer; // keep the last (widest) soft outer shadow
-  }
-  if (outerBlur) kept.push(outerBlur);
-  return kept.length ? kept.join(", ") : "none";
-}
-
-type Depth = { [K in keyof typeof fullDepth]: string };
-
-export const depth: Depth =
-  Platform.OS === "android"
-    ? (Object.fromEntries(
-        Object.entries(fullDepth).map(([k, v]) => [k, liteShadow(v)]),
-      ) as Depth)
-    : fullDepth;
-
-/**
- * Sheens: a faint top-to-bottom light falloff on a surface's fill, as if lit
- * from above. Use as `backgroundImage` next to the surface's backgroundColor.
- */
-export const sheen = uiSheen;

@@ -11,7 +11,7 @@ import { useState } from "react";
 import { ActivityIndicator, Keyboard, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { AuthShell, STEP_COMPLETE_MS, authStepsFor } from "@/components/auth-shell";
-import { depth, FadeIn, font, Icon, sheen, type IconName } from "@/components/kit";
+import { FadeIn, font, Icon, type IconName } from "@/components/kit";
 import { Button, ChoiceChip, ErrorText, Field, FieldLabel, SelectField } from "@/components/ui";
 import { BarangayPicker } from "@/features/customer/BarangayPicker";
 import { customerZoneAt, saveCustomerAddress } from "@/lib/customer-address";
@@ -434,8 +434,6 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     borderColor: graphiteColors.border,
     backgroundColor: graphiteColors.raised,
-    boxShadow: depth.tile,
-    backgroundImage: sheen.dark,
   },
   pinContent: {
     flex: 1,
@@ -492,8 +490,6 @@ const styles = StyleSheet.create({
     padding: 18,
     borderRadius: 24,
     backgroundColor: brandColors.white,
-    boxShadow: depth.card,
-    backgroundImage: sheen.light,
   },
   previewHead: {
     flexDirection: "row",

@@ -24,12 +24,13 @@ import {
   type Rect,
 } from "@/lib/splash-handoff";
 
+import { PeekingPigeon } from "./art";
 import { HeroArtifact, type HeroArtifactKind } from "./hero-artifacts";
 import { Icon, type IconName } from "./kit/Icon";
 import { LogoMark } from "./kit/logo";
 import { useSplashHandoff } from "./splash/useSplashHandoff";
 import { useReducedMotion } from "./kit/motion";
-import { depth, font, sheen, space } from "./kit/theme";
+import { font, space } from "./kit/theme";
 
 /**
  * Sign-up steps: on the ordering side a name and the privacy notice (F1.2),
@@ -71,7 +72,7 @@ type AuthShellProps = {
   step?: number;
   /** Shorter hero, for long forms. */
   compact?: boolean;
-  /** The step's real object (Pabili list, SMS, landmark note), drawn in the hero. */
+  /** The step's real object (shopping list, SMS, landmark note), in the hero's upper right when there is room. */
   heroArt?: HeroArtifactKind;
   /**
    * Back button at the top left (iOS: pushed screens go back from the top
@@ -101,7 +102,7 @@ type AuthShellProps = {
    */
   progress?: number;
   /**
-   * A sign-up form (name, place): the page scrolls. Every other step stays still: the hero gives up its drawing, then
+   * A sign-up form (name, place): the page scrolls. Every other step stays still: the hero gives up its object, then
    * height, then its headline until the step fits the screen.
    */
   form?: boolean;
@@ -153,7 +154,7 @@ export function AuthShell({
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
   const keyboardOpen = useKeyboardOpen(reduce);
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   // A pinned action covers the bottom of the form, so on a short screen the hero gives its height to the fields.
   const [fit, setFit] = useState<number>(FIT.full);
   const showsArt = !!heroArt && windowHeight >= 720;
@@ -174,6 +175,8 @@ export function AuthShell({
     keyboardOpen ||
     fit >= FIT.small ||
     (!!footer && !!children && windowHeight - insets.top - insets.bottom < SHORT_SCREEN);
+  // On the narrowest phones the headline needs the full width.
+  const peeks = smallHero || windowWidth >= 350;
   // Decided once, at mount: arriving from another sign-in step?
   const continuing = useRef(
     mountedShells > 0 || Date.now() - lastShellUnmount < CONTINUE_WINDOW_MS,
@@ -400,10 +403,10 @@ export function AuthShell({
               </View>
             )}
           </Animated.View>
-          {/* The step's object sits in the hero's free space; dropped on short screens. */}
           {heroArt && showsArt && fit < FIT.noArt && !smallHero ? (
             <Animated.View
-              style={[styles.heroArtifact, rise(heroContentIn, 12)]}
+              pointerEvents="none"
+              style={[styles.heroArtifact, heroArt === "welcome" && styles.heroArtifactWide, rise(heroContentIn, 12)]}
             >
               <HeroArtifact kind={heroArt} />
             </Animated.View>
@@ -411,7 +414,7 @@ export function AuthShell({
           {/* With the keyboard up or on a short form, the hero keeps only its top row so the form stays in view. */}
           {smallHero ? null : (
             <Animated.View style={[styles.heroBody, rise(heroContentIn, 14)]}>
-              <View style={styles.heroText}>
+              <View style={[styles.heroText, peeks && styles.heroTextBesidePigeon]}>
                 <Text
                   style={styles.headline}
                   maxFontSizeMultiplier={1.3}
@@ -446,6 +449,7 @@ export function AuthShell({
               : rise(sheetIn, 40),
           ]}
         >
+          {peeks ? <PeekingPigeon size={smallHero ? 88 : windowWidth < 380 ? 104 : 124} right={12} /> : null}
           {steps ? (
             <StepTracker
               steps={steps}
@@ -797,8 +801,16 @@ const styles = StyleSheet.create({
   },
   heroArtifact: {
     alignSelf: "flex-end",
-    marginTop: 20,
+    // Beside the wordmark, in the upper right corner.
+    marginTop: -28,
     marginRight: 4,
+  },
+  heroArtifactWide: {
+    // Two objects reach across to the wordmark, so they sit under it.
+    marginTop: 20,
+  },
+  heroTextBesidePigeon: {
+    paddingRight: 72,
   },
   hidden: {
     opacity: 0,
@@ -841,9 +853,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 4,
     backgroundColor: brandColors.graphiteNavy,
-    // Lit top lip so the form reads as scrolling underneath the bar.
-    boxShadow:
-      "inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 -14px 20px -14px rgba(0, 0, 0, 0.55)",
   },
   sheet: {
     marginTop: -32,
@@ -852,10 +861,6 @@ const styles = StyleSheet.create({
     backgroundColor: brandColors.graphiteNavy,
     borderTopLeftRadius: 36,
     borderTopRightRadius: 36,
-    // Lit rounded lip along the top edge; almost no shadow.
-    boxShadow:
-      "inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 18px 26px -20px rgba(255, 255, 255, 0.1), 0 -4px 12px -10px rgba(18, 20, 31, 0.2)",
-    backgroundImage: sheen.dark,
   },
   tracker: {
     flexDirection: "row",
@@ -879,7 +884,6 @@ const styles = StyleSheet.create({
     backgroundColor: graphiteColors.raised,
     borderWidth: 1.5,
     borderColor: graphiteColors.border,
-    boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.45)",
   },
   nodeCurrent: {
     borderColor: brandColors.sunsetCoral,
@@ -897,8 +901,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: brandColors.sunsetCoral,
-    backgroundImage: sheen.coral,
-    boxShadow: depth.coralGlow,
   },
   nodeNumber: {
     fontSize: 12,
@@ -911,7 +913,7 @@ const styles = StyleSheet.create({
   nodeNumberHidden: {
     opacity: 0,
   },
-  // The line from this node to the next; recessed like the fields.
+  // The line from this node to the next; a flat track.
   line: {
     flex: 1,
     height: 5,
@@ -919,12 +921,10 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     overflow: "hidden",
     backgroundColor: graphiteColors.raised,
-    boxShadow: "inset 0 1px 2px rgba(0, 0, 0, 0.45)",
   },
   lineFill: {
     borderRadius: 3,
     backgroundColor: brandColors.sunsetCoral,
-    backgroundImage: sheen.coral,
   },
   trackerLabel: {
     marginTop: 8,

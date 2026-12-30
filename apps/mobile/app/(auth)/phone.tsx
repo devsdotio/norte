@@ -22,7 +22,7 @@ const COPY = {
   },
   rider: {
     headline: "Run errands,\nearn nearby.",
-    tag: "Shop and Delivery jobs in Bogo City.",
+    tag: "Shop and Delivery jobs in Bogo.",
     heroArt: "job",
     change: "Want to order instead?",
   },
@@ -82,11 +82,11 @@ export default function PhoneScreen() {
       progress={digits.length / needed}
       tag={copy.tag}
       headline={copy.headline}
+      heroArt={copy.heroArt}
       steps={authStepsFor(side)}
       step={0}
       title="Sign in"
       subtitle="Enter your mobile number and we'll text you a code. New here? The same code creates your account."
-      heroArt={copy.heroArt}
       footnote="Your number is only used to sign you in and to reach you during an errand."
       footnoteIcon="lock-closed-outline"
     >
