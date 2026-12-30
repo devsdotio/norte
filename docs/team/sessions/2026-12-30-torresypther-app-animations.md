@@ -28,7 +28,7 @@ Add the animated pigeon scenes and feature icons, and show them on the screens t
 - PR to `staging` open (#181), not merged.
 
 ## Verification
-- `pnpm test`: 1,654 pass after merging `staging` (#175–#177) in (shared 794, admin 218, mobile 642).
+- `pnpm test`: 1,659 pass after merging `staging` (up to #178) in (shared 794, admin 223, mobile 642).
 - `pnpm typecheck`: passes after `pnpm install`. Mobile lint: 0 errors, 243 warnings (limit 245).
 - Prototype in Chrome at 390×844: each screen above looked at with sample data.
 
