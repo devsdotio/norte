@@ -50,6 +50,11 @@ import {
   canReportProblem,
   problemReportDeadline,
   type ProblemKind,
+  RideType,
+  TRICYCLE_MAX_PASSENGERS,
+  manilaToday,
+  requiredRidePermitKinds,
+  ridePermitNeedsExpiry,
 } from "@norte/shared";
 
 import { pesoFromCentavos } from "../features/shared/money";
@@ -1740,4 +1745,90 @@ export async function addStore(input: {
   };
   protoStores.push(added);
   return { store: added };
+}
+
+// ── F4.1 Pasakay ride permits (prototype) ──────────────────────────────────
+// The same refusals as rider_apply_ride_type and ride_permit_record_upload, so the screen can be tried offline.
+type ProtoRidePermits = typeof import("@/lib/ride-permits");
+type RideProfile = import("@/lib/ride-permits").RideProfile;
+type RidePermitRow = import("@/lib/ride-permits").RidePermitRow;
+const protoRideProfiles: RideProfile[] = [];
+const protoRidePermits: RidePermitRow[] = [];
+
+export async function fetchFranchiseZones(): Promise<{ id: string; name: string }[]> {
+  await protoDelay();
+  return [{ id: PROTO_ZONE_ID, name: "Bogo City" }];
+}
+
+export async function fetchMyRidePermits(): Promise<{ profiles: RideProfile[]; permits: RidePermitRow[] }> {
+  await protoDelay();
+  return { profiles: protoRideProfiles.map((p) => ({ ...p })), permits: protoRidePermits.map((p) => ({ ...p })) };
+}
+
+export async function applyRideType(
+  input: Parameters<ProtoRidePermits["applyRideType"]>[0],
+): Promise<{ profile?: RideProfile; error?: string }> {
+  await protoDelay();
+  if (store.profile?.kycStatus !== KycStatus.Approved) {
+    return { error: "Your rider account must be approved before you can apply for passenger rides." };
+  }
+  const motorcycle = input.rideType === RideType.Motorcycle;
+  const zone = motorcycle ? null : input.franchiseZoneId;
+  const limit = motorcycle ? 1 : input.passengerLimit;
+  if (!motorcycle && zone !== PROTO_ZONE_ID) return { error: "Choose the town that franchised your tricycle." };
+  if (!Number.isInteger(limit) || limit < 1 || limit > TRICYCLE_MAX_PASSENGERS) {
+    return { error: `A tricycle carries 1 to ${TRICYCLE_MAX_PASSENGERS} passengers.` };
+  }
+  const now = nowIso();
+  const i = protoRideProfiles.findIndex((p) => p.rideType === input.rideType);
+  const current = i >= 0 ? protoRideProfiles[i]! : null;
+  const next: RideProfile = {
+    rideType: input.rideType,
+    isUnitOwner: input.isUnitOwner,
+    franchiseZoneId: zone,
+    passengerLimit: limit,
+    appliedAt: current?.appliedAt ?? now,
+    updatedAt: now,
+  };
+  if (!current) {
+    protoRideProfiles.push(next);
+    return { profile: { ...next } };
+  }
+  if (current.isUnitOwner === next.isUnitOwner && current.franchiseZoneId === zone && current.passengerLimit === limit) {
+    return { profile: { ...current } };
+  }
+  protoRideProfiles[i] = next;
+  // A changed application is reviewed again.
+  for (const p of protoRidePermits) {
+    if (p.rideType === input.rideType) Object.assign(p, { status: "pending", reviewNote: null });
+  }
+  return { profile: { ...next } };
+}
+
+export async function uploadRidePermit(
+  input: Parameters<ProtoRidePermits["uploadRidePermit"]>[0],
+): Promise<{ error?: string }> {
+  await protoDelay(600);
+  const profile = protoRideProfiles.find((p) => p.rideType === input.rideType);
+  if (!profile) return { error: `Apply for ${input.rideType} rides before uploading permits.` };
+  if (!requiredRidePermitKinds(input.rideType, profile.isUnitOwner).includes(input.kind)) {
+    return { error: `That permit isn't needed for ${input.rideType} rides.` };
+  }
+  if (!input.expiresOn && ridePermitNeedsExpiry(input.kind)) return { error: "Enter the date this permit expires." };
+  if (input.expiresOn && input.expiresOn < manilaToday(new Date())) {
+    return { error: "This permit has already expired. Upload a current one." };
+  }
+  const row: RidePermitRow = {
+    id: nextId("ride-permit"),
+    rideType: input.rideType,
+    kind: input.kind,
+    status: "pending",
+    expiresOn: input.expiresOn,
+    reviewNote: null,
+    uploadedAt: nowIso(),
+  };
+  const i = protoRidePermits.findIndex((p) => p.rideType === input.rideType && p.kind === input.kind);
+  if (i >= 0) protoRidePermits[i] = row;
+  else protoRidePermits.push(row);
+  return {};
 }

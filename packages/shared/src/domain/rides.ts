@@ -46,6 +46,9 @@ export const ridePermitKindHints: Record<RidePermitKind, string> = {
   ppai_insurance: "The certificate of your passenger insurance.",
 };
 
+/** A tricycle carries 1 to this many passengers; mirrored in `rider_apply_ride_type`. A motorcycle carries 1. */
+export const TRICYCLE_MAX_PASSENGERS = 6;
+
 export function requiredRidePermitKinds(type: RideType, isUnitOwner: boolean): RidePermitKind[] {
   if (type === RideType.Tricycle) {
     const kinds: RidePermitKind[] = ["mtop", "toda_membership", "vehicle_or", "vehicle_cr", "professional_license", "ppai_insurance"];

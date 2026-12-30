@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   RidePermitKind,
   RideType,
+  TRICYCLE_MAX_PASSENGERS,
   manilaToday,
   requiredRidePermitKinds,
   ridePermitKindHints,
@@ -127,5 +128,11 @@ describe("manilaToday", () => {
   it("gives the date in Manila, not UTC", () => {
     expect(manilaToday(new Date("2026-12-30T16:30:00Z"))).toBe("2026-12-31");
     expect(manilaToday(new Date("2026-12-30T15:59:59Z"))).toBe("2026-12-30");
+  });
+});
+
+describe("TRICYCLE_MAX_PASSENGERS", () => {
+  it("matches rider_apply_ride_type's 1 to 6 passengers", () => {
+    expect(TRICYCLE_MAX_PASSENGERS).toBe(6);
   });
 });
