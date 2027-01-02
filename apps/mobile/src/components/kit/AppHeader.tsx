@@ -371,7 +371,8 @@ const styles = StyleSheet.create({
     top: 1,
     left: 0,
     right: 0,
-    bottom: 0,
+    // AppScreen's gap above the content, so nothing is faded before it scrolls.
+    height: space.xxl,
     backgroundImage: `linear-gradient(180deg, ${color.background} 0%, ${withAlpha(color.background, 0)} 100%)`,
   },
   cornerRight: {

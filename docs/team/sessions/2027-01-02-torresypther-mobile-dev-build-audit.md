@@ -24,6 +24,11 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
   `CaptureRecovery.tsx`, used by both order forms, problem reports, chat, receipts, drop-off photos and registration.
 - Failed drop-off, ID and unit photo uploads keep the photo and offer to send it again: `jobs.tsx`, `ActiveJobCard.tsx`,
   `documents.tsx`, `vehicle.tsx`; `uploadKycDocument` returns `notSent` when no answer came back.
+- Every header (`HeaderCorners` in `AppHeader.tsx`, store page too): the page has the rounded top corners now, like a
+  sheet, and content fades out under a pinned header. A short page can scroll far enough to close its header
+  (`AppScreen.tsx`); Home used to stop part way with an empty blue band.
+- Customer Activity: quick filters with counts, live errands as blue status cards, past errands in cards by date with
+  Order again and Rate rider on them (`ActivityCards.tsx`, `activity-list.ts`). The separate "Order again" list is gone.
 - No migration, no Edge Function, no new env variable.
 
 ## Decisions
@@ -35,12 +40,12 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
 
 ## Not done / loose ends
 - Open findings are in the report.
-- Nothing was tried on a phone; no build was started.
+- Nothing was tried on a phone; no build was started. The header and Activity changes were looked at in a browser only.
 
 ## Verification
-- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (665 pass), `bundle:check` pass.
+- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (668 pass), `bundle:check` pass.
 - `@norte/shared` tests: 794 pass, run before the changes; that package was not touched.
-- New tests: `fetch-timeout`, `place-errand`, `remember-last`, `capture-recovery`, `kyc-upload-retry`, one case in `app-lock-store`.
+- New tests: `fetch-timeout`, `place-errand`, `remember-last`, `capture-recovery`, `kyc-upload-retry`, `activity-list`, one case in `app-lock-store`.
 
 ## For Rendyll
 - The app status address answers 404 (`DEPLOYMENT_NOT_FOUND`).
