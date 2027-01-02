@@ -91,6 +91,7 @@ function textOf(children: CheckboxProps["children"]): string | undefined {
 }
 
 export function Checkbox({ checked, onChange, children }: CheckboxProps) {
+  const pop = useSelectSpring(checked);
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -100,7 +101,11 @@ export function Checkbox({ checked, onChange, children }: CheckboxProps) {
       style={styles.check}
     >
       <View style={[styles.box, checked && styles.boxOn]}>
-        {checked ? <Icon name="checkmark" size={16} color={color.white} /> : null}
+        {checked ? (
+          <Animated.View style={{ transform: [{ scale: pop }] }}>
+            <Icon name="checkmark" size={16} color={color.white} />
+          </Animated.View>
+        ) : null}
       </View>
       <Text style={styles.checkText}>{children}</Text>
     </Pressable>

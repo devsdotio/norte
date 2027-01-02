@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   Animated,
   KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,7 +12,7 @@ import {
 } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { useReducedMotion } from "./motion";
+import { Held, usePresence } from "./motion";
 import { color, radius, space, type } from "./theme";
 import { useAppLockStatus } from "@/lib/app-lock-context";
 
@@ -30,7 +31,7 @@ type DialogProps = {
 
 /**
  * A centred dialog for a moment the rider must notice, such as "application
- * submitted". Fades and lifts in; reduced motion shows it at once.
+ * submitted". Fades and lifts in, and out again; reduced motion shows it at once.
  */
 export function Dialog({
   visible,
@@ -41,43 +42,28 @@ export function Dialog({
   actions,
   onDismiss,
 }: DialogProps) {
-  const reduced = useReducedMotion();
   // Native modals sit above the app lock (F1.12): hide them while it shows; they come back on unlock.
   const locked = useAppLockStatus() === "locked";
-  const shown = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (!visible) {
-      shown.setValue(0);
-      return;
-    }
-    if (reduced) {
-      shown.setValue(1);
-      return;
-    }
-    Animated.spring(shown, {
-      toValue: 1,
-      useNativeDriver: true,
-      damping: 18,
-      stiffness: 220,
-    }).start();
-  }, [visible, reduced, shown]);
+  // iOS can't open a second modal (the next dialog, the photo picker) while this one is still up: leave at once there.
+  const { mounted, leaving, shown } = usePresence(visible, { exit: Platform.OS !== "ios" });
 
   return (
     <Modal
-      visible={visible && !locked}
+      visible={mounted && !locked}
       transparent
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={() => onDismiss?.()}
+      onRequestClose={() => {
+        if (!leaving) onDismiss?.();
+      }}
     >
       {/* Its own view: the keyboard padding replaces paddingBottom, which would lose the margin below. */}
       <KeyboardAvoidingView style={styles.fill} behavior="padding">
         <Animated.View
           style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: shown }]}
         >
-          {onDismiss ? (
+          {onDismiss && !leaving ? (
             <Pressable
               style={StyleSheet.absoluteFill}
               onPress={onDismiss}
@@ -85,7 +71,7 @@ export function Dialog({
             />
           ) : null}
         </Animated.View>
-        <View style={styles.root} pointerEvents="box-none">
+        <View style={styles.root} pointerEvents={leaving ? "none" : "box-none"}>
           <Animated.View
             accessibilityViewIsModal
             accessibilityRole="alert"
@@ -110,26 +96,28 @@ export function Dialog({
               },
             ]}
           >
-            {/* A long form on a short phone, or with the keyboard up, scrolls; the buttons stay in reach. */}
-            <ScrollView
-              style={styles.scroll}
-              contentContainerStyle={styles.content}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              alwaysBounceVertical={false}
-            >
-              {icon ? (
-                <View style={styles.badge}>
-                  <Icon name={icon} size={28} color={color.blue} />
-                </View>
-              ) : null}
-              <Text accessibilityRole="header" style={styles.title}>
-                {title}
-              </Text>
-              {body ? <Text style={styles.body}>{body}</Text> : null}
-              {children}
-            </ScrollView>
-            <View style={styles.actions}>{actions}</View>
+            <Held active={visible}>
+              {/* A long form on a short phone, or with the keyboard up, scrolls; the buttons stay in reach. */}
+              <ScrollView
+                style={styles.scroll}
+                contentContainerStyle={styles.content}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                alwaysBounceVertical={false}
+              >
+                {icon ? (
+                  <View style={styles.badge}>
+                    <Icon name={icon} size={28} color={color.blue} />
+                  </View>
+                ) : null}
+                <Text accessibilityRole="header" style={styles.title}>
+                  {title}
+                </Text>
+                {body ? <Text style={styles.body}>{body}</Text> : null}
+                {children}
+              </ScrollView>
+              <View style={styles.actions}>{actions}</View>
+            </Held>
           </Animated.View>
         </View>
       </KeyboardAvoidingView>

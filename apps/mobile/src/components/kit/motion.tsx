@@ -1,13 +1,15 @@
 import type React from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { uiMotion } from "@norte/shared";
 import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Image,
   Platform,
   StyleSheet,
   View,
+  type ImageProps,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -21,6 +23,7 @@ import {
 const [ox1, oy1, ox2, oy2] = uiMotion.easing.out;
 const [ix1, iy1, ix2, iy2] = uiMotion.easing.in;
 const [mx1, my1, mx2, my2] = uiMotion.easing.inOut;
+const [gx1, gy1, gx2, gy2] = uiMotion.easing.glide;
 
 /** Decelerate — things arriving (the house curve). */
 export const EASE_OUT = Easing.bezier(ox1, oy1, ox2, oy2);
@@ -28,6 +31,9 @@ export const EASE_OUT = Easing.bezier(ox1, oy1, ox2, oy2);
 export const EASE_IN = Easing.bezier(ix1, iy1, ix2, iy2);
 /** Symmetric — loops and moves between two resting states. */
 export const EASE_IN_OUT = Easing.bezier(mx1, my1, mx2, my2);
+
+/** Quick off the mark, long soft landing — sheets, and highlights moving between choices. */
+export const EASE_GLIDE = Easing.bezier(gx1, gy1, gx2, gy2);
 
 export const DURATION = uiMotion.duration;
 /**
@@ -192,6 +198,107 @@ export function Crossfade({
   );
 }
 
+/** A 0 → 1 value that follows `on` with the glide curve; it starts at rest, so nothing plays on the first frame. */
+export function useGlide(to: number, duration: number = DURATION.base): Animated.Value {
+  const reduce = useReducedMotion();
+  const [value] = useState(() => new Animated.Value(to));
+  useEffect(() => {
+    if (reduce) {
+      value.setValue(to);
+      return;
+    }
+    const anim = Animated.timing(value, { toValue: to, duration, easing: EASE_GLIDE, useNativeDriver: true });
+    anim.start();
+    return () => anim.stop();
+  }, [to, duration, reduce, value]);
+  return value;
+}
+
+/**
+ * For something that leaves the screen (a sheet, a dialog, a toast): `shown` goes 0 → 1 as it arrives and back to 0 as
+ * it leaves, and `mounted` stays true until it is gone. Keep its content in `Held`, so it doesn't empty on the way out.
+ * `ready` holds the entrance (e.g. until the sheet is measured); `exit: false` removes it at once.
+ */
+export function usePresence(visible: boolean, { ready = true, exit = true }: { ready?: boolean; exit?: boolean } = {}) {
+  const reduce = useReducedMotion();
+  const [shown] = useState(() => new Animated.Value(0));
+  const [was, setWas] = useState(visible);
+  const [leaving, setLeaving] = useState(false);
+  if (was !== visible) {
+    setWas(visible);
+    setLeaving(!visible && exit && !reduce);
+  }
+
+  useEffect(() => {
+    if (!visible && !leaving) {
+      shown.setValue(0);
+      return;
+    }
+    if (visible && !ready) return;
+    if (visible && reduce) {
+      shown.setValue(1);
+      return;
+    }
+    const anim = Animated.timing(shown, {
+      toValue: visible ? 1 : 0,
+      duration: visible ? DURATION.slow : DURATION.base,
+      easing: visible ? EASE_GLIDE : EASE_IN,
+      useNativeDriver: true,
+    });
+    anim.start(({ finished }) => {
+      if (finished && !visible) setLeaving(false);
+    });
+    return () => anim.stop();
+  }, [visible, leaving, ready, reduce, shown]);
+
+  return { mounted: visible || leaving, leaving, shown };
+}
+
+/** Keeps showing its last content while not `active`, so what is leaving doesn't change or empty on the way out. */
+export const Held = memo(
+  function Held({ children }: { active: boolean; children: React.ReactNode }) {
+    return <>{children}</>;
+  },
+  (_, next) => !next.active,
+);
+
+/** Pops its children (a count badge) in when they appear and each time `value` changes. */
+export function Pop({ value, children, style }: { value: string | number; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const reduce = useReducedMotion();
+  const [scale] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (reduce) return;
+    scale.setValue(0.6);
+    const anim = Animated.spring(scale, { toValue: 1, useNativeDriver: true, ...SPRING.select });
+    anim.start();
+    return () => {
+      anim.stop();
+      scale.setValue(1);
+    };
+  }, [value, reduce, scale]);
+  return <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>;
+}
+
+/** A photo that fades in over its placeholder colour once it has loaded, instead of popping in. */
+export function FadeImage({ style, onLoad, ...rest }: ImageProps) {
+  const [loaded, setLoaded] = useState(false);
+  const opacity = useGlide(loaded ? 1 : 0, DURATION.slow);
+  return (
+    <View style={[style as StyleProp<ViewStyle>, styles.photo]}>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity }]}>
+        <Image
+          {...rest}
+          style={StyleSheet.absoluteFill}
+          onLoad={(e) => {
+            setLoaded(true);
+            onLoad?.(e);
+          }}
+        />
+      </Animated.View>
+    </View>
+  );
+}
+
 /** Press feedback: the surface sinks slightly, then springs back. */
 export function usePressDepth({ sink = uiMotion.press.sink }: { sink?: number } = {}) {
   const reduce = useReducedMotion();
@@ -236,6 +343,9 @@ export function usePulse(active: boolean, period: number = uiMotion.pulse) {
 }
 
 const styles = StyleSheet.create({
+  photo: {
+    overflow: "hidden",
+  },
   leaving: {
     position: "absolute",
     top: 0,

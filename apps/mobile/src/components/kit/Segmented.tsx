@@ -1,5 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useGlide } from "./motion";
 import { color, font, radius, space, type } from "./theme";
 
 type Segment<K extends string> = { key: K; label: string; count?: number };
@@ -7,7 +9,7 @@ type Segment<K extends string> = { key: K; label: string; count?: number };
 /**
  * Full-width switch between two or three views of one list ("Current · 2 | Past"): equal parts in one grey
  * track, the chosen one in Sunset Coral with graphite text (white on coral is below AA). Uses the row's whole
- * width instead of leaving it empty beside small chips.
+ * width instead of leaving it empty beside small chips. The coral slides to the new choice.
  */
 export function Segmented<K extends string>({
   segments,
@@ -20,8 +22,23 @@ export function Segmented<K extends string>({
   onChange: (key: K) => void;
   accessibilityLabel?: string;
 }) {
+  const [trackWidth, setTrackWidth] = useState(0);
+  const index = Math.max(0, segments.findIndex((s) => s.key === value));
+  const at = useGlide(index);
+  const step = trackWidth > 0 ? (trackWidth - space.xs) / segments.length : 0;
   return (
-    <View style={styles.track} accessibilityRole="tablist" accessibilityLabel={accessibilityLabel}>
+    <View
+      style={styles.track}
+      accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
+      onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+    >
+      {step > 0 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.thumb, { width: step - space.xs, transform: [{ translateX: Animated.multiply(at, step) }] }]}
+        />
+      ) : null}
       {segments.map((s) => {
         const on = s.key === value;
         return (
@@ -31,7 +48,7 @@ export function Segmented<K extends string>({
             accessibilityState={{ selected: on }}
             accessibilityLabel={s.count ? `${s.label}, ${s.count}` : s.label}
             onPress={() => onChange(s.key)}
-            style={[styles.segment, on && styles.segmentOn]}
+            style={[styles.segment, on && step === 0 && styles.segmentOn]}
           >
             <Text style={[styles.label, on && styles.labelOn]} numberOfLines={1}>
               {s.label}
@@ -65,6 +82,15 @@ const styles = StyleSheet.create({
     gap: space.sm,
     borderRadius: radius.sm,
   },
+  thumb: {
+    position: "absolute",
+    top: space.xs,
+    bottom: space.xs,
+    left: space.xs,
+    borderRadius: radius.sm,
+    backgroundColor: color.coral,
+  },
+  // Until the track is measured (the first frame).
   segmentOn: {
     backgroundColor: color.coral,
   },

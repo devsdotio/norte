@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon, TOUCH, color, radius, space, type } from "@/components/kit";
+import { FadeImage, Icon, TOUCH, color, radius, space, type } from "@/components/kit";
 import { useAppLockStatus } from "@/lib/app-lock-context";
 import { fetchItemPhotos, itemPhotoUrl } from "@/lib/item-photos";
 
@@ -70,7 +70,7 @@ export function ItemPhotoThumb({
         </Pressable>
       ) : (
         <Pressable accessibilityRole="imagebutton" accessibilityLabel={`${label}. Open full screen`} onPress={() => setOpen(true)}>
-          <Image source={{ uri: url }} style={[styles.thumb, box]} resizeMode="cover" onError={() => setLoadFailed(true)} />
+          <FadeImage source={{ uri: url }} style={[styles.thumb, box]} resizeMode="cover" onError={() => setLoadFailed(true)} />
         </Pressable>
       )}
 

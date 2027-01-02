@@ -14,6 +14,8 @@ import {
   Section,
   color,
   space,
+  FadeIn,
+  staggerDelay,
 } from "@/components/kit";
 import {
   HomeMapLayer,
@@ -175,13 +177,14 @@ export default function CustomerHomeScreen() {
             style={{ marginHorizontal: -space.xl }}
             contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl }}
           >
-            {stores.map((s) => (
-              <StoreCard
-                key={s.id}
-                store={s}
-                popular={popularBadged.has(s.id)}
-                onPress={() => router.push(`/store/${s.id}` as Href)}
-              />
+            {stores.map((s, i) => (
+              <FadeIn key={`${category ?? "all"}:${s.id}`} delay={staggerDelay(i)}>
+                <StoreCard
+                  store={s}
+                  popular={popularBadged.has(s.id)}
+                  onPress={() => router.push(`/store/${s.id}` as Href)}
+                />
+              </FadeIn>
             ))}
           </ScrollView>
         )}

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Animated, Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon, TOUCH, color, radius, space, type } from "@/components/kit";
+import { FadeImage, Icon, TOUCH, color, radius, space, type } from "@/components/kit";
 import { useAppLockStatus } from "@/lib/app-lock-context";
 import { chatPhotoUrl } from "@/lib/errand-chat";
 
@@ -56,7 +56,7 @@ export function ChatPhoto({ path, uri }: { path?: string; uri?: string }) {
   return (
     <>
       <Pressable accessibilityRole="imagebutton" accessibilityLabel="Photo. Open full screen" onPress={() => setOpen(true)}>
-        <Image source={{ uri: url }} style={styles.photo} resizeMode="cover" onError={() => setFailed(true)} />
+        <FadeImage source={{ uri: url }} style={styles.photo} resizeMode="cover" onError={() => setFailed(true)} />
       </Pressable>
       <Modal visible={open && !locked} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
         <View style={styles.viewer}>

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Pressable, StyleSheet, Text } from "react-native";
 
-import { Icon, KitButton, TOUCH, color, font, radius, usePressDepth } from "@/components/kit";
+import { Icon, KitButton, Pop, TOUCH, color, font, radius, usePressDepth } from "@/components/kit";
 
 import { useOptionalChats } from "./chat-context";
 import { openChat } from "./chat-nav";
@@ -40,11 +40,11 @@ export function MessageButton({ errandId, compact = false }: { errandId: string;
         <Animated.View style={[styles.round, press.style]}>
           <Icon name={icon} size={22} color={color.graphite} />
           {unread > 0 ? (
-            <View style={styles.badge}>
+            <Pop value={unread} style={styles.badge}>
               <Text style={styles.badgeText} maxFontSizeMultiplier={1.2}>
                 {unread > 9 ? "9+" : unread}
               </Text>
-            </View>
+            </Pop>
           ) : null}
         </Animated.View>
       </Pressable>

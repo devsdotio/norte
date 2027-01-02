@@ -95,7 +95,9 @@ hairline edge; **the mobile app is flat too (ADR-065)**: white surfaces use the 
 
 Motion: feedback ≤ 100 ms, transitions ≤ 320 ms, entrances ≤ 360 ms, travel ≤ 10 px; everything respects the OS
 reduced-motion setting. In the app, a status or number that changes in place uses the kit's `Crossfade`; `StepProgress live`
-marks the current step of something under way.
+marks the current step of something under way. A highlight slides to the new choice (`useGlide`), anything that opens over the page
+fades its dim in place and leaves the way it came (`SheetFrame`, `usePresence`), lists come in staggered (`FadeIn`), photos use
+`FadeImage`. Confetti is only for a delivery and the welcome gift.
 
 ### Core palette
 

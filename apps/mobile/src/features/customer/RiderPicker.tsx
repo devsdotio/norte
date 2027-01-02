@@ -6,6 +6,7 @@ import { NorteArt } from "@/components/art";
 import {
   Card,
   EmptyState,
+  FadeIn,
   Icon,
   KitButton,
   Notice,
@@ -14,6 +15,7 @@ import {
   font,
   radius,
   space,
+  staggerDelay,
   type,
 } from "@/components/kit";
 import { NorteMap } from "@/features/map/NorteMap";
@@ -134,61 +136,63 @@ export function RiderPicker({
   const canMap = riderPins.length > 0;
   const center = mapPins[0] ?? riderPins[0] ?? { lng: PHASE1_BOGO.mapCenter.lng, lat: PHASE1_BOGO.mapCenter.lat };
 
-  const cards = riders.map((rider) => {
+  const cards = riders.map((rider, i) => {
     const tier = TIER[rider.vehicleTier] ?? { label: `Tier ${rider.vehicleTier}`, icon: "bicycle" as const };
     const selected = selectedRiderId === rider.riderId;
     return (
-      <Card key={rider.riderId} style={[styles.row, selected && styles.rowSelected]}>
-        <View style={styles.avatar}>
-          <Icon name={tier.icon} size={24} color={color.graphite} />
-        </View>
-        <View style={styles.info}>
-          <View style={styles.nameRow}>
-            {rider.sukiName ? (
-              // F9.5 — the customer's suki: their name, a heart. Still listed by distance like everyone.
-              <Icon name="heart" size={14} color={color.coral} />
-            ) : null}
-            <Text
-              style={styles.name}
-              numberOfLines={1}
-              accessibilityLabel={rider.sukiName ? `${rider.sukiName}, your suki` : undefined}
-            >
-              {rider.sukiName ?? tier.label}
-            </Text>
-            {rider.ratingAverage != null && rider.ratingCount != null ? (
-              <View
-                style={styles.rating}
-                accessible
-                accessibilityLabel={`Rated ${formatRatingAverage(rider.ratingAverage)} out of 5 from ${rider.ratingCount} ratings`}
+      <FadeIn key={rider.riderId} delay={staggerDelay(i)}>
+        <Card style={[styles.row, selected && styles.rowSelected]}>
+          <View style={styles.avatar}>
+            <Icon name={tier.icon} size={24} color={color.graphite} />
+          </View>
+          <View style={styles.info}>
+            <View style={styles.nameRow}>
+              {rider.sukiName ? (
+                // F9.5 — the customer's suki: their name, a heart. Still listed by distance like everyone.
+                <Icon name="heart" size={14} color={color.coral} />
+              ) : null}
+              <Text
+                style={styles.name}
+                numberOfLines={1}
+                accessibilityLabel={rider.sukiName ? `${rider.sukiName}, your suki` : undefined}
               >
-                <Icon name="star" size={12} color={color.coral} />
-                <Text style={styles.ratingText}>
-                  {formatRatingAverage(rider.ratingAverage)}
-                  <Text style={styles.ratingCount}> ({rider.ratingCount})</Text>
-                </Text>
-              </View>
+                {rider.sukiName ?? tier.label}
+              </Text>
+              {rider.ratingAverage != null && rider.ratingCount != null ? (
+                <View
+                  style={styles.rating}
+                  accessible
+                  accessibilityLabel={`Rated ${formatRatingAverage(rider.ratingAverage)} out of 5 from ${rider.ratingCount} ratings`}
+                >
+                  <Icon name="star" size={12} color={color.coral} />
+                  <Text style={styles.ratingText}>
+                    {formatRatingAverage(rider.ratingAverage)}
+                    <Text style={styles.ratingCount}> ({rider.ratingCount})</Text>
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={styles.detail}>
+              {rider.sukiName ? `${tier.label} · ` : ""}
+              {/* No rider cash here (audit 2026-12-21): every listed rider can already front the budget. */}
+              {distance(rider.distanceMeters)}
+            </Text>
+            {rider.feeCentavos != null ? (
+              <Text style={styles.fee}>
+                Delivery {peso(centavosToPhp(rider.feeCentavos - (discountFor?.(rider.feeCentavos) ?? 0)))}
+                {discountFor?.(rider.feeCentavos) ? " with your voucher" : ""}
+              </Text>
             ) : null}
           </View>
-          <Text style={styles.detail}>
-            {rider.sukiName ? `${tier.label} · ` : ""}
-            {/* No rider cash here (audit 2026-12-21): every listed rider can already front the budget. */}
-            {distance(rider.distanceMeters)}
-          </Text>
-          {rider.feeCentavos != null ? (
-            <Text style={styles.fee}>
-              Delivery {peso(centavosToPhp(rider.feeCentavos - (discountFor?.(rider.feeCentavos) ?? 0)))}
-              {discountFor?.(rider.feeCentavos) ? " with your voucher" : ""}
-            </Text>
-          ) : null}
-        </View>
-        <KitButton
-          variant="blue"
-          label="Select"
-          onPress={() => onSelect(rider.riderId)}
-          loading={selectingId === rider.riderId}
-          disabled={selectingId != null}
-        />
-      </Card>
+          <KitButton
+            variant="blue"
+            label="Select"
+            onPress={() => onSelect(rider.riderId)}
+            loading={selectingId === rider.riderId}
+            disabled={selectingId != null}
+          />
+        </Card>
+      </FadeIn>
     );
   });
 

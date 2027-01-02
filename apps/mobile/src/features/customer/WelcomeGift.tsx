@@ -30,6 +30,8 @@ import {
   welcomeGift,
 } from "@/lib/vouchers";
 
+import { ConfettiPieces } from "./Confetti";
+
 type Gift = NonNullable<ReturnType<typeof welcomeGift>>;
 
 /**
@@ -60,27 +62,6 @@ export function WelcomeGiftHost() {
     <WelcomeGift gift={gift} onClose={() => setGift(null)} />
   ) : null;
 }
-
-const CONFETTI_COLORS = [
-  color.coral,
-  color.lavender,
-  color.white,
-  "#FFC94D",
-  color.blue,
-];
-const CONFETTI = Array.from({ length: 22 }, (_, i) => {
-  const angle = (i / 22) * Math.PI * 2 + (i % 3) * 0.2;
-  const distance = 120 + (i % 5) * 28;
-  return {
-    x: Math.cos(angle) * distance,
-    // Up first, then gravity pulls the far end down.
-    y: Math.sin(angle) * distance - 40 + (i % 4) * 30,
-    spin: (i % 2 ? 1 : -1) * (180 + (i % 4) * 120),
-    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length] ?? color.coral,
-    w: i % 3 === 0 ? 12 : 8,
-    h: i % 3 === 0 ? 6 : 12,
-  };
-});
 
 export function WelcomeGift({
   gift,
@@ -233,44 +214,7 @@ export function WelcomeGift({
 
         <View style={styles.giftArea}>
           {opened && !reduced
-            ? CONFETTI.map((c, i) => (
-                <Animated.View
-                  key={i}
-                  pointerEvents="none"
-                  style={[
-                    styles.confetti,
-                    {
-                      width: c.w,
-                      height: c.h,
-                      backgroundColor: c.color,
-                      opacity: burst.interpolate({
-                        inputRange: [0, 0.1, 0.75, 1],
-                        outputRange: [0, 1, 1, 0],
-                      }),
-                      transform: [
-                        {
-                          translateX: burst.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: [0, c.x],
-                          }),
-                        },
-                        {
-                          translateY: burst.interpolate({
-                            inputRange: [0, 0.5, 1],
-                            outputRange: [0, c.y, c.y + 90],
-                          }),
-                        },
-                        {
-                          rotate: burst.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: ["0deg", `${c.spin}deg`],
-                          }),
-                        },
-                      ],
-                    },
-                  ]}
-                />
-              ))
+            ? <ConfettiPieces progress={burst} />
             : null}
 
           <Animated.View
@@ -451,7 +395,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   box: { marginTop: -6 },
-  confetti: { position: "absolute", borderRadius: 2 },
   card: {
     position: "absolute",
     width: "100%",

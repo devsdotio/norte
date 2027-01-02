@@ -15,6 +15,8 @@ import {
   Section,
   color,
   space,
+  FadeIn,
+  staggerDelay,
 } from "@/components/kit";
 import { LiveErrandCard, PastErrandCard } from "@/features/customer/ActivityCards";
 import { activityFilters, groupPast, matchesFilter, type ActivityFilter } from "@/features/customer/activity-list";
@@ -137,8 +139,11 @@ export default function ActivityScreen() {
       {open.length > 0 ? (
         <Section key="open" title="In progress">
           <View style={{ gap: space.md }}>
-            {open.map((e) => (
-              <LiveErrandCard key={e.id} errand={e} onOpen={() => openErrand(e.id)} />
+            {/* The filter is in the key: another filter brings its cards in again, a live update doesn't. */}
+            {open.map((e, i) => (
+              <FadeIn key={`${filter}:${e.id}`} delay={staggerDelay(i)}>
+                <LiveErrandCard errand={e} onOpen={() => openErrand(e.id)} />
+              </FadeIn>
             ))}
           </View>
         </Section>
@@ -147,17 +152,18 @@ export default function ActivityScreen() {
       {past.map((group) => (
         <Section key={group.title} title={group.title}>
           <View style={{ gap: space.md }}>
-            {group.errands.map((e) => (
-              <PastErrandCard
-                key={e.id}
-                errand={e}
-                onOpen={() => openErrand(e.id)}
-                // The rating form is on the errand itself.
-                onRate={toRate.has(e.id) ? () => openErrand(e.id) : undefined}
-                onAgain={
-                  e.kind === RequestKind.Pabili && e.description?.trim() ? () => orderAgain(e.id) : undefined
-                }
-              />
+            {group.errands.map((e, i) => (
+              <FadeIn key={`${filter}:${e.id}`} delay={staggerDelay(i)}>
+                <PastErrandCard
+                  errand={e}
+                  onOpen={() => openErrand(e.id)}
+                  // The rating form is on the errand itself.
+                  onRate={toRate.has(e.id) ? () => openErrand(e.id) : undefined}
+                  onAgain={
+                    e.kind === RequestKind.Pabili && e.description?.trim() ? () => orderAgain(e.id) : undefined
+                  }
+                />
+              </FadeIn>
             ))}
           </View>
         </Section>

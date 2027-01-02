@@ -1,7 +1,7 @@
 import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { usePressDepth } from "./motion";
+import { Crossfade, DURATION, useGlide, usePressDepth } from "./motion";
 import { color, font, radius, space, type } from "./theme";
 
 type Variant = "primary" | "accent" | "blue" | "danger" | "outline" | "quiet";
@@ -46,6 +46,10 @@ export function KitButton({
 }: KitButtonProps) {
   const inactive = !!(disabled || loading);
   const press = usePressDepth({ sink: 0.965 });
+  // The label fades to the spinner but keeps its place, so the button never changes width while it works.
+  const working = useGlide(loading ? 1 : 0, DURATION.fast);
+  // New words fade in place. Digits don't count: a countdown or a price must not blink on every tick.
+  const words = `${icon ?? ""}|${label}|${trailing ?? ""}`.replace(/\d/g, "");
 
   return (
     <Animated.View style={[flex && { flex: 1 }, !inactive && press.style]}>
@@ -59,19 +63,24 @@ export function KitButton({
         disabled={inactive}
         style={[styles.base, styles[variant], inactive && styles.inactive]}
       >
+        <Animated.View style={[styles.words, { opacity: working.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}>
+          <Crossfade id={words}>
+            <View style={styles.content}>
+              {icon ? <Icon name={icon} size={18} color={FG[variant]} /> : null}
+              <Text style={[styles.label, { color: FG[variant] }]} numberOfLines={1}>
+                {label}
+              </Text>
+              {trailing ? (
+                <Text style={[styles.trailing, { color: FG[variant] }]}>{trailing}</Text>
+              ) : null}
+            </View>
+          </Crossfade>
+        </Animated.View>
         {loading ? (
-          <ActivityIndicator color={FG[variant]} />
-        ) : (
-          <View style={styles.content}>
-            {icon ? <Icon name={icon} size={18} color={FG[variant]} /> : null}
-            <Text style={[styles.label, { color: FG[variant] }]} numberOfLines={1}>
-              {label}
-            </Text>
-            {trailing ? (
-              <Text style={[styles.trailing, { color: FG[variant] }]}>{trailing}</Text>
-            ) : null}
-          </View>
-        )}
+          <Animated.View style={[StyleSheet.absoluteFill, styles.spinner, { opacity: working }]}>
+            <ActivityIndicator color={FG[variant]} />
+          </Animated.View>
+        ) : null}
       </Pressable>
     </Animated.View>
   );
@@ -109,9 +118,17 @@ const styles = StyleSheet.create({
   inactive: {
     opacity: 0.4,
   },
+  words: {
+    alignSelf: "stretch",
+  },
+  spinner: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
   content: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: space.sm,
   },
   label: {

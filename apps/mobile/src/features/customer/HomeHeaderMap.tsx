@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon, color, edge, font, radius, space, type, withAlpha } from "@/components/kit";
+import { Crossfade, Icon, color, edge, font, radius, space, type, withAlpha } from "@/components/kit";
 import { useHeaderCollapse, useScrollLock } from "@/components/kit/AppScreen";
 import { LOOP_NATIVE_DRIVER, useReducedMotion } from "@/components/kit/motion";
 import { NorteMap, type NorteMapHandle } from "@/features/map/NorteMap";
@@ -187,9 +187,11 @@ export function HomeMapLive({ summary, error }: { summary: NearbyRiderSummary | 
         </View>
       </View>
       <View>
-        <Text style={styles.liveCount} maxFontSizeMultiplier={1.2}>
-          {summary ? (live ? `${total} rider${total === 1 ? "" : "s"} nearby` : "No riders nearby") : status}
-        </Text>
+        <Crossfade id={summary ? String(total) : status}>
+          <Text style={styles.liveCount} maxFontSizeMultiplier={1.2}>
+            {summary ? (live ? `${total} rider${total === 1 ? "" : "s"} nearby` : "No riders nearby") : status}
+          </Text>
+        </Crossfade>
         <Text style={[styles.liveSub, live && styles.liveSubOn]} maxFontSizeMultiplier={1.2}>
           {live ? "Ready now" : summary ? "Check back soon" : error ? "Trying again soon" : "Looking around you"}
         </Text>

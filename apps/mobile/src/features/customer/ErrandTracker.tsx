@@ -36,6 +36,7 @@ import { riderDistanceLabel, type TrackingView } from "@/lib/rider-tracking-core
 import { useNow } from "@/lib/use-now";
 import { discountLabel } from "@/lib/voucher-labels";
 
+import { ConfettiBurst } from "./Confetti";
 import { peso, statusLabel, trackStepFor, trackStepsFor } from "./catalog";
 import { clock } from "./RiderPicker";
 import { HandoffCodeCard } from "./HandoffCodeCard";
@@ -265,6 +266,7 @@ export function ErrandTracker({
         ) : null}
         {contactNorte ? <ContactNorte /> : null}
       </Card>
+      <ConfettiBurst on={delivered} />
     </View>
   );
 }
