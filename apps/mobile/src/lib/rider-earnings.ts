@@ -1,4 +1,11 @@
-import { manilaWeekStart, summarizeEarnings, type EarningsSummary, type SettlementAmounts } from "@norte/shared";
+import {
+  manilaWeekStart,
+  manilaWeekday,
+  summarizeEarnings,
+  weekEarningsByDay,
+  type EarningsSummary,
+  type SettlementAmounts,
+} from "@norte/shared";
 
 import { friendlyError } from "./friendly-errors";
 import { supabase } from "./supabase";
@@ -18,6 +25,15 @@ export type PastJob = SettlementRow & {
   description: string | null;
   dropoffLandmark: string | null;
 };
+
+/** `days`: earned on each day of this week, Monday first. `weekday`: today's place in it (Monday 0). */
+export type RiderEarnings = EarningsSummary & { days: number[]; weekday: number };
+
+const summarize = (rows: SettlementRow[], now: Date): RiderEarnings => ({
+  ...summarizeEarnings(rows, now),
+  days: weekEarningsByDay(rows, now),
+  weekday: manilaWeekday(now),
+});
 
 export const PAST_JOBS_PAGE = 20;
 
@@ -48,9 +64,9 @@ function mapAmounts(row: AmountsDbRow): SettlementRow {
 }
 
 /** Today's and this week's earnings (Philippine time). Throws a readable message. */
-export async function fetchEarnings(riderId: string): Promise<EarningsSummary> {
+export async function fetchEarnings(riderId: string): Promise<RiderEarnings> {
   const now = new Date();
-  if (PROTOTYPE_MODE) return summarizeEarnings(await proto.fetchSettlements(), now);
+  if (PROTOTYPE_MODE) return summarize(await proto.fetchSettlements(), now);
   const { data, error } = await supabase
     .from("errand_settlements")
     .select(AMOUNT_COLUMNS)
@@ -58,7 +74,7 @@ export async function fetchEarnings(riderId: string): Promise<EarningsSummary> {
     .eq("rider_id", riderId)
     .gte("created_at", manilaWeekStart(now).toISOString());
   if (error) throw new Error(friendlyError(error.message, "We couldn't load your earnings."));
-  return summarizeEarnings(((data ?? []) as AmountsDbRow[]).map(mapAmounts), now);
+  return summarize(((data ?? []) as AmountsDbRow[]).map(mapAmounts), now);
 }
 
 /** Delivered jobs, newest first, a page at a time; pass the last row's `createdAt` for the next page. */

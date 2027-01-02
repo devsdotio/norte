@@ -156,6 +156,28 @@ export function usePressDepth({ sink = uiMotion.press.sink }: { sink?: number } 
   };
 }
 
+/** A small pop when something becomes selected (an icon in a chip). Still on arrival, when nothing was tapped. */
+export function usePop(selected: boolean) {
+  const reduce = useReducedMotion();
+  const [scale] = useState(() => new Animated.Value(1));
+  const was = useRef(selected);
+
+  useEffect(() => {
+    const popped = selected && !was.current;
+    was.current = selected;
+    if (!popped || reduce) return;
+    scale.setValue(0.7);
+    const anim = Animated.spring(scale, { toValue: 1, useNativeDriver: true, ...SPRING.select });
+    anim.start();
+    return () => {
+      anim.stop();
+      scale.setValue(1);
+    };
+  }, [selected, reduce, scale]);
+
+  return { transform: [{ scale }] };
+}
+
 /** A looping 0→1→0 value for a soft "breathing" pulse (badges, live dots). */
 export function usePulse(active: boolean, period: number = uiMotion.pulse) {
   const reduce = useReducedMotion();

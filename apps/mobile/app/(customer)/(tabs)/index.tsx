@@ -9,11 +9,12 @@ import {
   AppScreen,
   Card,
   EmptyState,
+  FadeIn,
   KitButton,
-  ListRow,
   Section,
   color,
   space,
+  staggerDelay,
 } from "@/components/kit";
 import { LiveErrandCard } from "@/features/customer/ActivityCards";
 import {
@@ -25,6 +26,9 @@ import {
   useHomeMapCenter,
   useHomeMapRecenter,
 } from "@/features/customer/HomeHeaderMap";
+import { DescribeErrandCard } from "@/features/customer/DescribeErrandCard";
+import { ideasFor } from "@/features/customer/home-ideas";
+import { IdeaStrip } from "@/features/customer/IdeaStrip";
 import { OnHoldNotice } from "@/features/customer/OnHold";
 import { SukiStrip } from "@/features/customer/SukiStrip";
 import { useOpenErrands } from "@/features/customer/use-open-errands";
@@ -63,12 +67,16 @@ export default function CustomerHomeScreen() {
     [directory.popularIds],
   );
 
-  const openRequest = () => router.push("/request" as Href);
   // The customer's own position (or saved pin): the map centres on it and riders are counted around it.
   const me = useHomeMapCenter(place);
   const nearby = useNearbyRiders(me.center);
   const mapRecenter = useHomeMapRecenter();
   const openErrands = useOpenErrands();
+
+  // Ready-made lists for this time of day, picked again each time Home shows.
+  const [now, setNow] = useState(() => new Date());
+  useFocusEffect(useCallback(() => setNow(new Date()), []));
+  const moment = useMemo(() => ideasFor(now), [now]);
 
   // F9.5 — the customer's suki riders, fresh each time Home shows (availability changes by the minute).
   const [sukis, setSukis] = useState<Suki[]>([]);
@@ -111,6 +119,7 @@ export default function CustomerHomeScreen() {
           </HomeMapWindow>
         </AppHeader>
       }
+      aboveTabBar
       // Always above the tab bar: riders are ready, book one. Not on hold: the server refuses a new errand (F1.2).
       bottomBar={
         profile?.onHold ? undefined : (
@@ -140,6 +149,13 @@ export default function CustomerHomeScreen() {
           <SukiStrip sukis={sukis} onBook={(suki) => router.push(`/request?suki=${suki.riderId}` as Href)} />
         </Section>
       ) : null}
+
+      {/* Not on hold: the server refuses a new errand (F1.2). */}
+      {profile?.onHold ? null : (
+        <Section key="ideas" title={moment.title} hint="Tap one to start with the list filled in. Change anything.">
+          <IdeaStrip ideas={moment.ideas} onPick={(idea) => router.push(`/request?idea=${idea.id}` as Href)} />
+        </Section>
+      )}
 
       <Section key="categories" title="Categories">
         <CategoryCircles categories={STORE_CATEGORIES} selected={category} onSelect={setCategory} />
@@ -190,28 +206,20 @@ export default function CustomerHomeScreen() {
             style={{ marginHorizontal: -space.xl }}
             contentContainerStyle={{ gap: space.md, paddingHorizontal: space.xl }}
           >
-            {stores.map((s) => (
-              <StoreCard
-                key={s.id}
-                store={s}
-                popular={popularBadged.has(s.id)}
-                onPress={() => router.push(`/store/${s.id}` as Href)}
-              />
+            {stores.map((s, i) => (
+              <FadeIn key={s.id} delay={staggerDelay(i)}>
+                <StoreCard
+                  store={s}
+                  popular={popularBadged.has(s.id)}
+                  onPress={() => router.push(`/store/${s.id}` as Href)}
+                />
+              </FadeIn>
             ))}
           </ScrollView>
         )}
       </Section>
 
-      <Card key="any" flush>
-        <ListRow
-          icon="create-outline"
-          iconTone="coral"
-          label="Describe any errand"
-          detail="Not listed? Tell us what you need and a rider buys it for you."
-          divider={false}
-          onPress={openRequest}
-        />
-      </Card>
+      <DescribeErrandCard key="any" onPress={() => router.push("/request" as Href)} />
 
       {/* Room so the last row scrolls clear of the floating service card. */}
       <View key="clear-services" style={{ height: 24 }} />

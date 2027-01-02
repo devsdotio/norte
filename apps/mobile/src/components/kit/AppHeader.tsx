@@ -6,6 +6,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { useSplashCatch } from "../splash/useSplashCatch";
 import { useHeaderCollapse, useHeaderPin } from "./AppScreen";
+import { HeaderRoute } from "./HeaderRoute";
 import { Icon, type IconName } from "./Icon";
 import { LogoMark } from "./logo";
 import { TOUCH, color, edge, font, radius, space, type, withAlpha } from "./theme";
@@ -139,6 +140,8 @@ export function AppHeader({
         <Animated.View style={[styles.background, collapse ? { transform: [{ translateY: collapse }] } : null]}>
           {background}
         </Animated.View>
+      ) : blue && !compact && !attached && !children ? (
+        <HeaderRoute />
       ) : null}
       {keepTop && children ? (
         <Animated.View

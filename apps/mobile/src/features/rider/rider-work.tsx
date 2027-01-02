@@ -2,7 +2,6 @@ import {
   KycStatus,
   PHASE1_BOGO,
   riderAreaAccess,
-  type EarningsSummary,
   type RiderArea,
 } from "@norte/shared";
 import { router, useFocusEffect, useSegments, type Href } from "expo-router";
@@ -25,7 +24,7 @@ import {
 } from "@/lib/errands";
 import { haptics } from "@/lib/haptics";
 import { fetchCreditSummary, type CreditSummary } from "@/lib/rider-credit";
-import { fetchEarnings } from "@/lib/rider-earnings";
+import { fetchEarnings, type RiderEarnings } from "@/lib/rider-earnings";
 import { primedRiderStep } from "@/lib/rider-entry";
 import { onPushArrived } from "@/lib/open-chat";
 import { readRiderGps } from "@/lib/rider-location";
@@ -64,7 +63,7 @@ export type RiderWork = {
   online: boolean | null;
   /** Commission credit (ADR-028); null while loading or if it couldn't be read. */
   credit: CreditSummary | null;
-  earnings: EarningsSummary | null;
+  earnings: RiderEarnings | null;
   /** Picks waiting for this rider; null until first read. */
   incoming: ErrandRow[] | null;
   active: ErrandRow[];
@@ -119,7 +118,7 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
   const [presence, setPresence] = useState<RiderPresenceRow | null | undefined>(undefined);
   const [zoneId, setZoneId] = useState<string | null>(null);
   const [credit, setCredit] = useState<CreditSummary | null>(null);
-  const [earnings, setEarnings] = useState<EarningsSummary | null>(null);
+  const [earnings, setEarnings] = useState<RiderEarnings | null>(null);
   const [incoming, setIncoming] = useState<ErrandRow[] | null>(null);
   const [active, setActive] = useState<ErrandRow[] | null>(null);
   const [customers, setCustomers] = useState<Record<string, ErrandCustomer | null>>({});

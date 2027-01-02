@@ -473,8 +473,8 @@ const styles = StyleSheet.create({
     boxShadow: edge,
   },
   ready: {
-    // Clear of the round Services button that rises out of the tab bar.
-    marginBottom: space.xl,
+    // Just clear of the round Services button, which rises 30 out of the tab bar.
+    marginBottom: space.xxl,
   },
   readyContent: {
     gap: space.md,

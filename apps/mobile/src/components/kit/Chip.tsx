@@ -1,7 +1,7 @@
 import { Animated, Pressable, StyleSheet, Text } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { usePressDepth } from "./motion";
+import { usePop, usePressDepth } from "./motion";
 import { TOUCH, color, radius, space, type } from "./theme";
 
 type ChipProps = {
@@ -18,6 +18,7 @@ type ChipProps = {
 /** Pill with an icon ("🥬 Vegan"). Selected = Electric Blue. */
 export function Chip({ label, icon, iconColor, selected, onPress, role = "radio" }: ChipProps) {
   const press = usePressDepth({ sink: 0.95 });
+  const pop = usePop(!!selected);
 
   return (
     <Pressable
@@ -31,7 +32,9 @@ export function Chip({ label, icon, iconColor, selected, onPress, role = "radio"
     >
       <Animated.View style={[styles.chip, selected && styles.selected, press.style]}>
         {icon ? (
-          <Icon name={icon} size={18} color={selected ? color.white : (iconColor ?? color.coral)} />
+          <Animated.View style={pop}>
+            <Icon name={icon} size={18} color={selected ? color.white : (iconColor ?? color.coral)} />
+          </Animated.View>
         ) : null}
         <Text style={[styles.label, selected && styles.labelSelected]}>{label}</Text>
       </Animated.View>

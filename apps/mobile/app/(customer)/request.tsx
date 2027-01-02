@@ -28,6 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Linking } from "react-native";
 
 import { CATEGORIES } from "@/features/customer/catalog";
+import { findIdea } from "@/features/customer/home-ideas";
 import { riderLostMessage } from "@/features/customer/rider-lost";
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
 import type { DraftItemPhoto, DropoffSource } from "@/features/customer/order/OrderSteps";
@@ -130,15 +131,18 @@ export default function PabiliRequestScreen() {
     kind?: string;
     suki?: string;
     category?: string;
+    /** A ready-made list from Home (`home-ideas.ts`): fills in the items and category. */
+    idea?: string;
     /** "Order again" from Activity: prefill from that errand and open the review. */
     again?: string;
   }>();
   // F3.1 — `kind=padeliver` opens the Padeliver form (from the Services tab).
   const padeliver = params.kind === RequestKind.Padeliver;
   const kind = padeliver ? RequestKind.Padeliver : RequestKind.Pabili;
-  const [description, setDescription] = useState("");
-  // `category`: picked on Home.
-  const linkedCategory = parseCategoryParam(params.category);
+  const idea = padeliver ? null : findIdea(params.idea);
+  const [description, setDescription] = useState(() => idea?.items.join("\n") ?? "");
+  // `category`: picked on Home, or the idea's.
+  const linkedCategory = parseCategoryParam(params.category) ?? idea?.category ?? null;
   const [category, setCategory] = useState<PabiliCategory>(() => linkedCategory ?? "grocery");
   // The category follows what is typed until the customer picks one (here, on Home, or by picking a store).
   const categoryPicked = useRef(linkedCategory != null);

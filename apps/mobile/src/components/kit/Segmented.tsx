@@ -1,5 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { DURATION, EASE_OUT, useReducedMotion } from "./motion";
 import { color, font, radius, space, type } from "./theme";
 
 type Segment<K extends string> = { key: K; label: string; count?: number };
@@ -20,8 +22,37 @@ export function Segmented<K extends string>({
   onChange: (key: K) => void;
   accessibilityLabel?: string;
 }) {
+  const reduce = useReducedMotion();
+  const index = Math.max(0, segments.findIndex((s) => s.key === value));
+  const [trackWidth, setTrackWidth] = useState(0);
+  const width = (trackWidth - space.xs * 2 - space.xs * (segments.length - 1)) / segments.length;
+  const [at] = useState(() => new Animated.Value(index));
+  const shown = useRef(index);
+
+  useEffect(() => {
+    if (shown.current === index) return;
+    shown.current = index;
+    if (reduce) {
+      at.setValue(index);
+      return;
+    }
+    Animated.timing(at, { toValue: index, duration: DURATION.base, easing: EASE_OUT, useNativeDriver: true }).start();
+  }, [index, reduce, at]);
+
   return (
-    <View style={styles.track} accessibilityRole="tablist" accessibilityLabel={accessibilityLabel}>
+    <View
+      style={styles.track}
+      accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
+      onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+    >
+      {trackWidth > 0 ? (
+        // The coral part slides to the chosen segment.
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.slider, { width, transform: [{ translateX: Animated.multiply(at, width + space.xs) }] }]}
+        />
+      ) : null}
       {segments.map((s) => {
         const on = s.key === value;
         return (
@@ -31,7 +62,7 @@ export function Segmented<K extends string>({
             accessibilityState={{ selected: on }}
             accessibilityLabel={s.count ? `${s.label}, ${s.count}` : s.label}
             onPress={() => onChange(s.key)}
-            style={[styles.segment, on && styles.segmentOn]}
+            style={[styles.segment, on && trackWidth === 0 && styles.segmentOn]}
           >
             <Text style={[styles.label, on && styles.labelOn]} numberOfLines={1}>
               {s.label}
@@ -64,6 +95,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: space.sm,
     borderRadius: radius.sm,
+  },
+  slider: {
+    position: "absolute",
+    top: space.xs,
+    bottom: space.xs,
+    left: space.xs,
+    borderRadius: radius.sm,
+    backgroundColor: color.coral,
   },
   segmentOn: {
     backgroundColor: color.coral,

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { manilaDayStart, manilaWeekStart, riderEarnedCentavos, riderJobPayCentavos, summarizeEarnings } from "./earnings";
+import {
+  manilaDayStart,
+  manilaWeekStart,
+  manilaWeekday,
+  riderEarnedCentavos,
+  riderJobPayCentavos,
+  summarizeEarnings,
+  weekEarningsByDay,
+} from "./earnings";
 
 const job = (createdAt: string, over: Partial<Parameters<typeof riderEarnedCentavos>[0]> = {}) => ({
   deliveryFeeCentavos: 5_500,
@@ -42,6 +50,31 @@ describe("Philippine day and week", () => {
     expect(manilaWeekStart(new Date("2026-12-13T15:59:59Z")).toISOString()).toBe("2026-12-06T16:00:00.000Z");
     // Monday 00:00 in Manila opens the next one.
     expect(manilaWeekStart(new Date("2026-12-13T16:00:00Z")).toISOString()).toBe("2026-12-13T16:00:00.000Z");
+  });
+});
+
+describe("weekEarningsByDay", () => {
+  const now = new Date("2026-12-12T04:00:00Z"); // Saturday noon in Manila
+
+  it("puts each job on its Philippine day, Monday first, and leaves out other weeks", () => {
+    const rows = [
+      job("2026-12-06T15:59:59Z"), // last Sunday
+      job("2026-12-06T16:00:00Z"), // Monday, 00:00
+      job("2026-12-11T15:59:59Z"), // Friday, 23:59:59
+      job("2026-12-11T16:00:00Z"), // Saturday, 00:00
+      job("2026-12-12T03:00:00Z"), // Saturday
+      job("2026-12-13T16:00:00Z"), // next Monday
+    ];
+    expect(weekEarningsByDay(rows, now)).toEqual([5_840, 0, 0, 0, 5_840, 11_680, 0]);
+    expect(weekEarningsByDay(rows, now).reduce((a, b) => a + b)).toBe(
+      summarizeEarnings(rows.slice(0, 5), now).week.earnedCentavos,
+    );
+  });
+
+  it("knows which day it is in Manila", () => {
+    expect(manilaWeekday(now)).toBe(5);
+    expect(manilaWeekday(new Date("2026-12-13T15:59:59Z"))).toBe(6);
+    expect(manilaWeekday(new Date("2026-12-13T16:00:00Z"))).toBe(0);
   });
 });
 

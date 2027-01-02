@@ -47,6 +47,25 @@ export function manilaWeekStart(now: Date): Date {
   return new Date(day - weekday * DAY_MS);
 }
 
+/** What was earned on each day of the week `now` falls in, Monday first, always 7. */
+export function weekEarningsByDay(
+  rows: readonly (SettlementAmounts & { createdAt: string })[],
+  now: Date,
+): number[] {
+  const week = manilaWeekStart(now).getTime();
+  const days = new Array<number>(7).fill(0);
+  for (const row of rows) {
+    const day = Math.floor((Date.parse(row.createdAt) - week) / DAY_MS);
+    if (day >= 0 && day < 7) days[day]! += riderEarnedCentavos(row);
+  }
+  return days;
+}
+
+/** The day's place in the week in Manila: Monday 0 to Sunday 6. */
+export function manilaWeekday(now: Date): number {
+  return Math.round((manilaDayStart(now).getTime() - manilaWeekStart(now).getTime()) / DAY_MS);
+}
+
 export function summarizeEarnings(
   rows: readonly (SettlementAmounts & { createdAt: string })[],
   now: Date,

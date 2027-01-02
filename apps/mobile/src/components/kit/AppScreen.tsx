@@ -28,6 +28,8 @@ type AppScreenProps = {
   stickyColor?: string;
   /** Floating action pinned to the bottom, usually <BottomBar>. */
   bottomBar?: React.ReactNode;
+  /** A tab bar sits under this screen. It already covers the phone's bottom inset, so nothing here adds it again. */
+  aboveTabBar?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
   /**
@@ -90,6 +92,7 @@ export function AppScreen({
   stickyColor = color.graphite,
   children,
   bottomBar,
+  aboveTabBar = false,
   refreshing,
   onRefresh,
   scrollToTopOn,
@@ -97,6 +100,7 @@ export function AppScreen({
   pinHeader = false,
 }: AppScreenProps) {
   const insets = useSafeAreaInsets();
+  const bottomInset = aboveTabBar ? 0 : insets.bottom;
   const reduce = useReducedMotion();
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollRef = useRef<React.ElementRef<typeof Animated.ScrollView>>(null);
@@ -179,7 +183,7 @@ export function AppScreen({
   // A page that scrolls, but too little to close its header, would stop with an empty band of it left: add the rest.
   const [viewHeight, setViewHeight] = useState(0);
   const [bodyHeight, setBodyHeight] = useState(0);
-  const paddingBottom = (bottomBar ? 112 : space.xxxl + (collapsing ? TAB_BAR_CLEARANCE : 0)) + insets.bottom;
+  const paddingBottom = (bottomBar ? 112 : space.xxxl + (collapsing ? TAB_BAR_CLEARANCE : 0)) + bottomInset;
   const scrollRoom = (headerHeight ?? 0) + bodyHeight + paddingBottom - viewHeight;
   const closeRoom = collapseRange != null && scrollRoom > 0 ? Math.max(0, collapseRange - scrollRoom) : 0;
   const collapseStyle =
@@ -310,7 +314,7 @@ export function AppScreen({
       ) : null}
       {bottomBar ? (
         <View
-          style={[styles.bottom, { paddingBottom: insets.bottom + space.md }]}
+          style={[styles.bottom, { paddingBottom: bottomInset + space.md }]}
           pointerEvents="box-none"
         >
           {bottomBar}

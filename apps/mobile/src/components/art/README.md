@@ -30,7 +30,7 @@ Only where it says something: an empty list, an error, a wait, a finished step. 
 
 | Name | Shows | Suggested place |
 | --- | --- | --- |
-| `shop` | Ticks a list as groceries drop into a basket | Not used at the moment |
+| `shop` | Ticks a list as groceries drop into a basket | Customer Home, "Not listed? Describe any errand" |
 | `delivery` | Rides the motorcycle | Rider Home while on a job |
 | `tracking` | Flies over a map as the route fills in | Errand on the way |
 | `pay` | Holds a receipt and tosses a peso coin | Pay at the door |

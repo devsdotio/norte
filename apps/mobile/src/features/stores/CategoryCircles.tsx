@@ -1,6 +1,6 @@
 import { Animated, Pressable, ScrollView, StyleSheet, Text } from "react-native";
 
-import { Icon, color, font, space, type, usePressDepth, type IconName } from "@/components/kit";
+import { Icon, color, font, space, type, usePop, usePressDepth, type IconName } from "@/components/kit";
 
 type Category = { value: string; label: string; icon: IconName };
 
@@ -48,6 +48,7 @@ function Circle({
   onPress: () => void;
 }) {
   const press = usePressDepth({ sink: 0.92 });
+  const pop = usePop(selected);
   return (
     <Pressable
       accessibilityRole={asLink ? "button" : "radio"}
@@ -59,7 +60,9 @@ function Circle({
       style={styles.item}
     >
       <Animated.View style={[styles.circle, selected && styles.circleOn, press.style]}>
-        <Icon name={category.icon} size={26} color={selected ? color.white : color.text} />
+        <Animated.View style={pop}>
+          <Icon name={category.icon} size={26} color={selected ? color.white : color.text} />
+        </Animated.View>
       </Animated.View>
       <Text style={[styles.label, selected && styles.labelOn]}>{category.label}</Text>
     </Pressable>

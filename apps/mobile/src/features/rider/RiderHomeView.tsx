@@ -1,4 +1,4 @@
-import { PHASE1_BOGO, nextRiderStatus, type EarningsSummary } from "@norte/shared";
+import { PHASE1_BOGO, nextRiderStatus } from "@norte/shared";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -21,6 +21,7 @@ import {
 import { pesoFromCentavos } from "@/features/shared/money";
 import type { ErrandCustomer, ErrandRow } from "@/lib/errands";
 import type { CreditSummary } from "@/lib/rider-credit";
+import type { RiderEarnings } from "@/lib/rider-earnings";
 
 import { ADVANCE_LABEL, STATUS_LABEL, secondsLeft } from "./catalog";
 import { GoButton, RiderMapLayer, RiderMapWindow, TodayPill, WaitingRing, useRiderMapCenter } from "./RiderHomeMap";
@@ -31,6 +32,8 @@ import { JobInfo } from "./JobInfo";
 import { JobMap } from "./JobMap";
 import { JobTitle } from "./JobTitle";
 import { onlineBlockCopy, type OnlineBlock } from "./online-block";
+import { WeekBars } from "./WeekBars";
+import { weekNote } from "./week-note";
 
 export type RiderHomeViewProps = {
   /** null while the rider profile is loading. */
@@ -55,7 +58,7 @@ export type RiderHomeViewProps = {
   onGoOnline: () => void;
   /** Tapping the status chip while online. */
   onGoOffline: () => void;
-  earnings: EarningsSummary | null;
+  earnings: RiderEarnings | null;
   onOpenPast: () => void;
   error: string | null;
   locationProblem: string | null;
@@ -156,6 +159,12 @@ export function RiderHomeView(p: RiderHomeViewProps) {
           <Figure icon="checkmark-done-outline" label="Jobs done" value={p.earnings ? String(p.earnings.week.jobs) : "—"} />
         </Card>
       </Section>
+
+      {p.earnings ? (
+        <Section key="days" title="Day by day" hint={weekNote(p.earnings.days, p.earnings.weekday)}>
+          <WeekBars days={p.earnings.days} today={p.earnings.weekday} />
+        </Section>
+      ) : null}
     </AppScreen>
   );
 }

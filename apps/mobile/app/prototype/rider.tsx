@@ -83,7 +83,7 @@ export default function RiderPrototype() {
         setIncoming([]);
         setOnline(false);
       }}
-      earnings={{ today: { earnedCentavos: 24_500, jobs: 4 }, week: { earnedCentavos: 131_000, jobs: 21 } }}
+      earnings={{ today: { earnedCentavos: 24_500, jobs: 4 }, week: { earnedCentavos: 131_000, jobs: 21 }, days: [21_000, 38_500, 17_500, 29_500, 24_500, 0, 0], weekday: 4 }}
       onOpenPast={openJobs}
       error={null}
       locationProblem={null}

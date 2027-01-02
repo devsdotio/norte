@@ -12,7 +12,7 @@ features: [F1.12, F2.1, F2.8, F5.3, F5.6]
 Audit the mobile app in passes and fix what would break a phone test of a new development build.
 
 ## Done
-- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9`, `d697230`, `522e6f5`, `3055c23`, `78d9e0c`, `6fc6c86`, `946d832` and `1e86622`.
+- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9`, `d697230`, `522e6f5`, `3055c23`, `78d9e0c`, `6fc6c86`, `946d832`, `1e86622` and `f7d9381`.
 - Report, build steps and phone test: `docs/team/AUDIT-2027-01-02-mobile.md`.
 - App lock: `auth-context.tsx`, `app-lock-context.tsx`, `app-lock-store.ts`, `set-pin.tsx`, `LockScreen.tsx`.
 - Orders are placed once when a reply is lost: `errands.ts` (`placeErrand`).
@@ -46,6 +46,15 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
   bounce. The code step now reads a keyboard that is already open, so its boxes are not left behind it.
 - Phone field: digits only, never more than a full number, "start with 9 or 09" error, Send code off until the number is
   complete (`cleanPhoneInput`, `phoneInputError`). A name needs at least one letter (`validateCustomerName`).
+- Home's floating "Riders ready now" card sat too high: screens above the tab bar added the phone's bottom inset a second
+  time. New `aboveTabBar` on `AppScreen`.
+- Customer Home: new row of ready-made lists for the time of day (`home-ideas.ts`, `IdeaStrip.tsx`). A tap opens a Shop
+  order with the list and category filled in (`/request?idea=lunch`). "Describe any errand" is a card with the pigeon now.
+- Rider Home: "Day by day", this week's earnings as bars (`WeekBars.tsx`, `week-note.ts`), from the rows Home already
+  loads; `weekEarningsByDay` and `manilaWeekday` in `@norte/shared`. Real earnings only, no bonuses or goals.
+- Motion, all native driver and still with reduced motion: `Segmented` slides its coral part, icons pop when a `Chip` or
+  category is selected (`usePop`), store cards enter one after another, the week's bars grow.
+- Decoration: plain blue headers draw a faint delivery route with a pin that drops in (`HeaderRoute.tsx`).
 - No migration, no Edge Function, no new env variable.
 
 ## Decisions
@@ -57,15 +66,19 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
 
 ## Not done / loose ends
 - Open findings are in the report.
+- Signing out and in again asks for a new PIN and fingerprint each time. That is ADR-042 as built: sign-out and every SMS
+  sign-in call `clearLock`. Waiting for torresypther's choice on keeping the PIN for the same account.
 - Nothing was tried on a phone; no build was started. The header, Activity, Services, Home strip, rider distance and Home card changes were looked at in a browser only.
 - Studied a food delivery app demo for UI ideas (facebook.com/reel/1800081915460012); no code changed. Suggested for the
   errand tracker: rider distance and rider card (built on `xyp/tracker-rider-card-motion`); not started: the amount on
   the final order button (check the button first), and named waiting steps.
 
 ## Verification
-- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (694 pass), `bundle:check` pass.
-- `@norte/shared` tests: 795 pass.
+- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (707 pass), `bundle:check` pass.
+- `@norte/shared` tests: 797 pass.
 - Sign-in checked in a browser with a simulated keyboard at 360x640, 360x800, 390x844 and 412x892: button 16 px above it.
+  Home, the order form, vouchers, rider Home and the new motion were looked at in a browser at 390x844 and 360x640.
+  The browser has no bottom inset: check the floating card's height on a phone.
   The Android glide and the iOS curve do not run in a browser: check them on a phone.
 - New tests: `fetch-timeout`, `place-errand`, `remember-last`, `capture-recovery`, `kyc-upload-retry`, `activity-list`, one case in `app-lock-store`.
 

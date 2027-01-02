@@ -30,5 +30,5 @@ export { Sheet } from "./Sheet";
 export { SwipeButton } from "./SwipeButton";
 export { TextField } from "./TextField";
 export { Toast } from "./Toast";
-export { FadeIn, useReducedMotion, usePressDepth, usePulse } from "./motion";
+export { FadeIn, staggerDelay, useReducedMotion, usePop, usePressDepth, usePulse } from "./motion";
 export { TOUCH, color, edge, font, radius, space, type, withAlpha } from "./theme";
