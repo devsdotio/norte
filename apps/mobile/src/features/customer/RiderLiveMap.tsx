@@ -7,7 +7,7 @@ import { NorteMap } from "@/features/map/NorteMap";
 import type { MapPin } from "@/features/map/map-html";
 import { PinKey } from "@/features/map/PinKey";
 import type { ErrandRow } from "@/lib/errands";
-import { trackingCaption } from "@/lib/rider-tracking-core";
+import { riderDistanceLabel, trackingCaption } from "@/lib/rider-tracking-core";
 import { useRiderPosition } from "@/lib/rider-tracking";
 
 /** One id for the whole visit: the native map and the WebView both move a pin with the same id in place. */
@@ -53,6 +53,8 @@ export function RiderLiveMap({ errand }: { errand: ErrandRow }) {
   // A fix that came after the last tick is aged from when it came, never from an older clock.
   const caption = trackingCaption(view, live ? Math.max(now, view.fix.receivedAtMs) : now, waitingForPickup);
 
+  const distance = live ? riderDistanceLabel(errand, view.fix) : null;
+
   return (
     <Card flush style={styles.card}>
       <NorteMap
@@ -72,6 +74,8 @@ export function RiderLiveMap({ errand }: { errand: ErrandRow }) {
         {dropoffPoint ? <PinKey kind="dropoff" label="Your drop-off" /> : null}
         {live ? <PinKey kind="rider" label="Your rider" /> : null}
       </View>
+      {/* Outside the live region below: it changes every 15 s, too often to be read out. */}
+      {distance ? <Text style={styles.distance}>{distance}</Text> : null}
       <View style={styles.caption} accessibilityLiveRegion="polite">
         {caption.tone === "live" ? (
           <View style={styles.liveDot} />
@@ -105,6 +109,12 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     columnGap: space.md,
     rowGap: space.xs,
+    paddingHorizontal: space.md,
+    paddingTop: space.sm,
+  },
+  distance: {
+    ...type.section,
+    color: color.text,
     paddingHorizontal: space.md,
     paddingTop: space.sm,
   },

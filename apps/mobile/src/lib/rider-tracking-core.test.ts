@@ -6,6 +6,7 @@ import {
   nextTrackingView,
   parsePositionRows,
   staleLabel,
+  riderDistanceLabel,
   trackingCaption,
   trackingMode,
   type RiderFix,
@@ -108,6 +109,30 @@ describe("parsePositionRows", () => {
   it("a missing or negative age counts as fresh", () => {
     expect(parsePositionRows([{ lng: 124, lat: 11, age_seconds: null }])?.ageSeconds).toBe(0);
     expect(parsePositionRows([{ lng: 124, lat: 11, age_seconds: -3 }])?.ageSeconds).toBe(0);
+  });
+});
+
+describe("riderDistanceLabel", () => {
+  const pickupPoint = { lng: 124, lat: 11 };
+  const dropoffPoint = { lng: 124, lat: 11.02 };
+  const at = (kind: RequestKind, status: ErrandStatus) => ({ kind, status, pickupPoint, dropoffPoint });
+  const rider = { lng: 124, lat: 11.01 }; // ~1.1 km from both
+
+  it("measures to where the rider is heading", () => {
+    expect(riderDistanceLabel(at(RequestKind.Pabili, ErrandStatus.InTransit), rider)).toBe("About 1.1 km from your drop-off");
+    expect(riderDistanceLabel(at(RequestKind.Pabili, ErrandStatus.Confirmed), rider)).toBe("About 1.1 km from the store");
+    expect(riderDistanceLabel(at(RequestKind.Padeliver, ErrandStatus.PickingUp), rider)).toBe("About 1.1 km from the pickup");
+  });
+
+  it("rounds to 50 m, and says almost there when close", () => {
+    const errand = at(RequestKind.Pabili, ErrandStatus.InTransit);
+    expect(riderDistanceLabel(errand, { lng: 124, lat: 11.0161 })).toBe("About 450 m from your drop-off");
+    expect(riderDistanceLabel(errand, { lng: 124, lat: 11.0195 })).toBe("Almost at your drop-off");
+  });
+
+  it("says nothing while shopping or without a pin", () => {
+    expect(riderDistanceLabel(at(RequestKind.Pabili, ErrandStatus.Purchasing), rider)).toBeNull();
+    expect(riderDistanceLabel({ ...at(RequestKind.Pabili, ErrandStatus.Confirmed), pickupPoint: null }, rider)).toBeNull();
   });
 });
 

@@ -579,6 +579,25 @@ export const ACTIVITY_PAGE_SIZE = 30;
 
 export type ActivityErrand = ErrandRow & { createdAt: string };
 
+/** Home's errands in progress, newest first; Activity has the rest. */
+export async function fetchOpenCustomerErrands(
+  customerId: string,
+): Promise<{ errands?: ErrandRow[]; error?: string }> {
+  if (PROTOTYPE_MODE) return proto.fetchOpenCustomerErrands();
+  const { data, error } = await supabase
+    .from("errands")
+    .select(ERRAND_COLUMNS)
+    .eq("customer_id", customerId)
+    .in("status", ["awaiting_rider", "awaiting_confirm", "confirmed", "purchasing", "picking_up", "in_transit"])
+    .order("created_at", { ascending: false })
+    .limit(3);
+
+  if (error) {
+    return { error: friendlyError(error.message) };
+  }
+  return { errands: ((data ?? []) as ErrandDbRow[]).map(mapErrand) };
+}
+
 /** F5.6 — the customer's errands, newest first (RLS: only their own). */
 export async function fetchCustomerErrands(
   customerId: string,

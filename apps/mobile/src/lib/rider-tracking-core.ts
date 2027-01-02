@@ -1,10 +1,13 @@
 import {
+  ErrandStatus,
+  RequestKind,
+  formatDistance,
+  haversineMeters,
   isRiderFixStale,
   isRiderTrackable,
   isTrackingOver,
   riderFixAgeLabel,
-  type ErrandStatus,
-  type RequestKind,
+  type LatLng,
 } from "@norte/shared";
 
 /**
@@ -76,6 +79,26 @@ export function parsePositionRows(data: unknown): { lng: number; lat: number; ag
   const age = Number(row.age_seconds);
   if (!Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lng) > 180 || Math.abs(lat) > 90) return null;
   return { lng, lat, ageSeconds: Number.isFinite(age) && age > 0 ? age : 0 };
+}
+
+/** Closer than this, a distance says less than "almost there" (a phone's position is off by tens of metres). */
+const NEAR_METERS = 100;
+
+/**
+ * "About 1.2 km from your drop-off": how far the rider is from where they're heading now. A straight line, so "about",
+ * and no minutes. Null while they shop, or when that place has no pin.
+ */
+export function riderDistanceLabel(
+  errand: { kind: RequestKind; status: ErrandStatus; pickupPoint: LatLng | null; dropoffPoint: LatLng | null },
+  rider: LatLng,
+): string | null {
+  const toDoor = errand.status === ErrandStatus.InTransit;
+  if (!toDoor && errand.status !== ErrandStatus.Confirmed && errand.status !== ErrandStatus.PickingUp) return null;
+  const target = toDoor ? errand.dropoffPoint : errand.pickupPoint;
+  if (!target) return null;
+  const place = toDoor ? "your drop-off" : errand.kind === RequestKind.Padeliver ? "the pickup" : "the store";
+  const meters = haversineMeters(rider, target);
+  return meters < NEAR_METERS ? `Almost at ${place}` : `About ${formatDistance(Math.round(meters / 50) * 50)} from ${place}`;
 }
 
 /** The line over the map: what the customer is looking at. */

@@ -1,8 +1,8 @@
 import { ErrandStatus, RequestKind, centavosToPhp } from "@norte/shared";
 import { StyleSheet, Text, View } from "react-native";
 
-import { Card, Icon, KitButton, ListRow, StatusPill, StepProgress, color, space, type } from "@/components/kit";
-import type { ActivityErrand } from "@/lib/errands";
+import { Card, Icon, IconTile, KitButton, ListRow, StatusPill, StepProgress, color, space, type } from "@/components/kit";
+import type { ActivityErrand, ErrandRow } from "@/lib/errands";
 
 import { peso, statusLabel, trackStepFor, trackStepsFor } from "./catalog";
 
@@ -10,25 +10,41 @@ function whenLabel(iso: string): string {
   return new Date(iso).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-function nameOf(e: ActivityErrand): string {
+function nameOf(e: ErrandRow): string {
   return e.description ?? (e.kind === RequestKind.Padeliver ? "Delivery" : "Shop");
 }
 
 /** An errand in progress: the same blue status card as its tracker, which a tap opens. */
-export function LiveErrandCard({ errand, onOpen }: { errand: ActivityErrand; onOpen: () => void }) {
+export function LiveErrandCard({
+  errand,
+  compact,
+  onOpen,
+}: {
+  errand: ErrandRow;
+  /** Status and name only, without the steps (Home). */
+  compact?: boolean;
+  onOpen: () => void;
+}) {
   const status = statusLabel(errand.status);
   return (
     <Card tone="blue" onPress={onOpen} accessibilityLabel={`${status}, ${nameOf(errand)}. Open to follow it`}>
       <View style={styles.liveHead}>
+        {compact ? (
+          <IconTile tone="white" icon={errand.kind === RequestKind.Padeliver ? "cube-outline" : "basket-outline"} />
+        ) : null}
         <View style={styles.liveText}>
-          <Text style={styles.liveStatus}>{status}</Text>
-          <Text style={styles.liveName} numberOfLines={2}>
+          <Text style={compact ? styles.liveStatusCompact : styles.liveStatus}>{status}</Text>
+          <Text style={styles.liveName} numberOfLines={compact ? 1 : 2}>
             {nameOf(errand)}
           </Text>
         </View>
         <Icon name="chevron-forward" size={20} color={color.white} />
       </View>
-      <StepProgress tone="blue" steps={trackStepsFor(errand.kind)} current={trackStepFor(errand.status)} />
+      {compact ? null : (
+        <View style={styles.liveSteps}>
+          <StepProgress tone="blue" steps={trackStepsFor(errand.kind)} current={trackStepFor(errand.status)} />
+        </View>
+      )}
     </Card>
   );
 }
@@ -79,7 +95,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    marginBottom: space.xl,
+  },
+  liveSteps: {
+    marginTop: space.xl,
   },
   liveText: {
     flex: 1,
@@ -87,6 +105,10 @@ const styles = StyleSheet.create({
   },
   liveStatus: {
     ...type.title,
+    color: color.white,
+  },
+  liveStatusCompact: {
+    ...type.section,
     color: color.white,
   },
   liveName: {

@@ -12,7 +12,7 @@ features: [F1.12, F2.1, F2.8, F5.3, F5.6]
 Audit the mobile app in passes and fix what would break a phone test of a new development build.
 
 ## Done
-- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9`, `d697230`, `522e6f5` and `3055c23`.
+- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9`, `d697230`, `522e6f5`, `3055c23` and `78d9e0c`.
 - Report, build steps and phone test: `docs/team/AUDIT-2027-01-02-mobile.md`.
 - App lock: `auth-context.tsx`, `app-lock-context.tsx`, `app-lock-store.ts`, `set-pin.tsx`, `LockScreen.tsx`.
 - Orders are placed once when a reply is lost: `errands.ts` (`placeErrand`).
@@ -31,6 +31,10 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
   Order again and Rate rider on them (`ActivityCards.tsx`, `activity-list.ts`). The separate "Order again" list is gone.
 - The centre Services button opens a bottom sheet over the current tab (`ServicesSheet.tsx`) instead of a full page;
   `/services` links go to Home.
+- Home shows the customer's errands in progress (up to 3) as blue strips that open the tracker: `use-open-errands.ts`,
+  `fetchOpenCustomerErrands`, `LiveErrandCard compact`. Live updates only while one is open and Home is on screen.
+- The errand map says how far the rider is from where they're heading ("About 1.2 km from your drop-off"):
+  `riderDistanceLabel` in `rider-tracking-core.ts`. Straight line, no minutes; nothing while the rider shops.
 - No migration, no Edge Function, no new env variable.
 
 ## Decisions
@@ -42,13 +46,13 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
 
 ## Not done / loose ends
 - Open findings are in the report.
-- Nothing was tried on a phone; no build was started. The header and Activity changes were looked at in a browser only.
+- Nothing was tried on a phone; no build was started. The header, Activity, Services, Home strip and rider distance changes were looked at in a browser only.
 - Studied a food delivery app demo for UI ideas (facebook.com/reel/1800081915460012); no code changed. Suggested for the
-  errand tracker, not agreed or started: rider distance beside the status, a rider card with rating and chat, the amount on
+  errand tracker: rider distance and rider card (built on `xyp/tracker-rider-card-motion`); not started: the amount on
   the final order button (check the button first), and named waiting steps.
 
 ## Verification
-- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (668 pass), `bundle:check` pass.
+- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (671 pass), `bundle:check` pass.
 - `@norte/shared` tests: 794 pass, run before the changes; that package was not touched.
 - New tests: `fetch-timeout`, `place-errand`, `remember-last`, `capture-recovery`, `kyc-upload-retry`, `activity-list`, one case in `app-lock-store`.
 
