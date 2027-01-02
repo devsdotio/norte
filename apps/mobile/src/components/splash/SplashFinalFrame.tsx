@@ -1,10 +1,12 @@
 import { brandColors, logoMark } from "@norte/shared";
 import type React from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+
+import { useAuth } from "@/lib/auth-context";
 
 import { LogoMark } from "../kit/logo";
 import { FadeIn } from "../kit/motion";
-import { space } from "../kit/theme";
+import { font, space, type } from "../kit/theme";
 
 /** Width of the emblem on the splash, in points (~40% of a phone's width). */
 export const SPLASH_MARK_WIDTH = 150;
@@ -72,6 +74,7 @@ export function SplashFinalFrame({
   showSpinner?: boolean;
   background?: boolean;
 }) {
+  const { waitingForSignal } = useAuth();
   return (
     <SplashLayout
       background={background}
@@ -80,6 +83,11 @@ export function SplashFinalFrame({
         showSpinner ? (
           <FadeIn>
             <ActivityIndicator size="small" color={brandColors.sunsetCoral} />
+            {waitingForSignal ? (
+              <Text style={styles.note} accessibilityLiveRegion="polite">
+                No connection. Trying again…
+              </Text>
+            ) : null}
           </FadeIn>
         ) : null
       }
@@ -106,6 +114,12 @@ const styles = StyleSheet.create({
       { translateX: MARK_NUDGE_X },
       { translateY: -SPLASH_MARK_HEIGHT / 2 + MARK_NUDGE_Y },
     ],
+  },
+  note: {
+    ...type.body,
+    fontFamily: font.medium,
+    color: brandColors.white,
+    marginTop: space.md,
   },
   below: {
     position: "absolute",

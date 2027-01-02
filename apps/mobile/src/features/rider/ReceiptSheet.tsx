@@ -58,6 +58,7 @@ export function ReceiptSheet({ job, receipt, budget, error, locked }: ReceiptShe
       transparent
       animationType="slide"
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={receipt.onClose}
     >
       <View style={styles.backdrop}>

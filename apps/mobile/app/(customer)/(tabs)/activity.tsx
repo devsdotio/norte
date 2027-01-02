@@ -120,6 +120,12 @@ export default function ActivityScreen() {
     >
       {error ? <Notice key="error">{error}</Notice> : null}
 
+      {errands == null && !error ? (
+        <Card key="loading">
+          <EmptyState icon="receipt-outline" loading title="Loading your errands…" />
+        </Card>
+      ) : null}
+
       {errands != null && errands.length === 0 ? (
         <Card key="empty">
           <EmptyState

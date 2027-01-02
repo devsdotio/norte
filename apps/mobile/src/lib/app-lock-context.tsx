@@ -14,7 +14,7 @@ import { AppState, Platform } from "react-native";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
 import { appLockStore, type PinCheck } from "./app-lock-store";
-import { useAuth } from "./auth-context";
+import { signedInWithCode, useAuth } from "./auth-context";
 import { authenticateBiometric } from "./biometrics";
 
 /**
@@ -66,8 +66,6 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     biometrics: boolean;
     status: "locked" | "unlocked";
   } | null>(null);
-  // Ask at launch only when a session was restored; a sign-in during this run was just proven by SMS.
-  const launch = useRef<{ hadSession: boolean; asked: boolean } | null>(null);
   const backgroundedAt = useRef<number | null>(null);
 
   const refresh = useCallback(async () => {
@@ -84,13 +82,9 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   // Read this user's lock when the session changes.
   useEffect(() => {
     if (!appLockSupported || loading) return;
-    if (!launch.current)
-      launch.current = { hadSession: !!userId, asked: false };
     if (!userId) return;
-    const cold = launch.current.hadSession && !launch.current.asked;
-    launch.current.asked = true;
     let cancelled = false;
-    if (!cold) {
+    if (signedInWithCode()) {
       // Signed in during this run, so just proven by SMS: an old lock for this user no longer counts.
       void appLockStore
         .clearLock(userId)

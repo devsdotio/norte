@@ -1,6 +1,6 @@
 # 2026-12-30 · torresypther · admin splash screen
 
-Branch `xyp/admin-splash-screen` from `staging`. Admin only: no migration, no env change.
+Branch `xyp/admin-splash-screen` from `staging`, PR #189 (merged). Admin only: no migration, no env change.
 
 ## Changed
 - After a correct sign-in, an Electric Blue splash with the white emblem drawing itself covers the screen while the admin

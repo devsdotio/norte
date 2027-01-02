@@ -118,6 +118,36 @@ export class EncryptedStorage implements KeyValueStore {
   }
 }
 
+/**
+ * Keeps the last value of each item in memory, so a read doesn't decrypt again. auth-js reads the session on every
+ * request. A value is only kept when nothing was written or removed while it was being read or saved.
+ */
+export function rememberLast(store: KeyValueStore): KeyValueStore {
+  const last = new Map<string, string>();
+  let changes = 0;
+  return {
+    async getItem(key) {
+      const known = last.get(key);
+      if (known !== undefined) return known;
+      const at = changes;
+      const value = await store.getItem(key);
+      if (value !== null && at === changes) last.set(key, value);
+      return value;
+    },
+    async setItem(key, value) {
+      const at = ++changes;
+      last.delete(key);
+      await store.setItem(key, value);
+      if (at === changes) last.set(key, value);
+    },
+    async removeItem(key) {
+      changes++;
+      last.delete(key);
+      await store.removeItem(key);
+    },
+  };
+}
+
 const secureOptions: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
 };

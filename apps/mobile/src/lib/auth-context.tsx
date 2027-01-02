@@ -24,6 +24,18 @@ import { fetchOwnCustomerProfile, type CustomerProfile } from "./customer-profil
 import { supabase, supabaseConfigured } from "./supabase";
 import { friendlyOtpVerifyError, friendlyPhoneAuthError, toE164Philippines } from "./phone";
 
+/**
+ * This run's session came from an SMS code (F1.12). Any other session was restored from the phone, however late it
+ * arrives (opened with no signal, the refresh succeeds minutes later), so its app lock still counts.
+ */
+let codeSignIn = false;
+export function signedInWithCode(): boolean {
+  return codeSignIn;
+}
+
+/** How long to wait before reading the saved session again when it couldn't be refreshed (no signal). */
+const SESSION_RETRY_MS = 3000;
+
 /** A local, never-sent session for prototype mode. */
 function prototypeSession(e164: string): Session {
   return {
@@ -57,6 +69,8 @@ type AuthContextValue = {
   session: Session | null;
   user: User | null;
   loading: boolean;
+  /** Still `loading` because the saved session can't be refreshed without signal; it keeps trying. */
+  waitingForSignal: boolean;
   supabaseConfigured: boolean;
   sendPhoneOtp: (localPhone: string) => Promise<{ e164: string; error?: string }>;
   verifyPhoneOtp: (
@@ -88,6 +102,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [noSignal, setNoSignal] = useState(false);
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [profileLoadedFor, setProfileLoadedFor] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -101,18 +116,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    supabase.auth.getSession().then(({ data }) => {
+    let live = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const readSession = async () => {
+      const { data, error } = await supabase.auth.getSession().catch((e: unknown) => ({ data: { session: null }, error: e }));
+      if (!live) return;
+      // No signal while the saved session needs a refresh: the person is still signed in, so keep waiting, don't
+      // show Sign in.
+      if (!data.session && isAuthRetryableFetchError(error)) {
+        setNoSignal(true);
+        retry = setTimeout(() => void readSession(), SESSION_RETRY_MS);
+        return;
+      }
       setSession(data.session);
       setLoading(false);
-    });
+    };
+    void readSession();
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === "SIGNED_OUT") codeSignIn = false;
       setSession(next);
+      if (next) setLoading(false);
       // Signed out, or the session was lost: never keep sharing a location (F5.3).
       if (!next) void stopRiderBackgroundLocation();
     });
 
     return () => {
+      live = false;
+      clearTimeout(retry);
       sub.subscription.unsubscribe();
     };
   }, []);
@@ -176,12 +207,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(next);
       return { userId: next.user.id };
     }
+    // Set before the call: the new session is announced before it returns.
+    codeSignIn = true;
     const { data, error } = await supabase.auth.verifyOtp({
       phone: e164Phone,
       token: trimmed,
       type: "sms",
     });
     if (error) {
+      codeSignIn = false;
       return { error: friendlyOtpVerifyError(error.message) };
     }
     // A fresh SMS sign-in starts the app lock over (F1.12): an old PIN left on this phone no longer counts.
@@ -232,6 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       user: session?.user ?? null,
       loading,
+      waitingForSignal: loading && noSignal,
       supabaseConfigured: PROTOTYPE_MODE || supabaseConfigured,
       sendPhoneOtp,
       verifyPhoneOtp,
@@ -244,6 +279,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       session,
       loading,
+      noSignal,
       sendPhoneOtp,
       verifyPhoneOtp,
       signOut,

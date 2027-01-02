@@ -464,6 +464,7 @@ export default function RiderJobsScreen() {
     if (result.error) {
       setSettleBusyId(null);
       haptics.error();
+      if (result.codeRequired) door.requireCode(job.id);
       setJobError(job.id, result.error);
       return;
     }

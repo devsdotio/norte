@@ -67,7 +67,7 @@ export function useRiderLocationSync(enabled: boolean, onError?: (message: strin
       const due = !lastSent || Date.now() - lastSent.atMs >= LOCATION_PUSH_RULES.heartbeatMs;
       if (pending) void consider(pending);
       else if (due) {
-        void readRiderGps().then((gps) => {
+        void readRiderGps({ quiet: true }).then((gps) => {
           if (cancelled) return;
           if (!gps.coords) {
             onErrorRef.current?.(gps.error ?? "Location unavailable");

@@ -103,7 +103,7 @@ export function ItemPhotoThumb({
       ) : null}
 
       {url ? (
-        <Modal visible={open && !locked} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(false)}>
+        <Modal visible={open && !locked} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
           <View style={styles.viewer}>
             <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityLabel={label} />
             <Pressable

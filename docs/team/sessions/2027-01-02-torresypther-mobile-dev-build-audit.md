@@ -1,0 +1,41 @@
+---
+date: 2027-01-02
+dev: torresypther
+agent: claude-code
+branch: xyp/mobile-dev-build-audit
+features: [F1.12, F2.1, F2.8, F5.3, F5.6]
+---
+
+# Mobile audit before the development build
+
+## Goal
+Audit the mobile app in passes and fix what would break a phone test of a new development build.
+
+## Done
+- Report, build steps and phone test: `docs/team/AUDIT-2027-01-02-mobile.md`.
+- App lock: `auth-context.tsx`, `app-lock-context.tsx`, `app-lock-store.ts`, `set-pin.tsx`, `LockScreen.tsx`.
+- Orders are placed once when a reply is lost: `errands.ts` (`placeErrand`).
+- Request time limit: new `fetch-timeout.ts`, used by `supabase.ts` and `kyc-upload.ts`.
+- Rider location, offers and handoff code; push retry; smaller customer and UI fixes (list in the report).
+- `app.config.ts`: microphone permission and cloud backup off. Root `.gitignore`: `supabase/.temp/`,
+  `.claude/worktrees/` and `docs/graph/`, which EAS would otherwise upload from Windows.
+- No migration, no Edge Function, no new env variable.
+
+## Decisions
+- The app lock is cleared only by a real SMS sign-in in this run, not by any session that appears after launch.
+- A retry returns the earlier order only when the description is the same; a changed order is placed as new.
+- Expo packages were not updated, to keep close to the versions that last built.
+
+## Not done / loose ends
+- Open findings are in the report. First: photos and drafts lost when Android closes the app behind the camera.
+- Nothing was tried on a phone; no build was started.
+
+## Verification
+- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (656 pass), `bundle:check` pass.
+- `@norte/shared` tests: 794 pass, run before the changes; that package was not touched.
+- New tests: `fetch-timeout`, `place-errand`, `remember-last`, one case in `app-lock-store`.
+
+## For Rendyll
+- The app status address answers 404 (`DEPLOYMENT_NOT_FOUND`).
+- Bump `version` in `app.config.ts` before the next preview or production build or `eas update`.
+- Don't use one account on both developers' builds: its pushes fail (report, open item 7).

@@ -75,20 +75,26 @@ export default function LocationScreen() {
     router.replace((await nextAfterSignUp(user?.id)) as Href);
   }
 
-  async function onUseLocation() {
+  /** Denied earlier: it may be allowed by now, so try first and open Settings only when it is still refused. */
+  async function onDeniedTap() {
+    if (await onUseLocation()) await Linking.openSettings();
+  }
+
+  /** Resolves true when Norte isn't allowed to see the location. */
+  async function onUseLocation(): Promise<boolean> {
     setPin({ state: "reading" });
     const gps = await readRiderGps();
     if (!gps.coords) {
       haptics.warning();
       setPin(
-        gps.error && /permission/i.test(gps.error)
+        gps.denied
           ? { state: "denied" }
           : {
               state: "failed",
               message: "We couldn't find you just now. Your barangay and landmark are enough.",
             },
       );
-      return;
+      return gps.denied === true;
     }
     const coords = { lng: gps.coords.lng, lat: gps.coords.lat };
     const zone = await customerZoneAt(coords);
@@ -98,11 +104,12 @@ export default function LocationScreen() {
         state: "failed",
         message: "We couldn't check that spot. You can save without a pin.",
       });
-      return;
+      return false;
     }
     if (zone.zoneSlug) haptics.success();
     else haptics.warning();
     setPin(zone.zoneSlug ? { state: "set", coords } : { state: "outside" });
+    return false;
   }
 
   async function onSave() {
@@ -231,7 +238,7 @@ export default function LocationScreen() {
         pin={pin}
         losesOldPin={losesOldPin}
         onPress={() =>
-          pin.state === "denied" ? void Linking.openSettings() : void onUseLocation()
+          pin.state === "denied" ? void onDeniedTap() : void onUseLocation()
         }
       />
 

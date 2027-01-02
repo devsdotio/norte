@@ -247,6 +247,8 @@ export default function PabiliRequestScreen() {
   const [sukiState, setSukiState] = useState<SukiState | null>(null);
   // Kept apart from riderError, which a rider-list reload clears: "Juan can't take this one" stays above the list.
   const [sukiMiss, setSukiMiss] = useState<string | null>(null);
+  // The order went through but a photo or the seller proof didn't. Kept apart from both errors, which clear themselves.
+  const [placedNotice, setPlacedNotice] = useState<string | null>(null);
   // F5.2 — the rider gave the job back: the list reloads and says why.
   const [handedBack, setHandedBack] = useState<string | null>(null);
   // F2.8 — Fastest rider offers for this errand: idle, running (with the close time) or fallen back to the list.
@@ -1090,12 +1092,13 @@ export default function PabiliRequestScreen() {
       return;
     }
     setFastest({ status: "idle", expiresAt: null, round: null });
+    setPlacedNotice(null);
 
     // The order is placed; the proof follows. A failed upload doesn't undo the order.
     if (sellerShot || sellerNote.trim()) {
       const proof = await attachSellerProof({ errandId: result.errand.id, screenshot: sellerShot, note: sellerNote });
       if (proof.error) {
-        setRiderError(`Your request is placed, but the seller proof didn't save: ${proof.error}`);
+        setPlacedNotice(`Your request is placed, but the seller proof didn't save: ${proof.error}`);
       }
     }
     const placed = await sendToPinned(result.errand);
@@ -1222,7 +1225,7 @@ export default function PabiliRequestScreen() {
     router.setParams({ errand: placed.id, suki: undefined, storeId: undefined });
     // The next order starts again at step 1, from the saved place.
     setPhotos([]);
-    if (photoMiss) setError(photoMiss);
+    setPlacedNotice(photoMiss);
     setStep(0);
     setReturnToReview(false);
     if (place?.location) {
@@ -1350,7 +1353,7 @@ export default function PabiliRequestScreen() {
         error={error}
         errorToken={errorState?.token}
         errorField={errorState?.field}
-        riderError={riderError ?? (created?.status === ErrandStatus.AwaitingRider ? (handedBack ?? sukiMiss) : null)}
+        riderError={riderError ?? (created?.status === ErrandStatus.AwaitingRider ? (placedNotice ?? handedBack ?? sukiMiss) : null)}
         budgetRequest={
           budgetRequest && created
             ? {

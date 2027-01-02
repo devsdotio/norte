@@ -27,6 +27,7 @@ import { haptics } from "@/lib/haptics";
 import { fetchCreditSummary, type CreditSummary } from "@/lib/rider-credit";
 import { fetchEarnings } from "@/lib/rider-earnings";
 import { primedRiderStep } from "@/lib/rider-entry";
+import { onPushArrived } from "@/lib/open-chat";
 import { readRiderGps } from "@/lib/rider-location";
 import { openRiderTab } from "@/lib/rider-nav";
 import {
@@ -235,6 +236,9 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
     pollMs: incoming && incoming.length > 0 ? INCOMING_POLL_MS : presence?.online ? 30_000 : undefined,
   });
 
+  // A push may be a Fastest rider offer, which sends no live update: read it now, its window is short.
+  useEffect(() => onPushArrived(() => void loadJobs(true)), [loadJobs]);
+
   // Back in the foreground: presence, credit and "today" may have moved on (useLiveErrands re-reads the jobs).
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
@@ -296,7 +300,7 @@ export function RiderWorkProvider({ userId, children }: { userId: string; childr
       return;
     }
     setBusy("online");
-    const gps = await readRiderGps();
+    const gps = await readRiderGps({ precise: true });
     if (!gps.coords) {
       setBusy(null);
       haptics.warning();

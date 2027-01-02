@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BackHandler,
   Keyboard,
+  KeyboardAvoidingView,
   Pressable,
   StyleSheet,
   Text,
@@ -109,6 +110,8 @@ function Locked() {
       style={[StyleSheet.absoluteFill, styles.root]}
       accessibilityViewIsModal
     >
+      {/* The PIN pad opens the keyboard at once: keep the dots and the other ways in above it. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
       <SafeAreaView style={styles.safe}>
         <View style={styles.top}>
           <LogoMark size={56} decorative />
@@ -143,6 +146,7 @@ function Locked() {
           </Pressable>
         </View>
       </SafeAreaView>
+      </KeyboardAvoidingView>
     </View>
   );
 }

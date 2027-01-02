@@ -7,6 +7,7 @@ import {
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 
+import { fetchWithTimeout } from "./fetch-timeout";
 import { buildMultipartBody } from "./multipart";
 import { preparePhotoForUpload } from "./photo-prep";
 import { supabase, supabaseAnonKey, supabaseConfigured, supabaseUrl } from "./supabase";
@@ -150,7 +151,7 @@ export async function uploadKycDocument(input: {
 
   let response: Response;
   try {
-    response = await fetch(`${supabaseUrl}/functions/v1/kyc-upload`, {
+    response = await fetchWithTimeout(`${supabaseUrl}/functions/v1/kyc-upload`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,

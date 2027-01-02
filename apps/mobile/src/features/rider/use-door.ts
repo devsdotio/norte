@@ -53,7 +53,8 @@ export function useDoor(opts: {
     let live = true;
     for (const id of unknown.split(",")) {
       void fetchArrival(id).then((at) => live && setArrivals((prev) => (id in prev ? prev : { ...prev, [id]: at })));
-      void fetchHandoffCodeNeeded(id).then((on) => live && setNeeded((prev) => ({ ...prev, [id]: on })));
+      // Never undo `requireCode`: a slow read must not hide the code the server just asked for.
+      void fetchHandoffCodeNeeded(id).then((on) => live && setNeeded((prev) => ({ ...prev, [id]: on || prev[id] === true })));
     }
     return () => {
       live = false;
@@ -63,7 +64,7 @@ export function useDoor(opts: {
   async function onArrive(job: ErrandRow) {
     setArrivingId(job.id);
     setArriveErrors((prev) => ({ ...prev, [job.id]: null }));
-    const gps = await readRiderGps();
+    const gps = await readRiderGps({ precise: true });
     if (!gps.coords) {
       setArrivingId(null);
       haptics.error();
@@ -182,5 +183,8 @@ export function useDoor(opts: {
     onClose: () => setFallbackJob(null),
   };
 
-  return { doorFor, fallbackDialog };
+  /** The server asked for the code when completing: show the field even if the first check never got through. */
+  const requireCode = (jobId: string) => setNeeded((prev) => ({ ...prev, [jobId]: true }));
+
+  return { doorFor, fallbackDialog, requireCode };
 }
