@@ -12,7 +12,7 @@ features: [F1.12, F2.1, F2.8, F5.3, F5.6]
 Audit the mobile app in passes and fix what would break a phone test of a new development build.
 
 ## Done
-- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9`, `d697230`, `522e6f5`, `3055c23`, `78d9e0c`, `6fc6c86` and `946d832`.
+- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9`, `d697230`, `522e6f5`, `3055c23`, `78d9e0c`, `6fc6c86`, `946d832` and `1e86622`.
 - Report, build steps and phone test: `docs/team/AUDIT-2027-01-02-mobile.md`.
 - App lock: `auth-context.tsx`, `app-lock-context.tsx`, `app-lock-store.ts`, `set-pin.tsx`, `LockScreen.tsx`.
 - Orders are placed once when a reply is lost: `errands.ts` (`placeErrand`).
