@@ -15,6 +15,7 @@ import {
   color,
   space,
 } from "@/components/kit";
+import { LiveErrandCard } from "@/features/customer/ActivityCards";
 import {
   HomeMapLayer,
   HomeMapLive,
@@ -26,6 +27,7 @@ import {
 } from "@/features/customer/HomeHeaderMap";
 import { OnHoldNotice } from "@/features/customer/OnHold";
 import { SukiStrip } from "@/features/customer/SukiStrip";
+import { useOpenErrands } from "@/features/customer/use-open-errands";
 import { categoryRequestPath } from "@/features/stores/category-link";
 import { CategoryCircles } from "@/features/stores/CategoryCircles";
 import { STORE_CATEGORIES } from "@/features/stores/categories";
@@ -66,6 +68,7 @@ export default function CustomerHomeScreen() {
   const me = useHomeMapCenter(place);
   const nearby = useNearbyRiders(me.center);
   const mapRecenter = useHomeMapRecenter();
+  const openErrands = useOpenErrands();
 
   // F9.5 — the customer's suki riders, fresh each time Home shows (availability changes by the minute).
   const [sukis, setSukis] = useState<Suki[]>([]);
@@ -116,6 +119,18 @@ export default function CustomerHomeScreen() {
       }
     >
       {profile?.onHold ? <OnHoldNotice key="on-hold" /> : null}
+      {openErrands.length > 0 ? (
+        <View key="in-progress" style={{ gap: space.md }}>
+          {openErrands.map((e) => (
+            <LiveErrandCard
+              key={e.id}
+              compact
+              errand={e}
+              onOpen={() => router.push(`/request?errand=${e.id}` as Href)}
+            />
+          ))}
+        </View>
+      ) : null}
       {sukis.length > 0 ? (
         <Section
           key="sukis"

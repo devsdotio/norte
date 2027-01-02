@@ -68,6 +68,14 @@ describe("app lock store (F1.12)", () => {
     expect(await second.checkPin(U, "0000")).toEqual({ ok: false, attemptsLeft: 0, signOut: true });
   });
 
+  it("no more guesses after the last try, even with the right PIN (app killed mid sign-out)", async () => {
+    const secure = memory();
+    const store = createAppLockStore(deps(secure));
+    await store.setPin(U, "2580");
+    for (let i = 0; i < 5; i++) await store.checkPin(U, "0000");
+    expect(await createAppLockStore(deps(secure)).checkPin(U, "2580")).toEqual({ ok: false, attemptsLeft: 0, signOut: true });
+  });
+
   it("a biometric unlock resets the count", async () => {
     const store = createAppLockStore(deps(memory()));
     await store.setPin(U, "2580");

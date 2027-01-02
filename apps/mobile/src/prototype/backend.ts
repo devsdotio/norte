@@ -10,6 +10,7 @@
 import {
   CUSTOMER_PRIVACY_VERSION,
   ErrandStatus,
+  isErrandOpen,
   isRiderTrackable,
   KYC_CONSENT_VERSION,
   KycDocumentReviewStatus,
@@ -926,6 +927,19 @@ export async function fetchIncomingErrands(): Promise<{ errands?: ErrandRow[]; e
 export async function fetchActiveErrands(): Promise<{ errands?: ErrandRow[]; error?: string }> {
   await protoDelay(300);
   return { errands: [...store.errands.values()].filter(isActive) };
+}
+
+/** The customer's own (made or picked here), not the sample jobs of the rider side. */
+export async function fetchOpenCustomerErrands(): Promise<{ errands?: ErrandRow[]; error?: string }> {
+  await protoDelay(300);
+  return {
+    errands: [...store.errands.values()]
+      .filter((e) => store.pickedAt.has(e.id) || e.status === ErrandStatus.AwaitingRider)
+      .map(tick)
+      .filter((e) => isErrandOpen(e.status))
+      .reverse()
+      .slice(0, 3),
+  };
 }
 
 function update(errandId: string, patch: Partial<ErrandRow>): ErrandRow | undefined {

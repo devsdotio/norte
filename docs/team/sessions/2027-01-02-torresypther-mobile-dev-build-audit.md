@@ -1,0 +1,64 @@
+---
+date: 2027-01-02
+dev: torresypther
+agent: claude-code
+branch: xyp/mobile-dev-build-audit
+features: [F1.12, F2.1, F2.8, F5.3, F5.6]
+---
+
+# Mobile audit before the development build
+
+## Goal
+Audit the mobile app in passes and fix what would break a phone test of a new development build.
+
+## Done
+- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9`, `d697230`, `522e6f5`, `3055c23`, `78d9e0c` and `6fc6c86`.
+- Report, build steps and phone test: `docs/team/AUDIT-2027-01-02-mobile.md`.
+- App lock: `auth-context.tsx`, `app-lock-context.tsx`, `app-lock-store.ts`, `set-pin.tsx`, `LockScreen.tsx`.
+- Orders are placed once when a reply is lost: `errands.ts` (`placeErrand`).
+- Request time limit: new `fetch-timeout.ts`, used by `supabase.ts` and `kyc-upload.ts`.
+- Rider location, offers and handoff code; push retry; smaller customer and UI fixes (list in the report).
+- `app.config.ts`: microphone permission and cloud backup off. Root `.gitignore`: `supabase/.temp/`,
+  `.claude/worktrees/` and `docs/graph/`, which EAS would otherwise upload from Windows.
+- Photos and drafts survive Android closing the app behind the camera or gallery: new `capture-recovery.ts` and
+  `CaptureRecovery.tsx`, used by both order forms, problem reports, chat, receipts, drop-off photos and registration.
+- Failed drop-off, ID and unit photo uploads keep the photo and offer to send it again: `jobs.tsx`, `ActiveJobCard.tsx`,
+  `documents.tsx`, `vehicle.tsx`; `uploadKycDocument` returns `notSent` when no answer came back.
+- Every header (`HeaderCorners` in `AppHeader.tsx`, store page too): the page has the rounded top corners now, like a
+  sheet, and content fades out under a pinned header. A short page can scroll far enough to close its header
+  (`AppScreen.tsx`); Home used to stop part way with an empty blue band.
+- Customer Activity: quick filters with counts, live errands as blue status cards, past errands in cards by date with
+  Order again and Rate rider on them (`ActivityCards.tsx`, `activity-list.ts`). The separate "Order again" list is gone.
+- The centre Services button opens a bottom sheet over the current tab (`ServicesSheet.tsx`) instead of a full page;
+  `/services` links go to Home.
+- Home shows the customer's errands in progress (up to 3) as blue strips that open the tracker: `use-open-errands.ts`,
+  `fetchOpenCustomerErrands`, `LiveErrandCard compact`. Live updates only while one is open and Home is on screen.
+- The errand map says how far the rider is from where they're heading ("About 1.2 km from your drop-off"):
+  `riderDistanceLabel` in `rider-tracking-core.ts`. Straight line, no minutes; nothing while the rider shops.
+- Home's floating "Riders ready now" card is shorter (one-line hint, shorter wording) and enters as a circle that springs
+  open to both sides: new `SpreadIn.tsx`, used by `HomeMapReady`. Native driver only; already open with reduced motion.
+- No migration, no Edge Function, no new env variable.
+
+## Decisions
+- The app lock is cleared only by a real SMS sign-in in this run, not by any session that appears after launch.
+- A retry returns the earlier order only when the description is the same; a changed order is placed as new.
+- The saved draft is encrypted, kept per account, dropped after an hour, and removed once read or on sign-out. The
+  license number is never saved (ID numbers stay in memory only), so the rider types it again.
+- Expo packages were not updated, to keep close to the versions that last built.
+
+## Not done / loose ends
+- Open findings are in the report.
+- Nothing was tried on a phone; no build was started. The header, Activity, Services, Home strip, rider distance and Home card changes were looked at in a browser only.
+- Studied a food delivery app demo for UI ideas (facebook.com/reel/1800081915460012); no code changed. Suggested for the
+  errand tracker: rider distance and rider card (built on `xyp/tracker-rider-card-motion`); not started: the amount on
+  the final order button (check the button first), and named waiting steps.
+
+## Verification
+- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (671 pass), `bundle:check` pass.
+- `@norte/shared` tests: 794 pass, run before the changes; that package was not touched.
+- New tests: `fetch-timeout`, `place-errand`, `remember-last`, `capture-recovery`, `kyc-upload-retry`, `activity-list`, one case in `app-lock-store`.
+
+## For Rendyll
+- The app status address answers 404 (`DEPLOYMENT_NOT_FOUND`).
+- Bump `version` in `app.config.ts` before the next preview or production build or `eas update`.
+- Don't use one account on both developers' builds: its pushes fail (report, open item 7).

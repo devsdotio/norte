@@ -44,6 +44,7 @@ import {
   placeNeedsReview,
 } from "@/features/customer/order/order-steps";
 import { loadRecentOrders, saveRecentOrder } from "@/lib/recent-orders";
+import { useInterruptedCapture, withCapture } from "@/lib/capture-recovery";
 import { readRiderGps } from "@/lib/rider-location";
 import { OnHoldScreen, isOnHoldError } from "@/features/customer/OnHold";
 import type { StoreMode } from "@/features/customer/DeliverySection";
@@ -247,6 +248,8 @@ export default function PabiliRequestScreen() {
   const [sukiState, setSukiState] = useState<SukiState | null>(null);
   // Kept apart from riderError, which a rider-list reload clears: "Juan can't take this one" stays above the list.
   const [sukiMiss, setSukiMiss] = useState<string | null>(null);
+  // The order went through but a photo or the seller proof didn't. Kept apart from both errors, which clear themselves.
+  const [placedNotice, setPlacedNotice] = useState<string | null>(null);
   // F5.2 — the rider gave the job back: the list reloads and says why.
   const [handedBack, setHandedBack] = useState<string | null>(null);
   // F2.8 — Fastest rider offers for this errand: idle, running (with the close time) or fallen back to the list.
@@ -370,9 +373,52 @@ export default function PabiliRequestScreen() {
     setPhotoStatus(id, result.error ? "failed" : "done");
   }
 
+  // Android can close the app behind the camera or gallery: this is what the form needs to come back as it was.
+  const formDraft = {
+    description, category, categoryPicked: categoryPicked.current, budget, photos, dropoff, dropoffPin, dropoffSource,
+    storeMode, storePin, pickedStore, storeOwn, pickupHint, sellerShot, sellerNote, step, returnToReview,
+    paymentChoice, choiceTouched,
+  };
+  const formCapture = () => ({
+    key: `order:${kind}`,
+    route: `/(customer)/request?kind=${kind}${params.suki ? `&suki=${params.suki}` : ""}`,
+    draft: formDraft,
+  });
+  useInterruptedCapture(params.errand || !customerId ? null : `order:${kind}`, ({ draft: saved, photo }) => {
+    const d = saved as typeof formDraft;
+    categoryPicked.current = d.categoryPicked;
+    setDescription(d.description);
+    setCategory(d.category);
+    setBudget(d.budget);
+    setDropoff(d.dropoff);
+    setDropoffPin(d.dropoffPin);
+    setDropoffSource(d.dropoffSource);
+    setStoreMode(d.storeMode);
+    setStorePin(d.storePin);
+    setPickedStore(d.pickedStore);
+    setStoreOwn(d.storeOwn);
+    setPickupHint(d.pickupHint);
+    setSellerNote(d.sellerNote);
+    setSellerShot(padeliver && photo ? photo : d.sellerShot);
+    setStep(d.step);
+    setReturnToReview(d.returnToReview);
+    setPaymentChoice(d.paymentChoice);
+    setChoiceTouched(d.choiceTouched);
+    setPhotos(d.photos);
+    // Uploads that were still running stopped with the app.
+    for (const ph of d.photos) if (ph.status !== "done") void uploadPhoto(ph.id, ph.uri);
+    if (!padeliver && photo) addPhoto(photo.uri);
+  });
+
+  function addPhoto(uri: string) {
+    const id = Crypto.randomUUID();
+    setPhotos((list) => (canAddItemPhoto(list.length) ? [...list, { id, uri, status: "uploading" }] : list));
+    void uploadPhoto(id, uri);
+  }
+
   async function onAddPhoto(source: "camera" | "library") {
     if (!canAddItemPhoto(photos.length)) return;
-    const picked = await pickItemPhoto(source);
+    const picked = await withCapture(formCapture(), () => pickItemPhoto(source));
     if ("cancelled" in picked) return;
     if ("error" in picked) {
       haptics.error();
@@ -381,9 +427,7 @@ export default function PabiliRequestScreen() {
     }
     haptics.tap();
     setError(null);
-    const id = Crypto.randomUUID();
-    setPhotos((list) => (canAddItemPhoto(list.length) ? [...list, { id, uri: picked.uri, status: "uploading" }] : list));
-    void uploadPhoto(id, picked.uri);
+    addPhoto(picked.uri);
   }
 
   function onRemovePhoto(id: string) {
@@ -1031,7 +1075,7 @@ export default function PabiliRequestScreen() {
 
   async function onPickSellerShot() {
     setError(null);
-    const picked = await pickSellerScreenshot();
+    const picked = await withCapture(formCapture(), pickSellerScreenshot);
     if ("error" in picked) {
       setError(picked.error);
       return;
@@ -1090,12 +1134,13 @@ export default function PabiliRequestScreen() {
       return;
     }
     setFastest({ status: "idle", expiresAt: null, round: null });
+    setPlacedNotice(null);
 
     // The order is placed; the proof follows. A failed upload doesn't undo the order.
     if (sellerShot || sellerNote.trim()) {
       const proof = await attachSellerProof({ errandId: result.errand.id, screenshot: sellerShot, note: sellerNote });
       if (proof.error) {
-        setRiderError(`Your request is placed, but the seller proof didn't save: ${proof.error}`);
+        setPlacedNotice(`Your request is placed, but the seller proof didn't save: ${proof.error}`);
       }
     }
     const placed = await sendToPinned(result.errand);
@@ -1222,7 +1267,7 @@ export default function PabiliRequestScreen() {
     router.setParams({ errand: placed.id, suki: undefined, storeId: undefined });
     // The next order starts again at step 1, from the saved place.
     setPhotos([]);
-    if (photoMiss) setError(photoMiss);
+    setPlacedNotice(photoMiss);
     setStep(0);
     setReturnToReview(false);
     if (place?.location) {
@@ -1350,7 +1395,7 @@ export default function PabiliRequestScreen() {
         error={error}
         errorToken={errorState?.token}
         errorField={errorState?.field}
-        riderError={riderError ?? (created?.status === ErrandStatus.AwaitingRider ? (handedBack ?? sukiMiss) : null)}
+        riderError={riderError ?? (created?.status === ErrandStatus.AwaitingRider ? (placedNotice ?? handedBack ?? sukiMiss) : null)}
         budgetRequest={
           budgetRequest && created
             ? {

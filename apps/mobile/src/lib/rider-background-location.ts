@@ -212,6 +212,9 @@ function serial<T>(work: () => Promise<T>): Promise<T> {
   return next;
 }
 
+/** How often to check that the phone's location is still on while the service runs. */
+const SERVICES_CHECK_MS = 60_000;
+
 /**
  * Keeps the service in step with the rider: on while online + approved + allowed, off otherwise. Does nothing until
  * all three are known (opening the app must not stop a healthy service before presence has loaded). Re-checks every
@@ -268,6 +271,20 @@ export function useRiderBackgroundLocation(input: {
       cancelled = true;
     };
   }, [online, kycApproved, tick]);
+
+  // With the phone's location turned off the service simply gets no fixes: say so, or Home keeps showing "online".
+  useEffect(() => {
+    if (!running) return;
+    const check = setInterval(() => {
+      void Location.hasServicesEnabledAsync().then(
+        (on) => {
+          if (!on) callbacks.current.onProblem("Your phone's location is off. Turn it on so customers can find you.");
+        },
+        () => undefined,
+      );
+    }, SERVICES_CHECK_MS);
+    return () => clearInterval(check);
+  }, [running]);
 
   const allow = useCallback(async () => {
     await requestBackgroundLocation();

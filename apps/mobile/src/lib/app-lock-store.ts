@@ -1,4 +1,4 @@
-import { afterWrongPin, pinProblem } from "@norte/shared";
+import { PHASE1_BOGO, afterWrongPin, pinProblem } from "@norte/shared";
 import * as Crypto from "expo-crypto";
 
 import { secureStore, type KeyValueStore } from "./encrypted-storage";
@@ -69,6 +69,8 @@ export function createAppLockStore(deps: {
     async checkPin(userId: string, pin: string): Promise<PinCheck> {
       const rec = await getLock(userId);
       if (!rec) return { ok: false, attemptsLeft: 0, signOut: true };
+      // Out of tries, but the app was killed before the sign-out finished: no more guesses, sign out now.
+      if (rec.failed >= PHASE1_BOGO.appLock.maxPinAttempts) return { ok: false, attemptsLeft: 0, signOut: true };
       // Count the try before comparing, so killing the app mid-check still counts it.
       const wrong = afterWrongPin(rec.failed);
       await save(userId, { ...rec, failed: wrong.failed });

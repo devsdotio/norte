@@ -33,6 +33,7 @@ export function Sheet({ visible, icon, title, hint, children, actions, onClose }
       transparent
       animationType={reduced ? "none" : "slide"}
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={onClose}
     >
       <View style={styles.backdrop}>

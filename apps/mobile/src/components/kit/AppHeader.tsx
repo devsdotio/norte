@@ -2,12 +2,13 @@ import type React from "react";
 import { useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Path } from "react-native-svg";
 
 import { useSplashCatch } from "../splash/useSplashCatch";
 import { useHeaderCollapse, useHeaderPin } from "./AppScreen";
 import { Icon, type IconName } from "./Icon";
 import { LogoMark } from "./logo";
-import { TOUCH, color, edge, font, radius, space, type } from "./theme";
+import { TOUCH, color, edge, font, radius, space, type, withAlpha } from "./theme";
 
 type AppHeaderProps = {
   title: string;
@@ -46,7 +47,7 @@ type AppHeaderProps = {
   brand?: boolean;
   /**
    * Drawn edge to edge behind everything in the block, under the status bar (e.g. the Home map). The block clips it
-   * to its rounded corners; the header's own content sits on top.
+   * to its edges; the header's own content sits on top.
    */
   background?: React.ReactNode;
   /** With `brand`: the eyebrow + title become a small place button on the logo's row (Home), no big title. */
@@ -67,7 +68,28 @@ const CHIP_ICON = {
 /** Brand mark width in the header; about the eyebrow line's height plus a little. */
 const BRAND_MARK_WIDTH = 30;
 
-/** Graphite Navy block with rounded bottom corners. */
+/**
+ * The page's top corners, rounded up against a header like a sheet over it: the header's colour hangs below its bottom
+ * edge in the two corners. Content scrolling up under a pinned header fades out there instead of being cut. Last child of the header's own View, which must not clip (`overflow`, hardware layer).
+ */
+export function HeaderCorners({ tone = "blue" }: { tone?: "graphite" | "blue" }) {
+  const r = radius.xl;
+  const corner = (
+    <Svg width={r} height={r + 1}>
+      <Path d={`M0 0H${r}V1A${r} ${r} 0 0 0 0 ${r + 1}Z`} fill={tone === "blue" ? color.blue : color.graphite} />
+    </Svg>
+  );
+  return (
+    <View pointerEvents="none" style={styles.corners}>
+      <View style={styles.cornerFade} />
+      {/* In a View, as on the right: on web a bare Svg is painted under the fade. */}
+      <View>{corner}</View>
+      <View style={styles.cornerRight}>{corner}</View>
+    </View>
+  );
+}
+
+/** Blue or Graphite Navy block; the page below it starts with rounded top corners (`HeaderCorners`). */
 export function AppHeader({
   title,
   eyebrow,
@@ -99,7 +121,10 @@ export function AppHeader({
   const [pinnedHeight, setPinnedHeight] = useState(0);
 
   return (
+    <View style={styles.wrap}>
     <View
+      // Here and not on AppScreen's wrapper: the layer clips to its view, which would cut off the corners below it.
+      renderToHardwareTextureAndroid
       style={[
         styles.block,
         blue && styles.blockBlue,
@@ -229,6 +254,8 @@ export function AppHeader({
         </View>
       ) : null}
     </View>
+    {attached ? null : <HeaderCorners tone={tone} />}
+    </View>
   );
 }
 
@@ -243,7 +270,12 @@ type HeaderStripProps = {
  * as AppScreen's `stickyHeader` so it stays under the status bar on scroll.
  */
 export function HeaderStrip({ tone = "graphite", children }: HeaderStripProps) {
-  return <View style={[styles.strip, tone === "blue" && styles.blockBlue]}>{children}</View>;
+  return (
+    <View style={[styles.strip, tone === "blue" && styles.blockBlue]}>
+      {children}
+      <HeaderCorners tone={tone} />
+    </View>
+  );
 }
 
 type HeaderChipProps = {
@@ -320,12 +352,36 @@ export function HeaderBadge({ icon, label, accessibilityLabel, onPress }: Header
 }
 
 const styles = StyleSheet.create({
+  wrap: {
+    // Above what follows it outside AppScreen (the chat's messages), so the corners cover it.
+    zIndex: 1,
+  },
+  corners: {
+    position: "absolute",
+    top: "100%",
+    left: 0,
+    right: 0,
+    // Overlaps the header by a point, so no hairline shows between them.
+    marginTop: -1,
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  cornerFade: {
+    position: "absolute",
+    top: 1,
+    left: 0,
+    right: 0,
+    // AppScreen's gap above the content, so nothing is faded before it scrolls.
+    height: space.xxl,
+    backgroundImage: `linear-gradient(180deg, ${color.background} 0%, ${withAlpha(color.background, 0)} 100%)`,
+  },
+  cornerRight: {
+    transform: [{ scaleX: -1 }],
+  },
   block: {
     backgroundColor: color.graphite,
     paddingHorizontal: space.xl,
     paddingBottom: space.xxl,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
   },
   blockBlue: {
     backgroundColor: color.blue,
@@ -333,8 +389,6 @@ const styles = StyleSheet.create({
   },
   blockAttached: {
     paddingBottom: 0,
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
     boxShadow: "none",
   },
   blockCompact: {
@@ -345,8 +399,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     paddingTop: space.xl,
     paddingBottom: space.xl,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
   },
   place: {
     marginLeft: "auto",
@@ -379,8 +431,6 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 1,
     backgroundColor: color.graphite,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
   },
   onTop: {
     // Back and the title stay over the lower part of the header, which slides up under them.

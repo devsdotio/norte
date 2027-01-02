@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: 160,
-    backgroundImage: `linear-gradient(0deg, ${blue(0.9)} 0%, ${blue(0.55)} 55%, ${blue(0)} 100%)`,
+    backgroundImage: `linear-gradient(0deg, ${blue(1)} 0%, ${blue(0.55)} 55%, ${blue(0)} 100%)`,
   },
   window: {
     height: WINDOW_HEIGHT,

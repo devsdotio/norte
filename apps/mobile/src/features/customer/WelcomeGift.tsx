@@ -220,6 +220,7 @@ export function WelcomeGift({
       transparent
       animationType="none"
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={() => go(null)}
     >
       <Animated.View

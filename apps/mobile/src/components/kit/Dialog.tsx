@@ -69,6 +69,7 @@ export function Dialog({
       transparent
       animationType="none"
       statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={() => onDismiss?.()}
     >
       {/* Its own view: the keyboard padding replaces paddingBottom, which would lose the margin below. */}

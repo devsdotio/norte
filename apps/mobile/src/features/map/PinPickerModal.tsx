@@ -1,4 +1,5 @@
 import { PHASE1_BOGO, type LatLng } from "@norte/shared";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -56,7 +57,8 @@ export function PinPickerModal({ visible, kind, title, initial, onConfirm, onClo
   }
 
   return (
-    <Modal visible={visible && !locked} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible && !locked} animationType="slide" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+      <StatusBar style="dark" />
       <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
         <View style={styles.top}>
           <Pressable

@@ -58,7 +58,7 @@ export function ChatPhoto({ path, uri }: { path?: string; uri?: string }) {
       <Pressable accessibilityRole="imagebutton" accessibilityLabel="Photo. Open full screen" onPress={() => setOpen(true)}>
         <Image source={{ uri: url }} style={styles.photo} resizeMode="cover" onError={() => setFailed(true)} />
       </Pressable>
-      <Modal visible={open && !locked} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(false)}>
+      <Modal visible={open && !locked} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
         <View style={styles.viewer}>
           <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityLabel="Photo" />
           <Pressable

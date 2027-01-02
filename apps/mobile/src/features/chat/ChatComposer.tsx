@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, TOUCH, color, font, radius, space, type } from "@/components/kit";
 import { SPRING, useReducedMotion } from "@/components/kit/motion";
+import { useInterruptedCapture, withCapture } from "@/lib/capture-recovery";
 import { captureCameraPhoto } from "@/lib/errand-receipts";
 
 import { Appear } from "./chat-motion";
@@ -16,9 +17,11 @@ const THUMB = 64;
 /** Where a message is written: quick replies, the camera, the text and Send. */
 export function ChatComposer({
   side,
+  errandId,
   onSend,
 }: {
   side: AppSide;
+  errandId: string;
   onSend: (text: string | null, photo: Photo | null) => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -53,10 +56,19 @@ export function ChatComposer({
     input.current?.focus();
   }
 
+  const captureKey = `chat:${errandId}`;
+  useInterruptedCapture(captureKey, ({ draft, photo: taken }) => {
+    setText((draft as { text: string }).text);
+    if (taken) setPhoto(taken);
+  });
+
   async function takePhoto() {
     if (capturing) return;
     setCapturing(true);
-    const result = await captureCameraPhoto("what you want to show");
+    const route = `${side === "rider" ? "/(rider)/job-chat" : "/(customer)/chat"}?errand=${errandId}`;
+    const result = await withCapture({ key: captureKey, route, draft: { text } }, () =>
+      captureCameraPhoto("what you want to show"),
+    );
     setCapturing(false);
     if ("error" in result) setError(result.error);
     if ("photo" in result) {

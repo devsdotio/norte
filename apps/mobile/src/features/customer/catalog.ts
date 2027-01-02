@@ -54,6 +54,8 @@ export function statusLabel(status: ErrandStatus): string {
       return "Delivered";
     case ErrandStatus.Cancelled:
       return "Cancelled";
+    case ErrandStatus.Disputed:
+      return "Disputed";
     default:
       return status;
   }

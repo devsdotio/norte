@@ -18,6 +18,7 @@ import { overCapConfirmMessage } from "@/features/rider/over-cap";
 import { RiderJobsView, type JobsTab } from "@/features/rider/RiderJobsView";
 import { settleAmount, type ReceiptTotal } from "@/features/rider/settle-amount";
 import { useDoor } from "@/features/rider/use-door";
+import { useInterruptedCapture, withCapture } from "@/lib/capture-recovery";
 import { useRiderWork } from "@/features/rider/rider-work";
 import { usePastJobs } from "@/features/rider/use-past-jobs";
 import { pesoFromCentavos } from "@/features/shared/money";
@@ -68,6 +69,8 @@ export default function RiderJobsScreen() {
   const [detailsAttempt, setDetailsAttempt] = useState(0);
   // ADR-031: drop-off photo per job, and pins already reported (`${id}:${pin}`).
   const [dropoffTaken, setDropoffTaken] = useState<Record<string, boolean>>({});
+  // Drop-off photos that couldn't be saved, to send again without taking them again.
+  const [dropoffUnsent, setDropoffUnsent] = useState<Record<string, { uri: string; mimeType: string } | undefined>>({});
   const [dropoffBusyId, setDropoffBusyId] = useState<string | null>(null);
   const [pinReports, setPinReports] = useState<Set<string>>(new Set());
   const [pinJob, setPinJob] = useState<ErrandRow | null>(null);
@@ -201,10 +204,26 @@ export default function RiderJobsScreen() {
     setForms((prev) => ({ ...prev, [job.id]: { ...(prev[job.id] ?? EMPTY_FORM), ...change } }));
   }
 
+  // Android can close the app behind the camera: the job, its typed amounts and the photo come back here.
+  const jobCapture = (job: ErrandRow, step: "receipt" | "dropoff") => ({
+    key: "job",
+    route: "/(rider)/(tabs)/jobs",
+    draft: { errandId: job.id, step, form: formOf(job) },
+  });
+  useInterruptedCapture(active.length > 0 ? "job" : null, ({ draft, photo }) => {
+    const d = draft as ReturnType<typeof jobCapture>["draft"];
+    const job = active.find((row) => row.id === d.errandId);
+    if (!job) return;
+    setTab("current");
+    editForm(job, { ...d.form, ...(d.step === "receipt" && photo ? { receiptImage: photo } : {}) });
+    if (d.step === "receipt" && (photo || d.form.receiptImage)) setReceiptSheetId(job.id);
+    if (d.step === "dropoff" && photo) void saveDropoff(job, photo);
+  });
+
   /** The camera; true when a photo was taken. */
   async function onPickReceipt(job: ErrandRow): Promise<boolean> {
     setJobError(job.id, null);
-    const capture = await captureErrandReceiptPhoto();
+    const capture = await withCapture(jobCapture(job, "receipt"), captureErrandReceiptPhoto);
     if ("error" in capture) {
       setJobError(job.id, capture.error);
       return false;
@@ -302,22 +321,28 @@ export default function RiderJobsScreen() {
     editForm(job, { receiptAmount: "", receiptImage: null });
   }
 
-  /** ADR-031: the photo is saved as soon as it is taken; a retake replaces it. */
+  /** ADR-031: the photo is saved as soon as it is taken; a retake replaces it. One that fails to save is kept. */
   async function onTakeDropoff(job: ErrandRow) {
     setJobError(job.id, null);
-    const capture = await captureCameraPhoto("the drop-off");
+    const capture = await withCapture(jobCapture(job, "dropoff"), () => captureCameraPhoto("the drop-off"));
     if ("error" in capture) {
       setJobError(job.id, capture.error);
       return;
     }
     if ("cancelled" in capture) return;
+    await saveDropoff(job, capture.photo);
+  }
+
+  async function saveDropoff(job: ErrandRow, photo: { uri: string; mimeType: string }) {
+    setJobError(job.id, null);
     setDropoffBusyId(job.id);
     const result = await submitDropoffProof({
       errandId: job.id,
-      fileUri: capture.photo.uri,
-      mimeType: capture.photo.mimeType,
+      fileUri: photo.uri,
+      mimeType: photo.mimeType,
     });
     setDropoffBusyId(null);
+    setDropoffUnsent((prev) => ({ ...prev, [job.id]: result.error ? photo : undefined }));
     if (result.error) {
       haptics.error();
       setJobError(job.id, result.error);
@@ -464,6 +489,7 @@ export default function RiderJobsScreen() {
     if (result.error) {
       setSettleBusyId(null);
       haptics.error();
+      if (result.codeRequired) door.requireCode(job.id);
       setJobError(job.id, result.error);
       return;
     }
@@ -540,6 +566,7 @@ export default function RiderJobsScreen() {
       dropoffFor={(job) => ({
         photoTaken: dropoffTaken[job.id] === true,
         onTake: () => void onTakeDropoff(job),
+        onSendAgain: dropoffUnsent[job.id] ? () => void saveDropoff(job, dropoffUnsent[job.id]!) : undefined,
         busy: dropoffBusyId === job.id,
       })}
       doorFor={door.doorFor}

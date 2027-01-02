@@ -88,6 +88,8 @@ export default ({ config }: ConfigContext): ExpoConfig => withSentryUploads(with
       {
         cameraPermission:
           "Norte opens the camera so you can photograph your ID, license, OR/CR and take your verification selfie inside the app. Gallery uploads are not accepted.",
+        // Norte never records video: without this the plugin asks Android for the microphone.
+        microphonePermission: false,
       },
     ],
     // App lock (F1.12, ADR-042). Face ID needs a development build; Expo Go only has fingerprint and PIN.
@@ -113,6 +115,8 @@ export default ({ config }: ConfigContext): ExpoConfig => withSentryUploads(with
       monochromeImage: "./assets/android-icon-monochrome.png",
     },
     package: "com.norte",
+    // Order history and saved caches stay on the phone, never in a cloud backup (the session could not be restored anyway).
+    allowBackup: false,
     ...(googleServicesFile ? { googleServicesFile } : {}),
     predictiveBackGestureEnabled: false,
   },

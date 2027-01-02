@@ -35,6 +35,11 @@ Thumbs.db
 .claude/settings.local.json
 CLAUDE.local.md
 
+# EAS Build uploads everything the .gitignore files don't name, and on Windows it reads only this one reliably
+supabase/.temp/
+.claude/worktrees/
+docs/graph/
+
 # Obsidian (vault = docs/) — per-user UI state
 .obsidian/workspace*.json
 .obsidian/cache

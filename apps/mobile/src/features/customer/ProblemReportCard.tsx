@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Card, Chip, FadeIn, Icon, KitButton, Notice, StatusPill, TextField, color, radius, space, type } from "@/components/kit";
+import { useInterruptedCapture, withCapture } from "@/lib/capture-recovery";
 import { pickItemPhoto } from "@/lib/customer-gallery";
 import type { ProblemReportState } from "@/lib/problem-reports";
 
@@ -43,6 +44,17 @@ export function ProblemReportCard({ state, onSubmit }: ProblemReportCardProps) {
   const [photos, setPhotos] = useState<ProblemPhotoDraft[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const captureKey = `problem:${state.errandId}`;
+  const formDraft = { kind, note, amount, photos };
+  useInterruptedCapture(state.canReport ? captureKey : null, ({ draft, photo }) => {
+    const d = draft as typeof formDraft;
+    setOpen(true);
+    setKind(d.kind);
+    setNote(d.note);
+    setAmount(d.amount);
+    setPhotos([...d.photos, ...(photo ? [{ id: Crypto.randomUUID(), uri: photo.uri }] : [])].slice(0, PROBLEM_REPORTS.photosMax));
+  });
 
   const report = state.report;
   if (report) {
@@ -96,7 +108,10 @@ export function ProblemReportCard({ state, onSubmit }: ProblemReportCardProps) {
 
   async function addPhoto(source: "camera" | "library") {
     if (photos.length >= PROBLEM_REPORTS.photosMax) return;
-    const picked = await pickItemPhoto(source);
+    const picked = await withCapture(
+      { key: captureKey, route: `/(customer)/request?errand=${state.errandId}`, draft: formDraft },
+      () => pickItemPhoto(source),
+    );
     if ("cancelled" in picked) return;
     if ("error" in picked) {
       setError(picked.error);

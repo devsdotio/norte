@@ -1,4 +1,5 @@
 import {
+  KYC_PHOTO_MAX_EDGE_PX,
   KYC_VEHICLE_TEXT_MAX_CHARS,
   KycDocumentReviewStatus,
   formatDriversLicenseNumber,
@@ -12,6 +13,7 @@ import {
   type VehicleDetailErrors,
   type VehicleDetailField,
 } from "@norte/shared";
+import { useInterruptedCapture, withCapture } from "@/lib/capture-recovery";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
@@ -125,6 +127,8 @@ export default function RiderVehicleScreen() {
   // color off this photo instead of the rider typing them.
   const [photo, setPhoto] = useState<RiderKycDocumentRow | null>(null);
   const [capturing, setCapturing] = useState(false);
+  // A photo that couldn't be sent (no signal), to send again without taking it again.
+  const [unsent, setUnsent] = useState<{ uri: string; mimeType: string } | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -202,19 +206,38 @@ export default function RiderVehicleScreen() {
       return;
     }
     setError(null);
-    const picked = await captureKycPhoto(UNIT_PHOTO_KIND);
+    if (unsent) {
+      await savePhoto(unsent);
+      return;
+    }
+    // The license number stays off the phone's storage, like every ID number (`OnboardingDraft`).
+    const picked = await withCapture(
+      {
+        key: "kyc:unit",
+        route: "/(rider)/onboarding/vehicle",
+        draft: { values: { ...values, licenseNumber: "" } },
+        maxEdge: KYC_PHOTO_MAX_EDGE_PX,
+      },
+      () => captureKycPhoto(UNIT_PHOTO_KIND),
+    );
     if (!picked) {
       setError(
         "Camera permission denied or capture cancelled. The unit photo must be taken now, in the app.",
       );
       return;
     }
+    await savePhoto(picked);
+  }
+
+  async function savePhoto(picked: { uri: string; mimeType: string }) {
+    if (!user) return;
     setCapturing(true);
     const result = await uploadKycDocument({
       kind: UNIT_PHOTO_KIND,
       fileUri: picked.uri,
       mimeType: picked.mimeType,
     });
+    setUnsent(result.notSent ? picked : null);
     if (result.error) {
       setCapturing(false);
       setError(result.error);
@@ -230,6 +253,15 @@ export default function RiderVehicleScreen() {
     }
     setCapturing(false);
   }
+
+  // Android closed the app behind the camera: what was typed and the photo it kept come back.
+  useInterruptedCapture(!loading && user ? "kyc:unit" : null, ({ draft: saved, photo: taken }) => {
+    const typed = (saved as { values: typeof values }).values;
+    const next = { ...typed, licenseNumber: values.licenseNumber };
+    setValues(next);
+    draft.patch({ vehicle: next });
+    if (taken) void savePhoto(taken);
+  });
 
   async function onSave() {
     if (!user) {
@@ -409,6 +441,8 @@ export default function RiderVehicleScreen() {
             right={
               capturing ? (
                 <ActivityIndicator color={color.blue} />
+              ) : unsent ? (
+                <StatusPill tone="coral" icon="cloud-upload-outline" label="Send again" />
               ) : photoDone ? (
                 <StatusPill tone="muted" label="Retake" />
               ) : (

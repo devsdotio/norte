@@ -1,10 +1,12 @@
 import { Tabs } from "expo-router";
+import { useState } from "react";
 
 import { FloatingTabBar, color, type TabItem } from "@/components/kit";
 import { useChats } from "@/features/chat/chat-context";
+import { ServicesSheet } from "@/features/customer/ServicesSheet";
 import { WelcomeGiftHost } from "@/features/customer/WelcomeGift";
 
-/** Order here is the order in the bar; "services" is the raised centre button. */
+/** Order here is the order in the bar; "services" is the raised centre button, which opens a sheet over the current tab. */
 const TABS: Record<string, TabItem> = {
   index: { label: "Home", icon: "home-outline", iconActive: "home" },
   activity: {
@@ -23,6 +25,7 @@ const TABS: Record<string, TabItem> = {
 
 export default function CustomerTabsLayout() {
   const { unread } = useChats();
+  const [servicesOpen, setServicesOpen] = useState(false);
   return (
     <>
       <Tabs
@@ -43,9 +46,24 @@ export default function CustomerTabsLayout() {
         )}
       >
         {Object.entries(TABS).map(([name, item]) => (
-          <Tabs.Screen key={name} name={name} options={{ title: item.label }} />
+          <Tabs.Screen
+            key={name}
+            name={name}
+            options={{ title: item.label }}
+            listeners={
+              name === "services"
+                ? {
+                    tabPress: (e) => {
+                      e.preventDefault();
+                      setServicesOpen(true);
+                    },
+                  }
+                : undefined
+            }
+          />
         ))}
       </Tabs>
+      <ServicesSheet visible={servicesOpen} onClose={() => setServicesOpen(false)} />
       <WelcomeGiftHost />
     </>
   );
