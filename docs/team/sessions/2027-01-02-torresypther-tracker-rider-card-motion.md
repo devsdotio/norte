@@ -3,7 +3,7 @@ date: 2027-01-02
 dev: torresypther
 agent: claude-code
 branch: xyp/tracker-rider-card-motion
-features: [F5.3, F5.6, F7.3]
+features: [F2.6, F5.3, F5.6, F7.3]
 ---
 
 # Errand tracker: rider distance, rider card, motion
@@ -19,6 +19,8 @@ Show how far the rider is and who they are, and bring over the motion of a food 
 - `useRiderPosition` is called once in `ErrandTracker.tsx` and passed to `RiderLiveMap.tsx`: still one poll per 15 s.
 - Kit: `Crossfade` (status, drawing, distance); `StepProgress` check pops in, and `live` adds a breathing ring to the
   current step (tracker and Activity cards). Map, rider card and door card rise in with the existing `FadeIn`.
+- Order button amount: `orderButtonAmount` in `order-steps.ts`. "Est. ₱915" while the receipt can change it, "from ₱915"
+  (items included, before it was only the delivery fee) when the rider picks the store, a plain amount when it is fixed.
 - No migration, no Edge Function, no new env variable.
 
 ## Decisions
@@ -32,7 +34,7 @@ Show how far the rider is and who they are, and bring over the motion of a food 
 - No call button: the customer is not given the rider's number.
 
 ## Verification
-- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors, 244 of 245 warnings), `test` (671 pass, 3 new).
+- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors, 244 of 245 warnings), `test` (675 pass, 7 new).
 
 ## For Rendyll
 - Built on #193; merge that one first.
