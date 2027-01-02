@@ -59,6 +59,12 @@ describe("validateCustomerName", () => {
     expect(validateCustomerName("   ").ok).toBe(false);
   });
 
+  it("refuses a name without letters, and keeps letters of any alphabet", () => {
+    expect(validateCustomerName("09171234567").ok).toBe(false);
+    expect(validateCustomerName("- 12").ok).toBe(false);
+    expect(validateCustomerName("Ñoño 2nd").ok).toBe(true);
+  });
+
   it("enforces the 60 character maximum", () => {
     expect(validateCustomerName("a".repeat(61)).ok).toBe(false);
     expect(validateCustomerName("a".repeat(60)).ok).toBe(true);

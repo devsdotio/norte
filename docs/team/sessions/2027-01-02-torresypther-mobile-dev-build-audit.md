@@ -40,6 +40,12 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
 - Map screens no longer crash on a build older than `react-native-maps` (`'RNMapsAirModule' could not be found`): the
   newest dev build is from 2026-12-27, the library came on 2026-12-28. `NorteMap.tsx` now loads the native map only when
   the build contains it, else the WebView map; rule in `chooseMapEngine`. The native map needs a new build and the key.
+- Sign-in sheet and keyboard (`auth-shell.tsx`): the sheet rises only until the main action is 16 px above the keyboard
+  and the headline stays where it fits; links under the action go in the new `below` prop. It glides on Android (`Animated`
+  transforms; React Native's layout animations are off there), follows the keyboard's curve on iOS, and lands without a
+  bounce. The code step now reads a keyboard that is already open, so its boxes are not left behind it.
+- Phone field: digits only, never more than a full number, "start with 9 or 09" error, Send code off until the number is
+  complete (`cleanPhoneInput`, `phoneInputError`). A name needs at least one letter (`validateCustomerName`).
 - No migration, no Edge Function, no new env variable.
 
 ## Decisions
@@ -57,8 +63,10 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
   the final order button (check the button first), and named waiting steps.
 
 ## Verification
-- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (672 pass), `bundle:check` pass.
-- `@norte/shared` tests: 794 pass, run before the changes; that package was not touched.
+- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (694 pass), `bundle:check` pass.
+- `@norte/shared` tests: 795 pass.
+- Sign-in checked in a browser with a simulated keyboard at 360x640, 360x800, 390x844 and 412x892: button 16 px above it.
+  The Android glide and the iOS curve do not run in a browser: check them on a phone.
 - New tests: `fetch-timeout`, `place-errand`, `remember-last`, `capture-recovery`, `kyc-upload-retry`, `activity-list`, one case in `app-lock-store`.
 
 ## For Rendyll

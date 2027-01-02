@@ -1,12 +1,10 @@
 import { brandColors, graphiteColors, logoMark, type AppSide } from "@norte/shared";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  AccessibilityInfo,
   Animated,
   Easing,
   Keyboard,
-  KeyboardAvoidingView,
   LayoutAnimation,
   Platform,
   Pressable,
@@ -15,6 +13,7 @@ import {
   Text,
   View,
   useWindowDimensions,
+  type LayoutChangeEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -29,7 +28,7 @@ import { HeroArtifact, type HeroArtifactKind } from "./hero-artifacts";
 import { Icon, type IconName } from "./kit/Icon";
 import { LogoMark } from "./kit/logo";
 import { useSplashHandoff } from "./splash/useSplashHandoff";
-import { useReducedMotion } from "./kit/motion";
+import { DURATION, EASE_OUT, useReducedMotion } from "./kit/motion";
 import { font, space } from "./kit/theme";
 
 /**
@@ -81,7 +80,10 @@ type AuthShellProps = {
   heroBack?: { label: string; onPress: () => void };
   title: string;
   subtitle: React.ReactNode;
+  /** The step's fields and main action: with the keyboard up, the sheet rises just enough to show all of it. */
   children: React.ReactNode;
+  /** Links under the main action; the keyboard may cover them. */
+  below?: React.ReactNode;
   /** Small print under the form. */
   footnote?: string;
   /** Icon before the small print. */
@@ -114,6 +116,13 @@ const FIT = { full: 0, noArt: 1, compact: 2, small: 3 } as const;
 /** Usable height (screen minus system bars) under which a form with a pinned action gets the small hero. */
 const SHORT_SCREEN = 740;
 
+/** With the keyboard up: space between the main action and the keyboard. */
+const KEYBOARD_GAP = 16;
+/** How far the sheet overlaps the hero. */
+const SHEET_OVERLAP = 32;
+/** Hero heights (below the status bar) with the keyboard up: logo only, then what also fits. */
+const TYPING_HERO = { logo: 88, line: 116, headline: 184, tag: 218 } as const;
+
 /** Pause long enough for the completion animation before navigating. */
 export const STEP_COMPLETE_MS = 600;
 
@@ -144,6 +153,7 @@ export function AuthShell({
   title,
   subtitle,
   children,
+  below,
   footnote,
   footnoteIcon,
   footer,
@@ -153,8 +163,32 @@ export function AuthShell({
 }: AuthShellProps) {
   const insets = useSafeAreaInsets();
   const reduce = useReducedMotion();
-  const keyboardOpen = useKeyboardOpen(reduce);
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  const keyboardTop = useKeyboardTop(reduce);
+  const keyboardOpen = keyboardTop != null;
+  const [rootHeight, setRootHeight] = useState(windowHeight);
+  // How much of the page the keyboard covers; 0 when Android already shrank the window for it.
+  const covered = keyboardTop == null ? 0 : Math.max(rootHeight - keyboardTop, 0);
+  const [contentTop, setContentTop] = useState(0);
+  const [mainHeight, setMainHeight] = useState(0);
+  const [footerHeight, setFooterHeight] = useState(0);
+  // While typing the hero takes the height the fields and main action leave, so the sheet rises no more than needed.
+  const heroLeft =
+    rootHeight - covered - footerHeight - (contentTop + mainHeight + KEYBOARD_GAP) + SHEET_OVERLAP;
+  const typingHero = keyboardOpen ? Math.max(heroLeft, insets.top + TYPING_HERO.logo) : 0;
+  // A short screen or large text: even the smallest hero leaves the main action covered, so scroll the rest of the way.
+  // A form's action is pinned above the keyboard already.
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const stillCovered = keyboardOpen && !footer && mainHeight > 0 ? typingHero - heroLeft : 0;
+  const scrolledFor = useRef(0);
+  useEffect(() => {
+    if (stillCovered === scrolledFor.current) return;
+    scrolledFor.current = stillCovered;
+    scroll.current?.scrollTo({ y: stillCovered, animated: !reduce });
+  }, [stillCovered, reduce]);
+  const typingFits = (height: number) => keyboardOpen && typingHero >= insets.top + height;
+  const heroRef = useRef<React.ComponentRef<typeof View>>(null);
+  const glide = useKeyboardGlide(heroRef, covered, typingHero, reduce);
   // A pinned action covers the bottom of the form, so on a short screen the hero gives its height to the fields.
   const [fit, setFit] = useState<number>(FIT.full);
   const showsArt = !!heroArt && windowHeight >= 720;
@@ -175,6 +209,7 @@ export function AuthShell({
     keyboardOpen ||
     fit >= FIT.small ||
     (!!footer && !!children && windowHeight - insets.top - insets.bottom < SHORT_SCREEN);
+  const showsBody = !smallHero || typingFits(TYPING_HERO.headline);
   // On the narrowest phones the headline needs the full width.
   const peeks = smallHero || windowWidth >= 350;
   // Decided once, at mount: arriving from another sign-in step?
@@ -191,13 +226,11 @@ export function AuthShell({
   // The header logo shows once the emblem has landed on it (or straight away without a splash).
   const logoShown = !fromSplash || handoff === "landed" || handoff === "none";
   const markRef = useRef<React.ComponentRef<typeof View>>(null);
-  const wordIn = useRef(new Animated.Value(fromSplash ? 0 : 1)).current;
-  const heroIn = useRef(new Animated.Value(continuing ? 1 : 0)).current;
-  const sheetIn = useRef(new Animated.Value(continuing ? 1 : 0)).current;
+  const [wordIn] = useState(() => new Animated.Value(fromSplash ? 0 : 1));
+  const [heroIn] = useState(() => new Animated.Value(continuing ? 1 : 0));
+  const [sheetIn] = useState(() => new Animated.Value(continuing ? 1 : 0));
   // Only the step's own content (hero text, sheet body) moves between steps.
-  const contentIn = useRef(
-    new Animated.Value(continuing && !reduce ? 0 : 1),
-  ).current;
+  const [contentIn] = useState(() => new Animated.Value(continuing && !reduce ? 0 : 1));
 
   useEffect(() => {
     mountedShells += 1;
@@ -213,12 +246,11 @@ export function AuthShell({
       contentIn.setValue(1);
       return;
     }
-    Animated.spring(contentIn, {
+    Animated.timing(contentIn, {
       toValue: 1,
+      duration: DURATION.slow,
+      easing: EASE_OUT,
       useNativeDriver: true,
-      stiffness: 260,
-      damping: 24,
-      mass: 1,
     }).start();
   }, [continuing, reduce, contentIn]);
 
@@ -252,46 +284,25 @@ export function AuthShell({
     if (continuing) return;
     // Under the splash, hold the entrance until it starts to leave, then play it in step with the flight.
     if (fromSplash && !splashGone) return;
-    let cancelled = false;
-
-    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      if (cancelled) return;
-      if (reduce) {
-        heroIn.setValue(1);
-        sheetIn.setValue(1);
-        return;
-      }
-      // Springs: the hero settles, then the sheet rises with a soft overshoot.
-      Animated.stagger(110, [
-        Animated.spring(heroIn, {
-          toValue: 1,
-          useNativeDriver: true,
-          stiffness: 170,
-          damping: 22,
-          mass: 1,
-        }),
-        Animated.spring(sheetIn, {
-          toValue: 1,
-          useNativeDriver: true,
-          stiffness: 150,
-          // After the splash the sheet travels the whole screen height, so any overshoot would lift it off the
-          // bottom edge: land it without one (damping ratio just over 1).
-          damping: fromSplash ? 26 : 17,
-          mass: 1,
-        }),
-      ]).start();
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [continuing, fromSplash, splashGone, heroIn, sheetIn]);
+    if (reduce) {
+      heroIn.setValue(1);
+      sheetIn.setValue(1);
+      return;
+    }
+    // Springs: the hero settles, then the sheet rises and lands without bouncing (damping ratio about 1).
+    const entrance = Animated.stagger(80, [
+      Animated.spring(heroIn, { toValue: 1, useNativeDriver: true, stiffness: 170, damping: 26, mass: 1 }),
+      Animated.spring(sheetIn, { toValue: 1, useNativeDriver: true, stiffness: 150, damping: 25, mass: 1 }),
+    ]);
+    entrance.start();
+    return () => entrance.stop();
+  }, [continuing, fromSplash, splashGone, reduce, heroIn, sheetIn]);
 
   // Hero content shows when both the first-visit entrance and the step-change
   // fade are done; multiplying keeps either animation from overriding the other.
-  const heroContentIn = useRef(
-    Animated.multiply(heroIn, contentIn) as unknown as Animated.Value,
-  ).current;
+  const [heroContentIn] = useState(
+    () => Animated.multiply(heroIn, contentIn) as unknown as Animated.Value,
+  );
 
   const rise = (v: Animated.Value, distance: number) => ({
     opacity: v.interpolate({
@@ -310,18 +321,20 @@ export function AuthShell({
   });
 
   return (
-    <KeyboardAvoidingView
-      style={styles.root}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    <View
+      style={[styles.root, { paddingBottom: covered }]}
+      onLayout={(e) => setRootHeight(e.nativeEvent.layout.height)}
     >
       <ScrollView
+        ref={scroll}
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         bounces={false}
         overScrollMode="never"
         onLayout={(e) => {
-          const height = e.nativeEvent.layout.height;
-          // More room again (keyboard closed, phone turned): start over from the full hero.
+          // Without the keyboard's share, so opening and closing it keeps the hero that already fitted.
+          const height = e.nativeEvent.layout.height + covered;
+          // More room again (phone turned, window resized): start over from the full hero.
           if (height > viewport.current + 1) setFit(FIT.full);
           viewport.current = height;
           tighten();
@@ -332,13 +345,17 @@ export function AuthShell({
         }}
       >
         <View
+          ref={heroRef}
+          collapsable={false}
+          onLayout={glide.onHeroLayout}
           style={[
             styles.hero,
             shortHero && styles.heroCompact,
             smallHero && styles.heroKeyboard,
+            keyboardOpen && styles.heroTyping,
             {
               paddingTop: insets.top + (smallHero ? 12 : 20),
-              minHeight: insets.top + (smallHero ? 72 : shortHero ? 236 : 300),
+              minHeight: keyboardOpen ? typingHero : insets.top + (smallHero ? 72 : shortHero ? 236 : 300),
             },
           ]}
         >
@@ -408,13 +425,28 @@ export function AuthShell({
               pointerEvents="none"
               style={[styles.heroArtifact, heroArt === "welcome" && styles.heroArtifactWide, rise(heroContentIn, 12)]}
             >
-              <HeroArtifact kind={heroArt} />
+              <Animated.View style={{ opacity: glide.hero }}>
+                <HeroArtifact kind={heroArt} />
+              </Animated.View>
             </Animated.View>
           ) : null}
-          {/* With the keyboard up or on a short form, the hero keeps only its top row so the form stays in view. */}
-          {smallHero ? null : (
-            <Animated.View style={[styles.heroBody, rise(heroContentIn, 14)]}>
-              <View style={[styles.heroText, peeks && styles.heroTextBesidePigeon]}>
+          {/* With the keyboard up the headline stays as it is, or on one line, or gives way, by the room left. */}
+          {!showsBody && typingFits(TYPING_HERO.line) ? (
+            <Animated.Text
+              style={[styles.headlineTyping, { opacity: glide.hero }]}
+              maxFontSizeMultiplier={1.1}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              accessibilityRole="header"
+            >
+              {headline.replace("\n", " ")}
+            </Animated.Text>
+          ) : null}
+          {!showsBody ? null : (
+            <Animated.View style={[styles.heroBody, keyboardOpen && styles.heroBodyTyping, rise(heroContentIn, 14)]}>
+              <Animated.View
+                style={[styles.heroText, peeks && styles.heroTextBesidePigeon, { opacity: glide.hero }]}
+              >
                 <Text
                   style={styles.headline}
                   maxFontSizeMultiplier={1.3}
@@ -422,128 +454,186 @@ export function AuthShell({
                 >
                   {headline}
                 </Text>
-                <Text style={styles.tag} maxFontSizeMultiplier={1.6}>
-                  {tag}
-                </Text>
-              </View>
+                {!keyboardOpen || typingFits(TYPING_HERO.tag) ? (
+                  <Text style={styles.tag} maxFontSizeMultiplier={1.6}>
+                    {tag}
+                  </Text>
+                ) : null}
+              </Animated.View>
             </Animated.View>
           )}
         </View>
 
-        <Animated.View
-          style={[
-            styles.sheet,
-            { paddingBottom: footer ? 20 : insets.bottom + 28 },
-            // After the splash the sheet slides up from the bottom edge (no fade); otherwise it rises in.
-            fromSplash
-              ? {
-                  transform: [
-                    {
-                      translateY: sheetIn.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [windowHeight, 0],
-                      }),
-                    },
-                  ],
-                }
-              : rise(sheetIn, 40),
-          ]}
-        >
-          {peeks ? <PeekingPigeon size={smallHero ? 88 : windowWidth < 380 ? 104 : 124} right={12} /> : null}
-          {steps ? (
-            <StepTracker
-              steps={steps}
-              step={step}
-              completing={!!completing}
-              progress={progress}
-              reduce={reduce}
-            />
-          ) : null}
-          <Animated.View style={rise(contentIn, 10)}>
-            <Text
-              accessibilityRole="header"
-              style={styles.title}
-              maxFontSizeMultiplier={1.6}
-            >
-              {title}
-            </Text>
-            <Text style={styles.subtitle}>{subtitle}</Text>
-            {children}
-            {footnote ? (
-              <View style={styles.footnoteRow}>
-                {footnoteIcon ? (
-                  <Icon
-                    name={footnoteIcon}
-                    size={16}
-                    color={graphiteColors.textMuted}
-                  />
-                ) : null}
-                <Text style={styles.footnote}>{footnote}</Text>
-              </View>
+        <Animated.View style={{ transform: [{ translateY: glide.sheet }] }}>
+          <Animated.View
+            style={[
+              styles.sheet,
+              { paddingBottom: footer ? 20 : insets.bottom + 28 },
+              // After the splash the sheet slides up from the bottom edge (no fade); otherwise it rises in.
+              fromSplash
+                ? {
+                    transform: [
+                      {
+                        translateY: sheetIn.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: [windowHeight, 0],
+                        }),
+                      },
+                    ],
+                  }
+                : rise(sheetIn, 40),
+            ]}
+          >
+            <View style={styles.sheetUnder} />
+            {peeks ? <PeekingPigeon size={smallHero ? 88 : windowWidth < 380 ? 104 : 124} right={12} /> : null}
+            {steps ? (
+              <StepTracker
+                steps={steps}
+                step={step}
+                completing={!!completing}
+                progress={progress}
+                reduce={reduce}
+              />
             ) : null}
+            <Animated.View
+              style={rise(contentIn, 10)}
+              onLayout={(e) => setContentTop(e.nativeEvent.layout.y)}
+            >
+              <View onLayout={(e) => setMainHeight(e.nativeEvent.layout.height)}>
+                <Text
+                  accessibilityRole="header"
+                  style={styles.title}
+                  maxFontSizeMultiplier={1.6}
+                >
+                  {title}
+                </Text>
+                <Text style={styles.subtitle}>{subtitle}</Text>
+                {children}
+              </View>
+              {below}
+              {footnote ? (
+                <View style={styles.footnoteRow}>
+                  {footnoteIcon ? (
+                    <Icon
+                      name={footnoteIcon}
+                      size={16}
+                      color={graphiteColors.textMuted}
+                    />
+                  ) : null}
+                  <Text style={styles.footnote}>{footnote}</Text>
+                </View>
+              ) : null}
+            </Animated.View>
           </Animated.View>
         </Animated.View>
       </ScrollView>
       {footer ? (
-        <View
+        <Animated.View
+          onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
           style={[
             styles.footer,
-            { paddingBottom: Math.max(insets.bottom, 12) + 8 },
+            {
+              // The home indicator is under the keyboard while it is up.
+              paddingBottom: covered > 0 ? 12 : Math.max(insets.bottom, 12) + 8,
+              transform: [{ translateY: glide.footer }],
+            },
           ]}
         >
           {footer}
-        </View>
+        </Animated.View>
       ) : null}
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
 /**
- * True while the software keyboard is up. On a change the layout eases to its
- * new shape over the keyboard's own duration (instant with Reduce Motion).
+ * Top edge of the software keyboard on screen, or null while it is closed. Read at mount too: the code step opens with
+ * the phone step's keyboard still up, and no new keyboard event comes for it. On iOS the layout change that follows
+ * moves on the keyboard's own curve and duration; Android has no layout animations, see `useKeyboardGlide`.
  */
-function useKeyboardOpen(reduce: boolean): boolean {
-  const [open, setOpen] = useState(() => Keyboard.isVisible());
+function useKeyboardTop(reduce: boolean): number | null {
+  const [top, setTop] = useState<number | null>(() =>
+    // Ask isVisible first: the browser build has no metrics().
+    Keyboard.isVisible() ? Keyboard.metrics()?.screenY || null : null,
+  );
+  const last = useRef(top);
   useEffect(() => {
     const ios = Platform.OS === "ios";
-    const ease = (duration?: number) => {
-      // iOS only: Android reports the keyboard after it is already up, so a
-      // layout animation there runs late and re-lays the whole screen per frame.
-      if (reduce || !ios) return;
-      // Spring the hero's collapse/expand alongside the keyboard.
-      LayoutAnimation.configureNext({
-        duration: duration && duration > 0 ? duration + 120 : 380,
-        update: { type: LayoutAnimation.Types.spring, springDamping: 0.82 },
-        create: {
+    const move = (next: number | null, duration: number) => {
+      // iOS repeats the event when the focus moves between fields: nothing to animate then.
+      if (next === last.current) return;
+      last.current = next;
+      if (ios && !reduce) {
+        const fade = {
           type: LayoutAnimation.Types.easeInEaseOut,
           property: LayoutAnimation.Properties.opacity,
-        },
-        delete: {
-          type: LayoutAnimation.Types.easeInEaseOut,
-          property: LayoutAnimation.Properties.opacity,
-        },
-      });
+        };
+        LayoutAnimation.configureNext({
+          duration: duration || DURATION.base,
+          update: { type: LayoutAnimation.Types.keyboard },
+          create: fade,
+          delete: fade,
+        });
+      }
+      setTop(next);
     };
-    const show = Keyboard.addListener(
-      ios ? "keyboardWillShow" : "keyboardDidShow",
-      (e) => {
-        ease(e.duration);
-        setOpen(true);
-      },
+    // iOS reports 0 with "Prefer Cross-Fade Transitions" on: no usable edge.
+    const show = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", (e) =>
+      move(e.endCoordinates.screenY || null, e.duration),
     );
-    const hide = Keyboard.addListener(
-      ios ? "keyboardWillHide" : "keyboardDidHide",
-      (e) => {
-        ease(e.duration);
-        setOpen(false);
-      },
+    const hide = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", (e) =>
+      move(null, e.duration),
     );
     return () => {
       show.remove();
       hide.remove();
     };
   }, [reduce]);
-  return open;
+  return top;
+}
+
+/**
+ * Android: when the keyboard opens or closes, the new layout is applied at once and the sheet and pinned action glide
+ * there from where they were. Only transforms and opacity move, on the native driver, so typing stays smooth.
+ */
+function useKeyboardGlide(
+  hero: React.RefObject<React.ComponentRef<typeof View> | null>,
+  covered: number,
+  typingHero: number,
+  reduce: boolean,
+) {
+  const heroHeight = useRef(0);
+  const lastCovered = useRef(covered);
+  const [glide] = useState(() => ({
+    sheet: new Animated.Value(0),
+    footer: new Animated.Value(0),
+    hero: new Animated.Value(1),
+  }));
+
+  useLayoutEffect(() => {
+    const moved = covered - lastCovered.current;
+    lastCovered.current = covered;
+    if (reduce || Platform.OS !== "android") return;
+    const before = heroHeight.current;
+    hero.current?.measure((_x, _y, _width, height) => {
+      heroHeight.current = height;
+      if (!moved && before === height) return;
+      glide.sheet.setValue(before - height);
+      glide.footer.setValue(moved);
+      // The headline changes size: the new one fades in.
+      if (moved) glide.hero.setValue(0);
+      const to = (value: Animated.Value, toValue: number) =>
+        Animated.timing(value, { toValue, duration: DURATION.slow, easing: EASE_OUT, useNativeDriver: true });
+      Animated.parallel([to(glide.sheet, 0), to(glide.footer, 0), to(glide.hero, 1)]).start();
+    });
+  }, [hero, covered, typingHero, reduce, glide]);
+
+  return {
+    ...glide,
+    onHeroLayout: (e: LayoutChangeEvent) => {
+      heroHeight.current = e.nativeEvent.layout.height;
+    },
+  };
 }
 
 /**
@@ -621,8 +711,8 @@ function Segment({
   const complete = state === "done" || state === "completing";
   const typed = Math.min(Math.max(progress, 0), 1) * TYPING_MAX;
   // fill: 0..1 width of the line; check: 0..1 pop of the node's check; ring: current node pulse.
-  const fill = useRef(new Animated.Value(state === "done" ? 1 : 0)).current;
-  const check = useRef(new Animated.Value(state === "done" ? 1 : 0)).current;
+  const [fill] = useState(() => new Animated.Value(state === "done" ? 1 : 0));
+  const [check] = useState(() => new Animated.Value(state === "done" ? 1 : 0));
 
   // Completion: the line springs to the end and the node pops into a check.
   useEffect(() => {
@@ -765,6 +855,13 @@ const styles = StyleSheet.create({
   heroKeyboard: {
     paddingBottom: 44,
   },
+  // Exactly the height left over; what is under the main action runs on below the keyboard.
+  heroTyping: {
+    flexGrow: 0,
+  },
+  heroBodyTyping: {
+    marginTop: 12,
+  },
   // In flow (not absolute) so a long headline grows the hero instead of covering the wordmark.
   topRow: {
     flexDirection: "row",
@@ -849,18 +946,37 @@ const styles = StyleSheet.create({
     letterSpacing: -1.2,
     color: brandColors.white,
   },
+  // Clear of the peeking pigeon on the right.
+  headlineTyping: {
+    marginTop: 4,
+    marginRight: 96,
+    fontSize: 18,
+    lineHeight: 24,
+    fontFamily: font.extrabold,
+    letterSpacing: -0.4,
+    color: brandColors.white,
+  },
   footer: {
     paddingHorizontal: 24,
     paddingTop: 4,
     backgroundColor: brandColors.graphiteNavy,
   },
   sheet: {
-    marginTop: -32,
+    marginTop: -SHEET_OVERLAP,
     paddingHorizontal: 24,
     paddingTop: 28,
     backgroundColor: brandColors.graphiteNavy,
     borderTopLeftRadius: 36,
     borderTopRightRadius: 36,
+  },
+  // Continues the sheet below its own edge, so no blue shows under it while it moves.
+  sheetUnder: {
+    position: "absolute",
+    top: "100%",
+    left: 0,
+    right: 0,
+    height: 600,
+    backgroundColor: brandColors.graphiteNavy,
   },
   tracker: {
     flexDirection: "row",

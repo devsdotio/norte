@@ -188,6 +188,7 @@ export default function NameScreen() {
                 autoComplete="name"
                 textContentType="name"
                 maxLength={CUSTOMER_NAME_MAX_CHARS}
+                invalid={!!nameError}
                 returnKeyType="done"
                 onBlur={() => setNameTouched(true)}
                 onSubmitEditing={() => {

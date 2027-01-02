@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  cleanPhoneInput,
   formatPhoneE164,
   friendlyOtpVerifyError,
   friendlyPhoneAuthError,
   phoneDigitsNeeded,
+  phoneInputError,
   toE164Philippines,
 } from "./phone";
 
@@ -46,6 +48,34 @@ describe("phoneDigitsNeeded", () => {
     ["63917", 12],
   ])("for %j is %i", (digits, needed) => {
     expect(phoneDigitsNeeded(digits)).toBe(needed);
+  });
+});
+
+describe("cleanPhoneInput", () => {
+  it.each([
+    ["917 123-4567", "9171234567"],
+    ["+63 917 123 4567", "639171234567"],
+    ["91712345678", "9171234567"],
+    ["091712345678", "09171234567"],
+    ["9a1b7", "917"],
+    ["abc", ""],
+  ])("keeps the digits of %j, up to a full number", (text, digits) => {
+    expect(cleanPhoneInput(text)).toBe(digits);
+  });
+});
+
+describe("phoneInputError", () => {
+  it.each(["", "0", "6", "63", "9", "09", "639", "917123"])("lets %j be typed on", (digits) => {
+    expect(phoneInputError(digits)).toBeNull();
+  });
+
+  it.each(["8", "08", "638", "65", "8171234567"])("refuses the start of %j straight away", (digits) => {
+    expect(phoneInputError(digits)).toMatch(/start with 9 or 09/);
+  });
+
+  it.each(["9171234567", "09171234567", "639171234567"])("accepts %s, as sending does", (digits) => {
+    expect(phoneInputError(digits)).toBeNull();
+    expect(toE164Philippines(digits)).toBe("+639171234567");
   });
 });
 

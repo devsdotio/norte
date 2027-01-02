@@ -24,6 +24,22 @@ export function phoneDigitsNeeded(digits: string): number {
   return digits.startsWith("63") ? 12 : 10;
 }
 
+/** What the phone field keeps of typed, pasted or autofilled text: digits only, never more than a full number. */
+export function cleanPhoneInput(text: string): string {
+  const digits = text.replace(/\D/g, "");
+  return digits.slice(0, phoneDigitsNeeded(digits));
+}
+
+/** What is wrong with the digits so far, or null. One that is only too short is not wrong yet. */
+export function phoneInputError(digits: string): string | null {
+  if (!digits) return null;
+  // "0", "6" and "63" can still become 09… or 639….
+  if (!/^(0|63)?9/.test(digits) && !/^(0|63?)$/.test(digits)) {
+    return "Philippine mobile numbers start with 9 or 09.";
+  }
+  return null;
+}
+
 /** React Native sets __DEV__; under Node (Vitest) fall back to NODE_ENV. */
 const IS_DEV =
   typeof __DEV__ !== "undefined" ? __DEV__ : process.env.NODE_ENV !== "production";

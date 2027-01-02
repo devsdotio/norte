@@ -97,5 +97,8 @@ export function validateCustomerName(
   if (name.length > CUSTOMER_NAME_MAX_CHARS) {
     return { ok: false, error: `Name is too long (max ${CUSTOMER_NAME_MAX_CHARS} characters).` };
   }
+  if (!/\p{L}/u.test(name)) {
+    return { ok: false, error: "Use letters in your name, not only numbers." };
+  }
   return { ok: true, name };
 }

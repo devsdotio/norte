@@ -25,10 +25,12 @@ type FieldProps = TextInputProps & {
   prefix?: string;
   /** Leading icon; it turns coral while the field is focused. */
   icon?: IconName;
+  /** Red border, for a value that can't be right; say why with an ErrorText under it. */
+  invalid?: boolean;
 };
 
 /** Text input on graphite; the border turns coral while focused. */
-export function Field({ prefix, icon, style, onFocus, onBlur, ...props }: FieldProps) {
+export function Field({ prefix, icon, invalid, style, onFocus, onBlur, ...props }: FieldProps) {
   const [focused, setFocused] = useState(false);
   const inRow = !!(prefix || icon);
 
@@ -51,6 +53,7 @@ export function Field({ prefix, icon, style, onFocus, onBlur, ...props }: FieldP
         inRow ? styles.inputWithPrefix : null,
         icon && !prefix ? styles.inputWithIcon : null,
         !inRow && focused ? styles.focused : null,
+        !inRow && invalid ? styles.invalid : null,
         style,
       ]}
     />
@@ -59,7 +62,7 @@ export function Field({ prefix, icon, style, onFocus, onBlur, ...props }: FieldP
   if (!inRow) return input;
 
   return (
-    <View style={[styles.fieldRow, focused ? styles.focused : null]}>
+    <View style={[styles.fieldRow, focused ? styles.focused : null, invalid ? styles.invalid : null]}>
       {icon ? (
         <View style={[styles.fieldIcon, props.multiline && styles.fieldIconTop]}>
           <Icon
@@ -358,6 +361,9 @@ const styles = StyleSheet.create({
     borderColor: brandColors.sunsetCoral,
     boxShadow: "0 0 0 3px rgba(255, 122, 89, 0.18)",
   },
+  invalid: {
+    borderColor: graphiteColors.danger,
+  },
   buttonWrap: {
     marginTop: 8,
   },
@@ -393,6 +399,7 @@ const styles = StyleSheet.create({
     fontFamily: font.semibold,
   },
   error: {
+    fontFamily: font.regular,
     color: graphiteColors.danger,
     marginTop: 4,
     marginBottom: 8,

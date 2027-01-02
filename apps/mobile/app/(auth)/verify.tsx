@@ -119,6 +119,43 @@ export default function VerifyScreen() {
       step={1}
       title="Enter the code"
       subtitle={`We sent a ${CODE_LENGTH}-digit code to ${phone ? formatPhoneE164(phone) : "your phone"}.`}
+      below={
+        <>
+          <View style={styles.row}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canResend }}
+              onPress={onResend}
+              disabled={!canResend}
+              hitSlop={8}
+              style={styles.link}
+            >
+              <Icon
+                name="refresh"
+                size={16}
+                color={canResend ? brandColors.sunsetCoral : graphiteColors.textMuted}
+              />
+              <Text style={[styles.linkText, !canResend && styles.linkTextMuted]}>
+                {resending
+                  ? "Sending…"
+                  : secondsLeft > 0
+                    ? `Resend code in 0:${String(secondsLeft).padStart(2, "0")}`
+                    : "Resend code"}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => goBack("/(auth)/phone")}
+              hitSlop={8}
+              style={styles.link}
+            >
+              <Icon name="create-outline" size={16} color={brandColors.sunsetCoral} />
+              <Text style={styles.linkText}>Change number</Text>
+            </Pressable>
+          </View>
+          {secondsLeft <= 0 ? <ContactNorte compact /> : null}
+        </>
+      }
     >
       <OtpField
         value={code}
@@ -145,40 +182,6 @@ export default function VerifyScreen() {
           disabled={code.length < CODE_LENGTH}
         />
       )}
-
-      <View style={styles.row}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canResend }}
-          onPress={onResend}
-          disabled={!canResend}
-          hitSlop={8}
-          style={styles.link}
-        >
-          <Icon
-            name="refresh"
-            size={16}
-            color={canResend ? brandColors.sunsetCoral : graphiteColors.textMuted}
-          />
-          <Text style={[styles.linkText, !canResend && styles.linkTextMuted]}>
-            {resending
-              ? "Sending…"
-              : secondsLeft > 0
-                ? `Resend code in 0:${String(secondsLeft).padStart(2, "0")}`
-                : "Resend code"}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => goBack("/(auth)/phone")}
-          hitSlop={8}
-          style={styles.link}
-        >
-          <Icon name="create-outline" size={16} color={brandColors.sunsetCoral} />
-          <Text style={styles.linkText}>Change number</Text>
-        </Pressable>
-      </View>
-      {secondsLeft <= 0 ? <ContactNorte compact /> : null}
     </AuthShell>
   );
 }
