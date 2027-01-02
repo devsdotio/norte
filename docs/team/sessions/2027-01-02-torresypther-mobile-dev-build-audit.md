@@ -51,8 +51,6 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
 
 ## Not done / loose ends
 - Open findings are in the report.
-- Uncommitted edits in `apps/mobile/src/features/map/` (`NorteMap.tsx`, `native-map.ts`, `native-map.test.ts`) appeared during
-  the Home card work and were not made in it. Left as they are; the last checks ran with them in place.
 - Nothing was tried on a phone; no build was started. The header, Activity, Services, Home strip, rider distance and Home card changes were looked at in a browser only.
 - Studied a food delivery app demo for UI ideas (facebook.com/reel/1800081915460012); no code changed. Suggested for the
   errand tracker: rider distance and rider card (built on `xyp/tracker-rider-card-motion`); not started: the amount on
