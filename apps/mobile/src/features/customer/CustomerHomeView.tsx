@@ -50,6 +50,7 @@ import { DeliverySection, type DeliverySectionProps } from "./DeliverySection";
 import { PromoCodeField } from "./PromoCodeField";
 import { BudgetRequestCard, type BudgetRequestCardProps } from "./BudgetRequestCard";
 import { ErrandTracker } from "./ErrandTracker";
+import type { ActiveRider } from "./RiderCard";
 import { ProblemReportCard, type ProblemPhotoDraft } from "./ProblemReportCard";
 import { RateRiderCard } from "./RateRiderCard";
 import { RiderPicker, type FastestRiderProps } from "./RiderPicker";
@@ -139,8 +140,8 @@ export type CustomerHomeViewProps = {
   onOpenDropoffPhoto?: () => void;
   /** ADR-050/051: the handoff code and when the rider said "I'm here". */
   handoff?: { code: string | null; arrivedAt: string | null } | null;
-  /** The rider's short name while they do this errand (ADR-045). */
-  riderName?: string | null;
+  /** The rider's short name (ADR-045) and rating while they do this errand. */
+  rider?: ActiveRider | null;
   /** F9.1: the voucher on the open errand. */
   errandVoucher?: { kind: VoucherKind; discountCentavos: number } | null;
   /** F9.1: the voucher's cut of a given rider fee, for the rider picker. */
@@ -270,7 +271,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       handoff={p.handoff}
       voucher={p.errandVoucher}
       cancelReason={p.cancelReason ?? null}
-      riderName={p.riderName}
+      rider={p.rider}
       afterStatus={
         p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state || p.problem?.state) ? (
           <View key={p.errand.id} style={{ gap: space.md }}>

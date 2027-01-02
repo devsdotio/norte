@@ -16,6 +16,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { NorteArt, type ArtName } from "@/components/art";
 import {
   Card,
+  Crossfade,
+  FadeIn,
   Icon,
   IconTile,
   KitButton,
@@ -25,17 +27,19 @@ import {
   space,
   type,
 } from "@/components/kit";
-import { MessageButton } from "@/features/chat/MessageButton";
 import { ContactNorte } from "@/features/shared/ContactNorte";
 import { ErrandItemPhotos } from "@/features/shared/ItemPhotos";
 import type { ErrandReceiptRow } from "@/lib/errand-receipts";
 import type { ErrandRow } from "@/lib/errands";
+import { useRiderPosition } from "@/lib/rider-tracking";
+import { riderDistanceLabel, type TrackingView } from "@/lib/rider-tracking-core";
 import { useNow } from "@/lib/use-now";
 import { discountLabel } from "@/lib/voucher-labels";
 
 import { peso, statusLabel, trackStepFor, trackStepsFor } from "./catalog";
 import { clock } from "./RiderPicker";
 import { HandoffCodeCard } from "./HandoffCodeCard";
+import { RiderCard, type ActiveRider } from "./RiderCard";
 import { RiderLiveMap } from "./RiderLiveMap";
 
 /** F5.3: the errand map (store, drop-off and, once on the way, the rider) from a rider's yes until delivery. */
@@ -70,8 +74,8 @@ type ErrandTrackerProps = {
   handoff?: { code: string | null; arrivedAt: string | null } | null;
   /** F9.1: the customer's voucher on this errand; Norte pays it, so it comes off the delivery fee at the door. */
   voucher?: { kind: VoucherKind; discountCentavos: number } | null;
-  /** The rider's verified short name, once they accepted (ADR-045); null until known. */
-  riderName?: string | null;
+  /** The rider's verified short name (ADR-045) and rating, once they accepted; null until known. */
+  rider?: ActiveRider | null;
   /** F7.4: why it was cancelled (ops' reason, or the no-rider timeout); null when there is nothing to say. */
   cancelReason?: string | null;
 };
@@ -91,8 +95,10 @@ export function ErrandTracker({
   handoff,
   voucher,
   cancelReason,
-  riderName,
+  rider,
 }: ErrandTrackerProps) {
+  const showMap = MAP_STATUSES.includes(errand.status) && (errand.pickupPoint != null || errand.dropoffPoint != null);
+  const { view, mode } = useRiderPosition(showMap ? errand : null);
   const discount = Math.min(voucher?.discountCentavos ?? 0, errand.deliveryFeeCentavos);
   const deliveryDue = errand.deliveryFeeCentavos - discount;
   const goods = receipt ? receipt.goodsTotalCentavos : errand.estimatedGoodsCentavos;
@@ -131,25 +137,22 @@ export function ErrandTracker({
       />
     ) : null;
 
+  const status = doorView === "at_door" ? "At your door" : statusLabel(errand.status);
+
   return (
     <View style={{ gap: space.md }}>
       {/* At the door, the code and the amount come first: it is the one thing the customer needs now. */}
-      {doorView === "at_door" ? codeCard : null}
+      {doorView === "at_door" ? <FadeIn>{codeCard}</FadeIn> : null}
       <Card tone="blue" style={styles.tracker}>
         <View style={styles.head}>
           <View style={styles.headText}>
             <Text style={styles.kicker}>Errand status</Text>
-            <Text accessibilityLiveRegion="polite" style={styles.status}>
-              {doorView === "at_door" ? "At your door" : statusLabel(errand.status)}
-            </Text>
-            {riderName ? (
-              <View style={styles.meta} accessible accessibilityLabel={`Your rider: ${riderName}`}>
-                <Icon name="bicycle" size={14} color={color.white} />
-                <Text style={styles.metaText} numberOfLines={1}>
-                  {riderName}
-                </Text>
-              </View>
-            ) : null}
+            <Crossfade id={status}>
+              <Text accessibilityLiveRegion="polite" style={styles.status}>
+                {status}
+              </Text>
+            </Crossfade>
+            {doorView === "at_door" ? null : <RiderDistance errand={errand} view={view} />}
             <View style={styles.meta}>
               <Icon name="location-outline" size={14} color={color.white} />
               <Text style={styles.metaText} numberOfLines={1}>
@@ -157,7 +160,11 @@ export function ErrandTracker({
               </Text>
             </View>
           </View>
-          {art ? <NorteArt key={art} name={art} size={112} loop={art !== "delivered"} label="" /> : null}
+          {art ? (
+            <Crossfade id={art}>
+              <NorteArt key={art} name={art} size={112} loop={art !== "delivered"} label="" />
+            </Crossfade>
+          ) : null}
         </View>
         {confirmBy ? <ConfirmCountdown expiresAt={confirmBy} /> : null}
         {cancelled && cancelReason ? (
@@ -168,6 +175,7 @@ export function ErrandTracker({
         {cancelled ? null : (
           <View style={{ marginTop: space.xl }}>
             <StepProgress
+              live
               tone="blue"
               steps={trackStepsFor(errand.kind)}
               // Delivered: every step is done, the last one included.
@@ -177,8 +185,15 @@ export function ErrandTracker({
         )}
       </Card>
 
-      {MAP_STATUSES.includes(errand.status) && (errand.pickupPoint || errand.dropoffPoint) ? (
-        <RiderLiveMap errand={errand} />
+      {showMap ? (
+        <FadeIn>
+          <RiderLiveMap errand={errand} view={view} mode={mode} />
+        </FadeIn>
+      ) : null}
+      {isChatOpen(errand.status) ? (
+        <FadeIn>
+          <RiderCard errandId={errand.id} rider={rider ?? null} />
+        </FadeIn>
       ) : null}
 
       {afterStatus}
@@ -216,11 +231,6 @@ export function ErrandTracker({
           value={peso(centavosToPhp(dueAtDoor))}
         />
 
-        {isChatOpen(errand.status) ? (
-          <View style={{ marginTop: space.lg }}>
-            <MessageButton errandId={errand.id} />
-          </View>
-        ) : null}
         {receipt || canCancel || onOpenDropoffPhoto ? (
           <View style={styles.actions}>
             {receipt ? (
@@ -256,6 +266,21 @@ export function ErrandTracker({
         {contactNorte ? <ContactNorte /> : null}
       </Card>
     </View>
+  );
+}
+
+/** How far the rider still is, under the status. Its own component: the clock ticks here, not in the whole tracker. */
+function RiderDistance({ errand, view }: { errand: ErrandRow; view: TrackingView }) {
+  const now = useNow(view.state === "live");
+  const label = riderDistanceLabel(errand, view, now);
+  if (!label) return null;
+  return (
+    <FadeIn style={styles.meta}>
+      <Icon name="navigate" size={14} color={color.white} />
+      <Crossfade id={label} style={{ flex: 1 }}>
+        <Text style={styles.distance}>{label}</Text>
+      </Crossfade>
+    </FadeIn>
   );
 }
 
@@ -299,6 +324,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.xs,
     marginTop: space.sm,
+  },
+  distance: {
+    ...type.label,
+    color: color.white,
   },
   metaText: {
     ...type.caption,

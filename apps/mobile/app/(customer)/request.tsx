@@ -29,6 +29,7 @@ import { AppState, Linking } from "react-native";
 
 import { CATEGORIES } from "@/features/customer/catalog";
 import { riderLostMessage } from "@/features/customer/rider-lost";
+import type { ActiveRider } from "@/features/customer/RiderCard";
 import { CustomerHomeView } from "@/features/customer/CustomerHomeView";
 import type { DraftItemPhoto, DropoffSource } from "@/features/customer/order/OrderSteps";
 import {
@@ -946,14 +947,20 @@ export default function PabiliRequestScreen() {
     created && isErrandOpen(created.status) && created.status !== ErrandStatus.AwaitingRider && created.status !== ErrandStatus.AwaitingConfirm
       ? (created.riderId ?? null)
       : null;
-  const [activeRider, setActiveRider] = useState<{ riderId: string; name: string } | null>(null);
+  const [activeRider, setActiveRider] = useState<({ riderId: string } & ActiveRider) | null>(null);
   useEffect(() => {
     if (!activeRiderId) return;
     let live = true;
-    void fetchSukiStates([activeRiderId]).then((states) => {
-      const name = states.get(activeRiderId)?.shortName;
-      if (live && name) setActiveRider({ riderId: activeRiderId, name });
-    });
+    void Promise.all([fetchSukiStates([activeRiderId]), fetchRiderRatingSummaries([activeRiderId])]).then(
+      ([states, ratings]) => {
+        if (!live) return;
+        setActiveRider({
+          riderId: activeRiderId,
+          name: states.get(activeRiderId)?.shortName ?? null,
+          rating: ratings.get(activeRiderId) ?? null,
+        });
+      },
+    );
     return () => {
       live = false;
     };
@@ -1418,7 +1425,7 @@ export default function PabiliRequestScreen() {
         onOpenReceipt={() => void onOpenReceipt()}
         onOpenDropoffPhoto={dropoffProof ? () => void onOpenDropoffPhoto() : undefined}
         handoff={handoff && created && handoff.errandId === created.id ? handoff : null}
-        riderName={activeRiderId && activeRider?.riderId === activeRiderId ? activeRider.name : null}
+        rider={activeRiderId && activeRider?.riderId === activeRiderId ? activeRider : null}
         onSelectRider={(id) => void onSelectRider(id)}
         onReloadRiders={() => created && void loadRiders(created)}
         fastest={

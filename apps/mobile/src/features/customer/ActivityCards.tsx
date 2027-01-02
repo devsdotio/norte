@@ -28,7 +28,7 @@ export function LiveErrandCard({ errand, onOpen }: { errand: ActivityErrand; onO
         </View>
         <Icon name="chevron-forward" size={20} color={color.white} />
       </View>
-      <StepProgress tone="blue" steps={trackStepsFor(errand.kind)} current={trackStepFor(errand.status)} />
+      <StepProgress live tone="blue" steps={trackStepsFor(errand.kind)} current={trackStepFor(errand.status)} />
     </Card>
   );
 }

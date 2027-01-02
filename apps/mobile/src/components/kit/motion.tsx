@@ -1,11 +1,13 @@
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { uiMotion } from "@norte/shared";
 import {
   AccessibilityInfo,
   Animated,
   Easing,
   Platform,
+  StyleSheet,
+  View,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
@@ -136,6 +138,60 @@ export function FadeIn({
   );
 }
 
+/**
+ * Swaps what it shows in place: when `id` changes, the old content fades out over the new one fading in, so a status
+ * or a number changes without a jump. The old one is gone by halfway, so two texts are never both readable. The new
+ * content sets the size. Same `id`: children just update.
+ */
+export function Crossfade({
+  id,
+  children,
+  style,
+}: {
+  id: string;
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const reduce = useReducedMotion();
+  const [progress] = useState(() => new Animated.Value(1));
+  const last = useRef({ id, node: children });
+  const [leaving, setLeaving] = useState<React.ReactNode>(null);
+
+  // Every render: remembers the content on screen, so it can fade out when the next one has another id.
+  useLayoutEffect(() => {
+    const previous = last.current;
+    last.current = { id, node: children };
+    if (previous.id === id || reduce) return;
+    setLeaving(previous.node);
+    progress.setValue(0);
+    Animated.timing(progress, {
+      toValue: 1,
+      duration: DURATION.base,
+      easing: EASE_IN_OUT,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) setLeaving(null);
+    });
+  });
+  useEffect(() => () => progress.stopAnimation(), [progress]);
+
+  return (
+    <View style={style}>
+      <Animated.View style={{ opacity: progress }}>{children}</Animated.View>
+      {leaving ? (
+        <Animated.View
+          aria-hidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          style={[styles.leaving, { opacity: progress.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0, 0] }) }]}
+        >
+          {leaving}
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+}
+
 /** Press feedback: the surface sinks slightly, then springs back. */
 export function usePressDepth({ sink = uiMotion.press.sink }: { sink?: number } = {}) {
   const reduce = useReducedMotion();
@@ -178,3 +234,12 @@ export function usePulse(active: boolean, period: number = uiMotion.pulse) {
 
   return value;
 }
+
+const styles = StyleSheet.create({
+  leaving: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+});

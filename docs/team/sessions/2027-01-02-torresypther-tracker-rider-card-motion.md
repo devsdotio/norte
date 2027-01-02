@@ -1,0 +1,38 @@
+---
+date: 2027-01-02
+dev: torresypther
+agent: claude-code
+branch: xyp/tracker-rider-card-motion
+features: [F5.3, F5.6, F7.3]
+---
+
+# Errand tracker: rider distance, rider card, motion
+
+## Goal
+Show how far the rider is and who they are, and bring over the motion of a food delivery demo
+(facebook.com/reel/1800081915460012) where Norte did not have it yet.
+
+## Done
+- `riderDistanceLabel` in `rider-tracking-core.ts`: to the drop-off while on the way, to the store or pickup before that.
+- `RiderCard.tsx`: name, rating (`rider_rating_summaries`, only from 5 ratings) and a round chat button with the unread
+  count. It replaces the name line in the blue card and the wide "Message your rider" button below the prices.
+- `useRiderPosition` is called once in `ErrandTracker.tsx` and passed to `RiderLiveMap.tsx`: still one poll per 15 s.
+- Kit: `Crossfade` (status, drawing, distance); `StepProgress` check pops in, and `live` adds a breathing ring to the
+  current step (tracker and Activity cards). Map, rider card and door card rise in with the existing `FadeIn`.
+- No migration, no Edge Function, no new env variable.
+
+## Decisions
+- The distance is a straight line, so it says "About", is rounded to 50 m and never shown as minutes.
+- It hides when the last fix is over 90 s old or the last ask failed (a rider standing still sends about once a minute).
+- Left out from the demo: items flying to the bag (no bag here), step lines that fill with time (would be made up),
+  cards closing by height (needs layout animation off the native driver).
+
+## Not done / loose ends
+- Not tried on a phone. Seen in a browser with a prototype errand, 375 px wide, normal and reduced motion.
+- No call button: the customer is not given the rider's number.
+
+## Verification
+- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors, 244 of 245 warnings), `test` (671 pass, 3 new).
+
+## For Rendyll
+- Built on #193; merge that one first.

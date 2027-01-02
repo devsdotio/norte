@@ -7,18 +7,16 @@ import { NorteMap } from "@/features/map/NorteMap";
 import type { MapPin } from "@/features/map/map-html";
 import { PinKey } from "@/features/map/PinKey";
 import type { ErrandRow } from "@/lib/errands";
-import { trackingCaption } from "@/lib/rider-tracking-core";
-import { useRiderPosition } from "@/lib/rider-tracking";
+import { trackingCaption, type TrackingMode, type TrackingView } from "@/lib/rider-tracking-core";
 
 /** One id for the whole visit: the native map and the WebView both move a pin with the same id in place. */
 const RIDER_PIN_ID = "rider:live";
 
 /**
  * F5.3 — the customer's errand on a map: the store / pickup, the drop-off and, while the rider is on the way, the
- * rider, polled every 15 s (`useRiderPosition`). The map loads once per visit; only the rider pin moves.
+ * rider, polled every 15 s (`useRiderPosition`, asked once by the tracker). The map loads once per visit; only the rider pin moves.
  */
-export function RiderLiveMap({ errand }: { errand: ErrandRow }) {
-  const { view, mode } = useRiderPosition(errand);
+export function RiderLiveMap({ errand, view, mode }: { errand: ErrandRow; view: TrackingView; mode: TrackingMode }) {
   const waitingForPickup = errand.kind === RequestKind.Padeliver && errand.status === ErrandStatus.Confirmed;
 
   // Ticks the "Updated Xs ago" line between polls (only while there is a fix to age).
