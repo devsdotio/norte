@@ -12,7 +12,7 @@ features: [F1.12, F2.1, F2.8, F5.3, F5.6]
 Audit the mobile app in passes and fix what would break a phone test of a new development build.
 
 ## Done
-- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9`, `d697230`, `522e6f5`, `3055c23` and `78d9e0c`.
+- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9`, `d697230`, `522e6f5`, `3055c23`, `78d9e0c` and `6fc6c86`.
 - Report, build steps and phone test: `docs/team/AUDIT-2027-01-02-mobile.md`.
 - App lock: `auth-context.tsx`, `app-lock-context.tsx`, `app-lock-store.ts`, `set-pin.tsx`, `LockScreen.tsx`.
 - Orders are placed once when a reply is lost: `errands.ts` (`placeErrand`).
@@ -35,6 +35,8 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
   `fetchOpenCustomerErrands`, `LiveErrandCard compact`. Live updates only while one is open and Home is on screen.
 - The errand map says how far the rider is from where they're heading ("About 1.2 km from your drop-off"):
   `riderDistanceLabel` in `rider-tracking-core.ts`. Straight line, no minutes; nothing while the rider shops.
+- Home's floating "Riders ready now" card is shorter (one-line hint, shorter wording) and enters as a circle that springs
+  open to both sides: new `SpreadIn.tsx`, used by `HomeMapReady`. Native driver only; already open with reduced motion.
 - No migration, no Edge Function, no new env variable.
 
 ## Decisions
@@ -46,7 +48,7 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
 
 ## Not done / loose ends
 - Open findings are in the report.
-- Nothing was tried on a phone; no build was started. The header, Activity, Services, Home strip and rider distance changes were looked at in a browser only.
+- Nothing was tried on a phone; no build was started. The header, Activity, Services, Home strip, rider distance and Home card changes were looked at in a browser only.
 - Studied a food delivery app demo for UI ideas (facebook.com/reel/1800081915460012); no code changed. Suggested for the
   errand tracker: rider distance and rider card (built on `xyp/tracker-rider-card-motion`); not started: the amount on
   the final order button (check the button first), and named waiting steps.

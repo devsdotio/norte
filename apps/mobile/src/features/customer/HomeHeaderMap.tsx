@@ -14,6 +14,8 @@ import type { CustomerAddress } from "@/lib/customer-address";
 import { pickHomeMapCenter } from "@/lib/home-map-center";
 import { readGrantedPosition } from "@/lib/rider-location";
 
+import { SpreadIn } from "./SpreadIn";
+
 /**
  * The customer Home header is a live map of riders around the customer's place (approximate: ~250 m cells of 2+
  * riders, no ids). `HomeMapLayer` fills the whole header behind its content (AppHeader `background`). Floating above
@@ -270,13 +272,17 @@ export function HomeMapReady({
   const hint = choosing
     ? "Pick a service to start."
     : live
-      ? "One near you can head out right away."
+      ? "One can head out now."
       : summary
-        ? "Riders come online through the day."
-        : "Looking around your place…";
+        ? "Check back in a while."
+        : "Looking near you…";
   return (
     // A capsule while closed; softer corners once it opens to list the services.
-    <View style={[styles.ready, choosing ? styles.readyOpen : styles.readyClosed]}>
+    <SpreadIn
+      radius={choosing ? radius.xl : radius.pill}
+      style={styles.ready}
+      contentStyle={[styles.readyContent, !choosing && styles.readyClosed]}
+    >
       {choosing ? (
         <View style={styles.services}>
           {HOME_SERVICES.map((svc) => {
@@ -318,10 +324,10 @@ export function HomeMapReady({
           <Icon name="flash" size={18} color={color.white} />
         </View>
         <View style={styles.readyText}>
-          <Text style={styles.readyTitle} numberOfLines={2} maxFontSizeMultiplier={1.2}>
+          <Text style={styles.readyTitle} numberOfLines={1} maxFontSizeMultiplier={1.2}>
             {title}
           </Text>
-          <Text style={styles.readyHint} numberOfLines={2} maxFontSizeMultiplier={1.2}>
+          <Text style={styles.readyHint} numberOfLines={1} maxFontSizeMultiplier={1.2}>
             {hint}
           </Text>
         </View>
@@ -345,7 +351,7 @@ export function HomeMapReady({
           )}
         </Pressable>
       </View>
-    </View>
+    </SpreadIn>
   );
 }
 
@@ -467,19 +473,17 @@ const styles = StyleSheet.create({
     boxShadow: edge,
   },
   ready: {
-    gap: space.md,
-    padding: space.md,
     // Clear of the round Services button that rises out of the tab bar.
     marginBottom: space.xl,
-    backgroundColor: color.white,
-    boxShadow: edge,
+  },
+  readyContent: {
+    gap: space.md,
+    padding: space.md,
   },
   readyClosed: {
-    borderRadius: radius.pill,
-    paddingLeft: space.md,
-  },
-  readyOpen: {
-    borderRadius: radius.xl,
+    paddingVertical: space.sm,
+    // Centres the icon in the circle the bar opens from.
+    paddingLeft: space.sm + 2,
   },
   readyRow: {
     flexDirection: "row",
