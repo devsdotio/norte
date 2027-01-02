@@ -67,6 +67,8 @@ export default function RiderDocumentsScreen() {
   const [profile, setProfile] = useState<RiderProfileRow | null>(null);
   const [uploaded, setUploaded] = useState<KycDocKind[]>([]);
   const [busyKind, setBusyKind] = useState<KycDocKind | null>(null);
+  // Photos that couldn't be sent (no signal), to send again without taking them again.
+  const [unsent, setUnsent] = useState<Partial<Record<KycDocKind, { uri: string; mimeType: string }>>>({});
   const [consent, setConsentState] = useState(draft.get().consent ?? false);
   const [error, setErrorText] = useState<string | null>(null);
   // A new object per error: the message is at the top, so the same one again is scrolled to as well.
@@ -133,6 +135,11 @@ export default function RiderDocumentsScreen() {
     }
 
     setError(null);
+    const kept = unsent[kind];
+    if (kept) {
+      await savePhoto(kind, kept);
+      return;
+    }
     const picked = await withCapture(
       { key: "kyc:documents", route: "/(rider)/onboarding/documents", draft: { kind }, maxEdge: KYC_PHOTO_MAX_EDGE_PX },
       () => captureKycPhoto(kind),
@@ -149,6 +156,7 @@ export default function RiderDocumentsScreen() {
 
   async function savePhoto(kind: KycDocKind, picked: { uri: string; mimeType: string }) {
     setBusyKind(kind);
+    setUnsent((prev) => ({ ...prev, [kind]: picked }));
 
     if (!profile?.kycConsentAt) {
       const consentResult = await acceptKycConsent();
@@ -165,6 +173,7 @@ export default function RiderDocumentsScreen() {
       mimeType: picked.mimeType,
     });
     setBusyKind(null);
+    if (!result.notSent) setUnsent((prev) => ({ ...prev, [kind]: undefined }));
 
     if (result.error) {
       setError(result.error);
@@ -262,6 +271,8 @@ export default function RiderDocumentsScreen() {
                   right={
                     loading ? (
                       <ActivityIndicator color={color.blue} />
+                    ) : unsent[kind] ? (
+                      <StatusPill tone="coral" icon="cloud-upload-outline" label="Send again" />
                     ) : done ? (
                       <StatusPill tone="muted" label="Retake" />
                     ) : (

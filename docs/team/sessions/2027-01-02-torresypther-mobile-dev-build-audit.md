@@ -12,7 +12,7 @@ features: [F1.12, F2.1, F2.8, F5.3, F5.6]
 Audit the mobile app in passes and fix what would break a phone test of a new development build.
 
 ## Done
-- PR #193 to `staging` (open).
+- PR #193 to `staging` (open), commits `b98b83f` and `62b8ea9`.
 - Report, build steps and phone test: `docs/team/AUDIT-2027-01-02-mobile.md`.
 - App lock: `auth-context.tsx`, `app-lock-context.tsx`, `app-lock-store.ts`, `set-pin.tsx`, `LockScreen.tsx`.
 - Orders are placed once when a reply is lost: `errands.ts` (`placeErrand`).
@@ -22,6 +22,8 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
   `.claude/worktrees/` and `docs/graph/`, which EAS would otherwise upload from Windows.
 - Photos and drafts survive Android closing the app behind the camera or gallery: new `capture-recovery.ts` and
   `CaptureRecovery.tsx`, used by both order forms, problem reports, chat, receipts, drop-off photos and registration.
+- Failed drop-off, ID and unit photo uploads keep the photo and offer to send it again: `jobs.tsx`, `ActiveJobCard.tsx`,
+  `documents.tsx`, `vehicle.tsx`; `uploadKycDocument` returns `notSent` when no answer came back.
 - No migration, no Edge Function, no new env variable.
 
 ## Decisions
@@ -36,9 +38,9 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
 - Nothing was tried on a phone; no build was started.
 
 ## Verification
-- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (661 pass), `bundle:check` pass.
+- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (665 pass), `bundle:check` pass.
 - `@norte/shared` tests: 794 pass, run before the changes; that package was not touched.
-- New tests: `fetch-timeout`, `place-errand`, `remember-last`, `capture-recovery`, one case in `app-lock-store`.
+- New tests: `fetch-timeout`, `place-errand`, `remember-last`, `capture-recovery`, `kyc-upload-retry`, one case in `app-lock-store`.
 
 ## For Rendyll
 - The app status address answers 404 (`DEPLOYMENT_NOT_FOUND`).

@@ -127,6 +127,8 @@ export default function RiderVehicleScreen() {
   // color off this photo instead of the rider typing them.
   const [photo, setPhoto] = useState<RiderKycDocumentRow | null>(null);
   const [capturing, setCapturing] = useState(false);
+  // A photo that couldn't be sent (no signal), to send again without taking it again.
+  const [unsent, setUnsent] = useState<{ uri: string; mimeType: string } | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -204,6 +206,10 @@ export default function RiderVehicleScreen() {
       return;
     }
     setError(null);
+    if (unsent) {
+      await savePhoto(unsent);
+      return;
+    }
     // The license number stays off the phone's storage, like every ID number (`OnboardingDraft`).
     const picked = await withCapture(
       {
@@ -231,6 +237,7 @@ export default function RiderVehicleScreen() {
       fileUri: picked.uri,
       mimeType: picked.mimeType,
     });
+    setUnsent(result.notSent ? picked : null);
     if (result.error) {
       setCapturing(false);
       setError(result.error);
@@ -434,6 +441,8 @@ export default function RiderVehicleScreen() {
             right={
               capturing ? (
                 <ActivityIndicator color={color.blue} />
+              ) : unsent ? (
+                <StatusPill tone="coral" icon="cloud-upload-outline" label="Send again" />
               ) : photoDone ? (
                 <StatusPill tone="muted" label="Retake" />
               ) : (

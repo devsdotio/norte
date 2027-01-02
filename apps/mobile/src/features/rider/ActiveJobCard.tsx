@@ -95,6 +95,8 @@ export type SellerProofView = {
 export type DropoffForm = {
   photoTaken: boolean;
   onTake: () => void;
+  /** Set when the last photo couldn't be saved: sends that same photo. */
+  onSendAgain?: () => void;
   busy: boolean;
 };
 
@@ -306,14 +308,34 @@ export function ActiveJobCard({
           <Text style={styles.stageHint}>
             Photograph the items at the door, without faces. It&apos;s needed before you collect.
           </Text>
-          <KitButton
-            variant={dropoff.photoTaken ? "outline" : mainVariant}
-            icon={dropoff.photoTaken ? "checkmark-circle" : "camera-outline"}
-            label={dropoff.photoTaken ? "Photo saved. Retake it" : "Take drop-off photo"}
-            onPress={dropoff.onTake}
-            loading={dropoff.busy}
-            disabled={dropoff.busy || locked}
-          />
+          {dropoff.onSendAgain ? (
+            <View style={{ gap: space.sm }}>
+              <KitButton
+                variant={mainVariant}
+                icon="cloud-upload-outline"
+                label="Send photo again"
+                onPress={dropoff.onSendAgain}
+                loading={dropoff.busy}
+                disabled={dropoff.busy || locked}
+              />
+              <KitButton
+                variant="outline"
+                icon="camera-outline"
+                label="Take a new photo"
+                onPress={dropoff.onTake}
+                disabled={dropoff.busy || locked}
+              />
+            </View>
+          ) : (
+            <KitButton
+              variant={dropoff.photoTaken ? "outline" : mainVariant}
+              icon={dropoff.photoTaken ? "checkmark-circle" : "camera-outline"}
+              label={dropoff.photoTaken ? "Photo saved. Retake it" : "Take drop-off photo"}
+              onPress={dropoff.onTake}
+              loading={dropoff.busy}
+              disabled={dropoff.busy || locked}
+            />
+          )}
           <StageTitle icon="cash-outline" next>Cash at the door</StageTitle>
           {settle.dueCentavos == null ? (
             // A rider-fronted Pabili whose receipt total isn't read: fees alone would be too little to collect.

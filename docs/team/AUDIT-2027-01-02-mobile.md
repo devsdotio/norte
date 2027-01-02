@@ -31,7 +31,8 @@ in the repo (the hosted database was not compared).
 **Worth doing before the pilot**
 1. ~~Photos and the order draft are lost if Android kills Norte behind the camera.~~ Fixed 2027-01-02
    (`capture-recovery.ts`): the same form reopens with its draft and photo. Check on a phone, step 13.
-2. A failed drop-off or ID photo upload has to be retaken; only receipts keep the photo.
+2. ~~A failed drop-off or ID photo upload has to be retaken.~~ Fixed 2027-01-02: the photo is kept and can be sent
+   again while Norte stays open. Check on a phone, step 14.
 3. Camera refused twice during rider registration: no "Open settings".
 4. Rider Unit step has no Try again after a failed load (`onboarding/vehicle.tsx`).
 5. Sign out has no confirmation, even during a job (`rider-account.tsx`, `account.tsx`).
@@ -96,3 +97,7 @@ unminified code from the computer and shows raw server errors on purpose.
 13. Open the camera from a half-filled Shop order, run `adb shell am kill com.norte`, then take the photo. Norte
     restarts, asks the PIN and reopens the order with the text and the photo. Repeat for a receipt, a drop-off photo,
     an ID photo and a chat photo. Use a `preview` build if the development build opens its launcher instead.
+
+**Photo with no signal** (rider)
+14. In airplane mode take an ID photo, the unit photo and a drop-off photo. Each keeps the photo; turn signal on and
+    tap Send again (Send photo again on the job).

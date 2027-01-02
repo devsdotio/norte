@@ -69,6 +69,8 @@ export default function RiderJobsScreen() {
   const [detailsAttempt, setDetailsAttempt] = useState(0);
   // ADR-031: drop-off photo per job, and pins already reported (`${id}:${pin}`).
   const [dropoffTaken, setDropoffTaken] = useState<Record<string, boolean>>({});
+  // Drop-off photos that couldn't be saved, to send again without taking them again.
+  const [dropoffUnsent, setDropoffUnsent] = useState<Record<string, { uri: string; mimeType: string } | undefined>>({});
   const [dropoffBusyId, setDropoffBusyId] = useState<string | null>(null);
   const [pinReports, setPinReports] = useState<Set<string>>(new Set());
   const [pinJob, setPinJob] = useState<ErrandRow | null>(null);
@@ -319,7 +321,7 @@ export default function RiderJobsScreen() {
     editForm(job, { receiptAmount: "", receiptImage: null });
   }
 
-  /** ADR-031: the photo is saved as soon as it is taken; a retake replaces it. */
+  /** ADR-031: the photo is saved as soon as it is taken; a retake replaces it. One that fails to save is kept. */
   async function onTakeDropoff(job: ErrandRow) {
     setJobError(job.id, null);
     const capture = await withCapture(jobCapture(job, "dropoff"), () => captureCameraPhoto("the drop-off"));
@@ -332,6 +334,7 @@ export default function RiderJobsScreen() {
   }
 
   async function saveDropoff(job: ErrandRow, photo: { uri: string; mimeType: string }) {
+    setJobError(job.id, null);
     setDropoffBusyId(job.id);
     const result = await submitDropoffProof({
       errandId: job.id,
@@ -339,6 +342,7 @@ export default function RiderJobsScreen() {
       mimeType: photo.mimeType,
     });
     setDropoffBusyId(null);
+    setDropoffUnsent((prev) => ({ ...prev, [job.id]: result.error ? photo : undefined }));
     if (result.error) {
       haptics.error();
       setJobError(job.id, result.error);
@@ -562,6 +566,7 @@ export default function RiderJobsScreen() {
       dropoffFor={(job) => ({
         photoTaken: dropoffTaken[job.id] === true,
         onTake: () => void onTakeDropoff(job),
+        onSendAgain: dropoffUnsent[job.id] ? () => void saveDropoff(job, dropoffUnsent[job.id]!) : undefined,
         busy: dropoffBusyId === job.id,
       })}
       doorFor={door.doorFor}
