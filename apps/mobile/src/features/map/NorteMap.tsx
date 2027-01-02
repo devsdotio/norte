@@ -1,10 +1,9 @@
 import Constants, { ExecutionEnvironment } from "expo-constants";
-import { Platform, type StyleProp, type ViewStyle } from "react-native";
+import { Platform, TurboModuleRegistry, type StyleProp, type ViewStyle } from "react-native";
 import type { Ref } from "react";
 
 import type { MapPadding, MapPin, MapPoint } from "./map-html";
 import { chooseMapEngine } from "./native-map";
-import { NativeNorteMap } from "./NorteMapNative";
 import { WebViewNorteMap } from "./NorteMapWebView";
 
 export type NorteMapHandle = {
@@ -53,12 +52,17 @@ const engine = chooseMapEngine({
   os: Platform.OS,
   expoGo: Constants.executionEnvironment === ExecutionEnvironment.StoreClient,
   androidKeyConfigured,
+  nativeModule: TurboModuleRegistry.get("RNMapsAirModule") != null,
 });
+
+// Loaded only when used: importing react-native-maps throws in a build that does not contain it.
+const NativeNorteMap =
+  engine === "native" ? (require("./NorteMapNative") as typeof import("./NorteMapNative")).NativeNorteMap : null;
 
 /**
  * The app's map (amended ADR-035): the native map (Google's Maps SDK on Android, Apple Maps on iOS) in a build
  * that can draw it, else OpenFreeMap in a WebView (ADR-025). The web build uses `NorteMap.web.tsx`.
  */
 export function NorteMap(props: NorteMapProps) {
-  return engine === "native" ? <NativeNorteMap {...props} /> : <WebViewNorteMap {...props} />;
+  return NativeNorteMap ? <NativeNorteMap {...props} /> : <WebViewNorteMap {...props} />;
 }

@@ -12,12 +12,18 @@ import type { MapPin, MapPoint } from "./map-html";
 export type MapEngine = "native" | "webview";
 
 /**
- * Native when the build can draw it: not Expo Go (we don't control its key), and on Android only when the build was
+ * Native when the build can draw it: it contains react-native-maps (a build older than the library does not), it is
+ * not Expo Go (we don't control its key), and on Android only when the build was
  * made with a Google Maps key (without one the Google map is blank). iOS uses Apple Maps, which needs no key.
  * Anything else keeps the OpenFreeMap WebView (ADR-025), so a build without a key still has a working map.
  */
-export function chooseMapEngine(opts: { os: string; expoGo: boolean; androidKeyConfigured: boolean }): MapEngine {
-  if (opts.expoGo) return "webview";
+export function chooseMapEngine(opts: {
+  os: string;
+  expoGo: boolean;
+  androidKeyConfigured: boolean;
+  nativeModule: boolean;
+}): MapEngine {
+  if (opts.expoGo || !opts.nativeModule) return "webview";
   if (opts.os === "android") return opts.androidKeyConfigured ? "native" : "webview";
   if (opts.os === "ios") return "native";
   return "webview";

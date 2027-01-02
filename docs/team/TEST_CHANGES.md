@@ -9,6 +9,8 @@ only when the **behaviour it checks was deliberately changed**, never to make a 
 
 ## Log
 
+- 2027-01-02 · `apps/mobile/src/features/map/native-map.test.ts` · the four existing "chooseMapEngine" tests · input only: they now pass `nativeModule: true`, a new required option (does the installed build contain the native map); expected results unchanged.
+
 - 2026-12-30 · `supabase/tests/stores.test.sql` · helper `pg_temp.visible()` only (no assertion changed) · it now counts only stores created in the test's own transaction (`created_at >= now()`): on hosted, real ops-listed stores made checks 20–21 ("the customer sees listed stores…", "another customer does not see that pending store") fail with extra names. Behaviour checked is unchanged.
 
 - 2026-12-29 · `apps/mobile/src/lib/phone.test.ts` · "hides the middle digits" · the Code step now shows the whole number so a typo is easy to spot (auth audit); `maskPhoneE164` is replaced by `formatPhoneE164`, tested by "shows the whole number in groups".

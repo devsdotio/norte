@@ -12,7 +12,7 @@ features: [F1.12, F2.1, F2.8, F5.3, F5.6]
 Audit the mobile app in passes and fix what would break a phone test of a new development build.
 
 ## Done
-- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9`, `d697230`, `522e6f5`, `3055c23`, `78d9e0c` and `6fc6c86`.
+- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9`, `d697230`, `522e6f5`, `3055c23`, `78d9e0c`, `6fc6c86` and `946d832`.
 - Report, build steps and phone test: `docs/team/AUDIT-2027-01-02-mobile.md`.
 - App lock: `auth-context.tsx`, `app-lock-context.tsx`, `app-lock-store.ts`, `set-pin.tsx`, `LockScreen.tsx`.
 - Orders are placed once when a reply is lost: `errands.ts` (`placeErrand`).
@@ -37,6 +37,9 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
   `riderDistanceLabel` in `rider-tracking-core.ts`. Straight line, no minutes; nothing while the rider shops.
 - Home's floating "Riders ready now" card is shorter (one-line hint, shorter wording) and enters as a circle that springs
   open to both sides: new `SpreadIn.tsx`, used by `HomeMapReady`. Native driver only; already open with reduced motion.
+- Map screens no longer crash on a build older than `react-native-maps` (`'RNMapsAirModule' could not be found`): the
+  newest dev build is from 2026-12-27, the library came on 2026-12-28. `NorteMap.tsx` now loads the native map only when
+  the build contains it, else the WebView map; rule in `chooseMapEngine`. The native map needs a new build and the key.
 - No migration, no Edge Function, no new env variable.
 
 ## Decisions
@@ -48,17 +51,19 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
 
 ## Not done / loose ends
 - Open findings are in the report.
+- Uncommitted edits in `apps/mobile/src/features/map/` (`NorteMap.tsx`, `native-map.ts`, `native-map.test.ts`) appeared during
+  the Home card work and were not made in it. Left as they are; the last checks ran with them in place.
 - Nothing was tried on a phone; no build was started. The header, Activity, Services, Home strip, rider distance and Home card changes were looked at in a browser only.
 - Studied a food delivery app demo for UI ideas (facebook.com/reel/1800081915460012); no code changed. Suggested for the
   errand tracker: rider distance and rider card (built on `xyp/tracker-rider-card-motion`); not started: the amount on
   the final order button (check the button first), and named waiting steps.
 
 ## Verification
-- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (671 pass), `bundle:check` pass.
+- `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (672 pass), `bundle:check` pass.
 - `@norte/shared` tests: 794 pass, run before the changes; that package was not touched.
 - New tests: `fetch-timeout`, `place-errand`, `remember-last`, `capture-recovery`, `kyc-upload-retry`, `activity-list`, one case in `app-lock-store`.
 
 ## For Rendyll
 - The app status address answers 404 (`DEPLOYMENT_NOT_FOUND`).
-- Bump `version` in `app.config.ts` before the next preview or production build or `eas update`.
+- Bump `version` in `app.config.ts` (now `0.0.2` on torresypther's computer only, the repo still has `0.0.1`) before the next preview or production build or `eas update`.
 - Don't use one account on both developers' builds: its pushes fail (report, open item 7).

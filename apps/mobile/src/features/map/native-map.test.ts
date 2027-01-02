@@ -5,18 +5,22 @@ import { chooseMapEngine, cleanPins, deltaToZoom, fitFor, regionAround, zoomToDe
 
 describe("chooseMapEngine", () => {
   it("keeps the WebView in Expo Go on every platform", () => {
-    expect(chooseMapEngine({ os: "android", expoGo: true, androidKeyConfigured: true })).toBe("webview");
-    expect(chooseMapEngine({ os: "ios", expoGo: true, androidKeyConfigured: true })).toBe("webview");
+    expect(chooseMapEngine({ os: "android", expoGo: true, androidKeyConfigured: true, nativeModule: true })).toBe("webview");
+    expect(chooseMapEngine({ os: "ios", expoGo: true, androidKeyConfigured: true, nativeModule: true })).toBe("webview");
   });
   it("uses the native Google map on Android only when the build has a key", () => {
-    expect(chooseMapEngine({ os: "android", expoGo: false, androidKeyConfigured: true })).toBe("native");
-    expect(chooseMapEngine({ os: "android", expoGo: false, androidKeyConfigured: false })).toBe("webview");
+    expect(chooseMapEngine({ os: "android", expoGo: false, androidKeyConfigured: true, nativeModule: true })).toBe("native");
+    expect(chooseMapEngine({ os: "android", expoGo: false, androidKeyConfigured: false, nativeModule: true })).toBe("webview");
   });
   it("uses Apple Maps on iOS builds (no key needed)", () => {
-    expect(chooseMapEngine({ os: "ios", expoGo: false, androidKeyConfigured: false })).toBe("native");
+    expect(chooseMapEngine({ os: "ios", expoGo: false, androidKeyConfigured: false, nativeModule: true })).toBe("native");
+  });
+  it("keeps the WebView when the installed build has no native map module", () => {
+    expect(chooseMapEngine({ os: "android", expoGo: false, androidKeyConfigured: true, nativeModule: false })).toBe("webview");
+    expect(chooseMapEngine({ os: "ios", expoGo: false, androidKeyConfigured: true, nativeModule: false })).toBe("webview");
   });
   it("never picks native for other platforms", () => {
-    expect(chooseMapEngine({ os: "web", expoGo: false, androidKeyConfigured: true })).toBe("webview");
+    expect(chooseMapEngine({ os: "web", expoGo: false, androidKeyConfigured: true, nativeModule: true })).toBe("webview");
   });
 });
 
