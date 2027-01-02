@@ -176,6 +176,12 @@ export function AppScreen({
         : scrollY.interpolate({ inputRange: [0, collapseRange || 1], outputRange: [0, collapseRange], extrapolate: "clamp" }),
     [collapseRange, scrollY],
   );
+  // A page that scrolls, but too little to close its header, would stop with an empty band of it left: add the rest.
+  const [viewHeight, setViewHeight] = useState(0);
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const paddingBottom = (bottomBar ? 112 : space.xxxl + (collapsing ? TAB_BAR_CLEARANCE : 0)) + insets.bottom;
+  const scrollRoom = (headerHeight ?? 0) + bodyHeight + paddingBottom - viewHeight;
+  const closeRoom = collapseRange != null && scrollRoom > 0 ? Math.max(0, collapseRange - scrollRoom) : 0;
   const collapseStyle =
     collapseRange == null
       ? undefined
@@ -239,9 +245,8 @@ export function AppScreen({
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
           useNativeDriver: true,
         })}
-        contentContainerStyle={{
-          paddingBottom: (bottomBar ? 112 : space.xxxl + (collapsing ? TAB_BAR_CLEARANCE : 0)) + insets.bottom,
-        }}
+        onLayout={collapsing ? (e) => setViewHeight(e.nativeEvent.layout.height) : undefined}
+        contentContainerStyle={{ paddingBottom: paddingBottom + closeRoom }}
         refreshControl={
           onRefresh ? (
             <RefreshControl
@@ -255,7 +260,6 @@ export function AppScreen({
         {header ? (
           <Animated.View
             style={[styles.header, collapsing && styles.headerOnTop, headerStyle]}
-            renderToHardwareTextureAndroid
             onLayout={collapsing ? (e) => setHeaderHeight(e.nativeEvent.layout.height) : undefined}
           >
             <ScrollLockContext.Provider value={setScrollLocked}>
@@ -274,7 +278,14 @@ export function AppScreen({
           </Animated.View>
         ) : null}
         <RevealFieldContext.Provider value={revealField}>
-        <View ref={bodyRef} style={styles.body} onLayout={(e) => (bodyTop.current = e.nativeEvent.layout.y)}>
+        <View
+          ref={bodyRef}
+          style={styles.body}
+          onLayout={(e) => {
+            bodyTop.current = e.nativeEvent.layout.y;
+            if (collapsing) setBodyHeight(e.nativeEvent.layout.height);
+          }}
+        >
           {sections.map((child, i) =>
             i < ANIMATED_SECTIONS ? (
               <FadeIn

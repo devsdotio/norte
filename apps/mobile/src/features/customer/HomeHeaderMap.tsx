@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: 90,
-    backgroundImage: `linear-gradient(0deg, ${blue(0.85)} 0%, ${blue(0.4)} 60%, ${blue(0)} 100%)`,
+    backgroundImage: `linear-gradient(0deg, ${blue(1)} 0%, ${blue(0.4)} 60%, ${blue(0)} 100%)`,
   },
   live: {
     flexDirection: "row",

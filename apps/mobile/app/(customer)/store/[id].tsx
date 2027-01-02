@@ -10,6 +10,7 @@ import {
   BottomBar,
   Card,
   EmptyState,
+  HeaderCorners,
   Icon,
   KitButton,
   ListRow,
@@ -185,7 +186,10 @@ function StoreHeader({
     : styles.barHidden;
   return (
     <View>
-      <StoreBanner icon={icon} height={BANNER + insets.top} />
+      <View>
+        <StoreBanner icon={icon} height={BANNER + insets.top} />
+        <HeaderCorners />
+      </View>
       <View style={styles.logoWrap}>
         <View style={styles.logo}>
           <Text style={styles.logoText}>{name.charAt(0)}</Text>
@@ -196,11 +200,15 @@ function StoreHeader({
         pointerEvents="none"
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={[styles.bar, { height: PINNED + insets.top, paddingTop: insets.top }, stay, barIn]}
+        // Taller than the bar by its corners: Android clips a fading view to its own box.
+        style={[styles.bar, { height: PINNED + insets.top + radius.xl }, stay, barIn]}
       >
-        <Text style={styles.barTitle} numberOfLines={1} maxFontSizeMultiplier={1.4}>
-          {name}
-        </Text>
+        <View style={[styles.barFill, { height: PINNED + insets.top, paddingTop: insets.top }]}>
+          <Text style={styles.barTitle} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+            {name}
+          </Text>
+          <HeaderCorners />
+        </View>
       </Animated.View>
       <Animated.View style={[styles.topActions, { top: insets.top + space.md }, stay]}>
         <GlassButton icon="arrow-back" label="Back" onPress={onBack} />
@@ -244,12 +252,12 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 3,
+  },
+  barFill: {
     justifyContent: "center",
     paddingLeft: space.xl + TOUCH + space.md,
     paddingRight: space.xl,
     backgroundColor: color.blue,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
   },
   barHidden: {
     opacity: 0,
