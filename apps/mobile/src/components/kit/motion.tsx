@@ -279,9 +279,14 @@ export function Pop({ value, children, style }: { value: string | number; childr
   return <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>;
 }
 
-/** A photo that fades in over its placeholder colour once it has loaded, instead of popping in. */
+/** Photos already shown once: they don't fade again (e.g. when a sent message replaces the one being sent). */
+const shownPhotos = new Set<string>();
+
+/** A photo that fades in over its placeholder colour the first time it loads, instead of popping in. */
 export function FadeImage({ style, onLoad, ...rest }: ImageProps) {
-  const [loaded, setLoaded] = useState(false);
+  const { source } = rest;
+  const uri = source && typeof source === "object" && "uri" in source ? source.uri : undefined;
+  const [loaded, setLoaded] = useState(() => uri != null && shownPhotos.has(uri));
   const opacity = useGlide(loaded ? 1 : 0, DURATION.slow);
   return (
     <View style={[style as StyleProp<ViewStyle>, styles.photo]}>
@@ -290,6 +295,7 @@ export function FadeImage({ style, onLoad, ...rest }: ImageProps) {
           {...rest}
           style={StyleSheet.absoluteFill}
           onLoad={(e) => {
+            if (uri) shownPhotos.add(uri);
             setLoaded(true);
             onLoad?.(e);
           }}
@@ -346,10 +352,13 @@ const styles = StyleSheet.create({
   photo: {
     overflow: "hidden",
   },
+  // Cut to the new content's size, so an old second line never sits on what is below.
   leaving: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
+    bottom: 0,
+    overflow: "hidden",
   },
 });

@@ -236,6 +236,8 @@ export function ActiveJobCard({
 
       <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />
 
+      {/* Outside the shopping step, so the sheet can slide away after the receipt moves the job on. */}
+      {isPabili ? <ReceiptSheet job={job} receipt={receipt} budget={budget} error={error ?? null} locked={locked} /> : null}
       {isPabili && job.status === ErrandStatus.Purchasing ? (
         <View style={styles.stage}>
           <StageTitle icon="basket-outline">Shopping</StageTitle>
@@ -254,7 +256,6 @@ export function ActiveJobCard({
             loading={receipt.busy}
             disabled={receipt.busy || locked}
           />
-          <ReceiptSheet job={job} receipt={receipt} budget={budget} error={error ?? null} locked={locked} />
         </View>
       ) : job.status === ErrandStatus.InTransit && door.arrivedAt == null ? (
         // ADR-051: "I'm here" within 200 m of the pin tells the customer to get their code ready.

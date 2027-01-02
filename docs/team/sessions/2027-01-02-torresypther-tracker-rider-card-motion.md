@@ -40,9 +40,12 @@ Show how far the rider is and who they are, and bring over the motion of a food 
 
 ## Not done / loose ends
 - Not tried on a phone. Seen in a browser with a prototype errand, 375 px wide, normal and reduced motion.
-- App-wide motion: seen in a browser at 360 px on a demo page (since deleted) and on Home, Activity (empty), Messages,
-  Account, Services and the welcome gift. Not seen on their real screens: rider list, rider receipt sheet, filled Activity,
-  chat photos, the confetti inside the tracker.
+- App-wide motion: seen in a browser at 360 px on every screen it touches, in the prototype: tabs, Services, welcome gift,
+  order, rider list, tracker to delivered, chat photo, Activity with orders, rider receipt. Delivery and receipt also with
+  reduced motion. The prototype has no live updates, no Activity orders and no loadable photos, so the test browser added them.
+- Found there and fixed: a sent chat photo faded in twice; an old two-line status sat on the address for a moment; the receipt
+  sheet vanished after the swipe instead of sliding away (`ReceiptSheet` now sits outside the shopping step in `ActiveJobCard`).
+- Chat still shows the grey placeholder briefly when a photo finishes sending, while its private link loads (as before).
 - No call button: the customer is not given the rider's number.
 
 ## Verification
