@@ -13,6 +13,7 @@ import { PROTO_USER_ID } from "@/prototype/backend";
 import { PROTOTYPE_MODE, protoDelay } from "@/prototype/mode";
 
 import { appLockStore } from "./app-lock-store";
+import { clearCapture } from "./capture-recovery";
 import { pushRegistration } from "./push";
 import { stopRiderBackgroundLocation } from "./rider-background-location";
 import { fetchOwnRiderPresence, setRiderOnline } from "./rider-presence";
@@ -232,6 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (userId) await clearRecentOrders(userId);
       // So is the saved store directory (F2.7).
       if (userId) await clearStoreCache(userId);
+      if (userId) await clearCapture(userId);
       if (PROTOTYPE_MODE) {
         setSession(null);
         return;

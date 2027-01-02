@@ -17,7 +17,7 @@ import { useSwitchSide } from "@/lib/use-switch-side";
  * A rider tab is reached without stacking a second set of tabs, and a chat takes the place of the chat on screen;
  * anything else opens on top.
  */
-function openRoute(route: string, segments: readonly string[]) {
+export function openRoute(route: string, segments: readonly string[]) {
   if (isRiderTab(route)) openRiderTab(route, segments);
   else {
     const action = chatRouteAction(route, openChatErrandId());

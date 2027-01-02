@@ -18,6 +18,7 @@ import { overCapConfirmMessage } from "@/features/rider/over-cap";
 import { RiderJobsView, type JobsTab } from "@/features/rider/RiderJobsView";
 import { settleAmount, type ReceiptTotal } from "@/features/rider/settle-amount";
 import { useDoor } from "@/features/rider/use-door";
+import { useInterruptedCapture, withCapture } from "@/lib/capture-recovery";
 import { useRiderWork } from "@/features/rider/rider-work";
 import { usePastJobs } from "@/features/rider/use-past-jobs";
 import { pesoFromCentavos } from "@/features/shared/money";
@@ -201,10 +202,26 @@ export default function RiderJobsScreen() {
     setForms((prev) => ({ ...prev, [job.id]: { ...(prev[job.id] ?? EMPTY_FORM), ...change } }));
   }
 
+  // Android can close the app behind the camera: the job, its typed amounts and the photo come back here.
+  const jobCapture = (job: ErrandRow, step: "receipt" | "dropoff") => ({
+    key: "job",
+    route: "/(rider)/(tabs)/jobs",
+    draft: { errandId: job.id, step, form: formOf(job) },
+  });
+  useInterruptedCapture(active.length > 0 ? "job" : null, ({ draft, photo }) => {
+    const d = draft as ReturnType<typeof jobCapture>["draft"];
+    const job = active.find((row) => row.id === d.errandId);
+    if (!job) return;
+    setTab("current");
+    editForm(job, { ...d.form, ...(d.step === "receipt" && photo ? { receiptImage: photo } : {}) });
+    if (d.step === "receipt" && (photo || d.form.receiptImage)) setReceiptSheetId(job.id);
+    if (d.step === "dropoff" && photo) void saveDropoff(job, photo);
+  });
+
   /** The camera; true when a photo was taken. */
   async function onPickReceipt(job: ErrandRow): Promise<boolean> {
     setJobError(job.id, null);
-    const capture = await captureErrandReceiptPhoto();
+    const capture = await withCapture(jobCapture(job, "receipt"), captureErrandReceiptPhoto);
     if ("error" in capture) {
       setJobError(job.id, capture.error);
       return false;
@@ -305,17 +322,21 @@ export default function RiderJobsScreen() {
   /** ADR-031: the photo is saved as soon as it is taken; a retake replaces it. */
   async function onTakeDropoff(job: ErrandRow) {
     setJobError(job.id, null);
-    const capture = await captureCameraPhoto("the drop-off");
+    const capture = await withCapture(jobCapture(job, "dropoff"), () => captureCameraPhoto("the drop-off"));
     if ("error" in capture) {
       setJobError(job.id, capture.error);
       return;
     }
     if ("cancelled" in capture) return;
+    await saveDropoff(job, capture.photo);
+  }
+
+  async function saveDropoff(job: ErrandRow, photo: { uri: string; mimeType: string }) {
     setDropoffBusyId(job.id);
     const result = await submitDropoffProof({
       errandId: job.id,
-      fileUri: capture.photo.uri,
-      mimeType: capture.photo.mimeType,
+      fileUri: photo.uri,
+      mimeType: photo.mimeType,
     });
     setDropoffBusyId(null);
     if (result.error) {

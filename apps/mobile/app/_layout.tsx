@@ -13,6 +13,7 @@ import { View } from "react-native";
 
 import { AppStatusGate } from "@/components/app-status/AppStatusGate";
 import { HideWhileLocked, LockScreen } from "@/components/lock/LockScreen";
+import { CaptureRecovery } from "@/components/CaptureRecovery";
 import { PushBridge } from "@/components/PushBridge";
 import { SplashOverlay } from "@/components/splash/SplashOverlay";
 import { AppLockProvider } from "@/lib/app-lock-context";
@@ -115,6 +116,8 @@ function RootLayout() {
                 </AppStatusGate>
                 {/* Push (F5.6): registers this phone and opens tapped pushes; renders nothing. */}
                 <PushBridge />
+                {/* Gives a form its draft and photo back after Android closed the app behind the camera; renders nothing. */}
+                <CaptureRecovery />
                 {/* App lock (F1.12): over the screens, which keep running underneath. */}
                 <LockScreen />
                 {/* Over everything once per cold start; the first route draws underneath it. */}

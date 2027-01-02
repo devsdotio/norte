@@ -1,4 +1,5 @@
 import {
+  KYC_PHOTO_MAX_EDGE_PX,
   KYC_CONSENT_VERSION,
   KycDocumentKind,
   KycDocumentReviewStatus,
@@ -11,6 +12,7 @@ import {
   requiredKycKindsForTier,
   type KycDocumentKind as KycDocKind,
 } from "@norte/shared";
+import { useInterruptedCapture, withCapture } from "@/lib/capture-recovery";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator } from "react-native";
 
@@ -131,7 +133,10 @@ export default function RiderDocumentsScreen() {
     }
 
     setError(null);
-    const picked = await captureKycPhoto(kind);
+    const picked = await withCapture(
+      { key: "kyc:documents", route: "/(rider)/onboarding/documents", draft: { kind }, maxEdge: KYC_PHOTO_MAX_EDGE_PX },
+      () => captureKycPhoto(kind),
+    );
 
     if (!picked) {
       setError(
@@ -139,7 +144,10 @@ export default function RiderDocumentsScreen() {
       );
       return;
     }
+    await savePhoto(kind, picked);
+  }
 
+  async function savePhoto(kind: KycDocKind, picked: { uri: string; mimeType: string }) {
     setBusyKind(kind);
 
     if (!profile?.kycConsentAt) {
@@ -164,6 +172,12 @@ export default function RiderDocumentsScreen() {
     }
     await refresh();
   }
+
+  // Android closed the app behind the camera: the photo it kept is saved now. Consent was ticked before the camera.
+  useInterruptedCapture(loaded && user ? "kyc:documents" : null, ({ draft: saved, photo }) => {
+    setConsent(true);
+    if (photo) void savePhoto((saved as { kind: KycDocKind }).kind, photo);
+  });
 
   const canContinue = missing.length === 0 && consent;
   const doneCount = required.length - missing.length;

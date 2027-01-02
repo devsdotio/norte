@@ -29,8 +29,8 @@ in the repo (the hosted database was not compared).
 ## Still open
 
 **Worth doing before the pilot**
-1. Photos, and the order draft, are lost if Android kills Norte behind the camera (`getPendingResultAsync` is never
-   called): `kyc-upload.ts`, `errand-receipts.ts`, `customer-gallery.ts`, `request.tsx`.
+1. ~~Photos and the order draft are lost if Android kills Norte behind the camera.~~ Fixed 2027-01-02
+   (`capture-recovery.ts`): the same form reopens with its draft and photo. Check on a phone, step 13.
 2. A failed drop-off or ID photo upload has to be retaken; only receipts keep the photo.
 3. Camera refused twice during rider registration: no "Open settings".
 4. Rider Unit step has no Try again after a failed load (`onboarding/vehicle.tsx`).
@@ -91,3 +91,8 @@ unminified code from the computer and shows raw server errors on purpose.
 10. Turn GPS off while online: a warning within a minute.
 11. Fastest offer with Norte open; full Shop job with a receipt over budget and the handoff code.
 12. Dialogs and sheets with 3-button navigation.
+
+**Norte closed behind the camera** (either side)
+13. Open the camera from a half-filled Shop order, run `adb shell am kill com.norte`, then take the photo. Norte
+    restarts, asks the PIN and reopens the order with the text and the photo. Repeat for a receipt, a drop-off photo,
+    an ID photo and a chat photo. Use a `preview` build if the development build opens its launcher instead.
