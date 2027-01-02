@@ -1,9 +1,4 @@
-import {
-  PHASE1_BOGO,
-  brandColors,
-  graphiteColors,
-  lightColors,
-} from "@norte/shared";
+import { PHASE1_BOGO, graphiteColors } from "@norte/shared";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   Animated,
@@ -15,23 +10,23 @@ import {
 } from "react-native";
 
 import { focusInput } from "@/components/focus-input";
-import { useReducedMotion } from "@/components/kit/motion";
-import { font } from "@/components/kit/theme";
+import { SPRING, useReducedMotion } from "@/components/kit/motion";
+import { color, font, radius, space } from "@/components/kit/theme";
 
 type PinPadProps = {
   onComplete(pin: string): void;
   error?: string | null;
   disabled?: boolean;
   accessibilityLabel: string;
-  /** Dark on the lock screen and sign-in steps; light inside Account sheets. */
+  /** The surface under it: "dark" on sign-in steps, "light" on white (the lock sheet, Account). */
   tone?: "dark" | "light";
 };
 
 const LENGTH = PHASE1_BOGO.appLock.pinLength;
 
 /**
- * PIN entry (F1.12): one hidden number-pad TextInput under drawn dots, like the sign-in code field.
- * Submits on the last digit, then clears; a new error shakes the dots and clears too.
+ * PIN entry (F1.12): one hidden number-pad TextInput under drawn boxes, like the sign-in code field: white boxes with a
+ * blue dot per digit. Submits on the last digit, then clears; a new error shakes the boxes and clears too.
  */
 export function PinPad({
   onComplete,
@@ -42,9 +37,9 @@ export function PinPad({
 }: PinPadProps) {
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [value, setValue] = useState("");
+  const [focused, setFocused] = useState(false);
   const reduce = useReducedMotion();
   const [shake] = useState(() => new Animated.Value(0));
-  const dark = tone === "dark";
 
   useEffect(() => {
     // The PIN was already cleared on submit.
@@ -79,33 +74,17 @@ export function PinPad({
       style={styles.root}
     >
       <Animated.View
-        style={[styles.dots, { transform: [{ translateX: shake }] }]}
+        style={[styles.cells, { transform: [{ translateX: shake }] }]}
         pointerEvents="none"
       >
         {Array.from({ length: LENGTH }, (_, i) => (
-          <View
+          <PinCell
             key={i}
-            style={[
-              styles.dot,
-              {
-                borderColor: dark
-                  ? graphiteColors.textMuted
-                  : lightColors.textSubtle,
-              },
-              i < value.length && {
-                backgroundColor: dark
-                  ? brandColors.white
-                  : brandColors.graphiteNavy,
-                borderColor: "transparent",
-              },
-              error
-                ? {
-                    borderColor: dark
-                      ? graphiteColors.danger
-                      : lightColors.danger,
-                  }
-                : null,
-            ]}
+            filled={i < value.length}
+            active={focused && i === value.length}
+            error={!!error && value.length === 0}
+            light={tone === "light"}
+            reduce={reduce}
           />
         ))}
       </Animated.View>
@@ -113,7 +92,7 @@ export function PinPad({
         <Text
           style={[
             styles.error,
-            { color: dark ? graphiteColors.danger : lightColors.danger },
+            { color: tone === "light" ? color.danger : graphiteColors.danger },
           ]}
           accessibilityLiveRegion="polite"
         >
@@ -125,6 +104,8 @@ export function PinPad({
         testID="pin-input"
         value={value}
         onChangeText={onChange}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         keyboardType="number-pad"
         maxLength={LENGTH}
         secureTextEntry
@@ -139,10 +120,63 @@ export function PinPad({
   );
 }
 
+/** One digit: a dot that pops in, never the digit itself. */
+function PinCell({
+  filled,
+  active,
+  error,
+  light,
+  reduce,
+}: {
+  filled: boolean;
+  active: boolean;
+  error: boolean;
+  light: boolean;
+  reduce: boolean;
+}) {
+  const [pop] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!filled || reduce) {
+      pop.setValue(filled ? 1 : 0);
+      return;
+    }
+    const anim = Animated.spring(pop, { toValue: 1, useNativeDriver: true, ...SPRING.select });
+    anim.start();
+    return () => anim.stop();
+  }, [filled, reduce, pop]);
+
+  return (
+    <View
+      style={[
+        styles.cell,
+        light && styles.cellLight,
+        active && styles.cellActive,
+        error && styles.cellError,
+      ]}
+    >
+      <Animated.View style={[styles.dot, { opacity: pop, transform: [{ scale: pop }] }]} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   root: { alignItems: "center", paddingVertical: 12 },
-  dots: { flexDirection: "row", gap: 18 },
-  dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2 },
+  cells: { flexDirection: "row", gap: space.md },
+  cell: {
+    width: 60,
+    height: 64,
+    borderRadius: radius.md,
+    borderWidth: 3,
+    borderColor: color.white,
+    backgroundColor: color.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // On a white card the boxes need a tint to show.
+  cellLight: { backgroundColor: color.infoSoft, borderColor: color.infoSoft },
+  cellActive: { borderColor: color.coral },
+  cellError: { borderColor: color.danger },
+  dot: { width: 18, height: 18, borderRadius: 9, backgroundColor: color.blue },
   error: {
     marginTop: 14,
     fontSize: 14,

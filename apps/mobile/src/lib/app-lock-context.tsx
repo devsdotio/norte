@@ -85,19 +85,28 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     if (!userId) return;
     let cancelled = false;
     if (signedInWithCode()) {
-      // Signed in during this run, so just proven by SMS: an old lock for this user no longer counts.
-      void appLockStore
-        .clearLock(userId)
-        .catch(() => undefined)
-        .then(() => {
+      // Signed in during this run, so just proven by SMS: open, and the PIN set before on this phone still counts.
+      void appLockStore.afterCodeSignIn(userId).then(
+        (rec) => {
           if (!cancelled)
             setLock({
               userId,
-              hasLock: false,
+              hasLock: !!rec,
+              biometrics: !!rec?.biometrics,
+              status: "unlocked",
+            });
+        },
+        () => {
+          // Couldn't read the lock (not "no lock"): don't ask for a new PIN over one that may be there.
+          if (!cancelled)
+            setLock({
+              userId,
+              hasLock: true,
               biometrics: false,
               status: "unlocked",
             });
-        });
+        },
+      );
     } else {
       void appLockStore.getLock(userId).then(
         (rec) => {
@@ -167,7 +176,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
 
   const signOutForPin = useCallback(async () => {
     signOutReason = "pin";
-    await signOut({ scope: "local" });
+    await signOut({ scope: "local", forgetLock: true });
   }, [signOut]);
 
   const checked = useCallback(
@@ -247,7 +256,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   );
 
   const forgotPin = useCallback(async () => {
-    await signOut({ scope: "local" });
+    await signOut({ scope: "local", forgetLock: true });
   }, [signOut]);
 
   const current = lock && lock.userId === userId ? lock : null;

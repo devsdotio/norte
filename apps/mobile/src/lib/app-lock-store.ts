@@ -6,7 +6,8 @@ import { secureStore, type KeyValueStore } from "./encrypted-storage";
 /**
  * App lock data for one user on this phone (F1.12, ADR-042), in SecureStore: a salted SHA-256 of the
  * PIN (never the PIN), whether fingerprint/face is on, and the wrong-PIN count, which survives
- * restarts so killing the app doesn't reset it. Deleted on sign-out.
+ * restarts so killing the app doesn't reset it. Kept when the person signs out, for when they sign back in on this
+ * phone; deleted after too many wrong PINs, "Forgot PIN?" and account deletion.
  */
 export type LockRecord = {
   pinHash: string;
@@ -88,6 +89,22 @@ export function createAppLockStore(deps: {
     async resetFailures(userId: string): Promise<void> {
       const rec = await getLock(userId);
       if (rec && rec.failed !== 0) await save(userId, { ...rec, failed: 0 });
+    },
+
+    /**
+     * The lock after an SMS sign-in: the same PIN and fingerprint setting, with a fresh set of tries. A PIN that had
+     * used up its tries (the app was killed before the sign-out erased it) is erased now.
+     */
+    async afterCodeSignIn(userId: string): Promise<LockRecord | null> {
+      const rec = await getLock(userId);
+      if (!rec || rec.failed === 0) return rec;
+      if (rec.failed >= PHASE1_BOGO.appLock.maxPinAttempts) {
+        await secure.removeItem(lockKey(userId));
+        return null;
+      }
+      const fresh = { ...rec, failed: 0 };
+      await save(userId, fresh);
+      return fresh;
     },
 
     async setBiometrics(userId: string, on: boolean): Promise<void> {

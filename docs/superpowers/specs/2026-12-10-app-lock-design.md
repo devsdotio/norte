@@ -66,7 +66,8 @@ straight into someone's account, credit or float. The session itself is stored u
 
 **Lock screen**
 - Covers the whole app above the router, so no screen or deep link shows through.
-- Opens the biometric prompt at once when biometrics are on; cancelling shows the PIN pad.
+- With biometrics on, asks first: Fingerprint or face, or PIN (changed 2027-01-02; the prompt used to open by itself over
+  the PIN pad). Without biometrics, the PIN pad at once.
 - PIN pad: 4 digits (same length people know from GCash MPIN). Wrong PIN shows how many tries are left.
 - **5 wrong PINs in a row** (counted across restarts) → sign out on this phone only (`scope: "local"`) → phone screen
   ("Too many wrong PINs. Sign in again with a code."). A correct PIN or biometric resets the count.
@@ -87,7 +88,8 @@ straight into someone's account, credit or float. The session itself is stored u
 **Sign out** stays (switching accounts, handing a phone over) with a line under it: "Signing out
 means a new SMS code to get back in." Riders still go offline first, as today.
 
-**Lock data is per user per phone.** Signing out deletes this phone's lock for that user; signing in
+**Lock data is per user per phone.** Signing out keeps this phone's lock for that user's next sign-in (changed
+2027-01-02, ADR-042); too many wrong PINs, "Forgot PIN?" and account deletion erase it. Signing in
 as someone else starts without a lock. A new phone has no lock (and needs the SMS anyway).
 
 ## Session encryption

@@ -84,6 +84,24 @@ describe("app lock store (F1.12)", () => {
     expect((await store.getLock(U))!.failed).toBe(0);
   });
 
+  it("an SMS sign-in keeps the PIN and fingerprint setting, with a fresh set of tries", async () => {
+    const store = createAppLockStore(deps(memory()));
+    expect(await store.afterCodeSignIn(U)).toBeNull();
+    await store.setPin(U, "2580");
+    await store.setBiometrics(U, true);
+    await store.checkPin(U, "0000");
+    expect(await store.afterCodeSignIn(U)).toMatchObject({ biometrics: true, failed: 0 });
+    expect(await store.checkPin(U, "2580")).toEqual({ ok: true });
+  });
+
+  it("an SMS sign-in erases a PIN that had used up its tries", async () => {
+    const store = createAppLockStore(deps(memory()));
+    await store.setPin(U, "2580");
+    for (let i = 0; i < 5; i++) await store.checkPin(U, "0000");
+    expect(await store.afterCodeSignIn(U)).toBeNull();
+    expect(await store.getLock(U)).toBeNull();
+  });
+
   it("clearLock removes the lock and the offered flag", async () => {
     const secure = memory();
     const store = createAppLockStore(deps(secure));

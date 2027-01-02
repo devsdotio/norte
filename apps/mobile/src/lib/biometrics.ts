@@ -19,7 +19,7 @@ export async function authenticateBiometric(
   try {
     const result = await LocalAuthentication.authenticateAsync({
       promptMessage,
-      cancelLabel: "Use PIN",
+      cancelLabel: "Cancel",
       disableDeviceFallback: true,
     });
     return result.success;

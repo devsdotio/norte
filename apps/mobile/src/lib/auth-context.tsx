@@ -78,8 +78,11 @@ type AuthContextValue = {
     e164Phone: string,
     token: string,
   ) => Promise<{ error?: string; userId?: string }>;
-  /** `scope: "local"` signs out this phone only (app lock: too many wrong PINs, forgot PIN). */
-  signOut: (options?: { scope?: "global" | "local" }) => Promise<void>;
+  /**
+   * `scope: "local"` signs out this phone only. `forgetLock` also erases this account's PIN here (too many wrong PINs,
+   * forgot PIN, account deleted); otherwise it is kept for the next sign-in on this phone (ADR-042).
+   */
+  signOut: (options?: { scope?: "global" | "local"; forgetLock?: boolean }) => Promise<void>;
   /**
    * The signed-in person's `display_name` and
    * `customer_privacy_version` (F1.2). `null` while loading or if it couldn't
@@ -219,14 +222,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       codeSignIn = false;
       return { error: friendlyOtpVerifyError(error.message) };
     }
-    // A fresh SMS sign-in starts the app lock over (F1.12): an old PIN left on this phone no longer counts.
-    if (data.user?.id) await appLockStore.clearLock(data.user.id).catch(() => undefined);
     return { userId: data.user?.id };
   }, []);
 
   const signOut = useCallback(
-    async (options?: { scope?: "global" | "local" }) => {
-      // A skipped Location step is offered again on the next sign-in; the app lock is set up again too.
+    async (options?: { scope?: "global" | "local"; forgetLock?: boolean }) => {
+      // A skipped Location step is offered again on the next sign-in.
       const userId = session?.user.id;
       if (userId) await clearPlaceSkipped(userId);
       // Recent orders stay on the phone only while this account is signed in.
@@ -258,7 +259,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isNetworkError: isAuthRetryableFetchError,
       }, { scope: options?.scope ?? "global" });
       // Only once signed out: a refused sign-out keeps the session, so it keeps its lock too.
-      if (!error && userId) await appLockStore.clearLock(userId).catch(() => undefined);
+      if (options?.forgetLock && !error && userId) await appLockStore.clearLock(userId).catch(() => undefined);
     },
     [session],
   );

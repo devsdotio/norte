@@ -45,7 +45,7 @@ export default function DeleteAccountScreen() {
       const result = await deleteAccount();
       if (result.status === "deleted") {
         // The server already ended every session: sign this phone out without asking it again.
-        await signOut({ scope: "local" });
+        await signOut({ scope: "local", forgetLock: true });
         router.replace("/");
         return;
       }

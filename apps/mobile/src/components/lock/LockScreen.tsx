@@ -1,5 +1,4 @@
-import { brandColors, graphiteColors } from "@norte/shared";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   BackHandler,
   Keyboard,
@@ -9,11 +8,10 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon } from "@/components/kit/Icon";
-import { LogoMark } from "@/components/kit/logo";
-import { font } from "@/components/kit/theme";
+import { NorteArt } from "@/components/art";
+import { FadeIn, Icon, KitButton, LogoMark, TOUCH, color, font, radius, space, type } from "@/components/kit";
 import { useAppLock } from "@/lib/app-lock-context";
 import { confirmAction } from "@/lib/confirm";
 
@@ -50,29 +48,42 @@ export function LockScreen() {
   if (status === "unknown")
     return <View style={[StyleSheet.absoluteFill, styles.root]} />;
   if (status !== "locked") return null;
-  // Mounted fresh each time the lock shows, so the error and the one fingerprint prompt start over.
+  // Mounted fresh each time the lock shows, so the choice and the error start over.
   return <Locked />;
 }
 
 function Locked() {
   const { biometrics, unlockWithPin, unlockWithBiometrics, forgotPin } =
     useAppLock();
+  const insets = useSafeAreaInsets();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const prompted = useRef(false);
+  // With fingerprint or face on, the person picks a way in first: no prompt opens by itself over the PIN.
+  const [typing, setTyping] = useState(!biometrics);
 
-  // Android Back would move the hidden screens underneath; swallow it while locked.
+  // Android Back would move the hidden screens underneath: it only goes back to the choice while locked.
   useEffect(() => {
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => true);
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (biometrics) {
+        setError(null);
+        setTyping(false);
+      }
+      return true;
+    });
     return () => sub.remove();
-  }, []);
+  }, [biometrics]);
 
-  useEffect(() => {
-    if (biometrics && !prompted.current) {
-      prompted.current = true;
-      void unlockWithBiometrics();
+  async function onBiometrics() {
+    setError(null);
+    setBusy(true);
+    try {
+      if (!(await unlockWithBiometrics())) setError("Norte is still locked. Try again, or use your PIN.");
+    } catch {
+      setError("Norte is still locked. Try again, or use your PIN.");
+    } finally {
+      setBusy(false);
     }
-  }, [biometrics, unlockWithBiometrics]);
+  }
 
   async function onPin(pin: string) {
     setBusy(true);
@@ -99,7 +110,7 @@ function Locked() {
   async function onForgot() {
     const ok = await confirmAction({
       title: "Forgot your PIN?",
-      message: "You'll get a new SMS code.",
+      message: "You'll get a new SMS code, then set a new PIN.",
       confirmLabel: "Sign in again",
     });
     if (ok) await forgotPin();
@@ -110,79 +121,117 @@ function Locked() {
       style={[StyleSheet.absoluteFill, styles.root]}
       accessibilityViewIsModal
     >
-      {/* The PIN pad opens the keyboard at once: keep the dots and the other ways in above it. */}
+      {/* Opaque blue behind the sheet, never the app itself: nothing private shows while it is locked. */}
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-      <SafeAreaView style={styles.safe}>
-        <View style={styles.top}>
-          <LogoMark size={56} decorative />
-          <Text style={styles.title} accessibilityRole="header">
-            Enter your PIN
-          </Text>
+        <View style={[styles.above, { paddingTop: insets.top }]}>
+          {typing ? (
+            <LogoMark variant="onBlue" size={56} decorative />
+          ) : (
+            <NorteArt name="verified" size={220} backdrop={false} label="" />
+          )}
         </View>
-        <PinPad
-          onComplete={(pin) => void onPin(pin)}
-          error={error}
-          disabled={busy}
-          accessibilityLabel="PIN, 4 digits"
-        />
-        <View style={styles.actions}>
-          {biometrics ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Unlock with fingerprint or face"
-              onPress={() => void unlockWithBiometrics()}
-              style={styles.action}
-            >
-              <Icon name="finger-print" size={22} color={brandColors.white} />
-              <Text style={styles.actionText}>Use fingerprint or face</Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void onForgot()}
-            style={styles.action}
-          >
-            <Text style={styles.link}>Forgot PIN?</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
+        {/* In place, not the kit's Sheet: that one hides while the app is locked. */}
+        <FadeIn distance={SHEET_RISE} style={[styles.sheet, { paddingBottom: SHEET_RISE + insets.bottom + space.xl }]}>
+          <View style={styles.head}>
+            <Text style={styles.title} accessibilityRole="header">
+              {typing ? "Enter your PIN" : "Welcome back"}
+            </Text>
+            {typing ? null : <Text style={styles.body}>How do you want to open Norte?</Text>}
+          </View>
+          {typing ? (
+            <>
+              <PinPad
+                tone="light"
+                onComplete={(pin) => void onPin(pin)}
+                error={error}
+                disabled={busy}
+                accessibilityLabel="PIN, 4 digits"
+              />
+              <View style={styles.links}>
+                {biometrics ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setError(null);
+                      setTyping(false);
+                    }}
+                    style={styles.link}
+                  >
+                    <Icon name="finger-print" size={20} color={color.blue} />
+                    <Text style={styles.linkText}>Use fingerprint or face</Text>
+                  </Pressable>
+                ) : null}
+                <Pressable accessibilityRole="button" onPress={() => void onForgot()} style={styles.link}>
+                  <Text style={styles.linkText}>Forgot PIN?</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <View style={styles.choices}>
+              {error ? (
+                <Text style={styles.error} accessibilityRole="alert">
+                  {error}
+                </Text>
+              ) : null}
+              <KitButton
+                variant="accent"
+                icon="finger-print"
+                label="Fingerprint or face"
+                onPress={() => void onBiometrics()}
+                disabled={busy}
+              />
+              <KitButton
+                variant="outline"
+                icon="keypad"
+                label="PIN"
+                onPress={() => {
+                  setError(null);
+                  setTyping(true);
+                }}
+                disabled={busy}
+              />
+            </View>
+          )}
+        </FadeIn>
       </KeyboardAvoidingView>
     </View>
   );
 }
 
+/** How far the sheet slides up; it runs this much past the bottom edge, so no blue shows under it meanwhile. */
+const SHEET_RISE = 48;
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   root: {
-    backgroundColor: brandColors.graphiteNavy,
+    backgroundColor: color.blue,
     zIndex: 1000,
     elevation: 1000,
+    overflow: "hidden",
   },
-  safe: { flex: 1, justifyContent: "center", paddingHorizontal: 24, gap: 24 },
-  top: { alignItems: "center", gap: 16 },
-  title: {
-    fontSize: 22,
-    lineHeight: 28,
-    fontFamily: font.bold,
-    color: brandColors.white,
+  above: { flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  sheet: {
+    marginBottom: -SHEET_RISE,
+    paddingHorizontal: space.xxl,
+    paddingTop: space.xxl,
+    gap: space.xl,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    backgroundColor: color.card,
   },
-  actions: { alignItems: "center", gap: 8 },
-  action: {
+  head: { alignItems: "center", gap: space.xs },
+  title: { ...type.title, color: color.text, textAlign: "center" },
+  body: { ...type.body, color: color.textMuted, textAlign: "center" },
+  choices: { gap: space.md },
+  error: { ...type.label, color: color.danger, textAlign: "center" },
+  links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: space.md },
+  link: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    minHeight: 44,
-    paddingHorizontal: 12,
+    gap: space.sm,
+    minHeight: TOUCH,
+    paddingHorizontal: space.sm,
   },
-  actionText: {
-    fontSize: 16,
-    fontFamily: font.semibold,
-    color: brandColors.white,
-  },
-  link: {
-    fontSize: 15,
-    fontFamily: font.medium,
-    color: graphiteColors.textSubtle,
-    textDecorationLine: "underline",
-  },
+  linkText: { ...type.label, fontFamily: font.semibold, color: color.blue },
 });

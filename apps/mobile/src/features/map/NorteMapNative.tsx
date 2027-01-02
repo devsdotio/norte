@@ -1,8 +1,8 @@
 // By its own path: the package index pulls all 15 icon fonts into the app.
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
-import MapView, { Marker, PROVIDER_GOOGLE, type Region } from "react-native-maps";
+import { AccessibilityInfo, Platform, StyleSheet, Text, TurboModuleRegistry, View } from "react-native";
+import type { default as MapViewRef, Region } from "react-native-maps";
 
 import { brandColors, onBrandColor } from "@norte/shared";
 
@@ -21,6 +21,12 @@ import {
 } from "./native-map";
 import type { NorteMapProps } from "./NorteMap";
 import { PIN_COLORS } from "./pin-colors";
+
+// In a build without the library NorteMap never loads this file, but Metro's hot reload runs it anyway when a file it
+// depends on changes, and importing react-native-maps there throws.
+const { default: MapView, Marker, PROVIDER_GOOGLE } = (
+  TurboModuleRegistry.get("RNMapsAirModule") ? require("react-native-maps") : {}
+) as typeof import("react-native-maps");
 
 /** How long a badge marker keeps redrawing its view after it changes (react-native-maps snapshots it after that). */
 const BADGE_REDRAW_MS = 600;
@@ -44,7 +50,7 @@ export function NativeNorteMap(props: NorteMapProps) {
     onPinPress,
     ref,
   } = props;
-  const map = useRef<MapView>(null);
+  const map = useRef<MapViewRef>(null);
   const [ready, setReady] = useState(false);
   // False until the map has drawn: a cover hides the half-loaded map (lifted anyway after a timeout).
   const [drawn, setDrawn] = useState(false);
