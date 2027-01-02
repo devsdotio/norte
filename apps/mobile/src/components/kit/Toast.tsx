@@ -1,9 +1,9 @@
 import { useEffect } from "react";
-import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Platform, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "./Icon";
-import { FadeIn } from "./motion";
+import { Held, usePresence } from "./motion";
 import { color, radius, space, type } from "./theme";
 
 const TOAST_MS = 5_000;
@@ -14,6 +14,7 @@ const TOAST_MS = 5_000;
  */
 export function Toast({ message, onHide }: { message: { text: string } | null; onHide: () => void }) {
   const insets = useSafeAreaInsets();
+  const { mounted, shown } = usePresence(message != null);
 
   useEffect(() => {
     if (!message) return;
@@ -29,13 +30,20 @@ export function Toast({ message, onHide }: { message: { text: string } | null; o
       accessibilityLiveRegion="polite"
       style={[styles.place, { bottom: insets.bottom + space.xl }]}
     >
-      {message ? (
-        <FadeIn>
-          <View style={styles.toast}>
-            <Icon name="checkmark-circle" size={20} color={color.coral} />
-            <Text style={styles.text}>{message.text}</Text>
-          </View>
-        </FadeIn>
+      {mounted ? (
+        <Animated.View
+          style={{
+            opacity: shown,
+            transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
+          }}
+        >
+          <Held active={message != null}>
+            <View style={styles.toast}>
+              <Icon name="checkmark-circle" size={20} color={color.coral} />
+              <Text style={styles.text}>{message?.text}</Text>
+            </View>
+          </Held>
+        </Animated.View>
       ) : null}
     </View>
   );

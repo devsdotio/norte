@@ -29,10 +29,17 @@ const TITLES: Record<Stage, string> = {
  * PINs live only in this screen's memory until saved as a hash.
  */
 export default function SetPinScreen() {
+  const { status } = useAppLock();
+  // Never under the lock: a link to this screen must not take a new PIN before the old one was asked.
+  if (status === "locked" || status === "unknown") return null;
+  return <SetPin />;
+}
+
+function SetPin() {
   const router = useRouter();
   const { session, profile } = useAuth();
   const { riderStart, setSide } = useSide();
-  const { setupPin, unlockWithPin, setBiometricsEnabled } = useAppLock();
+  const { hasLock, setupPin, unlockWithPin, setBiometricsEnabled } = useAppLock();
   const params = useLocalSearchParams<{ mode?: string; back?: string }>();
   const mode: Mode =
     params.mode === "offer" || params.mode === "change"
@@ -41,7 +48,8 @@ export default function SetPinScreen() {
 
   const fromAccount = mode === "change" || params.back === "1";
   const [stage, setStage] = useState<Stage>(
-    mode === "change" ? "current" : "choose",
+    // A PIN already set is always asked first, whatever the link says.
+    mode === "change" || hasLock ? "current" : "choose",
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

@@ -148,7 +148,7 @@ export function ChatThread({ errandId, userId }: { errandId: string; userId: str
       ) : null}
 
       {open ? (
-        <ChatComposer side={side} onSend={chat.send} />
+        <ChatComposer side={side} errandId={errandId} onSend={chat.send} />
       ) : thread ? (
         <Text style={[styles.closed, { paddingBottom: insets.bottom + space.lg }]}>
           This errand has ended, so the chat is closed.

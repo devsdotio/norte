@@ -1,4 +1,15 @@
-import { hasItemsToBuy, type LatLng } from "@norte/shared";
+import {
+  RequestKind,
+  SettlementMode,
+  doorGoodsCentavos,
+  doorSettlementDueCentavos,
+  hasItemsToBuy,
+  phpToCentavos,
+  type LatLng,
+} from "@norte/shared";
+
+import { pesoFromCentavos } from "../../shared/money";
+import type { DeliveryQuote } from "@/lib/delivery-quote";
 
 /**
  * The Pabili order stepper (spec 2026-12-19-pabili-flow-v3, §1): one question per step, a review at the end.
@@ -123,4 +134,31 @@ export function placeNeedsReview(shown: QuoteTotal | null, fresh: QuoteTotal): b
     shown.discountCentavos !== fresh.discountCentavos ||
     shown.serviceFeeCentavos !== fresh.serviceFeeCentavos
   );
+}
+
+/**
+ * The amount on the final order button: what is paid at the door, by the server's rule (the budget only when the rider
+ * fronts it, plus the quoted fees). "Est." while the receipt can still change it, "from" while the rider's own fee can;
+ * a bare amount is final. Undefined before the server prices it.
+ */
+export function orderButtonAmount(input: {
+  kind: RequestKind;
+  settlementMode: SettlementMode;
+  budgetPhp: number | null;
+  quote: Pick<DeliveryQuote, "feeCentavos" | "discountCentavos" | "serviceFeeCentavos" | "fareBasis"> | null;
+}): string | undefined {
+  const { kind, settlementMode, budgetPhp, quote } = input;
+  if (!quote) return undefined;
+  const deliveryFeeCentavos = quote.feeCentavos - quote.discountCentavos;
+  const fromRider = quote.fareBasis === "rider_store_dropoff";
+  if (kind === RequestKind.Pabili && budgetPhp == null) {
+    const fee = pesoFromCentavos(deliveryFeeCentavos);
+    return fromRider ? `+ from ${fee}` : `+ ${fee} delivery`;
+  }
+  const goodsCentavos = doorGoodsCentavos({ kind, settlementMode, goodsCentavos: phpToCentavos(budgetPhp ?? 0) });
+  const total = pesoFromCentavos(
+    doorSettlementDueCentavos({ goodsCentavos, deliveryFeeCentavos, serviceFeeCentavos: quote.serviceFeeCentavos }),
+  );
+  if (fromRider) return `from ${total}`;
+  return goodsCentavos > 0 ? `Est. ${total}` : total;
 }

@@ -1,10 +1,9 @@
 import { goodsLimitCentavos } from "@norte/shared";
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon, Notice, SwipeButton, color, font, radius, space, type } from "@/components/kit";
+import { Icon, Notice, SheetFrame, SwipeButton, color, font, radius, space, type } from "@/components/kit";
 import { pesoFromCentavos as peso } from "@/features/shared/money";
-import { useAppLockStatus } from "@/lib/app-lock-context";
 import type { ErrandRow } from "@/lib/errands";
 
 import type { ReceiptForm } from "./ActiveJobCard";
@@ -33,8 +32,6 @@ type ReceiptSheetProps = {
  */
 export function ReceiptSheet({ job, receipt, budget, error, locked }: ReceiptSheetProps) {
   const insets = useSafeAreaInsets();
-  // Native modals sit above the app lock (F1.12): hide while it shows; the sheet comes back on unlock.
-  const appLocked = useAppLockStatus() === "locked";
 
   const totalCentavos = receiptTotalCentavos(receipt.amount);
   const budgetCentavos = budget?.budgetCentavos ?? job.estimatedGoodsCentavos;
@@ -53,129 +50,119 @@ export function ReceiptSheet({ job, receipt, budget, error, locked }: ReceiptShe
   const press = (key: ReceiptKey) => receipt.onAmount((prev) => pressReceiptKey(prev, key));
 
   return (
-    <Modal
-      visible={receipt.sheetOpen && !appLocked}
-      transparent
-      animationType="slide"
-      statusBarTranslucent
-      onRequestClose={receipt.onClose}
+    <SheetFrame
+      visible={receipt.sheetOpen}
+      onClose={receipt.onClose}
+      style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.lg) }]}
     >
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={receipt.onClose} accessibilityLabel="Close" />
-        <View
-          accessibilityViewIsModal
-          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.lg) }]}
-        >
-          <View style={styles.handle} />
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={styles.content}
-            showsVerticalScrollIndicator={false}
-            alwaysBounceVertical={false}
-          >
-            <View style={styles.header}>
-              <View style={{ flex: 1 }}>
-                <Text accessibilityRole="header" style={styles.title}>
-                  Receipt total
-                </Text>
-                <Text style={styles.hint}>Type only the grand total, not each item.</Text>
-              </View>
-              <Pressable onPress={receipt.onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} style={styles.close}>
-                <Icon name="close" size={22} color={color.text} />
-              </Pressable>
-            </View>
-
-            <View style={styles.photoRow}>
-              {receipt.photoUri ? (
-                <Image source={{ uri: receipt.photoUri }} style={styles.thumb} accessibilityLabel="Receipt photo" />
-              ) : (
-                <View style={[styles.thumb, styles.thumbEmpty]}>
-                  <Icon name="receipt-outline" size={22} color={color.textMuted} />
-                </View>
-              )}
-              <Text style={styles.photoText}>Receipt photo taken</Text>
-              <Pressable
-                onPress={receipt.onRetake}
-                disabled={receipt.busy || locked}
-                accessibilityRole="button"
-                hitSlop={8}
-                style={styles.retake}
-              >
-                <Text style={styles.retakeText}>Retake</Text>
-              </Pressable>
-            </View>
-
-            <Text
-              testID="receipt-total"
-              style={styles.amount}
-              accessibilityLabel={`Total paid ${totalCentavos != null ? peso(totalCentavos) : "not entered"}`}
-              accessibilityLiveRegion="polite"
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {`₱${formatReceiptEntry(receipt.amount)}`}
+      <View style={styles.handle} />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        alwaysBounceVertical={false}
+      >
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Text accessibilityRole="header" style={styles.title}>
+              Receipt total
             </Text>
-            <BudgetLine check={check} budgetCentavos={budgetCentavos} totalCentavos={totalCentavos} limitCentavos={limitCentavos} />
+            <Text style={styles.hint}>Type only the grand total, not each item.</Text>
+          </View>
+          <Pressable onPress={receipt.onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12} style={styles.close}>
+            <Icon name="close" size={22} color={color.text} />
+          </Pressable>
+        </View>
 
-            {error ? <Notice>{error}</Notice> : null}
+        <View style={styles.photoRow}>
+          {receipt.photoUri ? (
+            <Image source={{ uri: receipt.photoUri }} style={styles.thumb} accessibilityLabel="Receipt photo" />
+          ) : (
+            <View style={[styles.thumb, styles.thumbEmpty]}>
+              <Icon name="receipt-outline" size={22} color={color.textMuted} />
+            </View>
+          )}
+          <Text style={styles.photoText}>Receipt photo taken</Text>
+          <Pressable
+            onPress={receipt.onRetake}
+            disabled={receipt.busy || locked}
+            accessibilityRole="button"
+            hitSlop={8}
+            style={styles.retake}
+          >
+            <Text style={styles.retakeText}>Retake</Text>
+          </Pressable>
+        </View>
 
-            <View style={styles.pad}>
-              {RECEIPT_KEYS.map((row) => (
-                <View key={row.join("")} style={styles.padRow}>
-                  {row.map((key) => (
-                    <Pressable
-                      key={key}
-                      testID={`receipt-key-${key}`}
-                      onPress={() => press(key)}
-                      onLongPress={key === "back" ? () => receipt.onAmount(() => "") : undefined}
-                      disabled={receipt.busy || locked}
-                      accessibilityRole="button"
-                      accessibilityLabel={key === "back" ? "Delete" : key === "." ? "Point" : key}
-                      accessibilityHint={key === "back" ? "Hold to clear" : undefined}
-                      style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}
-                    >
-                      {key === "back" ? (
-                        <Icon name="backspace-outline" size={26} color={color.text} />
-                      ) : (
-                        <Text style={styles.keyText}>{key}</Text>
-                      )}
-                    </Pressable>
-                  ))}
-                </View>
+        <Text
+          testID="receipt-total"
+          style={styles.amount}
+          accessibilityLabel={`Total paid ${totalCentavos != null ? peso(totalCentavos) : "not entered"}`}
+          accessibilityLiveRegion="polite"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {`₱${formatReceiptEntry(receipt.amount)}`}
+        </Text>
+        <BudgetLine check={check} budgetCentavos={budgetCentavos} totalCentavos={totalCentavos} limitCentavos={limitCentavos} />
+
+        {error ? <Notice>{error}</Notice> : null}
+
+        <View style={styles.pad}>
+          {RECEIPT_KEYS.map((row) => (
+            <View key={row.join("")} style={styles.padRow}>
+              {row.map((key) => (
+                <Pressable
+                  key={key}
+                  testID={`receipt-key-${key}`}
+                  onPress={() => press(key)}
+                  onLongPress={key === "back" ? () => receipt.onAmount(() => "") : undefined}
+                  disabled={receipt.busy || locked}
+                  accessibilityRole="button"
+                  accessibilityLabel={key === "back" ? "Delete" : key === "." ? "Point" : key}
+                  accessibilityHint={key === "back" ? "Hold to clear" : undefined}
+                  style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}
+                >
+                  {key === "back" ? (
+                    <Icon name="backspace-outline" size={26} color={color.text} />
+                  ) : (
+                    <Text style={styles.keyText}>{key}</Text>
+                  )}
+                </Pressable>
               ))}
             </View>
-          </ScrollView>
-
-          {waiting ? (
-            <SwipeButton
-              tone="graphite"
-              label={`Waiting for the customer to OK ${peso(pending)}`}
-              onConfirm={() => undefined}
-              disabled
-            />
-          ) : check === "needs_approval" && receipt.onAskApproval && totalCentavos != null ? (
-            <SwipeButton
-              tone="graphite"
-              testID="receipt-ask"
-              label={`Ask customer to approve ${peso(totalCentavos)}`}
-              onConfirm={receipt.onAskApproval}
-              loading={budget?.busy}
-              loadingLabel="Asking…"
-              disabled={locked}
-            />
-          ) : (
-            <SwipeButton
-              testID="receipt-confirm"
-              label="Confirm & head to drop-off"
-              onConfirm={receipt.onSubmit}
-              loading={receipt.busy}
-              loadingLabel="Saving receipt…"
-              disabled={totalCentavos == null || locked}
-            />
-          )}
+          ))}
         </View>
-      </View>
-    </Modal>
+      </ScrollView>
+
+      {waiting ? (
+        <SwipeButton
+          tone="graphite"
+          label={`Waiting for the customer to OK ${peso(pending)}`}
+          onConfirm={() => undefined}
+          disabled
+        />
+      ) : check === "needs_approval" && receipt.onAskApproval && totalCentavos != null ? (
+        <SwipeButton
+          tone="graphite"
+          testID="receipt-ask"
+          label={`Ask customer to approve ${peso(totalCentavos)}`}
+          onConfirm={receipt.onAskApproval}
+          loading={budget?.busy}
+          loadingLabel="Asking…"
+          disabled={locked}
+        />
+      ) : (
+        <SwipeButton
+          testID="receipt-confirm"
+          label="Confirm & head to drop-off"
+          onConfirm={receipt.onSubmit}
+          loading={receipt.busy}
+          loadingLabel="Saving receipt…"
+          disabled={totalCentavos == null || locked}
+        />
+      )}
+    </SheetFrame>
   );
 }
 
@@ -217,17 +204,8 @@ function BudgetLine({
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(18, 20, 31, 0.5)",
-  },
   sheet: {
     maxHeight: "100%",
-    backgroundColor: color.card,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    paddingHorizontal: space.xl,
     paddingTop: space.sm,
     gap: space.md,
   },

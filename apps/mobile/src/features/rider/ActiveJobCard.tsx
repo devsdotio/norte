@@ -95,6 +95,8 @@ export type SellerProofView = {
 export type DropoffForm = {
   photoTaken: boolean;
   onTake: () => void;
+  /** Set when the last photo couldn't be saved: sends that same photo. */
+  onSendAgain?: () => void;
   busy: boolean;
 };
 
@@ -234,6 +236,8 @@ export function ActiveJobCard({
 
       <StepProgress tone="light" steps={jobSteps(job.kind)} current={jobStepFor(job.status)} />
 
+      {/* Outside the shopping step, so the sheet can slide away after the receipt moves the job on. */}
+      {isPabili ? <ReceiptSheet job={job} receipt={receipt} budget={budget} error={error ?? null} locked={locked} /> : null}
       {isPabili && job.status === ErrandStatus.Purchasing ? (
         <View style={styles.stage}>
           <StageTitle icon="basket-outline">Shopping</StageTitle>
@@ -252,7 +256,6 @@ export function ActiveJobCard({
             loading={receipt.busy}
             disabled={receipt.busy || locked}
           />
-          <ReceiptSheet job={job} receipt={receipt} budget={budget} error={error ?? null} locked={locked} />
         </View>
       ) : job.status === ErrandStatus.InTransit && door.arrivedAt == null ? (
         // ADR-051: "I'm here" within 200 m of the pin tells the customer to get their code ready.
@@ -306,14 +309,34 @@ export function ActiveJobCard({
           <Text style={styles.stageHint}>
             Photograph the items at the door, without faces. It&apos;s needed before you collect.
           </Text>
-          <KitButton
-            variant={dropoff.photoTaken ? "outline" : mainVariant}
-            icon={dropoff.photoTaken ? "checkmark-circle" : "camera-outline"}
-            label={dropoff.photoTaken ? "Photo saved. Retake it" : "Take drop-off photo"}
-            onPress={dropoff.onTake}
-            loading={dropoff.busy}
-            disabled={dropoff.busy || locked}
-          />
+          {dropoff.onSendAgain ? (
+            <View style={{ gap: space.sm }}>
+              <KitButton
+                variant={mainVariant}
+                icon="cloud-upload-outline"
+                label="Send photo again"
+                onPress={dropoff.onSendAgain}
+                loading={dropoff.busy}
+                disabled={dropoff.busy || locked}
+              />
+              <KitButton
+                variant="outline"
+                icon="camera-outline"
+                label="Take a new photo"
+                onPress={dropoff.onTake}
+                disabled={dropoff.busy || locked}
+              />
+            </View>
+          ) : (
+            <KitButton
+              variant={dropoff.photoTaken ? "outline" : mainVariant}
+              icon={dropoff.photoTaken ? "checkmark-circle" : "camera-outline"}
+              label={dropoff.photoTaken ? "Photo saved. Retake it" : "Take drop-off photo"}
+              onPress={dropoff.onTake}
+              loading={dropoff.busy}
+              disabled={dropoff.busy || locked}
+            />
+          )}
           <StageTitle icon="cash-outline" next>Cash at the door</StageTitle>
           {settle.dueCentavos == null ? (
             // A rider-fronted Pabili whose receipt total isn't read: fees alone would be too little to collect.

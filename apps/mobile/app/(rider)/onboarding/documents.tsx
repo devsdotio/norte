@@ -1,4 +1,5 @@
 import {
+  KYC_PHOTO_MAX_EDGE_PX,
   KYC_CONSENT_VERSION,
   KycDocumentKind,
   KycDocumentReviewStatus,
@@ -11,6 +12,7 @@ import {
   requiredKycKindsForTier,
   type KycDocumentKind as KycDocKind,
 } from "@norte/shared";
+import { useInterruptedCapture, withCapture } from "@/lib/capture-recovery";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator } from "react-native";
 
@@ -65,6 +67,8 @@ export default function RiderDocumentsScreen() {
   const [profile, setProfile] = useState<RiderProfileRow | null>(null);
   const [uploaded, setUploaded] = useState<KycDocKind[]>([]);
   const [busyKind, setBusyKind] = useState<KycDocKind | null>(null);
+  // Photos that couldn't be sent (no signal), to send again without taking them again.
+  const [unsent, setUnsent] = useState<Partial<Record<KycDocKind, { uri: string; mimeType: string }>>>({});
   const [consent, setConsentState] = useState(draft.get().consent ?? false);
   const [error, setErrorText] = useState<string | null>(null);
   // A new object per error: the message is at the top, so the same one again is scrolled to as well.
@@ -131,7 +135,15 @@ export default function RiderDocumentsScreen() {
     }
 
     setError(null);
-    const picked = await captureKycPhoto(kind);
+    const kept = unsent[kind];
+    if (kept) {
+      await savePhoto(kind, kept);
+      return;
+    }
+    const picked = await withCapture(
+      { key: "kyc:documents", route: "/(rider)/onboarding/documents", draft: { kind }, maxEdge: KYC_PHOTO_MAX_EDGE_PX },
+      () => captureKycPhoto(kind),
+    );
 
     if (!picked) {
       setError(
@@ -139,8 +151,12 @@ export default function RiderDocumentsScreen() {
       );
       return;
     }
+    await savePhoto(kind, picked);
+  }
 
+  async function savePhoto(kind: KycDocKind, picked: { uri: string; mimeType: string }) {
     setBusyKind(kind);
+    setUnsent((prev) => ({ ...prev, [kind]: picked }));
 
     if (!profile?.kycConsentAt) {
       const consentResult = await acceptKycConsent();
@@ -157,6 +173,7 @@ export default function RiderDocumentsScreen() {
       mimeType: picked.mimeType,
     });
     setBusyKind(null);
+    if (!result.notSent) setUnsent((prev) => ({ ...prev, [kind]: undefined }));
 
     if (result.error) {
       setError(result.error);
@@ -164,6 +181,12 @@ export default function RiderDocumentsScreen() {
     }
     await refresh();
   }
+
+  // Android closed the app behind the camera: the photo it kept is saved now. Consent was ticked before the camera.
+  useInterruptedCapture(loaded && user ? "kyc:documents" : null, ({ draft: saved, photo }) => {
+    setConsent(true);
+    if (photo) void savePhoto((saved as { kind: KycDocKind }).kind, photo);
+  });
 
   const canContinue = missing.length === 0 && consent;
   const doneCount = required.length - missing.length;
@@ -248,6 +271,8 @@ export default function RiderDocumentsScreen() {
                   right={
                     loading ? (
                       <ActivityIndicator color={color.blue} />
+                    ) : unsent[kind] ? (
+                      <StatusPill tone="coral" icon="cloud-upload-outline" label="Send again" />
                     ) : done ? (
                       <StatusPill tone="muted" label="Retake" />
                     ) : (

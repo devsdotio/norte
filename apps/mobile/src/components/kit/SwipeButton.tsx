@@ -104,7 +104,7 @@ export function SwipeButton({
       ) : (
         <>
           <Animated.View style={[styles.center, { opacity: fade }]} pointerEvents="none">
-            <Text style={[styles.label, { color: fg }]} numberOfLines={1}>
+            <Text style={[styles.label, { color: fg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
               {label}
             </Text>
           </Animated.View>

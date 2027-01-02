@@ -1,6 +1,7 @@
 import { pushTarget, showPushInForeground, type AppSide, type PushData } from "@norte/shared";
 import { router, useSegments, type Href } from "expo-router";
 import { useEffect, useRef, useState } from "react";
+import { AppState } from "react-native";
 
 import { useAppLockStatus } from "@/lib/app-lock-context";
 import { useAuth } from "@/lib/auth-context";
@@ -16,7 +17,7 @@ import { useSwitchSide } from "@/lib/use-switch-side";
  * A rider tab is reached without stacking a second set of tabs, and a chat takes the place of the chat on screen;
  * anything else opens on top.
  */
-function openRoute(route: string, segments: readonly string[]) {
+export function openRoute(route: string, segments: readonly string[]) {
   if (isRiderTab(route)) openRiderTab(route, segments);
   else {
     const action = chatRouteAction(route, openChatErrandId());
@@ -76,12 +77,27 @@ export function PushBridge() {
     registeredFor.current = registeredAfterAuthChange(registeredFor.current, userId);
   }, [userId]);
 
+  // Coming back to the app tries again after no signal, or after notifications were allowed in Settings.
+  const [resumes, setResumes] = useState(0);
+  const askedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!supported || !open || !user) return;
-    if (!needsRegistration(registeredFor.current, user.id)) return;
-    registeredFor.current = user.id;
-    void pushRegistration.register({ ask: true });
-  }, [supported, open, user]);
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") setResumes((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!supported || !open || !userId) return;
+    if (!needsRegistration(registeredFor.current, userId)) return;
+    registeredFor.current = userId;
+    // The system prompt shows once per account and run; its closing also counts as coming back.
+    const ask = askedFor.current !== userId;
+    askedFor.current = userId;
+    void pushRegistration.register({ ask }).then((result) => {
+      if (result !== "registered" && registeredFor.current === userId) registeredFor.current = null;
+    });
+  }, [supported, open, userId, resumes]);
 
   useEffect(() => {
     if (!supported) return;

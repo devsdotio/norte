@@ -1,10 +1,13 @@
 import {
+  ErrandStatus,
+  RequestKind,
+  formatDistance,
+  haversineMeters,
   isRiderFixStale,
   isRiderTrackable,
   isTrackingOver,
   riderFixAgeLabel,
-  type ErrandStatus,
-  type RequestKind,
+  type LatLng,
 } from "@norte/shared";
 
 /**
@@ -65,6 +68,29 @@ export function fixAgeSeconds(fix: RiderFix, nowMs: number): number {
 export function staleLabel(fix: RiderFix, nowMs: number): string | null {
   const age = fixAgeSeconds(fix, nowMs);
   return isRiderFixStale(age) ? riderFixAgeLabel(age) : null;
+}
+
+/** A rider standing still sends about once a minute, so a fix this old can still be where they are. */
+const DISTANCE_MAX_AGE_SECONDS = 90;
+
+/**
+ * "About 850 m away": a straight line from the rider's last fix to where they are heading, so it is rounded and never
+ * called a travel distance. Null when it would mislead: an old fix, a failed ask, or a rider inside the store.
+ */
+export function riderDistanceLabel(
+  errand: { kind: RequestKind; status: ErrandStatus; pickupPoint: LatLng | null; dropoffPoint: LatLng | null },
+  view: TrackingView,
+  nowMs: number,
+): string | null {
+  if (view.state !== "live" || view.failing || fixAgeSeconds(view.fix, nowMs) > DISTANCE_MAX_AGE_SECONDS) return null;
+  const toCustomer = errand.status === ErrandStatus.InTransit;
+  if (!toCustomer && errand.status !== ErrandStatus.Confirmed && errand.status !== ErrandStatus.PickingUp) return null;
+  const target = toCustomer ? errand.dropoffPoint : errand.pickupPoint;
+  if (!target) return null;
+  const meters = haversineMeters(view.fix, target);
+  const far = meters < 100 ? "Less than 100 m" : `About ${formatDistance(meters < 1000 ? Math.round(meters / 50) * 50 : meters)}`;
+  if (toCustomer) return `${far} away`;
+  return `${far} from the ${errand.kind === RequestKind.Padeliver ? "pickup" : "store"}`;
 }
 
 /** Parses the RPC's rows (none or one). Anything malformed counts as no fix. */

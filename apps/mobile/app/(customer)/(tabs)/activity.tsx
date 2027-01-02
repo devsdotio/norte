@@ -1,36 +1,33 @@
-import { ErrandStatus, RequestKind, centavosToPhp, isErrandOpen } from "@norte/shared";
+import { ErrandStatus, RequestKind, isErrandOpen } from "@norte/shared";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useRef, useState } from "react";
+import { ScrollView, View } from "react-native";
 
 import { NorteArt } from "@/components/art";
 import {
   AppHeader,
   AppScreen,
   Card,
+  Chip,
   EmptyState,
   KitButton,
-  ListRow,
   Notice,
   Section,
-  StatusPill,
   color,
+  space,
+  FadeIn,
+  staggerDelay,
 } from "@/components/kit";
-import { peso, statusLabel } from "@/features/customer/catalog";
+import { LiveErrandCard, PastErrandCard } from "@/features/customer/ActivityCards";
+import { activityFilters, groupPast, matchesFilter, type ActivityFilter } from "@/features/customer/activity-list";
 import { useAuth } from "@/lib/auth-context";
 import { fetchCustomerErrands, type ActivityErrand } from "@/lib/errands";
 import { fetchErrandRatingStates } from "@/lib/ratings";
 import { useLiveErrands } from "@/lib/use-live-errands";
 
-function whenLabel(iso: string): string {
-  return new Date(iso).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
-}
-
 function openErrand(id: string) {
   router.push({ pathname: "/request", params: { errand: id } } as unknown as Href);
 }
-
-/** How many "Order again" rows Activity shows. */
-const ORDER_AGAIN_ROWS = 3;
 
 /** A new order prefilled from this one, opened at the review (spec 2026-12-19-pabili-flow-v3). */
 function orderAgain(id: string) {
@@ -45,6 +42,7 @@ export default function ActivityScreen() {
   const [refreshing, setRefreshing] = useState(false);
   // F7.3 — delivered errands the customer can still rate.
   const [toRate, setToRate] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<ActivityFilter>("all");
   const loaded = useRef(false);
 
   const load = useCallback(
@@ -85,30 +83,12 @@ export default function ActivityScreen() {
   );
   useLiveErrands(user && focused ? { customerId: user.id } : null, () => void load(true));
 
-  const open = (errands ?? []).filter((e) => isErrandOpen(e.status));
-  const past = (errands ?? []).filter((e) => !isErrandOpen(e.status));
-  // "Order again": the last few finished Pabili orders, one per set of items, newest first. A row of its own
-  // (not a button inside the errand's row), so it's one big tap to a prefilled review.
-  const again = past
-    .filter((e) => e.kind === RequestKind.Pabili && (e.description ?? "").trim() !== "")
-    .filter(
-      (e, i, all) =>
-        all.findIndex((x) => x.description?.trim().toLowerCase() === e.description?.trim().toLowerCase()) === i,
-    )
-    .slice(0, ORDER_AGAIN_ROWS);
-
-  const row = (e: ActivityErrand, last: boolean) => (
-    <ListRow
-      key={e.id}
-      icon="bag-handle-outline"
-      label={e.description ?? (e.kind === RequestKind.Padeliver ? "Delivery" : "Shop")}
-      detail={`${statusLabel(e.status)} · ${peso(centavosToPhp(e.deliveryFeeCentavos))} delivery · ${whenLabel(e.createdAt)}`}
-      onPress={() => openErrand(e.id)}
-      right={toRate.has(e.id) ? <StatusPill tone="coral" icon="star" label="Rate rider" /> : undefined}
-      accessibilityHint={toRate.has(e.id) ? "Opens the errand so you can rate your rider" : undefined}
-      divider={!last}
-    />
-  );
+  const filters = activityFilters(errands ?? [], toRate);
+  // A filter that just emptied (the last errand was rated) goes back to All.
+  const filter = filters.some((f) => f.key === picked) ? picked : "all";
+  const shown = (errands ?? []).filter((e) => matchesFilter(e, filter, toRate));
+  const open = shown.filter((e) => isErrandOpen(e.status));
+  const past = groupPast(shown.filter((e) => !isErrandOpen(e.status)), new Date());
 
   return (
     <AppScreen
@@ -119,6 +99,12 @@ export default function ActivityScreen() {
       header={<AppHeader tone="blue" eyebrow="Your errands" title="Activity" />}
     >
       {error ? <Notice key="error">{error}</Notice> : null}
+
+      {errands == null && !error ? (
+        <Card key="loading">
+          <EmptyState icon="receipt-outline" loading title="Loading your errands…" />
+        </Card>
+      ) : null}
 
       {errands != null && errands.length === 0 ? (
         <Card key="empty">
@@ -134,36 +120,54 @@ export default function ActivityScreen() {
         </Card>
       ) : null}
 
-      {again.length > 0 ? (
-        <Section key="again" title="Order again" hint="Same items, budget and drop-off. You check it before it's sent.">
-          <Card>
-            {again.map((e, i) => (
-              <ListRow
-                key={`again-${e.id}`}
-                icon="refresh"
-                iconTone="coral"
-                label={e.description ?? "Shop"}
-                detail={`Budget ${peso(centavosToPhp(e.estimatedGoodsCentavos))}`}
-                onPress={() => orderAgain(e.id)}
-                accessibilityHint="Opens a new order with these items, ready to check"
-                divider={i < again.length - 1}
-              />
-            ))}
-          </Card>
-        </Section>
+      {filters.length > 0 ? (
+        <ScrollView
+          key="filters"
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -space.xl }}
+          contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.xl }}
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Show"
+        >
+          {filters.map((f) => (
+            <Chip key={f.key} label={f.label} selected={f.key === filter} onPress={() => setPicked(f.key)} />
+          ))}
+        </ScrollView>
       ) : null}
 
       {open.length > 0 ? (
         <Section key="open" title="In progress">
-          <Card>{open.map((e, i) => row(e, i === open.length - 1))}</Card>
+          <View style={{ gap: space.md }}>
+            {/* The filter is in the key: another filter brings its cards in again, a live update doesn't. */}
+            {open.map((e, i) => (
+              <FadeIn key={`${filter}:${e.id}`} delay={staggerDelay(i)}>
+                <LiveErrandCard errand={e} onOpen={() => openErrand(e.id)} />
+              </FadeIn>
+            ))}
+          </View>
         </Section>
       ) : null}
 
-      {past.length > 0 ? (
-        <Section key="past" title="Past">
-          <Card>{past.map((e, i) => row(e, i === past.length - 1))}</Card>
+      {past.map((group) => (
+        <Section key={group.title} title={group.title}>
+          <View style={{ gap: space.md }}>
+            {group.errands.map((e, i) => (
+              <FadeIn key={`${filter}:${e.id}`} delay={staggerDelay(i)}>
+                <PastErrandCard
+                  errand={e}
+                  onOpen={() => openErrand(e.id)}
+                  // The rating form is on the errand itself.
+                  onRate={toRate.has(e.id) ? () => openErrand(e.id) : undefined}
+                  onAgain={
+                    e.kind === RequestKind.Pabili && e.description?.trim() ? () => orderAgain(e.id) : undefined
+                  }
+                />
+              </FadeIn>
+            ))}
+          </View>
         </Section>
-      ) : null}
+      ))}
     </AppScreen>
   );
 }

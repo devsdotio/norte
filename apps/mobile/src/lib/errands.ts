@@ -1,6 +1,7 @@
 import {
   customerCancelPath,
   parseEwkbPoint,
+  parseHandoffError,
   type DistanceBasis,
   type ErrandStatus,
   type LatLng,
@@ -12,6 +13,7 @@ import {
 
 import { supabase } from "./supabase";
 import { friendlyError, riderAcceptError } from "./friendly-errors";
+import { classifyNetworkError } from "./network-errors";
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
@@ -212,6 +214,43 @@ export async function selectRider(
  * F2.1 / F3.3 — customer creates a Pabili request from a delivery quote; the
  * server copies the quote's fee, pins and distance. Rider selection is F2.2.
  */
+/** An order whose reply was lost and couldn't be looked up yet: it may have been placed. */
+let unsure: { quoteId: string; description: string } | null = null;
+
+/** The caller's own errand placed with this fee quote (one quote, one errand), or null when there is none. */
+async function errandForQuote(quoteId: string): Promise<{ errand: ErrandRow | null } | { error: string }> {
+  const { data, error } = await supabase.from("errands").select(ERRAND_COLUMNS).eq("quote_id", quoteId).maybeSingle();
+  if (error) return { error: friendlyError(error.message) };
+  return { errand: data ? mapErrand(data as ErrandDbRow) : null };
+}
+
+/**
+ * Places an order once. When the reply is lost the server may still have placed it, and a retry uses a new quote,
+ * which would place a second order. So a failed call is looked up by its quote, at once or before the next try.
+ */
+async function placeErrand(args: {
+  p_quote_id: string;
+  p_description: string;
+  [key: string]: unknown;
+}): Promise<{ errand?: ErrandRow; error?: string }> {
+  if (unsure) {
+    const earlier = await errandForQuote(unsure.quoteId);
+    if ("error" in earlier) return earlier;
+    const same = unsure.description === args.p_description;
+    unsure = null;
+    if (earlier.errand && same) return { errand: earlier.errand };
+  }
+  const { data, error } = await supabase.rpc("create_errand_v2", args);
+  if (!error && data) return { errand: mapErrand(data as ErrandDbRow) };
+  const kind = error ? classifyNetworkError(error) : "other";
+  if (kind === "offline" || kind === "timeout" || kind === "server") {
+    const placed = await errandForQuote(args.p_quote_id);
+    if ("error" in placed) unsure = { quoteId: args.p_quote_id, description: args.p_description };
+    else if (placed.errand) return { errand: placed.errand };
+  }
+  return { error: error ? friendlyError(error.message) : "Your request didn't go through. Please try again." };
+}
+
 export async function createPabiliErrand(input: {
   quoteId: string;
   description: string;
@@ -222,7 +261,7 @@ export async function createPabiliErrand(input: {
   settlementMode: SettlementMode;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   if (PROTOTYPE_MODE) return proto.createPabiliErrand(input);
-  const { data, error } = await supabase.rpc("create_errand_v2", {
+  return placeErrand({
     p_quote_id: input.quoteId,
     p_settlement_mode: input.settlementMode,
     p_estimated_goods_centavos: input.estimatedGoodsCentavos,
@@ -233,14 +272,6 @@ export async function createPabiliErrand(input: {
     p_cargo_size: null,
     p_requires_advance_payment: false,
   });
-
-  if (error) {
-    return { error: friendlyError(error.message) };
-  }
-  if (!data) {
-    return { error: "Your request didn't go through. Please try again." };
-  }
-  return { errand: mapErrand(data as ErrandDbRow) };
 }
 
 /**
@@ -255,7 +286,7 @@ export async function createPadeliverErrand(input: {
   pickupHint?: string;
 }): Promise<{ errand?: ErrandRow; error?: string }> {
   if (PROTOTYPE_MODE) return proto.createPadeliverErrand(input);
-  const { data, error } = await supabase.rpc("create_errand_v2", {
+  return placeErrand({
     p_quote_id: input.quoteId,
     p_settlement_mode: "customer_paid_seller",
     p_estimated_goods_centavos: 0,
@@ -266,14 +297,6 @@ export async function createPadeliverErrand(input: {
     p_cargo_size: null,
     p_requires_advance_payment: false,
   });
-
-  if (error) {
-    return { error: friendlyError(error.message) };
-  }
-  if (!data) {
-    return { error: "Your request didn't go through. Please try again." };
-  }
-  return { errand: mapErrand(data as ErrandDbRow) };
 }
 
 /** F2.1–F2.5 — reload one errand after the customer or rider acts on it. */
@@ -456,7 +479,7 @@ export async function fetchActiveErrands(
 export async function settleErrand(input: {
   errandId: string;
   cashCollectedCentavos: number;
-}): Promise<{ errand?: ErrandRow; error?: string }> {
+}): Promise<{ errand?: ErrandRow; error?: string; codeRequired?: boolean }> {
   if (PROTOTYPE_MODE) return proto.settleErrand(input);
   const { data, error } = await supabase.rpc("rider_settle_errand", {
     p_errand_id: input.errandId,
@@ -464,7 +487,7 @@ export async function settleErrand(input: {
   });
 
   if (error) {
-    return { error: friendlyError(error.message) };
+    return { error: friendlyError(error.message), codeRequired: parseHandoffError(error.message)?.kind === "code_required" };
   }
   if (!data) {
     return { error: "We couldn't record the payment. Please try again." };

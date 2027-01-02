@@ -1,9 +1,9 @@
 import type { BottomTabBarProps } from "expo-router/tabs";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { SPRING, useReducedMotion, usePressDepth } from "./motion";
+import { DURATION, Pop, SPRING, useGlide, useReducedMotion, usePressDepth } from "./motion";
 import { color, edge, font, radius, space, type } from "./theme";
 
 export type TabItem = {
@@ -23,11 +23,12 @@ type FloatingTabBarProps = BottomTabBarProps & {
 };
 
 const CENTER_SIZE = 60;
+const PILL_WIDTH = 56;
 
 /**
  * White bottom bar with rounded top corners and a raised coral action in
  * the middle. Every tab has its label beneath; the active tab is blue with a
- * filled icon. The middle can be a route (`center`).
+ * filled icon on a soft pill that slides over from the last tab. The middle can be a route (`center`).
  * Use as `<Tabs tabBar={(props) => <FloatingTabBar {...props} items={…} center="…" />}>`.
  */
 export function FloatingTabBar({
@@ -40,6 +41,13 @@ export function FloatingTabBar({
   counts,
 }: FloatingTabBarProps) {
   const routes = state.routes.filter((r) => items[r.name]);
+  const [barWidth, setBarWidth] = useState(0);
+  const index = routes.findIndex((r) => r.key === state.routes[state.index]?.key);
+  // The raised middle button marks itself, so the pill fades out under it.
+  const pillOn = index >= 0 && routes[index]?.name !== center;
+  const at = useGlide(Math.max(0, index), DURATION.slow);
+  const pillOpacity = useGlide(pillOn ? 1 : 0);
+  const slot = barWidth > 0 && routes.length > 0 ? (barWidth - space.sm * 2) / routes.length : 0;
 
   function press(routeKey: string, focused: boolean) {
     const event = emitter.emit({ type: "tabPress", target: routeKey, canPreventDefault: true });
@@ -50,7 +58,21 @@ export function FloatingTabBar({
     <View
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.md) }]}
       accessibilityRole="tablist"
+      onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
     >
+      {slot > 0 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.pill,
+            {
+              left: space.sm + (slot - PILL_WIDTH) / 2,
+              opacity: pillOpacity,
+              transform: [{ translateX: Animated.multiply(at, slot) }],
+            },
+          ]}
+        />
+      ) : null}
       {routes.map((route) => {
         const item = items[route.name];
         if (!item) return null;
@@ -116,11 +138,11 @@ function Tab({ item, focused, onPress, count }: TabProps) {
             color={focused ? color.blue : color.textMuted}
           />
           {count && count.value > 0 ? (
-            <View style={styles.count}>
+            <Pop value={count.value} style={styles.count}>
               <Text style={styles.countText} maxFontSizeMultiplier={1.2}>
                 {count.value > 9 ? "9+" : count.value}
               </Text>
-            </View>
+            </Pop>
           ) : null}
         </View>
         <TabLabel label={item.label} focused={focused} />
@@ -190,6 +212,15 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     boxShadow: edge,
+  },
+  // Behind the icon (`iconSlot`) of the tab on screen.
+  pill: {
+    position: "absolute",
+    top: space.md,
+    width: PILL_WIDTH,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: color.lavenderSoft,
   },
   tab: {
     flex: 1,

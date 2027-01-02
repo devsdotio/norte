@@ -5,6 +5,7 @@ import {
   fixAgeSeconds,
   nextTrackingView,
   parsePositionRows,
+  riderDistanceLabel,
   staleLabel,
   trackingCaption,
   trackingMode,
@@ -128,5 +129,40 @@ describe("trackingCaption", () => {
       tone: "muted",
     });
     expect(trackingCaption({ state: "live", fix, failing: true }, T0, false).tone).toBe("warning");
+  });
+});
+
+describe("riderDistanceLabel", () => {
+  const dropoffPoint = { lng: 124, lat: 11.05 };
+  const pickupPoint = { lng: 124, lat: 11.06 };
+  const errand = { kind: RequestKind.Pabili, status: ErrandStatus.InTransit, pickupPoint, dropoffPoint };
+  /** One metre north is about 1 / 111,195 of a degree. */
+  const at = (metersNorth: number, over: Partial<RiderFix> = {}): TrackingView => ({
+    state: "live",
+    failing: false,
+    fix: { lng: 124, lat: 11.05 + metersNorth / 111_195, ageSeconds: 3, receivedAtMs: T0, ...over },
+  });
+
+  it("rounds to what a straight line can honestly say", () => {
+    expect(riderDistanceLabel(errand, at(40), T0)).toBe("Less than 100 m away");
+    expect(riderDistanceLabel(errand, at(832), T0)).toBe("About 850 m away");
+    expect(riderDistanceLabel(errand, at(985), T0)).toBe("About 1.0 km away");
+    expect(riderDistanceLabel(errand, at(2_340), T0)).toBe("About 2.3 km away");
+  });
+
+  it("measures to the store or pickup before the rider has the items", () => {
+    expect(riderDistanceLabel({ ...errand, status: ErrandStatus.Confirmed }, at(812), T0)).toBe("About 300 m from the store");
+    expect(
+      riderDistanceLabel({ ...errand, kind: RequestKind.Padeliver, status: ErrandStatus.PickingUp }, at(812), T0),
+    ).toBe("About 300 m from the pickup");
+  });
+
+  it("says nothing when it would mislead", () => {
+    expect(riderDistanceLabel({ ...errand, status: ErrandStatus.Purchasing }, at(500), T0)).toBeNull();
+    expect(riderDistanceLabel({ ...errand, dropoffPoint: null }, at(500), T0)).toBeNull();
+    expect(riderDistanceLabel(errand, { state: "loading" }, T0)).toBeNull();
+    expect(riderDistanceLabel(errand, { ...at(500), failing: true } as TrackingView, T0)).toBeNull();
+    expect(riderDistanceLabel(errand, at(500), T0 + 80_000)).not.toBeNull();
+    expect(riderDistanceLabel(errand, at(500), T0 + 90_000)).toBeNull();
   });
 });

@@ -3,10 +3,6 @@ import {
   RequestKind,
   SELLER_PROOF_NOTE_MAX_CHARS,
   SettlementMode,
-  centavosToPhp,
-  doorGoodsCentavos,
-  doorSettlementDueCentavos,
-  phpToCentavos,
   type ProblemReportInput,
   type RecentOrder,
   type VoucherKind,
@@ -50,6 +46,7 @@ import { DeliverySection, type DeliverySectionProps } from "./DeliverySection";
 import { PromoCodeField } from "./PromoCodeField";
 import { BudgetRequestCard, type BudgetRequestCardProps } from "./BudgetRequestCard";
 import { ErrandTracker } from "./ErrandTracker";
+import type { ActiveRider } from "./RiderCard";
 import { ProblemReportCard, type ProblemPhotoDraft } from "./ProblemReportCard";
 import { RateRiderCard } from "./RateRiderCard";
 import { RiderPicker, type FastestRiderProps } from "./RiderPicker";
@@ -63,7 +60,15 @@ import {
   type ItemPhotosProps,
   type StoreStepProps,
 } from "./order/OrderSteps";
-import { ORDER_STEPS, ORDER_STEP_TITLES, REVIEW_STEP, type OrderField, type OrderStep } from "./order/order-steps";
+import {
+  ORDER_STEPS,
+  ORDER_STEP_TITLES,
+  REVIEW_STEP,
+  orderButtonAmount,
+  parseBudgetPhp,
+  type OrderField,
+  type OrderStep,
+} from "./order/order-steps";
 
 const ACTIVE_STATUSES: ErrandStatus[] = [
   ErrandStatus.AwaitingRider,
@@ -139,8 +144,8 @@ export type CustomerHomeViewProps = {
   onOpenDropoffPhoto?: () => void;
   /** ADR-050/051: the handoff code and when the rider said "I'm here". */
   handoff?: { code: string | null; arrivedAt: string | null } | null;
-  /** The rider's short name while they do this errand (ADR-045). */
-  riderName?: string | null;
+  /** The rider's short name (ADR-045) and rating while they do this errand. */
+  rider?: ActiveRider | null;
   /** F9.1: the voucher on the open errand. */
   errandVoucher?: { kind: VoucherKind; discountCentavos: number } | null;
   /** F9.1: the voucher's cut of a given rider fee, for the rider picker. */
@@ -201,35 +206,12 @@ export type CustomerHomeViewProps = {
 /** Customer home, layout only. The screen in app/(customer) owns the data. */
 export function CustomerHomeView(p: CustomerHomeViewProps) {
   const { form } = p;
-  const budgetPhp = Number.parseFloat(form.budget.replace(/,/g, ""));
-  const quote = p.delivery.quote;
-  // F9.1: what the customer pays for delivery, after the voucher the server picked.
-  const feePhp = quote ? centavosToPhp(quote.feeCentavos - quote.discountCentavos) : null;
-  const hasBudget = Number.isFinite(budgetPhp) && budgetPhp > 0;
-  // What is paid at the door, by the server's rule: the budget only when the rider
-  // fronts it, plus the quoted fees. Nothing is guessed before the server prices it.
-  const estimate =
-    quote == null || feePhp == null
-      ? undefined
-      : quote.fareBasis === "rider_store_dropoff"
-        ? `+ from ${peso(feePhp)}`
-        : p.padeliver
-          ? peso(feePhp)
-          : hasBudget
-          ? peso(
-              centavosToPhp(
-                doorSettlementDueCentavos({
-                  goodsCentavos: doorGoodsCentavos({
-                    kind: RequestKind.Pabili,
-                    settlementMode: p.payment?.choice ?? SettlementMode.RiderFrontsCod,
-                    goodsCentavos: phpToCentavos(budgetPhp),
-                  }),
-                  deliveryFeeCentavos: quote.feeCentavos - quote.discountCentavos,
-                  serviceFeeCentavos: quote.serviceFeeCentavos,
-                }),
-              ),
-            )
-          : `+ ${peso(feePhp)} delivery`;
+  const estimate = orderButtonAmount({
+    kind: p.padeliver ? RequestKind.Padeliver : RequestKind.Pabili,
+    settlementMode: p.payment?.choice ?? SettlementMode.RiderFrontsCod,
+    budgetPhp: parseBudgetPhp(form.budget),
+    quote: p.delivery.quote,
+  });
   const hasActive = p.errand != null && ACTIVE_STATUSES.includes(p.errand.status);
   // An errand on screen, open or finished, is all the screen shows: no order form and no Create button, so a second
   // order isn't placed by accident. The next one starts from Home, Services or "Order this again".
@@ -270,7 +252,7 @@ export function CustomerHomeView(p: CustomerHomeViewProps) {
       handoff={p.handoff}
       voucher={p.errandVoucher}
       cancelReason={p.cancelReason ?? null}
-      riderName={p.riderName}
+      rider={p.rider}
       afterStatus={
         p.errand.status === ErrandStatus.Delivered && (p.rating?.state || p.suki?.state || p.problem?.state) ? (
           <View key={p.errand.id} style={{ gap: space.md }}>

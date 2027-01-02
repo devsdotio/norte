@@ -7,6 +7,7 @@ import {
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 
+import { fetchWithTimeout } from "./fetch-timeout";
 import { buildMultipartBody } from "./multipart";
 import { preparePhotoForUpload } from "./photo-prep";
 import { supabase, supabaseAnonKey, supabaseConfigured, supabaseUrl } from "./supabase";
@@ -113,19 +114,24 @@ export async function captureKycPhoto(
  * Uploads go through the `kyc-upload` Edge Function: it validates the real
  * bytes, re-encodes to a metadata-free JPEG and writes the row with a
  * server-computed hash. The bucket rejects direct client writes.
+ * `notSent`: no answer came back (no signal), so the same photo is worth sending again. A refusal needs a new photo.
  */
 export async function uploadKycDocument(input: {
   kind: KycDocKind;
   fileUri: string;
   mimeType: string;
-}): Promise<{ error?: string }> {
+}): Promise<{ error?: string; notSent?: boolean }> {
   if (PROTOTYPE_MODE) return proto.uploadKycDocument(input);
   if (!supabaseConfigured) {
     return { error: "Photo uploads aren't available right now. Please try again later." };
   }
 
-  const { data: sessionData } = await supabase.auth.getSession();
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   const accessToken = sessionData.session?.access_token;
+  if (!accessToken && sessionError) {
+    // The session couldn't be refreshed without signal: still signed in.
+    return { error: "No connection. Your photo is kept: check your signal, then tap Send again.", notSent: true };
+  }
   if (!accessToken) {
     return { error: "You've been signed out. Please sign in again." };
   }
@@ -150,7 +156,7 @@ export async function uploadKycDocument(input: {
 
   let response: Response;
   try {
-    response = await fetch(`${supabaseUrl}/functions/v1/kyc-upload`, {
+    response = await fetchWithTimeout(`${supabaseUrl}/functions/v1/kyc-upload`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -162,7 +168,7 @@ export async function uploadKycDocument(input: {
   } catch (err: unknown) {
     // Show the real reason; a blanket "check your connection" hid a code bug before.
     const reason = err instanceof Error ? err.message : String(err);
-    return { error: `Upload failed: ${reason}. Check your connection and try again.` };
+    return { error: `We couldn't send the photo (${reason}). It's kept: check your signal, then tap Send again.`, notSent: true };
   }
 
   const payload = (await response.json().catch(() => null)) as { error?: string } | null;

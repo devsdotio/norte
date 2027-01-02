@@ -1,9 +1,9 @@
 import type React from "react";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, StyleSheet, Text, View } from "react-native";
 
 import { Icon, type IconName } from "./Icon";
-import { SPRING, useReducedMotion } from "./motion";
+import { SPRING, useReducedMotion, usePulse } from "./motion";
 import { color, font, radius, space, type } from "./theme";
 
 /* ---------- StatusPill ---------- */
@@ -62,6 +62,8 @@ type StepProgressProps = {
   current: number;
   /** "dark" inside a graphite block, "blue" on an Electric Blue header, "light" on cards. */
   tone?: "light" | "dark" | "blue";
+  /** Something is happening now (an errand under way): a soft ring breathes around the current step. */
+  live?: boolean;
 };
 
 type StepTone = NonNullable<StepProgressProps["tone"]>;
@@ -107,7 +109,7 @@ const STEP_COLORS: Record<
  * the first starts at the left edge, the last ends at the right, the middle
  * ones are centred, and each wraps to two lines instead of spilling.
  */
-export function StepProgress({ steps, current, tone = "dark" }: StepProgressProps) {
+export function StepProgress({ steps, current, tone = "dark", live = false }: StepProgressProps) {
   const c = STEP_COLORS[tone];
   const stateOf = (i: number) => (i < current ? "done" : i === current ? "current" : "upcoming") as StepState;
   const lastIndex = steps.length - 1;
@@ -123,7 +125,7 @@ export function StepProgress({ steps, current, tone = "dark" }: StepProgressProp
       <View style={styles.stepTrack}>
         {steps.map((name, i) => (
           <Fragment key={name}>
-            <StepNode index={i} state={stateOf(i)} tone={tone} />
+            <StepNode index={i} state={stateOf(i)} tone={tone} live={live} />
             {/* The line out of a step is full once that step is done. */}
             {i < lastIndex ? <StepLine on={stateOf(i) === "done"} track={c.track} /> : null}
           </Fragment>
@@ -235,15 +237,42 @@ function StepLine({ on, track }: { on: boolean; track: string }) {
   );
 }
 
-function StepNode({ index, state, tone }: { index: number; state: StepState; tone: StepTone }) {
+function StepNode({ index, state, tone, live }: { index: number; state: StepState; tone: StepTone; live: boolean }) {
   const c = STEP_COLORS[tone];
+  const reduce = useReducedMotion();
+  const done = state === "done";
+  const breathing = live && state === "current";
+  const pulse = usePulse(breathing);
+  // The check pops in when the step finishes in front of the customer; a step already done on open just shows it.
+  const [pop] = useState(() => new Animated.Value(done ? 1 : 0));
+  useEffect(() => {
+    if (reduce || !done) {
+      pop.setValue(done ? 1 : 0);
+      return;
+    }
+    const anim = Animated.spring(pop, { toValue: 1, useNativeDriver: true, ...SPRING.select });
+    anim.start();
+    return () => anim.stop();
+  }, [done, reduce, pop]);
   const ring = state === "upcoming" ? c.ring : color.coral;
   return (
     <View style={[styles.stepNode, { backgroundColor: c.track, borderColor: ring }]}>
-      {state === "done" ? (
-        <View style={styles.stepNodeDone}>
+      {breathing ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.stepHalo,
+            {
+              opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0, 0.6] }),
+              transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }],
+            },
+          ]}
+        />
+      ) : null}
+      {done ? (
+        <Animated.View style={[styles.stepNodeDone, { transform: [{ scale: pop }] }]}>
           <Icon name="checkmark" size={13} color={color.graphite} />
-        </View>
+        </Animated.View>
       ) : (
         <Text
           style={[styles.stepNum, { color: state === "current" ? c.numOn : c.num }]}
@@ -517,6 +546,16 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
+  },
+  stepHalo: {
+    position: "absolute",
+    top: -1.5,
+    left: -1.5,
+    right: -1.5,
+    bottom: -1.5,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: color.coral,
   },
   stepNodeDone: {
     position: "absolute",

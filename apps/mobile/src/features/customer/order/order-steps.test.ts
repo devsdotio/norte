@@ -1,9 +1,11 @@
+import { RequestKind, SettlementMode } from "@norte/shared";
 import { describe, expect, it } from "vitest";
 
 import {
   ORDER_STEPS,
   REVIEW_STEP,
   firstIncompleteStep,
+  orderButtonAmount,
   orderStepField,
   orderStepIssue,
   parseBudgetPhp,
@@ -165,5 +167,30 @@ describe("orderStepField (where the error shows)", () => {
   it("is null when nothing is missing", () => {
     expect(orderStepField(0, complete)).toBeNull();
     expect(orderStepField(1, complete)).toBeNull();
+  });
+});
+
+describe("orderButtonAmount", () => {
+  const quote = { feeCentavos: 5_500, discountCentavos: 0, serviceFeeCentavos: 1_000, fareBasis: "store_to_dropoff" as const };
+  const pabili = { kind: RequestKind.Pabili, settlementMode: SettlementMode.RiderFrontsCod, budgetPhp: 850, quote };
+
+  it("is an estimate while the receipt can still change it", () => {
+    expect(orderButtonAmount(pabili)).toBe("Est. ₱915");
+    expect(orderButtonAmount({ ...pabili, quote: { ...quote, discountCentavos: 2_000 } })).toBe("Est. ₱895");
+  });
+
+  it("counts the items too when each rider's fee differs", () => {
+    expect(orderButtonAmount({ ...pabili, quote: { ...quote, fareBasis: "rider_store_dropoff" } })).toBe("from ₱915");
+  });
+
+  it("is a plain amount when only fixed fees are paid at the door", () => {
+    expect(orderButtonAmount({ ...pabili, settlementMode: SettlementMode.CustomerPaidSeller })).toBe("₱65");
+    const padeliver = { ...pabili, kind: RequestKind.Padeliver, budgetPhp: null, quote: { ...quote, serviceFeeCentavos: 0 } };
+    expect(orderButtonAmount(padeliver)).toBe("₱55");
+  });
+
+  it("guesses nothing without a price or a budget", () => {
+    expect(orderButtonAmount({ ...pabili, quote: null })).toBeUndefined();
+    expect(orderButtonAmount({ ...pabili, budgetPhp: null })).toBe("+ ₱55 delivery");
   });
 });

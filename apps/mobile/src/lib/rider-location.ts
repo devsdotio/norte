@@ -1,4 +1,6 @@
 import * as Location from "expo-location";
+import { Platform } from "react-native";
+
 import * as proto from "@/prototype/backend";
 import { PROTOTYPE_MODE } from "@/prototype/mode";
 
@@ -8,18 +10,29 @@ export type RiderGpsCoords = {
   accuracyMeters: number | null;
 };
 
-export async function requestRiderLocationPermission(): Promise<{
+/** Android 12+ lets people share only an approximate spot (about 2 km), too vague to prove a rider is at the door. */
+function isPrecise(p: Location.LocationPermissionResponse): boolean {
+  return Platform.OS !== "android" || p.android?.accuracy !== "coarse";
+}
+
+export async function requestRiderLocationPermission({ precise = false } = {}): Promise<{
   granted: boolean;
   error?: string;
 }> {
   if (PROTOTYPE_MODE) return { granted: true };
-  const { status: existing } = await Location.getForegroundPermissionsAsync();
-  if (existing === Location.PermissionStatus.GRANTED) {
+  const existing = await Location.getForegroundPermissionsAsync();
+  if (existing.status === Location.PermissionStatus.GRANTED && (!precise || isPrecise(existing))) {
     return { granted: true };
   }
 
-  const { status } = await Location.requestForegroundPermissionsAsync();
-  if (status !== Location.PermissionStatus.GRANTED) {
+  const asked = await Location.requestForegroundPermissionsAsync();
+  if (asked.status === Location.PermissionStatus.GRANTED && precise && !isPrecise(asked)) {
+    return {
+      granted: false,
+      error: "Turn on precise location for Norte in your phone's settings. An approximate location is too far off for jobs.",
+    };
+  }
+  if (asked.status !== Location.PermissionStatus.GRANTED) {
     return {
       granted: false,
       error: "Location permission is required to share or find nearby riders.",
@@ -44,15 +57,17 @@ function toCoords(position: Location.LocationObject): RiderGpsCoords {
 /**
  * One position, fast and accurate: a recent precise fix if the phone has one; otherwise a new high-accuracy fix,
  * falling back to the last known position (up to 2 minutes old) if that takes too long.
+ * `precise`: refuse an approximate-only permission (rider work). `quiet`: never show Android's "turn on location"
+ * dialog (timers, which would show it again and again).
  */
-export async function readRiderGps(): Promise<{
+export async function readRiderGps({ precise = false, quiet = false } = {}): Promise<{
   coords?: RiderGpsCoords;
   error?: string;
   /** With `error`: Norte isn't allowed to see the location, as opposed to the phone not finding one. */
   denied?: boolean;
 }> {
   if (PROTOTYPE_MODE) return { coords: proto.PROTO_COORDS };
-  const perm = await requestRiderLocationPermission();
+  const perm = await requestRiderLocationPermission({ precise });
   if (!perm.granted) {
     return { error: perm.error, denied: true };
   }
@@ -64,19 +79,17 @@ export async function readRiderGps(): Promise<{
     });
     if (quick) return { coords: toCoords(quick) };
 
-    const precise = Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    const fresh = Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: !quiet });
     const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), PRECISE_TIMEOUT_MS));
-    const position = await Promise.race([precise, timeout]);
+    const position = await Promise.race([fresh, timeout]);
     if (position) return { coords: toCoords(position) };
 
     const rough = await Location.getLastKnownPositionAsync({ maxAge: 120_000 });
     if (rough) return { coords: toCoords(rough) };
     // Nothing recent at all: wait for the precise fix after all.
-    return { coords: toCoords(await precise) };
-  } catch (err: unknown) {
-    return {
-      error: err instanceof Error ? err.message : "We couldn't find your location. Check that location is turned on.",
-    };
+    return { coords: toCoords(await fresh) };
+  } catch {
+    return { error: "We couldn't find your location. Check that location is turned on." };
   }
 }
 
@@ -105,8 +118,8 @@ export async function watchRiderGps(
       (message) => onError(message),
     );
     return () => sub.remove();
-  } catch (err: unknown) {
-    onError(err instanceof Error ? err.message : "We couldn't follow your location. Check that location is turned on.");
+  } catch {
+    onError("We couldn't follow your location. Check that location is turned on.");
     return () => {};
   }
 }
