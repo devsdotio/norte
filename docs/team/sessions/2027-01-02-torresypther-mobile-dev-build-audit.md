@@ -12,7 +12,7 @@ features: [F1.12, F2.1, F2.8, F5.3, F5.6]
 Audit the mobile app in passes and fix what would break a phone test of a new development build.
 
 ## Done
-- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9` and `d697230`.
+- PR #193 to `staging` (open), commits `b98b83f`, `62b8ea9`, `d697230`, `522e6f5` and `3055c23`.
 - Report, build steps and phone test: `docs/team/AUDIT-2027-01-02-mobile.md`.
 - App lock: `auth-context.tsx`, `app-lock-context.tsx`, `app-lock-store.ts`, `set-pin.tsx`, `LockScreen.tsx`.
 - Orders are placed once when a reply is lost: `errands.ts` (`placeErrand`).
@@ -29,6 +29,8 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
   (`AppScreen.tsx`); Home used to stop part way with an empty blue band.
 - Customer Activity: quick filters with counts, live errands as blue status cards, past errands in cards by date with
   Order again and Rate rider on them (`ActivityCards.tsx`, `activity-list.ts`). The separate "Order again" list is gone.
+- The centre Services button opens a bottom sheet over the current tab (`ServicesSheet.tsx`) instead of a full page;
+  `/services` links go to Home.
 - No migration, no Edge Function, no new env variable.
 
 ## Decisions
@@ -41,6 +43,9 @@ Audit the mobile app in passes and fix what would break a phone test of a new de
 ## Not done / loose ends
 - Open findings are in the report.
 - Nothing was tried on a phone; no build was started. The header and Activity changes were looked at in a browser only.
+- Studied a food delivery app demo for UI ideas (facebook.com/reel/1800081915460012); no code changed. Suggested for the
+  errand tracker, not agreed or started: rider distance beside the status, a rider card with rating and chat, the amount on
+  the final order button (check the button first), and named waiting steps.
 
 ## Verification
 - `pnpm --filter @norte/mobile typecheck`, `lint` (0 errors), `test` (668 pass), `bundle:check` pass.
